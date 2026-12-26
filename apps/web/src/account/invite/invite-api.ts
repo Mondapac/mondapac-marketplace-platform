@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   amountOf,
-  daysOf,
   FRIEND_CODE_SHAPE,
   friendOfferOf,
   minOrderOf,
   rewardOf,
+  wholeOf,
   type FriendOffer,
   type InviteReward,
 } from '../../invite/friend-offer.ts';
@@ -32,6 +32,7 @@ export interface MyInvites {
   /** The friends one buyer is rewarded for at most. */
   readonly maxRewarded: number;
   readonly earned: Money;
+  readonly earnedPoints: number;
 }
 
 const count = (value: unknown): number | undefined =>
@@ -44,12 +45,14 @@ const count = (value: unknown): number | undefined =>
 export function myInvitesOf(json: Record<string, unknown>): MyInvites | null | undefined {
   if (json.testMode !== false) return json.testMode === true ? null : undefined;
   const { code, currency } = json;
-  const mine = rewardOf(json.referrerRewardMinor, json.referrer, currency);
+  const mine = rewardOf(json.referrerRewardMinor, json.referrer, currency, json.pointsName);
   const friend = friendOfferOf(json);
   const waiting = count(json.pending);
   const rewarded = count(json.qualified);
-  const maxRewarded = daysOf(json.maxRewarded);
+  const maxRewarded = wholeOf(json.maxRewarded);
   const earned = amountOf(json.earnedMinor, currency);
+  // Absent from an API that is one release older: none.
+  const earnedPoints = count(json.earnedPoints ?? 0);
   if (
     (code !== null && (typeof code !== 'string' || !FRIEND_CODE_SHAPE.test(code))) ||
     mine === undefined ||
@@ -57,11 +60,12 @@ export function myInvitesOf(json: Record<string, unknown>): MyInvites | null | u
     waiting === undefined ||
     rewarded === undefined ||
     maxRewarded === undefined ||
-    earned === undefined
+    earned === undefined ||
+    earnedPoints === undefined
   ) {
     return undefined;
   }
-  return { code, mine, friend, waiting, rewarded, maxRewarded, earned };
+  return { code, mine, friend, waiting, rewarded, maxRewarded, earned, earnedPoints };
 }
 
 /** The invite the buyer came by. */
@@ -86,7 +90,7 @@ export function receivedOf(json: Record<string, unknown>): Received | undefined 
   if (invite === null) return { canJoin, invite: null };
   if (!isRecord(invite)) return undefined;
   const { state, expiresAt, currency } = invite;
-  const reward = rewardOf(invite.refereeRewardMinor, invite.referee, currency);
+  const reward = rewardOf(invite.refereeRewardMinor, invite.referee, currency, invite.pointsName);
   const minOrder = minOrderOf(invite.minFirstOrderMinor, currency);
   if (state !== 'waiting' && state !== 'rewarded' && state !== 'ended') return undefined;
   if (

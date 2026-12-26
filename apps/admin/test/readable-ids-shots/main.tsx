@@ -4,6 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { OrderDetail } from '../../src/orders/order-detail.tsx';
 import type { AdminOrderDetail, SellerPart } from '../../src/orders/types.ts';
+import { PayoutDetailView } from '../../src/payouts/payout-detail.tsx';
 import { DisputeDetailView } from '../../src/disputes/dispute-detail.tsx';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 import { ReviewView } from '../../src/certificates/review/review-view.tsx';
@@ -79,6 +80,7 @@ const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
 const dispute = {
   disputeId: id(801),
   orderId: id(1),
+  orderReference: 'MP-7K3D-9QXA',
   providerDisputeId: 'dp_1ABC',
   amount: aud('12500'),
   status: 'needs_response',
@@ -94,16 +96,69 @@ const dispute = {
   sellerOrders: [
     {
       sellerOrderId: id(11),
+      reference: 'MP-7K3D-9QXA-1',
       sellerId: id(900),
       storeName: 'Cedar Lane Halal Meats',
       sellerShare: aud('10000'),
       recoverableCap: aud('9000'),
       holdActive: true,
-      decision: null,
+      decision: 'allowed',
       decided: null,
+    },
+    {
+      sellerOrderId: id(12),
+      reference: 'MP-7K3D-9QXA-2',
+      sellerId: id(901),
+      storeName: 'Sunnybank Butchery and Fine Foods of Greater Brisbane',
+      sellerShare: aud('4000'),
+      recoverableCap: aud('4000'),
+      holdActive: false,
+      decision: 'not-allowed',
+      decided: {
+        bearer: 'seller',
+        amount: aud('4000'),
+        reasonCode: 'no-delivery-proof',
+        decidedBy: id(6),
+        decidedByName: 'Dana Ali',
+        decidedAt: '2026-12-05T01:00:00.000Z',
+        reversal: {
+          reasonCode: 'other',
+          decidedBy: id(7),
+          decidedByName: 'سارا محمدی',
+          decidedAt: '2026-12-06T01:00:00.000Z',
+        },
+      },
     },
   ],
   timeline: [{ kind: 'opened', at: '2026-12-01T01:00:00.000Z', sellerOrderId: null }],
+};
+const payout = {
+  payoutId: id(850),
+  sellerId: id(900),
+  storeName: 'Cedar Lane Halal Meats',
+  state: 'approved',
+  gross: aud('33000'),
+  netted: aud('0'),
+  transfer: aud('33000'),
+  approvalMode: 'MANUAL',
+  approvalReason: 'first-payout',
+  slotAt: '2026-12-08T00:00:00.000Z',
+  outcomeCode: null,
+  createdAt: '2026-12-08T00:00:00.000Z',
+  stateChangedAt: '2026-12-08T02:00:00.000Z',
+  approval: {
+    approvedBy: id(6),
+    approvedByName: 'Dana Ali',
+    approvedAt: '2026-12-08T02:00:00.000Z',
+    approvedTransfer: aud('33000'),
+  },
+  items: [
+    { sellerOrderId: id(11), orderId: id(1), reference: 'MP-7K3D-9QXA-1', amount: aud('20000') },
+    { sellerOrderId: id(21), orderId: null, reference: null, amount: aud('13000') },
+  ],
+  accountReadiness: 'ready',
+  lastBankChangeAt: null,
+  limits: null,
 };
 const certPage = {
   certificate: {
@@ -182,6 +237,20 @@ const which = new URLSearchParams(location.search).get('page') ?? 'order';
 const noop = () => undefined;
 const body = () => {
   switch (which) {
+    case 'payout':
+      return (
+        <StepUpProvider>
+          <PayoutDetailView
+            initial={payout as never}
+            zone="Australia/Brisbane"
+            canApprove
+            canOpenOrders
+            canOpenSellers
+            accountId={id(5)}
+            csrfToken="t"
+          />
+        </StepUpProvider>
+      );
     case 'dispute':
       return (
         <StepUpProvider>
@@ -189,6 +258,8 @@ const body = () => {
             initial={dispute as never}
             zone="Australia/Brisbane"
             canDecide
+            canOpenOrders
+            canOpenSellers
             accountId={id(5)}
             csrfToken="t"
           />

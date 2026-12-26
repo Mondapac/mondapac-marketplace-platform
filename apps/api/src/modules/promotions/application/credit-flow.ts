@@ -21,6 +21,7 @@ import {
   capReached,
   endCouponsOfErased,
   erasedOf,
+  givesPoints,
   isLive,
   lockProgram,
   minFirstOrderOf,
@@ -30,6 +31,7 @@ import {
   reserveRewards,
   shortageOf,
 } from './referral-reward';
+import { priceOf, type InvitePointsNow } from './ports/invite-points';
 import { compareAccounts, type ReferralCheck } from './referral-comparison';
 import { locked } from './shared';
 
@@ -604,6 +606,7 @@ export async function qualifyInUnit(
   check: ReferralCheck,
   /** Who of the two has no account any more. */
   erased: ReadonlySet<Id<'Account'>>,
+  points: InvitePointsNow,
   /** The delivery that decides it; none for the job that decides a WAITING one. */
   causedBy?: Id<'event'>,
 ): Promise<Result<Qualification, CreditFlowFailure>> {
@@ -614,7 +617,7 @@ export async function qualifyInUnit(
   if (program === null || facts.goodsPaid.amount < minFirstOrderOf(program)) {
     return ok({ kind: 'nothing' });
   }
-  const full = payFor(program, settings, facts, now);
+  const full = payFor(program, settings, facts, now, priceOf(points));
   if (full === null) return ok({ kind: 'nothing' });
   const { promotion } = program;
   const record = full.mode === 'RECORD';
@@ -631,10 +634,11 @@ export async function qualifyInUnit(
     return ok({ kind: 'decided', outcome: 'rejected' } as const);
   };
   if (check === 'same-card') return reject('SAME_PAYMENT');
+  if (givesPoints(pay) && !points.known) return tryAgain();
   if (await capReached(deps, context, referral, promotion, pay)) return reject('CAP_REACHED');
   // A lock on a coupon's promotion that cannot be taken is a fault of the moment: the delivery is
   // tried again.
-  const short = await locked(() => shortageOf(deps, context, settings, program, pay, now));
+  const short = await locked(() => shortageOf(deps, context, settings, program, pay, points, now));
   if (!short.ok) return tryAgain();
   if (program.own === null && short.value === 'BUDGET_USED') return reject('BUDGET_EXHAUSTED');
   const reasons = short.value === null ? check : [...check, short.value];
@@ -845,7 +849,7 @@ export async function qualifyReferralOnDelivery(
 
   // An order the program would not pay for is not compared (it costs reads of Stripe).
   const { program } = read.value;
-  const pay = program === null ? null : payFor(program, settings, order, now);
+  const pay = program === null ? null : payFor(program, settings, order, now, null);
   const kept = order.goodsPaid.amount;
   if (program === null || pay === null || kept < 1n || kept < minFirstOrderOf(program)) {
     return handled(deps, context, input.delivery, 'pending');
@@ -884,6 +888,7 @@ export async function qualifyReferralOnDelivery(
   const erased = await erasedOf(deps, context, referral);
   if (erased === null) return tryAgain();
   const check = await compareAccounts(deps, context, referral, order.orderId);
+  const points = await deps.invitePoints.now(context);
 
   const decided = await deps.unitOfWork.run(market, () =>
     qualifyInUnit(
@@ -895,6 +900,7 @@ export async function qualifyReferralOnDelivery(
       order,
       check,
       erased,
+      points,
       input.delivery.eventId,
     ),
   );

@@ -2,7 +2,11 @@ export const adminRest = [
   {
     label: 'Accounting',
     icon: 'wallet',
-    items: ['admin/accounting/store-credit', 'admin/accounting/saved-filters'],
+    items: [
+      'admin/accounting/find-the-order',
+      'admin/accounting/store-credit',
+      'admin/accounting/saved-filters',
+    ],
   },
   { label: 'Catalog', icon: 'package', items: ['admin/catalog/correct-tax'] },
   {

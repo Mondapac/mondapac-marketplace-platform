@@ -13,7 +13,7 @@ export type {
   LineResult,
   ShippingResult,
 } from '../domain/calculation/types';
-export { CreditChanged } from '../domain/events';
+export { CreditChanged, ReferralPointsEarned } from '../domain/events';
 export { PROMOTIONS_STATUSES, type PromotionsStatus } from '../domain/market-status';
 export { summaryOf as discountSummaryOf } from '../domain/redemption';
 export {

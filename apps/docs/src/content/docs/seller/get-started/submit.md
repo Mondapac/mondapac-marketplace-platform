@@ -19,11 +19,11 @@ When the first three steps are done, you send your details to Mondapac. A person
 - <i class="i-briefcase"></i> **Where:** on **Your seller account**, open the step **Check and send**.
 - <i class="i-users"></i> **Who can use it:** the owner of the store.
 
-![The page Check and send. Each detail has a Change link, and a detail that is not filled in says Missing](../../../../assets/seller/account-review.webp)
+![The page Check and send. Your business, your store and where you work, each detail with a Change link. A detail that is not filled in says Missing](../../../../assets/seller/account-review.webp)
 
 ## Send it
 
-1. Read every line. Select **Change** beside a detail that is not right.
+1. Read every line: your business, your store and where you work. Select **Change** beside a detail that is not right.
 2. Select **Read the Seller terms** and read them. They are the contract between you and Mondapac.
 3. Tick the three boxes under **Before you send**.
 4. Select **Send for review**.

@@ -40,8 +40,8 @@ const TERMS: Terms = {
   qualifyWithinDays: 30,
   maxRewardedPerReferrer: 5,
   monthlyBudgetMinor: '50000',
-  referrer: { creditMinor: '1000', coupon: null },
-  referee: { creditMinor: '500', coupon: null },
+  referrer: { creditMinor: '1000', coupon: null, points: null },
+  referee: { creditMinor: '500', coupon: null, points: null },
 };
 const PROGRAM: Program = {
   current: TERMS,
@@ -235,7 +235,9 @@ describe('the reward', () => {
     reply.cost = { ...COST, cost: null, fields: [{ path: 'referrer', code: 'too-much' }] };
     page();
     expect(
-      await screen.findByText('Store credit and coupon together can be at most $20.00.'),
+      await screen.findByText(
+        'Store credit, coupon and points together can be worth at most $20.00.',
+      ),
     ).toBeTruthy();
   });
 

@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PointEntry, PointsAccount } from '../../domain/ledger';
+import type { InviteSide, PointEntry, PointsAccount } from '../../domain/ledger';
 import type { OrderPoints } from '../../domain/order-points';
 import type { ProgramTerms } from '../../domain/program-terms';
 import type { DuePart, OrderDecision, PointsRepository } from '../ports/points.repository';
@@ -54,6 +54,12 @@ export class InMemoryPoints implements PointsRepository {
 
   findAccount(_market: MarketContext, accountId: Id<'Account'>) {
     return Promise.resolve(this.accounts.get(accountId) ?? null);
+  }
+
+  hasInvite(_market: MarketContext, referralId: Id<'Referral'>, side: InviteSide) {
+    return Promise.resolve(
+      this.entries.some(({ invite }) => invite?.referralId === referralId && invite.side === side),
+    );
   }
 
   saveMovement(_market: MarketContext, account: PointsAccount, entries: readonly PointEntry[]) {

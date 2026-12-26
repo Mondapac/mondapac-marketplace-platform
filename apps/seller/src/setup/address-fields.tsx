@@ -7,7 +7,29 @@ import { AUTOCOMPLETE, canFill, filled, unitKey } from './address-lookup.ts';
 import { AddressSearch } from './address-search.tsx';
 import type { FormDescriptors } from './types.ts';
 
+type AddressFormat = FormDescriptors['address'];
+
 export type AddressValues = Record<string, string>;
+
+const ROW = 'col-span-2 md:col-span-6';
+
+/**
+ * How wide the field at `index` is: about as long as its answer. The Market lists the fields, so the
+ * width follows what a field is for, never its place in one country's address: a unit line stands
+ * beside its street, the short ones share a row.
+ */
+function widthOf({ fields, regionField, postcodeField }: AddressFormat, index: number): string {
+  const kind = (at: number) => AUTOCOMPLETE[fields[at]?.key ?? ''];
+  if (kind(index) === 'address-line1') {
+    return kind(index + 1) === 'address-line2' ? 'col-span-2 md:col-span-4' : ROW;
+  }
+  if (kind(index) === 'address-line2') {
+    return kind(index - 1) === 'address-line1' ? 'col-span-2' : ROW;
+  }
+  const key = fields[index]?.key;
+  const short = key === postcodeField || key === regionField;
+  return short ? 'col-span-1 md:col-span-2' : 'col-span-2';
+}
 
 /**
  * One address: the search, where there is one, and the Market's address fields. The fields of an
@@ -23,7 +45,7 @@ export function AddressFields({
   search,
   tried,
 }: {
-  readonly format: FormDescriptors['address'];
+  readonly format: AddressFormat;
   /** The path of the address in the API: `address` or `registeredAddress`. */
   readonly prefix: string;
   readonly values: AddressValues;
@@ -94,8 +116,8 @@ export function AddressFields({
         />
       ) : null}
       {open ? (
-        <div ref={box} className="flex flex-col gap-4">
-          {fields.map((field) => {
+        <div ref={box} className="grid grid-cols-2 items-start gap-x-5 gap-y-4 md:grid-cols-6">
+          {fields.map((field, index) => {
             const common = {
               name: `${prefix}.${field.key}`,
               label: label(field.labelKey, field.key),
@@ -106,26 +128,28 @@ export function AddressFields({
             };
             if (field.key === regionField) {
               return (
-                <Select
-                  key={field.key}
-                  name={common.name}
-                  label={common.label}
-                  error={common.error}
-                  value={common.value}
-                  placeholder={t('sellers.address.choose-region')}
-                  options={regions.map((value) => ({ value, label: value }))}
-                  autoComplete={common.autoComplete}
-                  onChange={(event) => change(field.key, event.target.value)}
-                />
+                <div key={field.key} className={widthOf(format, index)}>
+                  <Select
+                    name={common.name}
+                    label={common.label}
+                    error={common.error}
+                    value={common.value}
+                    placeholder={t('sellers.address.choose-region')}
+                    options={regions.map((value) => ({ value, label: value }))}
+                    autoComplete={common.autoComplete}
+                    onChange={(event) => change(field.key, event.target.value)}
+                  />
+                </div>
               );
             }
             return (
-              <TextField
-                key={field.key}
-                {...common}
-                optionalLabel={field.required ? undefined : t('sellers.optional')}
-                onChange={(event) => change(field.key, event.target.value)}
-              />
+              <div key={field.key} className={widthOf(format, index)}>
+                <TextField
+                  {...common}
+                  optionalLabel={field.required ? undefined : t('sellers.optional')}
+                  onChange={(event) => change(field.key, event.target.value)}
+                />
+              </div>
             );
           })}
         </div>

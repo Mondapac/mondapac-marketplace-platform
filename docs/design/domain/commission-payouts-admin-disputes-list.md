@@ -12,10 +12,16 @@ written here (only the case page carries it, for the Dashboard link).
 - **Views:** `view` all (default) or one bucket (needs-response, decision-needed, under-review,
   won, closed); the older panel's `filter` names one bucket and is never sent with `view`.
   `counts` gives every view for the Market, whatever the filter, in one grouped statement.
-- **Search:** `q` is a dispute id or an order id (exact); `search` is a part of the store name (2 to
+- **Search:** `q` is a dispute id or an order id (exact), or an order reference (`MP-7K3D-9QXA`, as
+  people type it; accounting PR 0.2); `search` is a part of the store name (2 to
   80 characters) through the sellers facade (`searchStoreNames`). A failed lookup refuses the
   request (`commission-payouts.search-unavailable`, 503) instead of listing every case; a capped
   search sets `searchCapped`. The term is never logged.
+- **Search by reference:** ordering says which order it is (`ORDERING_ORDER_LABELS_FACADE`), before the
+  read unit and under the admin's own key `ordering.order.view`. A seller part (`-2`) must exist on the
+  order and finds the whole order's case. An unknown reference, or another Market's, matches nothing
+  (never the unfiltered list); without the key `q` is `not-allowed`; when ordering cannot answer the
+  request is refused like a failed store lookup.
 - **Filters:** `status` (Stripe's), `money` (withdrawn, inquiry, reinstated, none: the domain's
   `moneyStateOf` as stored flags), `sellerId`, `from`/`to` on the opening, `dueBefore` (evidence
   deadline; a case without one never matches), `minAmount`/`maxAmount` (minor units).
@@ -30,12 +36,14 @@ written here (only the case page carries it, for the Dashboard link).
 - **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 1,000,000) or
   Previous/Next with `cursor` and `limit` (default 50), newest opened first only. The older panel
   sends `filter`, `limit` and `cursor` and reads the same rows and `nextCursor` as before.
-- **Rows:** as before plus `updatedAt` and `actions`: `open`, and `decide` on a decision-needed
+- **Rows:** as before plus `orderReference` (null without `ordering.order.view` or when it cannot be
+  read; the panel then shows the short id), `updatedAt` and `actions`: `open`, and `decide` on a decision-needed
   case when the caller holds the attribute key (asked once per page through a probe).
 
 ## Export: `GET /commission-payouts/admin/disputes/export`
 
-- `format` csv (default) or xlsx; base columns Dispute ID, Order ID, Sellers (store names, or
+- `format` csv (default) or xlsx; base columns Dispute ID, Order ID, Order reference (empty
+  when unknown), Sellers (store names, or
   `Seller <id>`), Stage (the panel's bucket words), Amount (decimal of the currency), Currency,
   Opened (UTC); optional `columns` reason, stripe-status, money, evidence-due, closed, updated,
   seller-ids, in the order asked.

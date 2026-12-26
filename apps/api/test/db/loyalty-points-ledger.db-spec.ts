@@ -10,6 +10,7 @@ import {
   settlePart,
   type OrderGift,
 } from '../../src/modules/loyalty/application/points-ledger';
+import { GiveInvitePoints } from '../../src/modules/loyalty/application/use-cases/give-invite-points.use-case';
 import { ForgetPointsBuyer } from '../../src/modules/loyalty/application/use-cases/forget-points-buyer.use-case';
 import type { DuePart } from '../../src/modules/loyalty/application/ports/points.repository';
 import { endPoints, type PartFacts } from '../../src/modules/loyalty/domain/ledger';
@@ -197,6 +198,57 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       { ...row, delta: '1/0' },
     ]);
     expect(await account(order.accountId, other.marketId)).toBeUndefined();
+  });
+
+  it('gives the points of an invite once a side, also when the event comes twice at once', async () => {
+    const give = new GiveInvitePoints(gate, deps);
+    const system = testCallContext(market, 'system');
+    const accountId = next<'Account'>();
+    const invite = {
+      referralId: next<'Referral'>(),
+      side: 'referrer' as const,
+      accountId,
+      points: 500,
+    };
+    const answers = await Promise.all([1, 2, 3].map(() => give.execute(system, invite)));
+    expect(answers.map((answer) => answer.ok && answer.value).sort()).toEqual([
+      'given',
+      'given-before',
+      'given-before',
+    ]);
+    await give.execute(system, { ...invite, side: 'friend', points: 70 });
+    expect(await account(accountId)).toMatchObject({ pending: '0', available: '570' });
+    const none = { version: null, plan: null, rate: null };
+    expect(await entries(accountId)).toEqual([
+      { kind: 'PENDING', delta: '500/0', step: '0', ...none },
+      { kind: 'FINAL', delta: '-500/500', step: '0', ...none },
+      { kind: 'PENDING', delta: '70/0', step: '1', ...none },
+      { kind: 'FINAL', delta: '-70/70', step: '1', ...none },
+    ]);
+    // The database takes no other step, kind or source.
+    const { rows } = await sql.query<{ name: string }>(
+      `SELECT column_name AS name FROM information_schema.columns
+        WHERE table_schema = 'loyalty' AND table_name = 'point_entries'`,
+    );
+    const names = rows.map((row) => row.name);
+    for (const [column, value] of [
+      ['source_step', '2'],
+      ['kind', "'REVERSAL'"],
+      ['award_id', 'source_id'],
+      ['rate', '1'],
+    ] as const) {
+      const other: Record<string, string> = { id: '$3', seq: 'seq + 100', [column]: value };
+      const state = await refusedWith(
+        `INSERT INTO loyalty.point_entries (${names.join(', ')})
+         SELECT ${names.map((name) => other[name] ?? name).join(', ')} FROM loyalty.point_entries
+          WHERE market_id = $1 AND account_id = $2 AND seq = 1`,
+        [code, accountId, ids.next()],
+      );
+      expect([column, state]).toEqual([column, CHECK]);
+    }
+    await erase(accountId);
+    const late = await give.execute(system, { ...invite, referralId: next<'Referral'>() });
+    expect(late).toEqual({ ok: true, value: 'account-closed' });
   });
 
   it('never makes up for an order that was decided to give nothing', async () => {

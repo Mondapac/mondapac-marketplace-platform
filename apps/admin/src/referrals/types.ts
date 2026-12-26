@@ -28,6 +28,8 @@ export interface RewardTerms {
     /** Null: as long as its promotion. */
     readonly days: number | null;
   } | null;
+  /** Points of the points program. */
+  readonly points: number | null;
 }
 
 /** What one published version says, and what the form sends. */
@@ -73,8 +75,10 @@ export interface Program {
 export type CostKind =
   | 'REFERRER_CREDIT'
   | 'REFERRER_COUPON'
+  | 'REFERRER_POINTS'
   | 'REFEREE_CREDIT'
   | 'REFEREE_COUPON'
+  | 'REFEREE_POINTS'
   | 'FIRST_ORDER_DISCOUNT';
 export interface CostCheck {
   readonly fields: readonly { readonly path: string; readonly code: string }[];

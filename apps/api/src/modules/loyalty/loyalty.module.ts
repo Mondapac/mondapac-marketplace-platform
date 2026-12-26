@@ -58,6 +58,7 @@ import { ViewMyRedemption } from './application/use-cases/view-my-redemption.use
 import { ViewProgram } from './application/use-cases/view-program.use-case';
 import {
   LOYALTY_ENDING_FACADE,
+  LOYALTY_INVITES_FACADE,
   LOYALTY_MEMBERS_FACADE,
   LOYALTY_NOTICE_FACADE,
   LOYALTY_PERMISSIONS,
@@ -70,6 +71,7 @@ import { LOYALTY_AUDIT_ACTIONS } from './domain/audit';
 import { LOYALTY_EVENTS } from './domain/events';
 import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
 import { loyaltyMembersProviders } from './infrastructure/loyalty-members-providers';
+import { invitePointsProviders } from './infrastructure/invite-points-providers';
 import { pointsEndProviders } from './infrastructure/points-end-providers';
 import { AdminPointsMembersController } from './presentation/admin-members.controller';
 import { AdminProgramController } from './presentation/admin-program.controller';
@@ -133,6 +135,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     ...loyaltyInfrastructure,
     ...loyaltyMembersProviders,
     ...pointsEndProviders,
+    ...invitePointsProviders,
     registerJobsFrom('loyalty', [EndUnusedPoints], (end: EndUnusedPoints) => [
       endUnusedPointsJob(end),
     ]),
@@ -236,6 +239,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     BUYER_PAST,
     BUYER_PLANS,
     LOYALTY_ENDING_FACADE,
+    LOYALTY_INVITES_FACADE,
     LOYALTY_MEMBERS_FACADE,
     LOYALTY_NOTICE_FACADE,
     LOYALTY_PRIVACY_FACADE,

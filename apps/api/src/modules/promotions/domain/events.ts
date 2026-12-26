@@ -60,8 +60,29 @@ export const ReferralCheckRequested = defineEvent({
   payload: { requestId: eventField.id(), referralId: eventField.id() },
 });
 
+/** The sides of a referral outside this module. */
+export const REFERRAL_POINTS_SIDES = ['referrer', 'referee'] as const;
+
+/**
+ * A referral was rewarded and one side of it earns points (marketing PR 6.7), in the unit that rewards
+ * it. `loyalty` gives them: the promise is made here, so it carries the number and the account, and
+ * loyalty asks nothing back. The aggregate is the promise itself (a fresh id, version 1).
+ */
+export const ReferralPointsEarned = defineEvent({
+  type: 'promotions.referral-points-earned.v1',
+  aggregateType: 'promotion-referral-points',
+  payload: {
+    earnedId: eventField.id(),
+    referralId: eventField.id(),
+    side: eventField.enumOf(REFERRAL_POINTS_SIDES),
+    accountId: eventField.id(),
+    points: eventField.integer(),
+  },
+});
+
 /** Every event type promotions publishes, registered with the event catalogue at boot. */
 export const PROMOTIONS_EVENTS: readonly EventDefinition[] = [
   CreditChanged,
   ReferralCheckRequested,
+  ReferralPointsEarned,
 ];

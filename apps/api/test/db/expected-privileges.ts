@@ -1310,6 +1310,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Marketing PR 3.3: a published version of the referral reward never changes.
     'promotions.referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'promotions.referral_points': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 4c: a waiting cashback's amount is lowered and its wait ended or put back.
     'promotions.credit_issuances': {
       table: ['INSERT', 'SELECT'],

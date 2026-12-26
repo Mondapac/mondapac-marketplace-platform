@@ -1391,6 +1391,17 @@
     }
   },
   {
+    "type": "promotions.referral-points-earned.v1",
+    "aggregateType": "promotion-referral-points",
+    "fields": {
+      "earnedId": "id",
+      "referralId": "id",
+      "side": "enumOf(referrer|referee)",
+      "accountId": "id",
+      "points": "integer"
+    }
+  },
+  {
     "type": "reviews.delivery-problem-flagged.v1",
     "aggregateType": "seller-rating",
     "fields": {

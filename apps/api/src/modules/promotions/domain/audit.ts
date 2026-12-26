@@ -416,6 +416,8 @@ const referralReward = {
   coupon: auditField.optional(auditField.money()),
   couponPromotionId: auditField.optional(auditField.id()),
   couponDays: auditField.optional(auditField.integer()),
+  points: auditField.optional(auditField.integer()),
+  pointsWorth: auditField.optional(auditField.money()),
 };
 const referralTerms = {
   version: auditField.integer(),
@@ -429,10 +431,14 @@ const referralTerms = {
   referrerCoupon: referralReward.coupon,
   referrerCouponPromotionId: referralReward.couponPromotionId,
   referrerCouponDays: referralReward.couponDays,
+  referrerPoints: referralReward.points,
+  referrerPointsWorth: referralReward.pointsWorth,
   refereeCredit: referralReward.credit,
   refereeCoupon: referralReward.coupon,
   refereeCouponPromotionId: referralReward.couponPromotionId,
   refereeCouponDays: referralReward.couponDays,
+  refereePoints: referralReward.points,
+  refereePointsWorth: referralReward.pointsWorth,
 };
 
 /** An admin published a version of the buyer referral reward; `before` is the version it replaces. */

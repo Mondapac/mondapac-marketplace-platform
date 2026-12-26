@@ -1057,8 +1057,20 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
 
       next = ok({
         ...row,
-        approval: null,
-        items: [{ sellerOrderId: id<'SellerOrder'>(0xc020), amount: money(12500n) }],
+        approval: {
+          approvedBy: ADMIN,
+          approvedByName: 'Dana Ali',
+          approvedAt: START,
+          approvedTransfer: money(12500n),
+        },
+        items: [
+          {
+            sellerOrderId: id<'SellerOrder'>(0xc020),
+            orderId: id<'Order'>(0xc021),
+            reference: 'MP-7K3D-9QXA-2',
+            amount: money(12500n),
+          },
+        ],
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
@@ -1086,8 +1098,14 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       expect(read.status).toBe(200);
       expect(read.body).toMatchObject({
         ...rowBody,
-        approval: null,
-        items: [{ amount: { amountMinor: '12500' } }],
+        approval: { approvedBy: ADMIN, approvedByName: 'Dana Ali' },
+        items: [
+          {
+            orderId: id<'Order'>(0xc021),
+            reference: 'MP-7K3D-9QXA-2',
+            amount: { amountMinor: '12500' },
+          },
+        ],
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,

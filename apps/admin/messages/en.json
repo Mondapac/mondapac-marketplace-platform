@@ -18796,7 +18796,7 @@
     "another-admin": "Another admin ({id})",
     "detail": {
       "page-title": "Dispute",
-      "title": "Dispute on order {id}"
+      "title": "Dispute on order <ref>{id}</ref>"
     },
     "review": {
       "badge": "Needs review",
@@ -18809,7 +18809,6 @@
       "evidence": "Evidence due",
       "reason": "Reason",
       "order": "Order",
-      "open-order": "Open order",
       "opened": "Opened",
       "stripe": "Stripe"
     },
@@ -18833,7 +18832,7 @@
       "amount": "Amount",
       "amount-none": "None",
       "returned": "Recovery returned",
-      "returned-value": "{who}, {when}",
+      "returned-value": "<who>{name}</who>, {when}",
       "returned-reason": "Reason for return",
       "decide": "Decide",
       "return": "Return recovered amount",
@@ -18854,7 +18853,8 @@
     "decision": {
       "title": "Who bears this loss?",
       "title-reverse": "Return the recovered amount",
-      "about": "{store}, seller order {order}.",
+      "about": "<name>{store}</name>, seller order <ref>{order}</ref>.",
+      "about-reference": "<name>{store}</name>, order <ref>{order}</ref>.",
       "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and Mondapac bears the loss.",
       "bearer": {
         "legend": "Who bears the loss",
@@ -18920,11 +18920,15 @@
       "row-name": "case {id} of {sellers}",
       "search": {
         "label": "Search",
-        "placeholder": "Store name, dispute ID or order ID",
-        "help": "A store name (2 characters or more), or a full dispute or order ID.",
-        "too-short": "Type at least {min} characters, or a full dispute or order ID."
+        "placeholder": "Store name, order reference or ID",
+        "placeholder-store": "Store name or ID",
+        "help": "A store name (2 characters or more), an order reference such as MP-7K3D-9QXA, or a full dispute or order ID.",
+        "help-store": "A store name (2 characters or more), or a full dispute or order ID.",
+        "too-short": "Type at least {min} characters, an order reference, or a full dispute or order ID.",
+        "too-short-store": "Type at least {min} characters, or a full dispute or order ID."
       },
       "chip-id": "Dispute or order ID is {text}",
+      "chip-reference": "Order reference is {text}",
       "chip-store": "Store contains \"{text}\"",
       "chip-seller": "Seller is {name}",
       "search-capped": "The search matched too many stores, so not every case of them is listed. Type more of the store name.",
@@ -19175,9 +19179,9 @@
         "label": "What did you check?",
         "placeholder": "Choose what you checked",
         "help": "Saved with the approval. It covers only the parts marked Above the limit, and only this time.",
-        "order-checked": "I checked the order and its delivery",
+        "order-checked": "I checked the order and delivery",
         "buyer-confirmed": "The buyer confirmed the order",
-        "seller-confirmed": "The seller confirmed the order and the amount"
+        "seller-confirmed": "Seller confirmed order and total"
       },
       "queued": "This part is approved together with part 1. Open part 1 to approve the payout.",
       "over-level": "Today's total is above the daily alert level. You can still approve; the platform will be alerted.",
@@ -39652,7 +39656,7 @@
       "switch-caption": "Changes at once, after you confirm",
       "test": {
         "label": "Test mode",
-        "help": "Rewards are recorded but not paid. Nobody gets credit or a coupon.",
+        "help": "Rewards are recorded but not paid. Nobody gets credit, a coupon or points.",
         "locked": "Stays on until the tax ruling. Rewards are recorded but not paid."
       },
       "publish": "Publish changes",
@@ -39708,6 +39712,12 @@
         "days": "Good for (days)",
         "days-help": "Leave it empty to end with the promotion."
       },
+      "points": {
+        "on": "Points",
+        "help": "Points of the points program, ready to use at once.",
+        "count": "Number of points",
+        "count-help": "The cost check shows what they are worth."
+      },
       "limits": "Limits and test mode",
       "first-order": "Smallest first order ({currency})",
       "first-order-help": "Goods only, after discounts. Leave it empty for any amount.",
@@ -39729,8 +39739,11 @@
         "promotion-used-up": "This promotion has no budget or uses left. Raise them or choose another one.",
         "promotion-uses": "This promotion allows fewer coupons per customer than the rewarded friends per buyer.",
         "coupon-too-much": "This is more than the amount of the promotion.",
-        "no-reward": "Turn on store credit or a coupon.",
-        "reward-too-much": "Store credit and coupon together can be at most {most}.",
+        "points": "Enter a number of points from 1 to 1,000,000.",
+        "points-no-price": "These points have no value in money yet. First turn on a reward with store credit or a coupon in the points program.",
+        "points-not-open": "The points program is not open yet. Open it first, or use test mode here.",
+        "no-reward": "Turn on store credit, a coupon or points.",
+        "reward-too-much": "Store credit, coupon and points together can be worth at most {most}.",
         "budget-below-one": "The budget has to pay the rewards of at least one friend."
       }
     },
@@ -39743,8 +39756,10 @@
       "kind": {
         "REFERRER_CREDIT": "Store credit, buyer who invites",
         "REFERRER_COUPON": "Coupon, buyer who invites",
+        "REFERRER_POINTS": "Points, buyer who invites",
         "REFEREE_CREDIT": "Store credit, friend",
         "REFEREE_COUPON": "Coupon, friend",
+        "REFEREE_POINTS": "Points, friend",
         "FIRST_ORDER_DISCOUNT": "First-order discount of the friend"
       },
       "payback": "{count, plural, one {About # order of {order} pays it back.} other {About # orders of {order} pay it back.}} Each leaves about {kept} after the card fee, before free delivery.",
@@ -39758,7 +39773,7 @@
       "credit": "{amount} store credit",
       "coupon": "{amount} coupon",
       "coupon-days": "{count, plural, one {{amount} coupon, good for # day} other {{amount} coupon, good for # days}}",
-      "both": "{credit} and {coupon}"
+      "points": "{count, plural, one {# point} other {# points}}"
     },
     "terms": {
       "referrer": "Buyer who invites",
@@ -39802,7 +39817,7 @@
       "PHONE_UNKNOWN": "Phone not compared",
       "CARD_UNKNOWN": "Card not compared",
       "BUDGET_USED": "Budget used up",
-      "REWARD_UNAVAILABLE": "Coupon not available",
+      "REWARD_UNAVAILABLE": "Reward not available",
       "FRIENDS_SAME_ADDRESS": "Same address as another friend",
       "FRIENDS_SAME_PHONE": "Same phone number as another friend",
       "FRIENDS_SAME_CARD": "Same card as another friend",
@@ -39822,7 +39837,7 @@
       "PHONE_UNKNOWN": "One of them has no phone number to compare.",
       "CARD_UNKNOWN": "We could not compare the cards they paid with.",
       "BUDGET_USED": "Raise the monthly budget or wait for next month.",
-      "REWARD_UNAVAILABLE": "The promotion of the coupon ended, is paused or has nothing left.",
+      "REWARD_UNAVAILABLE": "The coupon’s promotion ended, is paused or has nothing left, or the points program is not open.",
       "FRIENDS_SAME_ADDRESS": "The same buyer invited someone else at this address. It may be a family, or one person with several accounts.",
       "FRIENDS_SAME_PHONE": "The same buyer invited someone else with this phone number.",
       "FRIENDS_SAME_CARD": "The same buyer invited someone else who paid with this card. It may be one person with several accounts.",

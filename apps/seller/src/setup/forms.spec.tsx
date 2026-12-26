@@ -316,7 +316,7 @@ describe('AddressForm', () => {
     expect(await screen.findByText('Your store time is Sydney time.')).toBeTruthy();
     expect(document.body.textContent).not.toContain('Australia/');
     expect(screen.queryByLabelText('Store time')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change ?Store time$/ }));
     const picker = screen.getByLabelText<HTMLSelectElement>('Store time');
     expect(document.activeElement).toBe(picker);
     expect([...picker.options].map((option) => option.textContent)).toEqual([
@@ -331,7 +331,7 @@ describe('AddressForm', () => {
     cleanup();
     show({ ...emptyFile, address: { line1: '1 Queen St', state: 'QLD' } });
     expect(await screen.findByText('Your store time is Brisbane time.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Change ?Store time$/ })).toBeNull();
   });
 
   it('stays to say that we are not in the area yet, and goes on at the next press', async () => {
@@ -394,14 +394,16 @@ describe('SetupHub states', () => {
     // Business name, phone and number; store name and address; address and zone.
     expect(screen.getByText('3 fields left')).toBeTruthy();
     expect(screen.getAllByText('2 fields left')).toHaveLength(2);
-    expect(screen.getAllByText('Waiting')).toHaveLength(1);
+    // What is left stands in place of "To do" and "Waiting"; Mondapac's review has only that.
+    expect(screen.getByText('This opens when the other steps are done.')).toBeTruthy();
+    expect(screen.getAllByText('To do')).toHaveLength(1);
   });
 
   it('shows the ready badge and banner when every step is saved', () => {
     render(wrap(<SetupHub file={allSaved} csrfToken="t" />));
     expect(screen.getByText('Ready to send')).toBeTruthy();
     expect(screen.getByText('Your details are ready')).toBeTruthy();
-    expect(screen.queryByText('Waiting')).toBeNull();
+    expect(screen.queryByText('This opens when the other steps are done.')).toBeNull();
   });
 
   it('leads to the first unfinished step, then to sending', () => {
@@ -492,8 +494,8 @@ describe('SetupHub', () => {
     render(wrap(<SetupHub file={{ ...emptyFile, missing: ['activity', 'slug'] }} csrfToken="t" />));
     // Account created, Email confirmed, Your business and Where you work.
     expect(screen.getAllByText('Done')).toHaveLength(4);
-    // Your store and Mondapac reviews; Check and send is Waiting.
-    expect(screen.getAllByText('To do')).toHaveLength(2);
+    // Only "Mondapac reviews": Your store says what is left.
+    expect(screen.getAllByText('To do')).toHaveLength(1);
     expect(screen.getByText('2 fields left')).toBeTruthy();
   });
 });

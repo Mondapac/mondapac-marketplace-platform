@@ -221,6 +221,7 @@ describe('reading the answers', () => {
           days: 30,
           minSpend: { amount: 4000, currency: 'AUD' },
         },
+        points: null,
       },
       minOrder: { amount: 5000, currency: 'AUD' },
       days: 30,
@@ -235,9 +236,28 @@ describe('reading the answers', () => {
       { referee: { ...COUPON, couponMinSpendMinor: undefined } },
       { referee: { ...CREDIT, creditMinor: null } },
       { referee: null },
+      { referee: { ...COUPON, points: 0 } },
+      { referee: { ...COUPON, points: '500' } },
     ]) {
       expect(friendOfferOf({ ...offer, ...wrong })).toBeUndefined();
     }
+  });
+
+  it('reads points beside money or alone, with their name', () => {
+    const points = { ...CREDIT, creditMinor: null, points: 500 };
+    const only = { ...offer, refereeRewardMinor: '0', referee: points };
+    expect(friendOfferOf({ ...only, pointsName: 'Mondapoint' })?.reward).toEqual({
+      total: { amount: 0, currency: 'AUD' },
+      credit: null,
+      coupon: null,
+      points: { count: 500, name: 'Mondapoint' },
+    });
+    expect(friendOfferOf({ ...only, pointsName: null })?.reward.points?.name).toBeNull();
+    // A sum of money with no credit and no coupon contradicts itself.
+    expect(friendOfferOf({ ...only, refereeRewardMinor: '100' })).toBeUndefined();
+    const body = me().body as Record<string, unknown>;
+    expect(myInvitesOf({ ...body, earnedPoints: 700 })?.earnedPoints).toBe(700);
+    expect(myInvitesOf({ ...body, earnedPoints: -1 })).toBeUndefined();
   });
 
   it('takes a program in test mode as none, and an answer without the flag as unreadable', () => {
@@ -518,6 +538,31 @@ describe('/account/invite', () => {
     writeText.mockRejectedValue(new Error('denied'));
     fireEvent.click(within(share).getByRole('button', { name: 'Copy link' }));
     expect(await within(share).findByText(/We could not copy it\./)).toBeTruthy();
+  });
+
+  it('tells points as points, beside money or alone, and where they are used', async () => {
+    const points = { ...CREDIT, creditMinor: null, points: 500 };
+    answers[ME] = me({
+      refereeRewardMinor: '0',
+      referee: points,
+      referrer: { ...COUPON, creditMinor: '200', points: 1 },
+      pointsName: 'Mondapoint',
+      earnedMinor: '0',
+      earnedPoints: 1500,
+    });
+    await account(<InvitePage />);
+    const share = await region('Your friend gets 500 points, you get A$10 and 1 point');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(within(share).getByRole('button', { name: 'WhatsApp' }));
+    expect(decodeURIComponent(String(open.mock.calls[0]?.[0]))).toContain('get 500 points after');
+    open.mockRestore();
+    const how = await region('How it works');
+    expect(within(how).getByText('500 points')).toBeTruthy();
+    expect(
+      within(how).getByText('A$2 of store credit, a coupon for A$8 off and 1 point'),
+    ).toBeTruthy();
+    expect(within(how).getAllByText(/^Our points are called Mondapoint\. You can/)).toHaveLength(1);
+    expect((await region('Your invites')).textContent).toContain('You earned1,500 points');
   });
 
   it('opens WhatsApp and the mail app with the link, and has no link that holds the code', async () => {
