@@ -1511,3 +1511,28 @@ old worker can record a sale without its tax fact after the pass has walked it; 
 fills it. After any rollback of the code, once the new code runs again and no old worker does, delete the Market's `tax-sales`
 and `tax-refunds` rows of `backfill_progress` as the migration role: the passes run again and fill only what is missing. Release
 order: migration, then API and worker.
+
+## The seller sign-up funnel (seller sign-up PR 4.2, 2026-12-26)
+
+Analytics > Sellers shows, for the sellers who asked for a code in the period, how many reached each stage until now and
+the median time from the stage before: started, email proven, business, store, address, sent, approved, first product, first sale.
+
+- **What counts as reached.** A stage counts the sign-ups that reached it **and every stage before it**, at the latest of
+  those times. The setup steps can end in any order, so counts never grow along the list and no time is negative
+  (`domain/seller-sign-ups.ts`).
+- **Counts only.** The answer holds nine counts, their shares and medians; no seller, id or address. Below five sign-ups in
+  the base a share or a median is null. Keys: `sellers.seller.view` and `identity.seller-access.view`, both.
+- **Not counted:** invited sellers, the old password sign-up, sign-ups from before the release, and an address that already had
+  a seller account. Who stops and comes back once the request has expired (about an hour) is a second sign-up; so, very rarely, are two first requests of one address at the same moment.
+- **An address with an account is counted until its code is entered.** Only then is it left out: before that nothing here
+  may tell it apart. So "started" can hold a few people who already sell and never entered the code.
+- **Where the times come from.** Identity keeps the sign-up itself (35 days), sellers the steps, the sending and the approval,
+  catalog the first Offer on sale, and reporting's own `seller_orders` the first sale. `reporting.sync-seller-sign-ups` copies them
+  every hour into `reporting.seller_sign_ups`. It asks only for sellers without a sale yet, 100 at a time.
+- **A time never moves once kept**, so a file sent again, a new approval or a refund changes nothing, and the figures survive the
+  purge of the seller's file. The seller id stays in the row for its 14 months; it names nobody once the file is gone (for
+  PR 0.6b, the purge of abandoned files: also run identity's erasure of the seller's access, or the id still names somebody).
+- **A part that fails** is logged as `reporting.seller-sign-ups.part-failed` with its reason, the rest goes on, and the job then
+  fails so the alarm sees it. The next run catches up; a stop of more than 35 days loses the sign-ups in between.
+- **Release order:** migration, then all API nodes and the worker, then the admin panel. An older API answers an unknown section with
+  a 400, so the panel must be last.

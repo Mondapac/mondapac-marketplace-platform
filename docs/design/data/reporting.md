@@ -23,6 +23,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
 | `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave or a buyer took with points (net revenue, PR 2.1) | a few thousand, plus one per store credit taken with points once loyalty is on |
 | `seller_tax_facts` | `(market_id, kind, source_id)` | one per paid seller order and one per succeeded refund of goods (tax section, PR 2.1) | about 103k |
+| `seller_sign_ups` | `(market_id, sign_up_id)` | one per seller sign-up with an emailed code (seller sign-up, PR 4.2) | a few thousand; at most about 10⁶ under a flood at the hourly code cap; deleted after 14 months |
 | `discount_uses` | `(market_id, discount_key, part_id)` | one per discount and seller order it fell on (marketing plan PR 0.8) | about 50k (half of the seller orders with one discount) |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 
@@ -170,6 +171,11 @@ key `(market_id, created_day, source, arm)`, `signed_up` (above zero), `ordered`
 15 rows a day. Written once per day by the roll-up; the application role has SELECT, INSERT and DELETE, no UPDATE.
 Read by ranges of the primary key.
 
+`seller_sign_ups` (migration `seller_sign_up_funnel`, seller sign-up PR 4.2): when a sign-up started and first reached each
+stage; null = not yet. Unique `(market_id, seller_id)`; index `(market_id, started_at, sign_up_id)` for a period and the purge.
+No CHECK on the order of the times: steps end in any order. The application role has SELECT, INSERT, DELETE and column UPDATE on
+everything but the keys and `started_at`.
+
 `seller_tax_facts` (migration `reporting_seller_tax_facts`, tax section PR 2.1): the seller's goods of one document in four
 parts (taxed, tax free, seller not registered, tax not saved) with their tax and the seller's status frozen on the order. No delivery: that is Mondapac's,
 in `seller_orders` and `refunds`. CHECKs: a sale's `source_id` is its seller order; no amount is negative; tax only on goods
@@ -246,6 +252,8 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   kept as long as the dashboards show history; a down migration loses all past days.
 - `guest_sign_up_days` is NOT rebuildable: identity deletes the rows behind a day once it is counted. Kept 13
   months, purged by the same job; a down migration loses all of it.
+- `seller_sign_ups` is NOT rebuildable: identity deletes a sign-up after 35 days and an abandoned file is purged. Kept 14 months,
+  purged by the job that fills it; a down migration loses all of it.
 - `inbox` rows have no purge yet, the same as the other modules' inboxes; the shared inbox
   retention, when it is added, covers this one too.
 - Revisit partitioning `sales_entries` and the rollups by `market_day` when a table passes about

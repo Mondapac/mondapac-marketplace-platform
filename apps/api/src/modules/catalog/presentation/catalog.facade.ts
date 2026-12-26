@@ -26,6 +26,7 @@ import type { ProductGroupsSystemQuery } from '../application/use-cases/product-
 import type { ProductsForLinkingQuery } from '../application/use-cases/products-for-linking.use-case';
 import type { OfferPostReviewRefer } from '../application/use-cases/offer-post-review-refer.use-case';
 import type { SellerProductOwnersQuery } from '../application/use-cases/seller-product-owners.use-case';
+import type { SellersFirstOnSaleQuery } from '../application/use-cases/sellers-first-on-sale.use-case';
 import type { SellersWithProductsQuery } from '../application/use-cases/sellers-with-products.use-case';
 import type {
   BrandProductIds,
@@ -74,6 +75,7 @@ export interface CatalogFacadeUseCases {
   readonly pendingProductRevisions: PendingProductRevisionsQuery;
   readonly sellerProductOwners: SellerProductOwnersQuery;
   readonly sellersWithProducts: SellersWithProductsQuery;
+  readonly sellersFirstOnSale: SellersFirstOnSaleQuery;
   readonly productsForLinking: ProductsForLinkingQuery;
   readonly productGroups: ProductGroupsQuery;
   readonly productGroupsSystem: ProductGroupsSystemQuery;
@@ -290,6 +292,10 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     Result<ReadonlySet<Id<'Seller'>>, AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge>
   > {
     return this.useCases.sellersWithProducts.execute(context, { sellerIds });
+  }
+
+  sellersFirstOnSale(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return this.useCases.sellersFirstOnSale.execute(context, { sellerIds });
   }
 
   productsForLinking(

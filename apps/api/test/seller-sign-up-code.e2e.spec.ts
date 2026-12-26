@@ -273,6 +273,39 @@ describe('seller sign-up with an emailed code over HTTP (integration)', () => {
       expect(fakes.events.map((e) => e.type)).toEqual([EVENT, EVENT]);
     });
 
+    it('keeps one sign-up for the funnel, whatever codes it takes, and no address (4.2)', async () => {
+      const journeys = () => [...fakes.sellerSignUpJourneys.values()];
+      const { cookie } = await opened(code);
+      after(policy.resendSeconds);
+      await post(code, '/resend', {}, cookie).expect(202);
+      const digits = await mailedCode(code);
+      expect(journeys()).toEqual([
+        {
+          marketId: code,
+          signUpId: expect.any(String) as string,
+          startedAt: START,
+          emailProvenAt: null,
+          sellerId: null,
+          hadAccount: false,
+        },
+      ]);
+      await post(code, '/verify', { code: digits }, cookie).expect(200);
+      expect(journeys()).toMatchObject([{ emailProvenAt: clock.now(), sellerId: null }]);
+      after(30);
+      await post(code, '/password', { password: PASSWORD }, cookie).expect(200);
+      const [sellerId] = [...fakes.sellerAccess.keys()];
+      expect(journeys()).toMatchObject([
+        { startedAt: START, emailProvenAt: clock.now().subtract({ seconds: 30 }), sellerId },
+      ]);
+
+      // The same address again is a new sign-up, until the right code says it has an account.
+      after(2 * 60 * 60);
+      const again = await opened(code);
+      expect(journeys()).toMatchObject([{ sellerId }, { sellerId: null, hadAccount: false }]);
+      await post(code, '/verify', { code: again.digits }, again.cookie).expect(200);
+      expect(journeys()).toMatchObject([{ sellerId }, { sellerId: null, hadAccount: true }]);
+    });
+
     it('takes a reference once, until the code ends', async () => {
       const { reference } = (await start(code)).body as { reference: string };
       const [first, second] = await Promise.all([open(code, reference), open(code, reference)]);
@@ -517,6 +550,7 @@ describe('seller sign-up with an emailed code over HTTP (integration)', () => {
         fakeHashOf(OLD_PASSWORD),
       );
       expect(fakes.sessions.size).toBe(0);
+      expect([...fakes.sellerSignUpJourneys.values()]).toMatchObject([{ hadAccount: true }]);
     });
 
     it('claims a sign-up nobody confirmed, and leaves its maker no way in', async () => {

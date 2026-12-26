@@ -82,6 +82,7 @@ const views = [
   ['analytics-orders-thin', 'thin', [1440], 'page:orders'],
   ['analytics-orders-empty', 'empty', [1440], 'page:orders'],
   ['analytics-sellers', 'full', [1440, 1280, 768, 390], 'page:sellers'],
+  ['analytics-sellers-sign-ups-few', 'sign-ups-few', [1440, 390], 'page:sellers'],
   ['analytics-sellers-failed', 'ops-failed', [1440], 'page:sellers'],
   ['analytics-sellers-counts-failed', 'counts-failed', [1440], 'page:sellers'],
   ['analytics-sellers-loading', 'loading', [1440], 'page:sellers'],

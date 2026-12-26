@@ -118,3 +118,10 @@ export {
   type BusinessIdentifierRefusal,
   type CheckedBusinessIdentifier,
 } from './business-identifier-check';
+// Seller sign-up 4.2: when sellers did each part of the setup, for reporting's funnel.
+export {
+  MAX_SETUP_PROGRESS_IDS,
+  SELLER_SETUP_PROGRESS,
+  type SellerSetupProgress,
+  type SellerSetupProgressReader,
+} from './seller-setup-progress.contract';

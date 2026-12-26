@@ -13,6 +13,7 @@ import {
 } from '../../domain/seller-sign-up-request';
 import { reservationVerdict, type ThrottleRule } from '../../domain/throttle';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
+import type { SellerSignUpJourneyRepository } from '../ports/seller-sign-up-journey.repository';
 import type {
   SellerSignUpHolder,
   SellerSignUpRequestRepository,
@@ -27,6 +28,7 @@ export const SELLER_SIGN_UP_CODE_KEY = 'email-code.seller-sign-up';
 export interface RequestSignUpCodeDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly sellerSignUps: SellerSignUpRequestRepository;
+  readonly sellerSignUpJourneys: SellerSignUpJourneyRepository;
   readonly throttles: ThrottleRepository;
   readonly keys: ThrottleKeys;
   readonly outbox: OutboxWriter;
@@ -60,7 +62,7 @@ export type SignUpCodeOutcome = 'requested' | 'held' | 'gone';
  *    `mail.account` (3 an hour per address) and `mail.origin`.
  * 2. One unit: the resend gap, a password that is being chosen after a right code, then the Market's
  *    hourly cap of seller sign-up codes. Only when all let it go is the address's request replaced
- *    and the event recorded. A request that one of these holds gives the address its count back.
+ *    and the event recorded, with the sign-up in reporting's funnel (4.2). A request that one of these holds gives the address its count back.
  *
  * Throws when a store cannot be reached; the caller answers `access.unavailable`.
  */
@@ -127,6 +129,12 @@ export async function requestSignUpCode(
         await releaseMailAttempt(deps, context, attempt);
         return ok(holder.kind === 'browser' ? 'gone' : 'held');
       }
+      await deps.sellerSignUpJourneys.asked(market, {
+        id: deps.ids.next<'SellerSignUpJourney'>(),
+        requestId: created.id,
+        replaces: latest?.id ?? null,
+        at: now,
+      });
       await deps.outbox.append(context, [
         SellerSignUpCodeRequested.record({
           aggregateId: created.id,

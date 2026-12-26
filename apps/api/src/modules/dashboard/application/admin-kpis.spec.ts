@@ -32,6 +32,7 @@ import type {
   NewBuyersAnswer,
   OrdersByStateAnswer,
   RunningDiscountsAnswer,
+  SellerSignUpsAnswer,
   ShopReferralsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
@@ -435,6 +436,18 @@ const netRevenue = {
   deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
   estimatedDeliveries: 212,
 } as unknown as NetRevenueBreakdownAnswer;
+const sellerSignUps = {
+  period: finance.period,
+  generatedAt: Temporal.Instant.from('2026-11-15T02:00:00Z'),
+  funnel: {
+    stages: [
+      { stage: 'started', count: 8, ofStartedBp: 10_000, ofPreviousBp: null, medianSeconds: null },
+      { stage: 'emailProven', count: 6, ofStartedBp: 7500, ofPreviousBp: 7500, medianSeconds: 90 },
+    ],
+    startToSubmittedSeconds: null,
+  },
+} satisfies SellerSignUpsAnswer;
+
 const commission = {
   period: finance.period,
   currency: 'AUD',
@@ -682,6 +695,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('net-revenue');
         return Promise.resolve(ok(netRevenue));
       },
+      marketplaceSellerSignUps: () => {
+        asked.push('seller-sign-ups');
+        return Promise.resolve(ok(sellerSignUps));
+      },
       marketplaceCommission: () => {
         asked.push('commission');
         return Promise.resolve(ok(commission));
@@ -806,6 +823,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       commission: { at: (a) => a.commission, reads: ['commission'] },
       'abandoned-carts': { at: (a) => a.abandonedCarts, reads: ['abandoned-carts'] },
       reviews: { at: (a) => a.reviews, reads: ['reviews'] },
+      'seller-sign-ups': { at: (a) => a.sellerSignUps, reads: ['seller-sign-ups'] },
       'top-sellers': { at: (a) => a.topSellers, reads: ['top-sellers'] },
       'top-categories': { at: (a) => a.topCategories, reads: ['top-categories'] },
       'uncertified-listings': { at: (a) => a.health?.uncertifiedListings, reads: ['claims'] },
@@ -864,13 +882,14 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
 
     it('reads every section but the highlights and the net revenue when none is named', async () => {
       const answer = await read(EVERY_KEY, null);
-      const byName = [...HIGHLIGHTS, 'net-revenue', 'commission'];
+      const byName = [...HIGHLIGHTS, 'net-revenue', 'commission', 'seller-sign-ups'];
       const usual = NAMES.filter((name) => !byName.includes(name));
       expect([...asked].sort()).toEqual(
         [...new Set(usual.flatMap((n) => SECTIONS[n].reads))].sort(),
       );
       for (const name of usual) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
       expect([answer.highlights, answer.netRevenue, answer.commission]).toEqual([null, null, null]);
+      expect(answer.sellerSignUps).toBeNull();
       expect(adminKpisBody({ ...answer, operations: null })).toMatchObject({
         highlights: null,
         netRevenue: null,
@@ -1098,6 +1117,20 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           estimatedDeliveries: 212,
         },
       });
+    });
+
+    it('answers the seller sign-ups only with both keys of the Sellers list', async () => {
+      const both = [
+        'sellers.seller.view',
+        'identity.seller-access.view',
+      ] as unknown as readonly PermissionKey[];
+      for (const key of both) {
+        expect((await read([key], ['seller-sign-ups'])).sellerSignUps).toBeNull();
+      }
+      expect(asked).toEqual([]);
+      const body = adminKpisBody(await read(both, ['seller-sign-ups']));
+      expect(body.sellerSignUps).toEqual({ status: 'ok', kpis: sellerSignUps.funnel });
+      expect(body.period).not.toBeNull();
     });
 
     it('answers the commission alone to a viewer with only the money key', async () => {
