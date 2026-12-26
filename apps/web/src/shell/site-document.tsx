@@ -90,11 +90,11 @@ export const siteViewport = {
  * 4.0 6.4.3). Never add an `app/layout.tsx`: with one, both groups are one document again.
  */
 export async function SiteDocument({
-  customer = null,
+  customer: customerRead = null,
   children,
 }: {
-  /** The signed-in customer when the server read it for this page (checkout). */
-  readonly customer?: CheckoutCustomer | null;
+  /** The signed-in customer when the server reads it for this page (checkout). */
+  readonly customer?: Promise<CheckoutCustomer | null> | null;
   readonly children: ReactNode;
 }) {
   const [
@@ -117,6 +117,7 @@ export async function SiteDocument({
     megaMenu,
     campaignsAvailable,
     published,
+    customer,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -137,6 +138,7 @@ export async function SiteDocument({
     loadMegaMenu(),
     loadLinkCounting(),
     readPublishedLocales(),
+    customerRead,
   ]);
   const ga4Id = analyticsIdOf(site, incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);

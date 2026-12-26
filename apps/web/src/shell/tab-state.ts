@@ -105,11 +105,13 @@ const unitsOf = (v: unknown): number | null => (isCount(v) && v > 0 ? v : null);
 export function readStockChanges(): readonly StockChange[] | null {
   const kept = read(NOTICE_KEY);
   if (!Array.isArray(kept)) return null;
-  const changes = kept.flatMap((c: unknown) =>
-    isRecord(c) && isText(c.item) && isCount(c.was) && isCount(c.now)
-      ? [{ item: c.item, was: c.was, now: c.now }]
-      : [],
-  );
+  const changes = kept
+    .slice(0, MAX_ENTRIES)
+    .flatMap((c: unknown) =>
+      isRecord(c) && isText(c.item) && isCount(c.was) && isCount(c.now)
+        ? [{ item: c.item, was: c.was, now: c.now }]
+        : [],
+    );
   return changes.length === 0 ? null : changes;
 }
 export const writeStockChanges = (changes: readonly StockChange[] | null): void =>
@@ -151,12 +153,16 @@ export function readKeptOrder(): KeptOrder | null {
 export function keepOrder(orderId: string, lines: Readonly<Record<string, number>>): void {
   if (UUID.test(orderId)) write(ORDER_KEY, { orderId, at: Date.now(), lines });
 }
+/** The buyer changed the cart, or the order was not paid: the cart shown is the API's again. */
+export function forgetOrderedLines(): void {
+  const order = readKeptOrder();
+  if (order !== null) write(ORDER_KEY, { ...order, lines: {} });
+}
 export const forgetOrder = (): void => write(ORDER_KEY, null);
 
 /**
  * The cart lines (id to units) of the order just placed. The API empties the cart once Stripe's
- * event confirms the payment, so a page loaded before that would show the paid items again. Only
- * lines with the units that were ordered: a line the buyer changed since is shown.
+ * event confirms the payment, so a page loaded before that would show the paid items again.
  */
 export function orderedLines(now = Date.now()): KeptOrder['lines'] {
   const order = readKeptOrder();

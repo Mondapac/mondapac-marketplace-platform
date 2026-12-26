@@ -2147,6 +2147,7 @@
     "no-order": "There is no recent order to show.",
     "hosted-done-title": "Thank you. We are confirming your payment.",
     "hosted-done-body": "Order {reference} shows in your orders once your payment is confirmed, and a confirmation is sent by email. If the payment does not go through, nothing is charged.",
+    "kept-confirmed": "{has, select, yes {Order {reference}} other {Your order}} is confirmed. Follow it in your orders.",
     "hosted-done-body-plain": "Your order shows in your orders once your payment is confirmed, and a confirmation is sent by email. If the payment does not go through, nothing is charged.",
     "summary-toggle": "Order summary",
     "summary-items": "{count, plural, one {# item} other {# items}}",

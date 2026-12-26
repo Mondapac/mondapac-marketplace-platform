@@ -12,6 +12,6 @@ export {
  * Every visit loads it anew, so the server reads who is signed in: the buyer sees the address step
  * at once, not the log-in step until the browser has asked.
  */
-export default async function CheckoutLayout({ children }: { readonly children: ReactNode }) {
-  return <SiteDocument customer={await loadCustomer()}>{children}</SiteDocument>;
+export default function CheckoutLayout({ children }: { readonly children: ReactNode }) {
+  return <SiteDocument customer={loadCustomer()}>{children}</SiteDocument>;
 }

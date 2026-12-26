@@ -25,7 +25,7 @@ export function CartDrawer() {
   const locale = useLocale();
   const router = useRouter();
   const path = usePathname();
-  const { cartOpen: open, setCartOpen, online, whenCartSent } = useStore();
+  const { cartOpen: open, setCartOpen, online, whenCartSent, openingCheckout } = useStore();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
@@ -51,8 +51,13 @@ export function CartDrawer() {
 
   const close = () => setCartOpen(false);
   const go = (href: string) => {
-    close();
-    whenCartSent(() => router.push(href));
+    const leave = () => {
+      close();
+      router.push(href);
+    };
+    // Checkout is a new document, which reads the cart: the drawer stays while a change is on its way.
+    if (href === '/checkout') whenCartSent(leave);
+    else leave();
   };
   const [blocked] = view?.blocked ?? [];
 
@@ -146,6 +151,7 @@ export function CartDrawer() {
                 className="btn ctl"
                 type="button"
                 aria-disabled={blocked || !online ? true : undefined}
+                aria-busy={openingCheckout || undefined}
                 onClick={() => {
                   if (!online) return;
                   go(blocked ? `/cart#${groupAnchor(blocked.seller.id)}` : '/checkout');

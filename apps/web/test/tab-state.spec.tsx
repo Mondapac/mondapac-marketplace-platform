@@ -190,6 +190,21 @@ describe('a cart change on its way when the buyer goes to checkout', () => {
     expect(calls.find((c) => c.call === 'GET cart')?.keepalive).toBeUndefined();
   });
 
+  it('drops the move to checkout when the buyer does something else meanwhile', async () => {
+    await open();
+    let answer!: (a: Answer) => void;
+    answers[`PUT cart/items/${LINE}`] = new Promise((resolve) => (answer = resolve));
+    act(() => store.add(KEY, { amount: 1250, currency: 'AUD' }, 12));
+    const go = vi.fn();
+    act(() => store.whenCartSent(go));
+    expect(store.openingCheckout).toBe(true);
+    act(() => document.body.click());
+    expect(store.openingCheckout).toBe(false);
+    await act(async () => answer({ status: 200, body: {} }));
+    await waitFor(() => expect(asked('GET cart')).toBe(1));
+    expect(go).not.toHaveBeenCalled();
+  });
+
   it('never holds the buyer longer than the limit, and goes once', async () => {
     await open();
     vi.useFakeTimers();
@@ -241,6 +256,36 @@ describe('who is signed in', () => {
   });
 });
 
+describe("an account's saved items", () => {
+  const withList = async () => {
+    answers['GET identity/customer/session'] = signedIn;
+    answers['GET cart/saved'] = {
+      status: 200,
+      body: { items: [{ savedId: ORDER, ...cartBody(1).groups[0]!.lines[0]! }] },
+    };
+    await open({ initialCustomer: JO });
+    await waitFor(() => expect(store.saved).toEqual([KEY]));
+  };
+
+  it('are not kept as a guest list when the session ends at Pay', async () => {
+    await withList();
+    act(() => store.setCustomer(null));
+    expect(readGuestLists().saved).toEqual({});
+  });
+
+  it('leave a page shown again after a log out in checkout', async () => {
+    await withList();
+    answers['GET identity/customer/session'] = signedOut;
+    await act(async () => {
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(store.customer).toBeNull());
+    expect(store.saved).toEqual([]);
+    expect(readGuestLists().saved).toEqual({});
+  });
+});
+
 describe('a page the browser shows again as it was left', () => {
   const shown = (persisted: boolean) =>
     act(async () => {
@@ -288,6 +333,46 @@ describe('the order just placed', () => {
     expect(store.cart[KEY]?.quantity).toBe(1);
   });
 
+  it('never hides a line beside others: checkout prices the whole cart', async () => {
+    keepOrder(ORDER, { [LINE]: 1 });
+    const body = cartBody(1);
+    const [line] = body.groups[0]!.lines;
+    const more = '11111111-1111-4111-8111-111111111111';
+    body.groups[0]!.lines.push({ ...line!, lineId: more, variantId: more });
+    await open({ initialLiveCart: liveCartOf(body, null)! });
+    expect(Object.keys(store.cart)).toHaveLength(2);
+  });
+
+  it('shows the same item, bought again, in the quantity of the order', async () => {
+    await open({ initialCustomer: JO });
+    act(() => store.cartOrdered(ORDER));
+    act(() => store.add(KEY, { amount: 1250, currency: 'AUD' }, 12));
+    await waitFor(() => expect(asked('GET cart')).toBe(1));
+    await act(async () => Promise.resolve());
+    expect(store.cart[KEY]?.quantity).toBe(1);
+    expect(readKeptOrder()?.orderId).toBe(ORDER);
+  });
+
+  it('gives the cart back when the order was cancelled meanwhile', async () => {
+    keepOrder(ORDER, { [LINE]: 1 });
+    answers['GET identity/customer/session'] = signedIn;
+    answers[`GET orders/${ORDER}`] = { status: 200, body: { status: 'cancelled' } };
+    await open({ initialCustomer: JO });
+    await waitFor(() => expect(store.cart[KEY]?.quantity).toBe(1));
+  });
+
+  it('keeps saying that the payment failed, after a reload too', async () => {
+    keepOrder(ORDER, { [LINE]: 1 });
+    answers['GET identity/customer/session'] = signedIn;
+    answers[`GET orders/${ORDER}`] = { status: 200, body: { status: 'cancelled' } };
+    await open({ initialCustomer: JO }, <Confirmation />);
+    const again = () => screen.queryByRole('heading', { name: messages.checkout['try-again'] });
+    await waitFor(() => expect(again()).not.toBeNull());
+    await waitFor(() => expect(readKeptOrder()).toBeNull());
+    await waitFor(() => expect(store.cart[KEY]?.quantity).toBe(1));
+    expect(again()).not.toBeNull();
+  });
+
   it('stops hiding after a while, and forgets the order at log out', async () => {
     keepOrder(ORDER, { [LINE]: 1 });
     expect(orderedLines(Date.now() + ORDERED_LINES_MS - 1000)).toEqual({ [LINE]: 1 });
@@ -316,6 +401,8 @@ describe('the order just placed', () => {
     expect(
       await screen.findByText('Thank you, Jo. Your order is placed.', {}, { timeout: 3000 }),
     ).toBeTruthy();
+    expect(await screen.findByText(/^Order .*MP-7K3D-9QXA.* is confirmed\./u)).toBeTruthy();
+    expect(screen.queryByText(/nothing is charged/u)).toBeNull();
   });
 
   it('says there is no order in a tab that placed none', async () => {
@@ -324,6 +411,7 @@ describe('the order just placed', () => {
   });
 
   it('empties the cart on the return from a bank check, and keeps only an order that waits', async () => {
+    answers['GET identity/customer/session'] = signedIn;
     await open({ initialCustomer: JO }, <PaymentReturned reference="MP-7K3D-9QXA" />);
     expect(store.cart).toEqual({});
     expect(readKeptOrder()).toBeNull();

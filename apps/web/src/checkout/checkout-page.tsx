@@ -320,7 +320,18 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   useEffect(() => {
     if (blocked && known && !placed.current) router.replace('/cart');
   }, [blocked, known, router]);
-  if (!view || blocked) return null;
+  const title = (
+    <div className="ctitle">
+      <h1>{t('title')}</h1>
+    </div>
+  );
+  if (!view || blocked) {
+    return known ? null : (
+      <div className="cwrap" aria-busy>
+        {title}
+      </div>
+    );
+  }
 
   const addressLine = saved
     ? recipientLine(saved, locale)
@@ -552,11 +563,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setFresh({ ...EMPTY_ADDRESS, mode: 'manual' });
     setSavingNew('idle');
   };
-  const title = (
-    <div className="ctitle">
-      <h1>{t('title')}</h1>
-    </div>
-  );
   if (!customer)
     return (
       <div className="cwrap">

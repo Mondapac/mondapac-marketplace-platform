@@ -62,7 +62,8 @@ export function CartPage({ guest = false }: { readonly guest?: boolean }) {
   const tc = useTranslations('catalog');
   const locale = useLocale();
   const router = useRouter();
-  const { customer, online, stockChanges, setStockChanges, whenCartSent } = useStore();
+  const { customer, online, stockChanges, setStockChanges, whenCartSent, openingCheckout } =
+    useStore();
   const view = useServerPricedView();
   const [notice, setNotice] = useState(true);
   const food = useCartFoodCheck(view);
@@ -167,6 +168,7 @@ export function CartPage({ guest = false }: { readonly guest?: boolean }) {
           className="btn ctl"
           type="button"
           aria-disabled={view.blocked.length > 0 || !online || undefined}
+          aria-busy={openingCheckout || undefined}
           onClick={checkout}
         >
           {t('checkout')}
@@ -233,7 +235,7 @@ function CheckoutAction({
 }) {
   const t = useTranslations('cart');
   const locale = useLocale();
-  const { online } = useStore();
+  const { online, openingCheckout } = useStore();
   const [first] = view.blocked;
   return (
     <>
@@ -254,6 +256,7 @@ function CheckoutAction({
         className="btn wide ctl"
         type="button"
         aria-disabled={first || !online ? true : undefined}
+        aria-busy={openingCheckout || undefined}
         onClick={onCheckout}
       >
         {t('checkout')}

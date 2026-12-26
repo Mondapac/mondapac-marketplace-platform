@@ -1992,11 +1992,13 @@ root layouts, whatever the way: a link, `router.push`, Back, Forward or the assi
   `sf-guest-lists` (a guest's saved items), `sf-placed-order` (id, time and line units of the last order) and
   `sf-cart-moving` (a cart change was on its way). Never an address, an email, a token or anything of the card.
 - **A cart change on its way.** Checkout's server reads the cart, so the buttons to checkout wait for the API's
-  answer first (`whenCartSent`, at most 4 seconds). A change still on its way is sent with `keepalive`, and the
-  next page reads the cart again.
+  answer first (`whenCartSent`, at most 4 seconds; the button is busy, and a click, Escape or Back drops the
+  move). A request already sent goes on with `keepalive` when the page leaves, and the next page reads the cart
+  again; changes queued behind it are lost.
 - **After Pay** the API empties the cart when Stripe's event arrives. Until then (10 minutes at most) the site
-  hides the lines of that order, only while their quantity is the one ordered. Back to the confirmation, or a
-  reload of it, shows the order's number and state, not its lines.
+  shows an empty cart, only while the API's cart is exactly that order. Never one line hidden beside others: the
+  API prices its whole cart. A change by the buyer, or an order that was not paid, shows the API's cart again.
+  Back to the confirmation, or a reload of it, shows the order's number and state, not its lines.
 - **Signed-in buyers** see the address step at once: the checkout layout reads the session and the address book
   on the server (`src/storefront/customer-source.ts`), only when the browser has a session cookie.
 - **Different for the buyer:** a page load on the way in and out, and an open assistant chat closes. The pages

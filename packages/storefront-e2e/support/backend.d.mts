@@ -75,6 +75,12 @@ export function sellerSale(
   productName: string,
   bps: number,
 ): Promise<() => Promise<void>>;
+/** A seller's discount code, a percentage off their part of the cart; answers how to end it. */
+export function sellerCode(
+  sellerKey: string,
+  code: string,
+  bps: number,
+): Promise<() => Promise<void>>;
 export function courierOrderByApi(
   buyer: Buyer,
   lines: readonly OrderLine[],

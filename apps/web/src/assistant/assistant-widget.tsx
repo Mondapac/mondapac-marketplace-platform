@@ -833,7 +833,8 @@ export function AssistantWidget({
 
   const go = (href: string) => {
     if (sheet) setOpen(false);
-    whenCartSent(() => router.push(href));
+    if (href === '/checkout') whenCartSent(() => router.push(href));
+    else router.push(href);
   };
 
   const submit = (event: FormEvent) => {

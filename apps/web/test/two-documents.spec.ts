@@ -28,18 +28,37 @@ describe('checkout is a document of its own', () => {
       '(checkout)/checkout/page.tsx',
       '(checkout)/checkout/success/page.tsx',
     ]);
-    // No other group answers an address under /checkout.
-    expect(all.filter((path) => /^\(shop\)\/(?:\([^)]*\)\/)*checkout\//u.test(path))).toEqual([]);
+    // No shop route draws checkout: under its address, in a parallel slot or by intercepting it.
+    expect(
+      all
+        .filter((path) =>
+          path
+            .split('/')
+            .slice(0, -1)
+            .some((part) => part.startsWith('@') || /^(?:\(\.+\))*checkout$/u.test(part)),
+        )
+        .filter((path) => !path.startsWith('(checkout)/')),
+    ).toEqual([]);
   });
 
-  it('keeps the card fields in the checkout folder', () => {
-    const src = join(import.meta.dirname, '../src');
-    const users = readdirSync(src, { recursive: true, encoding: 'utf8' })
-      .filter((path) => /\.tsx?$/u.test(path))
-      .filter((path) =>
-        /from '[^']*\/stripe-card\.ts'/u.test(readFileSync(join(src, path), 'utf8')),
-      );
-    expect(users.length).toBeGreaterThan(0);
-    expect(users.filter((path) => !/^checkout[\\/]/u.test(path))).toEqual([]);
+  it('lets only checkout import the card fields and what holds them', () => {
+    const web = join(app, '..');
+    const code = ['app', 'src'].flatMap((root) =>
+      readdirSync(join(web, root), { recursive: true, encoding: 'utf8' })
+        .filter((path) => /\.tsx?$/u.test(path))
+        .map((path) => `${root}/${path.replaceAll('\\', '/')}`),
+    );
+    // Static and `import()` alike: any quoted path to the file.
+    const users = (file: string) =>
+      code.filter((path) => {
+        const text = readFileSync(join(web, path), 'utf8');
+        return new RegExp(`['"][^'"\\n]*/${file}(?:\\.tsx?)?['"]`, 'u').test(text);
+      });
+    const outside = (path: string) => !/^(?:src\/checkout|app\/\(checkout\))\//u.test(path);
+    for (const file of ['stripe-card', 'payment-section']) {
+      expect(users(file).length).toBeGreaterThan(0);
+      expect(users(file).filter(outside)).toEqual([]);
+    }
+    expect(users('checkout-page')).toEqual(['app/(checkout)/checkout/page.tsx']);
   });
 });

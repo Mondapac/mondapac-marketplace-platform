@@ -57,6 +57,7 @@ import { checkReachable, reachable } from './connection.ts';
 import { coversPage, type OpenLayers } from './open-layers.ts';
 import {
   forgetOrder,
+  forgetOrderedLines,
   keepOrder,
   markCartMoving,
   orderedLines,
@@ -146,9 +147,12 @@ interface StoreState {
   readonly refreshCart: () => Promise<void>;
   /**
    * Runs `then` once the API has every cart change made so far (at once when it has), or after
-   * {@link CART_WAIT_MS}. Before going to checkout: it is a new document, which reads the cart.
+   * {@link CART_WAIT_MS}. Before going to checkout: it is a new document, which reads the cart. A
+   * buyer who does something else meanwhile (a click, Escape, Back) stays where they are.
    */
   readonly whenCartSent: (then: () => void) => void;
+  /** Checkout was pressed and waits for the cart: the button says so. */
+  readonly openingCheckout: boolean;
   /** Live: the cart shown was read for the signed-in buyer, not as the guest they were before. */
   readonly accountCart: boolean;
   /**
@@ -277,16 +281,18 @@ interface StoreState {
   readonly checkConnection: () => Promise<boolean>;
 }
 
-/** A cart as the API has it, without the lines of the order this tab just placed. */
+/**
+ * A cart as the API has it, or an empty one while it is exactly the order this tab just placed. All
+ * or nothing: the API prices and orders its whole cart, so no line of it may be hidden beside others.
+ */
 function withoutOrdered(next: LiveCart): Cart {
   const ordered = orderedLines();
-  if (Object.keys(ordered).length === 0) return next.cart;
-  return Object.fromEntries(
-    Object.entries(next.cart).filter(([key, line]) => {
-      const lineId = next.lineIds[key];
-      return lineId === undefined || ordered[lineId] !== line.quantity;
-    }),
-  );
+  const lines = Object.entries(next.cart);
+  const same =
+    lines.length > 0 &&
+    lines.length === Object.keys(ordered).length &&
+    lines.every(([key, line]) => ordered[next.lineIds[key] ?? ''] === line.quantity);
+  return same ? {} : next.cart;
 }
 
 const StoreContext = createContext<StoreState | null>(null);
@@ -346,6 +352,8 @@ export function StoreProvider({
   const [saved, setSaved] = useState<readonly string[]>([]);
   // What saved items look like: they are no longer in the cart read.
   const savedItems = useRef<Readonly<Record<string, CartItem>>>({});
+  /** The API's id of each item of an account's list; a guest's items have none. */
+  const savedIds = useRef<Record<string, string>>({});
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const [codesOn, setCodesOn] = useState(false);
   const [coupons, setCoupons] = useState<readonly CartCoupon[]>([]);
@@ -370,6 +378,11 @@ export function StoreProvider({
   // or a reload, keeps them. Read once after the first render (never during it: the server has no
   // storage) and written on every change after that.
   const [draftRead, setDraftRead] = useState(false);
+  const showGuestList = useCallback((items: Readonly<Record<string, CartItem>>) => {
+    savedItems.current = items;
+    setSaved(Object.keys(items));
+    setSource((current) => ({ ...current, items: { ...current.items, ...items } }));
+  }, []);
   const [stockChanges, setStockChanges] = useState<readonly StockChange[] | null>(null);
   useEffect(() => {
     const draft = readDraft();
@@ -382,12 +395,7 @@ export function StoreProvider({
     const changes = readStockChanges();
     if (changes !== null) setStockChanges(changes);
     const lists = readGuestLists();
-    const savedKeys = Object.keys(lists.saved);
-    if (savedKeys.length > 0) {
-      savedItems.current = lists.saved;
-      setSaved(savedKeys);
-      setSource((current) => ({ ...current, items: { ...current.items, ...lists.saved } }));
-    }
+    if (Object.keys(lists.saved).length > 0) showGuestList(lists.saved);
     if (!live && Object.keys(initialCart).length === 0 && Object.keys(lists.units).length > 0) {
       setCart(sampleCartOf(lists.units, cartSource.items));
     }
@@ -400,7 +408,8 @@ export function StoreProvider({
   // A guest's saved items (an account's are the API's), and the cart where there is no API.
   useEffect(() => {
     if (!draftRead) return;
-    const kept = customer === null ? saved : [];
+    // The session can end while the account's list is still on the page: that list is never kept.
+    const kept = customer === null ? saved.filter((id) => savedIds.current[id] === undefined) : [];
     writeGuestLists({
       saved: Object.fromEntries(
         kept.flatMap((id) => {
@@ -513,11 +522,12 @@ export function StoreProvider({
   const cartRef = useRef(cart);
   cartRef.current = cart;
   const lineIds = useRef<Record<string, string>>(initialLiveCart?.lineIds ?? {});
-  const savedIds = useRef<Record<string, string>>({});
   const customerRef = useRef(customer);
   customerRef.current = customer;
   const queue = useRef<Promise<void>>(Promise.resolve());
   const waiting = useRef(0);
+  // The last change itself, without the reads after it.
+  const sent = useRef<Promise<unknown>>(Promise.resolve());
   const photo = useMemo(
     () => (photoBase === null ? null : photoUrlBuilder(photoBase.origin, photoBase.marketId)),
     [photoBase],
@@ -557,15 +567,14 @@ export function StoreProvider({
   const send = useCallback(
     (change: () => Promise<unknown>, alsoSaved = false) => {
       waiting.current += 1;
-      queue.current = queue.current
-        .then(change)
-        .catch(() => undefined)
-        .then(async () => {
-          waiting.current -= 1;
-          if (waiting.current > 0) return;
-          await readCart();
-          if (alsoSaved && customerRef.current !== null) await readSaved();
-        });
+      const done = queue.current.then(change).catch(() => undefined);
+      sent.current = done;
+      queue.current = done.then(async () => {
+        waiting.current -= 1;
+        if (waiting.current > 0) return;
+        await readCart();
+        if (alsoSaved && customerRef.current !== null) await readSaved();
+      });
     },
     [readCart, readSaved],
   );
@@ -597,7 +606,9 @@ export function StoreProvider({
       const updated = next(cartRef.current);
       cartRef.current = updated;
       setCart(updated);
-      if (live) syncLine(id);
+      if (!live) return;
+      forgetOrderedLines();
+      syncLine(id);
     },
     [live, syncLine],
   );
@@ -628,21 +639,43 @@ export function StoreProvider({
     },
     [send],
   );
+  const [openingCheckout, setOpeningCheckout] = useState(false);
+  const stopWaiting = useRef<(() => void) | null>(null);
   const whenCartSent = useCallback((then: () => void) => {
+    stopWaiting.current?.();
     if (waiting.current === 0) {
       then();
       return;
     }
-    let done = false;
-    const once = () => {
-      if (done) return;
-      done = true;
+    const stop = () => {
       clearTimeout(timer);
+      document.removeEventListener('click', cancel, true);
+      document.removeEventListener('keydown', escape, true);
+      window.removeEventListener('popstate', cancel);
+      stopWaiting.current = null;
+    };
+    const cancel = () => {
+      stop();
+      setOpeningCheckout(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancel();
+    };
+    const once = () => {
+      if (stopWaiting.current !== stop) return;
+      stop();
       then();
     };
     const timer = setTimeout(once, CART_WAIT_MS);
-    void queue.current.then(once);
+    stopWaiting.current = stop;
+    // The capture phase of the press that asked for this is over: only a later one counts.
+    document.addEventListener('click', cancel, true);
+    document.addEventListener('keydown', escape, true);
+    window.addEventListener('popstate', cancel);
+    setOpeningCheckout(true);
+    void sent.current.then(once);
   }, []);
+  useEffect(() => () => stopWaiting.current?.(), []);
   // A page that goes away with a change on its way (sent with `keepalive`): the next one reads the
   // cart again in the browser, since its server may have read it too early.
   useEffect(() => {
@@ -723,6 +756,7 @@ export function StoreProvider({
       const savedId = savedIds.current[id];
       if (live && customerRef.current !== null && savedId !== undefined) {
         const updated = addOne(cartRef.current, id, item.price, lineLimit(item.lowStock));
+        forgetOrderedLines();
         cartRef.current = updated;
         setCart(updated);
         send(() => api.moveSavedToCart(savedId), true);
@@ -753,6 +787,15 @@ export function StoreProvider({
     (cartToo: boolean) => {
       let current = true;
       if (cartToo) void readCart();
+      const order = readKeptOrder();
+      if (order !== null && Object.keys(orderedLines()).length > 0) {
+        // An order that was not paid gives its cart back.
+        void api.readOrderOutcome(order.orderId).then((answer) => {
+          if (!current || answer.kind !== 'ok' || answer.value !== 'not-paid') return;
+          forgetOrderedLines();
+          void readCart();
+        });
+      }
       void readVisitor().then(({ customer: read, known }) => {
         if (!current) return;
         setSessionUnknown(!known);
@@ -765,7 +808,12 @@ export function StoreProvider({
         } else {
           // The server read a customer for this page, but the session has ended since.
           if (known && customerRef.current !== null) {
+            // As a log out: on a shared computer the account's list and order go with it.
             customerRef.current = null;
+            savedIds.current = {};
+            savedItems.current = {};
+            setSaved([]);
+            forgetOrder();
             setCustomer(null);
           }
           // Still a guest: an address whose code ended while the page was away goes now.
@@ -801,6 +849,8 @@ export function StoreProvider({
       setDiscount(draft.discount);
       setLeftWith(draft.leftWith);
       setStockChanges(readStockChanges());
+      setOpeningCheckout(false);
+      if (customerRef.current === null) showGuestList(readGuestLists().saved);
       takeCartMoving();
       stop?.();
       stop = readAll(true);
@@ -810,7 +860,7 @@ export function StoreProvider({
       window.removeEventListener('pageshow', shown);
       stop?.();
     };
-  }, [live, readAll]);
+  }, [live, readAll, showGuestList]);
   // The API has just started a session (sign-in or email confirmation): read who it is.
   const startSession = useCallback(async (): Promise<'ok' | 'failed'> => {
     clearPendingCode();
@@ -934,6 +984,7 @@ export function StoreProvider({
       cartReady,
       tabRead: draftRead,
       whenCartSent,
+      openingCheckout,
       discount,
       setDiscount,
       codesOn,
@@ -1015,6 +1066,7 @@ export function StoreProvider({
       cartReady,
       draftRead,
       whenCartSent,
+      openingCheckout,
       discount,
       codesOn,
       coupons,

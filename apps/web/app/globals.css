@@ -1289,6 +1289,10 @@ svg {
 .btn:hover {
   background: var(--sf-teal-hover);
 }
+.btn[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
 .btn.alt {
   background: var(--sf-ink);
 }
