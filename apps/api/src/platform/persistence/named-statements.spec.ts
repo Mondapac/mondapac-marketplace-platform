@@ -362,6 +362,21 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts locks in market %s', (c
     expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
   });
 
+  it('takes the seller rewards advisory lock keyed on the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ locked: true }]);
+    const rows = await runNamedStatement(runner, market, 'commission-payouts.lock-seller-rewards', {
+      sellerId: ID(7),
+    });
+    expect(rows).toEqual([{ locked: true }]);
+    expect(seen[0]!.sql).toContain('pg_advisory_xact_lock(');
+    expect(seen[0]!.sql).toContain('1715::int4');
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId, ID(7)]);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
+  });
+
   it('refuses a malformed id, and a missing advisory row', async () => {
     const { runner } = runnerAnswering([]);
     await expect(
@@ -377,6 +392,16 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts locks in market %s', (c
     await expect(
       runNamedStatement(runner, market, 'commission-payouts.lock-seller-order', {
         sellerOrderId: ID(6),
+      }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(
+      runNamedStatement(runner, market, 'commission-payouts.lock-seller-rewards', {
+        sellerId: 'x',
+      }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(
+      runNamedStatement(runner, market, 'commission-payouts.lock-seller-rewards', {
+        sellerId: ID(7),
       }),
     ).rejects.toBeInstanceOf(NamedStatementRefusedError);
   });

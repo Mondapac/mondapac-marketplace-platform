@@ -5,9 +5,9 @@ import type {
   AdminCreditReportPage,
 } from '../../contracts/wallet-reporting.facade';
 import {
-  adminCreditsGiven,
-  type AdminCreditReportDependencies,
-  type AdminCreditsGivenInput,
+  creditsGiven,
+  type CreditReportDependencies,
+  type CreditsGivenInput,
 } from '../admin-credit-report-flow';
 
 /**
@@ -15,7 +15,7 @@ import {
  * a time, for reporting's backfill and reconcile. Rule `system`.
  */
 export class AdminCreditsGivenQuery extends UseCase<
-  AdminCreditsGivenInput,
+  CreditsGivenInput,
   AdminCreditReportPage,
   AdminCreditReportFailure
 > {
@@ -26,15 +26,15 @@ export class AdminCreditsGivenQuery extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: AdminCreditReportDependencies,
+    private readonly deps: CreditReportDependencies<'WalletCreditRequest'>,
   ) {
     super(gate);
   }
 
   protected handle(
     context: CallContext,
-    input: AdminCreditsGivenInput,
+    input: CreditsGivenInput,
   ): Promise<Result<AdminCreditReportPage, AdminCreditReportFailure>> {
-    return adminCreditsGiven(this.deps, context, input);
+    return creditsGiven(this.deps, context, input);
   }
 }

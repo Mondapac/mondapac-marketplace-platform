@@ -338,6 +338,7 @@ async function layOut(mail: SellerMail): Promise<OutgoingMail> {
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [PANEL],
+      trackingHosts: [],
     }),
   ).send({
     ...mail,

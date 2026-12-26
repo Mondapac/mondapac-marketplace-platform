@@ -283,7 +283,9 @@ Indexes: `payouts_market_id_open_idx (market_id, state, state_changed_at, id) WH
 
 `ledger_entries.reward_amount` is on `commission` and `refund-commission` rows only: the part a reward took
 off, with `amount + reward_amount + saved_amount` never more than the base. Lock order in one unit: source,
-holds by seller order id, rewards by id; the ledger and the movements are read after it. For each reward,
+the sellers' lower rates by seller id (named advisory lock `commission-payouts.lock-seller-rewards`, class 1715,
+so that grants of several sources to one shop queue their periods instead of meeting at the EXCLUDE), holds by
+seller order id, rewards by id; the ledger and the movements are read after it. For each reward,
 `taken_minor` = the sum of `HOLD` less `RELEASE` and `RETURN`.
 
 ### 3.12 Refunds Mondapac paid for (marketing 3.6; migration 20261225178100)

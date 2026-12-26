@@ -234,7 +234,12 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         break;
       case 'button': {
         const note = noteOf(next, 'button-note');
-        actions.push({ label, url: value, ...(note ? { note: asSentence(note.text) } : {}) });
+        actions.push({
+          label,
+          url: value,
+          ...(note ? { note: asSentence(note.text) } : {}),
+          ...(entry.part.tracking === true ? { tracking: true } : {}),
+        });
         break;
       }
     }

@@ -32,7 +32,7 @@ import {
 } from '../../../../platform/market-config/service-area-outline';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { MarketConfigServiceAreaRules } from '../../infrastructure/market-config-service-area-rules';
-import { areaTargetId } from '../service-areas/area-target-id';
+import { areaTargetId } from '../../../../platform/market-config/area-target-id';
 import { ServiceAreaArchiveUseCase } from './service-area-archive.use-case';
 import { ServiceAreaArchiveCheck } from './service-area-archive-check.use-case';
 import { ServiceAreaCheck } from './service-area-check.use-case';

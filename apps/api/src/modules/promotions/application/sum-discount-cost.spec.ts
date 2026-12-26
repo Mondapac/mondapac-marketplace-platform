@@ -172,6 +172,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions.sum-discount-cost in market
           { kind: 'FREE_SHIPPING', uses: 1, amount: 900n, platformShare: 900n, sellerShare: 0n },
         ],
         codes: { uses: 1, publicUses: 0, amount: 1_000n, platformShare: 400n, sellerShare: 600n },
+        points: { uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
         released: { orders: 1, amount: 300n, platformShare: 100n, sellerShare: 200n },
       },
     });

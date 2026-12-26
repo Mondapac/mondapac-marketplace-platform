@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import {
   ADMIN_CREDITS_BACKFILL_KIND,
   NET_REVENUE_BACKFILL_KIND,
+  POINTS_CREDITS_BACKFILL_KIND,
   REFERRAL_CREDITS_BACKFILL_KIND,
 } from '../application/ports/backfill-progress-store';
 import type { NetRevenueKpiReader } from '../application/ports/net-revenue-kpi-reader';
@@ -128,6 +129,7 @@ export class PrismaNetRevenueKpiReader implements NetRevenueKpiReader {
             NET_REVENUE_BACKFILL_KIND,
             REFERRAL_CREDITS_BACKFILL_KIND,
             ADMIN_CREDITS_BACKFILL_KIND,
+            POINTS_CREDITS_BACKFILL_KIND,
           ],
         },
       },
@@ -144,6 +146,7 @@ export class PrismaNetRevenueKpiReader implements NetRevenueKpiReader {
       orders: of(NET_REVENUE_BACKFILL_KIND),
       referralCredits: of(REFERRAL_CREDITS_BACKFILL_KIND),
       adminCredits: of(ADMIN_CREDITS_BACKFILL_KIND),
+      pointsCredits: of(POINTS_CREDITS_BACKFILL_KIND),
     };
   }
 }

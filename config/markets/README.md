@@ -167,6 +167,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 - `minimumOrderMax` (required; sellers design 18): the largest minimum order a seller may set, a whole
   number of minor units of the Market's `defaultCurrency` (AU 100000 = AUD 1,000.00). The use case
   checks it; a seller's minimum is also > 0.
+- `taxEvidenceRetentionDays` (optional; ADR-0073 decision 10.4): how long the evidence files of a
+  seller's tax registration are kept after the period they prove has ended, 365 to 7305 days (AU 1827,
+  five years). Left out, they are kept for good.
 - `storeHours` (required; ADR-0064 decision 10): the limits of a store's opening hours and status:
   `periodsPerDayMax` periods a day, `specialDaysMax` special days up to `daysAheadMax` days ahead, the
   longest busy time or pause `pauseMaxMinutes` (AU 4320, three days), the extra minutes a busy store
@@ -581,7 +584,9 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
   text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold
   the origin of every identity link page and every `notifications` page, or the Market fails
-  validation. AU sends the
+  validation. `trackingHosts` (optional) lists the hosts of delivery companies, each with its
+  subdomains (so never a public suffix such as `com.au`): only the tracking button of the shipped mail may link there, over https. Add the host of
+  a new carrier when it is switched on; without it the HTML part has no tracking button and the plain text keeps the link. AU sends the
   HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
   line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.
 - `sellerMap` (optional section; ADR-0074 decision 2, owned by `dashboard`): the admin panel's seller

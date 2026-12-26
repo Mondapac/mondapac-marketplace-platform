@@ -563,7 +563,13 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "dashboard.view-admin-ahead",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "dashboard.view-admin-kpis", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "dashboard.view-admin-now", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "dashboard.view-admin-work-queue",
     "rule": "own-resources",
@@ -590,6 +596,7 @@
   { "name": "engagement.purge-expired-events", "rule": "system" },
   { "name": "engagement.purge-expired-popup-counts", "rule": "system" },
   { "name": "engagement.purge-expired-showcase-counts", "rule": "system" },
+  { "name": "engagement.purge-expired-sign-up-counts", "rule": "system" },
   { "name": "engagement.purge-expired-slider-counts", "rule": "system" },
   { "name": "engagement.recent-views", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "engagement.recent-views-guest", "rule": "anonymous" },
@@ -598,6 +605,7 @@
   { "name": "engagement.record-guest-event", "rule": "anonymous" },
   { "name": "engagement.record-popup-event", "rule": "anonymous" },
   { "name": "engagement.record-showcase-events", "rule": "anonymous" },
+  { "name": "engagement.record-sign-up-step", "rule": "anonymous" },
   { "name": "engagement.record-slider-events", "rule": "anonymous" },
   {
     "name": "engagement.set-personalization",
@@ -672,6 +680,7 @@
   { "name": "identity.confirm-seller-second-factor-enrolment", "rule": "anonymous" },
   { "name": "identity.confirm-seller-second-factor-reset", "rule": "anonymous" },
   { "name": "identity.contact-email-of", "rule": "system" },
+  { "name": "identity.counted-sign-ups-of-day", "rule": "system" },
   {
     "name": "identity.customer-account-erased",
     "rule": "own-resources",
@@ -713,6 +722,7 @@
   { "name": "identity.erase-seller-access", "rule": "system" },
   { "name": "identity.find-access-decisions-by-basis", "rule": "system" },
   { "name": "identity.find-agent-join-invitation", "rule": "anonymous" },
+  { "name": "identity.forget-sign-up-day", "rule": "system" },
   { "name": "identity.issue-first-admin-invitation", "rule": "system" },
   { "name": "identity.issue-second-admin-invitation", "rule": "system" },
   {
@@ -807,6 +817,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "identity.sign-up-days-to-count", "rule": "system" },
   { "name": "identity.start-admin-invitation-acceptance", "rule": "anonymous" },
   { "name": "identity.start-agent-invitation-acceptance", "rule": "anonymous" },
   {
@@ -1211,6 +1222,7 @@
   { "name": "ordering.delivery-report-facts", "rule": "system" },
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
   { "name": "ordering.finish-credit-orders", "rule": "system" },
+  { "name": "ordering.first-orders-paid-before", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.money-on-its-way-back", "rule": "system" },
   {
@@ -1437,6 +1449,7 @@
   { "name": "reporting.record-ledger-facts", "rule": "system" },
   { "name": "reporting.record-net-revenue", "rule": "system" },
   { "name": "reporting.record-report-facts", "rule": "system" },
+  { "name": "reporting.roll-up-guest-sign-ups", "rule": "system" },
   { "name": "reporting.snapshot-abandoned-carts", "rule": "system" },
   { "name": "reporting.snapshot-daily-engagement", "rule": "system" },
   { "name": "reporting.snapshot-daily-searches", "rule": "system" },
@@ -1651,6 +1664,7 @@
   { "name": "sellers.published-store-slugs-system", "rule": "system" },
   { "name": "sellers.purge-expired", "rule": "system" },
   { "name": "sellers.purge-seller-health", "rule": "system" },
+  { "name": "sellers.purge-tax-evidence", "rule": "system" },
   {
     "name": "sellers.read-own-seller-health",
     "rule": "own-resources",
@@ -1866,6 +1880,8 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "wallet.place-hold", "rule": "system" },
+  { "name": "wallet.points-credits-by-id", "rule": "system" },
+  { "name": "wallet.points-credits-given", "rule": "system" },
   { "name": "wallet.reconcile-wallet", "rule": "system" },
   { "name": "wallet.release-hold", "rule": "system" },
   { "name": "wallet.release-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },

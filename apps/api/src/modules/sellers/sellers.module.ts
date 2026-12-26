@@ -101,6 +101,36 @@ import {
 import { SELLER_MARKET_POLICY } from './application/ports/seller-market-policy';
 import { SHOP_SLUG_REPOSITORY } from './application/ports/shop-slug.repository';
 import { TAX_PROFILE_REPOSITORY } from './application/ports/tax-profile.repository';
+import { SELLER_PLACED_ORDERS } from './application/ports/seller-placed-orders';
+import {
+  TAX_EVIDENCE_INTAKE,
+  TAX_EVIDENCE_POLICY,
+  TAX_EVIDENCE_REPOSITORY,
+  TAX_EVIDENCE_VAULT,
+} from './application/ports/tax-evidence';
+import {
+  TAX_REASON_CIPHER,
+  TAX_REGISTRATION_STORE,
+} from './application/ports/tax-registration.store';
+import { PurgeTaxEvidence } from './application/use-cases/purge-tax-evidence.use-case';
+import { TaxEvidenceDownload } from './application/use-cases/tax-evidence-download.use-case';
+import { TaxEvidenceRemove } from './application/use-cases/tax-evidence-remove.use-case';
+import { TaxEvidenceUpload } from './application/use-cases/tax-evidence-upload.use-case';
+import { TaxRegistrationApply } from './application/use-cases/tax-registration-apply.use-case';
+import { TaxRegistrationCheck } from './application/use-cases/tax-registration-check.use-case';
+import { TaxRegistrationDraftPrepare } from './application/use-cases/tax-registration-draft.use-case';
+import type { TaxProfileRepository } from './application/ports/tax-profile.repository';
+import type { BusinessFileRevisionRepository } from './application/ports/business-file-revision.repository';
+import type {
+  TaxReasonCipher,
+  TaxRegistrationStore,
+} from './application/ports/tax-registration.store';
+import type { TaxEvidenceRepository } from './application/ports/tax-evidence';
+import type { RegisterCheckRepository } from './application/ports/register-check.repository';
+import type { RegisterLookupPolicy } from './application/ports/register-lookup-policy';
+import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
+import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
+import { SellerTaxRegistrationController } from './presentation/tax-registration.controller';
 import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
@@ -448,6 +478,13 @@ const PORT = {
   registerLookups: BUSINESS_REGISTER_LOOKUPS,
   registerPolicy: REGISTER_LOOKUP_POLICY,
   taxProfiles: TAX_PROFILE_REPOSITORY,
+  taxRecords: TAX_REGISTRATION_STORE,
+  taxEvidence: TAX_EVIDENCE_REPOSITORY,
+  taxEvidenceVault: TAX_EVIDENCE_VAULT,
+  taxEvidenceIntake: TAX_EVIDENCE_INTAKE,
+  taxEvidencePolicy: TAX_EVIDENCE_POLICY,
+  taxReasons: TAX_REASON_CIPHER,
+  placedOrders: SELLER_PLACED_ORDERS,
   taxRegistrations: TAX_REGISTRATION_READER,
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
@@ -680,6 +717,7 @@ const REVIEW_DECISION_PORTS = {
   flags: true,
   slugs: true,
   taxProfiles: true,
+  taxRecords: true,
   outbox: true,
   audit: true,
   ids: true,
@@ -704,6 +742,7 @@ const REVIEW_DECISION_PORTS = {
     MyFileController,
     ReviewReadController,
     ReviewRegisterCheckController,
+    SellerTaxRegistrationController,
     ReviewDecisionController,
     BlogAccessController,
     AdminStoreHoursController,
@@ -1177,6 +1216,7 @@ const REVIEW_DECISION_PORTS = {
       noteCipher: true,
       registerChecks: true,
       registerPolicy: true,
+      taxRecords: true,
       reviewChecks: true,
       accessReader: true,
       identifierSchemes: true,
@@ -1214,10 +1254,136 @@ const REVIEW_DECISION_PORTS = {
       counters: true,
       counterKeys: true,
       taxProfiles: true,
+      revisions: true,
+      taxRecords: true,
       addressFormats: true,
       identifierSchemes: true,
       cipher: true,
       audit: true,
+      clock: true,
+    }),
+    // Tax section PR 0.5: the GST card of the admin seller page (ADR-0073 decisions 2.6, 2.7, 3, 10).
+    useCaseProvider(TaxRegistrationCheck, {
+      unitOfWork: true,
+      files: true,
+      registerChecks: true,
+      registerLookups: true,
+      registerPolicy: true,
+      counters: true,
+      counterKeys: true,
+      taxProfiles: true,
+      revisions: true,
+      taxRecords: true,
+      addressFormats: true,
+      identifierSchemes: true,
+      cipher: true,
+      audit: true,
+      clock: true,
+    }),
+    {
+      provide: TaxRegistrationRead,
+      inject: [
+        USE_CASE_GATE,
+        PORT.unitOfWork,
+        PORT.revisions,
+        PORT.taxProfiles,
+        PORT.taxRecords,
+        PORT.taxEvidence,
+        PORT.taxReasons,
+        PORT.registerChecks,
+        PORT.registerPolicy,
+        IDENTITY_FACADE,
+        PORT.clock,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        revisions: BusinessFileRevisionRepository,
+        taxProfiles: TaxProfileRepository,
+        taxRecords: TaxRegistrationStore,
+        taxEvidence: TaxEvidenceRepository,
+        taxReasons: TaxReasonCipher,
+        registerChecks: RegisterCheckRepository,
+        registerPolicy: RegisterLookupPolicy,
+        identity: IdentityFacade,
+        clock: Clock,
+      ) =>
+        new TaxRegistrationRead(gate, {
+          unitOfWork,
+          revisions,
+          taxProfiles,
+          taxRecords,
+          taxEvidence,
+          taxReasons,
+          registerChecks,
+          registerPolicy,
+          actors: changeActorSourceOf(identity),
+          clock,
+        }),
+    },
+    useCaseProvider(TaxRegistrationDraftPrepare, {
+      unitOfWork: true,
+      revisions: true,
+      taxProfiles: true,
+      taxRecords: true,
+      taxEvidence: true,
+      taxReasons: true,
+      registerChecks: true,
+      placedOrders: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(TaxRegistrationApply, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      taxProfiles: true,
+      taxRecords: true,
+      taxEvidence: true,
+      registerChecks: true,
+      flags: true,
+      stepUp: true,
+      audit: true,
+      outbox: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(TaxEvidenceUpload, {
+      unitOfWork: true,
+      files: true,
+      taxEvidence: true,
+      taxEvidenceVault: true,
+      taxEvidenceIntake: true,
+      audit: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(TaxEvidenceRemove, {
+      unitOfWork: true,
+      files: true,
+      taxEvidence: true,
+      taxEvidenceVault: true,
+      taxEvidenceIntake: true,
+      audit: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(TaxEvidenceDownload, {
+      unitOfWork: true,
+      files: true,
+      taxEvidence: true,
+      taxEvidenceVault: true,
+      taxEvidenceIntake: true,
+      audit: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(PurgeTaxEvidence, {
+      unitOfWork: true,
+      taxRecords: true,
+      taxEvidence: true,
+      taxEvidenceVault: true,
+      taxEvidencePolicy: true,
       clock: true,
     }),
     // Slice 7a-decide, the reviewer's decision (design 3.1, 7.3): approve and reject under
@@ -1262,6 +1428,8 @@ const REVIEW_DECISION_PORTS = {
       flags: true,
       slugs: true,
       taxProfiles: true,
+      registerChecks: true,
+      taxRecords: true,
       outbox: true,
       ids: true,
       clock: true,
@@ -1276,6 +1444,8 @@ const REVIEW_DECISION_PORTS = {
       flags: true,
       slugs: true,
       taxProfiles: true,
+      registerChecks: true,
+      taxRecords: true,
       outbox: true,
       ids: true,
       clock: true,
@@ -2080,6 +2250,7 @@ const REVIEW_DECISION_PORTS = {
         RunSellerHealth,
         RunSellerHealthRequests,
         PurgeSellerHealth,
+        PurgeTaxEvidence,
         SeedSellerCultures,
         SeedServiceAreas,
         FillOperatingPostcodes,
@@ -2092,6 +2263,7 @@ const REVIEW_DECISION_PORTS = {
         health: RunSellerHealth,
         healthRequests: RunSellerHealthRequests,
         purgeHealth: PurgeSellerHealth,
+        purgeTaxEvidence: PurgeTaxEvidence,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
         fillPostcodes: FillOperatingPostcodes,
@@ -2103,6 +2275,7 @@ const REVIEW_DECISION_PORTS = {
         sellerHealthJob(health),
         sellerHealthRequestsJob(healthRequests),
         purgeSellerHealthJob(purgeHealth),
+        purgeTaxEvidenceJob(purgeTaxEvidence),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
         fillOperatingPostcodesJob(fillPostcodes),
@@ -2143,12 +2316,13 @@ const REVIEW_DECISION_PORTS = {
   // SELLER_CERTIFICATE_DIRECTORY and STORE_CERTIFICATE_LABELS: SellerStoreProfileModule binds them.
   // SELLER_HEALTH_SIGNALS: SellerHealthModule binds the three feeds to it at start.
   // STORE_OPEN_ORDERS and LATER_ORDER_METHODS: SellerStoreStatusModule binds ordering and shipping
-  // to them at start.
+  // to them at start. SELLER_PLACED_ORDERS: SellerTaxRegistrationModule binds ordering to it.
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
     SELLERS_BUSINESS_IDENTIFIER_CHECK,
     SELLERS_BUSINESS_MATCH_FACADE,
     SELLERS_FACADE,
+    SELLER_PLACED_ORDERS,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,

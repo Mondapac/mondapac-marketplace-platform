@@ -91,6 +91,7 @@ async function readLayoutSettings(
       supportEmail: layout?.supportEmail ?? null,
       companyLine,
       linkOrigins: layout?.linkOrigins ?? [],
+      trackingHosts: layout?.trackingHosts ?? [],
     },
     isSenderNamed: identified,
   };

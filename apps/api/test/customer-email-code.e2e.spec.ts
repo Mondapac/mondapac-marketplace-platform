@@ -156,10 +156,15 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       .set({ 'x-market-id': code, cookie })
       .send({ code: digits });
 
-  const signUp = (code: string, body: object, cookie: string) =>
+  const signUp = (
+    code: string,
+    body: object,
+    cookie: string,
+    headers: Record<string, string> = {},
+  ) =>
     http()
       .post('/identity/customer/email-code/sign-up')
-      .set({ 'x-market-id': code, cookie })
+      .set({ 'x-market-id': code, cookie, ...headers })
       .send(body);
 
   /** `GET identity/customer/session` with the session cookie a sign-in set. */
@@ -294,7 +299,14 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(welcome.body).toMatchObject({ code: 'welcome-required', email: EXISTING });
       expect(fakes.accounts.get(accountId)!.emailVerifiedAt).toBeNull();
 
+      // What the unconfirmed sign-up said goes with its password.
+      fakes.signUpSources.set(`${code}|${accountId}`, {
+        source: 'popup',
+        arm: 'A',
+        day: '2026-01-01',
+      });
       const claimed = await signUp(code, { firstName: 'Sam' }, cookie);
+      expect(fakes.signUpSources.size).toBe(0);
 
       expect(claimed.status).toBe(200);
       expect(claimed.body).toMatchObject({ code: 'signed-in', created: true });
@@ -321,6 +333,36 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
         .send({ email: EXISTING, password: PASSWORD });
       expect(byPassword.status).not.toBe(200);
       expect(byPassword.headers['set-cookie']).toBeUndefined();
+    });
+
+    it('keeps where the account was created, only with a new account and never with Sec-GPC', async () => {
+      await boot();
+      const kept = () => [...fakes.signUpSources.entries()];
+      const welcome = async (email: string) => {
+        const { cookie } = await start(code, email);
+        await verify(code, await mailedCode(code), cookie).expect(200);
+        return cookie;
+      };
+      const cookie = await welcome(NEW);
+      for (const body of [{ source: 'homepage' }, { source: 'popup', arm: 'a' }, { arm: 'B' }]) {
+        expect((await signUp(code, body, cookie)).status).toBe(400);
+      }
+      expect(kept()).toEqual([]);
+
+      const created = await signUp(code, { firstName: 'Sam', source: 'popup', arm: 'B' }, cookie);
+      expect(created.body).toMatchObject({ code: 'signed-in', created: true });
+      const account = [...fakes.accounts.values()].find(
+        (a) => a.email.normalized === NEW.toLowerCase(),
+      )!;
+      const day = START.toString().slice(0, 10);
+      expect(kept()).toEqual([[`${code}|${account.id}`, { source: 'popup', arm: 'B', day }]]);
+      expect(JSON.stringify(fakes.events)).not.toContain('popup');
+      expect(JSON.stringify(logLines)).not.toContain('"popup"');
+
+      const quiet = await welcome('quiet@example.com');
+      const answer = await signUp(code, { source: 'popup', arm: 'A' }, quiet, { 'sec-gpc': '1' });
+      expect(answer.body).toMatchObject({ created: true });
+      expect(kept()).toHaveLength(1);
     });
 
     it('creates the account only on the Welcome step, verified and with the first name', async () => {

@@ -16,11 +16,13 @@ import type {
 import { SignInWithProvider } from '../../src/modules/identity/application/use-cases/sign-in-with-provider.use-case';
 import { IDENTITY_EVENTS } from '../../src/modules/identity/domain/events';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
+import type { SignUpSource } from '../../src/modules/identity/domain/sign-up-source';
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
 import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { PrismaSignInRecordRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-sign-in-record.repository';
 import { RandomSessionTokens } from '../../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { HmacFlowSecrets } from '../../src/modules/identity/infrastructure/social/hmac-flow-secrets';
+import { PrismaSignUpSourceRepository } from '../../src/modules/identity/infrastructure/sign-up-sources/prisma-sign-up-source.repository';
 import { PrismaExternalIdentityRepository } from '../../src/modules/identity/infrastructure/social/prisma-external-identity.repository';
 import type { AccessDecision, AuthorisationCheck } from '../../src/platform/authz';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -90,6 +92,7 @@ describe('social sign-in (database integration)', () => {
       unitOfWork: db.unitOfWork,
       accounts,
       externalIdentities: identities,
+      signUpSources: new PrismaSignUpSourceRepository(db.service),
       sessions: new PrismaSessionRepository(db.service),
       records: new PrismaSignInRecordRepository(db.service),
       securityEvents: createSecurityEvents('identity', { ids, clock }),
@@ -134,7 +137,7 @@ describe('social sign-in (database integration)', () => {
       if (!result.ok) throw new Error('read failed');
       return result.value;
     };
-    const attempt = () => {
+    const attempt = (signUpSource: SignUpSource | null = null) => {
       const flowSecret = flowSecrets.issue();
       const { state } = flowSecrets.derive(flowSecret, market, 'google', 'sign-in')!;
       return signIn.execute(context(), {
@@ -143,6 +146,7 @@ describe('social sign-in (database integration)', () => {
         state,
         flowSecret,
         client: { origin: '10.1.2.3', address: '10.1.2.3' },
+        signUpSource,
       });
     };
 
@@ -234,11 +238,19 @@ describe('social sign-in (database integration)', () => {
       expect(second).toEqual({ ok: false, error: { code: 'identity.taken' } });
     });
 
-    it('removes the identity with its account', async () => {
+    it('removes the identity, and where the account was created, with the account', async () => {
       const subject = `sub-${randomUUID()}`;
       person = { subject, email: `${subject}@example.com`, emailVerified: true };
-      expect((await attempt()).ok).toBe(true);
+      expect((await attempt({ source: 'popup', arm: 'A' })).ok).toBe(true);
       const row = (await read(() => identities.findBySubject(market, 'google', subject)))!;
+      const sources = () =>
+        sql.query('SELECT source, arm FROM identity.sign_up_sources WHERE account_id = $1', [
+          row.accountId,
+        ]);
+      expect((await sources()).rows).toEqual([{ source: 'popup', arm: 'A' }]);
+      // Signing in again is no sign-up: what the first one said stays.
+      expect((await attempt({ source: 'cart', arm: 'B' })).ok).toBe(true);
+      expect((await sources()).rows).toEqual([{ source: 'popup', arm: 'A' }]);
 
       await db.unitOfWork.run(market, async () => {
         const account = await accounts.findById(market, row.accountId);
@@ -251,6 +263,7 @@ describe('social sign-in (database integration)', () => {
         [market.marketId, subject],
       );
       expect(left.rowCount).toBe(0);
+      expect((await sources()).rows).toEqual([]);
     });
   });
 });

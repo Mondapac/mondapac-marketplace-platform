@@ -265,6 +265,9 @@ model OrderingSellerOrder {
   /// deadline job), and the partial index (market_id, ready_at) of the ready pickups still waiting
   /// for their buyer (the pickup deadline job). The two stored deadlines of ADR-0064 have one each,
   /// (market_id, ready_deadline_at) and (market_id, collect_deadline_at), over the same open rows.
+  /// The dashboard's Orders in progress read (market_id, order_id) INCLUDE (accepted_at, ready_at,
+  /// delivery_method) of the paid parts still to ship, not cancelled and not refunded in full, and
+  /// (market_id, order_id) of the paid parts on their way.
   @@map("seller_orders")
   @@schema("ordering")
 }

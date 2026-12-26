@@ -1,3 +1,8 @@
+import {
+  CERTIFICATES_ENDING_READER,
+  type CertificatesEndingReader,
+} from '../application/ports/certificates-ending.reader';
+import { PrismaCertificatesEndingReader } from './prisma-certificates-ending.reader';
 import type { FactoryProvider, Provider } from '@nestjs/common';
 import { PrismaCertificationWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import {
@@ -110,6 +115,12 @@ const reviewUseCaseProviders: readonly FactoryProvider[] = reviewUseCases.map(
  * use cases and the decision mail.
  */
 export const reviewProviders: readonly Provider[] = [
+  {
+    provide: CERTIFICATES_ENDING_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CertificatesEndingReader =>
+      new PrismaCertificatesEndingReader(prisma),
+  },
   {
     provide: CERTIFICATION_WORK_QUEUE_COUNT_READER,
     inject: [PrismaService],

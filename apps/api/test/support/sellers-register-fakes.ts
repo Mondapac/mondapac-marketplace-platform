@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
+  RegisterCheckLogEntry,
   RegisterCheckRepository,
   RegisterCheckWrite,
 } from '../../src/modules/sellers/application/ports/register-check.repository';
@@ -7,6 +8,7 @@ import type {
   RegisterLookupPolicy,
   RegisterLookupSettings,
 } from '../../src/modules/sellers/application/ports/register-lookup-policy';
+import type { ReplacedTaxPeriod } from '../../src/modules/sellers/application/ports/tax-registration.store';
 import type { TaxProfileRepository } from '../../src/modules/sellers/application/ports/tax-profile.repository';
 import type {
   IdentifierIndexKey,
@@ -55,15 +57,38 @@ export class InMemoryRegisterChecks implements RegisterCheckRepository {
       write.checkedAt,
       write.checkedBy,
       write.comparedFileVersion,
+      write.tax,
     );
     this.rows.set(key, next);
     return Promise.resolve(next);
   }
 
+  /** Every answer in the order it came, as the insert-only log keeps it. */
+  readonly answers: { readonly seller: string; readonly entry: RegisterCheckLogEntry }[] = [];
+
+  log(market: MarketContext, sellerId: Id<'Seller'>, entry: RegisterCheckLogEntry): Promise<void> {
+    if (this.failing) return Promise.reject(new Error('register check store down'));
+    this.answers.push({ seller: keyOf(market, sellerId, entry.index), entry });
+    return Promise.resolve();
+  }
+
+  latestLog(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    index: IdentifierIndexKey,
+    limit: number,
+  ): Promise<readonly RegisterCheckLogEntry[]> {
+    const key = keyOf(market, sellerId, index);
+    const own = this.answers.filter(({ seller }) => seller === key).map(({ entry }) => entry);
+    return Promise.resolve(own.reverse().slice(0, limit));
+  }
+
   /** For a transactional fake unit of work: puts the rows back as they are now. */
   snapshot(): () => void {
     const copy = new Map(this.rows);
+    const logged = this.answers.length;
     return () => {
+      this.answers.length = logged;
       this.rows.clear();
       for (const [key, value] of copy) this.rows.set(key, value);
     };
@@ -129,6 +154,8 @@ const asStored = (profile: SellerTaxProfile): SellerTaxProfile =>
 /** Tax profiles by seller, with the version compare-and-set of the real store. */
 export class InMemoryTaxProfiles implements TaxProfileRepository, Snapshottable {
   readonly profiles = new Map<string, SellerTaxProfile>();
+  /** The corrected periods the profile no longer holds, oldest correction first. */
+  readonly replaced = new Map<string, readonly ReplacedTaxPeriod[]>();
 
   findBySellerId(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerTaxProfile | null> {
     const stored = this.profiles.get(`${market.marketId}|${sellerId}`);
@@ -146,13 +173,23 @@ export class InMemoryTaxProfiles implements TaxProfileRepository, Snapshottable 
   save(market: MarketContext, profile: SellerTaxProfile): Promise<boolean> {
     const key = `${market.marketId}|${profile.sellerId}`;
     if (this.profiles.get(key)?.version !== profile.persistedVersion) return Promise.resolve(false);
+    const before = this.profiles.get(key)!.periods;
+    const corrected = profile.changes.replaced.map(({ id, at, by }) => ({
+      ...before.find((period) => period.id === id)!,
+      replacedAt: at,
+      replacedBy: by,
+    }));
+    this.replaced.set(key, [...(this.replaced.get(key) ?? []), ...corrected]);
     this.profiles.set(key, asStored(profile));
     return Promise.resolve(true);
   }
 
   snapshot() {
     const copy = new Map(this.profiles);
+    const replaced = new Map(this.replaced);
     return () => {
+      this.replaced.clear();
+      for (const [key, value] of replaced) this.replaced.set(key, value);
       this.profiles.clear();
       for (const [key, value] of copy) this.profiles.set(key, value);
     };

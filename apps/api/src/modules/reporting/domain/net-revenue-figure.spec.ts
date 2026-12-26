@@ -177,12 +177,13 @@ describe('what holds every amount of a Market back', () => {
     orders: done,
     referralCredits: done,
     adminCredits: done,
+    pointsCredits: done,
     ...over,
   });
   const ready = { ready: true } as LedgerReadiness;
   const notReady = { ready: false } as LedgerReadiness;
 
-  it('holds nothing back once the three histories are in and the ledger is ready', () => {
+  it('holds nothing back once all histories are in and the ledger is ready', () => {
     expect(marketGateOf(history(), ready)).toBeNull();
   });
 
@@ -190,6 +191,7 @@ describe('what holds every amount of a Market back', () => {
     ['net-revenue', { orders: open }, NET_REVENUE_PARTS],
     ['referral-credits', { referralCredits: open }, ['cashbackAndCredits']],
     ['admin-credits', { adminCredits: open }, ['cashbackAndCredits']],
+    ['points-credits', { pointsCredits: open }, ['cashbackAndCredits']],
     [
       'a refused referral credit',
       { referralCredits: { finished: true, failedFacts: 1 } },

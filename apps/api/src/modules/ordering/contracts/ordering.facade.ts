@@ -210,6 +210,8 @@ export type OwnOpenOrdersFailure =
 
 export type SellerOrderHealthCountsFailure = AccessDenied | { readonly code: 'validation.failed' };
 
+export type SellerOrdersPlacedInFailure = AccessDenied | { readonly code: 'validation.failed' };
+
 export type DeliveredSellerOrdersFailure = AccessDenied | { readonly code: 'validation.failed' };
 
 /**
@@ -742,6 +744,18 @@ export interface OrderingFacade {
     context: CallContext,
     span: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
   ): Promise<Result<OwnOpenOrders, OwnOpenOrdersFailure>>;
+
+  /**
+   * How many paid orders of one seller were placed in the spans (half-open, at most 50), for the
+   * admin who prepares a tax registration change (ADR-0073 decision 2.7). Rule
+   * `permissions [sellers.tax-registration.manage]`; the caller passes the admin's `CallContext`
+   * unchanged. One number: no order, customer or amount.
+   */
+  sellerOrdersPlacedIn(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<Result<number, SellerOrdersPlacedInFailure>>;
 }
 
 /** Nest token of the {@link OrderingFacade}, provided and exported by `OrderingModule`. */

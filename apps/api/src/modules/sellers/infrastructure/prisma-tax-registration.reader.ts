@@ -23,6 +23,8 @@ export class PrismaTaxRegistrationReader implements TaxRegistrationReader {
         marketId: market.marketId,
         sellerId: { in: [...sellerIds] },
         validFrom: { lte: instant },
+        // A corrected period stays in the table and no longer counts (ADR-0073 decision 2.7).
+        replacedAt: null,
         OR: [{ validTo: null }, { validTo: { gt: instant } }],
       },
       select: { id: true, sellerId: true, registeredForIndirectTax: true },

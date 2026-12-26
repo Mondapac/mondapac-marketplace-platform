@@ -26,6 +26,7 @@ import type { OwnOpenObligationsQuery } from '../application/use-cases/own-open-
 import type { SellerOrderCustomerNames } from '../application/use-cases/seller-order-customer-names.use-case';
 import type { OwnOpenOrdersBetween } from '../application/use-cases/own-open-orders-between.use-case';
 import type { SellerHealthCountsQuery } from '../application/use-cases/seller-health-counts.use-case';
+import type { SellerOrdersPlacedIn } from '../application/use-cases/seller-orders-placed-in.use-case';
 import type { RefundNoticeQuery } from '../application/use-cases/refund-notice.use-case';
 import type { ShipmentNoticeQuery } from '../application/use-cases/shipment-notice.use-case';
 import type { WaitingOrderCounts } from '../application/use-cases/waiting-order-counts.use-case';
@@ -73,6 +74,7 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly openBetween: OwnOpenOrdersBetween,
     private readonly contactComparison: CompareOrderContact,
     private readonly comparable: ComparablePaymentsQuery,
+    private readonly placedIn: SellerOrdersPlacedIn,
   ) {}
 
   async ownOrderStatuses(
@@ -233,5 +235,13 @@ export class OrderingFacadeImplementation implements OrderingFacade {
       sellerId,
       windows: windows.map((w) => ({ from: w.from.toString(), to: w.to.toString() })),
     });
+  }
+
+  sellerOrdersPlacedIn(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ) {
+    return this.placedIn.execute(context, { sellerId, spans });
   }
 }

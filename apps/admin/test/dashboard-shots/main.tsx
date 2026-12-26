@@ -18,6 +18,13 @@ import { SellersCards, type SellerCountsSource } from '../../src/analytics/selle
 import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
+import { addedCards } from '../../src/dashboard/added-types.ts';
+import {
+  comingFor,
+  DASHBOARD_AHEAD,
+  DASHBOARD_NOW,
+  DASHBOARD_NOW_EARLY,
+} from '../../src/dashboard/added.fixture.ts';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
 import { allowedOf, netRevenueSections } from '../../src/dashboard/kpi-types.ts';
 import { adminNav } from '../../src/nav.ts';
@@ -634,6 +641,7 @@ const EVERY_KEY = [
   'marketing.campaign.view',
   'promotions.referral.view',
   'marketing.seller-referral.view',
+  'commission-payouts.payout.view',
 ];
 
 // Analytics pages (`?page=sales`, `orders`, `sellers`, `catalogue`, `customers`, `finance`,
@@ -654,6 +662,7 @@ const VIEWER_KEYS = [
   'identity.seller-access.view',
   'catalog.product.view',
   'certification.seller-certificate.view',
+  'promotions.promotion.view',
   'settings.monthly-revenue-target.view',
   'pricing.price-hold.view',
   'payments.connected-account.view',
@@ -669,6 +678,7 @@ const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
   'dc-report-only': ['reporting.delivery-report.view'],
   // The seeded Viewer role's keys that open a card .
   viewer: VIEWER_KEYS,
+  'added-only': ['marketing.campaign.view'],
   // A role without one dashboard card.
   'no-card': ['notifications.support-contact.view'],
 };
@@ -990,6 +1000,73 @@ const homeSource =
         : kpis.kind === 'ok'
           ? { ...kpis, value: homeKpis(kpis.value) }
           : kpis;
+// The added cards, each part as the API would answer these keys. `added-early` (too early to compare,
+// nothing in the next days), `added-failed` (one part of each card or the whole card), `added-long`
+// (long names, more than fit), `added-only` (a role with none of the older figures).
+const mayAdd = addedCards(analyticsKeys);
+const keyed = <T,>(key: string, part: T): T | null => (analyticsKeys.includes(key) ? part : null);
+const FAILED = { status: 'error' } as const;
+const nowAnswer = scenario === 'added-early' ? DASHBOARD_NOW_EARLY : DASHBOARD_NOW;
+const addedNow =
+  !mayAdd.today && !mayAdd.inProgress
+    ? null
+    : scenario === 'loading'
+      ? never
+      : scenario === 'all-failed'
+        ? ({ kind: 'error' } as const)
+        : ({
+            kind: 'ok',
+            value: {
+              ...nowAnswer,
+              todaySales: keyed(
+                'commission-payouts.settlement.view',
+                scenario === 'added-failed' ? FAILED : nowAnswer.todaySales,
+              ),
+              todayOrders: keyed('ordering.order.view', nowAnswer.todayOrders),
+              ordersInProgress: keyed(
+                'ordering.order.view',
+                scenario === 'added-failed' ? FAILED : nowAnswer.ordersInProgress,
+              ),
+            },
+          } as const);
+const { nextDays } = DASHBOARD_AHEAD;
+const comingUp =
+  scenario === 'added-early'
+    ? { ...nextDays, items: [] }
+    : scenario === 'added-failed'
+      ? { ...nextDays, incomplete: true }
+      : scenario === 'added-long'
+        ? {
+            ...nextDays,
+            more: 12,
+            // The API sends `more` only beside seven rows.
+            items: [...nextDays.items, ...nextDays.items.slice(3)].map((item) =>
+              item.name === null
+                ? item
+                : { ...item, name: `${item.name} for every pantry, kitchen and family table` },
+            ),
+          }
+        : nextDays;
+const addedAhead =
+  !mayAdd.money && !mayAdd.nextDays
+    ? null
+    : scenario === 'loading'
+      ? never
+      : scenario === 'all-failed'
+        ? ({ kind: 'error' } as const)
+        : ({
+            kind: 'ok',
+            value: {
+              ...DASHBOARD_AHEAD,
+              moneyToSellers: keyed(
+                'commission-payouts.payout.view',
+                DASHBOARD_AHEAD.moneyToSellers,
+              ),
+              nextDays: mayAdd.nextDays
+                ? { ...comingUp, items: comingFor(analyticsKeys, comingUp.items) }
+                : null,
+            },
+          } as const);
 const dashboardView = (
   <PanelShell>
     <AdminDashboard
@@ -1001,8 +1078,11 @@ const dashboardView = (
             ? never
             : { kind: 'ok', value: queue },
         sellerCounts,
+        now: addedNow,
+        ahead: addedAhead,
       }}
       zone="Australia/Brisbane"
+      marketZone="Australia/Brisbane"
       permissionKeys={analyticsKeys}
       csrfToken="shots"
       kpis={homeSource}

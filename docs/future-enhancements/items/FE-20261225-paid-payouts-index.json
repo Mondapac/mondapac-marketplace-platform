@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-paid-payouts-index",
+  "area": "orders",
+  "title": "Payouts paid lately: an index by the day they were paid",
+  "desc": "The dashboard's Paid in the last 7 days reads every paid payout of the Market and keeps the recent ones (76 ms at 250,000 payouts). A partial index on (market_id, state_changed_at) where state = 'paid' would read only the recent ones.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-25",
+  "trig": "A Market passes one million paid payouts, or the read takes over 300 ms",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1161,6 +1161,40 @@ describe('relay allowlist for seller decisions', () => {
     },
   );
 
+  it('relays the GST card of a seller: its routes only, for UUIDs only', async () => {
+    const base = `sellers/admin/${ID}/tax-registration`;
+    const ask = (method: string, target: string) =>
+      method === 'GET'
+        ? relay(
+            config,
+            new Request(`http://admin.localhost:3002/api/${target}`, { headers: sameOrigin }),
+            target.split('/'),
+            upstreamOk(),
+          )
+        : call(method, target);
+    for (const [method, target] of [
+      ['GET', base],
+      ['POST', `${base}/check`],
+      ['POST', `${base}/evidence`],
+      ['POST', `${base}/drafts`],
+      ['POST', `${base}/changes`],
+      ['GET', `${base}/evidence/${ID}`],
+      ['DELETE', `${base}/evidence/${ID}`],
+    ] as const) {
+      expect((await ask(method, target)).status).toBe(200);
+    }
+    for (const [method, target] of [
+      ['GET', 'sellers/admin/nope/tax-registration'],
+      ['POST', base],
+      ['DELETE', base],
+      ['GET', `${base}/drafts`],
+      ['GET', `${base}/evidence/nope`],
+      ['PUT', `${base}/evidence/${ID}`],
+    ] as const) {
+      expect((await ask(method, target)).status).toBe(404);
+    }
+  });
+
   it('relays approve, reject and the manual check for a seller UUID only', async () => {
     expect((await call('POST', `sellers/admin/${ID}/review/approve`)).status).toBe(200);
     expect((await call('POST', `sellers/admin/${ID}/review/reject`)).status).toBe(200);
@@ -4186,12 +4220,8 @@ describe('relay of the wallet and step-up routes', () => {
     ['PUT', 'promotions/admin/settings'],
     ['GET', 'promotions/admin/first-order'],
     ['PUT', 'promotions/admin/first-order'],
-    ['GET', 'promotions/admin/free-shipping'],
-    ['PUT', 'promotions/admin/free-shipping/logan'],
-    ['PUT', 'promotions/admin/free-shipping/Gold_Coast-2'],
-    ['GET', 'promotions/admin/free-shipping-mode'],
-    ['PUT', 'promotions/admin/free-shipping-mode'],
-    ['PUT', `promotions/admin/free-shipping-mode/sellers/${id}`],
+    ['GET', 'promotions/admin/free-delivery'],
+    ['PUT', 'promotions/admin/free-delivery'],
     ['GET', 'wallet/admin/credit-requests'],
     ['GET', 'wallet/admin/credit-requests/export'],
     ['POST', 'wallet/admin/credits'],
@@ -4340,15 +4370,12 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', 'wallet/admin/settings'],
     ['POST', 'promotions/admin/settings'],
     ['DELETE', 'promotions/admin/first-order'],
-    ['GET', 'promotions/admin/free-shipping/logan'],
-    ['PUT', 'promotions/admin/free-shipping'],
-    ['PUT', 'promotions/admin/free-shipping/a.b'],
-    ['PUT', 'promotions/admin/free-shipping/logan/extra'],
-    ['PUT', `promotions/admin/free-shipping/${'z'.repeat(65)}`],
-    ['POST', 'promotions/admin/free-shipping-mode'],
-    ['PUT', 'promotions/admin/free-shipping-mode/sellers/not-a-uuid'],
-    ['GET', `promotions/admin/free-shipping-mode/sellers/${id}`],
-    ['PUT', 'promotions/admin/free-shipping-mode/sellers'],
+    ['POST', 'promotions/admin/free-delivery'],
+    ['PUT', 'promotions/admin/free-delivery/logan'],
+    ['GET', 'promotions/admin/free-shipping'],
+    ['PUT', 'promotions/admin/free-shipping/logan'],
+    ['PUT', 'promotions/admin/free-shipping-mode'],
+    ['PUT', `promotions/admin/free-shipping-mode/sellers/${id}`],
     ['PUT', 'promotions/admin/preview-quote'],
     ['PUT', 'wallet/admin/credits'],
     ['GET', 'wallet/admin/credits'],
@@ -7725,6 +7752,19 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
+  it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {
+    const upstream = upstreamOk();
+    const base = 'sellers/admin/0190a000-0000-7000-8000-000000000001/tax-registration';
+    const target = `${base}/evidence`;
+    const large = JSON.stringify({ file: 'A'.repeat(7 * 1024 * 1024) });
+    expect((await relay(config, send(target, large), path(target), upstream)).status).toBe(200);
+    const tooLarge = JSON.stringify({ file: 'A'.repeat(7_300 * 1024) });
+    expect((await relay(config, send(target, tooLarge), path(target), upstream)).status).toBe(413);
+    const drafts = `${base}/drafts`;
+    expect((await relay(config, send(drafts, large), path(drafts), upstream)).status).toBe(413);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
   it('lets a lawyer sign-off carry a 5 MiB PDF as base64, and keeps the other writes at 16 KB', async () => {
     const upstream = upstreamOk();
     const target = 'languages/admin/legal-sign-offs';
@@ -8421,7 +8461,8 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const list = 'marketing/admin/campaign-list';
   const one = `marketing/admin/campaigns/${id}`;
-  const occasion = 'marketing/admin/occasions/eid-al-fitr/2027';
+  const occasions = 'marketing/admin/occasions';
+  const occasion = `${occasions}/eid-al-fitr/2027`;
   const send = async (method: string, target: string) => {
     const upstream = upstreamOk();
     const response = await relay(
@@ -8455,6 +8496,10 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', `${one}/promotions`],
     ['PUT', `${one}/content`],
     ['PUT', occasion],
+    ['GET', `${occasions}?year=2027`],
+    ['POST', occasions],
+    ['PATCH', `${occasions}/mothers-day`],
+    ['DELETE', `${occasions}/mothers-day?expectedVersion=0`],
     ['DELETE', `${one}?expectedVersion=3`],
     ['GET', `${one}/links`],
     ['GET', `reporting/admin/campaigns/${id}`],
@@ -8486,6 +8531,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     `${list}/export?format=csv&ids=all`,
     `${list}/export?format=csv&columns=secret`,
     'marketing/admin/calendar?from=2027&to=2027-12-31',
+    'marketing/admin/occasions?year=next',
   ])('refuses %s instead of answering more than was asked', async (target) => {
     expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
   });
@@ -8507,6 +8553,9 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', 'marketing/admin/occasions/eid-al-fitr/27'],
     ['GET', occasion],
     ['DELETE', occasion],
+    ['GET', `${occasions}/mothers-day`],
+    ['PATCH', `${occasions}/Mothers`],
+    ['DELETE', occasions],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });

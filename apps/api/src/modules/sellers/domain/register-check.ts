@@ -30,11 +30,27 @@ export interface RegisterChecker {
   readonly accountId: Id<'Account'> | null;
 }
 
+/**
+ * What the register said about the indirect-tax registration (ADR-0073 decision 3.1): `registered`
+ * is null when it did not say (a hidden status, or no active answer), and so in checks stored before
+ * it was kept; never a match. The register's own start date only comes with a yes.
+ */
+export interface RegisterTaxAnswer {
+  readonly registered: boolean | null;
+  readonly registeredFrom: Temporal.PlainDate | null;
+}
+
+export const NO_REGISTER_TAX_ANSWER: RegisterTaxAnswer = Object.freeze({
+  registered: null,
+  registeredFrom: null,
+});
+
 /** The latest result for a (file, identifier value). */
 export interface RegisterCheck {
   readonly outcome: RegisterOutcome;
   /** Only ever non-empty for an `active` outcome. */
   readonly mismatches: readonly RegisterMismatch[];
+  readonly tax: RegisterTaxAnswer;
   /**
    * The first definite negative for this value, kept while later answers are `unavailable`
    * (AC 31: sticky). A later `active` answer clears it.
@@ -68,6 +84,7 @@ export function registerCheckAfter(
   now: Temporal.Instant,
   by: RegisterChecker,
   comparedFileVersion: number,
+  tax: RegisterTaxAnswer = NO_REGISTER_TAX_ANSWER,
 ): RegisterCheck {
   if (!Number.isSafeInteger(comparedFileVersion) || comparedFileVersion < 1) {
     throw new TypeError('registerCheckAfter: the compared file version is a positive integer');
@@ -84,6 +101,12 @@ export function registerCheckAfter(
   ) {
     throw new TypeError('registerCheckAfter: unknown or repeated mismatch flag');
   }
+  if (
+    (tax.registered !== null && outcome !== 'active') ||
+    (tax.registeredFrom !== null && tax.registered !== true)
+  ) {
+    throw new TypeError('registerCheckAfter: a tax answer the outcome cannot carry');
+  }
   if ((by.kind === 'job') !== (by.accountId === null)) {
     throw new TypeError('registerCheckAfter: only the job has no account');
   }
@@ -94,6 +117,7 @@ export function registerCheckAfter(
   return {
     outcome,
     mismatches: [...mismatches],
+    tax,
     definiteNegativeAt: mark,
     checkedAt: now,
     checkedBy: by,

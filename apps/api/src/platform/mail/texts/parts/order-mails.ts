@@ -240,6 +240,7 @@ export const MAIL_PARTS = {
         gap: 'line',
         optional: true,
         inline: true,
+        tracking: true,
       },
       ...orderButton(),
     ],

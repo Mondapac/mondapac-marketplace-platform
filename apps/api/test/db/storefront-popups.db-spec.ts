@@ -402,7 +402,9 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       for (const benefits of [[], [1], [null], [{}], [['a']], [''], ['x'.repeat(61)], ['a', 1]]) {
         expect(await insertVersionRow({ ...signUp, benefits }, 2)).toBe(CHECK);
       }
-      expect(await insertVersionRow({ ...signUp, eyebrow: 'New' }, 2)).toBe(CHECK);
+      for (const other of ['eyebrow', 'ctaLabel', 'ctaPath', 'image', 'picture']) {
+        expect(await insertVersionRow({ ...signUp, [other]: '/new' }, 2)).toBe(CHECK);
+      }
       expect(await insertVersionRow({ ...signUp, benefits: ['x'.repeat(60), 'b'] }, 2)).toBe(
         'allowed',
       );

@@ -1798,6 +1798,13 @@
     }
   },
   {
+    "type": "wallet.points-credit-given.v1",
+    "aggregateType": "wallet-journal",
+    "fields": {
+      "creditId": "id"
+    }
+  },
+  {
     "type": "settings.ai-in-house-rolled-back.v1",
     "aggregateType": "ai-in-house-rollback",
     "fields": {

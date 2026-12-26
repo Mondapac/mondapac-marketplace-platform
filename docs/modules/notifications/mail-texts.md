@@ -207,6 +207,7 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   the mail is really in: the default when a part has no translation, and for every edited text until 1.3, as in a real send.
 - `html` is a string in JSON, never a page of the API. It is null in a Market without HTML mail. **The panel must show it in a sandboxed frame without scripts.**
 - Rows that the platform writes (`rows`, for example of the points mail) are samples in English, also in a translated preview.
+- The HTML of the "shipped" mail has no tracking button: the sample address is of no delivery company in `mailLayout.trackingHosts`. The plain text shows the link.
 - An unsubscribe page or contact address that the Market has not set up stays visible as `{unsubscribeUrl}` or `{contactEmail}`.
 
 **Test.** Body `{ mails: [{ mail, state }] }`. It takes no address: the mail goes to the confirmed address of the session's own account
@@ -302,5 +303,5 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before
   (FE-20261225-mail-frame-translated).
-- A tracking button of an outside carrier has no link in the HTML, in every language, as before
-  (FE-20261225-mail-tracking-button-dead).
+- The tracking button links only to the hosts in `mailLayout.trackingHosts` of the Market. A carrier whose host is not
+  there (today Mondapac Drive, whose tracking address is not known yet: FE-20261226-mondapac-drive-tracking-host) has no button in the HTML; the plain text has the link.
