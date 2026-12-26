@@ -47,6 +47,8 @@ type Checklist =
 /** The id of the line that says why Approve waits for the business activities. */
 const ACTIVITIES_LINE_ID = 'review-activities-line';
 const REASON_MAX = 2000;
+/** One list, so that a render does not read as a new refusal. */
+const NO_NOTES: readonly number[] = [];
 
 /** A call of this panel: the manual register check, approve, ask for changes or reject. */
 type Action = 'check' | 'approve' | 'changes' | 'reject';
@@ -257,24 +259,27 @@ export function DecisionPanel({
       () => 'changes-requested',
     );
 
+  const problemBanner =
+    problem === null ? null : (
+      <Banner tone="critical">
+        {t(problem.key)}
+        {problem.reload ? (
+          <>
+            {' '}
+            <Button variant="link" onClick={() => router.refresh()}>
+              {t('sellers.decision.reload')}
+            </Button>
+          </>
+        ) : null}
+      </Banner>
+    );
+
   const check = register.manualCheck;
   return (
     <Card title={t('sellers.decision.title')}>
       {decisionInProgress ? <Banner tone="info">{t('sellers.decision.in-progress')}</Banner> : null}
       {settling ? <Banner tone="info">{t('sellers.decision.notice.settling')}</Banner> : null}
-      {problem === null ? null : (
-        <Banner tone="critical">
-          {t(problem.key)}
-          {problem.reload ? (
-            <>
-              {' '}
-              <Button variant="link" onClick={() => router.refresh()}>
-                {t('sellers.decision.reload')}
-              </Button>
-            </>
-          ) : null}
-        </Banner>
-      )}
+      {step === 'changes' ? null : problemBanner}
 
       {canCheck ? (
         <form
@@ -425,7 +430,8 @@ export function DecisionPanel({
             <AskChangesForm
               pending={running === 'changes'}
               disabled={lockedFor('changes')}
-              notesInvalid={problem?.notesInvalid ?? []}
+              notesInvalid={problem?.notesInvalid ?? NO_NOTES}
+              problem={problemBanner}
               onSend={(changes) => void askForChanges(changes)}
               onCancel={() => setStep('idle')}
             />

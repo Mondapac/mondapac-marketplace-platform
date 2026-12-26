@@ -16,6 +16,13 @@ interface CardProps {
   readonly zone: string;
 }
 
+/** The words the seller reads; `other` is an instruction in the form's list and a plain word here. */
+function reasonKey(part: string, reason: string): string {
+  const base = 'sellers.decision.changes';
+  if (part === 'identifier' && reason === 'not-confirmed') return `${base}.reason-identifier`;
+  return `${base}.reason.${reason === 'other' ? 'unknown' : known(reason, CHANGE_REASONS)}`;
+}
+
 /** What the seller was asked to change: while it is awaited, and beside the next submission. */
 export function RequestedChangesCard({
   t,
@@ -41,12 +48,7 @@ export function RequestedChangesCard({
           label: t(`sellers.decision.changes.part.${known(part, CHANGE_PARTS)}`),
           value: (
             <>
-              <span className="block">
-                {/* `other` is an instruction in the form's list; here it is "Another reason". */}
-                {t(
-                  `sellers.decision.changes.reason.${reason === 'other' ? 'unknown' : known(reason, CHANGE_REASONS)}`,
-                )}
-              </span>
+              <span className="block">{t(reasonKey(part, reason))}</span>
               {note === null ? null : (
                 <span className="block font-normal">
                   {t('sellers.review.asked.note')} <bdi>{note}</bdi>
@@ -67,7 +69,12 @@ export function AgreementCard({
   locale,
   zone,
   agreement,
-}: CardProps & { readonly agreement: ReviewAgreement }) {
+  pending,
+}: CardProps & {
+  readonly agreement: ReviewAgreement;
+  /** The submission waits for a decision. */
+  readonly pending: boolean;
+}) {
   const accepted = (one: ReviewAcceptance | null) =>
     one === null
       ? null
@@ -87,15 +94,21 @@ export function AgreementCard({
             },
             {
               label: t('sellers.review.agreement.details'),
-              value: t('sellers.review.agreement.version', {
-                no: agreement.detailsStatementVersionNo ?? 0,
-              }),
+              value:
+                agreement.detailsStatementVersionNo === null
+                  ? null
+                  : t('sellers.review.agreement.version', {
+                      no: agreement.detailsStatementVersionNo,
+                    }),
             },
           ]}
           missing={t('sellers.review.not-given')}
         />
       ) : agreement.state === 'missing' ? (
-        <Banner tone="critical">{t('sellers.review.agreement.missing')}</Banner>
+        <Banner tone="critical">
+          {t('sellers.review.agreement.missing')}
+          {pending ? ` ${t('sellers.review.agreement.missing-pending')}` : null}
+        </Banner>
       ) : (
         <p className="text-sm text-fg-muted">{t(`sellers.review.agreement.${agreement.state}`)}</p>
       )}

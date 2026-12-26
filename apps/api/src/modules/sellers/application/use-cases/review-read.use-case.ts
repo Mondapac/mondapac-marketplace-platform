@@ -510,7 +510,9 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     } catch {
       return fault('unavailable');
     }
-    if (!read.ok) return { state: 'hidden' };
+    if (!read.ok) {
+      return read.error.code === 'access.unavailable' ? fault('unavailable') : { state: 'hidden' };
+    }
     const { sellerTerms, licenceStatement } = read.value;
     if (sellerTerms === null || licenceStatement === null) return fault('missing');
     const shown = ({ versionNo, acceptedAt }: ReviewAcceptance) => ({ versionNo, acceptedAt });

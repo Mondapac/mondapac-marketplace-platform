@@ -475,6 +475,13 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       expect(await agreementOf()).toEqual({ state: 'hidden' });
     });
 
+    it('does not read an outage of the authorisation as a missing key', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await addRevision('onboarding', 1);
+      acceptances.mockResolvedValue(err({ code: 'access.unavailable' }));
+      expect(await agreementOf()).toEqual({ state: 'unavailable' });
+    });
+
     it('calls a record that is not there missing, and a failing read unavailable; both are logged', async () => {
       const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       await addRevision('onboarding', 1);

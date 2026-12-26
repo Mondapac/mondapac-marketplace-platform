@@ -188,7 +188,11 @@ export class ReviewAgreementBody {
   sellerTerms!: ReviewAcceptanceBody | null;
   @ApiProperty({ type: ReviewAcceptanceBody, nullable: true })
   licenceStatement!: ReviewAcceptanceBody | null;
-  @ApiProperty({ type: Number, nullable: true, description: 'The version of the details statement.' })
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The version of the details statement.',
+  })
   detailsStatementVersionNo!: number | null;
 }
 

@@ -2621,7 +2621,8 @@
         "none": "This application was sent before sellers were asked to agree.",
         "hidden": "You don't have access to this record.",
         "unavailable": "This record couldn't be loaded. Reload the page to try again.",
-        "missing": "The record of what the seller agreed to is missing. Report this to your platform administrator before you approve."
+        "missing": "The record of what the seller agreed to is missing. Tell a Platform Administrator.",
+        "missing-pending": "Don't approve the application until this is solved."
       },
       "kind": {
         "onboarding": "New application",
@@ -2775,7 +2776,7 @@
         "error": {
           "none": "Tick at least one thing to change.",
           "reason": "Choose a reason.",
-          "note": "Write a note: this reason says nothing on its own.",
+          "note": "Write a note so the seller knows what to change.",
           "note-invalid": "Use plain text of up to {max} characters."
         }
       },
@@ -9664,8 +9665,8 @@
           "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
         },
         "seller-terms": {
-          "title": "Sellers can't send an application with these terms",
-          "body": "Sellers read these terms in the seller panel, which shows text and questions only. Remove the parts below, or take the picture out of them, before you publish."
+          "title": "Sellers can't apply if you publish these terms",
+          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture."
         }
       },
       "settings": {

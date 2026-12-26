@@ -412,7 +412,13 @@ export async function ReviewView({
         }
       />
       {review.agreement === undefined ? null : (
-        <AgreementCard t={t} locale={locale} zone={zone} agreement={review.agreement} />
+        <AgreementCard
+          t={t}
+          locale={locale}
+          zone={zone}
+          agreement={review.agreement}
+          pending={review.current.status === 'pending'}
+        />
       )}
       {/* Only a waiting submission can be decided: one sent back for changes waits for the seller. */}
       {decide?.canDecide === true &&

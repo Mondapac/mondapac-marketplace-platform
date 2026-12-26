@@ -21,11 +21,19 @@ export function SellerTermsWarning({
 }) {
   const t = useTranslations('content.pages.editor.seller-terms');
   if (page.systemKey !== 'seller-terms') return null;
+  // The buyer site and the seller panel do not get the modules of a section that is switched off.
+  const hidden = new Set(
+    Object.values(page.draft.layout ?? {})
+      .flat()
+      .filter((section) => !section.shown)
+      .flatMap((section) => section.columns.flatMap((column) => column.modules)),
+  );
   const blocking = Object.values(page.draft.placements)
     .flat()
     .filter(
-      ({ enabled, module, config }) =>
+      ({ id, enabled, module, config }) =>
         enabled &&
+        !hidden.has(id) &&
         (!TEXT_MODULES.includes(module) ||
           (module === 'image-text' && (config['image'] ?? null) !== null)),
     );

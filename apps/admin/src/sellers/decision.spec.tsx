@@ -211,12 +211,30 @@ describe('DecisionPanel', () => {
       expect(screen.getByRole('alert').textContent).toBe('Tick at least one thing to change.');
       expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Store name' }));
       tick('Store name');
+      expect(screen.queryByRole('alert')).toBeNull();
+      // A part is judged when Send is pressed, not while it is being filled in.
+      expect(screen.queryByText('Choose a reason.')).toBeNull();
+      send();
       expect(screen.getByText('Choose a reason.')).toBeTruthy();
       choose('Store name', 'other');
-      expect(screen.getByText(/^Write a note/)).toBeTruthy();
+      expect(screen.queryByText(/^Write a note/)).toBeNull();
       send();
+      expect(screen.getByText(/^Write a note/)).toBeTruthy();
       expect(document.activeElement).toBe(screen.getByLabelText(/^Note about Store name/));
       expect(post).not.toHaveBeenCalled();
+    });
+
+    it('keeps the focus where the reviewer is while the other parts are still incomplete', () => {
+      mount();
+      open();
+      tick('Store name');
+      tick('Phone');
+      send();
+      const phone = screen.getByLabelText('Reason for Phone');
+      phone.focus();
+      choose('Phone', 'incorrect');
+      expect(document.activeElement).toBe(phone);
+      expect(screen.getAllByText('Choose a reason.')).toHaveLength(1);
     });
 
     it('marks the note the API refused, until it is changed, and keeps what was typed', async () => {
@@ -239,7 +257,8 @@ describe('DecisionPanel', () => {
       expect(await screen.findByText('Use plain text of up to 500 characters.')).toBeTruthy();
       const note = screen.getByLabelText<HTMLTextAreaElement>(/^Note about Phone/);
       expect(note.value).toBe('bad text');
-      expect(document.activeElement).toBe(note);
+      // The focus moves in an effect after the message is drawn.
+      await waitFor(() => expect(document.activeElement).toBe(note));
       write('Phone', 'good text');
       expect(screen.queryByText('Use plain text of up to 500 characters.')).toBeNull();
     });
@@ -251,7 +270,11 @@ describe('DecisionPanel', () => {
       tick('Phone');
       choose('Phone', 'incorrect');
       send();
-      expect(await screen.findByText(/This application changed after this page/)).toBeTruthy();
+      // Beside the buttons, once: the form is long.
+      const problem = await screen.findByText(/This application changed after this page/);
+      expect(problem.closest('form')).toBe(
+        screen.getByRole('button', { name: 'Send to seller' }).closest('form'),
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Read the application again' }));
       expect(router.refresh).toHaveBeenCalled();
     });
