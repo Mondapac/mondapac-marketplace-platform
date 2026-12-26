@@ -7,7 +7,8 @@ import type { MailFamily } from '../layout/email-tokens';
 /**
  * What a part is, and so how the layout shows it (email standard section 4). Nothing about the look
  * is worked out from the words. The first group is a text; the second is a label beside a value that
- * the platform fills in; the third belongs to the part before it.
+ * the platform fills in; the third belongs to the part before it. A `row` is a text with its own
+ * label, "Label: words", shown like a fact.
  */
 export const TEXT_PART_TYPES = [
   'subject',
@@ -16,6 +17,7 @@ export const TEXT_PART_TYPES = [
   'info',
   'security',
   'detail',
+  'row',
   'small-print',
   'footer-line',
 ] as const;

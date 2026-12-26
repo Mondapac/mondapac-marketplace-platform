@@ -7,16 +7,19 @@
 // swindler, so only a sentence that explains something is open. Locked are the subject, the heading,
 // the button, what happened or will happen, what to do with the link or code, how long it works and
 // "if this wasn't you". One sentence is left: the help for somebody who forgot the password.
+//
+// The exported parts also stand in the account mails of sellers, admins and agents
+// (english-parts/account-mails.ts). The manifest generator reads only MAIL_PARTS.
 import type { MailPart, MailTexts, TextPart, ValuePart } from '../mail-parts';
 
-const subject = (text: string): TextPart => ({
+export const subject = (text: string): TextPart => ({
   id: 'subject',
   type: 'subject',
   name: 'Subject',
   text,
   lock: 'safety',
 });
-const heading = (text: string): TextPart => ({
+export const heading = (text: string): TextPart => ({
   id: 'heading',
   type: 'heading',
   name: 'Heading',
@@ -29,7 +32,7 @@ const slotsOf = (slots: Slots) =>
   slots.length === 0 ? {} : { slots: { allowed: slots, required: slots } };
 
 /** A locked sentence: what happened, what to do, how long it works. */
-const fixed = (id: string, name: string, text: string, ...slots: Slots): TextPart => ({
+export const fixed = (id: string, name: string, text: string, ...slots: Slots): TextPart => ({
   id,
   type: 'paragraph',
   name,
@@ -38,10 +41,10 @@ const fixed = (id: string, name: string, text: string, ...slots: Slots): TextPar
   ...slotsOf(slots),
 });
 /** Goes on in the paragraph of the part before it. */
-const beside = (part: TextPart): TextPart => ({ ...part, gap: 'space' });
+export const beside = (part: TextPart): TextPart => ({ ...part, gap: 'space' });
 
 /** The link. Its label is locked: a wrong one would make somebody confirm what they do not want. */
-const button = (text: string): ValuePart => ({
+export const button = (text: string): ValuePart => ({
   id: 'action',
   type: 'button',
   name: 'Button',
@@ -59,7 +62,7 @@ const accountLine: TextPart = {
   text: 'This email is about your customer account. A seller account with the same email is separate.',
   lock: 'shared',
 };
-const ignore: TextPart = {
+export const ignore: TextPart = {
   id: 'ignore',
   key: 'identity.mail.common.ignore',
   type: 'small-print',
@@ -67,7 +70,7 @@ const ignore: TextPart = {
   text: "If you didn't ask for this, you can ignore this email.",
   lock: 'safety',
 };
-const notYou: TextPart = {
+export const notYou: TextPart = {
   id: 'not-you',
   key: 'identity.mail.common.not-you',
   type: 'security',
@@ -94,7 +97,7 @@ const creditLocked: TextPart = {
   slots: { allowed: ['duration'], required: ['duration'] },
   optional: true,
 };
-const footer: TextPart = {
+export const footer: TextPart = {
   id: 'footer',
   key: 'identity.mail.common.footer',
   type: 'footer-line',
@@ -103,8 +106,8 @@ const footer: TextPart = {
   lock: 'shared',
 };
 
-const EXPIRY = 'The link works for {duration} and only once.';
-const TIME = '5 December 2026 at 8:45:00 pm AEST';
+export const EXPIRY = 'The link works for {duration} and only once.';
+export const TIME = '5 December 2026 at 8:45:00 pm AEST';
 const linkTo = (page: string) => `https://www.mondapac.com.au/account/${page}#sample`;
 
 /** A mail with a code: the code stands in a paragraph of its own, never in the subject. */

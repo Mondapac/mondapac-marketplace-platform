@@ -1,11 +1,11 @@
 import type { MailFamily } from '../layout/email-tokens';
 import { composeMail, mailKey, type ComposedParts, type PartTexts } from './compose-mail';
-import { TYPED_MAILS, type TypedMailId } from './mail-registry';
+import { mailTextsOf, type MailWithPartsId } from './mail-registry';
 import type { EditedMailTexts } from './mail-texts-in-force';
 
 /** A composed mail with what the transport must be told about it. */
 export interface TypedMail extends ComposedParts {
-  readonly mail: TypedMailId;
+  readonly mail: MailWithPartsId;
   readonly family: MailFamily;
 }
 
@@ -15,17 +15,19 @@ export interface TypedMail extends ComposedParts {
  * default: an edited mail goes out in English until they follow the edited text (email texts plan
  * PR 1.3), so a mail never says two different things.
  *
- * `edited` comes from `MAIL_TEXTS`; `stateId` is null only for a mail without states in the registry.
+ * `edited` comes from `MAIL_TEXTS`; `stateId` is null only for a mail without states in the
+ * registry. A state the mail does not have throws: no text is known to be the right one.
  */
 export function composeInForce(
-  mail: TypedMailId,
+  mail: MailWithPartsId,
   stateId: string | null,
   values: Readonly<Record<string, string>>,
   translated: PartTexts | undefined,
   edited: EditedMailTexts,
 ): TypedMail {
   const own = edited.of(mail, stateId);
-  const texts = own ?? TYPED_MAILS[mail];
+  const texts = own ?? mailTextsOf(mail, stateId);
+  if (texts === null) throw new Error(`mail ${mail} has no texts for state ${String(stateId)}`);
   return {
     mail,
     family: texts.family,

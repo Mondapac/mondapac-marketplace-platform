@@ -155,6 +155,14 @@ function previewOf(lead: Filled | undefined, heading: string): string {
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
 }
 
+/** Adds a "label, value" row to the table before it, or starts one. */
+function pushRow(blocks: MailBlock[], label: string, value: string): void {
+  const last = blocks.at(-1);
+  const rows = [...(last?.kind === 'facts' ? last.rows : []), { label, value }];
+  if (last?.kind === 'facts') blocks.pop();
+  blocks.push({ kind: 'facts', rows });
+}
+
 /** The document the layout shows (email standard section 4), built from the parts' types alone. */
 function documentOf(texts: MailTexts, entries: readonly Filled[], subject: string): MailDocument {
   const blocks: MailBlock[] = [];
@@ -176,6 +184,13 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         case 'detail':
           blocks.push({ kind: 'detail', text });
           break;
+        case 'row': {
+          // Its first colon, of any script, ends the label.
+          const [label, words] = text.split(/[:：]\s*(.*)/su);
+          if (label === undefined || !words) blocks.push({ kind: 'paragraph', text });
+          else pushRow(blocks, label.trim(), words);
+          break;
+        }
         case 'small-print':
           smallPrint.push(text);
           break;
@@ -190,13 +205,9 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
     }
     const { text: label, value } = entry;
     switch (entry.part.type) {
-      case 'fact': {
-        const last = blocks.at(-1);
-        const rows = [...(last?.kind === 'facts' ? last.rows : []), { label, value }];
-        if (last?.kind === 'facts') blocks.pop();
-        blocks.push({ kind: 'facts', rows });
+      case 'fact':
+        pushRow(blocks, label, value);
         break;
-      }
       case 'items': {
         const lines = value.split('\n').filter((line) => line.trim() !== '');
         blocks.push({ kind: 'items', label, items: lines.map(itemOf) });

@@ -1,6 +1,9 @@
 import type { MailFamily } from '../layout/email-tokens';
-import { mailKey } from './compose-mail';
 import type { MailTexts } from './mail-parts';
+import {
+  MAIL_PARTS as PANEL_ACCOUNT_MAILS,
+  STATE_PARTS as PANEL_ACCOUNT_STATES,
+} from './english-parts/account-mails';
 import { MAIL_PARTS as ACCOUNT_MAILS } from './parts/account-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
@@ -31,6 +34,8 @@ export type MailTopic =
 export interface MailState {
   readonly id: string;
   readonly sentWhen: string;
+  /** Its own typed parts, when the mail has them. */
+  readonly texts?: MailTexts;
 }
 
 export interface MailDefinition {
@@ -48,12 +53,16 @@ export interface MailDefinition {
   readonly access: 'editable' | 'view-only';
   /**
    * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail holds a link that signs
-   * in or speaks of somebody else's attempt. A mail with the topic `security` never does.
+   * in, speaks of somebody else's attempt or tells about an account. A mail with the topic `security`
+   * never does.
    */
   readonly paragraphs?: 'fixed';
   /** Absent: the mail always says the same. */
   readonly states?: readonly MailState[];
-  /** Null: the mail has no typed parts yet, and its layout is read from its plain text. */
+  /**
+   * Null: the mail has no typed parts yet, and its layout is read from its plain text; or each of its
+   * states has its own. Ask {@link mailTextsOf}.
+   */
   readonly texts: MailTexts | null;
 }
 
@@ -69,24 +78,37 @@ const plain = (base: Base): MailDefinition => ({
 });
 
 /** A mail with typed parts: they hold its family. */
-const typed = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>): MailDefinition => ({
+const typed = (
+  texts: MailTexts,
+  base: Omit<Base, 'family' | 'recipient'> & Partial<Pick<Base, 'recipient'>>,
+): MailDefinition => ({
   access: 'editable',
   recipient: 'customer',
   ...base,
   family: texts.family,
   texts,
 });
+const sellerTyped = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>) =>
+  typed(texts, { ...base, recipient: 'seller' });
 
 const customer = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'customer', ...base });
 const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
 const admin = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'admin', ...base });
-const adminSecurity = (base: Omit<Base, 'recipient' | 'topic' | 'access'>) =>
-  admin({ topic: 'security', access: 'view-only', ...base });
+/** What every security mail of an admin is. */
+const ADMIN_SECURITY = { recipient: 'admin', topic: 'security', access: 'view-only' } as const;
+const adminSecurity = (texts: MailTexts, base: Pick<Base, 'name' | 'sentWhen'>) =>
+  typed(texts, { ...ADMIN_SECURITY, ...base });
 
-const SECOND_FACTOR_STATES: readonly MailState[] = [
-  { id: 'replaced', sentWhen: 'when two-step sign-in moved to another device' },
-  { id: 'reset', sentWhen: 'when two-step sign-in was turned off' },
-  { id: 'locked', sentWhen: 'when too many wrong codes locked the sign-in' },
+const secondFactorStates = (
+  texts: Readonly<Record<'replaced' | 'reset' | 'locked', MailTexts>>,
+): readonly MailState[] => [
+  {
+    id: 'replaced',
+    sentWhen: 'when two-step sign-in moved to another device',
+    texts: texts.replaced,
+  },
+  { id: 'reset', sentWhen: 'when two-step sign-in was turned off', texts: texts.reset },
+  { id: 'locked', sentWhen: 'when too many wrong codes locked the sign-in', texts: texts.locked },
 ];
 
 export const MAILS = {
@@ -320,81 +342,134 @@ export const MAILS = {
     },
   ),
   // ---- sellers: account and security ----
-  'identity.mail.confirm-email.seller': seller({
-    name: 'Confirm email',
-    topic: 'account',
-    sentWhen: 'when a seller signs up',
-  }),
-  'identity.mail.existing-account.seller': seller({
-    name: 'Account already exists',
-    topic: 'account',
-    sentWhen: 'when somebody signs up with the email of an existing seller account',
-  }),
+  'identity.mail.confirm-email.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.confirm-email.seller'],
+    {
+      name: 'Confirm email',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a seller signs up',
+    },
+  ),
+  'identity.mail.existing-account.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.existing-account.seller'],
+    {
+      name: 'Account already exists',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when somebody signs up with the email of an existing seller account',
+    },
+  ),
   'identity.mail.welcome.seller': seller({
     name: 'Welcome',
     topic: 'account',
+    paragraphs: 'fixed',
     sentWhen: 'when a new seller confirms the email',
     states: [
-      { id: 'approval', sentWhen: 'when the seller still needs approval' },
-      { id: 'no-approval', sentWhen: 'when the seller needs no approval' },
+      {
+        id: 'approval',
+        sentWhen: 'when the seller still needs approval',
+        texts: PANEL_ACCOUNT_STATES['identity.mail.welcome.seller'].approval,
+      },
+      {
+        id: 'no-approval',
+        sentWhen: 'when the seller needs no approval',
+        texts: PANEL_ACCOUNT_STATES['identity.mail.welcome.seller']['no-approval'],
+      },
     ],
   }),
-  'identity.mail.reset-password.seller': seller({
-    name: 'Reset password',
-    topic: 'security',
-    sentWhen: 'when a seller asks to reset the password',
-  }),
-  'identity.mail.password-changed.seller': seller({
-    name: 'Password changed',
-    topic: 'security',
-    sentWhen: 'when the password of a seller account was changed',
-  }),
-  'identity.mail.other-sessions-signed-out.seller': seller({
-    name: 'Other devices signed out',
-    topic: 'security',
-    sentWhen: 'when a seller signs out all other devices',
-  }),
+  'identity.mail.reset-password.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.reset-password.seller'],
+    {
+      name: 'Reset password',
+      topic: 'security',
+      sentWhen: 'when a seller asks to reset the password',
+    },
+  ),
+  'identity.mail.password-changed.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.password-changed.seller'],
+    {
+      name: 'Password changed',
+      topic: 'security',
+      sentWhen: 'when the password of a seller account was changed',
+    },
+  ),
+  'identity.mail.other-sessions-signed-out.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.other-sessions-signed-out.seller'],
+    {
+      name: 'Other devices signed out',
+      topic: 'security',
+      sentWhen: 'when a seller signs out all other devices',
+    },
+  ),
   'identity.mail.second-factor-changed.seller': seller({
     name: 'Two-step sign-in changed',
     topic: 'security',
     sentWhen: 'when two-step sign-in of a seller account changes',
-    states: SECOND_FACTOR_STATES,
+    states: secondFactorStates(PANEL_ACCOUNT_STATES['identity.mail.second-factor-changed.seller']),
   }),
-  'identity.mail.confirm-second-factor-reset.seller': seller({
-    name: 'Confirm turning off two-step sign-in',
-    topic: 'security',
-    sentWhen: 'when an admin starts to turn off two-step sign-in of a seller owner',
-  }),
-  'identity.mail.invitation.seller': seller({
-    name: 'Invitation to sell',
-    topic: 'account',
-    sentWhen: 'when an admin invites a seller',
-  }),
-  'identity.mail.staff-invitation.seller': seller({
-    name: 'Invitation to a team',
-    topic: 'account',
-    sentWhen: 'when a seller invites somebody to its team',
-  }),
-  'identity.mail.seller-approved.seller': seller({
-    name: 'Store approved',
-    topic: 'account',
-    sentWhen: 'when a seller application is approved',
-  }),
-  'identity.mail.seller-rejected.seller': seller({
-    name: 'Application needs changes',
-    topic: 'account',
-    sentWhen: 'when a seller application is sent back with a reason',
-  }),
-  'identity.mail.seller-suspended.seller': seller({
-    name: 'Account suspended',
-    topic: 'account',
-    sentWhen: 'when a seller account is suspended',
-  }),
-  'identity.mail.seller-reinstated.seller': seller({
-    name: 'Account active again',
-    topic: 'account',
-    sentWhen: 'when a suspended seller account is active again',
-  }),
+  'identity.mail.confirm-second-factor-reset.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.confirm-second-factor-reset.seller'],
+    {
+      name: 'Confirm turning off two-step sign-in',
+      topic: 'security',
+      sentWhen: 'when an admin starts to turn off two-step sign-in of a seller owner',
+    },
+  ),
+  'identity.mail.invitation.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.invitation.seller'],
+    {
+      name: 'Invitation to sell',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when an admin invites a seller',
+    },
+  ),
+  'identity.mail.staff-invitation.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.staff-invitation.seller'],
+    {
+      name: 'Invitation to a team',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a seller invites somebody to its team',
+    },
+  ),
+  'identity.mail.seller-approved.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-approved.seller'],
+    {
+      name: 'Store approved',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a seller application is approved',
+    },
+  ),
+  'identity.mail.seller-rejected.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-rejected.seller'],
+    {
+      name: 'Application needs changes',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a seller application is sent back with a reason',
+    },
+  ),
+  'identity.mail.seller-suspended.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-suspended.seller'],
+    {
+      name: 'Account suspended',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a seller account is suspended',
+    },
+  ),
+  'identity.mail.seller-reinstated.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-reinstated.seller'],
+    {
+      name: 'Account active again',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a suspended seller account is active again',
+    },
+  ),
   'sellers.application-receipt': seller({
     name: 'Application received',
     topic: 'account',
@@ -563,43 +638,65 @@ export const MAILS = {
     sentWhen: 'when its certificate has expired',
   }),
   // ---- agents ----
-  'identity.mail.invitation.agent': plain({
+  'identity.mail.invitation.agent': typed(PANEL_ACCOUNT_MAILS['identity.mail.invitation.agent'], {
     name: 'Invitation to become an agent',
     recipient: 'agent',
     topic: 'account',
+    paragraphs: 'fixed',
     sentWhen: 'when an admin invites an agent',
   }),
   // ---- admins and support ----
-  'identity.mail.reset-password.admin': adminSecurity({
-    name: 'Reset password',
-    sentWhen: 'when an admin asks to reset the password',
-  }),
-  'identity.mail.password-changed.admin': adminSecurity({
-    name: 'Password changed',
-    sentWhen: 'when the password of an admin account was changed',
-  }),
-  'identity.mail.other-sessions-signed-out.admin': adminSecurity({
-    name: 'Other devices signed out',
-    sentWhen: 'when an admin signs out all other devices',
-  }),
-  'identity.mail.enrol-second-factor.admin': adminSecurity({
-    name: 'Set up two-step sign-in',
-    sentWhen: 'when an admin has to set up two-step sign-in again',
-  }),
-  'identity.mail.invitation.admin': adminSecurity({
-    name: 'Invitation to the admin panel',
-    sentWhen: 'when an admin invites another admin',
-  }),
-  'identity.mail.second-factor-changed.admin': adminSecurity({
+  'identity.mail.reset-password.admin': adminSecurity(
+    PANEL_ACCOUNT_MAILS['identity.mail.reset-password.admin'],
+    {
+      name: 'Reset password',
+      sentWhen: 'when an admin asks to reset the password',
+    },
+  ),
+  'identity.mail.password-changed.admin': adminSecurity(
+    PANEL_ACCOUNT_MAILS['identity.mail.password-changed.admin'],
+    {
+      name: 'Password changed',
+      sentWhen: 'when the password of an admin account was changed',
+    },
+  ),
+  'identity.mail.other-sessions-signed-out.admin': adminSecurity(
+    PANEL_ACCOUNT_MAILS['identity.mail.other-sessions-signed-out.admin'],
+    {
+      name: 'Other devices signed out',
+      sentWhen: 'when an admin signs out all other devices',
+    },
+  ),
+  'identity.mail.enrol-second-factor.admin': adminSecurity(
+    PANEL_ACCOUNT_MAILS['identity.mail.enrol-second-factor.admin'],
+    {
+      name: 'Set up two-step sign-in',
+      sentWhen: 'when an admin has to set up two-step sign-in again',
+    },
+  ),
+  'identity.mail.invitation.admin': adminSecurity(
+    PANEL_ACCOUNT_MAILS['identity.mail.invitation.admin'],
+    {
+      name: 'Invitation to the admin panel',
+      sentWhen: 'when an admin invites another admin',
+    },
+  ),
+  'identity.mail.second-factor-changed.admin': plain({
+    ...ADMIN_SECURITY,
     name: 'Two-step sign-in changed',
     sentWhen: 'when two-step sign-in of an admin account changes',
-    states: SECOND_FACTOR_STATES,
+    states: secondFactorStates(PANEL_ACCOUNT_STATES['identity.mail.second-factor-changed.admin']),
   }),
-  'identity.mail.reviewer-notice.admin': admin({
-    name: 'Seller application waiting',
-    topic: 'operations',
-    sentWhen: 'to the admins who may approve, when a seller submits an application',
-  }),
+  'identity.mail.reviewer-notice.admin': typed(
+    PANEL_ACCOUNT_MAILS['identity.mail.reviewer-notice.admin'],
+    {
+      name: 'Seller application waiting',
+      recipient: 'admin',
+      topic: 'operations',
+      paragraphs: 'fixed',
+      sentWhen: 'to the admins who may approve, when a seller submits an application',
+    },
+  ),
   'notifications.offer-queue-backlog-alert': admin({
     name: 'Offer review queue behind',
     topic: 'operations',
@@ -645,10 +742,36 @@ export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id
 export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
-/** What the translation keys of a mail start with, one for each of its states. */
-export const mailKeysOfStates = (id: RegisteredMailId): readonly string[] =>
-  mailDefinition(id).states?.map((state) => mailKey(id, state.id)) ?? [id];
+/** The states of a mail; a single null for a mail without states. */
+export const stateIdsOf = (id: RegisteredMailId): readonly (string | null)[] =>
+  mailDefinition(id).states?.map((state) => state.id) ?? [null];
 
-/** The mails that have typed parts, with them. */
-export const TYPED_MAILS = { ...ORDER_MAILS, ...REMINDER_MAILS, ...ACCOUNT_MAILS } as const;
+/**
+ * The mails that have typed parts and always say the same, with them. Those of customers are also sent
+ * in other languages; those of sellers, admins and agents are in `english-parts/`.
+ */
+export const TYPED_MAILS = {
+  ...ORDER_MAILS,
+  ...REMINDER_MAILS,
+  ...ACCOUNT_MAILS,
+  ...PANEL_ACCOUNT_MAILS,
+} as const;
 export type TypedMailId = keyof typeof TYPED_MAILS;
+
+/** A mail that is composed from its parts: one text, or one for each of its states. */
+export type MailWithPartsId = TypedMailId | keyof typeof PANEL_ACCOUNT_STATES;
+
+/** The typed parts of a mail in one of its states; null when it has no such state, or no parts. */
+export function mailTextsOf(id: RegisteredMailId, stateId: string | null): MailTexts | null {
+  const { states, texts } = mailDefinition(id);
+  if (stateId === null) return states === undefined ? texts : null;
+  const state = states?.find((candidate) => candidate.id === stateId);
+  return state === undefined ? null : (state.texts ?? texts);
+}
+
+/** Every mail that is composed from its parts, in the order of the registry. */
+export const MAILS_WITH_PARTS: readonly MailWithPartsId[] = (
+  Object.keys(MAILS) as RegisteredMailId[]
+).filter((id): id is MailWithPartsId =>
+  stateIdsOf(id).every((stateId) => mailTextsOf(id, stateId) !== null),
+);

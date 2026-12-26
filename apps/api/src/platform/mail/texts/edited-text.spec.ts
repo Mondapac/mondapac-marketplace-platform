@@ -9,7 +9,16 @@ import {
   type EditedMailText,
 } from './edited-text';
 import type { MailTexts } from './mail-parts';
-import { MAILS, TYPED_MAILS, type TypedMailId } from './mail-registry';
+import {
+  mailDefinition,
+  MAILS,
+  MAILS_WITH_PARTS,
+  mailTextsOf,
+  stateIdsOf,
+  TYPED_MAILS,
+  type MailWithPartsId,
+  type TypedMailId,
+} from './mail-registry';
 
 const READY_PICKUP = 'notifications.order-ready-pickup';
 const SHIPPED = 'notifications.order-shipped';
@@ -25,13 +34,19 @@ const VIEW_ONLY = [
 ];
 
 /** The edit that writes every editable part as the default has it. */
-function unchanged(mail: TypedMailId): EditedMailText {
+function unchanged(mail: MailWithPartsId, state: string | null = null): EditedMailText {
   const texts: Record<string, string> = {};
-  for (const { id, lock, text } of TYPED_MAILS[mail].parts) if (lock === null) texts[id] = text;
+  for (const { id, lock, text } of mailTextsOf(mail, state)!.parts) {
+    if (lock === null) texts[id] = text;
+  }
   return { texts, removed: [], added: [] };
 }
-const withTexts = (mail: TypedMailId, texts: Record<string, string>): EditedMailText => {
-  const same = unchanged(mail);
+const withTexts = (
+  mail: MailWithPartsId,
+  texts: Record<string, string>,
+  state: string | null = null,
+): EditedMailText => {
+  const same = unchanged(mail, state);
   return { ...same, texts: { ...same.texts, ...texts } };
 };
 const without = (texts: Record<string, string>, id: string) =>
@@ -40,21 +55,40 @@ const codesOf = (mail: string, stored: unknown, state: string | null = null) => 
   const checked = checkEditedText(mail, state, stored);
   return checked.fits ? [] : checked.problems.map(({ code, part }) => [code, part]);
 };
-function fitting(mail: TypedMailId, edit: unknown): MailTexts {
-  const checked = checkEditedText(mail, null, edit);
+function fitting(mail: MailWithPartsId, edit: unknown, state: string | null = null): MailTexts {
+  const checked = checkEditedText(mail, state, edit);
   if (!checked.fits) throw new Error(JSON.stringify(checked.problems));
   return checked.texts;
 }
 const textOf = (mail: TypedMailId, edit: unknown) =>
   composeMail(mail, fitting(mail, edit), TYPED_MAILS[mail].samples).text;
 
+/** Every mail with parts that is not view only, in each of its states. */
+const EDITABLE = MAILS_WITH_PARTS.filter((id) => mailDefinition(id).access === 'editable').flatMap(
+  (id) => stateIdsOf(id).map((state) => [id, state] as const),
+);
+
 describe('an edited mail text', () => {
-  it.each(Object.keys(TYPED_MAILS) as TypedMailId[])(
-    'fits %s with the words of the default, and changes nothing',
-    (mail) => {
-      expect(fitting(mail, unchanged(mail)).parts).toEqual(TYPED_MAILS[mail].parts);
+  it.each(EDITABLE)(
+    'fits %s (state %s) with the words of the default, and changes nothing',
+    (mail, state) => {
+      const { parts } = mailTextsOf(mail, state)!;
+      expect(fitting(mail, unchanged(mail, state), state).parts).toEqual(parts);
     },
   );
+
+  it('belongs to one state of a mail, and says nothing in another', () => {
+    const welcome = 'identity.mail.welcome.seller';
+    const edit = withTexts(welcome, { help: 'Tell us about your shop.' }, 'approval');
+    const { parts } = fitting(welcome, edit, 'approval');
+    expect(parts.find(({ id }) => id === 'help')?.text).toBe('Tell us about your shop.');
+    expect(parts.filter(({ id }) => id !== 'help')).toEqual(
+      mailTextsOf(welcome, 'approval')!.parts.filter(({ id }) => id !== 'help'),
+    );
+    for (const state of [null, 'late']) {
+      expect(codesOf(welcome, edit, state)).toEqual([['mail.unknown', undefined]]);
+    }
+  });
 
   it('puts the new words in the editable parts only', () => {
     const texts = fitting(SHIPPED, withTexts(SHIPPED, { subject: ' On its way to you ' }));
@@ -173,7 +207,7 @@ describe('an edited mail text', () => {
     // A mail without states has none, and one with states needs one.
     expect(codesOf(SHIPPED, unchanged(SHIPPED), 'late')).toEqual([['mail.unknown', undefined]]);
     // A mail without typed parts cannot be edited yet.
-    expect(codesOf('identity.mail.welcome.seller', unchanged(SHIPPED), 'approval')).toEqual([
+    expect(codesOf('sellers.application-receipt', unchanged(SHIPPED), 'first')).toEqual([
       ['mail.unknown', undefined],
     ]);
   });
@@ -186,39 +220,64 @@ describe('an edited mail text', () => {
     for (const [mail] of viewOnly) {
       expect(codesOf(mail, unchanged(SHIPPED))).toEqual([['mail.view-only', undefined]]);
     }
+    for (const state of ['replaced', 'reset', 'locked']) {
+      expect(
+        codesOf('identity.mail.second-factor-changed.admin', unchanged(SHIPPED), state),
+      ).toEqual([['mail.view-only', undefined]]);
+    }
+    // Nothing in them is shown as open either.
+    for (const mail of MAILS_WITH_PARTS.filter((id) => VIEW_ONLY.includes(id))) {
+      for (const state of stateIdsOf(mail)) expect(unchanged(mail, state).texts).toEqual({});
+    }
   });
 
   // Owner decision (design v3): only a sentence that explains is open. A part that joins this list
   // is a warning that somebody with an admin's account could reword.
-  it('opens only these words of the account mails of a customer, and fixes their paragraphs', () => {
-    const accountMails = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter((id) =>
-      id.startsWith('identity.mail.'),
-    );
-    const open = accountMails.map((id) => [id, Object.keys(unchanged(id).texts)]);
-    expect(Object.fromEntries(open)).toEqual({
-      'identity.mail.confirm-email.customer': [],
-      'identity.mail.existing-account.customer': ['help'],
-      'identity.mail.sign-in-code.customer': [],
-      'identity.mail.credit-confirmation-code.customer': [],
-      'identity.mail.reset-password.customer': [],
-      'identity.mail.password-changed.customer': [],
-      'identity.mail.confirm-email-change.customer': [],
-      'identity.mail.email-change-requested.customer': [],
-      'identity.mail.email-changed.customer': [],
+  it('opens only these words of the account mails, and fixes their paragraphs', () => {
+    const accountMails = EDITABLE.filter(([id]) => id.startsWith('identity.mail.'));
+    const open = accountMails.map(([id, state]) => [
+      `${id}${state === null ? '' : ` ${state}`}`.replace('identity.mail.', ''),
+      unchanged(id, state).texts,
+    ]);
+    const withWords = open.filter(([, texts]) => Object.keys(texts!).length > 0);
+    expect(accountMails).toHaveLength(28);
+    expect(Object.fromEntries(withWords)).toEqual({
+      'existing-account.customer': {
+        help: 'If you forgot your password, you can reset it on the sign-in page.',
+      },
+      'existing-account.seller': {
+        help: 'If you forgot your password, you can reset it on the sign-in page.',
+      },
+      'welcome.seller approval': {
+        help: 'Sign in to tell us about your business and your shop, then submit your application for review.',
+      },
+      'welcome.seller no-approval': { help: 'Sign in to go to your seller panel.' },
+      'seller-approved.seller': {
+        help: 'Begin with these three steps. Your seller panel shows the full list.',
+      },
+      'seller-rejected.seller': {
+        help: 'Sign in to see the status of your application, or contact Mondapac support if you have questions.',
+      },
+      'seller-suspended.seller': { help: 'If you have questions, contact Mondapac support.' },
+      'reviewer-notice.admin': {
+        help: 'Open the review queue to see the applications waiting for a decision.',
+      },
     });
-    for (const id of accountMails) {
-      const edit = unchanged(id);
-      const after = TYPED_MAILS[id].parts.find(({ type }) => type === 'paragraph')?.id ?? 'body';
-      expect(codesOf(id, { ...edit, added: [{ id: 'added-1', after, text: 'Call us.' }] })).toEqual(
-        [['paragraph.not-allowed', 'added-1']],
-      );
-      for (const { id: partId, lock } of TYPED_MAILS[id].parts) {
-        expect(codesOf(id, { ...edit, removed: [partId] })).toContainEqual([
+    for (const [id, state] of accountMails) {
+      const edit = unchanged(id, state);
+      const { parts } = mailTextsOf(id, state)!;
+      const after = parts.find(({ type }) => type === 'paragraph')?.id ?? 'body';
+      const added = [{ id: 'added-1', after, text: 'Call us.' }];
+      expect(codesOf(id, { ...edit, added }, state)).toEqual([
+        ['paragraph.not-allowed', 'added-1'],
+      ]);
+      for (const { id: partId, lock } of parts) {
+        expect(codesOf(id, { ...edit, removed: [partId] }, state)).toContainEqual([
           'part.not-removable',
           partId,
         ]);
         if (lock !== null) {
-          expect(codesOf(id, withTexts(id, { [partId]: 'Other words' }))).toEqual([
+          expect(codesOf(id, withTexts(id, { [partId]: 'Other words' }, state), state)).toEqual([
             ['part.locked', partId],
           ]);
         }
@@ -227,12 +286,24 @@ describe('an edited mail text', () => {
   });
 
   it('offers no mail without an open part for editing', () => {
-    const closed = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter(
-      (id) => !EDITABLE_MAIL_IDS.includes(id),
-    );
-    expect(closed).toHaveLength(8);
-    expect(closed).toContain('identity.mail.sign-in-code.customer');
-    expect(EDITABLE_MAIL_IDS).toContain('identity.mail.existing-account.customer');
+    const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
+    // Eight of customers, six of admins, and the ten of sellers and agents that hold a link or tell of
+    // a change of the sign-in, or have nothing to explain.
+    expect(closed.filter((id) => id.endsWith('.customer'))).toHaveLength(8);
+    expect(closed.filter((id) => id.endsWith('.admin')).sort()).toEqual([...VIEW_ONLY].sort());
+    expect(closed.filter((id) => /\.(seller|agent)$/u.test(id)).sort()).toEqual([
+      'identity.mail.confirm-email.seller',
+      'identity.mail.confirm-second-factor-reset.seller',
+      'identity.mail.invitation.agent',
+      'identity.mail.invitation.seller',
+      'identity.mail.other-sessions-signed-out.seller',
+      'identity.mail.password-changed.seller',
+      'identity.mail.reset-password.seller',
+      'identity.mail.second-factor-changed.seller',
+      'identity.mail.seller-reinstated.seller',
+      'identity.mail.staff-invitation.seller',
+    ]);
+    expect(EDITABLE_MAIL_IDS).toContain('identity.mail.welcome.seller');
   });
 
   it('has a fingerprint that follows the words of the default', () => {

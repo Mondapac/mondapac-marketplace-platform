@@ -1,0 +1,1959 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`confirm-email to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Confirm email",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Open the link below and enter your password to confirm your email and sign in to your seller account. The link works for 24 hours and only once.",
+      },
+    ],
+    "body": "Confirm your email
+
+Open the link below and enter your password to confirm your email and sign in to your seller account. The link works for 24 hours and only once.
+
+Confirm email: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Confirm your email",
+    "marketingFooter": null,
+    "preheader": "Open the link below and enter your password to confirm your email and sign in to your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "e70a9bccdd3c9ae7c5234da5198c84f9d4e9a1926f77b450abbfb6e342888788",
+  "subject": "Confirm your email for your Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm your email
+
+Open the link below and enter your password to confirm your email and sign in to your seller account. The link works for 24 hours and only once.
+
+Confirm email: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`confirm-email to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントのメールアドレスを確認してください",
+  "text": "メールアドレスの確認
+
+下のリンクを開いてパスワードを入力すると、メールアドレスが確認され出品者アカウントにサインインします。リンクの有効期間は24 時間で、一度だけ使えます。
+
+メールアドレスを確認: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`confirm-second-factor-reset to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Turn off two-step sign-in",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Mondapac support started turning off two-step sign-in on your seller account. Nothing changes until you confirm. If you confirm, two-step sign-in is turned off, every session ends and you sign in with your password alone until you set it up again. Open the link below to confirm. The link works for 24 hours and only once.",
+      },
+    ],
+    "body": "Confirm the reset of two-step sign-in
+
+Mondapac support started turning off two-step sign-in on your seller account. Nothing changes until you confirm. If you confirm, two-step sign-in is turned off, every session ends and you sign in with your password alone until you set it up again. Open the link below to confirm. The link works for 24 hours and only once.
+
+Turn off two-step sign-in: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Confirm the reset of two-step sign-in",
+    "marketingFooter": null,
+    "preheader": "Mondapac support started turning off two-step sign-in on your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "08827a0c02260a79dfb37ba12f2db8dad4dd41182c5dc7a85c97f7f33b434359",
+  "subject": "Confirm turning off two-step sign-in on your Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm the reset of two-step sign-in
+
+Mondapac support started turning off two-step sign-in on your seller account. Nothing changes until you confirm. If you confirm, two-step sign-in is turned off, every session ends and you sign in with your password alone until you set it up again. Open the link below to confirm. The link works for 24 hours and only once.
+
+Turn off two-step sign-in: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`confirm-second-factor-reset to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントの2段階認証を無効にする確認",
+  "text": "2段階認証のリセットの確認
+
+サポートが出品者アカウントの2段階認証の無効化を開始しました。確認するまで何も変更されません。確認すると2段階認証が無効になり、すべてのセッションが終了し、再設定するまでパスワードだけでサインインします。下のリンクから確認してください。リンクの有効期間は24 時間で、一度だけ使えます。
+
+2段階認証を無効にする: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`enrol-second-factor to an admin is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Set up two-step sign-in",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your admin account needs an authenticator app before you can sign in. Open the link below, enter your password and add the account to your app. The link works for 24 hours and only once.",
+      },
+    ],
+    "body": "Set up two-step sign-in
+
+Your admin account needs an authenticator app before you can sign in. Open the link below, enter your password and add the account to your app. The link works for 24 hours and only once.
+
+Set up two-step sign-in: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac admin account.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Set up two-step sign-in",
+    "marketingFooter": null,
+    "preheader": "Your admin account needs an authenticator app before you can sign in.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "2dff8fe1837b9d0608e699270135725cd0ff0c3f81cbfdb09e37ea2b9804a7f5",
+  "subject": "Set up two-step sign-in for your Mondapac admin account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Set up two-step sign-in
+
+Your admin account needs an authenticator app before you can sign in. Open the link below, enter your password and add the account to your app. The link works for 24 hours and only once.
+
+Set up two-step sign-in: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac admin account.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`enrol-second-factor to an admin says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントの2段階認証を設定してください",
+  "text": "2段階認証の設定
+
+サインインする前に認証アプリの設定が必要です。下のリンクを開き、パスワードを入力して認証アプリに追加してください。リンクの有効期間は24 時間で、一度だけ使えます。
+
+2段階認証を設定: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`existing-account to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Sign in",
+        "url": "https://seller.mondapac.com.au/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Someone tried to create a Mondapac seller account with this email. You already have one, so nothing was changed. If you forgot your password, you can reset it on the sign-in page.",
+      },
+    ],
+    "body": "You already have an account
+
+Someone tried to create a Mondapac seller account with this email. You already have one, so nothing was changed. If you forgot your password, you can reset it on the sign-in page.
+
+Sign in: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "You already have an account",
+    "marketingFooter": null,
+    "preheader": "Someone tried to create a Mondapac seller account with this email.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "47f397926e7545fb82a755a94a9da4fbd7e72860a15f6c55c836283d1bed1b9e",
+  "subject": "You already have a Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+You already have an account
+
+Someone tried to create a Mondapac seller account with this email. You already have one, so nothing was changed. If you forgot your password, you can reset it on the sign-in page.
+
+Sign in: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`existing-account to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントはすでにあります",
+  "text": "アカウントはすでにあります
+
+このメールアドレスで出品者アカウントを作成しようとした操作がありました。アカウントはすでにあるため、何も変更していません。パスワードを忘れた場合は、サインインページで再設定できます。
+
+サインイン: https://seller.mondapac.com.au/sign-in
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`invitation to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Accept the invitation",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Mondapac has created a seller account for you. Open the link below to choose your password. The invitation works for 24 hours and only once.",
+      },
+    ],
+    "body": "Your seller account invitation
+
+Mondapac has created a seller account for you. Open the link below to choose your password. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your seller account invitation",
+    "marketingFooter": null,
+    "preheader": "Mondapac has created a seller account for you.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "712b3e78e2ee498baf6ec353c8ac27c024d088592bcf7e2d96a3bee5f7956145",
+  "subject": "You are invited to sell on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your seller account invitation
+
+Mondapac has created a seller account for you. Open the link below to choose your password. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`invitation to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者として招待されました",
+  "text": "出品者アカウントへの招待
+
+出品者アカウントが作成されました。下のリンクを開いてパスワードを設定してください。招待の有効期間は24 時間で、一度だけ使えます。
+
+招待を受ける: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`invitation to an admin is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Accept the invitation",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You have been invited to create a Mondapac admin account. Open the link below to choose your name and password and set up your authenticator app. The invitation works for 24 hours and only once.",
+      },
+    ],
+    "body": "Your admin invitation
+
+You have been invited to create a Mondapac admin account. Open the link below to choose your name and password and set up your authenticator app. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac admin account.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your admin invitation",
+    "marketingFooter": null,
+    "preheader": "You have been invited to create a Mondapac admin account.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "a4bcaef7ab3a648504c21d4694cdeaf93c6ca61f03f69a2f877c4a5c29c544ad",
+  "subject": "You are invited to administer Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your admin invitation
+
+You have been invited to create a Mondapac admin account. Open the link below to choose your name and password and set up your authenticator app. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac admin account.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`invitation to an admin says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者として招待されました",
+  "text": "管理者への招待
+
+管理者アカウントの作成に招待されました。下のリンクを開いて名前とパスワードを設定し、認証アプリを登録してください。招待の有効期間は24 時間で、一度だけ使えます。
+
+招待を受ける: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`invitation to an agent is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Accept the invitation",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You have been invited to join Mondapac as an agent. Open the link below and enter the join code that Mondapac gave you separately. You will then choose your name and password, add your business number and set up your authenticator app. The invitation works for 24 hours and only once.",
+      },
+    ],
+    "body": "Your agent invitation
+
+You have been invited to join Mondapac as an agent. Open the link below and enter the join code that Mondapac gave you separately. You will then choose your name and password, add your business number and set up your authenticator app. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac agent account.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your agent invitation",
+    "marketingFooter": null,
+    "preheader": "You have been invited to join Mondapac as an agent.",
+    "smallPrint": [
+      "This email is about your Mondapac agent account.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "5e2a492fe2c0307a4ab96bfcd15e8304a8b11f977a312fdd8ecb9377697315a0",
+  "subject": "You are invited to become a Mondapac agent",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your agent invitation
+
+You have been invited to join Mondapac as an agent. Open the link below and enter the join code that Mondapac gave you separately. You will then choose your name and password, add your business number and set up your authenticator app. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac agent account.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`invitation to an agent says the same in the language of another Market 1`] = `
+{
+  "subject": "エージェントとして招待されました",
+  "text": "エージェントへの招待
+
+エージェントとして招待されました。下のリンクを開き、別途お知らせした参加コードを入力してください。その後、名前とパスワード、事業者番号を設定し、認証アプリを登録します。招待の有効期間は24 時間で、一度だけ使えます。
+
+招待を受ける: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールはエージェントアカウントに関するものです。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`other-sessions-signed-out to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Every other device signed in to your seller account was signed out on 5 December 2026 at 8:45:00 pm AEST. The device that did this stays signed in.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your other devices were signed out
+
+Every other device signed in to your seller account was signed out on 5 December 2026 at 8:45:00 pm AEST. The device that did this stays signed in.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your other devices were signed out",
+    "marketingFooter": null,
+    "preheader": "Every other device signed in to your seller account was signed out on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "7a97e027e1c8def1b07607d0bf3a022159f39c06f4c641a6a77a0a8b0fc2bb42",
+  "subject": "Your other Mondapac seller sessions were signed out",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your other devices were signed out
+
+Every other device signed in to your seller account was signed out on 5 December 2026 at 8:45:00 pm AEST. The device that did this stays signed in.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`other-sessions-signed-out to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントのほかの端末がサインアウトされました",
+  "text": "ほかの端末がサインアウトされました
+
+出品者アカウントにサインインしていたほかのすべての端末が2026年12月5日 19:45:00 JSTにサインアウトされました。この操作をした端末はサインインしたままです。
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`other-sessions-signed-out to an admin is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Every other device signed in to your admin account was signed out on 5 December 2026 at 8:45:00 pm AEST. The device that did this stays signed in.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your other devices were signed out
+
+Every other device signed in to your admin account was signed out on 5 December 2026 at 8:45:00 pm AEST. The device that did this stays signed in.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your other devices were signed out",
+    "marketingFooter": null,
+    "preheader": "Every other device signed in to your admin account was signed out on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+    ],
+  },
+  "htmlSha256": "9cce7a4b65fc93fccd1c9a104f714eca140b3ab7d6f99174b1aead6a24753147",
+  "subject": "Your other Mondapac admin sessions were signed out",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your other devices were signed out
+
+Every other device signed in to your admin account was signed out on 5 December 2026 at 8:45:00 pm AEST. The device that did this stays signed in.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`other-sessions-signed-out to an admin says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントのほかの端末がサインアウトされました",
+  "text": "ほかの端末がサインアウトされました
+
+管理者アカウントにサインインしていたほかのすべての端末が2026年12月5日 19:45:00 JSTにサインアウトされました。この操作をした端末はサインインしたままです。
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`password-changed to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "The password for your seller account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your password was changed
+
+The password for your seller account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your password was changed",
+    "marketingFooter": null,
+    "preheader": "The password for your seller account was changed on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "062072519f95881499bcb507c43643592cde561bd37bc65036eb66020c831f35",
+  "subject": "The password for your Mondapac seller account was changed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your password was changed
+
+The password for your seller account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`password-changed to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントのパスワードが変更されました",
+  "text": "パスワードが変更されました
+
+出品者アカウントのパスワードが2026年12月5日 19:45:00 JSTに変更されました。ほかの端末のセッションはサインアウトされました。
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`password-changed to an admin is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "The password for your admin account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your password was changed
+
+The password for your admin account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your password was changed",
+    "marketingFooter": null,
+    "preheader": "The password for your admin account was changed on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+    ],
+  },
+  "htmlSha256": "26b10c67aa8e34274d719a50f90185d51b63cb1855385aa83abae9463787c8f1",
+  "subject": "The password for your Mondapac admin account was changed",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your password was changed
+
+The password for your admin account was changed on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`password-changed to an admin says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントのパスワードが変更されました",
+  "text": "パスワードが変更されました
+
+管理者アカウントのパスワードが2026年12月5日 19:45:00 JSTに変更されました。ほかの端末のセッションはサインアウトされました。
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`reset-password to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Choose a new password",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Open the link below to choose a new password for your seller account. The link works for 24 hours and only once. Choosing a new password signs you out everywhere.",
+      },
+    ],
+    "body": "Reset your password
+
+Open the link below to choose a new password for your seller account. The link works for 24 hours and only once. Choosing a new password signs you out everywhere.
+
+Choose a new password: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Reset your password",
+    "marketingFooter": null,
+    "preheader": "Open the link below to choose a new password for your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "ae9d998f69881d868e873367db5e5a4be523a6d6500bb939f432f6364cf2283f",
+  "subject": "Reset the password for your Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Reset your password
+
+Open the link below to choose a new password for your seller account. The link works for 24 hours and only once. Choosing a new password signs you out everywhere.
+
+Choose a new password: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`reset-password to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントのパスワードを再設定してください",
+  "text": "パスワードの再設定
+
+下のリンクを開いて出品者アカウントの新しいパスワードを設定してください。リンクの有効期間は24 時間で、一度だけ使えます。新しいパスワードを設定すると、すべての端末でサインアウトします。
+
+新しいパスワードを設定: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`reset-password to an admin is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Choose a new password",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Open the link below to choose a new password for your admin account. The link works for 24 hours and only once. Choosing a new password signs you out everywhere. You will still need your authenticator app to sign in.",
+      },
+    ],
+    "body": "Reset your password
+
+Open the link below to choose a new password for your admin account. The link works for 24 hours and only once. Choosing a new password signs you out everywhere. You will still need your authenticator app to sign in.
+
+Choose a new password: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac admin account.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Reset your password",
+    "marketingFooter": null,
+    "preheader": "Open the link below to choose a new password for your admin account.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "302e4bc1e5f5b03ce1ba9f8f60d1a5fc808dbc5c29591a731cbfa929f4ac61f3",
+  "subject": "Reset the password for your Mondapac admin account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Reset your password
+
+Open the link below to choose a new password for your admin account. The link works for 24 hours and only once. Choosing a new password signs you out everywhere. You will still need your authenticator app to sign in.
+
+Choose a new password: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your Mondapac admin account.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`reset-password to an admin says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントのパスワードを再設定してください",
+  "text": "パスワードの再設定
+
+下のリンクを開いて管理者アカウントの新しいパスワードを設定してください。リンクの有効期間は24 時間で、一度だけ使えます。サインインには引き続き認証アプリが必要です。
+
+新しいパスワードを設定: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`reviewer-notice to an admin is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Open the review queue",
+        "url": "https://seller.mondapac.com.au/sellers/awaiting-review",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "A seller has submitted an application for review. Open the review queue to see the applications waiting for a decision.",
+      },
+    ],
+    "body": "A seller application is waiting for review
+
+A seller has submitted an application for review. Open the review queue to see the applications waiting for a decision.
+
+Open the review queue: https://seller.mondapac.com.au/sellers/awaiting-review
+
+This email is about your Mondapac admin account.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "A seller application is waiting for review",
+    "marketingFooter": null,
+    "preheader": "A seller has submitted an application for review.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+    ],
+  },
+  "htmlSha256": "f05dc6e65d42727c3f67da1e96749af74a514801c6b90c0eafecad5135c4abd2",
+  "subject": "A seller application is waiting for review",
+  "text": "MONDAPAC
+--------------------------------------------
+
+A seller application is waiting for review
+
+A seller has submitted an application for review. Open the review queue to see the applications waiting for a decision.
+
+Open the review queue: https://seller.mondapac.com.au/sellers/awaiting-review
+
+This email is about your Mondapac admin account.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`reviewer-notice to an admin says the same in the language of another Market 1`] = `
+{
+  "subject": "審査待ちの出品者申請があります",
+  "text": "審査待ちの出品者申請があります
+
+出品者から審査の申請が届きました。審査キューを開いて、判断を待っている申請を確認してください。
+
+審査キューを開く: https://seller.mondapac.com.au/sellers/awaiting-review
+
+このメールは管理者アカウントについてです。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`second-factor-changed to a seller, locked is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Too many wrong codes were entered for your seller account. On 5 December 2026 at 8:45:00 pm AEST two-step sign-in was locked for a while; it unlocks by itself.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this was not you, change your password.",
+        "tone": "security",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your two-step sign-in changed
+
+Too many wrong codes were entered for your seller account. On 5 December 2026 at 8:45:00 pm AEST two-step sign-in was locked for a while; it unlocks by itself. If this was not you, change your password.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your two-step sign-in changed",
+    "marketingFooter": null,
+    "preheader": "Too many wrong codes were entered for your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "f8eaf98f57714efc2d95ebea06275a41697329f87886ddeb1f0d5c2d67f2057a",
+  "subject": "Two-step sign-in changed on your Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your two-step sign-in changed
+
+Too many wrong codes were entered for your seller account. On 5 December 2026 at 8:45:00 pm AEST two-step sign-in was locked for a while; it unlocks by itself. If this was not you, change your password.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`second-factor-changed to a seller, locked says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントの2段階認証が変更されました",
+  "text": "2段階認証が変更されました
+
+出品者アカウントで誤ったコードが多数入力されたため、2026年12月5日 19:45:00 JSTに2段階認証が一時的にロックされました。自動的に解除されます。心当たりがない場合はパスワードを変更してください。
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`second-factor-changed to a seller, replaced is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your seller account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your two-step sign-in changed
+
+Your seller account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your two-step sign-in changed",
+    "marketingFooter": null,
+    "preheader": "Your seller account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "1b4c8947b90fd1eeea773aa071daff16bce05ceaf550c161e7593d679b8749bd",
+  "subject": "Two-step sign-in changed on your Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your two-step sign-in changed
+
+Your seller account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`second-factor-changed to a seller, replaced says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントの2段階認証が変更されました",
+  "text": "2段階認証が変更されました
+
+2026年12月5日 19:45:00 JSTに出品者アカウントの認証アプリが新しい端末に切り替えられました。ほかの端末のセッションはサインアウトされました。
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`second-factor-changed to a seller, reset is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Two-step sign-in was turned off for your seller account on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this was not you, change your password now and contact us.",
+        "tone": "security",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your two-step sign-in changed
+
+Two-step sign-in was turned off for your seller account on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out. If this was not you, change your password now and contact us.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your two-step sign-in changed",
+    "marketingFooter": null,
+    "preheader": "Two-step sign-in was turned off for your seller account on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "e0d933adfcf62d33a9414474cc6d3e49fbfbf0b1119c42bff06f42f891200e06",
+  "subject": "Two-step sign-in changed on your Mondapac seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your two-step sign-in changed
+
+Two-step sign-in was turned off for your seller account on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out. If this was not you, change your password now and contact us.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`second-factor-changed to a seller, reset says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントの2段階認証が変更されました",
+  "text": "2段階認証が変更されました
+
+2026年12月5日 19:45:00 JSTに出品者アカウントの2段階認証がオフになりました。ほかの端末のセッションはサインアウトされました。心当たりがない場合は、すぐにパスワードを変更してお問い合わせください。
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`second-factor-changed to an admin, locked is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Too many wrong codes were entered for your admin account. On 5 December 2026 at 8:45:00 pm AEST two-step sign-in was locked for a while; it unlocks by itself.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your two-step sign-in changed
+
+Too many wrong codes were entered for your admin account. On 5 December 2026 at 8:45:00 pm AEST two-step sign-in was locked for a while; it unlocks by itself.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your two-step sign-in changed",
+    "marketingFooter": null,
+    "preheader": "Too many wrong codes were entered for your admin account.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+    ],
+  },
+  "htmlSha256": "d7a2b80a97d9b7a06b352b3726d253cc33531a5232cbde6df1a7115570028b7b",
+  "subject": "Two-step sign-in changed on your Mondapac admin account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your two-step sign-in changed
+
+Too many wrong codes were entered for your admin account. On 5 December 2026 at 8:45:00 pm AEST two-step sign-in was locked for a while; it unlocks by itself.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`second-factor-changed to an admin, locked says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントの2段階認証が変更されました",
+  "text": "2段階認証が変更されました
+
+管理者アカウントで誤ったコードが多数入力されたため、2026年12月5日 19:45:00 JSTに2段階認証が一時的にロックされました。時間が経つと自動で解除されます。
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`second-factor-changed to an admin, replaced is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your admin account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your two-step sign-in changed
+
+Your admin account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your two-step sign-in changed",
+    "marketingFooter": null,
+    "preheader": "Your admin account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+    ],
+  },
+  "htmlSha256": "c6bb39592038e2a80a40f1922d398a7210c89cf47f2bb3f19edadee02f0caf0a",
+  "subject": "Two-step sign-in changed on your Mondapac admin account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your two-step sign-in changed
+
+Your admin account was moved to a new authenticator app on 5 December 2026 at 8:45:00 pm AEST. Your other open sessions have been signed out.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`second-factor-changed to an admin, replaced says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントの2段階認証が変更されました",
+  "text": "2段階認証が変更されました
+
+2026年12月5日 19:45:00 JSTに管理者アカウントの認証アプリが新しい端末に切り替えられました。ほかの端末のセッションはサインアウトされました。
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`second-factor-changed to an admin, reset is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Two-step sign-in was reset for your admin account on 5 December 2026 at 8:45:00 pm AEST. Every session has been signed out. The next time you sign in you will be asked to set up an authenticator app again.",
+      },
+      {
+        "kind": "notice",
+        "text": "If this wasn't you, reset your password from the sign-in page straight away.",
+        "tone": "security",
+      },
+    ],
+    "body": "Your two-step sign-in changed
+
+Two-step sign-in was reset for your admin account on 5 December 2026 at 8:45:00 pm AEST. Every session has been signed out. The next time you sign in you will be asked to set up an authenticator app again.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your two-step sign-in changed",
+    "marketingFooter": null,
+    "preheader": "Two-step sign-in was reset for your admin account on 5 December 2026 at 8:45:00 pm AEST.",
+    "smallPrint": [
+      "This email is about your Mondapac admin account.",
+    ],
+  },
+  "htmlSha256": "2f1d5effbe5b4621039e469136dc5ccf5a060f4c2a4adcb3e15f510db14e93f9",
+  "subject": "Two-step sign-in changed on your Mondapac admin account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your two-step sign-in changed
+
+Two-step sign-in was reset for your admin account on 5 December 2026 at 8:45:00 pm AEST. Every session has been signed out. The next time you sign in you will be asked to set up an authenticator app again.
+
+This email is about your Mondapac admin account.
+
+If this wasn't you, reset your password from the sign-in page straight away.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`second-factor-changed to an admin, reset says the same in the language of another Market 1`] = `
+{
+  "subject": "管理者アカウントの2段階認証が変更されました",
+  "text": "2段階認証が変更されました
+
+2026年12月5日 19:45:00 JSTに管理者アカウントの2段階認証がリセットされました。すべてのセッションはサインアウトされました。次回のサインイン時に認証アプリの設定が必要です。
+
+このメールは管理者アカウントについてです。
+
+心当たりがない場合は、すぐにサインインページからパスワードを再設定してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`seller-approved to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Get ready to sell",
+        "url": "https://seller.mondapac.com.au/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You can now start selling on Mondapac. Begin with these three steps. Your seller panel shows the full list.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "First product",
+            "value": "Add it and submit it",
+          },
+          {
+            "label": "Bank account",
+            "value": "Connect it to get paid",
+          },
+          {
+            "label": "Pickup address",
+            "value": "Check it's right",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "A new product needs one more step from you. After we approve it, you'll see a notification in your seller panel, not an email. Come back then and submit its offer. We don't submit it for you. We may check the offer before it goes on sale.",
+      },
+    ],
+    "body": "Your store is approved
+
+You can now start selling on Mondapac. Begin with these three steps. Your seller panel shows the full list.
+
+First product: Add it and submit it
+Bank account: Connect it to get paid
+Pickup address: Check it's right
+
+A new product needs one more step from you. After we approve it, you'll see a notification in your seller panel, not an email. Come back then and submit its offer. We don't submit it for you. We may check the offer before it goes on sale.
+
+Get ready to sell: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your store is approved",
+    "marketingFooter": null,
+    "preheader": "You can now start selling on Mondapac.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "f3717f204d55a015af981df8fbb9360f9faf23aea839e1286897fe1c0517dcb5",
+  "subject": "Your Mondapac store is approved",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your store is approved
+
+You can now start selling on Mondapac. Begin with these three steps. Your seller panel shows the full list.
+
+First product: Add it and submit it
+Bank account: Connect it to get paid
+Pickup address: Check it's right
+
+A new product needs one more step from you. After we approve it, you'll see a notification in your seller panel, not an email. Come back then and submit its offer. We don't submit it for you. We may check the offer before it goes on sale.
+
+Get ready to sell: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seller-approved to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントが承認されました",
+  "text": "出品者アカウントが承認されました
+
+Mondapacで販売を始められます。次の3つを行ってください：
+
+最初の商品：追加して審査に提出してください
+銀行口座：お支払いのために接続してください
+集荷先住所：正しいか確認してください
+
+新しい商品について：商品が承認されたら、出品者パネルに戻って出品情報を提出してください。提出後に販売が始まります。
+
+販売の準備をする: https://seller.mondapac.com.au/sign-in
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`seller-reinstated to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Sign in",
+        "url": "https://seller.mondapac.com.au/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Mondapac has lifted the suspension of your seller account. You and your team can sign in to the seller panel again.",
+      },
+    ],
+    "body": "Your seller account is active again
+
+Mondapac has lifted the suspension of your seller account. You and your team can sign in to the seller panel again.
+
+Sign in: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your seller account is active again",
+    "marketingFooter": null,
+    "preheader": "Mondapac has lifted the suspension of your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "b1de5dd691b50b9387abba5ce6fc731266f5a2f3b9bbdefd8de31085c518d156",
+  "subject": "Your Mondapac seller account is active again",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your seller account is active again
+
+Mondapac has lifted the suspension of your seller account. You and your team can sign in to the seller panel again.
+
+Sign in: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seller-reinstated to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントが再開されました",
+  "text": "出品者アカウントが再開されました
+
+出品者アカウントの停止が解除されました。あなたとチームは再び出品者パネルにサインインできます。
+
+サインイン: https://seller.mondapac.com.au/sign-in
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`seller-rejected to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Sign in",
+        "url": "https://seller.mondapac.com.au/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "We've reviewed your seller application and it needs changes before it can be approved. Sign in to see the status of your application, or contact Mondapac support if you have questions. The reason from Mondapac: The ABN does not match.",
+      },
+    ],
+    "body": "Your application needs changes
+
+We've reviewed your seller application and it needs changes before it can be approved. Sign in to see the status of your application, or contact Mondapac support if you have questions. The reason from Mondapac: The ABN does not match.
+
+Sign in: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your application needs changes",
+    "marketingFooter": null,
+    "preheader": "We've reviewed your seller application and it needs changes before it can be approved.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "759f1444efa921aa6b8908939418e8afe10025175bf968b8daa5a84f8f610ad6",
+  "subject": "Your Mondapac seller application needs changes",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your application needs changes
+
+We've reviewed your seller application and it needs changes before it can be approved. Sign in to see the status of your application, or contact Mondapac support if you have questions. The reason from Mondapac: The ABN does not match.
+
+Sign in: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seller-rejected to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者申請に修正が必要です",
+  "text": "申請に修正が必要です
+
+出品者申請を審査しました。承認の前に修正が必要です。サインインして申請の状況を確認してください。ご不明な点はサポートにお問い合わせください。理由：The ABN does not match.
+
+サインイン: https://seller.mondapac.com.au/sign-in
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`seller-suspended to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Mondapac has suspended your seller account. While it is suspended, no one on your team can sign in to the seller panel. If you have questions, contact Mondapac support. The reason from Mondapac: The ABN does not match.",
+      },
+    ],
+    "body": "Your seller account is suspended
+
+Mondapac has suspended your seller account. While it is suspended, no one on your team can sign in to the seller panel. If you have questions, contact Mondapac support. The reason from Mondapac: The ABN does not match.
+
+This email is about your seller account. A customer account with the same email is separate.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your seller account is suspended",
+    "marketingFooter": null,
+    "preheader": "Mondapac has suspended your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+    ],
+  },
+  "htmlSha256": "ba19ace6903067572a3caa57ed8dff23be42e23f6d30b155d050ef294290d117",
+  "subject": "Your Mondapac seller account is suspended",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your seller account is suspended
+
+Mondapac has suspended your seller account. While it is suspended, no one on your team can sign in to the seller panel. If you have questions, contact Mondapac support. The reason from Mondapac: The ABN does not match.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seller-suspended to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "出品者アカウントが停止されました",
+  "text": "出品者アカウントが停止されました
+
+出品者アカウントが停止されました。停止中はチームの誰も出品者パネルにサインインできません。ご不明な点はサポートにお問い合わせください。理由：The ABN does not match.
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`staff-invitation to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Accept the invitation",
+        "url": "https://seller.mondapac.com.au/page#ml1_TOKEN",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You have been invited to join a seller's team on Mondapac. Open the link below to choose your name and password. The invitation works for 24 hours and only once.",
+      },
+    ],
+    "body": "Your team invitation
+
+You have been invited to join a seller's team on Mondapac. Open the link below to choose your name and password. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Your team invitation",
+    "marketingFooter": null,
+    "preheader": "You have been invited to join a seller's team on Mondapac.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "712eb36e45d9edcb35467ba7231af37409374e4f1fbc592579045eb2bea4aa93",
+  "subject": "You are invited to join a team on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your team invitation
+
+You have been invited to join a seller's team on Mondapac. Open the link below to choose your name and password. The invitation works for 24 hours and only once.
+
+Accept the invitation: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`staff-invitation to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "チームに招待されました",
+  "text": "チームへの招待
+
+出品者のチームに招待されました。下のリンクを開いて名前とパスワードを設定してください。招待の有効期間は24 時間で、一度だけ使えます。
+
+招待を受ける: https://seller.mondapac.com.au/page#ml1_TOKEN
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`welcome to a seller, approval false is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your account",
+        "url": "https://seller.mondapac.com.au/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your email is confirmed and your seller account is ready. Sign in to go to your seller panel.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Your email is confirmed and your seller account is ready. Sign in to go to your seller panel.
+
+View your account: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": null,
+    "preheader": "Your email is confirmed and your seller account is ready.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "264ba4be752d8fe76a40ac8403bbe86a6708871502498e8d36bcfadaae335d32",
+  "subject": "Welcome to Mondapac: your seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Your email is confirmed and your seller account is ready. Sign in to go to your seller panel.
+
+View your account: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`welcome to a seller, approval false says the same in the language of another Market 1`] = `
+{
+  "subject": "ようこそ：出品者アカウント",
+  "text": "ようこそ
+
+メールアドレスが確認され、出品者アカウントの準備ができました。サインインして出品者パネルに進んでください。
+
+アカウントを見る: https://seller.mondapac.com.au/sign-in
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
+exports[`welcome to a seller, approval true is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Continue your application",
+        "url": "https://seller.mondapac.com.au/sign-in",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Your email is confirmed and your seller account is open. Sign in to tell us about your business and your shop, then submit your application for review. We start our review after you submit it. You can't sell until we approve it. Each step you save is kept, so you can stop and finish later.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Your email is confirmed and your seller account is open. Sign in to tell us about your business and your shop, then submit your application for review. We start our review after you submit it. You can't sell until we approve it. Each step you save is kept, so you can stop and finish later.
+
+Continue your application: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": null,
+    "preheader": "Your email is confirmed and your seller account is open.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "96a9fbcfd4b9b9d1c8afaaa7da293ef741ceb93c5b6aaffcd06bb6f18f4b5fda",
+  "subject": "Welcome to Mondapac: your seller account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Your email is confirmed and your seller account is open. Sign in to tell us about your business and your shop, then submit your application for review. We start our review after you submit it. You can't sell until we approve it. Each step you save is kept, so you can stop and finish later.
+
+Continue your application: https://seller.mondapac.com.au/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`welcome to a seller, approval true says the same in the language of another Market 1`] = `
+{
+  "subject": "ようこそ：出品者アカウント",
+  "text": "ようこそ
+
+メールアドレスが確認され、出品者アカウントの準備ができました。次に、事業と店舗の情報を入力して申請を送信してください。審査は申請の送信後に始まります。保存した内容は残るので、後から続けられます。
+
+申請を続ける: https://seller.mondapac.com.au/sign-in
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;

@@ -6,7 +6,7 @@ import {
   type MailPart,
   type MailTexts,
 } from './mail-parts';
-import { TYPED_MAILS } from './mail-registry';
+import { MAILS_WITH_PARTS, mailTextsOf, stateIdsOf } from './mail-registry';
 
 const ID = 'test.every-part';
 const part = (id: string, type: string, text: string, extra: object = {}): MailPart =>
@@ -33,6 +33,9 @@ const EVERY: MailTexts = {
     part('code', 'code', 'Your code', { value: 'code' }),
     part('safety', 'security', 'Never share it.', { gap: 'space' }),
     part('when', 'detail', 'Asked for on Monday.'),
+    part('step', 'row', 'Bank account: Connect it: today'),
+    part('step-two', 'row', '住所：確認', { gap: 'line' }),
+    part('step-three', 'row', 'No label', { gap: 'line' }),
     part('button', 'button', 'View it', { value: 'url' }),
     part('button-note', 'button-note', 'you will be asked to sign in'),
     part('ignore', 'small-print', 'Ignore this if it was not you.'),
@@ -87,6 +90,10 @@ describe('a mail made of typed parts', () => {
         '',
         'Asked for on Monday.',
         '',
+        'Bank account: Connect it: today',
+        '住所：確認',
+        'No label',
+        '',
         'View it (you will be asked to sign in):',
         'https://s.test/1',
         '',
@@ -134,6 +141,14 @@ describe('a mail made of typed parts', () => {
         { kind: 'code', code: '482913' },
         { kind: 'notice', tone: 'security', text: 'Never share it.' },
         { kind: 'detail', text: 'Asked for on Monday.' },
+        {
+          kind: 'facts',
+          rows: [
+            { label: 'Bank account', value: 'Connect it: today' },
+            { label: '住所', value: '確認' },
+          ],
+        },
+        { kind: 'paragraph', text: 'No label' },
       ],
       actions: [
         { label: 'View it', url: 'https://s.test/1', note: 'You will be asked to sign in.' },
@@ -148,7 +163,9 @@ describe('a mail made of typed parts', () => {
     const own = Object.fromEntries(
       EVERY.parts.map((entry) => [
         partKey(ID, entry),
-        entry.type === 'subject' ? 'دربارهٔ {reference}' : `متن ${entry.id}`,
+        entry.type === 'subject'
+          ? 'دربارهٔ {reference}'
+          : `متن ${entry.id}${entry.text.includes(':') || entry.text.includes('：') ? ': واژه' : ''}`,
       ]),
     );
     const translated = composeMail(ID, EVERY, VALUES, own);
@@ -294,7 +311,11 @@ describe('a mail made of typed parts', () => {
 const slotsOf = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/gu)].map(([, name]) => name!);
 
-describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
+const ALL_TEXTS = MAILS_WITH_PARTS.flatMap((id) =>
+  stateIdsOf(id).map((stateId) => [mailKey(id, stateId), mailTextsOf(id, stateId)!] as const),
+);
+
+describe.each(ALL_TEXTS)('the parts of %s', (_id, texts) => {
   it('have one subject, at most one heading, and ids of their own', () => {
     const ids = texts.parts.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);

@@ -39,10 +39,7 @@ import { missingDetailsEmail } from '../src/modules/catalog/domain/missing-detai
 import { topicSuggestionNoticeMail } from '../src/modules/catalog/domain/topic-suggestion-notice';
 import { variantRequestNoticeMail } from '../src/modules/catalog/domain/variant-request-notice';
 import type { IdentityMail } from '../src/modules/identity/application/ports/identity-mails';
-import {
-  CatalogueMailComposer,
-  MAIL_KEYS,
-} from '../src/modules/identity/infrastructure/mail/mail-catalogue';
+import { CatalogueMailComposer } from '../src/modules/identity/infrastructure/mail/mail-catalogue';
 import {
   renderTemplate,
   TEMPLATE_FAMILY,
@@ -69,6 +66,7 @@ import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force'
 import {
   mailDefinition,
   MAILS,
+  MAILS_WITH_PARTS,
   OUTSIDE_MAILS,
   SHARED_MAIL_TEXTS,
   TYPED_MAILS,
@@ -267,10 +265,8 @@ function pointsChangeSamples(): Sample[] {
 
 /** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */
 function identitySamples(): readonly LaterSample[] {
-  const pairs = new Set(
-    [...MAIL_KEYS, ...TYPED_IDS.map((id) => `${id}.subject`)]
-      .filter((key) => /^identity\.mail\..+\.subject$/u.test(key))
-      .map((key) => key.replace(/^identity\.mail\./u, '').replace(/\.subject$/u, '')),
+  const pairs = MAILS_WITH_PARTS.filter((id) => id.startsWith('identity.mail.')).map((id) =>
+    id.replace(/^identity\.mail\./u, ''),
   );
   const samples: LaterSample[] = [];
   for (const pair of pairs) {
@@ -309,7 +305,7 @@ function identitySamples(): readonly LaterSample[] {
             family: composed.family,
             subject: composed.subject,
             text: composed.text,
-            ...(composed.document === undefined ? {} : { document: composed.document }),
+            document: composed.document,
           };
         },
       ]);
