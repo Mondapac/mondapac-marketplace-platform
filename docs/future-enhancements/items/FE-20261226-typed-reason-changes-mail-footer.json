@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-typed-reason-changes-mail-footer",
+  "area": "content",
+  "title": "خط پایانی ثابت برای ایمیل‌هایی که دلیل نوشته‌شدهٔ ادمین را نشان می‌دهند",
+  "desc": "چیدمان ایمیل عبارت «reply to this email» را در کل متن جست‌وجو می‌کند. اگر ادمین این عبارت را در دلیل بنویسد، خط «Replies are not read» عوض می‌شود. در ایمیل‌های notifications این خط یک بخش قفل‌شده شد (PR 2523)؛ همین کار برای ایمیل‌های دلیل‌دار catalog و sellers.activity-request.turned-down بماند (بازبینی محمد).",
+  "src": "apps/api/src/platform/mail/texts/english-parts/catalog-mails.ts؛ store-mails.ts؛ common.ts (footerLine)",
+  "date": "2026-12-26",
+  "trig": "تغییر بعدی در بخش‌های ایمیل catalog یا sellers",
+  "prio": "کم",
+  "status": "موکول"
+}

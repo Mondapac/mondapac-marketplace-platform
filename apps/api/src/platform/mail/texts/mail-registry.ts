@@ -57,7 +57,8 @@ export interface MailDefinition {
   readonly access: 'editable' | 'view-only';
   /**
    * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail says what a certificate
-   * counts for, or tells about an application, where we give no reason and no answer time. A mail with the
+   * counts for, tells about an application, where we give no reason and no answer time, or holds a sentence
+   * that a paragraph beside it could undo (a payment on hold, a change nobody expected). A mail with the
    * topic `security` never does.
    */
   readonly paragraphs?: 'fixed';
@@ -448,6 +449,7 @@ export const MAILS = {
       name: 'Payment dispute',
       topic: 'order',
       sentWhen: 'when a payment of one of its orders is disputed',
+      paragraphs: 'fixed',
     },
   ),
   // ---- sellers: products ----
@@ -679,6 +681,7 @@ export const MAILS = {
       name: 'Search engine listing changed',
       topic: 'operations',
       sentWhen: 'when the listing in search engines is turned on or off',
+      paragraphs: 'fixed',
     },
   ),
   'notifications.mail-text-changed': adminSecurity({

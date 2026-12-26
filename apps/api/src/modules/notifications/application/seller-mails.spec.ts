@@ -24,9 +24,16 @@ it('locks the values, what happens to money and products, what we send, and why 
       .map((part) => part.id),
   ]);
   expect(Object.fromEntries(locked)).toEqual({
-    'seller-new-order': ['reference', 'items'],
-    'seller-order-disputed': ['dispute'],
-    'seller-first-product-live': ['product', 'order-emails', 'button-note', 'account-line'],
+    'seller-new-order': ['opening', 'reference', 'items', 'footer'],
+    'seller-order-disputed': ['subject', 'heading', 'dispute'],
+    'seller-first-product-live': [
+      'product',
+      'next-step',
+      'order-emails',
+      'button-note',
+      'account-line',
+      'footer',
+    ],
     'seller-no-product-yet': [
       'opening',
       'after-approval',
@@ -44,7 +51,16 @@ it('locks the values, what happens to money and products, what we send, and why 
       'business-hours',
     ],
     'seo-indexing-changed': ['summary', 'market', 'version', 'why-you', 'not-expected'],
-    'support-message': ['name', 'email', 'order-number', 'topic', 'message-label', 'message'],
+    'support-message': [
+      'reply',
+      'name',
+      'email',
+      'order-number',
+      'topic',
+      'message-label',
+      'message',
+      'footer',
+    ],
   });
 });
 
@@ -79,7 +95,7 @@ it('never leaves out what the mail is about, nor parts a sentence from the one i
     const kept = Object.fromEntries(Object.entries(texts).filter(([key]) => key !== id));
     return problems(mail, { texts: kept, removed: [id] });
   };
-  expect(without('notifications.seller-new-order', 'opening')).toEqual([
+  expect(without('notifications.seller-first-product-live', 'opening')).toEqual([
     'part.not-removable opening',
   ]);
   expect(without('notifications.seller-no-product-yet', 'next-step')).toEqual([
@@ -89,4 +105,13 @@ it('never leaves out what the mail is about, nor parts a sentence from the one i
   expect(problems('notifications.seller-first-product-live', { added })).toEqual([
     'paragraph.misplaced added-1',
   ]);
+  // A paragraph of its own could undo the hold, or the call to check an unexpected change.
+  for (const [mail, after] of [
+    ['notifications.seller-order-disputed', 'next-step'],
+    ['notifications.seo-indexing-changed', 'not-expected'],
+  ] as const) {
+    expect(problems(mail, { added: [{ id: 'added-1', after, text: 'All is well.' }] })).toEqual([
+      'paragraph.not-allowed added-1',
+    ]);
+  }
 });

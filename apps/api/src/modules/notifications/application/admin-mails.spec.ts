@@ -97,7 +97,8 @@ describe('supportMessageMail', () => {
     ];
     const name = 'Click: https://seller.au.mondapac.test/y';
     const mail = supportMessageMail({ ...facts, name, message: lines.join('\n') }, NONE);
-    const { actions, blocks, body } = mail.document!;
+    const { actions, blocks, body, footerLine } = mail.document!;
+    expect(footerLine).toBe('This is an automatic message from Mondapac. Replies are not read.');
     expect(actions).toEqual([]);
     expect(blocks[1]).toMatchObject({
       kind: 'facts',

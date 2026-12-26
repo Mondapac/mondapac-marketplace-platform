@@ -84,6 +84,18 @@ export const accountLine: TextPart = {
   lock: 'shared',
 };
 
+/**
+ * The layout's own line, set as a part where the mail shows words somebody typed: without it the layout looks
+ * for "reply to this email" in the whole mail, those words included.
+ */
+export const footerLine: TextPart = {
+  id: 'footer',
+  type: 'footer-line',
+  name: 'Footer line',
+  text: 'This is an automatic message from Mondapac. Replies are not read.',
+  lock: 'shared',
+};
+
 export const account = (
   parts: readonly MailPart[],
   samples: Readonly<Record<string, string>>,

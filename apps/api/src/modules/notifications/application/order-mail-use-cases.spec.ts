@@ -1,5 +1,5 @@
 import { err, money, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
 import { editedMail } from '../../../../test/support/edited-mail-texts';
@@ -357,7 +357,13 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
 
     it('sends the sellers the words an admin put in force', async () => {
       const edited = editedMail('notifications.seller-new-order', { heading: 'An order came in' });
-      deps = { ...deps, mailTexts: { inForce: () => Promise.resolve(edited) } };
+      deps = {
+        ...deps,
+        mailTexts: {
+          inForce: (asked: MarketContext) =>
+            Promise.resolve(asked.marketId === market.marketId ? edited : NO_EDITED_TEXTS),
+        },
+      };
       await sellerMails();
       expect(sent.map(({ document }) => document!.heading)).toEqual([
         'An order came in',
@@ -560,7 +566,13 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       const edited = editedMail('notifications.seller-order-disputed', {
         'next-step': 'See the order in your panel.',
       });
-      deps = { ...deps, mailTexts: { inForce: () => Promise.resolve(edited) } };
+      deps = {
+        ...deps,
+        mailTexts: {
+          inForce: (asked: MarketContext) =>
+            Promise.resolve(asked.marketId === market.marketId ? edited : NO_EDITED_TEXTS),
+        },
+      };
       await disputed();
       expect(sent[0]!.text).toContain('on hold until the dispute is closed');
       expect(sent[0]!.text).toContain('See the order in your panel.');

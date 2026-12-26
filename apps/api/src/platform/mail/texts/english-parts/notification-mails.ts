@@ -1,12 +1,13 @@
 // The mails of `notifications` to sellers, admins and support as typed parts (email texts plan PR 2.2). Data
 // only, as `parts/`. Locked are the values and their labels, what happens to money and to an approved
-// product, what we will send and when, why an admin gets an alert, and the shopper's own words.
+// product, how to answer a shopper, what we will send and when, why an admin gets an alert, and the shopper's own words.
 import type { MailPart, MailTexts, TextPart } from '../mail-parts';
 import {
   account,
   accountLine,
   beside,
   condition,
+  footerLine,
   heading,
   kept,
   nextStep,
@@ -46,21 +47,24 @@ export const MAIL_PARTS = {
     [
       subject('New order'),
       heading('New order'),
-      opening('You have a new paid order to prepare.'),
+      // The seller ships on the word "paid".
+      condition(paragraph('opening', 'What happened', 'You have a new paid order to prepare.')),
       fact('reference', 'Order reference', 'reference'),
       { id: 'items', type: 'items', name: 'Items', text: 'Items', value: 'items', lock: 'data' },
       nextStep('Open your seller panel to see the order and record the shipment.'),
+      footerLine,
     ],
     {
       reference: 'MP-7K3D-9QXA-2',
       items: '- Saffron threads, 4 g x 1\n- Loose black tea, 500 g x 2',
     },
   ),
-  // Nothing of the dispute is in it: no reason, amount, card or buyer data.
+  // Nothing of the dispute is in it: no reason, amount, card or buyer data. Its paragraphs are fixed
+  // (mail-registry.ts), so nothing beside the hold can contradict it.
   'notifications.seller-order-disputed': account(
     [
-      subject('Payment dispute on an order'),
-      heading('Payment dispute'),
+      condition(subject('Payment dispute on an order')),
+      condition(heading('Payment dispute')),
       condition(
         paragraph(
           'dispute',
@@ -79,8 +83,10 @@ export const MAIL_PARTS = {
       heading('Your first product is live'),
       { ...opening('Customers can now find it on Mondapac.'), holdsNext: true },
       { ...fact('product', 'Product', 'product'), optional: true },
-      nextStep(
-        'Keep your stock up to date, because customers can only order what you have in stock.',
+      condition(
+        nextStep(
+          'Keep your stock up to date, because customers can only order what you have in stock.',
+        ),
       ),
       beside(
         condition(
@@ -93,6 +99,7 @@ export const MAIL_PARTS = {
       ),
       ...signInButton('Open your seller panel'),
       accountLine,
+      footerLine,
     ],
     { ...SIGN_IN, product: 'Loose black tea, 500 g' },
   ),
@@ -209,8 +216,13 @@ export const MAIL_PARTS = {
     [
       subject('Contact form: {about}', kept('about')),
       heading('New message from the contact form'),
-      opening(
-        'A shopper sent this message from the Contact support page. Reply to them at the email address below.',
+      {
+        ...opening('A shopper sent this message from the Contact support page.'),
+        holdsNext: true,
+      },
+      // The mail comes from our own address, so an answer to it never reaches the shopper.
+      beside(
+        condition(paragraph('reply', 'How to answer', 'Reply to them at the email address below.')),
       ),
       fact('name', 'Name', 'name'),
       fact('email', 'Email', 'email', 'line'),
@@ -227,6 +239,7 @@ export const MAIL_PARTS = {
         gap: 'line',
         holdsNext: true,
       },
+      footerLine,
     ],
     {
       about: 'Order problem, order MP-7K3D-9QXA',

@@ -11,6 +11,7 @@ import {
   accountLine,
   beside,
   condition,
+  footerLine,
   heading,
   kept,
   nextStep,
@@ -21,16 +22,7 @@ import {
   subject,
 } from './common';
 
-const applicationEnd: readonly TextPart[] = [
-  accountLine,
-  {
-    id: 'footer',
-    type: 'footer-line',
-    name: 'Footer line',
-    text: 'This is an automatic message from Mondapac. Replies are not read.',
-    lock: 'shared',
-  },
-];
+const applicationEnd: readonly TextPart[] = [accountLine, footerLine];
 
 const receipt = (words: {
   readonly subject: string;
