@@ -198,6 +198,8 @@ services:
       PANEL_LOCALE: ${PANEL_LOCALE:?set in .env.production}
       PANEL_SUPPORT_EMAIL: ${PANEL_SUPPORT_EMAIL:?set in .env.production}
       PANEL_STOREFRONT_ORIGIN: ${WEB_ORIGIN:-}
+      MAPBOX_SEARCH_TOKEN: ${SELLER_MAPBOX_SEARCH_TOKEN:-}
+      MAPBOX_COUNTRIES: ${SELLER_MAPBOX_COUNTRIES:-}
     healthcheck:
       test:
         [

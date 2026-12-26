@@ -3431,3 +3431,29 @@ describe('relay of the store profile history', () => {
     );
   });
 });
+
+describe('the area answer of the setup (seller sign-up 1.6)', () => {
+  const ask = async (query: string) => {
+    const upstream = upstreamOk();
+    const request = new Request(
+      `http://seller.localhost:3001/api/sellers/onboarding-area${query}`,
+      { headers: { ...sameOrigin, cookie: '__Host-session-seller-AU=secret' } },
+    );
+    await relay(config, request, ['sellers', 'onboarding-area'], upstream);
+    return upstream.mock.calls[0]!;
+  };
+
+  it('asks the public read with the postcode, the Market and no session cookie', async () => {
+    const [url, init] = await ask('?postcode=4119&other=1');
+    expect(url).toBe('http://api.test/sellers/onboarding-area?postcode=4119');
+    const sent = new Headers(init?.headers);
+    expect(sent.get('cookie')).toBeNull();
+    expect(sent.get('x-market-id')).toBe('AU');
+  });
+
+  it('drops a value that is no postcode', async () => {
+    expect((await ask('?postcode=%3Cscript%3E'))[0]).toBe(
+      'http://api.test/sellers/onboarding-area',
+    );
+  });
+});

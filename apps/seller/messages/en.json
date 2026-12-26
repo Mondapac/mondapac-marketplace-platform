@@ -1264,8 +1264,26 @@
       "label": {
         "zone": "Store time"
       },
+      "search": {
+        "label": "Search for your address",
+        "registered-label": "Search for your registered address",
+        "help": "Start with the street number and name. Mapbox runs the search and gets only what you type here.",
+        "list": "Addresses found",
+        "searching": "Searching…",
+        "by-hand": "Enter the address myself",
+        "registered-by-hand": "Enter the registered address myself",
+        "filling": "Filling in the address…",
+        "filled": "Filled in: {address}. Check it, and add a unit or shop number if you have one.",
+        "filled-unit": "Filled in: {address}. Check that \"{unit}\" is still right.",
+        "not-picked": "This search didn't fill in an address, so we'll save the one below. Check it, or search again.",
+        "not-filled": "We couldn't fill in this address. Type it below.",
+        "none": "No address found. Check the spelling, or enter it yourself.",
+        "failed": "We can't search addresses right now. You can enter the address yourself.",
+        "throttled": "You can't search again yet. You can enter the address yourself."
+      },
       "outside-title": "We're not in your area yet.",
       "outside-body": "We've saved your details. You can send your application once we open there.",
+      "outside-before-save": "You can still save your details, and send your application once we open there.",
       "unresolved-title": "We couldn't work out your time zone from this address.",
       "unresolved-body": "Check the address, or contact us.",
       "change-zone": "Change"
