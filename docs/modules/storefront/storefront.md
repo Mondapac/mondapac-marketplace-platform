@@ -2073,3 +2073,43 @@ A buyer with no saved address reads one message with one button, "Add delivery a
 - **English addresses in a right-to-left page** stand in their own direction (isolates), here and in Deliver to.
 - In a staff language preview the map is the drawn stand-in: the preview sends no Referer, and the public map
   token works only from known addresses (FE-20261226-language-preview-real-map).
+
+## Google One Tap on the site (guest sign-up PR 4.1c, 26 Dec 2026)
+
+Google's own window offers a guest who is logged in to Google to log in here. Built and switched off: the switch and
+the API are in docs/modules/identity/notes.md, "Google One Tap: the API". The code is `src/one-tap/`.
+
+- **Which document may load Google's script.** `proxy.ts` decides once per page. The same decision adds Google's
+  addresses to the policy (`frame-src`, `connect-src`, `style-src`; `script-src` stays as it is, the script has the
+  nonce) and sets the internal header `x-mp-one-tap`. It always drops one the browser sent. Never marked: `/checkout`
+  and all under it, the previews, a 404 page, a staff language preview, a browser with Global Privacy Control, and
+  every page while the switch is off or cannot be read. `SiteDocument` reads the header only with `oneTapAllowed`,
+  which only `app/(shop)/layout.tsx` sets. The browser keeps the mark of the first render, because a later one cannot
+  change the policy of the document.
+- **When the window opens.** A guest, once the session is read (and read again just before); agreed in the cookie
+  choice; the second page of the visit or later; once a visit; on a shop page (`one-tap-pages.ts` lists them);
+  nothing else open. The order is: session, `/start`, Google's script, window. So with the switch off, or consent
+  withdrawn in another tab, Google's script is not loaded. It leaves when the page changes, a panel or popup opens,
+  somebody logs in, or after 9 minutes.
+- **Popups win** (`src/popup/page-claim.ts`). A popup holds the page while the site asks whether there is one, while
+  one waits to open by itself, and after one was shown. A popup that waits for a scroll or for the mouse to leave does not hold
+  it, but takes Google's window away when it opens. Group B of the sign-up comparison holds the page at the same moments.
+- **After the press.** A connected account is logged in at once. For somebody new our own window comes first (the
+  address, Terms and Privacy, "Create account", "Not now"); no account exists before "Create account". An address that
+  has an account leads to the log-in, and "Connect Google" waits in the account.
+- **Consent.** A fourth optional choice, `.g1` or `.g0` at the end of `sf-consent`, asked only while the switch is
+  on. An older server cannot read a value with it and asks again, so **this release must be on every node before the
+  switch**. The relay checks the choice and Global Privacy Control again (403 `one-tap.not-allowed`); only "Not now"
+  always passes. Withdrawing removes `g_state`, Google's cookie on our address, and loads the page again when the script was there.
+- **Relay** (`session-relay.ts`): the four routes have a scope of their own, `one-tap`: the session and the two One Tap
+  cookies, never the cart or the code cookie. The guest cart is merged only after `signed-in`. The time-out is 15 seconds.
+- **Card fields, second layer** (`stripe-card.ts`): in a document that has, or had, Google's script, Stripe is not
+  loaded and no card field is mounted. The page loads again once; if the script is there again, the card shows its error.
+- An open page keeps a loaded script until it is loaded again after the switch goes off; its calls answer 404.
+- **Not tried: real Google.** Tests and pictures use a stand-in.
+
+Before the switch, in this order: this release on every node (after 4.1a and 4.1b); Google's keys, with
+`https://www.mondapac.com.au` under Authorized JavaScript origins; the lawyer's Privacy and Cookie policies; the PCI
+adviser confirms SAQ A with this script on shop pages, and the script is in the script inventory; a trial with a real
+Google account (FE-20261226-one-tap-real-google-trial). Then `identity.socialSignIn.google.oneTap`, and remove
+"Off by default" from the page `buyer/account/quick-google-sign-in`.

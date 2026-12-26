@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-one-tap-real-google-trial",
+  "area": "storefront",
+  "title": "Try Google One Tap with a real Google account before the switch",
+  "desc": "The site part of One Tap (guest sign-up PR 4.1c) was built and tested against a stand-in. With the real keys on a test address check: the window opens in Chrome, Edge, Safari and Firefox, on a phone and a computer; the name and time of Google's cookie on our address (g_state) and that turning the choice off removes it; the policy (CSP) blocks nothing Google needs; cancel() really takes the window away when a panel opens; whether itp_support helps Safari and Firefox. Then put the cookie's time in the Cookie policy.",
+  "src": "guest sign-up PR 4.1c",
+  "date": "2026-12-26",
+  "trig": "When Google's keys exist, before identity.socialSignIn.google.oneTap goes on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

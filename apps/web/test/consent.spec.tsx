@@ -24,6 +24,11 @@ const incoming = vi.hoisted(() => ({
 }));
 /** Whether the Market counts campaign links. */
 const links = vi.hoisted(() => ({ counting: false }));
+/** Whether One Tap is on for this visitor. */
+const oneTap = vi.hoisted(() => ({ on: false }));
+vi.mock('../src/one-tap/one-tap-source.ts', () => ({
+  loadOneTapAvailable: () => Promise.resolve(oneTap.on),
+}));
 vi.mock('../src/campaign-link/link-counting.ts', () => ({
   loadLinkCounting: () => Promise.resolve(links.counting),
 }));
@@ -40,6 +45,7 @@ beforeEach(() => {
   incoming.host = 'storefront.localhost:3003';
   incoming.gpc = false;
   links.counting = false;
+  oneTap.on = false;
   vi.stubEnv('STOREFRONT_HOSTS', 'http://storefront.localhost:3003=AU');
   vi.stubEnv('STOREFRONT_GA4_IDS', '');
   jar.set.mockReset();
@@ -423,5 +429,75 @@ describe('campaign links in the cookie choice (owner decision 24 Dec 2026)', () 
     await saveConsent(true, false, true, 'eid-bread');
     expect(jar.set).toHaveBeenLastCalledWith('sf-consent', 'v2.p1.a0', expect.anything());
     expect(kept()).toBeUndefined();
+  });
+});
+
+describe('quick sign-in with Google in the cookie choice (guest sign-up PR 4.1c)', () => {
+  beforeEach(() => {
+    oneTap.on = true;
+  });
+
+  it('keeps a fourth answer that is absent until the buyer was asked', () => {
+    for (const value of ['v2.p1.a1', 'v2.p1.a1.g1', 'v2.p0.a0.c1.g0', 'v2.p0.a0.c0.g1'])
+      expect(consentValue(consentOf(value)!)).toBe(value);
+    expect(consentOf('v2.p1.a1.c1')).not.toHaveProperty('google');
+    expect(consentOf('v2.p1.a1.g1.c1')).toBeNull();
+    expect(consentOf('v2.p1.a1.g2')).toBeNull();
+    expect(mustAsk(consentOf('v2.p1.a1.c1'), true, false)).toBe(false);
+    expect(mustAsk(consentOf('v2.p1.a1.c1'), true, true)).toBe(true);
+    expect(mustAsk(consentOf('v2.p1.a1.c1.g0'), true, true)).toBe(false);
+  });
+
+  it('says in the bar that Google learns of the visit, only while it is on', () => {
+    withIntl(<ConsentBar initial={null} />);
+    expect(screen.getByRole('region').textContent).not.toMatch(/Google/);
+    cleanup();
+    withIntl(<ConsentBar initial={consentOf('v2.p1.a0')} googleAvailable />);
+    for (const form of ['.consent-long', '.consent-short'])
+      expect(document.querySelector(form)?.textContent).toMatch(
+        /(With your permission|[Ii]f you agree)[^.]*quick sign-in with Google.*learns/,
+      );
+  });
+
+  it.each([
+    ['Accept all', 'v2.p1.a0.g1'],
+    ['Necessary only', 'v2.p0.a0.g0'],
+  ])('%s answers it', async (name, value) => {
+    withIntl(<ConsentBar initial={null} googleAvailable />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }));
+      await Promise.resolve();
+    });
+    expect(jar.set).toHaveBeenCalledWith('sf-consent', value, expect.anything());
+  });
+
+  it('has a switch of its own in the settings, off at first', async () => {
+    withIntl(<CookieSettings initial={null} googleAvailable />);
+    const toggle = screen.getByRole<HTMLInputElement>('switch', {
+      name: /Quick sign-in with Google/,
+    });
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save my choice' }));
+      await Promise.resolve();
+    });
+    expect(jar.set).toHaveBeenCalledWith('sf-consent', 'v2.p0.a0.g1', expect.anything());
+    cleanup();
+    withIntl(<CookieSettings initial={null} />);
+    expect(screen.queryByRole('switch', { name: /Google/ })).toBeNull();
+  });
+
+  it('removes the cookie of Google’s window with a no, and keeps no yes while it is off', async () => {
+    jar.getAll.mockReturnValue([{ name: 'g_state' }]);
+    const gone = () => jar.set.mock.calls.filter(([name]) => name === 'g_state');
+    await saveConsent(false, false, false, null, true);
+    expect(gone()).toEqual([]);
+    await saveConsent(false, false, false, null, false);
+    expect(gone()).toEqual([['g_state', '', expect.objectContaining({ maxAge: 0, path: '/' })]]);
+    oneTap.on = false;
+    await saveConsent(false, false, false, null, true);
+    expect(jar.set).toHaveBeenCalledWith('sf-consent', 'v2.p0.a0', expect.anything());
+    expect(gone()).toHaveLength(2);
   });
 });

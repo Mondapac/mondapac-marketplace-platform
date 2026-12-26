@@ -46,6 +46,7 @@ export function takeReturnPath(): string | null {
 /** The page navigation, behind a seam the tests replace (jsdom cannot leave the page). */
 export const browser = {
   assign: (url: string): void => window.location.assign(url),
+  reload: (): void => window.location.reload(),
 };
 
 /**

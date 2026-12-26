@@ -25,7 +25,7 @@ import {
 const LINK_KEY = 'mp.social-link';
 const LINK_MAX_AGE_MS = 30 * 60 * 1000;
 
-function keepPendingLink(provider: SocialProvider): void {
+export function keepPendingLink(provider: SocialProvider): void {
   try {
     window.sessionStorage.setItem(LINK_KEY, `${provider}:${Date.now()}`);
   } catch {

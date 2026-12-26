@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { BEEN_HERE_KEY } from '../src/account/been-here.ts';
 import { CAMPAIGN_COOKIE } from '../src/campaign-link/campaign-link.ts';
-import { CONSENT_COOKIE } from '../src/consent/consent.ts';
+import { CONSENT_COOKIE, ONE_TAP_STATE_COOKIE } from '../src/consent/consent.ts';
 import { DELIVER_TO_COOKIE } from '../src/delivery/deliver-to.ts';
 import { LANGUAGE_COOKIE } from '../src/i18n/language-choice.ts';
 import {
@@ -37,6 +37,9 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('../src/campaign-link/link-counting.ts', () => ({
   loadLinkCounting: () => Promise.resolve(false),
+}));
+vi.mock('../src/one-tap/one-tap-source.ts', () => ({
+  loadOneTapAvailable: () => Promise.resolve(false),
 }));
 vi.mock('../src/consent/save-consent.ts', () => ({ saveConsent: () => Promise.resolve() }));
 
@@ -142,6 +145,7 @@ describe('the AU starting text of the cookie policy', () => {
     INVITE_STORE_COOKIE,
     INVITE_FRIEND_COOKIE,
     '_ga',
+    ONE_TAP_STATE_COOKIE,
     // Kept in the browser's own storage.
     GROUP_KEY,
     BEEN_HERE_KEY,

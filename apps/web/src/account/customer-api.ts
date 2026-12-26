@@ -188,7 +188,9 @@ async function callOnce<T>(
         headers,
         cache: 'no-store',
         // Checkout is a document of its own: a cart change on its way must outlive this page.
-        ...(method !== 'GET' && path.startsWith('cart/') ? { keepalive: true } : {}),
+        ...(method !== 'GET' && (path.startsWith('cart/') || path === `${ONE_TAP}/dismiss`)
+          ? { keepalive: true }
+          : {}),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch (error) {
@@ -240,6 +242,8 @@ async function callOnce<T>(
       path === 'customers/me/store-invitation' ||
       // A friend's code this account cannot use.
       path === 'promotions/referral/apply' ||
+      // Somebody logged in meanwhile.
+      ONE_TAP_PATHS.has(path) ||
       // Points that were not turned into a reward: not enough, a limit, or other prices by now.
       path === 'loyalty/redemptions' ||
       // Store credit is locked after a change of the sign-in details: until when is shown.
@@ -285,6 +289,15 @@ async function callOnce<T>(
 /** The buyer's confirmation before store credit is spent: ask for a code, then check it. */
 const CREDIT_CONFIRMATION = 'identity/customer/credit-confirmation';
 
+/** Google One Tap (guest sign-up PR 4.1c); its cookies in this browser are the proof, not a token. */
+const ONE_TAP = 'identity/customer/social/google/one-tap';
+const ONE_TAP_PATHS: ReadonlySet<string> = new Set([
+  `${ONE_TAP}/start`,
+  ONE_TAP,
+  `${ONE_TAP}/confirm`,
+  `${ONE_TAP}/dismiss`,
+]);
+
 /** The routes a visitor calls before having a session (the API checks their origin, not a token). */
 const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/sign-in',
@@ -298,6 +311,7 @@ const NO_SESSION_PATHS: ReadonlySet<string> = new Set([
   'identity/customer/email-code',
   'identity/customer/email-code/verify',
   'identity/customer/email-code/sign-up',
+  ...ONE_TAP_PATHS,
 ]);
 
 /** The buyer's "Get a new code" route of one pickup part. */
@@ -439,6 +453,44 @@ export function signUpWithCode(
       return true as const;
     },
   );
+}
+
+/** `POST …/one-tap/start`: the nonce Google signs into its answer; it works for about ten minutes. */
+export function startOneTap(): Promise<ApiResult<string>> {
+  return call('POST', `${ONE_TAP}/start`, undefined, (json) =>
+    json.code === 'one-tap.started' ? text(json.nonce) : undefined,
+  );
+}
+
+/**
+ * What Google's answer did: an account that has this Google account is logged in; `link`: an account
+ * with the address, which its owner opens another way first; `confirm`: nobody yet, and there is no
+ * account until {@link confirmOneTap}.
+ */
+export type OneTapAnswer = 'signed-in' | 'link' | 'confirm';
+
+function oneTapAnswer(json: Record<string, unknown>): OneTapAnswer | undefined {
+  if (json.code === 'signed-in') {
+    takeToken(json);
+    return 'signed-in';
+  }
+  if (json.code === 'link-required') return 'link';
+  return json.code === 'confirm-needed' ? 'confirm' : undefined;
+}
+
+/** `POST …/one-tap`: Google's signed answer, as its window gave it. */
+export function answerOneTap(credential: string): Promise<ApiResult<OneTapAnswer>> {
+  return call('POST', ONE_TAP, { credential }, oneTapAnswer);
+}
+
+/** `POST …/one-tap/confirm`: "Create account" for the address Google confirmed. */
+export function confirmOneTap(): Promise<ApiResult<OneTapAnswer>> {
+  return call('POST', `${ONE_TAP}/confirm`, { ...signUpOrigin('other') }, oneTapAnswer);
+}
+
+/** `POST …/one-tap/dismiss`: "Not now"; the API forgets what waited. */
+export function dismissOneTap(): Promise<ApiResult<true>> {
+  return call('POST', `${ONE_TAP}/dismiss`, undefined, () => true as const);
 }
 
 /** `POST identity/customer/credit-confirmation`: a code to the buyer's own verified address. */

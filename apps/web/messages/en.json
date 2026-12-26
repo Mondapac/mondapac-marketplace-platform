@@ -447,6 +447,21 @@
         "connect-failed": "We could not connect Google. Press Connect Google to try again.",
         "connect-not-configured": "Google cannot be connected right now. You can still log in with your email."
       },
+      "one-tap": {
+        "checking": "Logging you in with Google…",
+        "logged-in": "You're logged in.",
+        "confirm-title": "Create your account?",
+        "confirm-text": "You do not have a Mondapac account yet. We will create one for <address>{email}</address>, and you can log in with Google next time.",
+        "link-title": "You already have an account",
+        "link-text": "<address>{email}</address> already has an account with us. Log in once with an emailed code or your password, then connect Google in Your account.",
+        "problem-title": "We could not log you in",
+        "expired": "That took too long. Log in with your email, or press Continue with Google.",
+        "failed": "Something went wrong between Google and us. Log in another way, or try again later.",
+        "log-in": "Log in",
+        "other-way": "Log in another way",
+        "not-now": "Not now",
+        "close": "Close"
+      },
       "facebook": {
         "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Facebook.",
         "linked": "Facebook is now connected. Next time, you can log in with Facebook.",
@@ -1718,7 +1733,9 @@
     "short-campaigns": "We use cookies to run the shop and, if you agree, to suggest products and count the sales of campaign links. <settings>Cookie settings</settings>",
     "short-analytics-campaigns": "We use cookies to run the shop and, if you agree, to suggest products, measure visits and count the sales of campaign links. <settings>Cookie settings</settings>",
     "short-analytics": "We use cookies to run the shop and, if you agree, to suggest products and measure visits. <settings>Cookie settings</settings>",
-    "error": "We could not save your choice. Try again."
+    "error": "We could not save your choice. Try again.",
+    "google": "With your permission we also offer quick sign-in with Google: a small Google window opens on our pages, and Google learns that you visit us.",
+    "google-short": "If you agree, we also offer quick sign-in with Google, which then learns of your visit."
   },
   "unsubscribe": {
     "title": "Stop marketing emails",
@@ -1767,7 +1784,9 @@
     "campaigns-body": "If you come by a link of ours in a post, message or flyer, remembers that link for 7 days, so we can count the sales it brings. Turning it off deletes this cookie.",
     "analytics-body": "Counts visits and measures how fast pages load, using Google Analytics. It does not see your name, email or search words. Analytics data is processed by Google outside Australia. Turning it off deletes its cookies.",
     "saved": "Saved. Your choice is kept for one year.",
-    "error": "We could not save your choice. Try again."
+    "error": "We could not save your choice. Try again.",
+    "google": "Quick sign-in with Google",
+    "google-body": "Lets a small Google window offer to log you in while you shop. Google learns that you visit Mondapac when the window loads, also if you do not use it. Turning it off deletes its cookie."
   },
   "product": {
     "photos": "Photos",

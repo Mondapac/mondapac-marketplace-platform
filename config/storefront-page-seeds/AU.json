@@ -693,7 +693,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "If your browser sends the Global Privacy Control signal, we don't remember what you view or the campaign link you came by, even if you agreed to it here. The signal does not turn off Analytics; use Cookie settings for that."
+                    "text": "If your browser sends the Global Privacy Control signal, we don't remember what you view or the campaign link you came by, and we don't load quick sign-in with Google, even if you agreed to it here. The signal does not turn off Analytics; use Cookie settings for that."
                   }
                 ]
               },
@@ -741,6 +741,11 @@
                   [
                     {
                       "text": "Sign in with Google (__Host-social-customer-AU): brings you back safely from Google's sign-in page. 10 minutes."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Quick sign-in with Google (__Host-one-tap-customer-AU, __Host-one-tap-ticket-customer-AU): if you agreed to it under Optional cookies, they make sure Google's answer is used in the browser that asked for it, and keep a new account waiting until you press Create account. 10 minutes."
                     }
                   ],
                   [
@@ -815,6 +820,11 @@
                     {
                       "text": "Campaign links (sf-campaign): if you come by a link of ours in a post, message or flyer, remembers that link, so we can count the sales it brings. 7 days."
                     }
+                  ],
+                  [
+                    {
+                      "text": "Quick sign-in with Google (g_state): lets a small Google window offer to log you in while you shop. Google learns that you visit us when the window loads. The cookie remembers that you closed the window. {{How long it stays, from the trial with real Google}}"
+                    }
                   ]
                 ]
               }
@@ -843,7 +853,7 @@
                 "items": [
                   [
                     {
-                      "text": "Until you close the tab: your delivery choices, notes and discount code at checkout, an address you are adding, the email address you asked a sign-in code for (10 minutes at most), the page to return to after signing in, how far you are in a sign-up pop-up (10 minutes at most), how many pages you opened in this visit, whether a pop-up was shown in it or you were signed in during it, and messages already shown to you."
+                      "text": "Until you close the tab: your delivery choices, notes and discount code at checkout, an address you are adding, the email address you asked a sign-in code for (10 minutes at most), the page to return to after signing in, how far you are in a sign-up pop-up (10 minutes at most), how many pages you opened in this visit, whether a pop-up or Google's sign-in window was shown in it or you were signed in during it, whether checkout was loaded a second time to protect your card details, and messages already shown to you."
                     }
                   ],
                   [
@@ -898,7 +908,7 @@
                   ],
                   [
                     {
-                      "text": "Google sets its own cookies on its own pages when you choose to sign in with Google."
+                      "text": "Google sets its own cookies on its own pages when you choose to sign in with Google. If you agree to quick sign-in with Google, Google's window also loads on our shop pages. Google then learns that you visited, and may use the cookies it already has in your browser."
                     }
                   ]
                 ]

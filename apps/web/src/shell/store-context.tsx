@@ -248,6 +248,8 @@ interface StoreState {
   /** A page's own modal dialog (the seller card on phone and tablet) is open. */
   readonly dialogOpen: boolean;
   readonly setDialogOpen: (open: boolean) => void;
+  /** A press in Google's One Tap window is being answered (../one-tap/one-tap.tsx). */
+  readonly setOneTapOpen: (open: boolean) => void;
   /** The Deliver to modal of the header button. */
   readonly deliverOpen: boolean;
   readonly setDeliverOpen: (open: boolean) => void;
@@ -458,6 +460,7 @@ export function StoreProvider({
     setLanguageShown(open);
   }, []);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [oneTapOpen, setOneTapOpen] = useState(false);
   const [pageWindows, setPageWindows] = useState(0);
   const openPageWindow = useCallback(() => {
     setPageWindows((count) => count + 1);
@@ -478,6 +481,7 @@ export function StoreProvider({
       dialog: dialogOpen,
       pageWindow: pageWindows > 0,
       assistant: assistantOpen,
+      oneTap: oneTapOpen,
     };
     return coversPage(open) ? { ...open, megaPanel: false } : open;
   }, [
@@ -494,6 +498,7 @@ export function StoreProvider({
     dialogOpen,
     pageWindows,
     assistantOpen,
+    oneTapOpen,
   ]);
   const overlay = coversPage(layers);
   const megaOpen = layers.megaPanel ? megaItem : null;
@@ -1069,6 +1074,7 @@ export function StoreProvider({
       setFiltersOpen,
       dialogOpen,
       setDialogOpen,
+      setOneTapOpen,
       deliverOpen,
       setDeliverOpen,
       languageOpen,

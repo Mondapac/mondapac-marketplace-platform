@@ -21,6 +21,8 @@ import {
   popupPreviewLanguage,
 } from './src/popup/preview-path.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
+import { ONE_TAP_HEADER, mayMarkDocument } from './src/one-tap/document-mark.ts';
+import { readOneTapClientIdWith } from './src/one-tap/one-tap-source.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
 import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
 import { PROXY_READ_TIMEOUT_MS, apiGetWith } from './src/storefront/api.ts';
@@ -42,6 +44,9 @@ import { parseImageOrigin } from './src/storefront/photos.ts';
  * which pages the signed-in language reaches, and no cache may serve one buyer's language to
  * another. With English alone the pages are already per-request (the layout reads cookies).
  */
+/** What only this proxy may tell the pages: a value the browser sent never arrives. */
+const INTERNAL_HEADERS = [MENU_PATH_HEADER, POPUP_LANGUAGE_HEADER, ONE_TAP_HEADER] as const;
+
 /** The photo origin for `img-src`; start-up already refused a malformed one, so null here. */
 function imageOrigin(): string | null {
   try {
@@ -75,6 +80,10 @@ const brandReadFor =
       share: keep,
       timeoutMs: PROXY_READ_TIMEOUT_MS,
     });
+
+const isRouterPrefetch = (request: NextRequest): boolean =>
+  request.headers.has('next-router-prefetch') ||
+  request.headers.has('next-router-segment-prefetch');
 
 /** Whether the request reads a page (a POST is a server action and goes on to the page). */
 const isPageRead = (request: NextRequest): boolean =>
@@ -135,13 +144,18 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
   if (request && isPagePreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
   // The popup preview (popup upgrade PR 2.3) is framed, cached and indexed like the page preview.
   if (request && isPopupPreviewPath(request.nextUrl.pathname)) return pagePreviewResponse(request);
-  const missing = request ? await missingRoute(request) : null;
-  const preview = await previewState(request);
+  const [missing, preview, oneTap] = await Promise.all([
+    request ? missingRoute(request) : null,
+    previewState(request),
+    oneTapFor(request),
+  ]);
   const response = pageResponse(
     request,
     await siteOf(request),
     missing,
     preview !== 'none' || (await otherLanguagePublished(request)),
+    // A 404 page and a staff preview are no pages to log in from.
+    missing === null && preview === 'none' ? oneTap : null,
   );
   if (preview !== 'none') {
     // A staff preview (ADR-0057 decision 10): never cached anywhere, and no address leaves with a
@@ -168,6 +182,19 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
  */
 function siteOf(request?: NextRequest): Promise<SiteSeo> {
   return readSiteSeoWith(storefrontApiConfig(), request?.headers ?? new Headers());
+}
+
+/**
+ * Google's client id when the page asked for may load One Tap, else null. The one decision both the
+ * page's policy and its mark come from ({@link pageResponse}).
+ */
+async function oneTapFor(request?: NextRequest): Promise<string | null> {
+  if (!request) return null;
+  const path = request.nextUrl.pathname;
+  if (!policyPath(path) || !mayMarkDocument(path)) return null;
+  // A prefetch by the router is no document, and costs no read.
+  if (isRouterPrefetch(request)) return null;
+  return readOneTapClientIdWith(storefrontApiConfig(), request.headers);
 }
 
 type PreviewState = 'none' | { readonly kind: 'live' | 'gone'; readonly name: string };
@@ -213,12 +240,7 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
   // A router prefetch never shows a 404 page: the navigation that follows asks again, so it costs
   // no API read here. (A client that sends the header itself only gets the page's own not-found.)
   // After the `/missing` guard, so the header never opens the internal route.
-  if (
-    request.headers.has('next-router-prefetch') ||
-    request.headers.has('next-router-segment-prefetch')
-  ) {
-    return null;
-  }
+  if (isRouterPrefetch(request)) return null;
   const product = /^\/p\/([^/]+)$/u.exec(path);
   const store = /^\/s\/([^/]+)$/u.exec(path);
   if (!product && !store) return null;
@@ -256,8 +278,7 @@ function pagePreviewResponse(request: NextRequest): NextResponse {
   );
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);
-  headers.delete(MENU_PATH_HEADER);
-  headers.delete(POPUP_LANGUAGE_HEADER);
+  for (const name of INTERNAL_HEADERS) headers.delete(name);
   // The popup preview shows the whole site in the language its address names, never in the admin's
   // own buyer language: without one it is English (popup upgrade PR 4.3).
   if (isPopupPreviewPath(request.nextUrl.pathname)) {
@@ -277,6 +298,7 @@ function pageResponse(
   site: SiteSeo,
   missing: string | null = null,
   multilingual = false,
+  oneTap: string | null = null,
 ): NextResponse {
   let response: NextResponse;
   if (request && policyPath(request.nextUrl.pathname)) {
@@ -286,13 +308,16 @@ function pageResponse(
       imageOrigin(),
       analyticsIdOf(site, request.headers.get('host')) !== null,
       mapIsOn(),
+      null,
+      oneTap !== null,
     );
     const headers = new Headers(request.headers);
+    for (const name of INTERNAL_HEADERS) headers.delete(name);
     headers.set('content-security-policy', policy);
+    if (oneTap !== null) headers.set(ONE_TAP_HEADER, oneTap);
     // The root layout does not know its page's address: it reads the mega menu for this one. Always
     // set here, so a value the browser sent never arrives.
     headers.set(MENU_PATH_HEADER, menuPathOf(request.nextUrl.pathname));
-    headers.delete(POPUP_LANGUAGE_HEADER);
     if (missing === null) response = NextResponse.next({ request: { headers } });
     else {
       const target = request.nextUrl.clone();
@@ -301,13 +326,9 @@ function pageResponse(
     }
     response.headers.set('Content-Security-Policy', policy);
     if (multilingual) response.headers.set('Cache-Control', 'private, no-store');
-  } else if (
-    request?.headers.has(MENU_PATH_HEADER) ||
-    request?.headers.has(POPUP_LANGUAGE_HEADER)
-  ) {
+  } else if (request && INTERNAL_HEADERS.some((name) => request.headers.has(name))) {
     const headers = new Headers(request.headers);
-    headers.delete(MENU_PATH_HEADER);
-    headers.delete(POPUP_LANGUAGE_HEADER);
+    for (const name of INTERNAL_HEADERS) headers.delete(name);
     response = NextResponse.next({ request: { headers } });
   } else response = NextResponse.next();
   if (!indexingOnFor(site)) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);

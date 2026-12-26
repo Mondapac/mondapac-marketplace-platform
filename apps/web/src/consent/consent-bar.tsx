@@ -27,18 +27,21 @@ const TEXTS = {
  * 700px) the CSS shows the compact form instead: a two-line summary with Cookie settings as an
  * inline link, and Accept and Reject side by side; the long text and the Settings button are
  * the tablet and desktop form. A buyer who chose before their Market counted campaign links is asked
- * once more. It also takes the link a buyer came by out of the address, on every page.
+ * once more, and so is one who chose before quick sign-in with Google was on. It also takes the link a buyer came by out of the address, on every page.
  */
 export function ConsentBar({
   initial,
   analyticsAvailable = false,
   campaignsAvailable = false,
+  googleAvailable = false,
 }: {
   readonly initial: Consent | null;
   /** The Market has a measurement ID: Accept also turns analytics on, and the text says so. */
   readonly analyticsAvailable?: boolean;
   /** The Market counts the sales of campaign links: Accept agrees to it, and the text says so. */
   readonly campaignsAvailable?: boolean;
+  /** Quick sign-in with Google is on: Accept agrees to it, and a sentence of its own says so. */
+  readonly googleAvailable?: boolean;
 }) {
   const t = useTranslations('consent');
   const pathname = usePathname();
@@ -49,7 +52,7 @@ export function ConsentBar({
   useEffect(takePendingLink, [pathname]);
   if (
     decided ||
-    !mustAsk(initial, campaignsAvailable) ||
+    !mustAsk(initial, campaignsAvailable, googleAvailable) ||
     pathname === '/cookies' ||
     isPagePreviewPath(pathname)
   ) {
@@ -62,7 +65,7 @@ export function ConsentBar({
     setFailed(false);
     startTransition(async () => {
       try {
-        await saveConsent(on, on, on, pendingLink());
+        await saveConsent(on, on, on, pendingLink(), on);
         forgetPendingLink();
         setDecided(true);
       } catch {
@@ -76,11 +79,15 @@ export function ConsentBar({
     <section className="consent" aria-labelledby="consent-title">
       <div className="consent-text">
         <h2 id="consent-title">{t('title')}</h2>
-        <p className="consent-long">{t(text.long)}</p>
+        <p className="consent-long">
+          {t(text.long)}
+          {googleAvailable ? <> {t('google')}</> : null}
+        </p>
         <p className="consent-short">
           {t.rich(text.short, {
             settings: (chunks) => <Link href="/cookies">{chunks}</Link>,
           })}
+          {googleAvailable ? <> {t('google-short')}</> : null}
         </p>
         {failed ? (
           <p className="consent-error" role="alert">

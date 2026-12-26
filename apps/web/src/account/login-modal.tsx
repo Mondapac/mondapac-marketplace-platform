@@ -58,7 +58,7 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
   if (!mounted) return null;
   const source = codeSourceOf(reason);
   const intro =
-    reason === null || reason.for === 'pay' || reason.for === 'popup'
+    reason === null || reason.for === 'pay' || reason.for === 'popup' || reason.for === 'one-tap'
       ? undefined
       : {
           title:
@@ -112,7 +112,9 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
               {...(intro === undefined ? {} : { intro })}
               {...(reason?.for === 'popup'
                 ? { startWith: { mode: reason.way, email: reason.email } }
-                : {})}
+                : reason?.for === 'one-tap'
+                  ? { startWith: { mode: 'code' as const, email: reason.email } }
+                  : {})}
               {...(source === undefined ? {} : { codeSource: source })}
               {...(live ? { signIn, finishCodeSignIn } : {})}
               onSignedIn={() => {

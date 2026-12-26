@@ -8,21 +8,25 @@ import { saveConsent } from './save-consent.ts';
 
 /**
  * The optional switches of the cookie settings page: Personalization, (only where the Market has a
- * measurement ID) Analytics and (only where it counts them) Campaign links; Necessary cookies cannot be turned off.
+ * measurement ID) Analytics and (only where it counts them) Campaign links and
+ * (only while it is on) Quick sign-in with Google; Necessary cookies cannot be turned off.
  */
 export function CookieSettings({
   initial,
   analyticsAvailable = false,
   campaignsAvailable = false,
+  googleAvailable = false,
 }: {
   readonly initial: Consent | null;
   readonly analyticsAvailable?: boolean;
   readonly campaignsAvailable?: boolean;
+  readonly googleAvailable?: boolean;
 }) {
   const t = useTranslations('cookies');
   const [on, setOn] = useState(initial?.personalization === true);
   const [measure, setMeasure] = useState(analyticsAvailable && initial?.analytics === true);
   const [links, setLinks] = useState(campaignsAvailable && initial?.campaigns === true);
+  const [google, setGoogle] = useState(googleAvailable && initial?.google === true);
   const [status, setStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [pending, startTransition] = useTransition();
 
@@ -35,6 +39,7 @@ export function CookieSettings({
           analyticsAvailable && measure,
           campaignsAvailable && links,
           pendingLink(),
+          googleAvailable && google,
         );
         forgetPendingLink();
         setStatus('saved');
@@ -96,6 +101,23 @@ export function CookieSettings({
             checked={links}
             onChange={(event) => {
               setLinks(event.currentTarget.checked);
+              setStatus('idle');
+            }}
+          />
+        </label>
+      ) : null}
+      {googleAvailable ? (
+        <label className="cookie-switch">
+          <span className="cookie-switch-text">
+            <b>{t('google')}</b>
+            <span>{t('google-body')}</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={google}
+            onChange={(event) => {
+              setGoogle(event.currentTarget.checked);
               setStatus('idle');
             }}
           />

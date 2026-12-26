@@ -17162,6 +17162,35 @@ button.login {
     padding-block-start: 28px;
   }
 }
+/* Google One Tap (guest sign-up PR 4.1c): what happens after a press in Google's window, under the
+   header. Its own window is the sign-up form's. */
+.ot-live {
+  position: fixed;
+  z-index: 65;
+  inset-inline: 16px;
+  inset-block-start: calc(var(--sf-header-height, 64px) + 12px);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.ot-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 12px 18px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  box-shadow: 0 12px 32px var(--sf-shadow-panel);
+}
+.ot-note .ico {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--sf-teal);
+}
 /* A picture with the form (guest sign-up PR 1.4), beside it or above it: use-art-place.ts says which
    of the two there is room for, and without one the window is as above. A designed picture is always
    whole; only one beside its text may be cut to fill the column. */
