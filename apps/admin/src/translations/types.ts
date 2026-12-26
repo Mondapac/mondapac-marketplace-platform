@@ -86,7 +86,7 @@ export interface TranslationRow {
   readonly updatedAt: string | null;
   readonly mine: boolean;
   readonly approvableByYou: boolean;
-  /** A panel text with a claim word that its English does not have: a warning, never in bulk. */
+  /** A panel text with a claim word that its English does not have: a warning. */
   readonly newClaim: boolean;
   readonly aiDraft: AiDraftMarks | null;
 }

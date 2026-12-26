@@ -23,7 +23,8 @@ import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../sales/cursor-paging.ts';
 import { stepStack } from '../sales/cursor-paging.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { useSavedTabs } from '../sales/use-saved-tabs.tsx';
+import { listText, numberFormat, partsText } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor, parseAmount } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
@@ -53,6 +54,7 @@ import {
   type ViewCounts,
 } from './list/payouts-list-types.ts';
 import { payoutSearchRoute, queryString } from './list/payouts-query.ts';
+import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/payouts-saved.ts';
 import { PayoutsSortPanel } from './list/payouts-sort-panel.tsx';
 import { PayoutsTable } from './list/payouts-table.tsx';
 import type { Approved, PayoutState } from './types.ts';
@@ -102,7 +104,7 @@ function forgetSellerInUrl() {
  * page numbers with a total and any sort, or Previous and Next, newest first. Rows can be selected
  * for the one bulk action, Export: money never moves in bulk. Approve…, Hold payouts… and Release
  * hold… are level 3 (the payout's reference typed, then the step-up code), one payout at a time.
- * Saved filters wait for their API (#1061): the views bar has no Manage link yet.
+ * Saved filters (personal and shared) are tabs after the built-in ones.
  */
 export function PayoutsList({
   paging,
@@ -137,14 +139,23 @@ export function PayoutsList({
   const tl = useTranslations('load');
   const locale = useLocale();
   const router = useRouter();
-  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } =
-    useSuperListQuery<Query>({
-      defaultQuery: { ...DEFAULT_QUERY, view: initialView, sellerId },
-      forView,
-      withView,
-      searchOf,
-      withSearch,
-    });
+  const list = useSuperListQuery<Query>({
+    defaultQuery: { ...DEFAULT_QUERY, view: initialView, sellerId },
+    forView,
+    withView,
+    searchOf,
+    withSearch,
+  });
+  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } = list;
+  const savedTabs = useSavedTabs({
+    listKey: LIST_KEY,
+    idPrefix: 'payouts',
+    csrfToken,
+    list,
+    payloadOf: (shown) => payloadOf(shown, paging),
+    queryOf,
+    onOpen: forgetSellerInUrl,
+  });
   // A change of what is listed starts on the first page with no cursor.
   const changeList = (patch: Partial<Query>) => change({ cursors: [], ...patch });
 
@@ -221,9 +232,15 @@ export function PayoutsList({
   const queryNow = useRef(query);
   queryNow.current = query;
   const queryKey = JSON.stringify(query);
+  // An amount filter opened before the currency is known (a saved tab on a list with no rows read
+  // yet) could not be sent: the list reads again once the rows have said the currency.
+  const amountCurrency =
+    query.filters.minAmount === undefined && query.filters.maxAmount === undefined
+      ? null
+      : currency;
   useEffect(() => {
     void load(queryNow.current);
-  }, [load, queryKey]);
+  }, [load, queryKey, amountCurrency]);
 
   // A new view, search, filter or sort is another list: the selection does not follow it. Paging
   // keeps it, so rows can be ticked on several pages.
@@ -357,6 +374,21 @@ export function PayoutsList({
   const sortField = t(`sort.field.${sortable ? query.sort : 'created'}`);
   const sortOrder = t(
     `sort.${sortable ? query.sort : 'created'}.${!sortable || query.direction === 'desc' ? 'first' : 'second'}`,
+  );
+  // Save filter is offered on a built-in tab when a filter is on and the list took the query.
+  const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;
+  // What a saved filter holds, in words (the save dialog shows it).
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips
+        .filter((chip) => chip.key !== 'search' && chip.key !== 'sellerId')
+        .map((chip) => chip.label),
+      ...(sortable && sortedOtherwise(query)
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+    ],
+    locale,
   );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
@@ -508,14 +540,18 @@ export function PayoutsList({
       }
       views={{
         label: tp('tabs'),
-        activeId: query.view,
-        onSelect: (id) => openView(id),
-        items: VIEWS.map((view) => ({
-          id: view,
-          label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
-        })),
-        // Saved filters for this list arrive with their API (#1061).
-        manage: null,
+        activeId: list.savedId ?? query.view,
+        onSelect: (id) => {
+          if (!savedTabs.select(id)) openView(id);
+        },
+        items: [
+          ...VIEWS.map((view) => ({
+            id: view,
+            label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
+          })),
+          ...savedTabs.items,
+        ],
+        manage: savedTabs.manage,
       }}
       search={{
         label: t('search.label'),
@@ -578,6 +614,7 @@ export function PayoutsList({
           ? {
               chips,
               clearAll: { label: ts('clear-all'), onClick: clearAll },
+              ...(saveLink === null ? {} : { save: saveLink }),
               status: total === null || failure !== null ? '' : t('match', { count: total }),
             }
           : null
@@ -621,6 +658,10 @@ export function PayoutsList({
             }}
             onStale={() => void load(query, true)}
           />
+          {savedTabs.dialogs(
+            summary,
+            chips.map((chip) => chip.key),
+          )}
         </>
       }
       table={table}

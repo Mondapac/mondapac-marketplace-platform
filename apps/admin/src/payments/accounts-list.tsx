@@ -21,7 +21,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../sales/cursor-paging.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { useSavedTabs } from '../sales/use-saved-tabs.tsx';
+import { listText, numberFormat, partsText } from '../shared/intl.ts';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './list/accounts-columns.ts';
 import { AccountsColumnsPanel } from './list/accounts-columns-panel.tsx';
 import { AccountsBulk } from './list/accounts-export.tsx';
@@ -46,6 +47,7 @@ import {
   type ViewCounts,
 } from './list/accounts-list-types.ts';
 import { accountSearchRoute, queryString } from './list/accounts-query.ts';
+import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/accounts-saved.ts';
 import { AccountsSortPanel } from './list/accounts-sort-panel.tsx';
 import { AccountsTable } from './list/accounts-table.tsx';
 
@@ -73,14 +75,15 @@ const withSearch = (current: Query, text: string): Query =>
  * Status views with their counts, one search box (a seller id, or a part of the store name), the
  * filter, sort and column panels with their chips, then one page of accounts with the row Actions
  * menu (Open). It follows the Market's List paging setting: page numbers with a total, or
- * Previous and Next. Rows can be selected for the one bulk action, Export. Saved filters wait for
- * their API (#1061): the views bar has no Manage link yet.
+ * Previous and Next. Rows can be selected for the one bulk action, Export. Saved filters
+ * (personal and shared) are tabs after the built-in ones.
  */
 export function AccountsList({
   paging,
   accountId,
   marketId,
   zone,
+  csrfToken,
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
@@ -88,6 +91,8 @@ export function AccountsList({
   readonly marketId: string;
   /** The IANA zone of the table's times and of the date presets (ADR-0005). */
   readonly zone: string;
+  /** The CSRF token of the session, for saving and managing saved filters. */
+  readonly csrfToken: string;
 }) {
   const t = useTranslations('payments.accounts.list');
   const ta = useTranslations('payments.accounts');
@@ -95,14 +100,22 @@ export function AccountsList({
   const tl = useTranslations('load');
   const locale = useLocale();
   const router = useRouter();
-  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } =
-    useSuperListQuery<Query>({
-      defaultQuery: DEFAULT_QUERY,
-      forView,
-      withView,
-      searchOf,
-      withSearch,
-    });
+  const list = useSuperListQuery<Query>({
+    defaultQuery: DEFAULT_QUERY,
+    forView,
+    withView,
+    searchOf,
+    withSearch,
+  });
+  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } = list;
+  const savedTabs = useSavedTabs({
+    listKey: LIST_KEY,
+    idPrefix: 'seller-accounts',
+    csrfToken,
+    list,
+    payloadOf,
+    queryOf,
+  });
 
   const [answer, setAnswer] = useState<AccountListPage | null>(null);
   // The view counts of the last answer that had them: they stay while a page loads or fails.
@@ -262,6 +275,19 @@ export function AccountsList({
   const filtered = chips.length > 0;
   const sortField = t(`sort.field.${query.sort}`);
   const sortOrder = t(`sort.${query.sort}.${query.direction === 'desc' ? 'first' : 'second'}`);
+  // Save filter is offered on a built-in tab when a filter is on and the list took the query.
+  const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;
+  // What a saved filter holds, in words (the save dialog shows it).
+  const summary = partsText(
+    [
+      query.view === 'all' ? ta('tab.all') : ta(`status.${query.view}`),
+      ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+      ...(sortedOtherwise(query)
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+    ],
+    locale,
+  );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
   // Exactly the actions the row names (the API decides per caller); one it does not know is ignored.
@@ -367,16 +393,20 @@ export function AccountsList({
       }
       views={{
         label: ta('tabs'),
-        activeId: query.view,
-        onSelect: (id) => openView(id),
-        items: VIEWS.map((view) => ({
-          id: view,
-          label: `${view === 'all' ? ta('tab.all') : ta(`status.${view}`)}${
-            counts === null ? '' : ` (${number(counts[view])})`
-          }`,
-        })),
-        // Saved filters for this list arrive with their API (#1061).
-        manage: null,
+        activeId: list.savedId ?? query.view,
+        onSelect: (id) => {
+          if (!savedTabs.select(id)) openView(id);
+        },
+        items: [
+          ...VIEWS.map((view) => ({
+            id: view,
+            label: `${view === 'all' ? ta('tab.all') : ta(`status.${view}`)}${
+              counts === null ? '' : ` (${number(counts[view])})`
+            }`,
+          })),
+          ...savedTabs.items,
+        ],
+        manage: savedTabs.manage,
       }}
       search={{
         label: t('search.label'),
@@ -433,6 +463,7 @@ export function AccountsList({
           ? {
               chips,
               clearAll: { label: ts('clear-all'), onClick: clearAll },
+              ...(saveLink === null ? {} : { save: saveLink }),
               status: total === null || failure !== null ? '' : t('match', { count: total }),
             }
           : null
@@ -454,6 +485,10 @@ export function AccountsList({
       loadingLabel={ta('loading')}
       slowLabel={tl('slow')}
       ready={answer !== null}
+      dialogs={savedTabs.dialogs(
+        summary,
+        chips.map((chip) => chip.key),
+      )}
       table={table}
       pagination={
         answer !== null && answer.items.length > 0 && failure === null

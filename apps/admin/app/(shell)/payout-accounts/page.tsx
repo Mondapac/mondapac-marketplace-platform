@@ -61,6 +61,7 @@ export default async function PayoutAccountsPage() {
         accountId={session.accountId}
         marketId={marketId}
         zone={localZone(session.timezone, session.marketTimezone)}
+        csrfToken={session.csrfToken}
       />
     </AdminShell>
   );

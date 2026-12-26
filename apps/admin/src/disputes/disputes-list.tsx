@@ -22,7 +22,8 @@ import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../sales/cursor-paging.ts';
 import { stepStack } from '../sales/cursor-paging.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { useSavedTabs } from '../sales/use-saved-tabs.tsx';
+import { listText, numberFormat, partsText } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './list/disputes-columns.ts';
 import { DisputesColumnsPanel } from './list/disputes-columns-panel.tsx';
@@ -38,6 +39,7 @@ import {
   SEARCH_MIN,
   SELECTION_MAX,
   VIEWS,
+  defaultDirection,
   filterCount,
   type FilterField,
   type Filters,
@@ -48,6 +50,7 @@ import {
   type ViewCounts,
 } from './list/disputes-list-types.ts';
 import { disputeSearchRoute, queryString } from './list/disputes-query.ts';
+import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/disputes-saved.ts';
 import { DisputesSortPanel } from './list/disputes-sort-panel.tsx';
 import { DisputesTable } from './list/disputes-table.tsx';
 
@@ -93,13 +96,15 @@ function forgetSellerInUrl() {
  * chips, then one page of cases with the row Actions menu. It follows the Market's List paging
  * setting: page numbers with a total and any sort, or Previous and Next, newest opened first. Rows
  * can be selected for the one bulk action, Export. A case is decided on its own page, one seller
- * order at a time: Decide opens it. Saved filters wait for their API (#1061).
+ * order at a time: Decide opens it. Saved filters (personal and shared) are tabs after
+ * the built-in ones.
  */
 export function DisputesList({
   paging,
   accountId,
   marketId,
   zone,
+  csrfToken,
   initialView = 'all',
   sellerId = null,
 }: {
@@ -109,6 +114,8 @@ export function DisputesList({
   readonly marketId: string;
   /** The IANA zone of the table's times and of the date presets (ADR-0005). */
   readonly zone: string;
+  /** The CSRF token of the session, for saving and managing saved filters. */
+  readonly csrfToken: string;
   /** The view a link opens (`?status=`), All by default. */
   readonly initialView?: View;
   /** One seller's cases, from a link; shown as a chip that can be removed. */
@@ -120,14 +127,23 @@ export function DisputesList({
   const tl = useTranslations('load');
   const locale = useLocale();
   const router = useRouter();
-  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } =
-    useSuperListQuery<Query>({
-      defaultQuery: { ...DEFAULT_QUERY, view: initialView, sellerId },
-      forView,
-      withView,
-      searchOf,
-      withSearch,
-    });
+  const list = useSuperListQuery<Query>({
+    defaultQuery: { ...DEFAULT_QUERY, view: initialView, sellerId },
+    forView,
+    withView,
+    searchOf,
+    withSearch,
+  });
+  const { query, draft, setDraft, change, goToPage, paginate, openView, reset } = list;
+  const savedTabs = useSavedTabs({
+    listKey: LIST_KEY,
+    idPrefix: 'disputes',
+    csrfToken,
+    list,
+    payloadOf: (shown) => payloadOf(shown, paging),
+    queryOf,
+    onOpen: forgetSellerInUrl,
+  });
   // A change of what is listed starts on the first page with no cursor.
   const changeList = (patch: Partial<Query>) => change({ cursors: [], ...patch });
 
@@ -332,7 +348,22 @@ export function DisputesList({
   const sortable = paging === 'pages';
   const sortField = t(`sort.field.${sortable ? query.sort : 'opened'}`);
   const sortOrder = t(
-    `sort.${sortable ? query.sort : 'opened'}.${!sortable || query.direction === 'desc' ? 'first' : 'second'}`,
+    `sort.${sortable ? query.sort : 'opened'}.${!sortable || query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
+  );
+  // Save filter is offered on a built-in tab when a filter is on and the list took the query.
+  const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;
+  // What a saved filter holds, in words (the save dialog shows it).
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips
+        .filter((chip) => chip.key !== 'search' && chip.key !== 'sellerId')
+        .map((chip) => chip.label),
+      ...(sortable && sortedOtherwise(query)
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+    ],
+    locale,
   );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
@@ -441,14 +472,18 @@ export function DisputesList({
       }
       views={{
         label: tp('filters'),
-        activeId: query.view,
-        onSelect: (id) => openView(id),
-        items: VIEWS.map((view) => ({
-          id: view,
-          label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
-        })),
-        // Saved filters for this list arrive with their API (#1061).
-        manage: null,
+        activeId: list.savedId ?? query.view,
+        onSelect: (id) => {
+          if (!savedTabs.select(id)) openView(id);
+        },
+        items: [
+          ...VIEWS.map((view) => ({
+            id: view,
+            label: `${t(`view.${view}`)}${counts === null ? '' : ` (${number(counts[view])})`}`,
+          })),
+          ...savedTabs.items,
+        ],
+        manage: savedTabs.manage,
       }}
       search={{
         label: t('search.label'),
@@ -509,6 +544,7 @@ export function DisputesList({
           ? {
               chips,
               clearAll: { label: ts('clear-all'), onClick: clearAll },
+              ...(saveLink === null ? {} : { save: saveLink }),
               status: total === null || failure !== null ? '' : t('match', { count: total }),
             }
           : null
@@ -530,6 +566,10 @@ export function DisputesList({
       loadingLabel={tp('loading')}
       slowLabel={tl('slow')}
       ready={answer !== null}
+      dialogs={savedTabs.dialogs(
+        summary,
+        chips.map((chip) => chip.key),
+      )}
       table={table}
       pagination={
         answer !== null && answer.disputes.length > 0 && failure === null

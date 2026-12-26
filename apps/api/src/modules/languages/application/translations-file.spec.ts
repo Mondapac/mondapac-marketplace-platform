@@ -95,6 +95,13 @@ const PANELS = {
 const CONSENT = { checkout: { 'agree-order': 'You agree to the terms' } };
 const COOKIES = { cookies: { body: 'We remember your cart' } };
 
+const PAY_AND_MAILS = {
+  'pay.total': 'Total to pay',
+  'notifications.order-shipped.heading': 'Your order is on its way',
+  /** Locked in the mails: approved with a two-step code. */
+  'notifications.order-shipped.button-note': 'You will be asked to sign in',
+};
+
 const FILE_HEADER = [
   '#',
   'Type',
@@ -129,6 +136,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
   let store: InMemoryTranslations;
   let languages: InMemoryMarketLanguages;
   let audit: RecordingAudit;
+  let stepUp: FakeStepUp;
   let deps: TranslationsDependencies;
 
   const addLanguage = (language: string) => {
@@ -195,6 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
     store = new InMemoryTranslations();
     languages = new InMemoryMarketLanguages();
     audit = new RecordingAudit();
+    stepUp = new FakeStepUp();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       translations: store,
@@ -207,7 +216,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: fullTranslatorAccess,
-      stepUp: new FakeStepUp(),
+      stepUp,
     };
     addLanguage('fa');
     ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
@@ -859,6 +868,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         ),
         'admin-panel.tax.save': PANELS.admin.tax.save,
         'seller-panel.orders.title': PANELS.seller.orders.title,
+        ...PAY_AND_MAILS,
       };
       type Marks = { check?: string; details?: string; model?: string; run?: string };
       /** What scripts/translation/drafts.mjs writes: `[key, text, marks]` per row. */
@@ -1126,40 +1136,41 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           audit.rows.length = 0;
         });
 
-        it('takes only panel texts that are neither sensitive nor doubtful', async () => {
+        it('takes every draft of an area, and says how many are doubtful or sensitive', async () => {
           const { parts } = ok(
             await new ListAiDraftParts(gate, deps).execute(admin(), { language: 'fa' }),
           );
           expect(parts).toEqual([
-            { kind: 'admin', area: 'orders', texts: 29, alone: 1 },
-            { kind: 'admin', area: 'tax', texts: 0, alone: 1 },
-            { kind: 'seller', area: 'orders', texts: 1, alone: 0 },
+            { kind: 'site', area: 'header', texts: 1 },
+            { kind: 'admin', area: 'orders', texts: 30 },
+            { kind: 'admin', area: 'tax', texts: 1 },
+            { kind: 'seller', area: 'orders', texts: 1 },
           ]);
-          const { texts, more, digest, sample } = await sampleOf();
-          expect({ texts, more, shown: sample.length }).toEqual({
-            texts: 29,
+          const { digest, sample, ...counts } = await sampleOf();
+          expect(counts).toEqual({
+            texts: 30,
             more: false,
-            shown: 20,
+            subjects: { doubt: 1, money: 0, certificate: 0, delete: 0 },
+            twoPeople: 0,
+            coded: 0,
+            refused: 0,
           });
-          expect(sample.map(({ key }) => key)).not.toContain(step(7));
-          expect(ok(await approveAll(digest))).toEqual({ approved: 29, skipped: 0 });
-          expect(await row(step(0))).toMatchObject({
+          expect(sample).toHaveLength(20);
+          // The doubtful one is always among the texts that the person reads.
+          expect(sample[0]).toMatchObject({ key: step(7), subjects: ['doubt'] });
+          expect(ok(await approveAll(digest))).toEqual({ approved: 30, waiting: 0, skipped: 0 });
+          expect(await row(step(7))).toMatchObject({
             status: 'reviewed',
             authorAccountId: null,
             ai: { model: 'model-1' },
             approvedByAccountId: ADMIN,
           });
-          for (const key of [
-            step(7),
-            'admin-panel.tax.save',
-            'header.search',
-            'seller-panel.orders.title',
-          ])
+          for (const key of ['admin-panel.tax.save', 'header.search', 'seller-panel.orders.title'])
             expect((await row(key))?.status).toBe('draft');
           expect(audit.rows).toMatchObject([
             {
               action: 'languages.translations.approved-in-bulk',
-              after: { language: 'fa', kind: 'admin', approved: 29, sample: 20 },
+              after: { language: 'fa', kind: 'admin', approved: 30, doubtful: 1, sample: 20 },
             },
           ]);
           expect(store.revisions.at(-1)).toMatchObject({ action: 'approve', changedBy: ADMIN });
@@ -1167,6 +1178,135 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           expect(failure(await approveAll((await sampleOf()).digest)).code).toBe(
             'translations.conflict',
           );
+        });
+
+        it('takes the whole language, and leaves the texts of two people to the second', async () => {
+          const site = { ...SITE, ...COOKIES, pay: { total: PAY_AND_MAILS['pay.total'] } };
+          manifest = manifestOf(104, site, PANELS);
+          ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+          await importDrafts(
+            ['cookies.body', 'سبد شما را به یاد داریم'],
+            ['assistant.quick-halal', 'گوشت حلال را نشان بده'],
+            ['pay.total', 'جمع پرداختی'],
+          );
+          const all = { language: 'fa' };
+          const { digest, texts, subjects, twoPeople } = await sampleOf(all);
+          expect({ texts, twoPeople }).toEqual({ texts: 36, twoPeople: 1 });
+          expect(subjects).toEqual({ doubt: 1, money: 2, certificate: 1, delete: 0 });
+          audit.rows.length = 0;
+          expect(ok(await approveAll(digest, all))).toEqual({
+            approved: 35,
+            waiting: 1,
+            skipped: 0,
+          });
+          expect(audit.rows).toMatchObject([
+            { after: { kind: null, approved: 35, waiting: 1, sensitive: 3 } },
+          ]);
+          expect(await row('assistant.quick-halal')).toMatchObject({
+            status: 'reviewed',
+            sensitive: true,
+          });
+          expect(ok(await catalogue('fa'))?.messages).toMatchObject({
+            'header.search': 'جستجو',
+            'pay.total': 'جمع پرداختی',
+          });
+          expect(await row('cookies.body')).toMatchObject({
+            status: 'needs-approval',
+            authorAccountId: ADMIN,
+            approvedByAccountId: null,
+          });
+          expect(failure(await approve('cookies.body', 2)).code).toBe('translations.own-text');
+          expect(ok(await approve('cookies.body', 2, admin('admin', SECOND))).row.status).toBe(
+            'reviewed',
+          );
+          // What a translator reads later: the words of the AI, until a person changes them.
+          const unedited = async () =>
+            (
+              await store.listGroups(market, {
+                language: 'fa',
+                viewer: ADMIN,
+                kinds: ['site'],
+                selector: {
+                  view: 'all',
+                  q: null,
+                  area: null,
+                  kind: null,
+                  status: null,
+                  claim: false,
+                  placeholders: false,
+                  doubt: false,
+                  unedited: true,
+                },
+                sort: 'area',
+                direction: 'asc',
+                offset: 0,
+                limit: 10,
+              })
+            ).groups.map((group) => group.id);
+          expect(await unedited()).toEqual(['assistant.quick-halal', 'header.search', 'pay.total']);
+          ok(await save('pay.total', 'مبلغ نهایی', 2));
+          expect(await unedited()).toEqual(['assistant.quick-halal', 'header.search']);
+        });
+
+        it('takes one two-step code for the protected texts of the emails, or approves nothing', async () => {
+          manifest = buildManifest({
+            site: SITE,
+            identityMail: {},
+            notifications: new Map(
+              Object.entries(PAY_AND_MAILS).filter(([key]) => key.startsWith('notifications.')),
+            ),
+            panels: PANELS,
+            release: 104,
+          });
+          ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+          await importDrafts(
+            ['notifications.order-shipped.heading', 'سفارش شما در راه است'],
+            ['notifications.order-shipped.button-note', 'باید وارد شوید'],
+          );
+          audit.rows.length = 0;
+          const mails = { language: 'fa', kind: 'email' };
+          const { digest, texts, coded } = await sampleOf(mails);
+          expect({ texts, coded }).toEqual({ texts: 2, coded: 1 });
+          stepUp.proofs = 0;
+          expect(failure(await approveAll(digest, mails))).toEqual({
+            code: 'second-factor.required',
+            actionKey: 'languages.mail-translation.approve',
+            subject: `mail-translation:${digest}`,
+          });
+          expect((await row('notifications.order-shipped.heading'))?.status).toBe('draft');
+          expect(audit.rows).toEqual([]);
+          // A failure on the way keeps the units before it, each with its rows, and is never an answer.
+          stepUp.proofs = 1;
+          const run = deps.unitOfWork.run.bind(deps.unitOfWork);
+          let units = 0;
+          const stops = jest.spyOn(deps.unitOfWork, 'run').mockImplementation((...args) => {
+            units += 1;
+            if (units === 3) throw new Error('lock not available');
+            return run(...args);
+          });
+          await expect(approveAll(digest, mails)).rejects.toThrow('lock not available');
+          stops.mockRestore();
+          expect(stepUp.proofs).toBe(0);
+          const locked = 'notifications.order-shipped.button-note';
+          expect((await row(locked))?.status).toBe('reviewed');
+          expect((await row('notifications.order-shipped.heading'))?.status).toBe('draft');
+          const proof = { stepUpSessionId: expect.any(String) as string };
+          expect(audit.rows).toMatchObject([
+            // Which protected text the code opened.
+            {
+              action: 'languages.translation.approved',
+              targetId: (await row(locked))?.id,
+              after: { status: 'reviewed', ...proof },
+            },
+            { after: { approved: 1, ...proof } },
+          ]);
+          expect(failure(await approveAll(digest, mails)).code).toBe('translations.conflict');
+          const left = await sampleOf(mails);
+          expect(left).toMatchObject({ texts: 1, coded: 0 });
+          expect(ok(await approveAll(left.digest, mails))).toMatchObject({ approved: 1 });
+          expect(audit.rows.at(-1)).toMatchObject({
+            after: { approved: 1, stepUpSessionId: null },
+          });
         });
 
         it('approves nothing when a text changed after the sample was read', async () => {
@@ -1177,42 +1317,72 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           expect((await row(step(0)))?.status).toBe('draft');
         });
 
+        it('leaves a text that changes between the check and the write', async () => {
+          const { digest } = await sampleOf();
+          const holdKey = store.holdKey.bind(store);
+          const update = store.update.bind(store);
+          const held = jest
+            .spyOn(store, 'holdKey')
+            .mockImplementation((to, key, print) =>
+              key === step(3) ? Promise.resolve(false) : holdKey(to, key, print),
+            );
+          const updated = jest
+            .spyOn(store, 'update')
+            .mockImplementation((to, change, revision) =>
+              revision.key === step(4) ? Promise.resolve(false) : update(to, change, revision),
+            );
+          try {
+            expect(ok(await approveAll(digest))).toEqual({ approved: 28, waiting: 0, skipped: 2 });
+          } finally {
+            held.mockRestore();
+            updated.mockRestore();
+          }
+          for (const key of [step(3), step(4)]) expect((await row(key))?.status).toBe('draft');
+          expect(audit.rows).toMatchObject([{ after: { approved: 28, oneArea: true } }]);
+        });
+
         it('looks at each text again, whatever the store says about it', async () => {
-          // What a new claim word, or a stricter check, does to drafts that came in before it.
-          const change = async (i: number, text: string) => {
-            const draft = await row(step(i));
-            if (draft === null) throw new Error('no draft');
+          // What a new claim word does to a draft that came in before it: on the site it is refused,
+          // in a panel it is counted.
+          const change = async (key: string, text: string) => {
+            const draft = await row(key);
             const revision = store.revisions.at(-1);
-            if (revision === undefined) throw new Error('no revision');
+            if (draft === null || revision === undefined) throw new Error('no draft');
             const saved = { ...draft, expectedVersion: draft.version, text, at: T0 };
             await store.update(market, saved, revision);
           };
-          await change(1, 'سفارش حلال');
-          await change(2, 'مرحلهٔ سفارش ۲');
-          const { texts, digest } = await sampleOf();
-          expect(texts).toBe(27);
-          ok(await approveAll(digest));
-          for (const i of [1, 2]) expect((await row(step(i)))?.status).toBe('draft');
+          await change(step(1), 'سفارش حلال');
+          await change('header.search', 'جستجوی حلال');
+          expect(await sampleOf()).toMatchObject({
+            texts: 30,
+            refused: 0,
+            subjects: { certificate: 1 },
+          });
+          const all = { language: 'fa' };
+          const { texts, refused, digest } = await sampleOf(all);
+          expect({ texts, refused }).toEqual({ texts: 32, refused: 1 });
+          ok(await approveAll(digest, all));
+          expect((await row('header.search'))?.status).toBe('draft');
         });
 
-        it('reads on when the first page holds nothing that may go together', async () => {
+        it('reads on when the first page holds nothing that may be approved', async () => {
           const many = Object.fromEntries(
             Array.from({ length: 1_010 }, (_, i) => [
               `k${String(i).padStart(4, '0')}`,
-              i < 1_000 ? `Halal step ${i}` : `Step ${i}`,
+              'One more step',
             ]),
           );
-          manifest = manifestOf(104, SITE, { admin: { many }, seller: {} });
+          manifest = manifestOf(104, { ...SITE, many });
           ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
           for (const [name, text] of Object.entries(many)) {
             const now = { createdAt: T0, updatedAt: T0 };
-            const key = `admin-panel.many.${name}`;
+            const key = `many.${name}`;
             const ai = { model: 'model-1', run: 'run-1', doubts: [], note: null };
             const translationId = deps.ids.next<'Translation'>();
             const words = {
               language: 'fa',
               key,
-              text: `گام ${name.slice(1)}`,
+              text: name < 'k1000' ? 'گام حلال' : 'گام دیگر',
               status: 'draft' as const,
               englishFingerprint: fingerprintOf(text),
               version: 1,
@@ -1238,17 +1408,18 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
               },
             );
           }
-          expect(await sampleOf({ ...part, area: 'many' })).toMatchObject({
+          expect(await sampleOf({ language: 'fa', kind: 'site', area: 'many' })).toMatchObject({
             texts: 10,
             more: false,
+            refused: 1_000,
           });
         });
 
-        it('refuses the site, a whole panel and a made-up digest', async () => {
+        it('refuses an area without its place, an unknown place and a made-up digest', async () => {
           for (const input of [
-            { ...part, kind: 'site' },
-            { ...part, kind: 'email' },
-            { ...part, area: undefined },
+            { ...part, kind: 'sms' },
+            { ...part, kind: undefined },
+            { ...part, area: '' },
             { ...part, language: 'xx' },
           ]) {
             expect(failure(await new SampleAiDrafts(gate, deps).execute(admin(), input)).code).toBe(
@@ -1258,6 +1429,21 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           }
           expect(failure(await approveAll('x')).code).toBe('validation.failed');
           expect(failure(await approveAll('0'.repeat(64))).code).toBe('translations.conflict');
+        });
+
+        it('takes only the places in the account’s scope', async () => {
+          deps = {
+            ...deps,
+            translators: {
+              ...fullTranslatorAccess,
+              accessOf: () => Promise.resolve({ languages: ['fa'], kinds: ['site'] }),
+            },
+          };
+          expect(await sampleOf({ language: 'fa' })).toMatchObject({ texts: 1 });
+          expect(failure(await new SampleAiDrafts(gate, deps).execute(admin(), part)).code).toBe(
+            'access.denied',
+          );
+          expect(failure(await approveAll('0'.repeat(64))).code).toBe('access.denied');
         });
       });
 

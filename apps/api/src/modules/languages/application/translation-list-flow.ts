@@ -122,7 +122,7 @@ export function parseTranslationSelector(
     if (found === undefined) return listQueryInvalid('status', 'value');
     status = found;
   }
-  for (const flag of ['claim', 'placeholders', 'doubt'] as const) {
+  for (const flag of ['claim', 'placeholders', 'doubt', 'unedited'] as const) {
     if (!absent(record[flag]) && record[flag] !== 'yes') return listQueryInvalid(flag, 'value');
   }
   return ok({
@@ -134,6 +134,7 @@ export function parseTranslationSelector(
     claim: record['claim'] === 'yes',
     placeholders: record['placeholders'] === 'yes',
     doubt: record['doubt'] === 'yes',
+    unedited: record['unedited'] === 'yes',
   });
 }
 

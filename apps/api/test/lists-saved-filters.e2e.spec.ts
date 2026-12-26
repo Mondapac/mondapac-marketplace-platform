@@ -178,7 +178,13 @@ const PHASE4_LISTS = [
     listKey: 'admin.payments.connected-accounts',
     viewKey: 'payments.connected-account.view',
     shareKey: 'payments.saved-filter.share',
-    payload: { v: 1, filters: { status: 'restricted' }, sort: 'created', direction: 'desc' },
+    payload: {
+      v: 1,
+      view: 'restricted',
+      filters: { ready: 'no', created: 'last-7-days' },
+      sort: 'created',
+      direction: 'desc',
+    },
   },
   {
     listKey: 'admin.shipping.courier-invoices',

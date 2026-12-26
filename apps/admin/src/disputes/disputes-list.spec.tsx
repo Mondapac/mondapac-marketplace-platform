@@ -114,6 +114,7 @@ function mount(
         accountId="acc-1"
         marketId="AU"
         zone={BRISBANE}
+        csrfToken="csrf-1"
         initialView={options.view ?? 'all'}
         sellerId={options.sellerId ?? null}
       />
@@ -667,5 +668,132 @@ describe('Disputes list: review follow-ups', () => {
     expect((nearest as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: 'Latest deadline first' }));
     await waitFor(() => expect(lastParams()['direction']).toBe('desc'));
+  });
+});
+
+describe('Disputes list: saved filters', () => {
+  const SAVED = 'lists/admin/saved-filters';
+  const item = {
+    id: '0190a000-0000-7000-8000-0000000000f1',
+    listKey: 'admin.commission-payouts.disputes',
+    name: 'My tab',
+    visibility: 'everyone',
+    payload: {
+      v: 1,
+      view: 'needs-response',
+      filters: { money: 'withdrawn', evidenceDue: 'next-3-days', opened: 'last-30-days' },
+      sort: 'evidence-due',
+    },
+    ownedByMe: true,
+    canManage: true,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+  };
+  const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, body } as never);
+  /** The list as `serve` answers it, with the saved-filter routes beside it. */
+  function serveSaved(canShare = false) {
+    serve(() => pageOf([row()]));
+    const listed = call.getMockImplementation()!;
+    let items: unknown[] = [item];
+    call.mockImplementation((method, path, body, token) => {
+      if (!path.startsWith(SAVED)) return listed(method, path, body, token);
+      if (method === 'GET') return answer({ items, canShare });
+      const made = { ...item, ...(body as object), id: '0190a000-0000-7000-8000-0000000000f2' };
+      items = [...items, made];
+      return answer(made);
+    });
+  }
+
+  it('opens a saved filter as a tab, with its view, filters and sort', async () => {
+    serveSaved();
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'My tab' }));
+    await waitFor(() =>
+      expect(lastParams()).toMatchObject({
+        view: 'needs-response',
+        money: 'withdrawn',
+        sort: 'evidence-due',
+        direction: 'asc',
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Manage filters' })).toBeTruthy();
+    // The tab is saved already: Save filter is not offered on it.
+    expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
+    // Back on a built-in tab nothing of the saved filter is left.
+    fireEvent.click(screen.getByRole('button', { name: /^Won/ }));
+    await waitFor(() => expect(lastParams()).not.toHaveProperty('money'));
+  });
+
+  it('saves the view, filters and sort for every admin, with the date as a preset', async () => {
+    serveSaved(true);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'My tab' }));
+    await waitFor(() => expect(lastParams()).toHaveProperty('money'));
+    // Any change leaves the saved tab; what is on show can then be saved again.
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove filter Opened/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
+    expect(dialog.textContent).toContain('Nearest deadline first');
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Another' } });
+    fireEvent.click(within(dialog).getByLabelText(/^Everyone/));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        SAVED,
+        {
+          listKey: 'admin.commission-payouts.disputes',
+          name: 'Another',
+          visibility: 'everyone',
+          payload: {
+            v: 1,
+            view: 'needs-response',
+            filters: { money: 'withdrawn', evidenceDue: 'next-3-days' },
+            sort: 'evidence-due',
+            direction: 'asc',
+          },
+        },
+        'csrf-1',
+      ),
+    );
+    // The new filter is the tab on show.
+    const tab = await screen.findByRole('button', { name: 'Another' });
+    await waitFor(() => expect(tab.getAttribute('aria-pressed')).toBe('true'));
+  });
+
+  it('shows no saved-filter control while the route cannot answer', async () => {
+    serve(() => pageOf([row()]));
+    mount();
+    await screen.findByRole('table');
+    await waitFor(() =>
+      expect(call.mock.calls.some((entry) => entry[1].startsWith(SAVED))).toBe(true),
+    );
+    expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
+  });
+
+  it('opens on every seller, also when the list came from a link to one', async () => {
+    serveSaved();
+    mount({ sellerId: SELLER });
+    fireEvent.click(await screen.findByRole('button', { name: 'My tab' }));
+    // A saved filter opens on every seller: the seller of the link is not part of it.
+    await waitFor(() => expect(lastParams()).toHaveProperty('money'));
+    expect(lastParams()).not.toHaveProperty('sellerId');
+  });
+
+  it('says before saving that the search and the seller of a link are not kept', async () => {
+    serveSaved();
+    mount({ sellerId: SELLER });
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'money' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'withdrawn' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Cedar' } });
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    await waitFor(() => expect(lastParams()).toHaveProperty('search'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
+    expect(dialog.textContent).toContain('Not saved: the search text and the seller.');
   });
 });

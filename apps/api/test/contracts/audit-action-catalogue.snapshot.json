@@ -3398,9 +3398,15 @@
     "before": null,
     "after": {
       "approved": "integer",
-      "kind": "enumOf(site|email|page|admin|seller)",
+      "doubtful": "optional(integer)",
+      "kind": "optional(enumOf(site|email|page|admin|seller))",
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
-      "sample": "integer"
+      "oneArea": "optional(boolean)",
+      "sample": "integer",
+      "sensitive": "optional(integer)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "waiting": "optional(integer)"
     }
   },
   {
