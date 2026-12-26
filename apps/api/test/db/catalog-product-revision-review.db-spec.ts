@@ -786,6 +786,60 @@ describe.each(TEST_MARKETS)(
       expect(await offersFor(searchOf(`${tokenText.slice(0, 2)}_${tokenText.slice(3)}`))).toEqual(
         [],
       );
+      // The place of a row in the queue: the Offer (T1), then the revisions sent after it.
+      const second = await submitted(`Dates ${token()}`, seller);
+      const third = await submitted(`Dates ${token()}`, seller);
+      const own = { sellerId: seller };
+      const revisionsOf = await inUnit(
+        () => reader.listPendingRevisions(market, page, 'en', own),
+        true,
+      );
+      expect(revisionsOf.map((row) => row.productId).sort()).toEqual(
+        [second.productId, third.productId].sort(),
+      );
+      const merged = [
+        { submittedAt: (await load()).state.submittedAt!, id: offer.state.id as string },
+        ...revisionsOf.map((row) => ({
+          submittedAt: row.submittedAt,
+          id: row.productId as string,
+        })),
+      ].sort(
+        (a, b) => Temporal.Instant.compare(a.submittedAt, b.submittedAt) || (a.id < b.id ? -1 : 1),
+      );
+      const places = async (
+        filters: Parameters<typeof reader.pendingQueuePositionAt>[1],
+        read = inUnit,
+        at = market,
+      ) => {
+        const found: (string | null)[] = [];
+        for (const rank of [1, 2, 3, 4]) {
+          const place = await read(() => reader.pendingQueuePositionAt(at, filters, rank), true);
+          found.push(place?.id ?? null);
+        }
+        return found;
+      };
+      expect(await places({ offers: own, revisions: own })).toEqual([
+        ...merged.map((row) => row.id),
+        null,
+      ]);
+      expect(await places({ offers: own, revisions: null })).toEqual([
+        offer.state.id,
+        null,
+        null,
+        null,
+      ]);
+      expect(await places({ offers: null, revisions: own })).toEqual([
+        ...revisionsOf.map((row) => row.productId),
+        null,
+        null,
+      ]);
+      expect(await places({ offers: own, revisions: own }, inOtherUnit, otherMarket)).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ]);
+
       // The other Market never answers this Market's Offer, though the text and the store match.
       const filter = searchOf(tokenText, [seller]);
       expect(

@@ -245,6 +245,17 @@ function submittedWhere<K extends string>(column: K, filter: OfferQueueFilter) {
   });
 }
 
+/** The Offers waiting for their first publication that `filter` keeps. */
+function pendingOffersWhere(market: MarketContext, filter: OfferQueueFilter) {
+  return {
+    marketId: market.marketId,
+    status: 'pending-first-publish',
+    ...(filter.sellerId === undefined ? {} : { sellerId: filter.sellerId }),
+    ...submittedWhere('submittedAt', filter),
+    AND: offerQueueAnd(filter),
+  };
+}
+
 function pendingRevisionsWhere(market: MarketContext, filter: RevisionQueueFilter) {
   return {
     marketId: market.marketId,
@@ -716,15 +727,7 @@ export class PrismaOwnCatalogReader implements OwnCatalogReader {
   }
 
   async pendingReviewCount(market: MarketContext, filter: OfferQueueFilter = {}): Promise<number> {
-    return this.prisma.tx(market).catalogOffer.count({
-      where: {
-        marketId: market.marketId,
-        status: 'pending-first-publish',
-        ...(filter.sellerId === undefined ? {} : { sellerId: filter.sellerId }),
-        ...submittedWhere('submittedAt', filter),
-        AND: offerQueueAnd(filter),
-      },
-    });
+    return this.prisma.tx(market).catalogOffer.count({ where: pendingOffersWhere(market, filter) });
   }
 
   async pendingQueueSellerIds(
@@ -763,6 +766,47 @@ export class PrismaOwnCatalogReader implements OwnCatalogReader {
     return this.prisma.tx(market).catalogProduct.count({
       where: pendingRevisionsWhere(market, filter),
     });
+  }
+
+  async pendingQueuePositionAt(
+    market: MarketContext,
+    filters: {
+      readonly offers: OfferQueueFilter | null;
+      readonly revisions: RevisionQueueFilter | null;
+    },
+    rank: number,
+  ): Promise<{ readonly submittedAt: Temporal.Instant; readonly id: string } | null> {
+    const tx = this.prisma.tx(market);
+    // With one kind its row is read alone. With both, their first `rank` positions (an instant and
+    // an id each) are merged here: the queue's own length bounds them, not the Market's Offers.
+    const single = filters.offers === null || filters.revisions === null;
+    const window = single ? { skip: rank - 1, take: 1 } : { take: rank };
+    const offers =
+      filters.offers === null
+        ? []
+        : await tx.catalogOffer.findMany({
+            where: pendingOffersWhere(market, filters.offers),
+            orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+            select: { id: true, submittedAt: true },
+            ...window,
+          });
+    const revisions =
+      filters.revisions === null
+        ? []
+        : await tx.catalogProduct.findMany({
+            where: pendingRevisionsWhere(market, filters.revisions),
+            orderBy: [{ pendingSubmittedAt: 'asc' }, { id: 'asc' }],
+            select: { id: true, pendingSubmittedAt: true },
+            ...window,
+          });
+    const positions = [
+      ...offers.map((row) => ({ id: row.id, at: row.submittedAt?.getTime() ?? 0 })),
+      ...revisions.map((row) => ({ id: row.id, at: row.pendingSubmittedAt?.getTime() ?? 0 })),
+    ].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    const found = positions[single ? 0 : rank - 1];
+    return found === undefined
+      ? null
+      : { submittedAt: Temporal.Instant.fromEpochMilliseconds(found.at), id: found.id };
   }
 
   async listPendingRevisions(

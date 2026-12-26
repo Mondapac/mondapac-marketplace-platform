@@ -6,6 +6,7 @@ import { ListFilterPanel } from './list-filter-panel.tsx';
 import { ListPagination, pageItems, type ListPaginationProps } from './list-pagination.tsx';
 import { ListSortPanel } from './list-sort-panel.tsx';
 import { ListThumb } from './list-thumb.tsx';
+import { MAX_PAGED_ROWS } from '../paged-list/types.ts';
 
 describe('pageItems', () => {
   it('lists every page up to seven pages', () => {
@@ -104,15 +105,25 @@ describe('ListPagination', () => {
     expect(pagination({ mode: 'prev-next', page: 6 })).toMatch(/disabled=""[^>]*>Next</);
   });
 
-  it('stops at row 10,000: the last reachable page says to narrow the list', () => {
-    const last = pagination({ total: 12_408, page: 400 });
+  it('stops at `maxRows`: the last reachable page says to narrow the list', () => {
+    const capped = { maxRows: 10_000, total: 12_408 };
+    const last = pagination({ ...capped, page: 400 });
     expect(last).toContain('Narrow the list to see more.');
     expect(last).toContain('aria-label="Page 400"');
     expect(last).not.toContain('aria-label="Page 401"');
     expect(last).toMatch(/aria-label="Next"[^>]*disabled=""/);
-    expect(pagination({ total: 12_408, page: 399 })).not.toContain('Narrow the list');
-    expect(pagination({ total: 10_000, page: 400 })).not.toContain('Narrow the list');
-    expect(pagination({ total: 12_408, page: 100, pageSize: 100 })).toContain('Narrow the list');
+    expect(pagination({ ...capped, page: 399 })).not.toContain('Narrow the list');
+    expect(pagination({ maxRows: 10_000, total: 10_000, page: 400 })).not.toContain(
+      'Narrow the list',
+    );
+    expect(pagination({ ...capped, page: 100, pageSize: 100 })).toContain('Narrow the list');
+  });
+
+  it("reaches the last row of a long list under the panels' cap", () => {
+    const last = pagination({ maxRows: MAX_PAGED_ROWS, total: 27_306, page: 1093 });
+    expect(last).toContain('aria-label="Page 1093"');
+    expect(last).toMatch(/aria-label="Next"[^>]*disabled=""/);
+    expect(last).not.toContain('Narrow the list');
   });
 });
 

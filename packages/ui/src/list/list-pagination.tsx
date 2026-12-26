@@ -50,7 +50,7 @@ export interface ListPaginationProps {
   readonly pageSize: number;
   readonly pageSizes: readonly number[];
   readonly total: number;
-  /** The rows past which the API refuses a page (10,000). */
+  /** The rows past which the API refuses a page (`MAX_PAGED_ROWS`). */
   readonly maxRows: number;
   /** "1–25 of 143 products", already worded. */
   readonly range: string;

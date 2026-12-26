@@ -321,7 +321,7 @@ export class SellerSuperListRequest {
     default: 'all',
     description:
       'The tab. awaiting-review, changes-needed, incomplete and all are read from the seller ' +
-      'files (page numbers to row 10,000). not-approved, approved and suspended page through the ' +
+      'files (page numbers to row 1,000,000). not-approved, approved and suspended page through the ' +
       'access state of identity, newest first, to row 2,000, and need ' +
       'identity.seller-access.view too (else access.denied); they take no q, kind, outsideArea, ' +
       'areaCode or name sort.',

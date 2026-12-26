@@ -365,6 +365,21 @@ export interface OwnCatalogReader {
   pendingRevisionCount(market: MarketContext, filter?: RevisionQueueFilter): Promise<number>;
 
   /**
+   * The submit instant and id of the row at `rank` (from 1) of the review queue, oldest submit
+   * first, then by id: the Offers `offers` keeps and the products `revisions` keeps in one order
+   * (null leaves a kind out). Null when the queue is shorter. A page that starts after this row
+   * reads only its own rows, however deep it is.
+   */
+  pendingQueuePositionAt(
+    market: MarketContext,
+    filters: {
+      readonly offers: OfferQueueFilter | null;
+      readonly revisions: RevisionQueueFilter | null;
+    },
+    rank: number,
+  ): Promise<{ readonly submittedAt: Temporal.Instant; readonly id: string } | null>;
+
+  /**
    * SELLER products with a pending revision that `filter` keeps, oldest submit first (then by
    * product id), at most `limit` after `after` (the submit instant and product id of the last row
    * of the previous page; null for the first). The name is the pending revision's, in `locale`,

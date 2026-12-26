@@ -47,6 +47,7 @@ import {
   BULK_MAX_IDS,
   DEFAULT_COLUMNS,
   DEFAULT_QUERY,
+  COUNT_CAP,
   MAX_PAGED_ROWS,
   NO_FILTERS,
   OPTIONAL_COLUMNS,
@@ -397,7 +398,7 @@ export function QueueList({
   // search and filters match, in the list's order, with the columns shown.
   const ticked = [...selection.selected];
   const matchingCount =
-    counts === null || counts[query.view] >= MAX_PAGED_ROWS ? null : counts[query.view];
+    counts === null || counts[query.view] >= COUNT_CAP ? null : counts[query.view];
   const exportAll = selection.allMatching || ticked.length === 0;
   const exporter = useSalesExport({
     path: `${BASE}/requests/export`,
@@ -694,7 +695,7 @@ export function QueueList({
             range={t('range', {
               from: number(start + 1),
               to: number(start + rows.length),
-              total: countText(total, number, locale),
+              total: number(total),
             })}
             labels={{
               rowsPerPage: t('paging.rows-per-page'),

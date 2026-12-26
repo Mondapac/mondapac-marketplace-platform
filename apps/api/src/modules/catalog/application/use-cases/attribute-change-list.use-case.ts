@@ -3,7 +3,6 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
-  MAX_PAGED_ROWS,
   listPage,
   pageWindow,
   parseListQuery,
@@ -12,6 +11,7 @@ import {
 import { closedInput, invalid } from '../brands/brand-views';
 import { attributeIdOf } from '../attributes/attribute-admin-views';
 import {
+  CHANGE_LIST_MAX_ROWS,
   CHANGE_LIST_PAGE_SIZE,
   CHANGE_PAGE_MAX,
   CHANGE_SORTS,
@@ -109,11 +109,11 @@ export class AttributeChangeList extends UseCase<
       defaultDirection: () => 'desc',
       defaultPageSize: CHANGE_LIST_PAGE_SIZE,
       maxPageSize: CHANGE_PAGE_MAX,
-      maxPage: MAX_PAGED_ROWS,
+      maxPage: CHANGE_LIST_MAX_ROWS,
     });
     if (!query.ok) return err(query.error);
     // Page numbers stop at the 10,000th row, whatever the page size.
-    if ((query.value.page - 1) * query.value.pageSize >= MAX_PAGED_ROWS) {
+    if ((query.value.page - 1) * query.value.pageSize >= CHANGE_LIST_MAX_ROWS) {
       return invalid('page', 'range');
     }
     const collected = await collect(
@@ -122,12 +122,12 @@ export class AttributeChangeList extends UseCase<
       id,
       filter.value,
       null,
-      MAX_PAGED_ROWS + 1,
+      CHANGE_LIST_MAX_ROWS + 1,
       true,
     );
     if (!collected.ok) return collected;
     if (collected.value === null) return err({ code: 'attribute.not-found' });
-    if (collected.value.rows.length > MAX_PAGED_ROWS) {
+    if (collected.value.rows.length > CHANGE_LIST_MAX_ROWS) {
       // Never a silent cut: the caller narrows the filter.
       return invalid('q', 'too-many');
     }

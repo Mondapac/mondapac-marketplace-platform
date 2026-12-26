@@ -383,7 +383,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     expect(reader.asked).toEqual([]);
   });
 
-  it('walks Previous/Next pages newest payment first, past row 10,000, with no total', async () => {
+  it('walks Previous/Next pages newest payment first, past row 1,000,000, with no total', async () => {
     const { list, reader, context } = setup();
     const rows = [record(), record(), record()];
     reader.records = rows;
@@ -425,7 +425,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
     expect(reader.asked).toEqual([]);
   });
 
-  it('refuses reversed time ranges and pages past 10,000 rows', async () => {
+  it('refuses reversed time ranges and pages past 1,000,000 rows', async () => {
     const { list, context } = setup();
     const reversed = await list.execute(context, {
       paidFrom: '2026-11-02T00:00:00Z',
@@ -437,7 +437,7 @@ describe.each(['AU', 'ZZ'] as const)('admin shipment list in market %s', (code) 
       { path: 'paidTo', code: 'range' },
       { path: 'shippedTo', code: 'range' },
     ]);
-    const deep = await list.execute(context, { page: 401, pageSize: 25 });
+    const deep = await list.execute(context, { page: 40_001, pageSize: 25 });
     expect(fieldsOf(deep)).toEqual([{ path: 'page', code: 'too-deep' }]);
   });
 

@@ -11,6 +11,12 @@ import {
 } from '@mondapac/panel-server/signer';
 import type { PanelConfig, PanelHost } from './config.ts';
 
+/**
+ * A page number of any list, up to the last page the API serves (`MAX_LIST_PAGE`, 40,000). The API
+ * checks the range itself; a smaller pattern here cuts a long list short of its last rows.
+ */
+const PAGE_NUMBER = /^[1-9][0-9]{0,4}$/;
+
 /** The paths this panel may reach, by method (its own population's identity routes). */
 const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   GET: new Set([
@@ -3459,7 +3465,7 @@ const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
 const ATTRIBUTE_CHANGE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
   sort: /^revision$/,
   direction: /^(asc|desc)$/,
-  page: /^[1-9][0-9]{0,3}$/,
+  page: PAGE_NUMBER,
   pageSize: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
   paging: /^(pages|prev-next)$/,
 };
@@ -3602,7 +3608,7 @@ const TAG_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   missing: /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/,
   sort: /^(name|posts|last-used)$/,
   direction: /^(asc|desc)$/,
-  page: /^[0-9]{1,5}$/,
+  page: PAGE_NUMBER,
   pageSize: /^[0-9]{1,3}$/,
   paging: /^(pages|prev-next)$/,
 };
@@ -3633,7 +3639,7 @@ const COURIER_INVOICE_LINE_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 const COURIER_INVOICE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
-  page: /^[1-9][0-9]{0,3}$/,
+  page: PAGE_NUMBER,
   pageSize: /^([1-9][0-9]?|100)$/,
   paging: /^(pages|prev-next)$/,
 };
@@ -3784,7 +3790,7 @@ const MAIL_TEXT_SHAPES = {
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   'promotions/admin/reviews/list': {
     ...PROMOTION_REVIEW_LIST_SHAPES,
-    page: /^([1-9][0-9]?|100)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -3806,13 +3812,13 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'promotions/admin/coupons/list': {
     ...COUPON_LIST_SHAPES,
-    page: /^([1-9][0-9]?|100)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
   'promotions/admin/free-delivery/areas': {
     ...OWN_AREA_LIST_SHAPES,
-    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -3825,7 +3831,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'promotions/admin/free-delivery/sellers': {
     ...OWN_SELLER_LIST_SHAPES,
-    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -3847,7 +3853,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'loyalty/admin/program/versions': { before: /^[1-9][0-9]{0,8}$/ },
   'promotions/admin/referrals': {
     ...REFERRAL_LIST_SHAPES,
-    page: /^([1-9][0-9]?|100)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -3860,8 +3866,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'marketing/admin/seller-referral-list': {
     ...SELLER_REFERRAL_LIST_SHAPES,
-    // The last page of 10,000 rows, as the API has it.
-    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -3885,14 +3890,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'promotions/admin/customers/:id/coupons': { limit: /^[0-9]{1,3}$/, after: UUID },
   'promotions/admin/list': {
     ...PROMOTION_LIST_SHAPES,
-    page: /^([1-9][0-9]?|100)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
   'promotions/admin/list/counts': PROMOTION_FILTER_SHAPES,
   'marketing/admin/campaign-list': {
     ...CAMPAIGN_LIST_SHAPES,
-    page: /^([1-9][0-9]?|100)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -3952,13 +3957,13 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'storefront/admin/link-pages': {
     ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
     use: /^(link|shown-on)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
   },
   // The same list for the site menus' editors.
   'storefront/admin/site-menus/link-pages': {
     ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
   },
   // One menu or `none`, or up to 100 targets.
@@ -4039,7 +4044,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'assistant/admin/insights': {
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
-    page: /^[1-9][0-9]{0,2}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'system-requests/admin/requests': {
@@ -4058,7 +4063,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     subjectRef: /^[A-Za-z0-9._:-]{1,64}$/,
     sort: /^(applied|due|number)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     // The API's own cursor: base64url, 200 characters at most.
     cursor: /^[A-Za-z0-9_-]{1,200}$/,
@@ -4113,7 +4118,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     pickup: /^(waiting|collected|uncollected|all)$/,
     cancelKind: /^(admin|seller-rejected|customer|expired|not-ready|uncollected)$/,
     sellerId: UUID,
-    page: /^[0-9]{1,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the payment, a dot and the seller order id.
@@ -4139,7 +4144,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     minOrders: /^[0-9]{1,6}$/,
     sort: /^(since|until|spend|orders)$/,
     direction: /^(asc|desc)$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -4150,7 +4155,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     deliveryMethod: /^(instant|same_day|scheduled)$/,
     fleet: /^(mondapac_drive|uber_direct|zoom2u|doordash_drive|auspost|fake_test)$/,
     sellerId: UUID,
-    page: /^[0-9]{1,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the payment, a dot and the seller order id.
@@ -4238,7 +4243,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     lossBearer: /^(seller|platform)$/,
     ledger: /^(waiting|recorded)$/,
     sellerId: UUID,
-    page: /^[0-9]{1,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the request, a dot and the refund id.
@@ -4287,7 +4292,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(issued|amount)$/,
     direction: /^(asc|desc)$/,
     sellerId: UUID,
-    page: /^[0-9]{1,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the issue time, a dot and the document id.
@@ -4325,7 +4330,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'payments/admin/connected-accounts': {
     ...ACCOUNT_LIST_SHAPES,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     // The API's own cursor: epoch milliseconds of the creation, a dot and the seller id.
@@ -4344,7 +4349,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(severity|opened|events|last-event)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'security/admin/alerts/export': {
@@ -4397,7 +4402,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     maxAmount: /^[0-9]{1,15}$/,
     sort: /^(requested|amount|expires|decided)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
@@ -4415,7 +4420,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(submitted|rating)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'reviews/admin/moderation/export': {
@@ -4484,7 +4489,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     maxAmount: /^[0-9]{1,15}$/,
     sort: /^(opened|amount|evidence-due|updated)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the opening, a dot and the dispute id.
@@ -4545,7 +4550,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(area|uses|updated|english)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'settings/admin/content/blocked-words': {
@@ -4557,7 +4562,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(word|added|category)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'settings/admin/content/blocked-words/counts': {
@@ -4622,7 +4627,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(submitted|amount)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'pricing/admin/price-holds/export': {
@@ -4658,7 +4663,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(queue|submitted|type)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'certification/admin/seller-certificates/export': {
@@ -4687,7 +4692,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(score|name|day)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'sellers/admin/activity-requests': {
@@ -4701,7 +4706,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(requested|decided)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'sellers/admin/activity-requests/export': {
@@ -4741,7 +4746,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(submitted|type)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'certification/admin/issuer-requests/export': {
@@ -4774,7 +4779,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: LOOKUP_IDS,
     sort: /^(name|updated|created)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'ordering/admin/orders/export': {
@@ -4819,7 +4824,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     submittedTo: ISO_INSTANT,
     q: QUEUE_SEARCH_TEXT,
     // The API takes pages 1 to 20 of 1 to 50 rows (its list contract for this route).
-    page: /^([1-9]|1[0-9]|20)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^submitted$/,
@@ -4834,7 +4839,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     openedTo: ISO_INSTANT,
     q: QUEUE_SEARCH_TEXT,
     // The page read of the offer-changes list: pages 1 to 20 of 1 to 50 rows.
-    page: /^([1-9]|1[0-9]|20)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(opened|decided)$/,
@@ -4849,7 +4854,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     openedTo: ISO_INSTANT,
     q: QUEUE_SEARCH_TEXT,
     // The API takes pages 1 to 20 of 1 to 50 rows.
-    page: /^([1-9]|1[0-9]|20)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(opened|decided)$/,
@@ -4898,7 +4903,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sellerId: UUID,
     firstPublication: /^(true|false)$/,
     hasImages: /^true$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^submitted$/,
@@ -4920,7 +4925,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     createdFrom: ISO_INSTANT,
     createdTo: ISO_INSTANT,
     limit: /^([1-9][0-9]?|100)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^created$/,
@@ -4930,7 +4935,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     createdFrom: ISO_INSTANT,
     createdTo: ISO_INSTANT,
     limit: /^([1-9][0-9]?|100)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^created$/,
@@ -4940,7 +4945,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     createdFrom: ISO_INSTANT,
     createdTo: ISO_INSTANT,
     limit: /^([1-9][0-9]?|100)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^created$/,
@@ -4961,7 +4966,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ...DELIVERY_FILTER_SHAPES,
     sort: /^(paid|result|courier-cost|buyer-paid|fleet-price|margin)$/,
     direction: /^(asc|desc)$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the payment, a dot and the seller order id.
@@ -5017,7 +5022,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     issue: /^(no-seller-selling|missing-gtin|duplicate-gtin|no-image|missing-language)$/,
     after: UUID,
     limit: /^([1-9][0-9]?|100)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(newest|code|gtin)$/,
@@ -5037,7 +5042,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyFromSeveralSellers: /^(true|false)$/,
     // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
     q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(products|sellers|name|spellings)$/,
@@ -5095,7 +5100,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     maxAmount: /^[0-9]{1,15}$/,
     sort: /^(created|amount|state-changed|slot)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the creation, a dot and the payout id.
@@ -5126,7 +5131,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ...LEDGER_FILTER_SHAPES,
     sort: /^(recorded|occurred|amount)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the record, a dot and the entry id.
@@ -5184,7 +5189,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ...HOLD_FILTER_SHAPES,
     sort: /^(active-first|placed|released)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the placement, a dot and the hold id.
@@ -5203,7 +5208,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(occurred|action)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'sellers/admin/:id/activity/export': {
@@ -5228,7 +5233,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     scheduledBefore: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
     sort: /^(scheduled|requested|cancelled|completed)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the scheduled date, a dot and the request id.
@@ -5256,7 +5261,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     createdTo: ISO_INSTANT,
     afterId: UUID,
     limit: /^[0-9]{1,2}$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^created$/,
@@ -5282,7 +5287,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
     // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
     search: /^[^\u0000-\u001f\u007f]{1,100}$/u,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(name|status|created|updated|products)$/,
@@ -5304,7 +5309,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     createdTo: ISO_INSTANT,
     limit: /^[0-9]{1,3}$/,
     afterId: UUID,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(code|status|created|updated|sellers)$/,
@@ -5320,7 +5325,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     createdTo: ISO_INSTANT,
     limit: /^[0-9]{1,3}$/,
     afterId: UUID,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(slug|status|group|created|updated)$/,
@@ -5344,7 +5349,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     q: SEARCH_TEXT,
     sort: /^(code|name|family|missing)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -5355,7 +5360,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     missing: /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/,
     limit: /^[0-9]{1,3}$/,
     afterId: UUID,
-    page: /^[1-9][0-9]{0,3}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(code|name|type|status)$/,
@@ -5364,7 +5369,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'notifications/admin/notices': { show: /^(unread|read|all)$/, before: UUID },
   'notifications/admin/mail-texts': {
     ...MAIL_TEXT_SHAPES,
-    page: /^[1-9][0-9]{0,2}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -5403,7 +5408,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     to: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
     sort: /^(created|updated|published|scheduled)$/,
     direction: /^(asc|desc)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     limit: /^[0-9]{1,3}$/,
     // The API's own cursor: epoch milliseconds of the creation, a dot and the post id.
@@ -5434,7 +5439,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(created|updated|published|scheduled)$/,
     direction: /^(asc|desc)$/,
   },
-  'blog/admin/media': { page: /^[0-9]{1,4}$/ },
+  'blog/admin/media': { page: PAGE_NUMBER },
   'blog/admin/taxonomy/tags/pick': {
     // Part of a tag name or slug: no control character, at most 100 characters (the API checks
     // again; a zero-width non-joiner of Persian text is kept).

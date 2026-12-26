@@ -1,3 +1,4 @@
+import { MAX_LIST_PAGE } from '../../../platform/list-query';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
@@ -48,7 +49,6 @@ const logger = new Logger('PromotionsAdminReads');
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
 /** Deepest page: a search is narrowed, not walked to the end. */
-const MAX_PAGE = 1000;
 const MAX_TEXT = 100;
 
 export interface ListQuery {
@@ -156,7 +156,7 @@ function searchOf(
   let page = 1;
   if (query.page !== undefined) {
     const parsed = wholeNumber(query.page);
-    if (parsed === null || parsed < 1 || parsed > MAX_PAGE)
+    if (parsed === null || parsed < 1 || parsed > MAX_LIST_PAGE)
       fields.push({ path: 'page', code: 'value' });
     else page = parsed;
   }

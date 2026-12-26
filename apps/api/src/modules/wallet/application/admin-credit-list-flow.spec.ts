@@ -352,7 +352,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Credit requests list in mark
           ],
         },
       });
-      expect(await list({ page: 500, pageSize: 100 })).toMatchObject({
+      expect(await list({ page: 10_001, pageSize: 100 })).toMatchObject({
         ok: false,
         error: { fields: [{ path: 'page', code: 'too-deep' }] },
       });

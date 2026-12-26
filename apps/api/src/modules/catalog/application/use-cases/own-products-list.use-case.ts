@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT, CATALOG_OWN_PRODUCT_VIEW } from '../../contracts/permissions';
 import {
+  MAX_PAGED_ROWS,
   heldKeys,
   rowActions,
   type PermissionProbe,
@@ -62,7 +63,7 @@ export const VIEW_RULES: Readonly<
 export const OWN_PAGE_SIZES = [25, 50, 100] as const;
 export const DEFAULT_OWN_PAGE_SIZE = 25;
 /** Page numbers stop here: a row at or past this offset is not reachable (narrow the list). */
-export const MAX_OWN_LIST_ROWS = 10_000;
+export const MAX_OWN_LIST_ROWS = MAX_PAGED_ROWS;
 export const SEARCH_MAX_LENGTH = 100;
 
 const LIST_KEYS = [
@@ -481,7 +482,7 @@ export function parseListQuery(input: unknown): Result<ParsedOwnListQuery, Valid
     }
     pageSize = value;
   }
-  // Page numbers stop at row 10,000: past it the seller narrows the list.
+  // Page numbers stop at row 1,000,000: past it the seller narrows the list.
   if ((page - 1) * pageSize >= MAX_OWN_LIST_ROWS) return invalid('page', 'range');
   return ok({
     view: view.value as OwnProductView,

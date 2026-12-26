@@ -198,7 +198,7 @@ function unknownKey(record: HoldListInput, allowed: ReadonlySet<string>): string
   return Object.keys(record).find((key) => !allowed.has(key)) ?? null;
 }
 
-/** Page and Previous/Next both read by offset: a page past 10,000 rows is refused. */
+/** Page and Previous/Next both read by offset: a page past 1,000,000 rows is refused. */
 const SPEC = {
   sorts: HOLD_SORT_KEYS,
   defaultSort: 'submitted',

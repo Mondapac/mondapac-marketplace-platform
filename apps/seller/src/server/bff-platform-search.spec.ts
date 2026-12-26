@@ -53,7 +53,7 @@ describe('relay of the platform product search', () => {
 
   it.each([
     ['page=abc'],
-    ['page=1234'],
+    ['page=123456'],
     ['notSelling=yes'],
     ['barcodes=%3Cscript%3E'],
     [`barcodes=${'1'.repeat(4001)}`],

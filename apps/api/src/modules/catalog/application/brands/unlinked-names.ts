@@ -12,8 +12,6 @@ import { invalid, type ValidationFailure } from './brand-views';
 /** The default and largest page of the list. */
 export const UNLINKED_PAGE_DEFAULT = 25;
 export const UNLINKED_PAGE_MAX = 100;
-/** The highest page number: 100 pages of 100 stay within the paged rows cap. */
-export const UNLINKED_MAX_PAGE = 100;
 /**
  * The most (name key, spelling, seller) rows one read folds. Past it the list says so (`capped`)
  * and shows the groups it read; the register item FE-20261219-brands-unlinked-names-scale names the

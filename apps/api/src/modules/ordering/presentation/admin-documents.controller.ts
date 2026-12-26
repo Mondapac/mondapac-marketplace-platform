@@ -56,8 +56,8 @@ export class AdminDocumentsController {
     summary: "The Market's order confirmations or credit notes, newest first (admin)",
     description:
       'Needs ordering.order.view. One kind per page. Follows the List paging setting: page ' +
-      'numbers with a total (page x pageSize may not pass 10,000, `too-deep`), or ' +
-      'Previous/Next with `cursor` and `limit`, which also reaches rows past 10,000.',
+      'numbers with a total (page x pageSize may not pass 1,000,000, `too-deep`), or ' +
+      'Previous/Next with `cursor` and `limit`, which also reaches rows past 1,000,000.',
   })
   @ApiQuery({
     name: 'kind',
@@ -71,7 +71,7 @@ export class AdminDocumentsController {
     name: 'cursor',
     required: false,
     description:
-      'Previous/Next paging (List paging prev-next, or past row 10,000): the nextCursor of the ' +
+      'Previous/Next paging (List paging prev-next, or past row 1,000,000): the nextCursor of the ' +
       'page before. Newest first; not with page, pageSize, sort or direction.',
   })
   @ApiQuery({

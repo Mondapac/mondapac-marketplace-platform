@@ -7,8 +7,8 @@ import { OWNER_TYPES, POST_KINDS, POST_STATUSES, type OwnerType, type PostKind }
 export const PAGE_SIZES = [25, 50, 100] as const;
 /** Rows that can be ticked one by one for an export (the API takes up to 200 ids). */
 export const SELECTION_MAX = 200;
-/** The API stops page numbers at this row; deeper rows need a filter. */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 /** The longest search the API takes (characters). */
 export const SEARCH_MAX = 100;
 

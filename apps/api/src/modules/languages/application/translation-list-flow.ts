@@ -13,6 +13,7 @@ import {
 import {
   listPage,
   listQueryInvalid,
+  MAX_LIST_PAGE,
   pageWindow,
   parseListQuery,
   type ListPage,
@@ -63,7 +64,7 @@ export const TRANSLATION_LIST_SPEC: ListQuerySpec<TranslationSort> = {
   defaultDirection: (sort) => (sort === 'area' || sort === 'english' ? 'asc' : 'desc'),
   defaultPageSize: 25,
   maxPageSize: 100,
-  maxPage: 400,
+  maxPage: MAX_LIST_PAGE,
 };
 
 const absent = (value: unknown): boolean => value === undefined || value === null || value === '';

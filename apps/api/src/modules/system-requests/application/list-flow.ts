@@ -1,3 +1,4 @@
+import { MAX_PAGED_ROWS } from '../../../platform/list-query';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
@@ -51,8 +52,11 @@ const logger = new Logger('SystemRequestsList');
 // for the same search and filters, and each row's actions for the caller. Saved filters go
 // through the generic routes of `lists` (saved-filter-list.ts); the export is export-flow.ts.
 
-/** Page numbers stop at this row (the List paging design); beyond it the panel uses the cursor. */
-export const MAX_PAGED_ROWS = 10_000;
+/**
+ * A view's count stops here (the tab then reads "10,000+"). It bounds the work of counting every
+ * view at each read; the total of an open page is counted on, so that its last page is right.
+ */
+export const VIEW_COUNT_MAX = 10_000;
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
 const MAX_SEARCH = 100;
@@ -400,7 +404,7 @@ export async function listRequests(
       for (const view of REQUEST_VIEWS) {
         const filter = viewFilter(view, base, viewer, now);
         counts[view] =
-          filter === null ? 0 : await deps.requests.count(context.market, filter, MAX_PAGED_ROWS);
+          filter === null ? 0 : await deps.requests.count(context.market, filter, VIEW_COUNT_MAX);
       }
       const filter = viewFilter(query.view, base, viewer, now);
       const window: PageWindow =
@@ -414,10 +418,17 @@ export async function listRequests(
       const rows = query.page === null ? found.slice(0, query.pageSize) : found;
       const more = query.page === null && found.length > query.pageSize;
       const numbers = await supersedingNumbers(deps, context, rows);
+      const counted = counts[query.view];
+      const total =
+        query.page === null
+          ? null
+          : filter === null || counted < VIEW_COUNT_MAX
+            ? counted
+            : await deps.requests.count(context.market, filter, MAX_PAGED_ROWS);
       return ok({
         rows: rows.map((row) => requestView(row, viewer, now, numbers)),
         counts,
-        total: query.page === null ? null : counts[query.view],
+        total,
         page: query.page,
         pageSize: query.pageSize,
         nextCursor:
@@ -569,7 +580,7 @@ export async function approveMatching(
   try {
     const counted = await deps.unitOfWork.run<number, SystemRequestsFailure>(
       context.market,
-      async () => ok(await deps.requests.count(context.market, filter, MAX_PAGED_ROWS)),
+      async () => ok(await deps.requests.count(context.market, filter, VIEW_COUNT_MAX)),
       { readOnly: true },
     );
     if (counted.ok) remaining = counted.value;
@@ -601,9 +612,9 @@ export async function badgeCounts(
       const overdue = viewFilter('overdue', {}, viewer, now);
       return ok({
         needsMyReview:
-          mine === null ? 0 : await deps.requests.count(context.market, mine, MAX_PAGED_ROWS),
+          mine === null ? 0 : await deps.requests.count(context.market, mine, VIEW_COUNT_MAX),
         overdue:
-          overdue === null ? 0 : await deps.requests.count(context.market, overdue, MAX_PAGED_ROWS),
+          overdue === null ? 0 : await deps.requests.count(context.market, overdue, VIEW_COUNT_MAX),
       });
     },
     { readOnly: true },

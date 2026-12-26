@@ -745,7 +745,7 @@ describe('admin product revision review over HTTP (integration)', () => {
       expect((await read('?afterId=' + first.nextAfterId + '&page=1')).status).toBe(400);
       expect((await read('?limit=2&sort=submitted')).status).toBe(400);
       expect((await read('?sort=price')).status).toBe(400);
-      expect((await read('?page=21')).status).toBe(400);
+      expect((await read('?page=40001')).status).toBe(400);
       expect((await read('?pageSize=51')).status).toBe(400);
       expect((await read('?paging=all')).status).toBe(400);
     });
