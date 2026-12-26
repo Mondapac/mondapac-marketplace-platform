@@ -717,7 +717,7 @@
         "open-waiting": "Open the list",
         "far-activity": "{activity}: {count, plural, one {# {label} has} other {# {label}s have}} none within {distance}"
       },
-      "shapes-failed": "The map could not draw the colours. The table below has the same distances."
+      "shapes-failed": "The map could not draw the colours. The counts in the legend are complete."
     },
     "seller-map-postcodes": {
       "title": "Postcodes by distance and sales",
