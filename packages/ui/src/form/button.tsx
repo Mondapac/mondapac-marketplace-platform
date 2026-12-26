@@ -85,14 +85,15 @@ export function Button({
   style,
   ...rest
 }: ButtonProps) {
+  // `leading-tight`: a long label of another language that wraps still fits the button's height.
   const sizeClass =
     size === 'sm'
       ? variant === 'link'
         ? 'min-h-(--mp-size-control-sm) text-sm'
-        : 'h-(--mp-size-control-sm) px-3 text-sm'
+        : 'h-(--mp-size-control-sm) px-3 text-sm leading-tight'
       : variant === 'link'
         ? ''
-        : 'h-(--mp-size-control) px-4';
+        : 'h-(--mp-size-control) px-4 leading-tight';
   const own = useRef<HTMLButtonElement | null>(null);
   // The width at rest, measured after every idle render, so the busy button keeps exactly that
   // width (design: "measured and fixed") and nothing beside it moves when the label changes to the
@@ -161,7 +162,7 @@ export function LinkButton({ variant = 'primary', className, children, ...rest }
   return (
     <a
       className={[
-        'inline-flex h-(--mp-size-control) items-center justify-center rounded-md px-4 font-medium',
+        'inline-flex h-(--mp-size-control) items-center justify-center rounded-md px-4 font-medium leading-tight',
         VARIANT[variant],
         className ?? '',
       ]

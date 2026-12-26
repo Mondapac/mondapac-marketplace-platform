@@ -11,7 +11,7 @@ import {
   SettingsSection,
   toast,
 } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -40,6 +40,7 @@ import {
   type CertificateSubmitted,
   type CertificateTypeOption,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /** A row of the review: a field the type uses, with its value or "Missing". */
 interface ReviewRow {
@@ -73,7 +74,7 @@ export function CertificateReview({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [serverMissing, setServerMissing] = useState<readonly string[]>([]);

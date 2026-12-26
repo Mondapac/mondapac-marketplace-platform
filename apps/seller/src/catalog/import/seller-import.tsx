@@ -48,6 +48,7 @@ import {
 } from './import-types.ts';
 import { PhotoStep } from './photo-step.tsx';
 import { downloadReport, type ReportKind } from './report-download.ts';
+import { dateFormat } from '@mondapac/ui/format';
 
 const POLL_MS = 3000;
 const FALLBACK_MAX_BYTES = 10 * 1024 * 1024;
@@ -622,7 +623,7 @@ function CheckResult({
   const locale = useLocale();
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const clean = view.errors === 0;
-  const checked = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
+  const checked = dateFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
     new Date(view.checkedAt),
   );
   return (

@@ -32,6 +32,7 @@ import { SalesChartCard, type ChartDay } from './sales-chart-card.tsx';
 import { SellerGoalBody, SellerGoalEditButton, SellerGoalError } from './seller-goal.tsx';
 import type { SellerKpis, SellerNetEarnings, ShownPeriod } from './types.ts';
 import { deltasOf, MIN_BASE_ORDERS } from './view.ts';
+import { dateFormat } from '@mondapac/ui/format';
 
 type Source<T> = DashboardSource<Widget<T> | null>;
 
@@ -46,7 +47,7 @@ const BLOCK_REASONS = [
 ] as const;
 
 const dayLabel = (day: string, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+  dateFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
     new Date(`${day}T00:00:00Z`),
   );
 
@@ -429,7 +430,7 @@ function monthOf(month: string, locale: string): string {
   const date = new Date(`${month}-01T00:00:00Z`);
   return Number.isNaN(date.getTime())
     ? month
-    : new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
+    : dateFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
 }
 
 /**

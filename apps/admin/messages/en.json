@@ -25110,6 +25110,9 @@
     "panel": {
       "no-preview-title": "Do not publish this yet",
       "no-preview": "Nobody can open the {panel} in {name} before it is published, so nobody can check its pages. A preview is being built. You can publish {name} here when the preview is ready.",
+      "preview": "Preview",
+      "preview-help": "Preview opens the {panel} in {name} in a new tab. If it asks you to sign in, use an account of that panel. Texts that are not reviewed yet show too, and only that browser sees them.",
+      "preview-unavailable": "Preview is not set up for the {panel} of this Market yet.",
       "checks": {
         "panel-texts": "All texts reviewed",
         "sensitive-texts": "Sensitive texts approved by a second person",

@@ -1,0 +1,42 @@
+import { directionOf, isolate } from './direction.ts';
+import formatMessage from './icu-messages.ts';
+
+// `icu-messages.ts` for a panel that is read from right to left: a text value put into a sentence
+// ("Sold by {name}") becomes an island of its own direction, so that a Latin name, an email address
+// or an order number does not swap places with the words and signs around it. Texts of a
+// left-to-right language do not change. An arrow from one value to the next ("{from} → {to}") turns
+// round, and a sentence that is all Latin (a name, or a text with no translation yet) stays whole. `withPanelMessages(config, { isolateValues: true })`.
+
+/** `{state, select, …}` compares the value itself. */
+const SELECTS = /\{\s*([\w-]+)\s*,\s*select\s*,/g;
+const LATIN = /[A-Za-z0-9]/;
+const LATIN_LETTER = /\p{Script=Latin}/u;
+const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+/** The values that were made islands, which say nothing about the sentence. */
+const ISLANDS = /\u2068[^\u2069]*\u2069/gu;
+
+const isolated: typeof formatMessage = (key, message, values, options) => {
+  if (typeof message !== 'string' || directionOf(options.locale) === 'ltr') {
+    return formatMessage(key, message, values, options);
+  }
+  const text = message.replaceAll('→', '←');
+  if (values === undefined) return formatMessage(key, text, values, options);
+  const compared = new Set([...text.matchAll(SELECTS)].map((match) => match[1]));
+  const own = Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [
+      name,
+      typeof value === 'string' && LATIN.test(value) && !compared.has(name)
+        ? isolate(value, options.locale)
+        : value,
+    ]),
+  ) as typeof values;
+  const said = formatMessage(key, text, own, options);
+  if (typeof said !== 'string') return said;
+  const words = said.replace(ISLANDS, '');
+  return LATIN_LETTER.test(words) && !RTL_LETTER.test(words) ? isolate(said, options.locale) : said;
+};
+
+// As in icu-messages.ts: the text arrives as written.
+isolated.raw = true;
+
+export default isolated;

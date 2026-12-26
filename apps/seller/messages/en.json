@@ -2,7 +2,41 @@
   "panel": {
     "name": "Seller",
     "market": "Mondapac {marketName}",
-    "support": "Need help? Email {supportEmail}."
+    "support": "Need help? Email {supportEmail}.",
+    "language": "Language",
+    "language-now": "This page is now in {language}.",
+    "preview": {
+      "title": "Language preview:",
+      "note": "Only this browser shows it. Texts can be unfinished, and some stay in English.",
+      "exit": "Exit preview"
+    },
+    "words": {
+      "on": "On",
+      "off": "Off",
+      "loading": "Loading…",
+      "scroll-left": "Scroll tabs left",
+      "scroll-right": "Scroll tabs right",
+      "better": "better",
+      "worse": "worse",
+      "unsaved": "Not saved yet",
+      "neutral": "no judgement",
+      "select": {
+        "search": "Search",
+        "no-results": "No results",
+        "retry": "Try again",
+        "remove": "Remove {name}",
+        "limit-reached": "You can pick up to {max}",
+        "none": "None"
+      }
+    },
+    "hours": {
+      "every-day": "Every day",
+      "all-day": "all day",
+      "to-midnight": "{from} to midnight",
+      "between": "{from} to {until}",
+      "next-day": "{from} to {until} the next day",
+      "whole": "{days}, {times} ({zone} time)"
+    }
   },
   "toast": {
     "region": "Action notifications",
@@ -96,6 +130,9 @@
     "trigger": "Account menu for {name}",
     "pages": "Your account",
     "zone": "Times are in {zone}. <change>Change</change>",
+    "language": "Language",
+    "language-failed": "We couldn't save your language. Try again.",
+    "language-now": "The panel is now in {language}.",
     "profile": "My profile",
     "sessions": "Signed-in devices",
     "security": "Security",
@@ -1322,6 +1359,8 @@
         "title": "Before you submit",
         "terms": "I agree to the Seller terms",
         "read": "Read the Seller terms",
+        "english-only": "The Seller terms and the statements below are available in English only.",
+        "english-only-terms": "The Seller terms are available in English only.",
         "terms-title": "Seller terms",
         "version": "Version {version}, published {date}",
         "close": "Close",
@@ -2625,6 +2664,114 @@
         "error": {
           "changed": "The food facts changed since this page opened. Check them, then confirm again.",
           "failed": "The confirmation could not be saved. Try again."
+        }
+      },
+      "food": {
+        "title": "Food facts",
+        "intro": "Copy these from the pack label.",
+        "diet": "Diet",
+        "diet-help": "Tick only what the label says.",
+        "legal-claim": "Checked against the label photo before buyers see it.",
+        "allergens": "Allergens",
+        "allergens-help": "Mark each allergen from the label: Contains, May contain (traces) or None.",
+        "marks": {
+          "contains": "Contains",
+          "may-contain": "May contain",
+          "none": "None"
+        },
+        "mark-label": "Allergen: {allergen}",
+        "none-of-these": "None of these",
+        "none-of-these-help": "\"None of these\" marks every allergen None and turns the statement complete on.",
+        "none-kept-only-complete": "None marks are saved only when \"Allergen statement complete\" is on. Without it, they are lost when you leave the page.",
+        "not-offered": "Saved but not on this Market’s list",
+        "remove": "Remove {allergen}",
+        "remove-short": "Remove",
+        "progress": "{marked} of {total} marked",
+        "complete": "Allergen statement complete",
+        "complete-help": "Turn on when every allergen is marked. Until then, an unmarked allergen shows as \"not recorded\", never as \"None\".",
+        "all-marked": "Every allergen is marked. Turn on \"Allergen statement complete\" so buyers see None.",
+        "complete-on": "Turn on",
+        "ingredients": "Ingredients",
+        "nutrition": "Nutrition information",
+        "nutrition-help": "Optional. Type the \"per 100 g\" or \"per 100 mL\" column of the label.",
+        "basis-placeholder": "Choose",
+        "servings": "About {count} servings per package, from the net quantity.",
+        "optional": "Optional",
+        "issues": {
+          "contains-and-may-contain": "An allergen is in both Contains and May contain. Choose one.",
+          "diet-conflict": "A diet you ticked does not fit an allergen this product contains.",
+          "allergen-not-offered": "An allergen is not on this Market’s list. Remove it below the grid.",
+          "basis-required": "Choose per 100 g or per 100 mL for the nutrition values.",
+          "sugars-over-carbohydrate": "Sugars cannot be more than carbohydrate.",
+          "saturated-over-total-fat": "Saturated fat cannot be more than total fat.",
+          "macros-over-100": "Protein, fat and carbohydrate add up to more than 100 g."
+        },
+        "from-label": "Read from label",
+        "from-label-note": "Read from the label photo. Check it against the pack.",
+        "refused": "Check this value.",
+        "issue-fallback": "Check the food facts: one value does not fit the others."
+      },
+      "writer": {
+        "button": "Write with AI",
+        "button-busy": "Writing…",
+        "save-first": "Save the draft first to write with AI.",
+        "save-first-note": "Saving a draft doesn't send it for review.",
+        "title": "Write description with AI",
+        "intro": "Give a few keywords and a short note. The draft uses only what you give and what the form already says.",
+        "close": "Close",
+        "keywords": "Keywords",
+        "keywords-help": "Up to 10. Words you want in the text.",
+        "keywords-placeholder": "Type a word and press Enter",
+        "keywords-full": "10 of 10",
+        "remove-keyword": "Remove {word}",
+        "note": "Short note",
+        "note-help": "Up to 300 characters. Certifications come from seller offers, not from the text.",
+        "tone": "Tone",
+        "length": "Length",
+        "tones": {
+          "clear-friendly": "Clear and friendly",
+          "simple-factual": "Simple and factual",
+          "warm": "Warm"
+        },
+        "lengths": {
+          "words-50": "About 50 words",
+          "words-80": "About 80 words",
+          "words-150": "About 150 words"
+        },
+        "used-heading": "Also used, from the form",
+        "used-title": "Title",
+        "used-category": "Category",
+        "used-details": "Product details",
+        "missing": "Missing",
+        "used-note": "Change these in the form. Images aren’t sent.",
+        "blocked": "Add a title and category first.",
+        "cancel": "Cancel",
+        "generate": "Generate",
+        "try-again": "Try again",
+        "stop": "Stop",
+        "writing": "Writing a draft… It takes a few seconds. Closing this keeps your form as it is.",
+        "draft-label": "Draft · check it before you use it",
+        "existing": "The description already has text",
+        "replace": "Replace it",
+        "append": "Add below it",
+        "back": "Back to edit",
+        "use": "Use text",
+        "discard-title": "Discard this draft?",
+        "discard-body": "The draft is not saved anywhere.",
+        "discard-keep": "Keep draft",
+        "discard-confirm": "Discard",
+        "failed-title": "We couldn’t write a draft.",
+        "failed-body": "Try again, or write it yourself. Your form wasn’t changed.",
+        "throttled-title": "Too many requests right now.",
+        "throttled-body": "Wait a moment, then try again. Your form wasn’t changed.",
+        "limit-title": "Today’s AI drafts are used up.",
+        "limit-body": "They reset at midnight {zone} time. You can still write the description yourself.",
+        "withheld-title": "We couldn’t use that draft.",
+        "withheld-body": "Change the keywords or the note and try again, or write it yourself.",
+        "left-out": {
+          "certification": "{count, plural, one {1 sentence was left out: it named a certification.} other {# sentences were left out: they named a certification.}}",
+          "other": "{count, plural, one {1 sentence was left out: it added details the form doesn’t have.} other {# sentences were left out: they added details the form doesn’t have.}}",
+          "both": "{count, plural, one {1 sentence was left out: some named a certification, others added details the form doesn’t have.} other {# sentences were left out: some named a certification, others added details the form doesn’t have.}}"
         }
       }
     },
@@ -5096,6 +5243,7 @@
     "language-default": "Default",
     "language-en": "English",
     "language-help": "English is the only language for now. Your choice is kept for when more are added.",
+    "language-help-choose": "The panel is in this language wherever you sign in. Texts that are not translated yet stay in English.",
     "prefs-saved": "Your settings were saved.",
     "prefs-same": "Those settings are already saved.",
     "profile-saved": "Your profile was saved.",
@@ -9481,6 +9629,25 @@
         "gone": "Product no longer in your store",
         "unknown": "Product name not loaded",
         "names-failed": "The names of the products could not be loaded."
+      },
+      "hours-fields": {
+        "limited": "Only on certain days or hours",
+        "limited-help": "For example every evening, or all day on Tuesdays.",
+        "days": "Days",
+        "from": "From",
+        "until": "To",
+        "times-help": "Leave both empty for the whole day. An end earlier than the start runs past midnight into the next day. An end at midnight (00:00) is the end of that day.",
+        "unknown-zone": "Days and hours cannot be set right now, because your time zone could not be loaded. Reload the page to try again.",
+        "zone": "Days and hours are on the clock of {zone}.",
+        "moved": "These hours were saved on the clock of {saved}. If you save, they move to the clock of {zone}.",
+        "problem": {
+          "weekdays": "Choose at least one day.",
+          "from": "Enter a start time, or leave both times empty.",
+          "until": "Enter an end time, or leave both times empty.",
+          "same-time": "The start and the end are the same time.",
+          "always": "This leaves no time out. Choose fewer days or set the hours, or turn this off.",
+          "value": "Check the days and hours."
+        }
       }
     },
     "sample": {
