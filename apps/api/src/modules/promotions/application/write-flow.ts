@@ -169,6 +169,23 @@ async function spentOf(
   return usage.get(promotion.id)?.spentMinor ?? 0n;
 }
 
+/**
+ * A seller's exclusive perk made without a start begins when it is made: its form asks for a name, a
+ * reward and an end only. Every other promotion, and every edit, must name its start, so that nobody
+ * puts one live at once by forgetting the date.
+ */
+function withPerkStart(input: unknown, as: Actor, now: Temporal.Instant): unknown {
+  if (as !== 'seller' || typeof input !== 'object' || input === null) return input;
+  const { startsAt, segment } = input as { startsAt?: unknown; segment?: unknown };
+  const kind =
+    typeof segment === 'object' && segment !== null
+      ? (segment as { kind?: unknown }).kind
+      : undefined;
+  return startsAt === undefined && kind === 'SELLER_EXCLUSIVE'
+    ? { ...input, startsAt: now.toString() }
+    : input;
+}
+
 export async function createPromotion(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -181,7 +198,7 @@ export async function createPromotion(
   if (!switched.ok) return switched;
   const settings = switched.value;
 
-  const parsed = parseDraft(input);
+  const parsed = parseDraft(withPerkStart(input, as, deps.clock.now()));
   if (!parsed.ok) return err(invalid(parsed.error));
   // The buyer referral reward has its own terms, cost check and versions (referral-program-flow).
   if (parsed.value.type === 'REFERRAL') {

@@ -12,8 +12,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { callApi } from '../api/client.ts';
-import { cashbackBody, cashbackOf, fieldProblems, walletOffOf } from './exclusive-cashback.tsx';
+import { cashbackOf, fieldProblems, walletOffOf } from './exclusive-cashback.tsx';
 import { ExclusivePerks } from './exclusive-perks.tsx';
+import { cashbackBody } from './perk-bodies.ts';
 import type { OwnPromotion } from './perks-shared.ts';
 
 const call = vi.mocked(callApi);

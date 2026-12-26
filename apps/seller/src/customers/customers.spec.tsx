@@ -23,9 +23,9 @@ import {
   displayStatus,
   exclusiveOf,
   problemOf,
-  promotionBody,
   type OwnPromotion,
 } from './exclusive-perks.tsx';
+import { promotionBody } from './perk-bodies.ts';
 import { InviteCustomers, inviteUrl } from './invite-customers.tsx';
 import { DEFAULT_QUERY, filterCount, listBody, searchIsValid, selectorOf } from './query.ts';
 import type { InviteLinkAnswer, SellerCustomerPage, SellerCustomerRow } from './types.ts';

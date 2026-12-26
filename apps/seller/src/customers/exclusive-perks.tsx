@@ -21,6 +21,7 @@ import { formatMinor, inputOf, minorOf } from '../price/money.ts';
 import { instantOfZoned, resolveZone } from '../price/zone-time.ts';
 import { CommissionCard } from './exclusive-commission.tsx';
 import { CashbackCard } from './exclusive-cashback.tsx';
+import { promotionBody } from './perk-bodies.ts';
 import {
   PROMOTIONS_BASE_PATH,
   STATUS_TONE,
@@ -41,24 +42,6 @@ export function exclusiveOf(items: readonly OwnPromotion[]): OwnPromotion | null
       (item) => item.type === 'CUSTOMER_GROUP' && item.segment?.kind === 'SELLER_EXCLUSIVE',
     ) ?? null
   );
-}
-
-/** The body of a create or an edit: the whole definition, with the segment fixed to the shop's customers. */
-export function promotionBody(input: {
-  readonly name: string;
-  readonly reward: Record<string, unknown>;
-  readonly startsAt: string | null;
-  readonly endsAt: string | null;
-}): Record<string, unknown> {
-  return {
-    type: 'CUSTOMER_GROUP',
-    name: input.name,
-    funding: 'SELLER',
-    segment: { kind: 'SELLER_EXCLUSIVE' },
-    reward: input.reward,
-    ...(input.startsAt === null ? {} : { startsAt: input.startsAt }),
-    ...(input.endsAt === null ? {} : { endsAt: input.endsAt }),
-  };
 }
 
 function ExclusiveDialog({
