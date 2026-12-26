@@ -55,16 +55,25 @@ const daysMoved = (saved: SellerSignUpAnswer, draft: Draft) =>
   saved.answerDays !== null &&
   (answerDaysOf(draft.days) ?? draft.days.trim()) !== saved.answerDays.value;
 
-async function reload(): Promise<SellerSignUpAnswer | null> {
+async function read(): Promise<SellerSignUpAnswer | null> {
   const fresh = await callApi<unknown>('GET', SELLER_SIGN_UP_PATH);
   return fresh.ok ? sellerSignUpAnswerOf(fresh.body) : null;
 }
 
 /**
+ * The draft after someone else saved first: a field this admin did not change follows what is saved
+ * now. So the next save never puts back a switch they did not touch.
+ */
+const rebased = (before: SellerSignUpAnswer, draft: Draft, now: SellerSignUpAnswer): Draft => ({
+  open: draft.open === before.open ? now.open : draft.open,
+  days: daysMoved(before, draft) ? draft.days : toDraft(now).days,
+});
+
+/**
  * Settings › Sellers › Seller sign-up: whether people can create a seller account themselves in the
  * Market, and within how many business days their application is answered (seller sign-up journey PRs
- * 0.4 and 2.4a). Every change asks for a fresh two-step code. The answer
- * drives the screen, nothing is optimistic; a stale version keeps the draft and compares it with
+ * 0.4 and 2.4a). Every change asks for a fresh two-step code. The answer drives the
+ * screen, nothing is optimistic; a stale version keeps what this admin changed and compares it with
  * what is saved now (the hub's conflict view).
  */
 export function SellerSignUpPanel({
@@ -88,7 +97,11 @@ export function SellerSignUpPanel({
     initial,
     toDraft,
     versionOf,
-    reload,
+    reload: async () => {
+      const now = await read();
+      if (now !== null) form.setDraft((draft) => rebased(latest, draft, now));
+      return now;
+    },
     changes: (saved, draft): readonly FieldChange[] => [
       ...(draft.open === saved.open
         ? []
@@ -180,7 +193,13 @@ export function SellerSignUpPanel({
       );
       if (answer.ok) {
         for (const row of answer.body.settings ?? []) sentForReview({ request: row.request });
-        return { status: 'saved', saved: sellerSignUpAnswerOf(answer.body, latest) ?? latest };
+        // The answer names only what was sent; someone may have changed the other setting meanwhile.
+        const partly = latest.answerDays !== null && answer.body.settings?.length !== 2;
+        return {
+          status: 'saved',
+          saved:
+            (partly ? await read() : null) ?? sellerSignUpAnswerOf(answer.body, latest) ?? latest,
+        };
       }
       if (isStepUpCancelled(answer)) return { status: 'failed' };
       if (answer.failure.status === 401) window.location.assign('/session-ended');

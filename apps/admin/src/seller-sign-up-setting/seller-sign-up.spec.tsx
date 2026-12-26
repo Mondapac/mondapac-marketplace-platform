@@ -59,7 +59,10 @@ const mount = (value = 'off', version = 0, canManage = true, reviewed = false) =
 const toggle = () => screen.getByRole('switch', { name: 'Accept new sellers' });
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'x' } } as never);
+});
 afterEach(cleanup);
 
 describe('sellerSignUpAnswerOf', () => {
@@ -170,6 +173,8 @@ describe('Business days to answer an application', () => {
       status: 200,
       body: { settings: [daysRow('5', 2)] },
     });
+    // Someone closed sign-up meanwhile: the page shows it after this save.
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: withDays('off', 4, '5', 2) });
     mountDays();
     fireEvent.change(days(), { target: { value: ' 05 ' } });
     save();
@@ -180,7 +185,7 @@ describe('Business days to answer an application', () => {
       { changes: [{ code: 'seller-application-answer-days', value: '5', expectedVersion: 1 }] },
       'csrf',
     );
-    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 
@@ -196,6 +201,27 @@ describe('Business days to answer an application', () => {
         { code: 'seller-sign-up', value: 'off', expectedVersion: 3 },
         { code: 'seller-application-answer-days', value: '3', expectedVersion: 1 },
       ],
+    });
+  });
+
+  it('after a stale version sends only what this admin changed', async () => {
+    guarded.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'settings.conflict' },
+    });
+    // Meanwhile someone closed sign-up and set 3 days.
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: withDays('off', 4, '3', 2) });
+    mountDays();
+    fireEvent.change(days(), { target: { value: '5' } });
+    save();
+    await waitFor(() => expect(toggle().getAttribute('aria-checked')).toBe('false'));
+    expect(days().value).toBe('5');
+
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: { settings: [daysRow('5', 3)] } });
+    save();
+    await waitFor(() => expect(guarded).toHaveBeenCalledTimes(2));
+    expect(guarded.mock.calls[1]![2]).toEqual({
+      changes: [{ code: 'seller-application-answer-days', value: '5', expectedVersion: 2 }],
     });
   });
 

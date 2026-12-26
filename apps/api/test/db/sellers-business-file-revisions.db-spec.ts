@@ -671,6 +671,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         'operating_timezone',
         'service_area_code',
         'address_timezone',
+        'review_due_at',
         'register_outcome',
         'register_mismatches',
         'register_checked_at',

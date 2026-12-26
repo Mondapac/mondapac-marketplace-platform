@@ -450,9 +450,10 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   list, the submission succeeds with NULL and the log says `sellers.my-file-submit.no-answer-time`. Then no page and no mail
   names a day. **Add the holidays of the next year before the list ends**, or promises stop by themselves.
 - **Shown** on the seller's home and in the receipt mail, in the zone of the store, which is named. The mail leaves the day
-  out if it is already past when the mail is sent. Late is decided on the server's clock.
-- **The admin queue** of the super list sorts by the due time: soonest first with "no due time" at the top, because those
-  are the oldest. The older cursor list keeps the order of submission.
+  out if it is already past when the mail is sent. Late is decided on the server's clock, once that whole day is over in
+  the zone of the store (`isAnswerLate`), so a store ahead of the Market is not told "late" on the promised day.
+- **The admin queue** of the super list sorts by the due time: soonest first with "no due time" at the top: those are
+  older than the column, or nothing was promised, and must not be lost behind the others. The older cursor list keeps the order of submission.
 - **A missed due time decides nothing.** The reminder to the reviewers (decision 5.4) is
   `FE-20261226-seller-answer-overdue-reminder`; the due time on the review page is PR 2.4b.
 - **Deploy:** the migration, API and worker, then the panels. Each panel also works with an older API.

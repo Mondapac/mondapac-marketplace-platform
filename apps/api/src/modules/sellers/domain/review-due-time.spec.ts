@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { reviewDueAt, type ReviewAnswerRule } from './review-due-time';
+import { isAnswerLate, reviewDueAt, type ReviewAnswerRule } from './review-due-time';
 
 const day = (text: string) => Temporal.PlainDate.from(text);
 const rule = (over: Partial<ReviewAnswerRule> = {}): ReviewAnswerRule => ({
@@ -93,5 +93,20 @@ describe('reviewDueAt', () => {
     ['no weekday', { weekdays: [] }],
   ])('gives none for a rule with %s', (_name, over) => {
     expect(due('2026-12-14T09:00', over)).toBeNull();
+  });
+});
+
+describe('isAnswerLate', () => {
+  // The end of Tuesday 29 December 2026 in Brisbane.
+  const dueAt = Temporal.Instant.from('2026-12-29T13:59:59Z');
+
+  it.each([
+    ["the Market's own zone", 'Australia/Brisbane', '2026-12-30T00:00'],
+    ['a zone ahead of it, where it reads as Wednesday', 'Australia/Sydney', '2026-12-31T00:00'],
+    ['a zone behind it, where it reads as Tuesday', 'Australia/Perth', '2026-12-30T00:00'],
+  ])('is late once the day the seller was told is over, in %s', (_name, zone, from) => {
+    const late = Temporal.PlainDateTime.from(from).toZonedDateTime(zone).toInstant();
+    expect(isAnswerLate(dueAt, zone, late.subtract({ nanoseconds: 1 }))).toBe(false);
+    expect(isAnswerLate(dueAt, zone, late)).toBe(true);
   });
 });

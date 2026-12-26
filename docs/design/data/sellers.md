@@ -853,6 +853,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 19 | Sign-up 2.3 (D 11.10) | `sellers_changes_requested` | `change_requests`, `change_request_marks`; `seller_files.changes_revision_id` with its FK, CHECK and partial index; the status CHECK of `business_file_revisions` replaced by one with `changes-requested`. Constraints on the two existing tables `NOT VALID`, then validated. Down turns `changes-requested` revisions into ones an admin withdrew, and loses the requests |
 | 20 | Tax section 0.5 (D 11.11) | `sellers_tax_registration_evidence`, `sellers_tax_registration_validate` | `register_check_log`, `tax_registration_standings`, `tax_registration_drafts`, `tax_registration_changes`, `tax_evidence_files`; three nullable columns on `register_checks` (the answer counts only while `register_answer_at` is the time of the check, because an older node replaces a check without them) and two on `tax_registration_periods`; the no-overlap rule counts only periods that are not replaced; triggers that keep a replaced or started period, a change and its files; the grants of 3.7. No backfill. The second migration validates the CHECKs of the two existing tables. Down loses the changes, the evidence rows and the corrected periods |
 | 21 | Sign-up 1.5 | `sellers_setup_step_times` | Three nullable `timestamptz(6)` columns on `seller_files` (3.1), no default, no data change, no grant change |
+| 22 | Sign-up 2.4a (D 11.12) | `sellers_review_due_at` | One nullable `timestamptz(6)` column on `business_file_revisions` and one CHECK (`NOT VALID`, then validated); no backfill (null = no time was promised), no grant change, no index. Down loses the promised times |
 | — | Conditional | `sellers_area_open_notice` | The two columns of 3.1, only if the owner or Hadi accepts the "area open" mail (D 10), in the slice that builds it |
 
 No migration: P1, 4b, 7a-auto, 7b, 8, 9, 13, 15, 16, 17 and 19.
@@ -1711,7 +1712,8 @@ refuses, the seller `reviewer-notice` reservation is released (the Market one st
   walking `identity`'s keyset pages (at most 20 calls of 100, so 2,000 rows deep). Orders: All
   `seller_id` (the primary key, either direction); Incomplete `(last_changed_at, seller_id)` in one
   direction (the partial index of A4 serves both directions); Awaiting review
-  `(created_at, seller_id)` on the pending revisions (no index in that order; the pending set is
+  `(review_due_at, created_at, seller_id)`, NULLS FIRST ascending and LAST descending, on the pending
+  revisions (no index in that order; the pending set is
   small); `name` = `(store_name_key, seller_id)` on `seller_files_market_id_store_name_key_idx`
   (NULLS LAST ascending, first descending, so the index can be read either way; the `seller_id`
   tie needs an incremental sort). OFFSET is bounded to 10,000 rows. Revisit trigger: the p95 of

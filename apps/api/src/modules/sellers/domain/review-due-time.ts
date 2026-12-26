@@ -51,3 +51,16 @@ export function reviewDueAt(
   }
   return date.add({ days: 1 }).toZonedDateTime(timezone).toInstant().subtract({ seconds: 1 });
 }
+
+/**
+ * Whether the day the seller was told has passed without an answer. The seller is told a day in the
+ * store's own zone, which may be ahead of or behind the Market's, so that whole day counts as in time.
+ */
+export function isAnswerLate(
+  dueAt: Temporal.Instant,
+  storeZone: string,
+  now: Temporal.Instant,
+): boolean {
+  const dayAfter = dueAt.toZonedDateTimeISO(storeZone).toPlainDate().add({ days: 1 });
+  return Temporal.Instant.compare(now, dayAfter.toZonedDateTime(storeZone).toInstant()) >= 0;
+}

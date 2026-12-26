@@ -150,7 +150,7 @@ describe.each(['AU', 'ZZ'])('the receipt of a submitted application in %s', (cod
   });
 
   it('promises nothing once the time has passed', async () => {
-    const t = setUp({ dueAt: START.toString() });
+    const t = setUp({ dueAt: START.subtract({ hours: 24 }).toString() });
 
     await t.useCase.execute(system(), t.input);
 

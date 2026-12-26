@@ -26986,7 +26986,7 @@
       "section": "Applications",
       "intro": "A new number counts for applications sent from now on. One that waits keeps the day the seller was told.",
       "label": "Business days to answer an application",
-      "help": "Sellers are told this day when they send their application. Business days leave out weekends and public holidays. The day it was sent does not count. From {min} to {max}.",
+      "help": "Sellers are told this day when they send their application. Business days are the days your team reviews applications, without public holidays. The day it was sent does not count, and one sent after the daily cut-off counts as sent the next day. From {min} to {max}.",
       "invalid": "Enter a whole number from {min} to {max}."
     }
   },

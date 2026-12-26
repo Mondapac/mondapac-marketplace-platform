@@ -278,6 +278,14 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
         [null, null, 300, 500, 500].map((due) => (due === null ? null : at(due).toString())),
       );
       expect(idsOf(await inOrder('desc'))).toEqual([tied, later, sooner, none, older]);
+      const paged = [];
+      for (const offset of [0, 2, 4]) {
+        const order = { key: 'queue', direction: 'asc' } as const;
+        paged.push(
+          ...(await read(() => list.awaitingReview(market, q({ order, offset, take: 2 })))),
+        );
+      }
+      expect(idsOf(paged)).toEqual(idsOf(soonest));
       const page = await read(() => list.all(market, q()));
       expect(page.find((row) => row.sellerId === sooner)!.pending!.reviewDueAt).toEqual(at(300));
     });

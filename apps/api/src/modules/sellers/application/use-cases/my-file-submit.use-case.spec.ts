@@ -377,7 +377,8 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
 
       t.clock.set(DUE[code]);
       expect(await waiting(t, s)).toEqual({ ...promised, reviewLate: false });
-      t.clock.set(DUE[code].add({ seconds: 1 }));
+      // The whole day the seller was told, in the store's zone, is in time (isAnswerLate).
+      t.clock.set(DUE[code].add({ hours: 24 }));
       expect(await waiting(t, s)).toEqual({ ...promised, reviewLate: true });
     });
 
@@ -396,6 +397,26 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         revisionNo: 2,
         reviewDueAt: DUE[code].add({ hours: 7 * 24 }),
         reviewLate: false,
+      });
+    });
+
+    it('starts again after a reviewer asked for changes, and leaves the first one as it was', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      await submit(t, s);
+      const first = (await t.revisions.findPending(market(code), s.sellerId))!;
+      t.revisions.force(market(code), { ...first, status: 'changes-requested' });
+
+      t.clock.set(START.add({ hours: 7 * 24 }));
+      expect((await submit(t, s)).ok).toBe(true);
+
+      expect(await waiting(t, s)).toMatchObject({
+        revisionNo: 2,
+        reviewDueAt: DUE[code].add({ hours: 7 * 24 }),
+      });
+      expect(await t.revisions.findById(market(code), s.sellerId, first.id)).toMatchObject({
+        reviewDueAt: DUE[code],
       });
     });
 

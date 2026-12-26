@@ -928,7 +928,8 @@ has the measured pace of identity's slices.
 ### 11.12 By when an application is answered (ADR-0071 decision 5; seller sign-up PR 2.4a)
 - `BusinessFileRevision.reviewDueAt` is set once by `submitForReview`, from N business days (admin setting, read before the write unit) and the Market's weekdays, cut-off, holidays and zone (`reviewDueAt` in `domain/review-due-time.ts`). It never moves; it ends with the revision.
 - A setting or calendar that cannot be read, or a day after the last listed holiday, gives null: the submission succeeds and nothing is promised.
-- `my-file.read` answers `submission.reviewDueAt` and `reviewLate` (the server's clock). The super list answers `reviewDueAt` and its `queue` order is by it, null first.
+- `my-file.read` answers `submission.reviewDueAt` and `reviewLate`: the day the seller was told, in the store's zone, is over (the server's clock). The super list answers `reviewDueAt` and its `queue` order is by it, null first.
+- The holidays are the Market's `sellers.specialDayCalendar` for its own zone. It stands in for the `HolidayCalendar` ADR-0071 names, which is not built.
 - A missed due time decides nothing.
 
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
