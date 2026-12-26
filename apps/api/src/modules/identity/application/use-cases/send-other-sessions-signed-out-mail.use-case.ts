@@ -84,18 +84,15 @@ export class SendOtherSessionsSignedOutMail extends UseCase<
 
     // Admin and seller sides only: the agent mails come with the agent sign-in (ADR-0045, A2).
     if (account !== null && (population === 'admin' || population === 'seller')) {
-      const composed = this.deps.composer.compose(market, {
+      const composed = await this.deps.composer.compose(market, {
         template: 'other-sessions-signed-out',
         population,
         changedAt: input.occurredAt,
       });
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
     }

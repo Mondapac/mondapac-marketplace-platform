@@ -107,7 +107,7 @@ export class SendEmailSignInCodeMail extends UseCase<
     }
 
     const minted = this.deps.emailCodes.mint(market, codeId);
-    const composed = this.deps.composer.compose(market, {
+    const composed = await this.deps.composer.compose(market, {
       template: 'sign-in-code',
       population: 'customer',
       code: minted.code,
@@ -115,12 +115,9 @@ export class SendEmailSignInCodeMail extends UseCase<
       requestedAt: request!.createdAt,
     });
     await this.deps.transport.send({
-      mail: composed.mail,
+      ...composed,
       to: request!.emailTyped,
       from: this.deps.policy.mailSender(market),
-      subject: composed.subject,
-      text: composed.text,
-      family: composed.family,
       marketId: market.marketId,
     });
 

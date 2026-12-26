@@ -132,14 +132,11 @@ export class SendSellerAccessMail extends UseCase<
 
     if (reason === null && owner !== null && decision !== null) {
       const mail = this.mailOf(context, decision.decision, decision.reason);
-      const composed = this.deps.composer.compose(market, mail);
+      const composed = await this.deps.composer.compose(market, mail);
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: owner.state.email.typed,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
     }

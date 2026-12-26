@@ -16,6 +16,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../../../test/support/test-config';
+import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
 import type { AccessDecision, AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
@@ -66,7 +67,11 @@ const SELLER_ACCOUNT_ID = id<'Account'>('01990000-0000-7000-8000-000000000002');
 const SELLER_ID = id<'Seller'>('01990000-0000-7000-8000-0000000000f1');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const policy = new MarketConfigIdentityPolicy(markets);
-const composer = new CatalogueMailComposer(markets, loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS));
+const composer = new CatalogueMailComposer(
+  markets,
+  loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
+  NO_EDITED_MAIL_TEXTS,
+);
 const allow: AuthorisationCheck = {
   check: (): Promise<AccessDecision> => Promise.resolve({ allowed: true }),
 };

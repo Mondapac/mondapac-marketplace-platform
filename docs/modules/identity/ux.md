@@ -593,7 +593,7 @@ the seller panel only: system role = Owner, default role = Ready-made (Jafar, an
 `.action`; no plurals are needed). Shared keys: `common.account-line.seller` = "This email is about
 your seller account. A customer account with the same email is separate." (also `.admin`,
 `.customer`); `common.ignore` = "If you didn't ask for this, you can ignore this email.";
-`common.footer` (L).
+`common.footer` (L). The mails have one key per part (docs/modules/notifications/mail-texts.md).
 
 | Template | Subject (en-AU) | Button |
 |---|---|---|

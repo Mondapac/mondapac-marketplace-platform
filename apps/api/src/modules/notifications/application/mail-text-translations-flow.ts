@@ -5,6 +5,7 @@ import {
   defaultFingerprint,
   defaultMailTexts,
 } from '../../../platform/mail/texts/edited-text';
+import { mailKey } from '../../../platform/mail/texts/compose-mail';
 import { TRANSLATED_MAILS } from '../../../platform/mail/texts/mail-registry';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { LanguagesFacade, MailTextInForce } from '../../languages';
@@ -22,10 +23,6 @@ export interface MailTextTranslationsDependencies {
   >;
   readonly languages: Pick<LanguagesFacade, 'syncMailText'>;
 }
-
-/** What the translation keys of a mail start with, without the last dot. */
-export const translatedMailKey = (mailId: string, stateId: string | null): string =>
-  stateId === null ? mailId : `${mailId}.${stateId}`;
 
 const isTranslated = ({ mailId }: MailTextRow): boolean => Object.hasOwn(TRANSLATED_MAILS, mailId);
 /** The mail, or its state, left the code. */
@@ -56,7 +53,7 @@ async function sameMeaningSince(
 
 /** The words of a mail that are sent now, as `composeInForce` reads them. */
 function inForceOf(row: MailTextRow, since: number): MailTextInForce {
-  const mail = translatedMailKey(row.mailId, row.stateId);
+  const mail = mailKey(row.mailId, row.stateId);
   const { revision } = row;
   const base = { mail, revision, sameMeaningSince: since };
   // Not in the code any more: nothing of it is sent, so a paragraph that was added ends too.

@@ -103,7 +103,7 @@ export class SendCreditConfirmationMail extends UseCase<
     const { request, to } = loaded.value;
 
     const minted = this.deps.creditCodes.mint(market, codeId);
-    const composed = this.deps.composer.compose(market, {
+    const composed = await this.deps.composer.compose(market, {
       template: 'credit-confirmation-code',
       population: 'customer',
       code: minted.code,
@@ -111,12 +111,9 @@ export class SendCreditConfirmationMail extends UseCase<
       requestedAt: request.createdAt,
     });
     await this.deps.transport.send({
-      mail: composed.mail,
+      ...composed,
       to,
       from: this.deps.policy.mailSender(market),
-      subject: composed.subject,
-      text: composed.text,
-      family: composed.family,
       marketId: market.marketId,
     });
     const stored = await unitOfWork.runOnce(market, input.delivery, async () =>

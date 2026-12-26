@@ -3,7 +3,9 @@
 Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.2, 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
 registry. Every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
-of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and the eight of `notifications` to sellers, admins and support (2.2). No text of a mail changed. PR 0.2 added
+of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and
+the eight of `notifications` to sellers, admins and support (2.2). So are the nine account and sign-in mails of a customer (1.2)
+and the 23 account mails of sellers, admins and agents (2.1). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
 them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
@@ -32,7 +34,9 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 | `lock`     | Why nobody may edit it: `data` (labels of values), `safety`, `shared` (said by several mails, or the layout goes by its words), `condition` (a promise or limit); `null` = editable                                         |
 | `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
-| `optional` | Left out when its value is empty (tracking number); a text, when a slot it must keep has no value (the reason of an admin)                                         |
+| `optional` | Left out when its value is empty (tracking number); a text, when a slot it must keep has no value (the reason of an admin, the store credit lock)                                         |
+| `key`      | The whole translation key of a sentence that several mails share (`identity.mail.common.*`); its English is the same in each, else the manifest build fails         |
+| `apart`    | A code under a sentence with its own colon: a paragraph of its own                                                                                                 |
 | `keep`     | May be reworded but not left out: a locked part speaks of it, or the mail makes no sense without it |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
 
@@ -51,6 +55,9 @@ the English one. `LaidOutMailTransport` uses `MailMessage.document` when it is t
 mails without parts and for campaign emails.
 
 `parts/*.ts` may only `import type`: the translation kit reads these files without a build.
+
+A text part of the type `row` is "Label: words" and is shown like a fact: its first colon ends the label. A text without a
+colon is a plain paragraph.
 
 **English mails.** Mails to sellers, admins and agents are in English in every Market, so their parts are in
 `english-parts/`, which the translation kit does not read: they get no translation key. `TRANSLATED_MAILS` holds the
@@ -140,6 +147,51 @@ The default stays in code. An edit is a row of `notifications.mail_texts`; no ro
 Tables: `mail_texts` (in force, draft, `version` for concurrent editors, `revision` of the last publish),
 `mail_text_revisions` (append-only by rights and trigger; `published`, `reset`, `all-reset`) and `outbox`.
 The database refuses a second row for a mail without states too (`NULLS NOT DISTINCT`). `down.sql` refuses while a text exists.
+
+## The account mails of a customer (`parts/account-mails.ts`, 1.2)
+
+`identity` composes them in `CatalogueMailComposer`, which reads `MAIL_TEXTS` only for one that can be edited.
+
+**One sentence may be edited**: "If you forgot your password, you can reset it on the sign-in page." of `existing-account`. The
+owner opened only what explains; in these mails every other sentence says what happened or will happen, what to do with the
+link or code, how long it works or "if this wasn't you". Subject, heading and button are locked too, also of the two mails with
+the topic `account`: anybody can have them sent to somebody else's address. No paragraph is added or left out in any of
+the nine. A test pins this. The parts are cut fine enough to open a sentence later by its `lock` alone.
+
+- `EDITABLE_MAIL_IDS` leaves out a mail without an open part, and the composer does not wait for the store to send one.
+- Their English is only in the parts. A Market with another default language needs every part key in its `identity`
+  catalogue: the API does not start when one is missing, has other slots, or puts a code or a reason in a subject. An edited
+  text cannot do that either: the subject of a mail with a code is locked and slots are checked.
+- A value that is missing stops the send, as before: such a mail never leaves with `{url}` in it.
+
+## The account mails of sellers, admins and agents (`english-parts/account-mails.ts`, 2.1)
+
+15 mails of sellers, 7 of admins and 1 of agents, with the same rule as the customer's: only a sentence that helps the reader is
+open. One each in seven texts, always the part `help`:
+
+| Mail                               | The open sentence                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `existing-account.seller`          | How to reset a forgotten password                                             |
+| `welcome.seller`, state `approval` | Sign in, tell us about the business and the shop, then submit the application |
+| `welcome.seller`, `no-approval`    | Sign in to go to the seller panel                                             |
+| `seller-approved.seller`           | Begin with the three steps                                                    |
+| `seller-rejected.seller`           | Where to see the status, and whom to ask                                      |
+| `seller-suspended.seller`          | Whom to ask                                                                   |
+| `reviewer-notice.admin`            | Open the review queue                                                         |
+
+- Locked as `condition`: what we decided, when we review, that a seller can't sell before the approval, that saved steps are kept,
+  the three steps and what a new product still needs. Locked as `data`: the reason an admin wrote, which stands in one part and
+  whose slot no other part may use, so it never gets into a subject.
+- No paragraph is added or left out in any of them.
+- `seller-sign-up-code.seller` is the customer's code mail (`codeMail`) with its own words, all locked. Its family stays `account`.
+- The six security mails of admins are view only, have no open part, and are composed without asking the store.
+- The parts that customers, sellers and admins share are the same constants of `parts/account-mails.ts`. The six shared lines
+  are also in `config/locales/en/identity.json`; a test keeps them equal.
+- A Market with another default language sends them in that language, as before: its `identity` catalogue needs a key for every
+  part, with the state in it (`identity.mail.welcome.seller.approval.help`), and the API does not start without one.
+- The layout no longer reads a reason. One with words such as "requested on" or "if this was not you" turned the paragraph into
+  small print or a warning, and a line such as "Verify: https://…" became a button; now it is always plain, one paragraph for
+  each line. The plain text is the same.
 
 ## What an edited text may say (`content-rules.ts`, PR 1.1)
 
@@ -246,7 +298,8 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 
 ## Translations
 
-- One key per part: `<mail id>.<part id>` instead of `<mail id>.body`. The subject key did not change.
+- One key per part: `<mail id>.<part id>` instead of `<mail id>.body`, or the part's own `key`. A mail with states has the
+  state in it: `<mail id>.<state id>.<part id>` (`mailKey`). The subject key did not change.
 - A mail is sent in the customer's language only when **every** part has a live text (also an optional part that
   this mail does not show) and every phrase, and for a marketing mail the shared marketing footer with its sender,
   link and contact. Under its `--` line the link and the contact must each end a line of their own after a label and a colon (`:` or `：`), or
@@ -292,6 +345,14 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   `part-not-collected`, `part-not-ready` and `part-rejected` with `.refund-note` and `.other-sellers`;
   `order-ready-pickup.how-to-collect` and `.safety`; `order-shipped.tracking-number` and `.tracking-link`;
   `welcome-offer.opening` and `.how-it-works`.
+- **Account mails (1.2) are not carried over.** Texts that stayed whole kept their key. Eight bodies were cut inside a line,
+  where no rule can tell which words of a translation belong to which part, so their 18 new keys start as Missing and the
+  mails are English until someone translates them: `existing-account` (`event`, `help`), `reset-password`
+  (`instruction`, `sessions`), `password-changed` (`event`, `sessions`), `confirm-email-change` (`event`, `sessions`,
+  `expiry`), `email-change-requested` (`event`, `until-then`), `email-changed` (`event`, `sessions`, `old-address`) and
+  `limits` and `never-share` of both codes, all with the prefix `identity.mail.` and `.customer.` before the part. The draft file has
+  the Persian and Arabic words of each, cut by hand. These mails are sent in the Market's language until 1.4, also
+  when the preview of 1.5 shows one in another language.
 - `scripts/ops-data/translations/draft-fa-ar.json` has the keys of the first 19 mails, not of the five automatic
   mails and `points-change`: translate those too. It has no text where the English changed since the
   draft, so eleven of the 19 still need words: the refund note of the eight refund and cancellation mails, two parts of
@@ -299,18 +360,24 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 
 ## For the next PRs of the plan
 
+- **1.4, the customer's language.** `compose` needs the reader's language (the page's for a visitor); `valuesOf` must format
+  dates and durations in it, not in the Market's; `composeTyped` passes the texts of that language and hands on
+  `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
+- **1.6, the panel.** Eight of the nine account mails have no editable part: show them, and say why.
+- **Before `mailTexts.editing` goes on, from 2.1** (FE-20261226-account-mail-content-rules). The open sentences of the seller account mails tell people to
+  sign in or contact support. The content rules do not refuse yet: a request to pay a fee, words that imitate a
+  locked label ("The reason from Mondapac", which stands beside the open sentence of `seller-suspended`), words that contradict a
+  locked sentence ("you can sell now" in `welcome.seller`, `approval`), and a text without real words (".").
+- **1.6.** Eleven seller and agent account mails have no editable part: show them, and say why. Name the state of `welcome.seller`. Show an open
+  sentence inside its whole paragraph, so that a contradiction with the locked words beside it is seen.
+- **A translated mail with states** (none today): `isProtectedMailText` reads the parts of the mail: give it those of the
+  state when a state has its own. `composeInForce`, the boot checks and the follow job share `mailKey`.
 - The table key and the read port of edited texts hold a **state id**, null for a mail without states. Parts that differ per state are in `MailState.texts`.
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
-- Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
 - Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
   typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
   required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive.
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
-- **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed for the
-  topic `security` and where the registry says `paragraphs: 'fixed'`: decide it for the `account` mails with a code or link (confirm email, confirm email change, existing
-  account, invitations), and lock their safety lines.
-- **1.2 and later, a mail with states**: the key that `composeMail` uses and `translatedMailKey` (`mail-text-translations-flow.ts`) must be the
-  same, `<mail id>.<state id>`. `isProtectedMailText` reads the parts of the mail: give it the parts of the state when a state has its own.
 - **1.6.** The publish dialog shows the two choices only when `translationLanguages` is above 0; with 0 or null it sends `meaning-changed`. A small fix is the choice that keeps them.
   The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail: a list needs one grouped query.
 - **1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
@@ -320,7 +387,7 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
   (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
-- **2.1.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
+- **Next mails.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
 - **Seller mails** (2.x): give a part `holdsNext` when what follows belongs to it, so that no added paragraph can stand between them.
 - **Claims in certificate mails.** The content rules do not know "Your offers now show the badge" (no certification word in it), so the
@@ -347,6 +414,8 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 
 ## Known limits
 
+- An edited mail is English also in a Market with another default language, while its dates and `lang` stay the Market's.
+  Do not turn editing on for such a Market before 1.4.
 - The reason of a refund (`{reason}`) is an English phrase inside a translated mail, as before
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before

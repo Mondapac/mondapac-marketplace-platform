@@ -1,3 +1,4 @@
+import { partKey } from './compose-mail';
 import { MAILS, TRANSLATED_MAILS } from './mail-registry';
 import {
   isProtectedMailText,
@@ -224,9 +225,10 @@ describe('the texts that a second person approves with a code', () => {
 
   it('are the locked sentences, and not the words that an admin may write', () => {
     for (const mail of Object.keys(TRANSLATED_MAILS) as (keyof typeof TRANSLATED_MAILS)[]) {
-      for (const { id, lock, text } of partsOf(mail)) {
+      for (const part of partsOf(mail)) {
+        const { id, lock, text } = part;
         const names = /\b(?:codes?|passwords?)\b/iu.test(text);
-        expect([mail, id, isProtectedMailText(`${mail}.${id}`, text)]).toEqual([
+        expect([mail, id, isProtectedMailText(partKey(mail, part), text)]).toEqual([
           mail,
           id,
           names || (lock !== null && lock !== 'data'),

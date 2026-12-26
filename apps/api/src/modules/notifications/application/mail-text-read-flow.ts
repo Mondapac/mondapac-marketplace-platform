@@ -10,6 +10,7 @@ import {
   partChoices,
   type EditedMailText,
 } from '../../../platform/mail/texts/edited-text';
+import { mailKey } from '../../../platform/mail/texts/compose-mail';
 import type { MailPart } from '../../../platform/mail/texts/mail-parts';
 import {
   mailDefinition,
@@ -31,7 +32,6 @@ import {
 } from '../domain/mail-text';
 import { changedParts, textOrDefault, type ChangedPart } from './mail-text-words';
 import { draftView, type DraftView } from './mail-text-draft-flow';
-import { translatedMailKey } from './mail-text-translations-flow';
 import { fittingText } from './mail-text-publish-flow';
 import {
   editorOf,
@@ -198,7 +198,7 @@ export async function viewMailText(
           }),
     lastChanged: await lastChangeOf(deps, context, row),
     translationLanguages: Object.hasOwn(TRANSLATED_MAILS, mailId)
-      ? await deps.languages.mailLanguageCount(context, translatedMailKey(mailId, stateId))
+      ? await deps.languages.mailLanguageCount(context, mailKey(mailId, stateId))
       : null,
   });
 }

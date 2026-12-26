@@ -5,24 +5,34 @@ import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
 } from '../../../../../test/support/test-config';
+import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
 import {
   LocaleCatalogues,
   loadLocaleCatalogues,
 } from '../../../../platform/i18n/locale-catalogues';
+import { checkEditedText } from '../../../../platform/mail/texts/edited-text';
+import {
+  MAILS_WITH_PARTS,
+  mailTextsOf,
+  stateIdsOf,
+  type MailWithPartsId,
+} from '../../../../platform/mail/texts/mail-registry';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import type { IdentityMail } from '../../application/ports/identity-mails';
 import { RandomLinkTokens } from '../links/random-link-tokens';
 import {
   CatalogueMailComposer,
   formatDuration,
-  MAIL_KEYS,
+  mailKeysOf,
+  MailPartSlotsError,
   MissingMailCatalogueError,
   ReasonInSubjectError,
 } from './mail-catalogue';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const catalogues = loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS);
-const composer = new CatalogueMailComposer(markets, catalogues);
+const composer = new CatalogueMailComposer(markets, catalogues, NO_EDITED_MAIL_TEXTS);
 const URL_AU = 'https://storefront.au.mondapac.test/account/confirm-email#ml1_TOKEN';
 
 describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
@@ -30,12 +40,15 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(catalogues.locales()).toEqual(['en', 'ja']);
     for (const locale of catalogues.locales()) {
       const messages = catalogues.messages('identity', locale)!;
-      expect([locale, Object.keys(messages).sort()]).toEqual([locale, [...MAIL_KEYS].sort()]);
+      expect([locale, Object.keys(messages).sort()]).toEqual([
+        locale,
+        [...mailKeysOf(locale)].sort(),
+      ]);
     }
   });
 
-  it('writes the confirmation mail in the Market locale: AU en (formatted en-AU), 24 hours', () => {
-    const mail = composer.compose(testMarketContext('AU', 'default'), {
+  it('writes the confirmation mail in the Market locale: AU en (formatted en-AU), 24 hours', async () => {
+    const mail = await composer.compose(testMarketContext('AU', 'default'), {
       template: 'confirm-email',
       population: 'customer',
       url: URL_AU,
@@ -51,8 +64,8 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toMatch(/<[a-z]/i);
   });
 
-  it('writes the confirmation mail in the Market locale: ZZ ja (formatted ja-ZZ), 12 hours', () => {
-    const mail = composer.compose(testMarketContext('ZZ', 'default'), {
+  it('writes the confirmation mail in the Market locale: ZZ ja (formatted ja-ZZ), 12 hours', async () => {
+    const mail = await composer.compose(testMarketContext('ZZ', 'default'), {
       template: 'confirm-email',
       population: 'customer',
       url: 'https://storefront.zz.test/konto/bestaetigen?ref=mail#ml1_TOKEN',
@@ -65,8 +78,8 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toContain('Mondapac customer');
   });
 
-  it('writes the seller sign-up code with no link, and no code in the subject', () => {
-    const mail = composer.compose(testMarketContext('AU', 'default'), {
+  it('writes the seller sign-up code with no link, and no code in the subject', async () => {
+    const mail = await composer.compose(testMarketContext('AU', 'default'), {
       template: 'seller-sign-up-code',
       population: 'seller',
       code: '012345',
@@ -75,7 +88,12 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     });
 
     expect(mail.subject).toBe('Your Mondapac seller sign-up code');
-    expect(mail.text).toMatch(/\n012345\n/);
+    expect(mail.text.split('\n\n').slice(0, 3)).toEqual([
+      'Confirm your email',
+      'Enter this code on the Mondapac page where you are creating your seller account:',
+      '012345',
+    ]);
+    expect(mail.text.split('\n\n')).toHaveLength(7);
     expect(mail.text).toContain('5 minutes');
     expect(mail.text).toContain('Mondapac will never ask you for it.');
     expect(mail.text).not.toMatch(/https?:|\{[a-z]+\}/);
@@ -100,6 +118,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       return new CatalogueMailComposer(
         new MarketRegistry(new Map([...configs, [au.code, switched]])),
         catalogues,
+        NO_EDITED_MAIL_TEXTS,
       );
     };
     const changedAt = Temporal.Instant.from('2026-10-14T10:00:00Z');
@@ -115,25 +134,27 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     } as const;
     const au = testMarketContext('AU', 'default');
 
-    it('is told in both notices of a customer where credit can be spent', () => {
+    it('is told in both notices of a customer where credit can be spent', async () => {
       const on = composerWith(true, true);
-      expect(on.compose(au, passwordChanged('customer')).text).toContain(SENTENCE);
-      expect(on.compose(au, emailChanged).text).toContain(SENTENCE);
-      expect(on.compose(au, passwordChanged('seller')).text).not.toContain('store credit');
+      expect((await on.compose(au, passwordChanged('customer'))).text).toContain(SENTENCE);
+      expect((await on.compose(au, emailChanged)).text).toContain(SENTENCE);
+      expect((await on.compose(au, passwordChanged('seller'))).text).not.toContain('store credit');
     });
 
     it.each([
       [false, true],
       [true, false],
-    ])('is not told with spending %s and the confirmation %s', (spend, confirmation) => {
+    ])('is not told with spending %s and the confirmation %s', async (spend, confirmation) => {
       const off = composerWith(spend, confirmation);
-      expect(off.compose(au, passwordChanged('customer')).text).not.toContain('store credit');
-      expect(off.compose(au, emailChanged).text).not.toContain('store credit');
+      expect((await off.compose(au, passwordChanged('customer'))).text).not.toContain(
+        'store credit',
+      );
+      expect((await off.compose(au, emailChanged)).text).not.toContain('store credit');
     });
   });
 
-  it('writes the existing-account notice with the sign-in page and no token', () => {
-    const mail = composer.compose(testMarketContext('AU', 'default'), {
+  it('writes the existing-account notice with the sign-in page and no token', async () => {
+    const mail = await composer.compose(testMarketContext('AU', 'default'), {
       template: 'existing-account',
       population: 'customer',
       url: 'https://storefront.au.mondapac.test/account/sign-in',
@@ -144,14 +165,14 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toContain('ml1_');
   });
 
-  it('writes the seller confirmation and notice with the seller account line (slice 5)', () => {
-    const confirm = composer.compose(testMarketContext('AU', 'default'), {
+  it('writes the seller confirmation and notice with the seller account line (slice 5)', async () => {
+    const confirm = await composer.compose(testMarketContext('AU', 'default'), {
       template: 'confirm-email',
       population: 'seller',
       url: 'https://seller.au.mondapac.test/confirm-email#ml1_TOKEN',
       lifetimeMinutes: 1440,
     });
-    const notice = composer.compose(testMarketContext('ZZ', 'default'), {
+    const notice = await composer.compose(testMarketContext('ZZ', 'default'), {
       template: 'existing-account',
       population: 'seller',
       url: 'https://seller.zz.test/konto/anmelden',
@@ -166,8 +187,8 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
   it.each([
     [true, 'We start our review after you submit it.', 'Continue your application'],
     [false, 'Sign in to go to your seller panel.', 'View your account'],
-  ])('writes the seller welcome (E2) by approval: required %s', (required, body, action) => {
-    const mail = composer.compose(testMarketContext('AU', 'default'), {
+  ])('writes the seller welcome (E2) by approval: required %s', async (required, body, action) => {
+    const mail = await composer.compose(testMarketContext('AU', 'default'), {
       template: 'welcome',
       population: 'seller',
       url: 'https://seller.au.mondapac.test/sign-in',
@@ -187,8 +208,8 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     [false, '出品者パネル', 'アカウントを見る'],
   ])(
     'writes the welcome in the synthetic Market locale too: required %s',
-    (required, body, action) => {
-      const mail = composer.compose(testMarketContext('ZZ', 'default'), {
+    async (required, body, action) => {
+      const mail = await composer.compose(testMarketContext('ZZ', 'default'), {
         template: 'welcome',
         population: 'seller',
         url: 'https://seller.zz.test/konto/anmelden',
@@ -204,9 +225,9 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
   it.each([
     ['AU', 'Get ready to sell', 'submit its offer'],
     ['ZZ', '販売の準備をする', '出品情報を提出'],
-  ])('tells an approved seller (E4) what to do next: market %s', (code, action, offers) => {
+  ])('tells an approved seller (E4) what to do next: market %s', async (code, action, offers) => {
     const url = 'https://seller.example.test/sign-in';
-    const mail = composer.compose(testMarketContext(code, 'default'), {
+    const mail = await composer.compose(testMarketContext(code, 'default'), {
       template: 'seller-approved',
       population: 'seller',
       url,
@@ -235,8 +256,8 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     ],
   ])(
     'writes the reviewer notice (E3, identity design 8.7) in the %s locale: fixed text, the queue link',
-    (code, url, subject, action, accountLine) => {
-      const mail = composer.compose(testMarketContext(code, 'default'), {
+    async (code, url, subject, action, accountLine) => {
+      const mail = await composer.compose(testMarketContext(code, 'default'), {
         template: 'reviewer-notice',
         population: 'admin',
         url,
@@ -259,8 +280,8 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
 
   it.each(['reset', 'locked', 'replaced'] as const)(
     'writes the seller two-step notice for a %s change, with no placeholder left',
-    (change) => {
-      const mail = composer.compose(testMarketContext('AU', 'default'), {
+    async (change) => {
+      const mail = await composer.compose(testMarketContext('AU', 'default'), {
         template: 'second-factor-changed',
         population: 'seller',
         change,
@@ -272,9 +293,9 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     },
   );
 
-  it('gives the reviewer notice no field for seller data (Jafar: canary seller)', () => {
+  it('gives the reviewer notice no field for seller data (Jafar: canary seller)', async () => {
     const canary = { sellerName: 'Canary Seller Wombat', sellerEmail: 'canary@seller.test' };
-    const mail = composer.compose(testMarketContext('AU', 'default'), {
+    const mail = await composer.compose(testMarketContext('AU', 'default'), {
       template: 'reviewer-notice',
       population: 'admin',
       url: 'https://admin.au.mondapac.test/sellers/awaiting-review',
@@ -288,14 +309,14 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     }
   });
 
-  it('refuses a population without a mail', () => {
-    expect(() =>
+  it('refuses a population without a mail', async () => {
+    await expect(
       composer.compose(testMarketContext('AU', 'default'), {
         template: 'existing-account',
         population: 'admin',
         url: 'https://x.test/',
       }),
-    ).toThrow(/admin/);
+    ).rejects.toThrow(/admin/);
   });
 
   it('refuses at construction a catalogue that puts the reason in a subject (Hassan L2)', () => {
@@ -310,8 +331,10 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       ]),
     );
 
-    expect(() => new CatalogueMailComposer(markets, bad)).toThrow(ReasonInSubjectError);
-    expect(() => new CatalogueMailComposer(markets, bad)).toThrow(
+    expect(() => new CatalogueMailComposer(markets, bad, NO_EDITED_MAIL_TEXTS)).toThrow(
+      ReasonInSubjectError,
+    );
+    expect(() => new CatalogueMailComposer(markets, bad, NO_EDITED_MAIL_TEXTS)).toThrow(
       /identity\.mail\.seller-suspended\.seller\.subject/,
     );
   });
@@ -332,10 +355,143 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
       ]),
     );
 
-    expect(() => new CatalogueMailComposer(markets, auOnly)).toThrow(MissingMailCatalogueError);
-    expect(() => new CatalogueMailComposer(markets, lacking)).toThrow(
+    expect(() => new CatalogueMailComposer(markets, auOnly, NO_EDITED_MAIL_TEXTS)).toThrow(
+      MissingMailCatalogueError,
+    );
+    expect(() => new CatalogueMailComposer(markets, lacking, NO_EDITED_MAIL_TEXTS)).toThrow(
       /lacks identity\.mail\.common\.footer/,
     );
+  });
+
+  /** The catalogues with one text of ja changed, or left out. */
+  const withJapanese = (key: string, text: string | undefined) => {
+    const rest = Object.fromEntries(
+      Object.entries(catalogues.messages('identity', 'ja')!).filter(([name]) => name !== key),
+    );
+    return new LocaleCatalogues(
+      new Map([
+        ['en', new Map([['identity', catalogues.messages('identity', 'en')!]])],
+        ['ja', new Map([['identity', text === undefined ? rest : { ...rest, [key]: text }]])],
+      ]),
+    );
+  };
+
+  it.each([
+    ['part is missing', 'email-changed.customer.old-address', undefined, MissingMailCatalogueError],
+    ['subject holds the code', 'sign-in-code.customer.subject', '{code}', ReasonInSubjectError],
+    [
+      'part lost its slot',
+      'confirm-email-change.customer.expiry',
+      '一度だけ。',
+      MailPartSlotsError,
+    ],
+    ['part has a slot too many', 'email-changed.customer.sessions', '{url}', MailPartSlotsError],
+    ['state lacks a part', 'welcome.seller.no-approval.help', undefined, MissingMailCatalogueError],
+    ['reason is lost', 'seller-rejected.seller.reason', '理由。', MailPartSlotsError],
+    ['reason is in another part', 'seller-rejected.seller.help', '{reason}', MailPartSlotsError],
+  ])('refuses at construction a language whose %s', (_what, key, text, error) => {
+    const bad = withJapanese(`identity.mail.${key}`, text);
+    const make = () => new CatalogueMailComposer(markets, bad, NO_EDITED_MAIL_TEXTS);
+    expect(make).toThrow(error);
+    expect(make).toThrow(key);
+  });
+
+  it('says a shared text in the same words in every mail and in the catalogue', () => {
+    const english = catalogues.messages('identity', 'en')!;
+    const shared = MAILS_WITH_PARTS.flatMap((id) =>
+      stateIdsOf(id).flatMap((state) => mailTextsOf(id, state)!.parts),
+    ).filter(({ key }) => key !== undefined && english[key] !== undefined);
+    expect(new Set(shared.map(({ key }) => key))).toEqual(new Set(Object.keys(english)));
+    for (const { key, text } of shared) expect([key, text]).toEqual([key, english[key!]]);
+  });
+
+  it('refuses to send a mail without a value it needs, link and code included', async () => {
+    const au = testMarketContext('AU', 'default');
+    const link = { template: 'confirm-email', population: 'customer', lifetimeMinutes: 60 };
+    const code = { template: 'sign-in-code', population: 'customer', code: '482913' };
+    await expect(composer.compose(au, link as IdentityMail)).rejects.toThrow('{url} has no value');
+    await expect(composer.compose(au, code as IdentityMail)).rejects.toThrow('has no value');
+  });
+
+  describe('with words an admin put in force', () => {
+    const au = testMarketContext('AU', 'default');
+    const editedText = (id: MailWithPartsId, state: string | null, help: string) => {
+      const checked = checkEditedText(id, state, { texts: { help }, removed: [], added: [] });
+      if (!checked.fits) throw new Error(JSON.stringify(checked.problems));
+      return checked.texts;
+    };
+    const inForce = jest.fn();
+    const edited = new CatalogueMailComposer(markets, catalogues, { inForce });
+    beforeEach(() => inForce.mockReset());
+
+    it.each(['customer', 'seller'] as const)(
+      'writes them in the mail of a %s',
+      async (population) => {
+        const id = `identity.mail.existing-account.${population}` as const;
+        const texts = editedText(id, null, 'The sign-in page helps you to get back in.');
+        inForce.mockResolvedValue({ of: (mail: string) => (mail === id ? texts : null) });
+        const mail = await edited.compose(au, {
+          template: 'existing-account',
+          population,
+          url: 'https://x.test/sign-in',
+        });
+        expect(inForce).toHaveBeenCalledWith(au);
+        expect(mail.text).toContain(
+          'nothing was changed. The sign-in page helps you to get back in.',
+        );
+        expect(mail.document.blocks).toHaveLength(1);
+        expect(mail).toMatchObject({ mail: id, family: 'account' });
+      },
+    );
+
+    it('writes them only in the state they are for', async () => {
+      const id = 'identity.mail.welcome.seller';
+      const texts = editedText(id, 'approval', 'Tell us about your shop.');
+      inForce.mockResolvedValue({
+        of: (mail: string, state: string | null) =>
+          mail === id && state === 'approval' ? texts : null,
+      });
+      const welcome = (approvalRequired: boolean) =>
+        edited.compose(au, {
+          template: 'welcome',
+          population: 'seller',
+          url: 'https://x.test/sign-in',
+          approvalRequired,
+        });
+      expect((await welcome(true)).text).toContain(
+        'account is open. Tell us about your shop. We start our review after you submit it.',
+      );
+      expect((await welcome(false)).text).toBe(
+        (
+          await composer.compose(au, {
+            template: 'welcome',
+            population: 'seller',
+            url: 'https://x.test/sign-in',
+            approvalRequired: false,
+          })
+        ).text,
+      );
+    });
+
+    it('asks for none in a mail without a word to edit, nor in a security mail of an admin', async () => {
+      const changedAt = Temporal.Instant.from('2026-10-14T01:02:03Z');
+      const link = { url: 'https://x.test/#t', lifetimeMinutes: 60 };
+      const code = { code: '482913', lifetimeMinutes: 10, requestedAt: changedAt };
+      const mails: readonly IdentityMail[] = [
+        { template: 'sign-in-code', population: 'customer', ...code },
+        { template: 'seller-sign-up-code', population: 'seller', ...code },
+        { template: 'reset-password', population: 'seller', ...link },
+        { template: 'invitation', population: 'agent', ...link },
+        { template: 'reset-password', population: 'admin', ...link },
+        { template: 'password-changed', population: 'admin', changedAt },
+        { template: 'other-sessions-signed-out', population: 'admin', changedAt },
+        { template: 'enrol-second-factor', population: 'admin', ...link },
+        { template: 'invitation', population: 'admin', ...link },
+        { template: 'second-factor-changed', population: 'admin', change: 'reset', changedAt },
+      ];
+      for (const mail of mails) await edited.compose(au, mail);
+      expect(inForce).not.toHaveBeenCalled();
+    });
   });
 
   it('formats a lifetime as hours when whole, else minutes', () => {

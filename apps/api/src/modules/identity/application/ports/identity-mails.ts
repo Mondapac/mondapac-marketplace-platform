@@ -1,4 +1,5 @@
 import type { MarketContext, Population, Temporal } from '@mondapac/shared-kernel';
+import type { MailDocument } from '../../../../platform/mail/layout/mail-document';
 import type { RegisteredMailId } from '../../../../platform/mail/texts/mail-registry';
 
 /**
@@ -204,36 +205,24 @@ export type IdentityMail =
     };
 
 /**
- * The family of the Mondapac email standard v1.0 (section 3) a mail of `identity` belongs to.
- * Customer mails that sign in, change credentials or contact are `security`; the other customer
- * mails, and every seller and admin mail (the standard: one pill for them), are `account`.
+ * The family of the Mondapac email standard v1.0 (section 3) a mail of `identity` belongs to; its typed
+ * parts name it. Customer mails that sign in, change credentials or contact are `security`; the other
+ * customer mails, and every seller and admin mail (the standard: one pill for them), are `account`.
  */
 export type IdentityMailFamily = 'account' | 'security';
 
-const CUSTOMER_SECURITY_MAILS: ReadonlySet<IdentityMail['template']> = new Set([
-  'credit-confirmation-code',
-  'sign-in-code',
-  'reset-password',
-  'password-changed',
-  'email-change-requested',
-  'email-changed',
-] as IdentityMail['template'][]);
-
-export function identityMailFamily(mail: IdentityMail): IdentityMailFamily {
-  return mail.population === 'customer' && CUSTOMER_SECURITY_MAILS.has(mail.template)
-    ? 'security'
-    : 'account';
-}
-
 /**
  * A rendered mail: the composed plain text (identity design 9; HF13). The mail transport lays it
- * out by the email standard and escapes every value it puts in the HTML part.
+ * out by the email standard and escapes every value it puts in the HTML part. A sender passes it on
+ * whole, so that the transport also gets the document.
  */
 export interface ComposedMail {
   /** Which mail it is, in the registry of all mails. */
   readonly mail: RegisteredMailId;
   readonly subject: string;
   readonly text: string;
+  /** The mail as typed parts. */
+  readonly document: MailDocument;
   readonly family: IdentityMailFamily;
 }
 
@@ -241,9 +230,10 @@ export interface ComposedMail {
  * Renders a mail of `identity` (identity design 9, translation keys `identity.mail.<template>`):
  * named placeholders, no ICU, the lifetime as a duration so no zone is needed (ADR-0005
  * decision 3). Throws when the Market's locale has no catalogue, which the module checks at boot.
+ * Reads the edited texts in force (ADR-0075), so it is called outside a unit of work.
  */
 export interface IdentityMailComposer {
-  compose(market: MarketContext, mail: IdentityMail): ComposedMail;
+  compose(market: MarketContext, mail: IdentityMail): Promise<ComposedMail>;
 }
 
 /** Nest token of the {@link IdentityMailComposer}. */
