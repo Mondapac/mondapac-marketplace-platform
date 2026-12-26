@@ -4,10 +4,10 @@ import {
   BackLink,
   Banner,
   Button,
-  Card,
-  CARD_TABLE,
   Dialog,
   FileButton,
+  Icon,
+  type IconName,
   LinkButton,
   RadioGroup,
   saveFile,
@@ -17,18 +17,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
 import { toCsv } from '../../assistant-insights/export-file.ts';
-import {
-  FileRow,
-  ImportFooter,
-  ImportSection,
-  ImportTiles,
-  type Tile,
-} from '../../catalog/import/import-parts.tsx';
+import { ImportSection } from '../../catalog/import/import-parts.tsx';
 import { readAsBase64 } from '../../categories/import/import-model.ts';
 import { languageLabel } from '../../shared/intl.ts';
 import { TRANSLATIONS_HREF, type TranslationLanguage } from '../types.ts';
 import {
   FILE_IMPORT_PATH,
+  holdsAiDrafts,
   MAX_FILE_BYTES,
   problemOf,
   savedIn,
@@ -61,8 +56,10 @@ export function UploadTranslatorFile({
   const locale = useLocale();
   const number = (value: number) => formatNumber(value, locale);
   const [file, setFile] = useState<Chosen | null>(null);
-  /** The drafts that AI wrote have a file of their own: a wrong choice is refused by its columns. */
+  /** The drafts that AI wrote have a file of their own, with other columns. */
   const [aiDrafts, setAiDrafts] = useState(false);
+  /** The page chose AI drafts itself, because the file has the columns of one. */
+  const [recognised, setRecognised] = useState(false);
   const [asDraft, setAsDraft] = useState(false);
   const [report, setReport] = useState<UploadReport | null>(null);
   const [busy, setBusy] = useState<'checking' | 'saving' | null>(null);
@@ -83,17 +80,37 @@ export function UploadTranslatorFile({
     setProblem(problemOf(failure, saving));
   };
 
-  async function send(chosen: Chosen, draft: boolean, dryRun: boolean): Promise<void> {
+  async function send(
+    chosen: Chosen,
+    {
+      draft = asDraft,
+      ai = aiDrafts,
+      dryRun,
+    }: { readonly draft?: boolean; readonly ai?: boolean; readonly dryRun: boolean },
+  ): Promise<void> {
     if (working.current) return;
     working.current = true;
     setBusy(dryRun ? 'checking' : 'saving');
     setProblem(null);
-    const answer = await callApi<UploadReport>(
-      'POST',
-      FILE_IMPORT_PATH,
-      { language: language.code, data: chosen.data, asDraft: draft, aiDrafts, dryRun },
-      csrfToken,
-    );
+    const post = (asAi: boolean) =>
+      callApi<UploadReport>(
+        'POST',
+        FILE_IMPORT_PATH,
+        { language: language.code, data: chosen.data, asDraft: draft, aiDrafts: asAi, dryRun },
+        csrfToken,
+      );
+    let answer = await post(ai);
+    // A file of AI drafts sent as a translator's work is checked as what it is. Never the other way:
+    // that a person did the work is for the person to say.
+    if (!answer.ok && dryRun && !ai && holdsAiDrafts(answer.failure, language.englishName)) {
+      const second = await post(true);
+      if (second.ok) {
+        setAiDrafts(true);
+        setRecognised(true);
+      }
+      // No file of AI drafts either: the first refusal names the columns the person can look for.
+      if (second.ok || second.failure.code !== answer.failure.code) answer = second;
+    }
     working.current = false;
     setBusy(null);
     setConfirming(false);
@@ -120,7 +137,11 @@ export function UploadTranslatorFile({
     }
     const chosen = { name: picked.name, data };
     setFile(chosen);
-    await send(chosen, asDraft, true);
+    // The page's own choice was for the last file only.
+    const ai = aiDrafts && !recognised;
+    setAiDrafts(ai);
+    setRecognised(false);
+    await send(chosen, { ai, dryRun: true });
   }
 
   // The step that replaces the one the person was on takes the focus.
@@ -146,21 +167,13 @@ export function UploadTranslatorFile({
     </FileButton>
   );
   const saved = report === null ? 0 : savedIn(report);
-  const outcome =
-    report === null
-      ? ''
-      : report.dryRun
-        ? saved === 0
-          ? t('result.nothing')
-          : report.refused > 0
-            ? t('result.some', { count: saved, refused: report.refused })
-            : t('result.ready', { count: saved })
-        : report.refused > 0
-          ? t('result.saved-some', { count: saved, refused: report.refused })
-          : t('result.saved', { count: saved });
+  const { title, detail } =
+    report === null ? { title: '', detail: null } : outcomeOf(report, saved, t);
+  const switched = recognised && report?.dryRun === true ? t('recognised') : null;
+  const outcome = [title, [detail, switched].filter(Boolean).join(' ')].filter(Boolean).join('. ');
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <BackLink href={back} label={t('back')} />
       {problem === null ? null : (
         <div ref={problemBox} tabIndex={-1} className="outline-none!">
@@ -177,7 +190,7 @@ export function UploadTranslatorFile({
                 <button
                   type="button"
                   className="font-medium underline"
-                  onClick={() => void send(file, asDraft, true)}
+                  onClick={() => void send(file, { dryRun: true })}
                 >
                   {t('check-again')}
                 </button>
@@ -207,6 +220,7 @@ export function UploadTranslatorFile({
             ]}
             onChange={(value) => {
               setAiDrafts(value === 'ai');
+              setRecognised(false);
               // The other kind of file has other columns: the last file and its refusal are over.
               setFile(null);
               setProblem(null);
@@ -221,70 +235,71 @@ export function UploadTranslatorFile({
         </ImportSection>
       ) : (
         <div ref={result} tabIndex={-1} className="flex flex-col gap-6 outline-none!">
-          {file === null ? null : (
-            <FileRow
-              name={file.name}
-              meta={t('rows', { count: report.rowsRead })}
-              action={picker(t('choose.another'))}
-            />
-          )}
-          <Banner tone={report.refused > 0 ? 'attention' : saved === 0 ? 'info' : 'success'}>
-            {outcome}
-          </Banner>
-          {report.dryRun && report.withoutVersions && report.replaced + report.confirmed > 0 ? (
-            <Banner tone="attention">{t('without-versions')}</Banner>
-          ) : null}
-          <ImportTiles tiles={tilesOf(report, number, t)} />
-          {report.replaced + report.confirmed + report.newClaims + report.kept + report.doubtful ===
-          0 ? null : (
-            <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-fg-secondary">
-              {report.replaced === 0 ? null : (
-                <li>{t(report.dryRun ? 'replaces' : 'replaced', { count: report.replaced })}</li>
-              )}
-              {report.confirmed === 0 ? null : (
-                <li>{t(report.dryRun ? 'confirms' : 'confirmed', { count: report.confirmed })}</li>
-              )}
-              {report.newClaims === 0 ? null : (
-                <li>{t('new-claims', { count: report.newClaims })}</li>
-              )}
-              {report.doubtful === 0 ? null : <li>{t('doubtful', { count: report.doubtful })}</li>}
-              {report.kept === 0 ? null : <li>{t('kept', { count: report.kept })}</li>}
-            </ul>
-          )}
-          {report.dryRun && !report.aiDrafts ? (
-            <RadioGroup
-              legend={t('mode.legend')}
-              name="translator-file-mode"
-              value={asDraft ? 'draft' : 'use'}
-              disabled={busy === 'saving' || file === null}
-              options={[
-                { value: 'use', label: t('mode.use'), help: t('mode.use-help') },
-                { value: 'draft', label: t('mode.draft'), help: t('mode.draft-help') },
-              ]}
-              onChange={(value) => {
-                // The radios stay enabled during a check, so the keyboard focus stays on them.
-                if (file === null || working.current) return;
-                setAsDraft(value === 'draft');
-                void send(file, value === 'draft', true);
-              }}
-            />
-          ) : null}
-          {report.refused === 0 ? null : <RefusedTable report={report} language={language} />}
-          <ImportFooter
-            end={
-              report.dryRun ? (
-                <Button
-                  disabled={saved === 0 || busy !== null}
-                  loading={busy === 'checking'}
-                  onClick={() => setConfirming(true)}
-                >
-                  {t('save', { count: saved })}
-                </Button>
-              ) : (
-                <LinkButton href={back}>{t('open-list')}</LinkButton>
-              )
-            }
-          />
+          <section className="overflow-hidden rounded-lg border border-line bg-surface">
+            {file === null ? null : (
+              <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
+                <Icon name="file" className="size-5 shrink-0 text-fg-muted" />
+                <div className="flex min-w-0 flex-1 basis-48 flex-col">
+                  <span className="break-words text-sm font-semibold text-fg">
+                    <bdi>{file.name}</bdi>
+                  </span>
+                  <span className="text-sm text-fg-muted">
+                    {t(report.aiDrafts ? 'kind.ai' : 'kind.translator')}
+                    {' · '}
+                    {t('rows', { count: report.rowsRead })}
+                  </span>
+                </div>
+                {picker(t('choose.another'))}
+              </div>
+            )}
+            <div className="flex items-start gap-3 p-5">
+              <OutcomeIcon
+                tone={report.refused > 0 ? 'attention' : saved === 0 ? 'info' : 'success'}
+              />
+              <div className="flex min-w-0 flex-col gap-1">
+                <h2 className="text-lg font-semibold text-fg">{title}</h2>
+                {detail === null ? null : <p className="text-sm text-fg-secondary">{detail}</p>}
+              </div>
+            </div>
+            <Counts counts={countsOf(report, number, t)} />
+            <Notes report={report} recognised={recognised} />
+            {report.dryRun && !report.aiDrafts ? (
+              <div className="border-t border-line p-5">
+                <RadioGroup
+                  legend={t('mode.legend')}
+                  name="translator-file-mode"
+                  value={asDraft ? 'draft' : 'use'}
+                  disabled={busy === 'saving' || file === null}
+                  options={[
+                    { value: 'use', label: t('mode.use'), help: t('mode.use-help') },
+                    { value: 'draft', label: t('mode.draft'), help: t('mode.draft-help') },
+                  ]}
+                  onChange={(value) => {
+                    // The radios stay enabled during a check, so the keyboard focus stays on them.
+                    if (file === null || working.current) return;
+                    setAsDraft(value === 'draft');
+                    void send(file, { draft: value === 'draft', dryRun: true });
+                  }}
+                />
+              </div>
+            ) : null}
+            {report.dryRun && saved === 0 ? null : (
+              <div className="flex justify-end border-t border-line px-5 py-4">
+                {report.dryRun ? (
+                  <Button
+                    disabled={busy !== null}
+                    loading={busy === 'checking'}
+                    onClick={() => setConfirming(true)}
+                  >
+                    {t('save', { count: saved })}
+                  </Button>
+                ) : (
+                  <LinkButton href={back}>{t('open-list')}</LinkButton>
+                )}
+              </div>
+            )}
+          </section>
+          {report.refused === 0 ? null : <RefusedRows report={report} language={language} />}
           <Dialog
             open={confirming}
             title={t('confirm.title', { count: saved, language: languageLabel(language, locale) })}
@@ -300,7 +315,7 @@ export function UploadTranslatorFile({
                 </Button>
                 <Button
                   loading={busy === 'saving'}
-                  onClick={() => (file === null ? undefined : void send(file, asDraft, false))}
+                  onClick={() => (file === null ? undefined : void send(file, { dryRun: false }))}
                 >
                   {t('confirm.save')}
                 </Button>
@@ -308,7 +323,7 @@ export function UploadTranslatorFile({
             }
           >
             <p>
-              {aiDrafts
+              {report.aiDrafts
                 ? t('confirm.ai')
                 : asDraft
                   ? t('confirm.draft')
@@ -335,44 +350,186 @@ export function UploadTranslatorFile({
   );
 }
 
+/** From here on the list of refused rows is higher than its box, so the keyboard has to reach it. */
+const SCROLLS_FROM = 3;
+
 type Texts = ReturnType<typeof useTranslations<'translations.file'>>;
 
-function tilesOf(
+/** What the check found or the save did: one line, and what it means for the person. */
+function outcomeOf(
+  report: UploadReport,
+  saved: number,
+  t: Texts,
+): { readonly title: string; readonly detail: string | null } {
+  const refused = report.refused;
+  if (report.dryRun) {
+    if (saved === 0) {
+      return {
+        title: t('result.nothing'),
+        detail:
+          refused > 0
+            ? t('result.nothing-refused', { refused })
+            : report.kept > 0
+              ? t('result.nothing-kept')
+              : t('result.nothing-new'),
+      };
+    }
+    return {
+      title: t('result.ready', { count: saved }),
+      detail: refused > 0 ? t('result.some', { refused }) : t('result.all'),
+    };
+  }
+  const parts = [
+    ...(refused > 0 ? [t('result.saved-some', { refused })] : []),
+    ...(report.asDraft && saved > 0
+      ? [t(report.aiDrafts ? 'result.saved-ai' : 'result.saved-drafts')]
+      : []),
+  ];
+  return {
+    title: t('result.saved', { count: saved }),
+    detail: parts.length === 0 ? null : parts.join(' '),
+  };
+}
+
+const OUTCOME: Readonly<
+  Record<'success' | 'attention' | 'info', { readonly icon: IconName; readonly look: string }>
+> = {
+  success: { icon: 'check', look: 'bg-success-bg text-success-fg' },
+  attention: { icon: 'alert-triangle', look: 'bg-attention-bg text-attention-fg' },
+  info: { icon: 'info', look: 'bg-info-banner text-info-fg' },
+};
+
+function OutcomeIcon({ tone }: { readonly tone: keyof typeof OUTCOME }) {
+  const { icon, look } = OUTCOME[tone];
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex size-10 shrink-0 items-center justify-center rounded-full ${look}`}
+    >
+      <Icon name={icon} className="size-5" />
+    </span>
+  );
+}
+
+interface Count {
+  readonly label: string;
+  readonly value: string;
+  readonly look?: string;
+  readonly note?: string;
+}
+
+/** The counts side by side; on a phone one line each. */
+function Counts({ counts }: { readonly counts: readonly Count[] }) {
+  return (
+    <dl
+      className={`grid gap-px border-t border-line bg-line ${counts.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'}`}
+    >
+      {counts.map((count) => (
+        <div
+          key={count.label}
+          className="grid grid-cols-[1fr_auto] content-start items-center gap-x-4 bg-surface px-5 py-3 md:grid-cols-1 md:py-4"
+        >
+          <dt className="text-sm text-fg-secondary">{count.label}</dt>
+          <dd
+            className={`text-lg font-semibold tabular-nums md:text-2xl ${count.look ?? 'text-fg'}`}
+          >
+            {count.value}
+          </dd>
+          {count.note === undefined ? null : (
+            <dd className="col-span-full text-xs text-fg-muted">{count.note}</dd>
+          )}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function countsOf(
   report: UploadReport,
   number: (value: number) => string,
   t: Texts,
-): readonly Tile[] {
+): readonly Count[] {
   return [
-    ...(report.asDraft
+    ...(report.aiDrafts
       ? [
+          { label: t('tile.ai-drafts'), value: number(report.drafts) },
           {
-            label: t(report.aiDrafts ? 'tile.ai-drafts' : 'tile.drafts'),
-            value: number(report.drafts),
+            label: t('tile.doubtful'),
+            value: number(report.doubtful),
+            ...(report.doubtful > 0
+              ? { look: 'text-attention-fg', note: t('tile.doubtful-note') }
+              : {}),
           },
         ]
-      : [
-          { label: t('tile.done'), value: number(report.reviewed), tone: 'success' as const },
-          {
-            label: t('tile.approval'),
-            value: number(report.needsApproval),
-            note: t('tile.approval-note'),
-          },
-        ]),
+      : report.asDraft
+        ? [{ label: t('tile.drafts'), value: number(report.drafts) }]
+        : [
+            { label: t('tile.done'), value: number(report.reviewed) },
+            {
+              label: t('tile.approval'),
+              value: number(report.needsApproval),
+              note: t('tile.approval-note'),
+            },
+          ]),
     {
       label: t('tile.same'),
       value: number(report.unchanged + report.empty),
-      note: t('tile.same-note', { count: report.empty }),
+      ...(report.empty > 0 ? { note: t('tile.same-note', { count: report.empty }) } : {}),
     },
     {
       label: t('tile.refused'),
       value: number(report.refused),
-      ...(report.refused > 0 ? { tone: 'critical' as const } : {}),
+      ...(report.refused > 0 ? { look: 'text-critical-fg' } : {}),
     },
   ];
 }
 
+/** What else the person should know before the save, or after it. Nothing when there is nothing. */
+function Notes({
+  report,
+  recognised,
+}: {
+  readonly report: UploadReport;
+  readonly recognised: boolean;
+}) {
+  const t = useTranslations('translations.file');
+  const { dryRun, replaced, confirmed, newClaims, kept } = report;
+  const notes: readonly { readonly text: string; readonly warning?: true }[] = [
+    ...(recognised && dryRun ? [{ text: t('recognised') }] : []),
+    ...(dryRun && report.withoutVersions && replaced + confirmed > 0
+      ? [{ text: t('without-versions'), warning: true as const }]
+      : []),
+    ...(replaced > 0 ? [{ text: t(dryRun ? 'replaces' : 'replaced', { count: replaced }) }] : []),
+    ...(confirmed > 0
+      ? [{ text: t(dryRun ? 'confirms' : 'confirmed', { count: confirmed }) }]
+      : []),
+    ...(newClaims > 0
+      ? [{ text: t('new-claims', { count: newClaims }), warning: true as const }]
+      : []),
+    ...(kept > 0 ? [{ text: t('kept', { count: kept }) }] : []),
+  ];
+  if (notes.length === 0) return null;
+  const warningsFirst = [
+    ...notes.filter((note) => note.warning),
+    ...notes.filter((note) => !note.warning),
+  ];
+  return (
+    <ul className="flex flex-col gap-3 border-t border-line p-5 text-sm text-fg-secondary">
+      {warningsFirst.map(({ text, warning }) => (
+        <li key={text} className="flex items-start gap-2">
+          <Icon
+            name={warning ? 'alert-triangle' : 'info'}
+            className={`mt-0.5 size-4 shrink-0 ${warning ? 'text-attention-fg' : 'text-fg-muted'}`}
+          />
+          <span className="min-w-0">{text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The refused rows with the reason in words, and the same list as a file for the translator. */
-function RefusedTable({
+function RefusedRows({
   report,
   language,
 }: {
@@ -402,68 +559,55 @@ function RefusedTable({
     );
   };
   return (
-    <Card flush>
-      <div
-        className="max-h-128 overflow-x-auto overflow-y-auto focus-visible:-outline-offset-2!"
-        tabIndex={0}
-        role="region"
-        aria-label={t('refused.caption')}
-      >
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('refused.caption')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr className="border-b border-line text-fg-muted">
-              <th scope="col" className="w-20 px-4 py-3 text-start font-medium">
-                {t('refused.row')}
-              </th>
-              <th scope="col" className="px-4 py-3 text-start font-medium">
-                {t('refused.key')}
-              </th>
-              <th scope="col" className="px-4 py-3 text-start font-medium">
-                {t('refused.reason')}
-              </th>
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {rows.map((row) => (
-              <tr key={row.rowNumber} className={CARD_TABLE.row}>
-                <th
-                  scope="row"
-                  className={`${CARD_TABLE.cell} text-start font-normal tabular-nums`}
-                >
-                  <span className="lg:sr-only">{t('refused.row')} </span>
-                  {row.rowNumber}
-                </th>
-                <td
-                  className={`${CARD_TABLE.labelled} break-all font-mono text-sm`}
-                  data-label={t('refused.key')}
-                >
-                  {row.key === '' ? t('refused.no-key') : <bdi>{row.key}</bdi>}
-                </td>
-                <td
-                  className={`${CARD_TABLE.labelled} text-critical-fg`}
-                  data-label={t('refused.reason')}
-                >
-                  {reasonOf(row)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4">
-        <p className="text-sm text-fg-muted">
-          {t(report.refused > rows.length ? 'refused.showing-first' : 'refused.showing', {
-            shown: rows.length,
-            count: report.refused,
-          })}
-        </p>
+    <section className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col">
+          <h2 className="font-semibold text-fg">{t('refused.caption')}</h2>
+          <p className="text-sm text-fg-muted">
+            {t(
+              report.refused > rows.length
+                ? 'refused.showing-first'
+                : report.dryRun
+                  ? 'refused.showing'
+                  : 'refused.shown-saved',
+              {
+                shown: rows.length,
+                count: report.refused,
+              },
+            )}
+          </p>
+        </div>
         <Button variant="secondary" onClick={download}>
           {report.refused > rows.length
             ? t('refused.download-first', { shown: rows.length })
             : t('refused.download')}
         </Button>
       </div>
-    </Card>
+      <div
+        className="max-h-120 overflow-y-auto focus-visible:-outline-offset-2!"
+        {...(rows.length > SCROLLS_FROM
+          ? { tabIndex: 0, role: 'region', 'aria-label': t('refused.caption') }
+          : {})}
+      >
+        <ul aria-label={t('refused.caption')} className="divide-y divide-line">
+          {rows.map((row) => (
+            <li
+              key={row.rowNumber}
+              className="grid gap-x-4 gap-y-1 px-5 py-3 text-sm md:grid-cols-[6rem_1fr]"
+            >
+              <span className="tabular-nums text-fg-muted">
+                {t('refused.row')} {row.rowNumber}
+              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="break-words text-fg">{reasonOf(row)}</span>
+                <span className="break-all font-mono text-xs text-fg-muted">
+                  {row.key === '' ? t('refused.no-key') : <bdi>{row.key}</bdi>}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }

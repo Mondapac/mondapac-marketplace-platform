@@ -174,7 +174,7 @@ describe('the upload of the translator file', () => {
     // The language is published, so the person is told that buyers see it at once.
     expect(dialog.textContent).toContain('The finished texts are live within seconds');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect((await screen.findAllByText('3 texts saved.')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('3 texts saved')).length).toBeGreaterThan(0);
     expect(sent()[1]).toEqual({
       language: 'fa',
       data: btoa('xlsx'),
@@ -223,7 +223,9 @@ describe('the upload of the translator file', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save 3 texts…' }));
     // There is no way to save them as finished.
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByText(/2 drafts have a doubt/)).toBeTruthy();
+    const doubts = screen.getByText('With a doubt').parentElement;
+    expect(doubts?.textContent).toContain('2');
+    expect(doubts?.textContent).toContain('Translations shows each reason');
     expect(screen.getByText(/1 draft is left out/)).toBeTruthy();
     expect(screen.getByText(/Only a person writes this text/)).toBeTruthy();
     const dialog = screen.getByRole('dialog');
@@ -231,6 +233,67 @@ describe('the upload of the translator file', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1]).toMatchObject({ aiDrafts: true, dryRun: false });
+    expect(
+      (await screen.findAllByText(/1 row was refused.*wait in Needs approval/)).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('checks a file of AI drafts as one when it was sent as a translator’s work', async () => {
+    call.mockImplementation((_method, _path, body) => {
+      const { aiDrafts, dryRun } = body as { aiDrafts: boolean; dryRun: boolean };
+      return aiDrafts
+        ? ok(report({ dryRun, aiDrafts, asDraft: true, reviewed: 0, needsApproval: 0, drafts: 3 }))
+        : fail(400, 'translations.columns-invalid', { columns: ['Persian'] });
+    });
+    open();
+    choose();
+    const save = await screen.findByRole('button', { name: 'Save 3 texts…' });
+    expect(sent().map((body) => [body['aiDrafts'], body['dryRun']])).toEqual([
+      [false, true],
+      [true, true],
+    ]);
+    // On the page, and in the words a screen reader hears.
+    expect(screen.getAllByText(/so it was checked as AI drafts/)).toHaveLength(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(save);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await screen.findAllByText('3 texts saved');
+    expect(sent()[2]).toMatchObject({ aiDrafts: true, dryRun: false });
+    // The next file starts from the person's own choice again.
+    choose();
+    await waitFor(() => expect(sent()).toHaveLength(5));
+    expect(sent()[3]).toMatchObject({ aiDrafts: false, dryRun: true });
+  });
+
+  it('names the missing column when the file is neither of the two', async () => {
+    call.mockImplementation((_method, _path, body) =>
+      fail(400, 'translations.columns-invalid', {
+        columns: (body as { aiDrafts: boolean }).aiDrafts
+          ? ['Check', 'Details', 'Model', 'Run', 'AI draft: Persian']
+          : ['Persian'],
+      }),
+    );
+    open();
+    choose();
+    expect((await screen.findByRole('alert')).textContent).toContain('twice: Persian.');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /^A translator/ }).checked).toBe(
+      true,
+    );
+  });
+
+  it('never takes a file sent as AI drafts for a person’s work, but names the other choice', async () => {
+    call.mockImplementation(() =>
+      fail(400, 'translations.columns-invalid', {
+        columns: ['Check', 'Details', 'Model', 'Run', 'AI draft: Persian'],
+      }),
+    );
+    open();
+    fireEvent.click(screen.getByRole('radio', { name: /^AI drafts/ }));
+    choose();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'choose “A translator’s work”',
+    );
+    expect(sent()).toHaveLength(1);
   });
 
   it('lists the refused rows with the reason in words, still saves the rest, and gives the list as a file', async () => {
@@ -253,10 +316,10 @@ describe('the upload of the translator file', () => {
     );
     open();
     choose();
-    const table = await screen.findByRole('table', { name: 'Refused rows' });
-    expect(table.textContent).toContain('The English changed after the file was made');
-    expect(table.textContent).toContain('Missing placeholder “amount”.');
-    expect(table.textContent).toContain('No key');
+    const refused = await screen.findByRole('list', { name: 'Refused rows' });
+    expect(refused.textContent).toContain('The English changed after the file was made');
+    expect(refused.textContent).toContain('Missing placeholder “amount”.');
+    expect(refused.textContent).toContain('No key');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save 3 texts…' }).disabled).toBe(
       false,
     );
@@ -277,8 +340,8 @@ describe('the upload of the translator file', () => {
     );
     open();
     choose();
-    const table = await screen.findByRole('table', { name: 'Refused rows' });
-    expect(table.textContent).toContain(
+    const refused = await screen.findByRole('list', { name: 'Refused rows' });
+    expect(refused.textContent).toContain(
       'translation or its status changed after the file was made',
     );
     expect(screen.queryByText(new RegExp(texts))).toBeNull();
@@ -319,7 +382,7 @@ describe('the upload of the translator file', () => {
     expect(screen.getByText(/The first 0 of 350 refused rows/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(
-      (await screen.findAllByText('3 texts saved. 350 rows were refused and not saved.')).length,
+      (await screen.findAllByText('350 rows were refused and not saved.')).length,
     ).toBeGreaterThan(0);
   });
 
@@ -327,10 +390,8 @@ describe('the upload of the translator file', () => {
     call.mockImplementation(() => ok(report({ reviewed: 0, needsApproval: 0 })));
     open();
     choose();
-    expect((await screen.findAllByText('This file has nothing to save.')).length).toBeGreaterThan(
-      0,
-    );
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: /^Save 0/ }).disabled).toBe(true);
+    expect((await screen.findAllByText('This file has nothing to save')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
   });
 
   it('refuses a file above the limit without sending it', async () => {
