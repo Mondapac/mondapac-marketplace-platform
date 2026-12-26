@@ -1,12 +1,12 @@
 'use client';
 
 import { Badge, Banner, Button, Menu, SettingsPage, SettingsSection, Switch } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { languageName, partsText } from '../shared/intl.ts';
 import { ArchiveDialog } from './archive-dialog.tsx';
 import { EditNamesDialog } from './edit-names-dialog.tsx';
-import { languageLabel } from './errors.ts';
 import { HistoryDialog } from './history-dialog.tsx';
 import { SwitchDialog, type AskedSwitch } from './switch-dialog.tsx';
 import { callApi } from '../api/client.ts';
@@ -14,17 +14,18 @@ import type { AreaFreeDelivery } from './area-free-delivery.ts';
 import { FreeDeliveryCell } from './free-delivery-cell.tsx';
 import {
   AREA_SWITCHES_PATH,
-  AREAS_PATH,
-  editAreaHref,
-  entryLabel,
-  NEW_AREA_HREF,
-  ROW_ACTIONS,
+  areaNameIn,
   type AreaNames,
   type AreaRow,
+  AREAS_PATH,
   type AreaSwitched,
   type AreaSwitches,
   type AreaSwitchName,
   type AreaSwitchRow,
+  editAreaHref,
+  entryLabel,
+  NEW_AREA_HREF,
+  ROW_ACTIONS,
 } from './types.ts';
 
 /** How many postcode entries a row shows before "and N more". */
@@ -54,6 +55,7 @@ export function ServiceAreaNamesPanel({
   readonly freeDeliveryFailed?: boolean;
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('serviceAreas');
   const [areas, setAreas] = useState(initial.areas);
   const [switches, setSwitches] = useState(initialSwitches);
@@ -98,7 +100,8 @@ export function ServiceAreaNamesPanel({
     });
   };
   const canManage = switches?.canManage === true;
-  const nameOfArea = (area: AreaRow) => area.names[initial.defaultLanguage]?.name ?? area.code;
+  const nameOfArea = (area: AreaRow) =>
+    areaNameIn(area.names, initial.defaultLanguage, locale) ?? area.code;
   // After a refused save the row (or the caller's rights) may have changed: read the list again.
   // A failed read keeps what is shown.
   const reload = async () => {
@@ -191,7 +194,10 @@ export function ServiceAreaNamesPanel({
                     <th scope="col" className="px-3 py-3 font-medium">
                       {t('col.postcodes')}
                     </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-end font-medium">
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap px-3 py-3 text-end rtl:text-start font-medium"
+                    >
                       {t('col.sellers')}
                     </th>
                     <th scope="col" className="whitespace-nowrap px-3 py-3 font-medium">
@@ -201,7 +207,10 @@ export function ServiceAreaNamesPanel({
                       {t('col.delivery')}
                     </th>
                     {freeDelivery === null ? null : (
-                      <th scope="col" className="whitespace-nowrap px-3 py-3 text-end font-medium">
+                      <th
+                        scope="col"
+                        className="whitespace-nowrap px-3 py-3 text-end rtl:text-start font-medium"
+                      >
                         {t('col.free-delivery')}
                       </th>
                     )}
@@ -221,8 +230,10 @@ export function ServiceAreaNamesPanel({
                         <td className="px-3 py-3 align-top max-sm:block max-sm:p-0 max-sm:pe-12">
                           <div className="font-medium text-fg">{label}</div>
                           <div className="text-fg-muted">
-                            {area.code}
-                            {area.region === null ? '' : ` · ${area.region}`}
+                            {partsText(
+                              area.region === null ? [area.code] : [area.code, area.region],
+                              locale,
+                            )}
                           </div>
                         </td>
                         <td className="px-3 py-3 align-top max-sm:mt-2 max-sm:block max-sm:p-0">
@@ -232,7 +243,9 @@ export function ServiceAreaNamesPanel({
                               if (entry === undefined) return null;
                               return (
                                 <li key={tag} className="flex flex-wrap items-center gap-2">
-                                  <span className="text-fg-muted">{languageLabel(tag)}:</span>
+                                  <span className="text-fg-muted">
+                                    {languageName(tag, locale)}:
+                                  </span>
                                   <span dir="auto">{entry.name}</span>
                                   {entry.edited ? (
                                     <Badge tone="attention">{t('edited')}</Badge>
@@ -249,7 +262,11 @@ export function ServiceAreaNamesPanel({
                           ) : (
                             <>
                               <span dir="ltr">
-                                {sw.postcodes.slice(0, SHOWN_ENTRIES).map(entryLabel).join(', ')}
+                                {partsText(
+                                  sw.postcodes.slice(0, SHOWN_ENTRIES).map(entryLabel),
+                                  locale,
+                                  ', ',
+                                )}
                               </span>
                               {sw.postcodes.length > SHOWN_ENTRIES
                                 ? ` ${t('postcodes-more', { count: sw.postcodes.length - SHOWN_ENTRIES })}`
@@ -260,7 +277,7 @@ export function ServiceAreaNamesPanel({
                             </>
                           )}
                         </td>
-                        <td className="px-3 py-3 align-top tabular-nums max-sm:mt-2 max-sm:block max-sm:p-0 sm:text-end">
+                        <td className="px-3 py-3 align-top tabular-nums max-sm:mt-2 max-sm:block max-sm:p-0 sm:text-end sm:rtl:text-start">
                           <span className="text-fg-muted sm:sr-only">{t('col.sellers')}: </span>
                           {sw === null ? '-' : sw.sellerCount}
                         </td>
@@ -273,7 +290,7 @@ export function ServiceAreaNamesPanel({
                           {switchCell(area, sw, 'delivery')}
                         </td>
                         {freeDelivery === null ? null : (
-                          <td className="px-3 py-3 align-top tabular-nums max-sm:mt-3 max-sm:flex max-sm:items-start max-sm:justify-between max-sm:p-0 sm:text-end">
+                          <td className="px-3 py-3 align-top tabular-nums max-sm:mt-3 max-sm:flex max-sm:items-start max-sm:justify-between max-sm:p-0 sm:text-end sm:rtl:text-start">
                             <span className="text-fg-muted sm:hidden">
                               {t('col.free-delivery')}
                             </span>

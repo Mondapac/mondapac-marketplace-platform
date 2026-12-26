@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { PickupCodeDialog } from '../../orders/pickup-code-action.tsx';
 import { shortId } from '../../shared/short-id.ts';
-import { numberFormat } from '../../shared/intl.ts';
+import { listText, numberFormat, partsText } from '../../shared/intl.ts';
 import {
   MAX_PAGED_ROWS,
   PAGE_SIZE,
@@ -424,22 +424,31 @@ export function ShipmentsList({
   const filtered = chips.length > 0;
   // "Save filter" is offered on a built-in tab that shows something a saved filter can keep.
   const canSave = saved !== null && savedId === null && filtered;
-  const summary = [
-    t(`tab.${query.tab}`),
-    ...chips
-      .filter((chip) => (filterFieldsOf(scope) as readonly string[]).includes(chip.key))
-      .map((chip) => chip.label),
-    ...(paging === 'pages' &&
-    (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
-      ? [
-          ts('saved.summary-sort', {
-            field: `${t(`sort.field.${query.sort}`)}, ${t(
-              `sort.${sortKind(query.sort)}.${query.direction === 'desc' ? 'first' : 'second'}`,
-            )}`,
-          }),
-        ]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`tab.${query.tab}`),
+      ...chips
+        .filter((chip) => (filterFieldsOf(scope) as readonly string[]).includes(chip.key))
+        .map((chip) => chip.label),
+      ...(paging === 'pages' &&
+      (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
+        ? [
+            ts('saved.summary-sort', {
+              field: listText(
+                [
+                  t(`sort.field.${query.sort}`),
+                  t(
+                    `sort.${sortKind(query.sort)}.${query.direction === 'desc' ? 'first' : 'second'}`,
+                  ),
+                ],
+                locale,
+              ),
+            }),
+          ]
+        : []),
+    ],
+    locale,
+  );
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
   const [reissueRow, setReissueRow] = useState<ShipmentRow | null>(null);

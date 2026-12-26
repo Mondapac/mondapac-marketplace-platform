@@ -3,6 +3,7 @@
 // taxonomy read (GET blog/admin/taxonomy). A row and a filter carry ids only; names are what an
 // editor typed and are rendered as plain text.
 
+import { partsText } from '../../shared/intl.ts';
 import { categoryChoices, nameIn, type CategoryChoice } from '../editor/category-options.ts';
 import type { Taxonomy } from '../editor/types.ts';
 
@@ -68,7 +69,8 @@ export function postsTaxonomy(
       category.parentId === undefined || category.parentId === null
         ? undefined
         : byId.get(category.parentId);
-    const path = parent === undefined ? own : `${nameIn(parent.names, locale)} › ${own}`;
+    const path =
+      parent === undefined ? own : partsText([nameIn(parent.names, locale), own], locale, ' › ');
     return category.state === 'archived' ? archived(path) : path;
   };
   return {

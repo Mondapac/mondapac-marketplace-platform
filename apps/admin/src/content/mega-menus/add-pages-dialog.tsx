@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, CheckboxRow, Dialog, SegmentedControl } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { listText } from '../../shared/intl.ts';
 import { MENU_PAGES, PagePickerField } from '../../shared/picker/page-picker-field.tsx';
 import {
   SiteCategoryPickerField,
@@ -61,6 +62,7 @@ export function AddPagesDialog({
   readonly csrfToken: string;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.mega-menus');
   const categories = useSiteCategories();
   const [type, setType] = useState<PickType>('group');
@@ -211,9 +213,10 @@ export function AddPagesDialog({
         {others.length > 0 ? (
           <p className="m-0 text-sm text-fg-muted">
             {t('add.also', {
-              list: others
-                .map((kind) => t(`shown-on.count.${kind}`, { count: picks[kind].length }))
-                .join(', '),
+              list: listText(
+                others.map((kind) => t(`shown-on.count.${kind}`, { count: picks[kind].length })),
+                locale,
+              ),
             })}
           </p>
         ) : null}

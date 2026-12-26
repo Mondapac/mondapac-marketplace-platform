@@ -7,6 +7,7 @@ import { callApi } from '../../api/client.ts';
 import { todayIn } from '../../sales/date-presets.ts';
 import { startOfDay } from '../../sales/day-start.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { dateFormat } from '../../shared/intl.ts';
 import { PopupAttentionBadges, PopupStatusBadge } from './popup-labels.tsx';
 import { usePopupRowTexts } from './popup-row-texts.ts';
 import {
@@ -118,9 +119,7 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
   const calendar = loading ? null : loaded.answer;
 
   const write = (day: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
-      new Date(`${day}T00:00:00Z`),
-    );
+    dateFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
   const short = (day: string) => write(day, { day: 'numeric', month: 'short' });
   const zonedDay = (instant: number) => short(todayIn(zone, new Date(instant)) ?? first);
   const span = t('span', { from: short(first), to: short(dayAfter(first, CALENDAR_DAYS - 1)) });
@@ -162,7 +161,7 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
       href={popupPath(popup.id)}
       className="font-medium wrap-anywhere text-link underline-offset-2 hover:underline"
     >
-      {popup.internalName}
+      <bdi>{popup.internalName}</bdi>
     </a>
   );
 
@@ -173,27 +172,26 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
       className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          aria-label={t('previous')}
-          onClick={() => setFirst(dayAfter(first, -CALENDAR_DAYS))}
-        >
-          <span aria-hidden="true" className="rtl:-scale-x-100">
-            ‹
-          </span>
-        </Button>
-        <h2 aria-live="polite" className="m-0 min-w-36 text-center text-base font-semibold">
-          {span}
-        </h2>
-        <Button
-          variant="secondary"
-          aria-label={t('next')}
-          onClick={() => setFirst(dayAfter(first, CALENDAR_DAYS))}
-        >
-          <span aria-hidden="true" className="rtl:-scale-x-100">
-            ›
-          </span>
-        </Button>
+        {/* Time runs from left to right in every language, as in the charts: so do these. */}
+        <div dir="ltr" className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            aria-label={t('previous')}
+            onClick={() => setFirst(dayAfter(first, -CALENDAR_DAYS))}
+          >
+            <span aria-hidden="true">‹</span>
+          </Button>
+          <h2 aria-live="polite" className="m-0 min-w-36 text-center text-base font-semibold">
+            <bdi>{span}</bdi>
+          </h2>
+          <Button
+            variant="secondary"
+            aria-label={t('next')}
+            onClick={() => setFirst(dayAfter(first, CALENDAR_DAYS))}
+          >
+            <span aria-hidden="true">›</span>
+          </Button>
+        </div>
         {days.includes(today) ? null : (
           <Button variant="secondary" onClick={() => setFirst(dayAfter(today, -DAYS_BEFORE))}>
             {t('today')}
@@ -220,22 +218,24 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
             <EmptyState icon="columns" title={t('empty')} />
           ) : (
             <div className="hidden flex-col gap-3 md:flex">
-              <div className="relative ms-66 h-9 text-xs text-fg-muted" aria-hidden="true">
-                {days.map((day, n) => (
-                  <span
-                    key={day}
-                    className={`absolute top-0 flex h-full flex-col items-center justify-center ${
-                      day === today ? 'rounded bg-muted font-semibold text-fg' : ''
-                    }`}
-                    style={{
-                      insetInlineStart: `${(n / CALENDAR_DAYS) * 100}%`,
-                      width: `${100 / CALENDAR_DAYS}%`,
-                    }}
-                  >
-                    <span>{write(day, { weekday: 'short' })}</span>
-                    <span>{write(day, { day: 'numeric' })}</span>
-                  </span>
-                ))}
+              <div className="ms-66 text-xs text-fg-muted" aria-hidden="true">
+                <div dir="ltr" className="relative h-9">
+                  {days.map((day, n) => (
+                    <span
+                      key={day}
+                      className={`absolute top-0 flex h-full flex-col items-center justify-center ${
+                        day === today ? 'rounded bg-muted font-semibold text-fg' : ''
+                      }`}
+                      style={{
+                        insetInlineStart: `${(n / CALENDAR_DAYS) * 100}%`,
+                        width: `${100 / CALENDAR_DAYS}%`,
+                      }}
+                    >
+                      <span>{write(day, { weekday: 'short' })}</span>
+                      <span>{write(day, { day: 'numeric' })}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
                 {calendar.popups.map((popup) => (
@@ -250,7 +250,7 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
                         {popup.where === null ? null : texts.pages(popup.where)}
                       </span>
                     </span>
-                    <span className="relative h-5 flex-1 rounded bg-muted">
+                    <span dir="ltr" className="relative h-5 flex-1 rounded bg-muted">
                       <span
                         title={windowOf(popup)}
                         className={`absolute top-0 h-5 rounded ${BAR[popup.status]}`}

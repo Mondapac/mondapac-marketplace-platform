@@ -1,9 +1,11 @@
 'use client';
 
 import { Banner, Button, Menu, saveFile, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { isolate } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel } from '../shared/intl.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { BlockedWordsList, type BlockedWordDialog } from './blocked-words-list.tsx';
 import { CategoriesDialog } from './categories-dialog.tsx';
@@ -65,6 +67,7 @@ export function BlockedWordsView({
   readonly marketId: string;
   readonly zone: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('blocked-words');
   const ts = useTranslations('blocked-words.suggest-scan');
   const canManage = permissionKeys.includes(CONTENT_MANAGE_PERMISSION);
@@ -97,13 +100,13 @@ export function BlockedWordsView({
       languages.map((each) => ({
         id: each.code,
         label:
-          each.nativeName === each.englishName
-            ? each.englishName
-            : `${each.nativeName} (${each.englishName})`,
+          each.nativeName === languageLabel(each, locale)
+            ? each.nativeName
+            : `${isolate(each.nativeName, locale)} (${isolate(languageLabel(each, locale), locale)})`,
         checked: each.code === code,
         onSelect: () => choose(each.code),
       })),
-    [languages, code, choose],
+    [languages, code, choose, locale],
   );
 
   const readCategories = useCallback(async () => {

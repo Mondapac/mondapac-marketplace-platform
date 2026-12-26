@@ -123,7 +123,7 @@ export function CampaignsView({
                 href={campaignHref(row.id)}
                 className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
               >
-                {row.name}
+                <bdi>{row.name}</bdi>
               </a>
             ),
           };

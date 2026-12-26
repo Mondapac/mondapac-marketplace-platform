@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { formatInstantInZone } from '../../shared/format.ts';
+import { listText, partsText } from '../../shared/intl.ts';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { useDocumentCommand } from '../document-command.ts';
@@ -91,6 +92,7 @@ export function MenuEditor({
   readonly marketId: string;
 }) {
   const t = useTranslations('content.mega-menus');
+  const locale = useLocale();
   const router = useRouter();
   const command = useDocumentCommand<MenuView>(csrfToken);
   const [view, setView] = useState(initial);
@@ -220,7 +222,7 @@ export function MenuEditor({
         : null;
   const places = Object.entries(errors).map(([path, code]) => ({
     path,
-    text: `${placeText(draft, path, tools, t)}: ${code === 'too-long' ? t('error.too-long-short') : t(`error.${code}`)}`,
+    text: `${placeText(draft, path, tools, t, locale)}: ${code === 'too-long' ? t('error.too-long-short') : t(`error.${code}`)}`,
   }));
   const versionsLeft = limits.versions - view.version;
 
@@ -334,14 +336,14 @@ export function MenuEditor({
           <Places
             places={view.missing.map(({ path }) => ({
               path,
-              text: `${placeText(baseline, path, tools, t)}: ${missingText(path, limits.minTiles, t)}`,
+              text: `${placeText(baseline, path, tools, t, locale)}: ${missingText(path, limits.minTiles, t)}`,
             }))}
             onOpen={(path) => reveal(baseline, path)}
           />
         </Banner>
       ) : null}
       <BlockedWordsWarning
-        places={view.blockedFields.map((path) => placeText(baseline, path, tools, t))}
+        places={view.blockedFields.map((path) => placeText(baseline, path, tools, t, locale))}
       />
       <form
         noValidate
@@ -605,6 +607,7 @@ function placeText(
   path: string,
   tools: MenuTools,
   t: MenuTranslate,
+  locale: string,
 ): string {
   const place = placeOf(path);
   const item = place.item === null ? undefined : document.items[place.item];
@@ -624,7 +627,11 @@ function placeText(
     if (path.includes('.banner')) parts.push(t('banner.title'));
   } else if (panel?.kind === 'tiles') entry(panel.tiles);
   else if (panel?.kind === 'list') entry(panel.links);
-  return parts.filter((part) => part !== '').join(' › ');
+  return partsText(
+    parts.filter((part) => part !== ''),
+    locale,
+    ' › ',
+  );
 }
 
 /** What a place still needs before a publish, by the end of its path. */
@@ -654,12 +661,15 @@ function Versions({
   const locale = useLocale();
   if (view.versions.length === 0) return <p className="m-0 text-fg-muted">{t('empty')}</p>;
   const changesOf = ({ changes }: MenuVersion) =>
-    [
-      ...(['added', 'removed', 'changed'] as const)
-        .filter((kind) => changes[kind] > 0)
-        .map((kind) => t(kind, { count: changes[kind] })),
-      ...(changes.reordered ? [t('reordered')] : []),
-    ].join(', ');
+    listText(
+      [
+        ...(['added', 'removed', 'changed'] as const)
+          .filter((kind) => changes[kind] > 0)
+          .map((kind) => t(kind, { count: changes[kind] })),
+        ...(changes.reordered ? [t('reordered')] : []),
+      ],
+      locale,
+    );
   return (
     <div className="flex flex-col gap-3">
       {blocked && canRestore ? (
@@ -679,13 +689,14 @@ function Versions({
                   )}
                 </span>
                 <span className="text-sm text-fg-muted">
-                  {[
-                    formatInstantInZone(version.publishedAt, locale, zone),
-                    version.publishedBy?.displayName ?? '',
-                    changesOf(version),
-                  ]
-                    .filter((part) => part !== '')
-                    .join(' · ')}
+                  {partsText(
+                    [
+                      formatInstantInZone(version.publishedAt, locale, zone),
+                      version.publishedBy?.displayName ?? '',
+                      changesOf(version),
+                    ].filter((part) => part !== ''),
+                    locale,
+                  )}
                 </span>
               </span>
               {canRestore && !live ? (

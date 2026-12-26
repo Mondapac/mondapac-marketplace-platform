@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { partsText } from '../../shared/intl.ts';
 import { MENU_PAGES } from '../../shared/picker/page-picker-field.tsx';
 import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { shortId } from '../../shared/short-id.ts';
@@ -19,6 +20,7 @@ export interface PageNames {
  * not live; an admin with the edit key reads it from the page list, anyone else sees a short id.
  */
 export function usePageNames(rows: readonly MenuPageRow[], canEdit: boolean): PageNames {
+  const locale = useLocale();
   const t = useTranslations('content.mega-menus.shown-on');
   const hidden = usePageLookup(rows, canEdit);
   const foundOf = (row: MenuPageRow) =>
@@ -29,9 +31,10 @@ export function usePageNames(rows: readonly MenuPageRow[], canEdit: boolean): Pa
       foundOf(row)?.title ??
       t('unnamed', { kind: t(`kind.${row.kind}`), id: shortId(keyOf(row.target)) }),
     detailOf: (row) =>
-      [t(`kind.${row.kind}`), row.path ?? foundOf(row)?.path ?? '']
-        .filter((part) => part !== '')
-        .join(' · '),
+      partsText(
+        [t(`kind.${row.kind}`), row.path ?? foundOf(row)?.path ?? ''].filter((part) => part !== ''),
+        locale,
+      ),
     noteOf: (row) => (row.status === 'live' ? null : t(`status.${row.status}`)),
   };
 }

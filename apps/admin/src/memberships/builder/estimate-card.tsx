@@ -1,7 +1,8 @@
 'use client';
 
 import { Badge, Banner, Button, DataList, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { ltr } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent } from 'react';
 import { decimalsOf } from '../../wallet/money.ts';
 import { useBuilderCalls } from './builder-calls.ts';
@@ -48,6 +49,7 @@ export function EstimateCard({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('memberships.builder');
+  const locale = useLocale();
   const e = useTranslations('memberships.builder.estimate');
   const te = useTranslations('memberships.error');
   const titleId = useId();
@@ -88,7 +90,8 @@ export function EstimateCard({
     else if (outcome.kind === 'refused') setProblem(outcome.problem);
   }
 
-  const cost = (minor: number) => (minor === 0 ? text.money(0) : `-${text.money(minor)}`);
+  const cost = (minor: number) =>
+    minor === 0 ? text.money(0) : ltr(`-${text.money(minor)}`, locale);
   const signed = (minor: number) => (minor < 0 ? cost(-minor) : text.money(minor));
   const result = (title: string, value: PlanEstimate) => (
     <div className="flex min-w-0 flex-col gap-2">

@@ -3,6 +3,7 @@
 import { Badge, Button, Card } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatInstantInZone } from '../../shared/format.ts';
+import { listText, partsText } from '../../shared/intl.ts';
 import type { SliderVersion, SliderView } from './slider-types.ts';
 
 /** The published versions, newest first; a restore copies one into the draft. */
@@ -23,12 +24,17 @@ export function SliderHistory({
   const t = useTranslations('content.sliders.versions');
   const locale = useLocale();
   const changesOf = ({ changes }: SliderVersion) =>
-    [
-      ...(['added', 'removed', 'changed'] as const)
-        .filter((kind) => changes[kind] > 0)
-        .map((kind) => t(kind, { count: changes[kind] })),
-      ...(['reordered', 'display'] as const).filter((kind) => changes[kind]).map((kind) => t(kind)),
-    ].join(', ');
+    listText(
+      [
+        ...(['added', 'removed', 'changed'] as const)
+          .filter((kind) => changes[kind] > 0)
+          .map((kind) => t(kind, { count: changes[kind] })),
+        ...(['reordered', 'display'] as const)
+          .filter((kind) => changes[kind])
+          .map((kind) => t(kind)),
+      ],
+      locale,
+    );
   return (
     <Card title={t('title')}>
       {view.versions.length === 0 ? <p className="m-0 text-fg-muted">{t('empty')}</p> : null}
@@ -49,13 +55,14 @@ export function SliderHistory({
                   )}
                 </span>
                 <span className="text-sm text-fg-muted">
-                  {[
-                    formatInstantInZone(version.publishedAt, locale, zone),
-                    version.publishedBy.displayName ?? '',
-                    changesOf(version),
-                  ]
-                    .filter((part) => part !== '')
-                    .join(' · ')}
+                  {partsText(
+                    [
+                      formatInstantInZone(version.publishedAt, locale, zone),
+                      version.publishedBy.displayName ?? '',
+                      changesOf(version),
+                    ].filter((part) => part !== ''),
+                    locale,
+                  )}
                 </span>
               </span>
               {canRestore ? (

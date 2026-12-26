@@ -1,6 +1,7 @@
 import { Badge, CARD_TABLE, EmptyState } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { formatInstantInZone, shortDateInZone } from '../shared/format.ts';
+import { dateFormat } from '../shared/intl.ts';
 import { SeverityBadge } from './parts.tsx';
 import { SEVERITIES, zoneLabel, type Channel, type OnCall, type Person } from './types.ts';
 
@@ -29,7 +30,7 @@ export async function OnCallView({
     return <EmptyState icon="users" title={t('empty-title')} body={t('empty')} />;
   }
   const zone = onCall.zone;
-  const clock = new Intl.DateTimeFormat(locale, {
+  const clock = dateFormat(locale, {
     timeZone: zone,
     hour: 'numeric',
     minute: '2-digit',
@@ -101,7 +102,9 @@ export async function OnCallView({
                   ? t('step-now')
                   : t('step-plus', { minutes: index * onCall.escalationIntervalMinutes })}
               </span>
-              <span className="font-medium">{person.name}</span>
+              <span className="font-medium">
+                <bdi>{person.name}</bdi>
+              </span>
             </li>
           ))}
         </ol>
@@ -123,7 +126,9 @@ export async function OnCallView({
                   ? t('this-week')
                   : t('from', { date: shortDateInZone(week.startsAt, locale, zone) })}
               </span>
-              <span className="font-medium">{week.name}</span>
+              <span className="font-medium">
+                <bdi>{week.name}</bdi>
+              </span>
             </li>
           ))}
         </ul>

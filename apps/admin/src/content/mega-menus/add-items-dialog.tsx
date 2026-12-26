@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, Dialog, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { listText } from '../../shared/intl.ts';
 import { addressCode, customTarget, targetOfPick, textCode } from './menu-document.ts';
 import { errorText, type MenuTools } from './menu-tools.ts';
 import type { MenuItemType, MenuTarget } from './menu-types.ts';
@@ -39,6 +40,7 @@ export function AddItemsDialog({
   readonly onAdd: (entries: readonly NewEntry[]) => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.mega-menus');
   const [type, setType] = useState<MenuItemType>('page');
   const [picks, setPicks] = useState<Readonly<Record<PickedType, readonly string[]>>>({
@@ -137,10 +139,13 @@ export function AddItemsDialog({
         {others.length > 0 || (custom && type !== 'custom-link') ? (
           <p className="m-0 text-sm text-fg-muted">
             {t('add.also', {
-              list: [
-                ...others.map((kind) => t(`add.count-${kind}`, { count: picks[kind].length })),
-                ...(custom && type !== 'custom-link' ? [t('add.count-custom-link')] : []),
-              ].join(', '),
+              list: listText(
+                [
+                  ...others.map((kind) => t(`add.count-${kind}`, { count: picks[kind].length })),
+                  ...(custom && type !== 'custom-link' ? [t('add.count-custom-link')] : []),
+                ],
+                locale,
+              ),
             })}
           </p>
         ) : null}

@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, ConfirmAction, Dialog, Select, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { partsText } from '../shared/intl.ts';
 import {
   MAX_LINK_LABEL,
   MAX_LINK_PAGE,
@@ -217,6 +218,7 @@ export function CampaignPartnerDialog({
   readonly codes: readonly FreeCode[];
 }) {
   const t = useTranslations('campaigns.links');
+  const locale = useLocale();
   const change = useChange(csrfToken);
   const [name, setName] = useState(partner?.name ?? '');
   const [promotionId, setPromotionId] = useState(codes[0]?.promotionId ?? '');
@@ -249,7 +251,7 @@ export function CampaignPartnerDialog({
           value={promotionId}
           options={codes.map((one) => ({
             value: one.promotionId,
-            label: `${one.code} · ${one.name}`,
+            label: partsText([one.code, one.name], locale),
           }))}
           onChange={(event) => setPromotionId(event.target.value)}
         />

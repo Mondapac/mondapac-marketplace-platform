@@ -8,9 +8,10 @@ import {
   type RowSelectionState,
   type SuperColumn,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { TimeCell } from '../../sales/cells.tsx';
+import { listText } from '../../shared/intl.ts';
 import { postPath, POST_STATUSES, type PostStatus } from '../types.ts';
 import type { OptionalColumn } from './posts-columns.ts';
 import type { PostListRow } from './posts-list-types.ts';
@@ -74,6 +75,7 @@ export function PostsTable({
   readonly skeletonRows?: number;
   readonly actions: (row: PostListRow) => readonly MenuItem[];
 }) {
+  const locale = useLocale();
   const tl = useTranslations('blog.list');
   const tb = useTranslations('blog');
   const none = tl('none');
@@ -91,7 +93,7 @@ export function PostsTable({
         if (ids.length === 0) return none;
         const missing = tl(missingNameKey(taxonomy, 'tag'));
         const names = ids.map((id) => taxonomy.tagName(id) ?? missing);
-        return [...new Set(names)].join(', ');
+        return listText([...new Set(names)], locale);
       }
       case 'author':
         return row.ownerType === 'platform' ? tl('author.platform') : tl('author.seller');
@@ -112,9 +114,11 @@ export function PostsTable({
         return (
           <span className="flex flex-col gap-0.5">
             <a className="font-semibold text-link underline wrap-anywhere" href={postPath(row.id)}>
-              {row.title}
+              <bdi>{row.title}</bdi>
             </a>
-            <span className="text-sm wrap-anywhere text-fg-muted">{`/blog/${row.slug}`}</span>
+            <span className="text-sm wrap-anywhere text-fg-muted">
+              <bdi>{`/blog/${row.slug}`}</bdi>
+            </span>
             {note === null ? null : (
               <span className="text-sm text-fg-muted">{tl(`open-note.${note}`)}</span>
             )}

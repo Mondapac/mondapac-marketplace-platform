@@ -140,7 +140,9 @@ function OrderRow({
           {index + 1}
         </span>
         <div className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 break-words font-medium">{entry.internalName}</span>
+          <span className="min-w-0 break-words font-medium">
+            <bdi>{entry.internalName}</bdi>
+          </span>
           {entry.status === 'live' ? (
             <Badge tone="success">{status('live')}</Badge>
           ) : (

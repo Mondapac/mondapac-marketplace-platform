@@ -1,7 +1,7 @@
 'use client';
 
 import { SuperTable, type MenuItem, type RowSelectionState, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { EmptyWord, ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import { signalLabels } from '../label.ts';
@@ -47,6 +47,7 @@ export function ModerationTable({
   readonly onOpen: (row: ModerationListRow) => void;
 }) {
   const t = useTranslations('reviews-moderation.list');
+  const locale = useLocale();
   const tm = useTranslations('reviews-moderation');
 
   const optional = (column: OptionalColumn, row: ModerationListRow): ReactNode => {
@@ -75,7 +76,7 @@ export function ModerationTable({
         return row.signalCodes.length === 0 ? (
           <EmptyWord>{t('none')}</EmptyWord>
         ) : (
-          signalLabels(tm, row)
+          signalLabels(tm, locale, row)
         );
     }
   };

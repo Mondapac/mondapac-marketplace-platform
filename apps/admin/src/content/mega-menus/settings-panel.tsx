@@ -17,12 +17,13 @@ import {
   type FieldChange,
   type SaveResult,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { SettingsConflictView } from '../../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../../settings/settings-chrome.ts';
+import { listText } from '../../shared/intl.ts';
 import { useDocumentCommand } from '../document-command.ts';
 import {
   MENU_PAGES_API_PATH,
@@ -295,7 +296,7 @@ export function MenuSettingsPanel({
             .map((menu) => (
               <p key={menu.id} className="m-0">
                 <Link className="text-link underline" href={`${MENUS_PATH}/${menu.id}/shown-on`}>
-                  {menu.name}
+                  <bdi>{menu.name}</bdi>
                 </Link>{' '}
                 {t(`${P}.pages.count`, { count: menu.pageCount })}
               </p>
@@ -312,6 +313,7 @@ export function MenuSettingsPanel({
 
 /** The pages that were given "No mega menu", by name; only their count while they are not read. */
 function NoMenuPages({ count }: { readonly count: number }) {
+  const locale = useLocale();
   const t = useTranslations(P);
   const [rows, setRows] = useState<readonly MenuPageRow[]>([]);
   // Names come with the read; a landing page that is not live has a short id here.
@@ -329,7 +331,7 @@ function NoMenuPages({ count }: { readonly count: number }) {
     <p className="m-0 break-words">
       {rows.length === 0
         ? t('pages.none', { count })
-        : t('pages.none-named', { pages: rows.map(names.nameOf).join(', ') })}
+        : t('pages.none-named', { pages: listText(rows.map(names.nameOf), locale) })}
     </p>
   );
 }

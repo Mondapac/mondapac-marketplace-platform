@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { shortDateInZone } from '../../shared/format.ts';
+import { partsText } from '../../shared/intl.ts';
 import {
   POPUP_ATTENTION,
   isServed,
@@ -45,7 +46,7 @@ export function usePopupRowTexts(zone: string): PopupRowTexts {
     const page = (one: PopupWhere): string => {
       if (one.scopeId === null) return t(`where.every.${one.scope}`);
       if (one.state !== 'ok') return t(`where.${one.state}.${one.scope}`);
-      const name = one.names.join(' › ');
+      const name = partsText(one.names, locale, ' › ');
       if (one.scope === 'seller' || one.scope === 'landing') {
         return t(`where.named.${one.scope}`, { name });
       }
@@ -56,7 +57,7 @@ export function usePopupRowTexts(zone: string): PopupRowTexts {
       if (one.status === 'missing') return t('offer-cell.missing');
       const name = one.ref.kind === 'first-order' ? t('offer-cell.first-order') : one.label;
       if (one.offerText === null) return name ?? t('unknown');
-      return name === null ? one.offerText : `${one.offerText} · ${name}`;
+      return name === null ? one.offerText : partsText([one.offerText, name], locale);
     };
     const reasonText = (reason: string, row: PopupRow): string => {
       const known = POPUP_ATTENTION.find((each) => each === reason);
@@ -89,7 +90,10 @@ export function usePopupRowTexts(zone: string): PopupRowTexts {
       pages: (all) => {
         const shown = all.slice(0, PAGES_SHOWN).map(page);
         const more = all.length - shown.length;
-        return [...shown, ...(more > 0 ? [t('where.more', { count: more })] : [])].join(' · ');
+        return partsText(
+          [...shown, ...(more > 0 ? [t('where.more', { count: more })] : [])],
+          locale,
+        );
       },
       offer,
       attention: (row) =>

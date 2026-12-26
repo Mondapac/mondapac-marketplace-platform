@@ -4,6 +4,7 @@ import { Badge, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { callApi } from '../api/client.ts';
+import { partsText } from '../shared/intl.ts';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import type {
   ListPagingMode,
@@ -66,6 +67,7 @@ function StatusBadge({ row, store }: { readonly row: TranslationRow; readonly st
 
 function PlaceCell({ row }: { readonly row: TranslationRow }) {
   const t = useTranslations('translations.list');
+  const locale = useLocale();
   const first = row.keys[0]?.key ?? row.id;
   const place = placeOf(first);
   const panel = isPanelKind(row.kind) ? (
@@ -83,7 +85,7 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
   return (
     <span className="flex min-w-0 flex-col">
       <span className="font-semibold wrap-anywhere">
-        {place.where === '' ? place.area : `${place.area} · ${place.where}`}
+        {place.where === '' ? place.area : partsText([place.area, place.where], locale)}
       </span>
       {panel}
       {row.keys.length > 1 ? (

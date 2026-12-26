@@ -13,12 +13,13 @@ import {
   SwitchRow,
   toast,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
+import { listText } from '../../shared/intl.ts';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { useDocumentCommand } from '../document-command.ts';
@@ -624,6 +625,7 @@ function PublishSummary({
   readonly nameOf: (link: SiteMenuLink) => string;
   readonly facts: Parameters<typeof shownOf>[1];
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.site-menus.publish');
   const ts = useTranslations('content.site-menus');
   const tm = useTranslations('content.mega-menus');
@@ -653,7 +655,10 @@ function PublishSummary({
             <li key={kind}>
               {t(kind, {
                 count: changes[kind].length,
-                names: changes[kind].map((link) => named(link, kind)).join(', '),
+                names: listText(
+                  changes[kind].map((link) => named(link, kind)),
+                  locale,
+                ),
               })}
             </li>
           ))}

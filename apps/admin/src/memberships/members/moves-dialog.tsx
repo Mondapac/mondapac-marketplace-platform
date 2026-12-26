@@ -133,7 +133,9 @@ export function MovesDialog({
                 <span className="text-sm text-fg-muted">
                   {instantInZone(move.movedAt, locale, zone)}
                 </span>
-                <span className="text-sm wrap-anywhere">{move.reason}</span>
+                <span className="text-sm wrap-anywhere">
+                  <bdi>{move.reason}</bdi>
+                </span>
                 {move.reviewed ? (
                   <span>
                     <Badge tone="neutral">{t('reviewed')}</Badge>

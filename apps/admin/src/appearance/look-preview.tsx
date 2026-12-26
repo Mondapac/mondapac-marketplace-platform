@@ -32,6 +32,7 @@ export function LookPreview({
       <div className="px-5 py-4">
         <div
           data-testid="look-preview"
+          dir="ltr"
           className="overflow-hidden border"
           style={{
             borderColor: c.tint,

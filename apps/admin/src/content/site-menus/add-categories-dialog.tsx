@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, Dialog, type SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { partsText } from '../../shared/intl.ts';
 import { PickerField } from '../../shared/picker/picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
@@ -26,6 +27,7 @@ export function AddCategoriesDialog({
   readonly onAdd: (categoryIds: readonly string[]) => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.site-menus.add-categories');
   const tp = useTranslations('picker');
   const [ids, setIds] = useState<readonly string[]>([]);
@@ -36,7 +38,7 @@ export function AddCategoriesDialog({
         return {
           value: row.id,
           label: row.name,
-          ...(path.length > 0 ? { description: path.join(' › ') } : {}),
+          ...(path.length > 0 ? { description: partsText(path, locale, ' › ') } : {}),
           ...(row.inMenu ? {} : { note: tp('not-shown') }),
         };
       }),

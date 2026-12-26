@@ -95,7 +95,9 @@ export function ItemForm({
               <span className="text-fg-muted">{t('item.no-link')}</span>
             ) : (
               <span className="min-w-0">
-                <span className="block break-words">{known.name}</span>
+                <span className="block break-words">
+                  <bdi>{known.name}</bdi>
+                </span>
                 {known.detail === known.name ? null : (
                   <span className="block text-xs break-words text-fg-muted">{known.detail}</span>
                 )}

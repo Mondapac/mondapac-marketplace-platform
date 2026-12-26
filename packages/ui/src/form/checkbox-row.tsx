@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type InputHTMLAttributes } from 'react';
+import { wholeName } from '../format/whole-name.tsx';
 
 export interface CheckboxRowProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -46,7 +47,7 @@ export function CheckboxRow({
           htmlFor={id}
           className={`text-sm font-medium text-fg ${touch ? 'max-lg:py-3.5' : ''}`}
         >
-          {label}
+          {wholeName(label)}
         </label>
         {help ? (
           <p id={helpId} className="text-sm text-fg-muted">

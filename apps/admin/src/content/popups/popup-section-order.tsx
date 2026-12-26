@@ -4,6 +4,7 @@ import { Badge, Banner, Button } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { andText, dateFormat } from '../../shared/intl.ts';
 import { EditorCard, type PopupSectionProps } from './popup-fields.tsx';
 import { sameForm, type PopupFormState } from './popup-form.ts';
 import { PopupStatusBadge } from './popup-labels.tsx';
@@ -112,7 +113,7 @@ export function PopupOrderSection({
     setSaid(t('order-moved', { place: placeAt(items, priority) + 1, count: items.length + 1 }));
   }
 
-  const dates = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: zone });
+  const dates = dateFormat(locale, { day: 'numeric', month: 'short', timeZone: zone });
   // The end is the first moment it is not shown: midnight belongs to the day before.
   const spanOf = (item: PopupOverlapItem) =>
     item.noEnd === true
@@ -170,15 +171,13 @@ export function PopupOrderSection({
             href={popupPath(item.id)}
             className="font-medium wrap-anywhere text-link underline-offset-2 hover:underline"
           >
-            {item.internalName}
+            <bdi>{item.internalName}</bdi>
           </a>
           <PopupStatusBadge status={item.status} />
         </span>
         <span className="wrap-anywhere text-fg-muted">
           {t('order-where', {
-            pages: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-              item.pages.map(pageOf),
-            ),
+            pages: andText(item.pages.map(pageOf), locale),
             dates: spanOf(item),
             devices: t(`device.${item.devices}`),
           })}

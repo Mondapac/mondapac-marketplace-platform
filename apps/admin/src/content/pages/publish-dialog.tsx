@@ -14,6 +14,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { shortDateInZone } from '../../shared/format.ts';
+import { listText } from '../../shared/intl.ts';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { summaryOf } from './module-summary.ts';
 import {
@@ -72,6 +73,7 @@ export function PublishDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.pages.actions');
+  const locale = useLocale();
   const p = useTranslations('content.pages.publish');
   const router = useRouter();
   const problemText = useProblemText();
@@ -189,8 +191,13 @@ export function PublishDialog({
       <div className="flex flex-col gap-5">
         {problem === null ? null : (
           <Banner tone="critical">
-            {publishProblemText(problem, problemText, t, p, (slot) =>
-              slots.has(slot) ? slots(slot) : slot,
+            {publishProblemText(
+              problem,
+              problemText,
+              t,
+              p,
+              (slot) => (slots.has(slot) ? slots(slot) : slot),
+              locale,
             )}
           </Banner>
         )}
@@ -386,6 +393,7 @@ function ChangesSection({
   readonly rows: readonly PublishShowcaseRow[] | null;
   readonly sliders: ReadonlyMap<string, SliderRowInfo>;
 }) {
+  const locale = useLocale();
   const p = useTranslations('content.pages.publish');
   const editor = useTranslations('content.pages.editor');
   const names = useTranslations('content.pages.editor.module');
@@ -410,7 +418,7 @@ function ChangesSection({
     const where = slots.has(change.slot) ? slots(change.slot) : change.slot;
     if (change.kind === 'changed') {
       const list = (change.fields ?? []).map((key) => (fields.has(key) ? fields(key) : key));
-      return p('line-changed', { what, where, fields: list.join(', ') });
+      return p('line-changed', { what, where, fields: listText(list, locale) });
     }
     if (change.kind === 'moved') {
       return p('line-moved', { what, where, position: change.position ?? 1 });
@@ -431,7 +439,7 @@ function ChangesSection({
           ? p('section-field-preset', { preset: layout(`preset.${change.section.preset}`) })
           : p(`section-field-${key}`),
       );
-      return p('line-section-changed', { what, where, fields: list.join(', ') });
+      return p('line-section-changed', { what, where, fields: listText(list, locale) });
     }
     if (change.kind === 'moved') {
       return p('line-moved', { what, where, position: change.position });
@@ -484,7 +492,10 @@ function ChangesSection({
               <span className="w-20 shrink-0 font-medium text-fg-muted">{p('kind-changed')}</span>
               <span className="min-w-0 break-words">
                 {p('line-settings', {
-                  fields: changes.settings.map((key) => p(`setting-${key}`)).join(', '),
+                  fields: listText(
+                    changes.settings.map((key) => p(`setting-${key}`)),
+                    locale,
+                  ),
                 })}
               </span>
             </li>
@@ -529,7 +540,9 @@ function ShowcasesSection({
             {rows.map((row) => (
               <li key={row.id} className="flex flex-col gap-1 rounded-md border border-line p-3">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-                  <span className="break-words">{row.name ?? p('showcase-unknown')}</span>
+                  <span className="break-words">
+                    <bdi>{row.name ?? p('showcase-unknown')}</bdi>
+                  </span>
                   {row.status === null ? null : <ShowcaseStatusBadge status={row.status} />}
                 </p>
                 {row.kind === 'publishable' && row.status !== 'draft' ? (
@@ -579,6 +592,7 @@ function publishProblemText(
   t: (key: string) => string,
   p: (key: string, values?: Record<string, string>) => string,
   slotName: (slot: string) => string,
+  locale: string,
 ): string {
   if (problem.code === 'storefront.page-showcase-refused' && problem.showcase !== undefined) {
     const reason = SHOWCASE_REASONS.has(problem.showcase.code)
@@ -611,7 +625,7 @@ function publishProblemText(
       ? [p('empty-section', { number: String(Number(at[2]) + 1), where: slotName(at[1]!) })]
       : [];
   });
-  if (empty.length > 0) return p('error-empty-sections', { sections: empty.join(', ') });
+  if (empty.length > 0) return p('error-empty-sections', { sections: listText(empty, locale) });
   if (problem.fields.some((field) => field.code === 'placeholder')) return t('error-placeholder');
   // A plan module without its program, or naming one that is gone (membership PR 1.4).
   const plans = problem.fields.find((field) => PLAN_PROBLEMS.has(field.code))?.code;

@@ -13,6 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { problemOf } from './problem.ts';
 import {
@@ -69,6 +70,7 @@ export function AddWordsDialog({
   readonly onClose: () => void;
   readonly onChanged: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations(`${P}.add`);
   const tp = useTranslations(`${P}.problem`);
   const guarded = useGuardedCall();
@@ -127,7 +129,7 @@ export function AddWordsDialog({
     <Dialog
       open
       size="form"
-      title={t('title', { language: language.englishName })}
+      title={t('title', { language: languageLabel(language, locale) })}
       onClose={busy ? () => undefined : onClose}
       actions={
         <>
@@ -186,6 +188,7 @@ export function ImportDialog({
   readonly onClose: () => void;
   readonly onChanged: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations(`${P}.import`);
   const tp = useTranslations(`${P}.problem`);
   const guarded = useGuardedCall();
@@ -261,7 +264,7 @@ export function ImportDialog({
     <Dialog
       open
       size="form"
-      title={t('title', { language: language.englishName })}
+      title={t('title', { language: languageLabel(language, locale) })}
       onClose={busy === null ? onClose : () => undefined}
       actions={
         <>

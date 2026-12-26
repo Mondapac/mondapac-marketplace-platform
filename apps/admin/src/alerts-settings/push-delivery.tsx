@@ -1,7 +1,8 @@
 'use client';
 
 import { Badge, Banner, SettingRow, SettingsSection, type BadgeTone } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import type { PushDelivery, PushServiceDelivery } from './push-delivery-types.ts';
 
 /** What the badge says: the alert, else what the last day's requests show. */
@@ -22,7 +23,7 @@ function statusOf({ alert, sent, refused, failed }: PushServiceDelivery): {
  */
 export function PushDeliverySection({ delivery }: { readonly delivery: PushDelivery | null }) {
   const t = useTranslations('order-alerts-settings.delivery');
-  const format = useFormatter();
+  const format = usePanelFormat();
   return (
     <SettingsSection
       title={t('title')}

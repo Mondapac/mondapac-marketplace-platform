@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiResult } from '../api/client.ts';
+import { languageLabel } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { languageProblemOf } from './errors.ts';
@@ -79,7 +80,7 @@ export function PanelLanguagePanel({
   const inFlight = useRef(false);
   const checksRef = useRef<HTMLDivElement>(null);
   const [changes, setChanges] = useState(0);
-  const name = language.englishName ?? language.code;
+  const name = languageLabel(language, locale);
   const panel = t(`surface.${surface}`);
   const published = gate?.state === 'published';
   const canPublish = canManage && previewReady && gate?.ready === true && !published;
@@ -166,7 +167,7 @@ export function PanelLanguagePanel({
 
   return (
     <SettingsPage
-      title={languageTitle(language)}
+      title={languageTitle(language, locale)}
       statusBadge={gate === null ? undefined : <LanguageStateBadge state={gate.state} />}
       actions={
         <>

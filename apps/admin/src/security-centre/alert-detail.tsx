@@ -14,6 +14,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatInstantInZone } from '../shared/format.ts';
+import { partsText } from '../shared/intl.ts';
 import { ResponseText, SeverityBadge, StateBadge, useAgo, useNow, usePoll } from './parts.tsx';
 import {
   minutesBetween,
@@ -427,13 +428,20 @@ function Timeline({
   readonly nameOr: (name: string | null) => string;
 }) {
   const t = useTranslations('security-centre.detail');
+  const locale = useLocale();
   const ts = useTranslations('security-centre');
   const entries: { key: string; dot: string; title: string; sub: string }[] = [
     {
       key: 'opened',
       dot: 'bg-info-fg',
       title: t('tl-opened'),
-      sub: `${time(alert.openedAt)} · ${t('tl-opened-sub', { count: alert.eventCount, first: time(alert.firstEventAt) })}`,
+      sub: partsText(
+        [
+          time(alert.openedAt),
+          t('tl-opened-sub', { count: alert.eventCount, first: time(alert.firstEventAt) }),
+        ],
+        locale,
+      ),
     },
     ...alert.deliveries.map((delivery, index) => ({
       key: `d${index}`,
@@ -442,7 +450,7 @@ function Timeline({
         channel: ts(`channel.${delivery.channel}`),
         recipient: delivery.recipient,
       })} · ${t(`tl-outcome.${delivery.outcome}`)}`,
-      sub: `${time(delivery.at)} · ${t('tl-step', { step: delivery.step })}`,
+      sub: partsText([time(delivery.at), t('tl-step', { step: delivery.step })], locale),
     })),
   ];
   if (alert.acknowledgedAt !== null) {
@@ -483,7 +491,9 @@ function Timeline({
           <li key={entry.key} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
             <span className={`mt-1.5 size-2.5 rounded-full ${entry.dot}`} aria-hidden="true" />
             <div>
-              <p>{entry.title}</p>
+              <p>
+                <bdi>{entry.title}</bdi>
+              </p>
               {entry.sub === '' ? null : <p className="text-fg-muted">{entry.sub}</p>}
             </div>
           </li>

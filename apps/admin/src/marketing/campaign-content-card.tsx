@@ -12,6 +12,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { partsText } from '../shared/intl.ts';
 import { useCampaignCommand, type CampaignProblem } from './campaign-commands.ts';
 import { PopupStatusBadge } from '../content/popups/popup-labels.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
@@ -68,7 +69,9 @@ export function CampaignContentCard({
   const lineOf = ({ kind, content }: CampaignContentItem): string => {
     if (content === null) return t(`kind.${kind}`);
     if (kind === 'SLIDE') return t('slide-line', { slider: content.name });
-    return content.detail === null ? t(`kind.${kind}`) : `${t(`kind.${kind}`)} · ${content.detail}`;
+    return content.detail === null
+      ? t(`kind.${kind}`)
+      : partsText([t(`kind.${kind}`), content.detail], locale);
   };
   const runs = (from: string | null, to: string | null): string => {
     if (from === null) return to === null ? t('always') : t('until', { to: day(to) });

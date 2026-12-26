@@ -798,12 +798,28 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - **What reads in the language now**: the shell, sign-in, account, dashboard, Analytics, orders, shipments, invoices, refunds,
   delivery costs, customers, disputes, payouts, wallet, commission, tax strategies, price holds,
   work queue and notifications. Part 2
-  (1.5: catalogue, certificates, sellers) and part 3 (1.6: content, marketing, settings, promotions, memberships) follow; their
-  texts are already read from the messages, but dates, lists and names there are not checked yet. Publish no language of the
-  admin panel before 1.6.
+  (1.5: catalogue, certificates, sellers) and part 3 (1.6, below) do the rest. Publish no language of the admin panel
+  before all three parts are released.
 - **Zone names**: `zoneLabel` in `apps/admin/src/shared/format.ts`; `When` builds the day and the time apart, never by splitting a text.
 - **Stays in English**: names of countries, codes a courier sends (`DELIVERY_FAILED`), what people typed, and the bare 404
   (FE-20261226-admin-panel-english-leftovers).
 - **Deploy**: no migration. All API nodes first, then the panels. Logs in front of the admin panel must drop the query of
   `/language-preview`. The Market needs `allowedOrigins.admin`, or Preview says that it is not set up.
 - **Rollback**: turn the admin panel's languages off, then the panel, then the API.
+
+## The admin panel in its languages, part 3 (translation plan 1.6)
+
+- **What reads in the language now**: Content (pages, menus, sliders, popups, blog, footer, showcases), Marketing, promotions,
+  coupons, free delivery, memberships, points, referrals, reviews, SEO, Settings, Team and roles, Help, translations, AI
+  settings and the security centre: dates, numbers, lists, names per language and the direction of every table and preview.
+- **The choice of language** shows by itself as soon as a language is published for the admin panel (part 1). This part
+  publishes none and changes no English word.
+- **Names of the membership builder's library** (pieces, their fields and choices) come from the API in English.
+  `memberships/builder/library-names.ts` gives them the words of `memberships.builder.library-names`; the English panel keeps
+  what the API says, and so does a piece the panel does not know yet. A new piece in the API needs its words there.
+- **Weekly hours** of a promotion: `promotions/hours-words.ts` (the sentence, and the `copy` of `WeeklyHoursFields`).
+- **Names of areas**: `areaNameIn` (`service-area-names/types.ts`); the default language of the Market stands for a missing
+  one. Categories in Content: `categoryNameIn`.
+- **Drag and drop**: the hidden instructions of a dnd-kit list are `screenReaderInstructions`, or they stay English.
+- **Stays in English**: FE-20261226-admin-panel-english-leftovers; what buyers read (previews, email texts) keeps its own language.
+- **Deploy and rollback**: only the panels; no migration, no API change. As part 1.

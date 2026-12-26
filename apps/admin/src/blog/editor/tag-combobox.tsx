@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, Icon } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { listText } from '../../shared/intl.ts';
 import {
   SEARCH_DELAY_MS,
   tagsOf,
@@ -48,6 +49,7 @@ export function TagCombobox({
   /** Present when the session may create a tag. */
   readonly onCreate?: ((name: string) => Promise<CreateTagResult>) | undefined;
 }) {
+  const locale = useLocale();
   const t = useTranslations('blog.editor.tags');
   const id = useId();
   const listId = `${id}-list`;
@@ -223,7 +225,9 @@ export function TagCombobox({
             key={tag.id}
             className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted ps-2 text-sm text-fg"
           >
-            <span className="truncate">{tag.name}</span>
+            <span className="truncate">
+              <bdi>{tag.name}</bdi>
+            </span>
             <button
               type="button"
               disabled={disabled}
@@ -342,14 +346,20 @@ export function TagCombobox({
             {confirm.similar.length > 0
               ? t('similar', {
                   name: confirm.name,
-                  similar: confirm.similar.map((tag) => tag.name).join(', '),
+                  similar: listText(
+                    confirm.similar.map((tag) => tag.name),
+                    locale,
+                  ),
                 })
               : null}
             {confirm.similar.length > 0 && confirm.onPost.length > 0 ? ' ' : null}
             {confirm.onPost.length > 0
               ? t('similar-on-post', {
                   name: confirm.name,
-                  similar: confirm.onPost.map((tag) => tag.name).join(', '),
+                  similar: listText(
+                    confirm.onPost.map((tag) => tag.name),
+                    locale,
+                  ),
                 })
               : null}
           </p>

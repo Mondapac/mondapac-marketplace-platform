@@ -272,10 +272,10 @@ export function AssistantInsights({
                       <th scope="col" className="py-2 text-start font-medium">
                         {t('daily.col.day')}
                       </th>
-                      <th scope="col" className="py-2 text-end font-medium">
+                      <th scope="col" className="py-2 text-end rtl:text-start font-medium">
                         {t('daily.col.conversations')}
                       </th>
-                      <th scope="col" className="py-2 text-end font-medium">
+                      <th scope="col" className="py-2 text-end rtl:text-start font-medium">
                         {t('daily.col.spend')}
                       </th>
                     </tr>
@@ -286,8 +286,10 @@ export function AssistantInsights({
                         <th scope="row" className="py-2 text-start font-normal">
                           {dayLabel(day.day)}
                         </th>
-                        <td className="py-2 text-end tabular-nums">{number(day.conversations)}</td>
-                        <td className="py-2 text-end tabular-nums">
+                        <td className="py-2 text-end rtl:text-start tabular-nums">
+                          {number(day.conversations)}
+                        </td>
+                        <td className="py-2 text-end rtl:text-start tabular-nums">
                           {usd(day.spendMicroUsd / 1_000_000)}
                         </td>
                       </tr>

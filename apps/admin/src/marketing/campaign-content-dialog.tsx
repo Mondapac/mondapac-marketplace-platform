@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, Dialog, type SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isKnownStatus } from '../content/popups/popup-types.ts';
+import { listText } from '../shared/intl.ts';
 import {
   LANDING_PAGES,
   PagePickerField,
@@ -74,6 +75,7 @@ export function CampaignContentDialog({
   readonly onDone: () => void;
   readonly onStale: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('campaigns.content');
   const td = useTranslations('campaigns.dialog');
   const command = useCampaignCommand(csrfToken);
@@ -165,7 +167,12 @@ export function CampaignContentDialog({
         {readable.SHOWCASE ? <NamedField of="showcase" {...field('SHOWCASE')} /> : null}
         {hidden.length === 0 ? null : (
           <p className="text-sm text-fg-muted">
-            {t('hidden', { kinds: hidden.map((kind) => t(`pick.${kind}`)).join(', ') })}
+            {t('hidden', {
+              kinds: listText(
+                hidden.map((kind) => t(`pick.${kind}`)),
+                locale,
+              ),
+            })}
           </p>
         )}
         {problem === null ? null : (
@@ -174,7 +181,10 @@ export function CampaignContentDialog({
               {problem === 'content-not-usable' && refused.length > 0
                 ? t('refused', {
                     count: refused.length,
-                    names: refused.map((name) => `“${name}”`).join(', '),
+                    names: listText(
+                      refused.map((name) => `“${name}”`),
+                      locale,
+                    ),
                   })
                 : td(`problem.${problem}`)}
             </Banner>

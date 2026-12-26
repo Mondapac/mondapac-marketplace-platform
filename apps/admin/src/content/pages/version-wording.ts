@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../../shared/intl.ts';
 import type { PageVersion, VersionChangeCounts, VersionChangeLine } from './page-types.ts';
 
 const COUNT_KEYS: readonly (readonly [keyof VersionChangeCounts, string])[] = [
@@ -19,6 +20,7 @@ const COUNT_KEYS: readonly (readonly [keyof VersionChangeCounts, string])[] = [
  * settings that differ, never their values.
  */
 export function useVersionWording() {
+  const locale = useLocale();
   const t = useTranslations('content.pages.versions');
   const modules = useTranslations('content.pages.editor.module');
   const slots = useTranslations('content.pages.editor.slot');
@@ -29,7 +31,10 @@ export function useVersionWording() {
   const slotName = (key: string | null): string =>
     key !== null && slots.has(key) ? slots(key) : (key ?? '');
   const fieldNames = (names: readonly string[]): string =>
-    names.map((name) => (fields.has(name) ? fields(name) : name)).join(', ');
+    listText(
+      names.map((name) => (fields.has(name) ? fields(name) : name)),
+      locale,
+    );
 
   /** One line for a card: "1 section added, 2 modules changed", or why there is nothing to count. */
   function summary(version: PageVersion): string {
@@ -44,7 +49,7 @@ export function useVersionWording() {
         ? t('summary.first-empty')
         : t('summary.first', { n: changes.total });
     }
-    return parts.length === 0 ? t('summary.none') : parts.join(', ');
+    return parts.length === 0 ? t('summary.none') : listText(parts, locale);
   }
 
   /** The sentence for one change. */

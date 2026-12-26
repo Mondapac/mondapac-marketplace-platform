@@ -1,4 +1,9 @@
+import { localizedEntry } from '@mondapac/ui/format';
+import { platformLanguage } from '@mondapac/ui/languages';
+import { getLocale } from 'next-intl/server';
 import { serverGet } from '../../server/server-fetch.ts';
+import { areaNameIn, type AreaRow } from '../../service-area-names/types.ts';
+import { languageLabel, languageName } from '../../shared/intl.ts';
 import type {
   Audience,
   BuilderPlan,
@@ -18,7 +23,7 @@ async function optional<T>(path: string): Promise<T | null> {
 
 type Names = Readonly<Record<string, { readonly name: string } | string | undefined>>;
 const nameIn = (names: Names, locale: string, fallback: string): string => {
-  const held = names[locale] ?? Object.values(names)[0];
+  const held = localizedEntry(names, locale)?.text;
   return (typeof held === 'string' ? held : held?.name) ?? fallback;
 };
 
@@ -35,18 +40,18 @@ async function customerGroups(): Promise<readonly RefOption[] | undefined> {
     .map(({ groupId, name }) => ({ value: groupId, label: name }));
 }
 
-async function serviceAreas(): Promise<readonly RefOption[] | undefined> {
+async function serviceAreas(locale: string): Promise<readonly RefOption[] | undefined> {
   const body = await optional<{
-    readonly areas: readonly { readonly code: string; readonly names: Names }[];
+    readonly areas: readonly { readonly code: string; readonly names: AreaRow['names'] }[];
     readonly defaultLanguage: string;
   }>('sellers/admin/service-areas/names');
   return body?.areas.map(({ code, names }) => ({
     value: code,
-    label: nameIn(names, body.defaultLanguage, code),
+    label: areaNameIn(names, body.defaultLanguage, locale) ?? code,
   }));
 }
 
-async function businessActivities(): Promise<readonly RefOption[] | undefined> {
+async function businessActivities(locale: string): Promise<readonly RefOption[] | undefined> {
   const options: RefOption[] = [];
   let after: string | null = null;
   // The most a Market has is far below ten pages; the bound only stops a loop.
@@ -54,13 +59,12 @@ async function businessActivities(): Promise<readonly RefOption[] | undefined> {
     const body: {
       readonly items: readonly { readonly code: string; readonly names: Names }[];
       readonly nextAfterId: string | null;
-      readonly locales: readonly string[];
     } | null = await optional(
       `catalog/admin/business-activities?status=active&limit=100${after === null ? '' : `&afterId=${encodeURIComponent(after)}`}`,
     );
     if (body === null) return undefined;
     for (const { code, names } of body.items) {
-      options.push({ value: code, label: nameIn(names, body.locales[0] ?? 'en', code) });
+      options.push({ value: code, label: nameIn(names, locale, code) });
     }
     after = body.nextAfterId;
     if (after === null) break;
@@ -71,10 +75,11 @@ async function businessActivities(): Promise<readonly RefOption[] | undefined> {
 /** The records the conditions of one audience may name. */
 export async function readRefs(audience: Audience): Promise<RefLists> {
   const buyer = audience === 'buyer';
+  const locale = await getLocale();
   const [groups, areas, activities] = await Promise.all([
     buyer ? customerGroups() : undefined,
-    serviceAreas(),
-    buyer ? undefined : businessActivities(),
+    serviceAreas(locale),
+    buyer ? undefined : businessActivities(locale),
   ]);
   return { 'customer-group': groups, 'service-area': areas, 'business-activity': activities };
 }
@@ -92,21 +97,25 @@ export async function readLanguages(
       readonly state: string;
     }[];
   }>('languages/admin/languages');
+  const locale = await getLocale();
   const market = (body?.languages ?? [])
     .filter((each) => each.state !== 'turned-off')
-    .map(({ code, englishName, direction }) => ({ code, name: englishName, direction }));
+    .map(({ code, englishName, direction }) => ({
+      code,
+      name: languageLabel({ code, englishName }, locale),
+      direction,
+    }));
   const known = new Set(market.map((each) => each.code));
   const held = [plan.draft?.content, plan.live?.content].flatMap((content) => [
     ...Object.keys(content?.presentation.names ?? {}),
     ...Object.keys(content?.presentation.descriptions ?? {}),
   ]);
-  const names = new Intl.DisplayNames(['en'], { type: 'language' });
   const rest = [...new Set([library.defaultLocale, ...held])]
     .filter((code) => !known.has(code))
     .map((code) => ({
       code,
-      name: names.of(code) ?? code,
-      direction: ['ar', 'fa', 'he', 'ur'].includes(code) ? ('rtl' as const) : ('ltr' as const),
+      name: languageName(code, locale),
+      direction: platformLanguage(code)?.direction ?? ('ltr' as const),
     }));
   // The Market's default comes first, as on the plan's page.
   return [...rest, ...market].sort(

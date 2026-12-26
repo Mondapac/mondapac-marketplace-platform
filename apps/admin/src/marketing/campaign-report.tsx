@@ -13,6 +13,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import { kpiMinor } from '../dashboard/kpi-format.ts';
 import { FIGURE, Hint, MUTED, Tile, joined } from '../dashboard/kpi-phase2.tsx';
+import { listText, numberFormat } from '../shared/intl.ts';
 import {
   GOAL_FIGURE,
   type CampaignFigures,
@@ -89,7 +90,7 @@ function Figures({
   const t = useTranslations('campaigns.report');
   const locale = useLocale();
   const money = (amount: string) => kpiMinor(amount, currency, locale);
-  const count = (value: number) => value.toLocaleString(locale);
+  const count = (value: number) => numberFormat(locale).format(value);
   const { buyers } = figures;
   const aim = GOAL_FIGURE[goal];
   /** The line under a figure: whether it is the campaign's goal, then what else it needs. */
@@ -186,7 +187,7 @@ function Orders({ report }: { readonly report: CampaignReport }) {
   const { bySource, leftOut } = report.results;
   if (bySource === null || leftOut === null) return null;
   const count = (value: number | null) =>
-    value === null ? t('held-back') : value.toLocaleString(locale);
+    value === null ? t('held-back') : numberFormat(locale).format(value);
   const rows: readonly DataListRow[] = [
     ...(report.countsLinks || bySource.links !== 0
       ? [{ label: t('source.links'), value: count(bySource.links) }]
@@ -209,7 +210,10 @@ function Orders({ report }: { readonly report: CampaignReport }) {
       {left.length === 0 ? null : (
         <p className="m-0 text-sm text-fg-muted">
           {t('left-out', {
-            reasons: left.map((why) => t(`left.${why}`, { count: leftOut[why] })).join(', '),
+            reasons: listText(
+              left.map((why) => t(`left.${why}`, { count: leftOut[why] })),
+              locale,
+            ),
           })}
         </p>
       )}

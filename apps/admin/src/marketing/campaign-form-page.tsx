@@ -19,6 +19,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useEditorLeave } from '../shared/form-save-bar.tsx';
+import { listText } from '../shared/intl.ts';
 import { ServiceAreaPickerField } from '../shared/picker/service-area-picker-field.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { MoneyField } from '../wallet/money-field.tsx';
@@ -277,7 +278,7 @@ export function CampaignFormPage({
                   { label: tf('template.when'), value: occasion.when },
                   {
                     label: tf('template.categories'),
-                    value: occasion.categories.join(', ') || null,
+                    value: listText(occasion.categories, locale) || null,
                   },
                   {
                     label: tf('template.prepare'),
