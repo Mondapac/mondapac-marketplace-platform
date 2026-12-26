@@ -208,8 +208,8 @@ import { SearchStoreNames } from './application/use-cases/search-store-names.use
 import { SELLER_MAP_READER } from './application/ports/seller-map.reader';
 import { OpenSellerMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
 import { BusinessDetailsViewProbe } from './application/use-cases/business-details-view-probe.use-case';
+import { MapSellerExport } from './application/use-cases/map-seller-export.use-case';
 import {
-  MapSellerExport,
   MapSellerList,
   type MapSellerListDependencies,
 } from './application/use-cases/map-seller-list.use-case';

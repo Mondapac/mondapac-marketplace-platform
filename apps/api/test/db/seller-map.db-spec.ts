@@ -4,10 +4,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, Temporal, type Id } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import {
-  ExportMapSellers,
-  ListMapSellers,
-} from '../../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
+import { ExportMapSellers } from '../../src/modules/dashboard/application/use-cases/export-map-sellers.use-case';
+import { ListMapSellers } from '../../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
 import { ViewSellerMapTotals } from '../../src/modules/dashboard/application/use-cases/view-seller-map-totals.use-case';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import {

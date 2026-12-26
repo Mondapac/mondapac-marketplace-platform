@@ -4,10 +4,8 @@ import { err, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
-import {
-  ExportMapSellers,
-  ListMapSellers,
-} from '../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
+import { ExportMapSellers } from '../src/modules/dashboard/application/use-cases/export-map-sellers.use-case';
+import { ListMapSellers } from '../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
 import { OpenMapPostcode } from '../src/modules/dashboard/application/use-cases/open-seller-map-postcode.use-case';
 import { ViewMapFilters } from '../src/modules/dashboard/application/use-cases/view-map-filters.use-case';
 import { ViewSellerMapTotals } from '../src/modules/dashboard/application/use-cases/view-seller-map-totals.use-case';

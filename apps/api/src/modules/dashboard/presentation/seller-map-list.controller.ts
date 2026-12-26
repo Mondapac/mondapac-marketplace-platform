@@ -32,8 +32,8 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { writeChunks } from '../../../platform/list-export';
+import { ExportMapSellers } from '../application/use-cases/export-map-sellers.use-case';
 import {
-  ExportMapSellers,
   ListMapSellers,
   type MapSellersFailure,
 } from '../application/use-cases/list-map-sellers.use-case';
