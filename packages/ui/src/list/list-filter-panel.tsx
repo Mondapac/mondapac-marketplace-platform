@@ -166,6 +166,7 @@ export function ListFilterPanel({
                 disabled={rows.length === 1 && row.field === ''}
                 onClick={() => {
                   setProblem(null);
+                  setNext((value) => value + 1);
                   setRows((current) =>
                     current.length === 1
                       ? [{ key: next, field: '', value: '' }]

@@ -67,6 +67,13 @@ function useAmountTask({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const inFlight = useRef(false);
+  /** What had the focus before a try that failed: its controls were off meanwhile. */
+  const refocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (busy) return;
+    refocus.current?.focus();
+    refocus.current = null;
+  }, [busy]);
   const path = `${OWN_AMOUNTS_PATH[kind]}/bulk`;
   // The task and the version stand for the time the dialog is open.
   const asked = useRef({ task, version: settings.version, onOutdated });
@@ -153,9 +160,7 @@ function useAmountTask({
       // The dialog stays with what was typed, and the rows stay ticked. Its controls were off
       // meanwhile, so the focus goes back to where it was.
       if (!isStepUpCancelled(result)) refused.current(result.failure);
-      setTimeout(() => {
-        if (pressed instanceof HTMLElement && pressed.isConnected) pressed.focus();
-      }, 0);
+      if (pressed instanceof HTMLElement) refocus.current = pressed;
       return;
     }
     const { changed: count } = result.body;
@@ -248,7 +253,14 @@ export function SetAmountDialog(props: TaskProps) {
         }}
       >
         {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
-        {uncounted ? <Uncounted onRetry={recount} /> : null}
+        {uncounted ? (
+          <Uncounted
+            onRetry={() => {
+              field.current?.querySelector('input')?.focus();
+              recount();
+            }}
+          />
+        ) : null}
         {held === null && !uncounted && problem === null ? (
           <p role="status" className="m-0 text-sm text-fg-muted">
             {tp('counting')}
@@ -280,6 +292,7 @@ export function ClearAmountDialog(props: TaskProps) {
   const { task, name, settings, onClose } = props;
   const { t, tp, held, uncounted, recount, busy, problem, run } = useAmountTask(props);
   const locale = useLocale();
+  const text = useRef<HTMLDivElement>(null);
   const step = task.action === 'remove' ? 'remove' : 'default';
   const amount = formatMinor(settings.defaultMinor, settings.currency, locale);
   const body =
@@ -304,13 +317,20 @@ export function ClearAmountDialog(props: TaskProps) {
             : t(`${step}-title`, { count: held.rows })
       }
       body={
-        uncounted ? (
-          <Uncounted onRetry={recount} />
-        ) : (
-          <p role="status" className="m-0">
-            {body}
-          </p>
-        )
+        <div ref={text} tabIndex={-1} className="outline-none">
+          {uncounted ? (
+            <Uncounted
+              onRetry={() => {
+                text.current?.focus();
+                recount();
+              }}
+            />
+          ) : (
+            <p role="status" className="m-0">
+              {body}
+            </p>
+          )}
+        </div>
       }
       rowName=""
       confirmLabel={tp(`${step}.confirm`)}

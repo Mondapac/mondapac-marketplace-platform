@@ -316,7 +316,8 @@ export function PagedSuperList<Row>({
   dropSelection.current = () => {
     if (!selection.allMatching && selection.selected.size === 0) return;
     clearSelection();
-    onSelectionDropped?.();
+    // The answer to the page's own change: nobody else made one.
+    if (!refreshed.current) onSelectionDropped?.();
   };
   const status = useListLoading(loading, answer !== null);
   useEffect(() => {

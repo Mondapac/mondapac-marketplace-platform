@@ -284,6 +284,20 @@ describe('Free delivery by area', () => {
     );
   });
 
+  it('goes back to the amount after the server failed, with what was typed', async () => {
+    await mount({ bulk: (body) => (body.dryRun === true ? counted(body) : refused(500, 'x')) });
+    tick('Select Logan');
+    fireEvent.click(button('Set amount'));
+    const dialog = await inDialog('Set the amount for 1 area');
+    const field = dialog.getByLabelText<HTMLInputElement>('Free delivery from');
+    fireEvent.change(field, { target: { value: '50' } });
+    field.focus();
+    fireEvent.submit(field.closest('form')!);
+    expect(await dialog.findByRole('alert')).toBeTruthy();
+    expect(field.value).toBe('50');
+    expect(document.activeElement).toBe(field);
+  });
+
   it('says when the rows could not be counted, and counts them again', async () => {
     let answers = 0;
     await mount({
@@ -296,6 +310,7 @@ describe('Free delivery by area', () => {
     const confirm = () => dialog.getByRole<HTMLButtonElement>('button', { name: 'Set amount' });
     expect(confirm().disabled).toBe(true);
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
+    expect(document.activeElement).toBe(dialog.getByLabelText('Free delivery from'));
     await inDialog('Set the amount for 1 area');
     expect(confirm().disabled).toBe(false);
     expect(screen.queryByText(/can't be counted/)).toBeNull();
