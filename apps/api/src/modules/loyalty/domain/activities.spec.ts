@@ -297,11 +297,17 @@ describe('the ways to earn as a buyer sees them', () => {
   ];
   const seen = (
     had: readonly LiveAward[],
-    { givenInMonth = 0, hasOrdered = false, bought = [] as readonly BoughtPart[] } = {},
+    {
+      givenInMonth = 0,
+      hasOrdered = false,
+      hasReturned = false,
+      bought = [] as readonly BoughtPart[],
+    } = {},
   ) =>
     myWays(terms(ways, { monthBudget: 1000 }), MONTH, bought, had, {
       givenInMonth,
       hasOrdered,
+      hasReturned,
     }).map(({ kind, points, done, standing }) => `${kind} ${points} ${done} ${standing}`);
 
   it('shows how far each is', () => {

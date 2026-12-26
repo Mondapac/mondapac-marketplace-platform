@@ -254,6 +254,8 @@ export class ProgramBody {
   @ApiProperty() currency!: string;
   @ApiProperty() timeZone!: string;
   @ApiProperty({ type: ProgramLimitsBody }) limits!: ProgramLimitsBody;
+  @ApiProperty({ description: 'Points `activities` gave this month so far, of `monthBudget`.' })
+  activitiesGiven!: number;
   @ApiProperty({ format: 'date' }) earliestWorseStart!: string;
   @ApiProperty({ description: 'Purchases earn points: the Market has the program on.' })
   enabled!: boolean;
@@ -362,6 +364,7 @@ export const programBody = (view: ProgramView): ProgramBody => ({
     minPlanMonthPoints: view.settings.minPlanMonthPoints,
     lossNoticeOn: view.settings.lossNoticeOn,
   },
+  activitiesGiven: view.activitiesGiven,
   earliestWorseStart: view.earliestWorseStart.toString(),
   enabled: view.settings.enabled,
   taxConfirmed: view.settings.taxConfirmed,

@@ -16,6 +16,7 @@ import {
   viewProgram,
 } from '../../src/modules/loyalty/application/program-flow';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
+import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
@@ -102,6 +103,7 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
       unitOfWork: db.unitOfWork,
       programs: new PrismaProgramRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
+      activities: new PrismaActivityRepository(db.service),
       peers: {
         plans: () =>
           Promise.resolve([{ id: GOLD, name: 'Gold', programName: 'Club', published: true }]),

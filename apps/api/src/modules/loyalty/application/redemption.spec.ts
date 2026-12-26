@@ -72,6 +72,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
   let missions: InMemoryActivities;
   let activities: ActivityTerms | null;
   let hasOrdered: boolean;
+  let hasReturned: boolean;
   let asked: string[];
   let settings: { enabled: boolean; taxConfirmed: boolean };
   let objection: BuyerObjection | null | Error;
@@ -126,7 +127,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     programs = new InMemoryPrograms();
     redemptions = new InMemoryRedemptions();
     missions = new InMemoryActivities();
-    [activities, hasOrdered] = [null, false];
+    [activities, hasOrdered, hasReturned] = [null, false, false];
     asked = [];
     settings = { enabled: true, taxConfirmed: true };
     [objection, refusal, offered, during] = [null, null, true, null];
@@ -153,7 +154,10 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       programs,
       redemptions,
       activities: missions,
-      past: { hasOrdered: () => Promise.resolve(hasOrdered) },
+      past: {
+        hasOrdered: () => Promise.resolve(hasOrdered),
+        hasReturned: () => Promise.resolve(hasReturned),
+      },
       makers,
       plans: {
         planNow: () => Promise.resolve(planNow),
@@ -310,7 +314,9 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       expect(await seen()).toEqual({ month, left: 200, ways: [open] });
       hasOrdered = true;
       expect(await seen()).toMatchObject({ ways: [{ standing: 'DONE' }] });
-      hasOrdered = false;
+      [hasOrdered, hasReturned] = [false, true];
+      expect(await seen()).toMatchObject({ ways: [{ standing: 'DONE' }] });
+      hasReturned = false;
       await missions.takeBudget(market, month, 950, 1000);
       expect(await seen()).toMatchObject({ ways: [{ standing: 'PAUSED' }] });
     });

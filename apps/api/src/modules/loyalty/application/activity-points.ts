@@ -10,6 +10,7 @@ import {
 import { giveActivityPoints, moveActivityPoints, type Movement } from '../domain/ledger';
 import type { OrderPoints } from '../domain/order-points';
 import type { LedgerDependencies, PurchasePointsDependencies } from './loyalty-dependencies';
+import { readPoints } from './read-points';
 import type { Purchase } from './ports/purchase-peers';
 
 // The points of activities and missions (marketing PR 6.5). They come with an order that earns points,
@@ -24,18 +25,30 @@ export interface ActivityOffer {
 
 /** Asks the other modules, outside any unit, only for what a way that is on needs. Null: none is. */
 export async function activityOffer(
-  { peers }: PurchasePointsDependencies,
+  deps: PurchasePointsDependencies,
   context: CallContext,
   terms: ActivityTerms | null,
   { orderId, accountId }: Pick<Purchase, 'orderId' | 'accountId'>,
 ): Promise<ActivityOffer | null> {
+  const { peers } = deps;
   const on = new Set(waysOn(terms).map(({ kind }) => kind));
   if (terms === null || on.size === 0) return null;
   const asksPast = on.has('FIRST_ORDER') || on.has('NEW_SHOP') || on.has('NEW_CATEGORY');
   const asksAccount = on.has('FIRST_ORDER') || on.has('ACCOUNT_COMPLETE');
-  const { parts, before } = asksPast
+  const { parts, before: earlier } = asksPast
     ? await peers.history(context, orderId)
     : { parts: [], before: [] };
+  // A part whose own points were all taken back took these points with it: it does not stand in the
+  // way of them a second time, also when a little of its goods was kept.
+  const ended = new Set(
+    await readPoints(deps, context.market, (points) =>
+      points.endedAmong(
+        context.market,
+        earlier.map(({ sellerOrderId }) => sellerOrderId),
+      ),
+    ),
+  );
+  const before = earlier.filter(({ sellerOrderId }) => !ended.has(sellerOrderId));
   // Whoever comes back after an erasure does not get what is given once a second time (R22).
   const returned = asksAccount && (await peers.accountReturned(context, accountId));
   const complete =
@@ -45,7 +58,10 @@ export async function activityOffer(
   if (on.has('NEW_CATEGORY')) {
     const offers = [...parts, ...before].flatMap(({ offerIds }) => offerIds);
     const categories = await peers.mainCategories(context, [...new Set(offers)]);
-    const of = (offerId: Id<'Offer'>) => categories.get(offerId) ?? [];
+    const of = (offerId: Id<'Offer'>) => {
+      const main = categories.get(offerId);
+      return main === undefined ? [] : [main];
+    };
     const seen = new Set(before.flatMap(({ offerIds }) => offerIds.flatMap(of)));
     for (const { sellerOrderId, offerIds } of parts) {
       for (const categoryId of new Set(offerIds.flatMap(of))) {

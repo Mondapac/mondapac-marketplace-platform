@@ -437,9 +437,11 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
           ]),
           resting: await deps.activities.restingOn(market, accountId, first.orderId, month),
           parts: await deps.points.partsOf(market, accountId, { orderId: null, month }),
+          ended: await deps.points.endedAmong(market, [first.parts[0]!.sellerOrderId]),
         }),
       );
       if (!read.ok) throw new Error('unreachable');
+      expect(read.value.ended).toEqual([]);
       expect(read.value.live.map(({ kind }) => kind)).toEqual(['NEW_SHOP']);
       expect(read.value.resting).toMatchObject([{ kind: 'SHOPS_IN_MONTH', month, shops: 2 }]);
       expect(read.value.parts.map(({ shop }) => shop)).toEqual(
@@ -450,6 +452,10 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       const { sellerOrderId } = first.parts[0]!;
       await settlePart(deps, market, sellerOrderId, facts({ disputeLost: true }));
       expect(await awards(accountId)).toEqual(['NEW_SHOP 30 WAITING', 'SHOPS_IN_MONTH 100 ENDED']);
+      const both = [first, second].map(({ parts }) => parts[0]!.sellerOrderId);
+      expect(
+        await db.unitOfWork.run(market, async () => ok(await deps.points.endedAmong(market, both))),
+      ).toEqual(ok([sellerOrderId]));
       expect(await given()).toBe('30');
     });
 
@@ -458,6 +464,7 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
       await giveForOrder(deps, market, order);
       await erase(order.accountId);
       expect(await awards(order.accountId)).toEqual(['FIRST_ORDER 100 ENDED']);
+      expect(await given()).toBe('0');
       expect(await account(order.accountId)).toMatchObject({ pending: '0', available: '0' });
     });
 
@@ -506,6 +513,7 @@ describe.each(TEST_MARKETS)('the points ledger in market %s (database)', (code) 
         { kind: 'NEW_SHOP', subject: ids.next() },
         { points: 0 },
         { month: '2030-01-02' },
+        { kind: 'SHOPS_IN_MONTH', subject: '2031-05-01', shops: 2 },
         { state: 'FINAL' },
       ]) {
         expect(await insert(over)).toBe(CHECK);

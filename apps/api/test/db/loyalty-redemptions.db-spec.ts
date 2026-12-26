@@ -93,7 +93,10 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       programs: new PrismaProgramRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
       activities: new PrismaActivityRepository(db.service),
-      past: { hasOrdered: () => Promise.resolve(false) },
+      past: {
+        hasOrdered: () => Promise.resolve(false),
+        hasReturned: () => Promise.resolve(false),
+      },
       policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
       makers,
       plans: { planNow: () => Promise.resolve(null), named: () => Promise.resolve([]) },

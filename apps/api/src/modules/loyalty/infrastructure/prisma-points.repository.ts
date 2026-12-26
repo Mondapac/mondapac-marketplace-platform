@@ -252,6 +252,19 @@ export class PrismaPointsRepository implements PointsRepository {
     return rows.map(partOf);
   }
 
+  async endedAmong(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    if (sellerOrderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).loyaltyOrderPoints.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerOrderId: { in: [...sellerOrderIds] },
+        state: 'ENDED',
+      },
+      select: { sellerOrderId: true },
+    });
+    return rows.map(({ sellerOrderId }) => sellerOrderId as Id<'SellerOrder'>);
+  }
+
   async findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     const row = await this.prisma.tx(market).loyaltyOrderPoints.findFirst({
       where: { marketId: market.marketId, sellerOrderId },

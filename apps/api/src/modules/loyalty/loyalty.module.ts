@@ -66,6 +66,7 @@ const PROGRAM_PORTS: readonly [keyof ProgramDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['programs', PROGRAM_REPOSITORY],
   ['redemptions', REDEMPTION_REPOSITORY],
+  ['activities', ACTIVITY_REPOSITORY],
   ['peers', PROGRAM_PEERS],
   ['policy', PROGRAM_POLICY],
   ['stepUp', STEP_UP_CONSUMER],

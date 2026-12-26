@@ -4,8 +4,9 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
--- Hand-written: the order of every writer (the account, the parts, then the entries), so none of them
--- waits for this migration while it waits for them.
+-- Hand-written: all at once, so the tables change together. A settling part reads `order_points` before
+-- it locks its account, the other way round than here; no part exists while no version is published, so
+-- nothing settles now. A later migration that locks these tables with parts in them cannot copy this.
 LOCK TABLE "loyalty"."accounts" IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE "loyalty"."program_versions" IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE "loyalty"."order_points" IN ACCESS EXCLUSIVE MODE;
@@ -92,7 +93,7 @@ ALTER TABLE "loyalty"."activity_awards"
   ADD CONSTRAINT "activity_awards_kind_check" CHECK (
     ("kind" IN ('FIRST_ORDER', 'ACCOUNT_COMPLETE') AND "subject" = 'once'
       AND "seller_order_id" IS NULL AND "shops" IS NULL)
-    OR ("kind" = 'SHOPS_IN_MONTH' AND "subject" ~ '^[0-9]{4}-[0-9]{2}-01$'
+    OR ("kind" = 'SHOPS_IN_MONTH' AND "subject" = to_char("month", 'YYYY-MM-DD')
       AND "seller_order_id" IS NULL AND "shops" IS NOT NULL AND "shops" >= 2)
     OR ("kind" IN ('NEW_SHOP', 'NEW_CATEGORY') AND "subject" ~ '^[0-9a-f-]{36}$'
       AND "seller_order_id" IS NOT NULL AND "shops" IS NULL)),

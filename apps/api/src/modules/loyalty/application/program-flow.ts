@@ -8,7 +8,13 @@ import {
   ProgramRenamed,
   RedemptionSwitched,
 } from '../domain/audit';
-import { activitiesJson, activityLossesOf, waysOn, type ActivityLoss } from '../domain/activities';
+import {
+  activitiesJson,
+  activityLossesOf,
+  monthOf,
+  waysOn,
+  type ActivityLoss,
+} from '../domain/activities';
 import { costOf, highestReturnBps, type ProgramCost } from '../domain/program-cost';
 import {
   earliestStart,
@@ -104,6 +110,8 @@ export interface ProgramView {
   readonly redemption: RedemptionSwitch;
   readonly plans: readonly PlanColumn[];
   readonly settings: ProgramSettings;
+  /** The points of activities and missions the Market gave this month so far. */
+  readonly activitiesGiven: number;
   /** The first day a change that takes something away may start, published now. */
   readonly earliestWorseStart: Temporal.PlainDate;
 }
@@ -133,6 +141,7 @@ export async function viewProgram(
         redemption: await deps.redemptions.switchState(market),
         plans,
         settings,
+        activitiesGiven: await deps.activities.givenIn(market, monthOf(now, settings.timeZone)),
         earliestWorseStart: earliestWorseStart(now, settings.timeZone),
       });
     },
@@ -389,6 +398,7 @@ export async function publishProgram(
           expiryMonths: next.expiryMonths,
           activitiesOn: waysOn(next.activities).length,
           activitiesBudget: next.activities?.monthBudget ?? null,
+          activitiesMonthCap: next.activities?.monthCap ?? null,
           ...proofOf(proof.value),
         },
       }),

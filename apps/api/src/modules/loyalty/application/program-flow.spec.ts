@@ -21,6 +21,7 @@ import { LateBoundProgramPeers } from '../infrastructure/late-bound-program-peer
 import { FacadeProgramPeers } from '../infrastructure/facade-program-peers';
 import type { ProgramDependencies } from './program-dependencies';
 import { publishProgram } from './program-flow';
+import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
 import { CancelProgramChange } from './use-cases/cancel-program-change.use-case';
@@ -60,6 +61,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
 
   let deps: ProgramDependencies;
   let programs: InMemoryPrograms;
+  let activities: InMemoryActivities;
   let redemptions: InMemoryRedemptions;
   let stepUp: FakeStepUp;
   let audited: AuditEntry[];
@@ -70,6 +72,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   beforeEach(() => {
     clock = new FixedClock(T0);
     programs = new InMemoryPrograms();
+    activities = new InMemoryActivities();
     redemptions = new InMemoryRedemptions();
     stepUp = new FakeStepUp(() => clock.now());
     audited = [];
@@ -80,6 +83,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       unitOfWork: new FakeUnitOfWork(),
       programs,
       redemptions,
+      activities,
       peers: {
         plans: () => Promise.resolve(plans),
         salesOfLastMonth: () => Promise.resolve(sales),
@@ -286,8 +290,11 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       value: { version: 2, worse: false, effectiveFrom: T0 },
     });
     expect(audited.at(-1)).toMatchObject({
-      after: { activitiesOn: 1, activitiesBudget: 5000 },
+      after: { activitiesOn: 1, activitiesBudget: 5000, activitiesMonthCap: 200 },
     });
+    await activities.takeBudget(market, '2027-03-01', 90, 5000);
+    await activities.takeBudget(market, '2027-02-01', 70, 5000);
+    expect(await view()).toMatchObject({ activitiesGiven: 90 });
     // A panel that knows nothing of them keeps them; the budget is no promise.
     expect(await publish(again())).toEqual(ok(programs.versions[1]));
     // Buyers are not mailed about missions.

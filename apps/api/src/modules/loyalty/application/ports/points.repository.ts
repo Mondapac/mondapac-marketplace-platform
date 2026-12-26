@@ -70,6 +70,11 @@ export interface PointsRepository {
     accountId: Id<'Account'>,
     of: { readonly orderId: Id<'Order'> | null; readonly month: string | null },
   ): Promise<readonly OrderPoints[]>;
+  /** Of these parts, those whose points were all taken back. */
+  endedAmong(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly Id<'SellerOrder'>[]>;
   findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<OrderPoints | null>;
   /** The waiting parts whose `checkAt` is not after `now`, by `checkAt` and id, from `after` on. */
   dueParts(

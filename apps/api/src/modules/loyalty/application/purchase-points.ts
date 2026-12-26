@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import { minorUnitExponent, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { monthOf } from '../domain/activities';
 import { reversedBy, type PartFacts } from '../domain/ledger';
 import { pointsOfOrder } from '../domain/order-points';
@@ -14,8 +14,9 @@ import {
   type GiveOutcome,
   type SettleOutcome,
 } from './points-ledger';
-import type { NothingReason, PointsRepository } from './ports/points.repository';
+import type { NothingReason } from './ports/points.repository';
 import type { Purchase, PurchasePart } from './ports/purchase-peers';
+import { readPoints } from './read-points';
 
 // The points of a purchase (marketing plan section 10, PR 6.1): given as pending when the order is
 // paid, taken back with a refund or a lost dispute, final when the money is. The other modules are
@@ -25,19 +26,6 @@ const logger = new Logger('PurchasePoints');
 
 /** How long until a part is looked at again when nothing says when it can become final. */
 const LOOK_AGAIN = { hours: 24 };
-
-/** Reads the ledger in a unit of its own. */
-export async function readPoints<T>(
-  { unitOfWork, points }: Pick<PurchasePointsDependencies, 'unitOfWork' | 'points'>,
-  market: MarketContext,
-  work: (points: PointsRepository) => Promise<T>,
-): Promise<T> {
-  const read = await unitOfWork.run<T, never>(market, async () => ok(await work(points)), {
-    readOnly: true,
-  });
-  if (!read.ok) throw new Error('unreachable: the unit has no failure');
-  return read.value;
-}
 
 const known = (part: PurchasePart): part is PurchasePart & { readonly goods: bigint } =>
   part.goods !== null;

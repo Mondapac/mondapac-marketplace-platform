@@ -156,7 +156,7 @@ export function settlePart(
 
 export interface ForgetBuyerDependencies extends LoyaltyDependencies {
   readonly redemptions: Pick<RedemptionRepository, 'endHeld'>;
-  readonly activities: Pick<ActivityRepository, 'endWaiting'>;
+  readonly activities: Pick<ActivityRepository, 'endWaiting' | 'returnBudget'>;
 }
 
 /**
@@ -175,9 +175,15 @@ export function forgetBuyer(
     if (account.closedAt !== null) return { closed: false };
     const { account: closed, entries } = closeAccount(account, now);
     await deps.points.endWaitingParts(market, accountId, now);
-    await deps.activities.endWaiting(market, accountId, now);
+    const ended = await deps.activities.endWaiting(market, accountId, now);
     await deps.redemptions.endHeld(market, accountId, now);
     await deps.points.saveMovement(market, closed, entries, now);
+    // The months last and in order: all buyers share their rows.
+    for (const month of [...new Set(ended.map((award) => award.month))].sort()) {
+      const back = ended.filter((award) => award.month === month);
+      const points = back.reduce((sum, award) => sum + award.points, 0);
+      await deps.activities.returnBudget(market, month, points);
+    }
     return { closed: true };
   });
 }

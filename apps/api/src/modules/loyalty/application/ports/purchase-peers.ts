@@ -59,11 +59,14 @@ export interface PurchasePeers {
   purchase(context: CallContext, orderId: Id<'Order'>): Promise<Purchase>;
   /** The shops and Offers of an order, and those of the buyer's orders before it. */
   history(context: CallContext, orderId: Id<'Order'>): Promise<PurchaseHistory>;
-  /** The main categories each of these Offers is in now; one that is in none is absent. */
+  /**
+   * The main category of each of these Offers now, also of one that is not sold any more; one that
+   * is in none is absent.
+   */
   mainCategories(
     context: CallContext,
     offerIds: readonly Id<'Offer'>[],
-  ): Promise<ReadonlyMap<Id<'Offer'>, readonly Id<'Category'>[]>>;
+  ): Promise<ReadonlyMap<Id<'Offer'>, Id<'Category'>>>;
   /** The buyer has a proven email and a saved delivery address. */
   accountComplete(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
   /** The buyer had an account before that was erased. */

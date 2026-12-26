@@ -43,7 +43,7 @@ export class FacadePurchasePeers implements PurchasePeers {
       'customerAccountExists' | 'customerOwnSellers' | 'contactEmailOf' | 'customerAccountReturned'
     >,
     private readonly memberships: Pick<MembershipsFacade, 'buyerPlanAt'>,
-    private readonly catalog: Pick<CatalogFacade, 'offerSellUnits' | 'productGroups'> &
+    private readonly catalog: Pick<CatalogFacade, 'offerPrimaryCategories'> &
       Pick<CatalogIndexFacade, 'categoryTree'>,
     private readonly customers: Pick<CustomersReadFacade, 'hasDeliveryAddress'>,
   ) {}
@@ -57,30 +57,25 @@ export class FacadePurchasePeers implements PurchasePeers {
   }
 
   async mainCategories(context: CallContext, offerIds: readonly Id<'Offer'>[]) {
-    const products = new Map<Id<'Offer'>, Id<'Product'>>();
+    const primary = new Map<Id<'Offer'>, Id<'Category'>>();
     for (const ids of batches(offerIds)) {
-      const units = await answerOf('the products', this.catalog.offerSellUnits(context, ids));
-      for (const [offerId, { productId }] of units) products.set(offerId, productId);
-    }
-    if (products.size === 0) return new Map<Id<'Offer'>, readonly Id<'Category'>[]>();
-    const tree = await answerOf('the categories', this.catalog.categoryTree(context));
-    const main = new Set(tree.filter(({ parentId }) => parentId === null).map(({ id }) => id));
-    const categories = new Map<Id<'Product'>, readonly Id<'Category'>[]>();
-    for (const ids of batches([...new Set(products.values())])) {
-      const groups = await answerOf(
-        'the categories of products',
-        this.catalog.productGroups(context, ids),
-      );
-      for (const [productId, { categoryIds }] of groups) {
-        categories.set(
-          productId,
-          categoryIds.filter((id) => main.has(id)),
-        );
+      const answer = this.catalog.offerPrimaryCategories(context, ids);
+      for (const [offerId, categoryId] of await answerOf('the categories', answer)) {
+        primary.set(offerId, categoryId);
       }
     }
-    return new Map(
-      [...products].map(([offerId, productId]) => [offerId, categories.get(productId) ?? []]),
-    );
+    const main = new Map<Id<'Offer'>, Id<'Category'>>();
+    if (primary.size === 0) return main;
+    const tree = await answerOf('the category tree', this.catalog.categoryTree(context));
+    const parentOf = new Map(tree.map(({ id, parentId }) => [id, parentId]));
+    for (const [offerId, categoryId] of primary) {
+      let top = categoryId;
+      for (let up = parentOf.get(top); up !== undefined && up !== null; up = parentOf.get(top)) {
+        top = up;
+      }
+      if (parentOf.has(top)) main.set(offerId, top);
+    }
+    return main;
   }
 
   async accountComplete(context: CallContext, accountId: Id<'Account'>) {

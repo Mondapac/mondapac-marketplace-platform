@@ -200,6 +200,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         minDeliveryPoints: 300,
         minPlanMonthPoints: 200,
       },
+      activitiesGiven: 40,
       earliestWorseStart: Temporal.PlainDate.from('2027-05-02'),
     });
     const shown = await call('get', '');
@@ -221,6 +222,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
           minDeliveryPoints: 300,
           minPlanMonthPoints: 200,
         },
+        activitiesGiven: 40,
         earliestWorseStart: '2027-05-02',
         enabled: false,
         taxConfirmed: false,

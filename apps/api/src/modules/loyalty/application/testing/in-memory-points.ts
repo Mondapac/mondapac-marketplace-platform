@@ -70,6 +70,10 @@ export class InMemoryPoints implements PointsRepository {
     return Promise.resolve(ids.slice(0, limit));
   }
 
+  endedAmong(_market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    return Promise.resolve(sellerOrderIds.filter((one) => this.parts.get(one)?.state === 'ENDED'));
+  }
+
   partsOf(
     _market: MarketContext,
     accountId: Id<'Account'>,

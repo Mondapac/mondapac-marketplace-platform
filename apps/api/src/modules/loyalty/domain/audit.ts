@@ -24,9 +24,11 @@ export const ProgramPublished = defineAuditAction({
     rateRows: auditField.integer(),
     rewardsOn: auditField.integer(),
     expiryMonths: auditField.integer(),
-    /** Ways to earn beside purchases that are on, and the most the Market gives for them a month. */
+    /** Ways to earn beside purchases that are on, and the most a month for the Market and
+     * for one buyer. */
     activitiesOn: auditField.integer(),
     activitiesBudget: auditField.optional(auditField.integer()),
+    activitiesMonthCap: auditField.optional(auditField.integer()),
     ...stepUp,
   },
 });

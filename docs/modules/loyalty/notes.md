@@ -254,8 +254,9 @@ FE-20261206-reviews-money-incentive.
   (`loyalty.enabled`, the tax answer) and never from the buyer's own shop. Whoever completes the account
   after an order gets those points with the next one.
 - **"New" means that the buyer kept nothing from it before**: `ordering.purchase-history` reads the newest
-  500 paid orders before this one and leaves out parts that were refunded whole. The main category of a
-  product is the one it has now.
+  500 paid orders before this one and leaves out parts that were refunded whole; loyalty also leaves out
+  a part whose own points were all taken back. The main category of a product is the root of its primary
+  category now, also when it is not sold any more.
 - **One row per award** (`activity_awards`): what it was for (`subject`: the shop, the category, the month or
   `once`) and what it rests on. The partial unique index lets a subject have one award that is not ENDED.
   It waits, becomes final and is taken back with the parts it rests on: one part, any part of its order, or
@@ -265,14 +266,27 @@ FE-20261206-reviews-money-incentive.
   last points before the cap are given in part. An award that does not fit in the budget is not given and
   is not made up for later; the points of purchases go on. The budget is one row a month
   (`activity_months`) that every such order locks last, for the end of its unit; points that are taken
-  back return to it.
-- **Buyers who come back after an erasure** get neither the first order nor the account points (R22).
+  back, or end with an erased account, return to it.
+- **Buyers who come back after an erasure** get neither the first order nor the account points (R22); their
+  page shows both as DONE, also while that cannot be told.
+- **"Kept" is what still holds a point.** A small refund of an order that earned one point can take that
+  point, and what rests on it, though most of the goods stay. The next order can bring it again.
 - `GET loyalty/mine` answers `activities`: the month, what the buyer can still get, and each way with how far
   it is (OPEN, DONE, LIMIT, PAUSED). The preview for the admin has `activityLosses` and
   `cost.activitiesMinor`, the budget priced by the best reward.
 
-Not made up for: an order that was not the first when it was paid stays so when the earlier one is
-refunded later.
+Not made up for, by choice:
+
+- An order that was not the first when it was paid stays so when the earlier one is refunded later. An
+  earlier order counts also when it earned nothing (store credit, under one point, a used up budget).
+- A new category bought from two shops in one order rests on the first of the two parts, and on the whole
+  part, not on the line with the product (FE-20261226-points-category-award-by-line).
+- FIRST_ORDER reads DONE after an order that was refunded whole, though the next one would bring it: the
+  page looks at the last order only. It never promises too much.
+- A category that was merged into another can look new once.
+
+Before a version with missions is published: FE-20261226-points-missions-minimum-spend (one dollar in each
+of many shops brings the same points as a real basket), and the owner's number for the monthly budget.
 
 ## An erased buyer (R22)
 
@@ -284,7 +298,9 @@ a late order event writes nothing. A redemption that is HELD ends without its re
 
 PR 6.5: migration `loyalty_activity_points`, then API and worker together, before a version with missions is
 published: an older node gives the points of the purchase without them, and never makes up for it.
-`down.sql` refuses once an award or a version with missions exists.
+`down.sql` refuses once an award or a version with missions exists. Once an award exists, never roll the
+code back past PR 6.5, fix forward: older code settles and erases without the awards, which then wait for
+ever. Turning `loyalty.enabled` off does not help, because settling goes on.
 
 PR 6.4: no migration. API first, then the site; when rolling back, the site first. An older API answers
 404 for the earning route, and the site then says nothing.

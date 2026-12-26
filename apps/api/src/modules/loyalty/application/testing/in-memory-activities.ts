@@ -49,12 +49,11 @@ export class InMemoryActivities implements ActivityRepository {
   }
 
   endWaiting(_market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant) {
-    for (const award of this.#live(accountId)) {
-      if (award.state === 'WAITING') {
-        this.awards.set(award.id, { ...award, state: 'ENDED', settledAt: now });
-      }
+    const waiting = this.#live(accountId).filter(({ state }) => state === 'WAITING');
+    for (const award of waiting) {
+      this.awards.set(award.id, { ...award, state: 'ENDED', settledAt: now });
     }
-    return Promise.resolve();
+    return Promise.resolve(waiting);
   }
 
   takeBudget(_market: MarketContext, month: string, points: number, budget: number) {

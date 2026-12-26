@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
-import { leftInMonth, monthOf, myWays, waysOn, type MyWay } from '../domain/activities';
+import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
 import { rateFor, type ProgramVersion } from '../domain/program-terms';
@@ -119,17 +119,21 @@ async function myActivities(
   accountId: Id<'Account'>,
   terms: ProgramVersion['activities'],
   now: Temporal.Instant,
-  { timeZone, hasOrdered }: { readonly timeZone: string; readonly hasOrdered: boolean },
+  buyer: {
+    readonly timeZone: string;
+    readonly hasOrdered: boolean;
+    readonly hasReturned: boolean;
+  },
 ): Promise<MyActivities | null> {
   if (terms === null || waysOn(terms).length === 0) return null;
-  const month = monthOf(now, timeZone);
+  const month = monthOf(now, buyer.timeZone);
   const bought = await deps.points.partsOf(market, accountId, { orderId: null, month });
   const live = await deps.activities.live(market, accountId, month, ['once']);
   const givenInMonth = await deps.activities.givenIn(market, month);
   return {
     month,
     left: leftInMonth(terms, live, month),
-    ways: myWays(terms, month, bought, live, { givenInMonth, hasOrdered }),
+    ways: myWays(terms, month, bought, live, { ...buyer, givenInMonth }),
   };
 }
 
@@ -149,8 +153,10 @@ export async function viewMyPoints(
   const rewards = (version?.rewards ?? []).filter(({ on }) => on);
   const offered = await offeredAmong(deps, context, rewards);
   const terms = version?.activities ?? null;
-  const asksPast = waysOn(terms).some(({ kind }) => kind === 'FIRST_ORDER');
-  const hasOrdered = asksPast && (await deps.past.hasOrdered(context));
+  const kinds = waysOn(terms).map(({ kind }) => kind);
+  const hasOrdered = kinds.includes('FIRST_ORDER') && (await deps.past.hasOrdered(context));
+  const asksReturned = kinds.some((kind) => ONCE_KINDS.includes(kind));
+  const hasReturned = asksReturned && (await deps.past.hasReturned(context));
   const read = await deps.unitOfWork.run<Omit<MyPoints, 'plans'>, never>(
     market,
     async () => {
@@ -179,6 +185,7 @@ export async function viewMyPoints(
         activities: await myActivities(deps, market, accountId, terms, now, {
           timeZone: settings.timeZone,
           hasOrdered,
+          hasReturned,
         }),
         redemptions: await deps.redemptions.newest(market, accountId, NEWEST),
       });

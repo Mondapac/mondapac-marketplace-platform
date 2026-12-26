@@ -20,7 +20,8 @@ export const ACTIVITY_KINDS = [
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 const COUNTED: readonly ActivityKind[] = ['NEW_SHOP', 'NEW_CATEGORY'];
-const ONCE: readonly ActivityKind[] = ['FIRST_ORDER', 'ACCOUNT_COMPLETE'];
+/** What a buyer gets once for good, and nobody who came back after an erasure (R22). */
+export const ONCE_KINDS: readonly ActivityKind[] = ['FIRST_ORDER', 'ACCOUNT_COMPLETE'];
 
 export const MAX_MONTH_CAP = 10_000;
 export const MAX_MONTH_BUDGET = 1_000_000_000;
@@ -342,7 +343,11 @@ export function myWays(
   month: string,
   bought: readonly BoughtPart[],
   live: readonly LiveAward[],
-  market: { readonly givenInMonth: number; readonly hasOrdered: boolean },
+  facts: {
+    readonly givenInMonth: number;
+    readonly hasOrdered: boolean;
+    readonly hasReturned: boolean;
+  },
 ): readonly MyWay[] {
   const left = leftInMonth(terms, live, month);
   return ACTIVITY_KINDS.flatMap((kind) => waysOn(terms).filter((way) => way.kind === kind)).map(
@@ -350,16 +355,16 @@ export function myWays(
       const same = live.filter((award) => award.kind === kind);
       const times = same.filter((award) => award.month === month).length;
       const over =
-        kind === 'FIRST_ORDER' && market.hasOrdered
+        kind === 'FIRST_ORDER' && facts.hasOrdered
           ? true
-          : ONCE.includes(kind)
-            ? same.length > 0
+          : ONCE_KINDS.includes(kind)
+            ? facts.hasReturned || same.length > 0
             : times >= (perMonth ?? 1);
       const standing = over
         ? 'DONE'
         : left === 0
           ? 'LIMIT'
-          : market.givenInMonth + Math.min(points, left) > terms.monthBudget
+          : facts.givenInMonth + Math.min(points, left) > terms.monthBudget
             ? 'PAUSED'
             : 'OPEN';
       const done = shops === null ? times : Math.min(shops, shopsInMonth(bought, month));

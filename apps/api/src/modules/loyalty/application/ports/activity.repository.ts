@@ -24,8 +24,12 @@ export interface ActivityRepository {
   add(market: MarketContext, awards: readonly ActivityAward[]): Promise<void>;
   /** Writes `state` and `settledAt`. */
   save(market: MarketContext, award: ActivityAward): Promise<void>;
-  /** Ends the waiting awards of an account that closes. */
-  endWaiting(market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant): Promise<void>;
+  /** Ends the waiting awards of an account that closes, and answers them. */
+  endWaiting(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    now: Temporal.Instant,
+  ): Promise<readonly Pick<ActivityAward, 'month' | 'points'>[]>;
   /** Takes points from what the Market gives in a month; false when they are not in it any more. */
   takeBudget(
     market: MarketContext,

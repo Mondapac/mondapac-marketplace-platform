@@ -85,7 +85,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
   let erased: boolean;
   /** What the buyer kept of the orders before, and the main categories of the Offers. */
   let before: PurchaseHistory['before'];
-  let categories: Map<Id<'Offer'>, Id<'Category'>[]>;
+  let categories: Map<Id<'Offer'>, Id<'Category'>>;
   let complete: boolean;
   let returned: boolean;
   let refunded: Id<'SellerOrder'>[];
@@ -141,8 +141,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
           })),
           before,
         }),
-      mainCategories: (_c, offerIds) =>
-        Promise.resolve(new Map(offerIds.map((one) => [one, categories.get(one) ?? []]))),
+      mainCategories: () => Promise.resolve(categories),
       accountComplete: () => Promise.resolve(complete),
       accountReturned: () => Promise.resolve(returned),
       release: (_c, part) =>
@@ -493,10 +492,10 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       const offers = placed.parts.map(
         ({ sellerOrderId }) => sellerOrderId as string as Id<'Offer'>,
       );
-      categories.set(old, [meat]);
-      categories.set(offers[0]!, [meat]);
-      categories.set(offers[1]!, [meat, sweets]);
-      categories.set(offers[2]!, [toys]);
+      categories.set(old, meat);
+      categories.set(offers[0]!, meat);
+      categories.set(offers[1]!, sweets);
+      categories.set(offers[2]!, toys);
       await earn(placed);
       expect([...activities.awards.values()]).toMatchObject([
         { kind: 'NEW_SHOP', subject: SHOP_2, sellerOrderId: placed.parts[1]!.sellerOrderId },
@@ -558,6 +557,20 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       });
     });
 
+    it('gives them again when a small refund took all points of the order before', async () => {
+      offer([way('FIRST_ORDER', 100)]);
+      const small = order(part(1));
+      await earn(small);
+      // Not even a whole unit of the goods is left, though ordering says that some were kept.
+      change(small, { refundedGoods: 1n });
+      await settle(small);
+      expect(awards()).toEqual(['FIRST_ORDER 100 ENDED']);
+      const { sellerOrderId } = small.parts[0]!;
+      before = [{ ...kept(SHOP), sellerOrderId }];
+      await earn(order(part(80)));
+      expect(awards()).toEqual(['FIRST_ORDER 100 ENDED', 'FIRST_ORDER 100 WAITING']);
+    });
+
     it('decides nothing while a module does not answer', async () => {
       offer([way('FIRST_ORDER', 100)]);
       const placed = order(part(80));
@@ -574,6 +587,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       await earn(order(part(80)));
       await forgetBuyer({ ...deps, redemptions: new InMemoryRedemptions() }, market, BUYER);
       expect(awards()).toEqual(['FIRST_ORDER 100 ENDED']);
+      expect(monthGiven()).toEqual([0]);
       expect(balance()).toEqual([0, 0]);
     });
   });

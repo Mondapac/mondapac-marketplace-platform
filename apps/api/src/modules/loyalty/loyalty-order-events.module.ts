@@ -110,8 +110,7 @@ const PURCHASE_POINTS_DEPENDENCIES = Symbol('PURCHASE_POINTS_DEPENDENCIES');
           identity,
           memberships,
           {
-            offerSellUnits: (context, ids) => catalog.offerSellUnits(context, ids),
-            productGroups: (context, ids) => catalog.productGroups(context, ids),
+            offerPrimaryCategories: (context, ids) => catalog.offerPrimaryCategories(context, ids),
             categoryTree: (context) => index.categoryTree(context),
           },
           customers,
@@ -142,9 +141,10 @@ export class LoyaltyOrderEventsModule implements OnModuleInit {
   constructor(
     @Inject(BUYER_PAST) private readonly past: LateBoundBuyerPast,
     @Inject(CUSTOMERS_READ_FACADE) private readonly customers: CustomersReadFacade,
+    @Inject(IDENTITY_FACADE) private readonly identity: IdentityFacade,
   ) {}
 
   onModuleInit(): void {
-    this.past.bind(new FacadeBuyerPast(this.customers));
+    this.past.bind(new FacadeBuyerPast(this.customers, this.identity));
   }
 }

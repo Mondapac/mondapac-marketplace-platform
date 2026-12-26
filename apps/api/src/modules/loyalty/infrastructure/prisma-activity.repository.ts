@@ -91,10 +91,12 @@ export class PrismaActivityRepository implements ActivityRepository {
   }
 
   async endWaiting(market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant) {
-    await this.prisma.tx(market).loyaltyActivityAward.updateMany({
+    const ended = await this.prisma.tx(market).loyaltyActivityAward.updateManyAndReturn({
       where: { marketId: market.marketId, accountId, state: 'WAITING' },
       data: { state: 'ENDED', settledAt: toDate(now) },
+      select: { month: true, points: true },
     });
+    return ended.map(({ month, points }) => ({ month: dayOf(month), points }));
   }
 
   async takeBudget(market: MarketContext, month: string, points: number, budget: number) {

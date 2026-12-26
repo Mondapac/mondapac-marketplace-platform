@@ -1,5 +1,5 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, Result } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { SellerOrderDisputeDecided } from '../../commission-payouts';
 import { OrderPaid, RefundSucceeded } from '../../ordering';
@@ -41,8 +41,7 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
       },
       { buyerPlanAt: () => Promise.resolve({ state: 'unknown' }) },
       {
-        offerSellUnits: refused,
-        productGroups: refused,
+        offerPrimaryCategories: refused,
         categoryTree: () => Promise.resolve(err({ code: 'catalog.categories-unavailable' })),
       },
       { hasDeliveryAddress: refused },
@@ -70,7 +69,7 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
     const unused = () => Promise.reject(new Error('not asked here'));
     const [A, B, GONE] = [id<'Offer'>(11), id<'Offer'>(12), id<'Offer'>(13)];
     const [MEAT, BEEF, TOYS] = [id<'Category'>(21), id<'Category'>(22), id<'Category'>(23)];
-    const [P, Q] = [id<'Product'>(31), id<'Product'>(32)];
+    const HIDDEN = id<'Category'>(24);
     const peersWith = ({ email = 'proven', address = true } = {}) =>
       new FacadePurchasePeers(
         {
@@ -88,16 +87,15 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
         },
         { buyerPlanAt: unused },
         {
-          offerSellUnits: () =>
+          offerPrimaryCategories: () =>
             Promise.resolve(
               ok(
                 new Map([
-                  [A, { productId: P }],
-                  [B, { productId: Q }],
+                  [A, BEEF],
+                  [B, HIDDEN],
                 ]),
               ),
             ),
-          productGroups: () => Promise.resolve(ok(new Map([[P, { categoryIds: [BEEF, MEAT] }]]))),
           categoryTree: () =>
             Promise.resolve(
               ok([
@@ -110,13 +108,8 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
         { hasDeliveryAddress: () => Promise.resolve(ok(address)) },
       );
 
-    it('answers the main categories only, and leaves out an Offer that is gone', async () => {
-      expect(await peersWith().mainCategories(context, [A, B, GONE])).toEqual(
-        new Map([
-          [A, [MEAT]],
-          [B, []],
-        ]),
-      );
+    it('answers the main categories only, and leaves out what is in none now', async () => {
+      expect(await peersWith().mainCategories(context, [A, B, GONE])).toEqual(new Map([[A, MEAT]]));
     });
 
     it('needs a proven email and an address for a complete account', async () => {
@@ -127,8 +120,14 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
     });
 
     it('says that a buyer has ordered while it cannot know', async () => {
-      const last = (answer: unknown) =>
-        new FacadeBuyerPast({ ownLastOrderAt: () => Promise.resolve(answer as never) });
+      const last = (
+        answer: unknown,
+        back: Result<boolean, { code: 'access.unavailable' }> = ok(false),
+      ) =>
+        new FacadeBuyerPast(
+          { ownLastOrderAt: () => Promise.resolve(answer as never) },
+          { ownAccountReturned: () => Promise.resolve(back) },
+        );
       expect(await last(ok({ lastOrderAt: null })).hasOrdered(context)).toBe(false);
       expect(await last(ok({ lastOrderAt: AT })).hasOrdered(context)).toBe(true);
       expect(await last(err({ code: 'access.denied' })).hasOrdered(context)).toBe(true);
@@ -136,6 +135,11 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
       expect(await bound.hasOrdered(context)).toBe(true);
       bound.bind(last(ok({ lastOrderAt: null })));
       expect(await bound.hasOrdered(context)).toBe(false);
+      expect(await bound.hasReturned(context)).toBe(false);
+      expect(await new LateBoundBuyerPast().hasReturned(context)).toBe(true);
+      expect(await last(null, ok(true)).hasReturned(context)).toBe(true);
+      const unknown = err({ code: 'access.unavailable' as const });
+      expect(await last(null, unknown).hasReturned(context)).toBe(true);
     });
   });
 
