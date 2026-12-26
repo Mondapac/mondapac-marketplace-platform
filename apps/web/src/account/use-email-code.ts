@@ -34,7 +34,6 @@ export type CodeProblem =
 /** What the buyer got done: a code was asked for, a code was right, a new account was made. */
 export type CodeProgress = 'requested' | 'confirmed' | 'created';
 
-/** Whole hours to show for a lock, rounded up, at least one. */
 /** The kinds of problem that lie in the digits; the others leave the boxes as they are. */
 const IN_DIGITS: ReadonlySet<CodeProblem['kind']> = new Set([
   'invalid',
@@ -45,6 +44,7 @@ const IN_DIGITS: ReadonlySet<CodeProblem['kind']> = new Set([
 export const codeIsWrong = (problem: CodeProblem | null): boolean =>
   problem !== null && IN_DIGITS.has(problem.kind);
 
+/** Whole hours to show for a lock, rounded up, at least one. */
 const hoursOf = (seconds: number | undefined): number =>
   Math.max(1, Math.ceil((seconds ?? 24 * 3600) / 3600));
 

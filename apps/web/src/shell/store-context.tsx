@@ -662,7 +662,8 @@ export function StoreProvider({
   // The API has just started a session (sign-in or email confirmation): read who it is.
   const startSession = useCallback(async (): Promise<'ok' | 'failed'> => {
     clearPendingCode();
-    const { customer: read } = await readVisitor();
+    const { customer: read, known } = await readVisitor();
+    setSessionUnknown(!known);
     if (!read) return 'failed';
     rememberBeenHere();
     setAccountCart(false);

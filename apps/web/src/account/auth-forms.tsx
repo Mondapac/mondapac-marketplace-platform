@@ -509,7 +509,8 @@ export function AuthForms({
             dir="ltr"
             autoComplete="email"
             required
-            defaultValue={typedEmail}
+            value={typedEmail}
+            onText={setTypedEmail}
             error={login ? undefined : fieldErrors.email}
           />
           <PasswordField

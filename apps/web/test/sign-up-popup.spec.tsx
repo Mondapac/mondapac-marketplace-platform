@@ -254,15 +254,35 @@ describe('who gets the sign-up popup, and when', () => {
     }
   });
 
+  it('stays away where a log-in worked but could not be read', async () => {
+    answers['POST identity/customer/email-code/verify'] = () => {
+      signedIn = true;
+      answers['GET customers/me/addresses'] = { status: 503, body: {} };
+      return SIGNED_IN;
+    };
+    const result = await openPage(3);
+    await typeEmail();
+    await typeCode('123456');
+    window.sessionStorage.removeItem('mp-popup-visit');
+    window.localStorage.clear();
+    nav.pathname = '/offers';
+    result.rerender(page());
+    await settle();
+    expect(popup()).toBeNull();
+    expect(steps().filter((step) => step === 'A shown')).toHaveLength(1);
+  });
+
   it('does not open for somebody who has just logged out, on this page or the next', async () => {
     signedIn = true;
     answers['POST identity/customer/sign-out'] = () => {
       signedIn = false;
       return { status: 200, body: {} };
     };
+    window.localStorage.setItem(BEEN_HERE_KEY, JSON.stringify({ at: Date.now() }));
     const result = await openPage(3);
     await press('Log out');
     await settle();
+    expect(signedIn).toBe(false);
     expect(window.localStorage.getItem(BEEN_HERE_KEY)).toBeNull();
     expect(popup()).toBeNull();
     nav.pathname = '/offers';
@@ -650,8 +670,9 @@ describe('signing up in it', () => {
     await typeEmail();
     await press('Use password instead');
     await settle();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jo.b@example.com' } });
     await press('Email me a code instead');
-    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('jo@example.com');
+    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('jo.b@example.com');
     fireEvent.submit(screen.getByLabelText('Email').closest('form')!);
     await settle();
     await typeCode('123456');
