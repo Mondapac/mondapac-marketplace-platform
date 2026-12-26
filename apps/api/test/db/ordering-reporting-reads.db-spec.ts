@@ -1080,6 +1080,75 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     },
   );
 
+  it("keeps the seller's sale whole in the tax report when Mondapac pays the discount", async () => {
+    const sellerId = ids.next<'Seller'>();
+    // 3 × 11.00 with 8.00 off: 1.00 paid by the seller and 7.00 by Mondapac. The tax is on 32.00.
+    const [sold, tax, platform] = [3200n, inclusive ? 291n : 480n, 700n];
+    const o = await paidOrder(sellerId, undefined, {
+      alter: (order) => {
+        const off = 800n + (inclusive ? 0n : lineTax - tax);
+        return {
+          ...order,
+          total: money(order.total.amount - off, currency),
+          sellerOrders: order.sellerOrders.map((part) => ({
+            ...part,
+            discount: 800n,
+            total: part.total - off,
+          })),
+          lines: order.lines.map((line) => ({
+            ...line,
+            discountAmount: 800n,
+            discountSellerShare: 100n,
+            discountPlatformShare: platform,
+            taxAmount: tax,
+          })),
+        };
+      },
+    });
+    gateway.refundAnswers = 'succeeded';
+    const refundIds: Id<'Refund'>[] = [];
+    for (const quantity of [1, 2]) {
+      const done = await new AdminRefundOrder(gate, deps).execute(admin, {
+        orderId: o.orderId,
+        sellerOrderId: o.sellerOrderId,
+        lines: [{ orderLineId: o.lineId, quantity }],
+        shippingAmount: undefined,
+        reason: 'damaged',
+      });
+      if (!done.ok) throw new Error(done.error.code);
+      refundIds.push(done.value.refundId);
+    }
+    const sales = await new SellerOrderReportFactsQuery(gate, deps).execute(system, {
+      sellerOrders: [{ orderId: o.orderId, sellerOrderId: o.sellerOrderId }],
+    });
+    const refunds = await new RefundReportFactsQuery(gate, deps).execute(system, { refundIds });
+    if (!sales.ok || !refunds.ok) throw new Error('could not read the facts');
+
+    const added = inclusive ? 0n : tax;
+    const goods = { amount: sold - platform + added, tax };
+    const sumOf = (lines: readonly { readonly goods: { amount: bigint; tax: bigint } }[]) =>
+      lines.reduce(
+        (sum, line) => ({
+          amount: sum.amount + line.goods.amount,
+          tax: sum.tax + line.goods.tax,
+        }),
+        { amount: 0n, tax: 0n },
+      );
+    // The money of the buyer is what they paid, and all of it came back with its tax.
+    expect(sumOf(sales.value.flatMap((fact) => fact.lines))).toEqual(goods);
+    expect(sumOf(refunds.value.flatMap((fact) => fact.lines))).toEqual(goods);
+
+    const parts = { taxable: sold + added, taxFree: 0n, unregistered: 0n, unrecorded: 0n, tax };
+    expect(await reported(sellerId, sales.value, refunds.value)).toEqual([
+      {
+        sellerId,
+        status: 'unknown',
+        sales: { documents: 1, withoutTax: 0, ...parts },
+        refunds: { documents: 2, withoutTax: 0, ...parts },
+      },
+    ]);
+  });
+
   it("counts an order placed before tax was recorded as without a tax in the sellers' tax report", async () => {
     const sellerId = ids.next<'Seller'>();
     const o = await paidOrder(sellerId, undefined, {
@@ -1126,9 +1195,9 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       if (!read.ok) throw new Error(read.error.code);
       return read.value;
     };
-    /** 3300 less 500 (seller 200, platform 300) as priced, and the tax on what is left. */
+    /** 3300 less 500 (seller 200, platform 300) as priced, and the tax on 3300 less the seller's 200. */
     const charged = 2800n;
-    const chargedTax = inclusive ? 255n : 420n;
+    const chargedTax = inclusive ? 282n : 465n;
     const discounted = (order: OrderState): OrderState => {
       const line = {
         ...order.lines[0]!,

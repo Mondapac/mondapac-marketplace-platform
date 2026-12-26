@@ -56,7 +56,7 @@ export interface OrderLine {
    * the seller's share lowers what the seller is paid for the line, the platform's share comes out
    * of the platform's commission. `discountAmount` = seller share + platform share, at most
    * `lineAmount`; all 0 on a line with no discount and on lines placed before discounts existed.
-   * The line's tax is the tax of `lineAmount - discountAmount`.
+   * The line's tax is the tax of `lineAmount - discountSellerShare` (ADR-0073, addendum).
    */
   readonly discountAmount: bigint;
   readonly discountSellerShare: bigint;

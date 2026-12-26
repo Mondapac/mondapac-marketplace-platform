@@ -590,8 +590,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
 - **Tries of a code** are limited in one place for every screen that takes a code (`contracts/code-tries.ts`,
   `openCodeTry`): 10 per account and 30 per origin, a code that was no wrong guess is given back. The Rewards box
   must use it too. Codes are never logged.
-- **Prices**: the discounts are stored per line and per seller order; tax is worked out on what the buyer pays
-  (line minus discount, delivery minus its discount); the Stripe packages are the net goods, the net delivery
+- **Prices**: the discounts are stored per line and per seller order; tax is worked out on the line minus
+  the seller's share of its discount (ADR-0073, addendum) and on the delivery minus its discount; the Stripe packages are the net goods, the net delivery
   and the added tax; the commission ledger gets each line minus its seller share; refunds are per unit of the
   net line (the shares floored cumulatively) and of the net delivery.
 - **Why a delivery was discounted** (delivery cost report PR 1.1, migration
