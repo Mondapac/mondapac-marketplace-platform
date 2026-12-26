@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { DisputesList } from '../../../src/disputes/disputes-list.tsx';
 import { isView, type View } from '../../../src/disputes/list/disputes-list-types.ts';
 import { VIEW_PERMISSION } from '../../../src/disputes/types.ts';
+import { ORDER_VIEW_PERMISSION } from '../../../src/sales/order-name.tsx';
 import { toId } from '../../../src/sales/search-route.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
@@ -85,6 +86,7 @@ export default async function DisputesPage({
           key={`${view}:${sellerId ?? ''}`}
           initialView={view}
           sellerId={sellerId}
+          canSeeOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
           paging={paging}
           accountId={session.accountId}
           marketId={marketId}

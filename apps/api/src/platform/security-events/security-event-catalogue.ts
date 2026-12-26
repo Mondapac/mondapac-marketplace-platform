@@ -261,8 +261,10 @@ export const DisputeOrderMismatch = defineSecurityEvent({
  * A payout that needs a person (package 6d): a seller whose operating zone is missing or still a
  * draft (no payout is made, the Market's zone is never used instead), a payout waiting for an
  * admin's approval for a long time, a transfer payments refused for a reason only the platform can
- * fix, a transfer event that does not match the payout it names, or a part of a split payout that
- * was sent a day ago, is not reported paid and keeps the parts after it.
+ * fix, a transfer event that does not match the payout it names, a part of a split payout that
+ * was sent a day ago, is not reported paid and keeps the parts after it, a seller the payout run
+ * could not finish because of an error (the run went on with the others), or a sent payout whose
+ * outcome could not be settled because of one.
  * The seller id only; amounts and codes stay in the payout.
  */
 export const PayoutAlert = defineSecurityEvent({
@@ -278,6 +280,8 @@ export const PayoutAlert = defineSecurityEvent({
       'transfer-refused',
       'transfer-unmatched',
       'part-waiting',
+      'run-failed',
+      'reconcile-failed',
     ] as const),
   },
 });

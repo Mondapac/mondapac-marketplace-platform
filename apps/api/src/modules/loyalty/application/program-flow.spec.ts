@@ -88,6 +88,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
         plans: () => Promise.resolve(plans),
         salesOfLastMonth: () => Promise.resolve(sales),
         planNames: () => Promise.resolve(new Map()),
+        memberLevels: () => Promise.resolve(null),
         adminNames: () => Promise.resolve(new Map()),
       },
       policy: {
@@ -398,6 +399,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
         {
           programChoices: () => Promise.resolve(programs_ as never),
           buyerPlanNames: () => Promise.resolve(new Map([[GOLD, { name: 'Gold', known: true }]])),
+          adminBuyerCounts: () => Promise.reject(new Error('not asked')),
         },
         { marketplaceFinance: answer },
         { labelsOf },

@@ -141,3 +141,11 @@ each the number on that chip of the Orders list. The chip and the count share on
   `DROP INDEX CONCURRENTLY IF EXISTS "ordering"."<the index>";`, mark the migration rolled back
   (`prisma migrate resolve --rolled-back <the migration>`) and deploy again. The migrations are
   `20261225186770_ordering_seller_orders_open_to_ship_index` and `20261225186780_ordering_seller_orders_shipped_index`.
+
+## Order labels for modules that store ids only (accounting PR 0.2, 2026-12-26)
+
+`ORDERING_ORDER_LABELS_FACADE` answers two questions of an admin page outside ordering: the references of up to 500
+orders and 500 seller orders (`orderLabels`), and the order of a typed reference (`orderOfReference`, null when the Market
+has none; a seller part must exist on the order). Key `ordering.order.view`, platform admins only, the caller's Market
+only. The first user is commission-payouts, which gets it late-bound because ordering imports that module. The typed text
+is never logged.

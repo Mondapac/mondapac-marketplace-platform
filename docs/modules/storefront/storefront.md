@@ -1044,8 +1044,8 @@ second person approves it, and it must not be approved before the list at the en
 - **Rollback**: pause the form first; an older API still serves it but refuses to resume it.
 - **Before a sign-up form is approved**: bot control at the edge (`FE-20261129-edge-waf-bot-control`); the
   hourly cap of code mails sized for the traffic; the Privacy policy names the source and the comparison
-  group, for accounts made anywhere on the site (**still to be written**, by the lawyer; no starting text has
-  it); the Cookie policy names the two notes in the browser (the AU starting text does; a page published
+  group, for accounts made anywhere on the site (the AU starting text does since 26 Dec 2026, section 4 "How
+  you joined"; it must be published first); the Cookie policy names the two notes in the browser (the AU starting text does; a page published
   earlier must be changed by hand). Source totals leave out browsers without a letter, so compare by arm. A test that a used-up popup share leaves checkout sign-in
   working is in `customer-email-code.e2e.spec.ts`.
 
@@ -1217,10 +1217,34 @@ false until the tax adviser answers in writing. This PR changes neither. The res
   answers the template's empty defaults until a version is published, so the route stays
   "coming soon".
 - The company details (MONDA PAC PTY LTD, ABN 66 703 524 752, U 10 80 Hornibrook Esp, Clontarf QLD 4019; ABR extract of 9 Dec 2026) are written into the seeds and into the AU mail layout `companyLine`. Other gaps a person must fill are written
-  `{{Tax invoice issuer}}` and so on (minimum age is 18 and the privacy email is support@mondapac.com.au, john 9 Dec). Publishing any page whose switched-on modules
+  `{{Fee details}}` and so on (minimum age is 18 and the privacy email is support@mondapac.com.au, john 9 Dec). Publishing any page whose switched-on modules
   still hold a `{{...}}` gap is refused with `validation.failed`, field code `placeholder` (path
   `slots.<slot>[i]`); the admin panel says so. With the second-person rule above, a legal page goes
   live only after a lawyer's review, the company details and a second admin.
+- **After the advisers' answers (26 Dec 2026).** The drafts of `terms`, `privacy` and `seller-terms` follow the
+  final answers of the lawyer (3, 5, 7, 8, 10, 17, 18, 21, 22, 23, 26, 27, 32) and the tax adviser (9, 12), and the
+  Review policy follows lawyer 15. For every change of them:
+  - The line `{{DRAFT ... then remove this line.}}` at the top is itself a gap, so no legal page can be
+    published before a person has removed it.
+  - A clause about something that is not built or is switched off says "not in use yet" or "when it is
+    switched on". Whoever switches it on changes the text in the same change, and also the published page.
+    Not in use: invoices in the seller's name, the stop of sales 30 days after new Seller terms, the 30 and
+    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud, hiding a disputed sickness
+    review.
+  - Periods come from the software: 7 and 14 days (`commissionPayouts.payoutTerms`), 730 days
+    (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
+    fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
+    published Privacy policy first.
+  - Gaps still open: the start of the 7 years; how long marketing choices, referral and points history,
+    certificate files and GST proof are kept; Meta's countries; the courier, notification, email, hosting and
+    support providers; whether a coupon comes back when a paid order is cancelled; store credit left at
+    deletion; fee details; the money
+    after day 90 and the first day of the count; the seller's own tax invoice; the use of content after a
+    seller leaves; insurance per food group; the shares when food spoils; who pays when a seller does not
+    refund.
+  - Countries come from the companies' own pages, read on 26 Dec 2026: Stripe
+    (stripe.com/en-nz/legal/privacy-center), Mapbox (mapbox.com/legal/privacy), Google
+    (policies.google.com/privacy/frameworks). Read them again before publishing.
 - Help pages (footer pages phase 2, 8 Dec 2026): the same file holds AU starting texts of `help`
   (topics list and 11 questions in the `faq` slot), `help-delivery`, `help-returns` and
   `help-contact`. They have no gap and are not legal pages, so one admin publishes each: open it in

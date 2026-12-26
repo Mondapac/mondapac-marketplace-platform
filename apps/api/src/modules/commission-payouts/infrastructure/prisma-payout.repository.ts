@@ -307,31 +307,30 @@ export class PrismaPayoutRepository implements PayoutRepository {
 
   async position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition> {
     const tx = this.prisma.tx(market);
+    // The items without their payout: as a relation, Prisma asks for the payouts with four
+    // parameters per item and refuses the query from 10,922 items on (P2029). A seller has few
+    // payouts beside their items, so the counted ones are read as their own list, after the items.
     const items = await tx.commissionPayoutsPayoutItem.findMany({
       where: { marketId: market.marketId, sellerId, freedAt: null },
-      select: { sellerOrderId: true, amountMinor: true, payout: { select: { state: true } } },
+      select: { sellerOrderId: true, amountMinor: true, payoutId: true },
     });
+    const counted = await tx.commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, sellerId, state: { in: [...COUNTED_STATES] } },
+      select: { id: true, state: true, nettedMinor: true },
+    });
+    const countedIds = new Set(counted.map((payout) => payout.id));
     const itemAmounts = new Map<Id<'SellerOrder'>, bigint>();
     const takenAmounts = new Map<Id<'SellerOrder'>, bigint>();
     for (const item of items) {
       const key = item.sellerOrderId as Id<'SellerOrder'>;
       itemAmounts.set(key, item.amountMinor);
-      if ((COUNTED_STATES as readonly string[]).includes(item.payout.state)) {
-        takenAmounts.set(key, item.amountMinor);
-      }
+      if (countedIds.has(item.payoutId)) takenAmounts.set(key, item.amountMinor);
     }
-    const netted = await tx.commissionPayoutsPayout.aggregate({
-      where: { marketId: market.marketId, sellerId, state: { in: [...COUNTED_STATES] } },
-      _sum: { nettedMinor: true },
-    });
-    const paid = await tx.commissionPayoutsPayout.count({
-      where: { marketId: market.marketId, sellerId, state: 'paid' },
-    });
     return {
       itemAmounts,
       takenAmounts,
-      nettedTotal: netted._sum.nettedMinor ?? 0n,
-      hasPaid: paid > 0,
+      nettedTotal: counted.reduce((sum, payout) => sum + payout.nettedMinor, 0n),
+      hasPaid: counted.some((payout) => payout.state === 'paid'),
     };
   }
 

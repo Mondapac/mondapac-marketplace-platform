@@ -9,6 +9,8 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { AllowingStepUp, payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
+  FakeAdminNames,
+  FakeOrderLabels,
   FakeSellerNames,
   RecordingSecurityEvents,
 } from '../../../../test/support/commission-payouts-dispute-fakes';
@@ -37,6 +39,11 @@ import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository'
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { PayoutDependencies } from './payout-dependencies';
+import {
+  MAX_FAILURE_ALERTS,
+  MAX_UNRECORDED_FAILURES,
+  PayoutFailuresUnrecordedError,
+} from './payout-failures';
 import { APPROVAL_ALERT_AFTER } from './payout-run-flow';
 import { ApplyTransferChange } from './use-cases/apply-transfer-change.use-case';
 import { ApprovePayout } from './use-cases/approve-payout.use-case';
@@ -164,6 +171,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   let payments: ScriptedPayments;
   let security: RecordingSecurityEvents;
   let names: FakeSellerNames;
+  let labels: FakeOrderLabels;
+  let admins: FakeAdminNames;
   let deps: PayoutDependencies;
   let seq: number;
 
@@ -179,6 +188,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     payments.instructAnswer = { kind: 'accepted', transferExecutionId: TRANSFER };
     security = new RecordingSecurityEvents();
     names = new FakeSellerNames();
+    labels = new FakeOrderLabels();
+    admins = new FakeAdminNames();
     seq = 0;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -197,6 +208,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       prerequisites,
       payments,
       sellerNames: names,
+      orderLabels: labels,
+      adminNames: admins,
       securityEvents: security,
       stepUp: stores.stepUp,
       audit,
@@ -593,6 +606,209 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
 
   // --- sending ----------------------------------------------------------------------------------
 
+  describe('an error at one seller', () => {
+    const ORDER_B = id<'SellerOrder'>(0x20b);
+    const hours = (count: number) => Temporal.Duration.from({ hours: count });
+    const minutes = (count: number) => Temporal.Duration.from({ minutes: count });
+    const breakPlanOf = (broken: (sellerId: Id<'Seller'>) => boolean) => {
+      const read = payouts.position.bind(payouts);
+      return jest
+        .spyOn(payouts, 'position')
+        .mockImplementation((target, sellerId) =>
+          broken(sellerId) ? Promise.reject(new Error('P2029')) : read(target, sellerId),
+        );
+    };
+    const of = (sellerId: Id<'Seller'>) =>
+      [...payouts.rows.values()].filter(
+        (row) => row.sellerId === sellerId && row.id !== id<'Payout'>(0x900),
+      );
+    const twoSellers = async () => {
+      await addSeller(SELLER_A);
+      await addOrder(ORDER_1, 20000n, SELLER_A);
+      await addSeller(SELLER_B);
+      await addOrder(ORDER_B, 30000n, SELLER_B);
+    };
+
+    it('works out the sellers after it, alerts an admin, and tries that seller again in an hour', async () => {
+      await twoSellers();
+      const before = await cursor(SELLER_A);
+      const broken = breakPlanOf((sellerId) => sellerId === SELLER_A);
+      expect(await run()).toMatchObject({ evaluated: 2, created: 1, failed: 1, alerts: 1 });
+      expect(of(SELLER_A)).toEqual([]);
+      expect(of(SELLER_B)).toHaveLength(1);
+      expect(alerts().map((event) => event.payload)).toEqual([
+        { sellerId: SELLER_A, reason: 'run-failed' },
+      ]);
+      // The slot stays open: the money is late, never skipped.
+      const after = await cursor(SELLER_A);
+      expect(after.lastSlotAt.equals(before.lastSlotAt)).toBe(true);
+      expect(after.nextSlotAt!.equals(clock.now().add(hours(1)))).toBe(true);
+
+      clock.advance(minutes(15));
+      expect(await run()).toMatchObject({ failed: 0 });
+      broken.mockRestore();
+      clock.advance(minutes(45));
+      expect(await run()).toMatchObject({ created: 1, failed: 0 });
+      expect(of(SELLER_A)).toHaveLength(1);
+      expect(of(SELLER_B)).toHaveLength(1);
+    });
+
+    it('never sends twice when the answer to a transfer is lost: the reconcile job settles it', async () => {
+      await addSeller(SELLER_A);
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n, SELLER_A);
+      await addSeller(SELLER_B);
+      await addOrder(ORDER_B, 30000n, SELLER_B);
+      const instruct = payments.instruct.bind(payments);
+      const lost = jest.spyOn(payments, 'instruct').mockImplementation(async (context, request) => {
+        await instruct(context, request);
+        throw new Error('connection reset');
+      });
+      expect(await run()).toMatchObject({ created: 2, pendingAnswer: 1, failed: 1, instructed: 0 });
+      lost.mockRestore();
+      const [sent] = of(SELLER_A);
+      expect(sent!.state).toBe('instructing');
+      expect(of(SELLER_B)).toHaveLength(1);
+      expect(alerts().map((event) => event.payload)).toEqual([
+        { sellerId: SELLER_A, reason: 'run-failed' },
+      ]);
+
+      // While the answer is open no run makes or sends another payout, at the next slot either.
+      for (const step of [minutes(15), hours(1), hours(192)]) {
+        clock.advance(step);
+        await run();
+      }
+      expect(of(SELLER_A)).toHaveLength(1);
+      expect(payments.instructed.map((call) => call.instructionKey)).toEqual([sent!.id]);
+
+      payments.transfers.set(sent!.id, {
+        instructionKey: sent!.id,
+        state: 'executed',
+        transferExecutionId: TRANSFER,
+        amountMinor: sent!.transfer,
+        currency: sent!.currency,
+      });
+      expect(await reconcile()).toMatchObject({ paid: 1 });
+      expect(payments.instructed).toHaveLength(1);
+    });
+
+    it('keeps a waiting payout that cannot be checked, goes on, and alerts once an hour', async () => {
+      await twoSellers();
+      await run();
+      for (const sellerId of [SELLER_A, SELLER_B]) {
+        const [waiting] = of(sellerId);
+        must(
+          await new ApprovePayout(gate, deps).execute(admin, {
+            payoutId: waiting!.id,
+            amountMinor: waiting!.transfer.toString(),
+          }),
+        );
+      }
+      const broken = breakPlanOf((sellerId) => sellerId === SELLER_A);
+      expect(await run()).toMatchObject({ instructed: 1, failed: 1, alerts: 1 });
+      expect(of(SELLER_A)[0]!.state).toBe('approved');
+      expect(of(SELLER_B)[0]!.state).toBe('instructed');
+      for (const [passed, raised] of [
+        [15, 1],
+        [30, 1],
+        [45, 1],
+        [60, 2],
+      ] as const) {
+        clock.advance(minutes(15));
+        expect(await run()).toMatchObject({ failed: 1 });
+        expect([passed, alerts().length]).toEqual([passed, raised]);
+      }
+      broken.mockRestore();
+      clock.advance(minutes(15));
+      expect(await run()).toMatchObject({ instructed: 1, failed: 0 });
+      expect(payments.instructed.map((call) => call.sellerId)).toEqual([SELLER_B, SELLER_A]);
+    });
+
+    it('reports the job as failed when the failure cannot be written down, after the other sellers', async () => {
+      await twoSellers();
+      breakPlanOf((sellerId) => sellerId === SELLER_A);
+      jest.spyOn(security, 'record').mockRejectedValue(new Error('no connection'));
+      await expect(run()).rejects.toBeInstanceOf(PayoutFailuresUnrecordedError);
+      expect(of(SELLER_B)).toHaveLength(1);
+    });
+
+    it('alerts also when the cursor of the seller is what fails, and still goes on', async () => {
+      await twoSellers();
+      const lock = stores.cursors.lock.bind(stores.cursors);
+      jest.spyOn(stores.cursors, 'lock').mockImplementation((target, sellerId) => {
+        if (sellerId === SELLER_A) throw new Error('55P03');
+        return lock(target, sellerId);
+      });
+      expect(await run()).toMatchObject({ created: 1, failed: 1, alerts: 1 });
+      expect(of(SELLER_A)).toEqual([]);
+      expect(of(SELLER_B)).toHaveLength(1);
+    });
+
+    it('keeps the payout of a unit that committed before the error, and makes no other', async () => {
+      await addSeller(SELLER_A);
+      await addOrder(ORDER_1, 20000n, SELLER_A);
+      const work = deps.unitOfWork.run.bind(deps.unitOfWork);
+      let lost = 0;
+      jest.spyOn(deps.unitOfWork, 'run').mockImplementation(async (target, inUnit, options) => {
+        const made = payouts.rows.size;
+        const result = await work(target, inUnit, options);
+        if (payouts.rows.size === made) return result;
+        lost += 1;
+        throw new Error('connection lost at commit');
+      });
+      expect(await run()).toMatchObject({ created: 0, failed: 1, alerts: 1 });
+      const slot = (await cursor(SELLER_A)).lastSlotAt;
+      expect(slot.equals(of(SELLER_A)[0]!.slotAt)).toBe(true);
+      clock.advance(hours(1));
+      expect(await run()).toMatchObject({ created: 0, failed: 0 });
+      expect(lost).toBe(1);
+      expect(of(SELLER_A)).toHaveLength(1);
+    });
+
+    it('raises a bounded number of alerts when every seller fails, and moves every cursor', async () => {
+      const sellers = MAX_FAILURE_ALERTS + 3;
+      for (let n = 0; n < sellers; n += 1) {
+        const sellerId = id<'Seller'>(0x700 + n);
+        await addSeller(sellerId);
+        await addOrder(id<'SellerOrder'>(0x800 + n), 20000n, sellerId);
+      }
+      breakPlanOf(() => true);
+      expect(await run()).toMatchObject({ failed: sellers, alerts: MAX_FAILURE_ALERTS });
+      clock.advance(minutes(15));
+      expect(await run()).toMatchObject({ evaluated: 0, failed: 0 });
+    });
+
+    it('stops also when nothing can be written any more after the last alert of the run', async () => {
+      const sellers = MAX_FAILURE_ALERTS + MAX_UNRECORDED_FAILURES + 3;
+      for (let n = 0; n < sellers; n += 1) {
+        const sellerId = id<'Seller'>(0x700 + n);
+        await addSeller(sellerId);
+        await addOrder(id<'SellerOrder'>(0x800 + n), 20000n, sellerId);
+      }
+      const plan = breakPlanOf(() => true);
+      const lock = stores.cursors.lock.bind(stores.cursors);
+      jest.spyOn(stores.cursors, 'lock').mockImplementation((target, sellerId) => {
+        if (alerts().length >= MAX_FAILURE_ALERTS) throw new Error('no connection');
+        return lock(target, sellerId);
+      });
+      await expect(run()).rejects.toMatchObject({ count: MAX_UNRECORDED_FAILURES });
+      expect(plan).toHaveBeenCalledTimes(MAX_FAILURE_ALERTS + MAX_UNRECORDED_FAILURES);
+    });
+
+    it('stops when no failure can be written down: the fault is not one seller', async () => {
+      for (let n = 0; n < MAX_UNRECORDED_FAILURES + 3; n += 1) {
+        const sellerId = id<'Seller'>(0x700 + n);
+        await addSeller(sellerId);
+        await addOrder(id<'SellerOrder'>(0x800 + n), 20000n, sellerId);
+      }
+      const plan = breakPlanOf(() => true);
+      jest.spyOn(security, 'record').mockRejectedValue(new Error('no connection'));
+      await expect(run()).rejects.toMatchObject({ count: MAX_UNRECORDED_FAILURES });
+      expect(plan).toHaveBeenCalledTimes(MAX_UNRECORDED_FAILURES);
+      expect(payouts.rows.size).toBe(0);
+    });
+  });
+
   describe('instructing the transfer', () => {
     const autoSetup = async () => {
       await addSeller();
@@ -911,6 +1127,79 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         currency,
       });
 
+    /** Open payouts of `count` sellers, the oldest first; payments says each was executed. */
+    const executed = async (count: number): Promise<readonly Payout[]> => {
+      const opened: Payout[] = [];
+      for (let n = 0; n < count; n += 1) {
+        const items: PayoutItem[] = [
+          { sellerOrderId: id<'SellerOrder'>(0x800 + n), amount: 9000n },
+        ];
+        const payout = openPayout({
+          id: id<'Payout'>(0xa00 + n),
+          sellerId: id<'Seller'>(0x700 + n),
+          currency: fixture.currency,
+          items,
+          netted: 0n,
+          approvalMode: 'AUTO',
+          firstPayout: false,
+          minimum: fixture.minimum,
+          slotAt: clock.now(),
+          now: clock.now(),
+        });
+        await stores.cursors.ensure(market, payout.sellerId, T0);
+        await payouts.insert(market, payout, items);
+        lookupIs(payout, 'executed', TRANSFER);
+        opened.push(payout);
+      }
+      return opened;
+    };
+    const breakSettlingOf = (broken: (payoutId: Id<'Payout'>) => boolean) => {
+      const change = payouts.change.bind(payouts);
+      return jest
+        .spyOn(payouts, 'change')
+        .mockImplementation((target, before, after) =>
+          broken(before.id) ? Promise.reject(new Error('boom')) : change(target, before, after),
+        );
+    };
+    const stateOf = async (payout: Payout) => (await payouts.find(market, payout.id))!.state;
+
+    it('settles the payouts after one that fails, and alerts once an hour while it lasts', async () => {
+      const [stuck, next] = await executed(2);
+      const broken = breakSettlingOf((payoutId) => payoutId === stuck!.id);
+      expect(await reconcile()).toMatchObject({ asked: 2, paid: 1, errors: 1 });
+      expect(await stateOf(stuck!)).toBe('instructing');
+      expect(await stateOf(next!)).toBe('paid');
+      expect(alerts().map((event) => event.payload)).toEqual([
+        { sellerId: stuck!.sellerId, reason: 'reconcile-failed' },
+      ]);
+      for (let pass = 1; pass <= 12; pass += 1) {
+        clock.advance(Temporal.Duration.from({ minutes: 5 }));
+        // Between two alerts the job itself is reported as failed.
+        if (pass < 12) await expect(reconcile()).rejects.toMatchObject({ count: 1 });
+        else expect(await reconcile()).toMatchObject({ errors: 1 });
+        expect([pass, alerts().length]).toEqual([pass, pass < 12 ? 1 : 2]);
+      }
+      broken.mockRestore();
+      expect(await reconcile()).toMatchObject({ paid: 1, errors: 0 });
+      // Settled by key: nothing was sent again.
+      expect(payments.instructed).toEqual([]);
+    });
+
+    it('bounds its alerts, and stops when no failure can be written down', async () => {
+      const opened = await executed(MAX_FAILURE_ALERTS + 3);
+      const change = breakSettlingOf(() => true);
+      await expect(reconcile()).rejects.toMatchObject({
+        count: opened.length - MAX_FAILURE_ALERTS,
+      });
+      expect(change).toHaveBeenCalledTimes(opened.length);
+      expect(alerts()).toHaveLength(MAX_FAILURE_ALERTS);
+
+      change.mockClear();
+      jest.spyOn(security, 'record').mockRejectedValue(new Error('no connection'));
+      await expect(reconcile()).rejects.toMatchObject({ count: MAX_UNRECORDED_FAILURES });
+      expect(change).toHaveBeenCalledTimes(MAX_UNRECORDED_FAILURES);
+    });
+
     it('asks again by key, and makes the first call itself when payments never saw the key', async () => {
       const payout = await instructing();
       payments.instructed.length = 0;
@@ -1218,6 +1507,40 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         overDailyAlertLevel: false,
         transferAboveLimit: false,
       });
+    });
+
+    it('names the seller orders and the approver, each missing on its own', async () => {
+      await addSeller();
+      const all = Array.from({ length: 101 }, (_, n) => id<'SellerOrder'>(0x700 + n));
+      for (const sellerOrderId of all) await addOrder(sellerOrderId, 1000n);
+      await run();
+      const payoutId = only().id;
+      const unit = deps.unitOfWork as FakeUnitOfWork;
+      labels.onRead = admins.onRead = () => expect(unit.open).toBe(0);
+      const waiting = must(await view(payoutId));
+      expect(waiting.approval).toBeNull();
+      expect(waiting.items).toHaveLength(101);
+      expect(waiting.items.every((i) => i.reference === null && i.orderId === null)).toBe(true);
+      const order = id<'Order'>(0x101);
+      for (const [n, sellerOrderId] of all.entries()) {
+        labels.sellerOrders.set(sellerOrderId, {
+          orderId: order,
+          reference: `MP-7K3D-9QXA-${n + 1}`,
+        });
+      }
+      must(
+        await new ApprovePayout(gate, deps).execute(admin, {
+          payoutId,
+          amountMinor: waiting.transfer.amountMinor.toString(),
+        }),
+      );
+      const unnamed = must(await view(payoutId));
+      expect(unnamed.approval).toMatchObject({ approvedBy: ADMIN, approvedByName: null });
+      admins.names.set(ADMIN, 'Dana Ali');
+      const named = must(await view(payoutId));
+      expect(named.approval).toMatchObject({ approvedByName: 'Dana Ali' });
+      expect(new Set(named.items.map((i) => i.reference)).size).toBe(101);
+      expect(named.items.every((i) => i.orderId === order)).toBe(true);
     });
 
     it('flags a transfer above the per-transfer limit and a day total over the alert level', async () => {

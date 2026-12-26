@@ -59,7 +59,9 @@ function detail(payoutId: string) {
     approval: null,
     ...(payoutId === id(106) ? { approvalReason: 'above-limit', transfer: aud('480000') } : {}),
     parts: payoutId === id(106) ? parts : [],
-    items: [{ sellerOrderId: id(800), amount: payout.gross }],
+    items: [
+      { sellerOrderId: id(800), orderId: id(900), reference: 'MP-10482', amount: payout.gross },
+    ],
     accountReadiness: payoutId === id(101) ? 'not-ready' : 'ready',
     lastBankChangeAt: '2026-11-02T03:00:00Z',
     bankChangeKnown: true,

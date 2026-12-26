@@ -4,6 +4,7 @@ import { MembersHarness, testId } from '../../../../test/support/members-harness
 import { MEMBERSHIPS_MEMBER_VIEW } from '../contracts/permissions';
 import { GrantMember } from './use-cases/grant-member.use-case';
 import { PauseMember } from './use-cases/pause-member.use-case';
+import { CountBuyersOnPlans } from './use-cases/count-buyers-on-plans.use-case';
 import { ReadBuyerPlanNames } from './use-cases/read-buyer-plan-names.use-case';
 import { ReadBuyerPlans } from './use-cases/read-buyer-plans.use-case';
 import { ReadBuyersOnPlan } from './use-cases/read-buyers-on-plan.use-case';
@@ -43,7 +44,7 @@ describe.each([['AU'], ['ZZ']] as const)('the plans of customers in market %s', 
     new ReadBuyersOnPlan(h.gate, h.deps).execute(context, { planId, limit });
 
   it('needs the key of the Members list', () => {
-    for (const useCase of [ReadBuyerPlans, ReadBuyersOnPlan]) {
+    for (const useCase of [ReadBuyerPlans, ReadBuyersOnPlan, CountBuyersOnPlans]) {
       expect(useCase.access.rule).toEqual({
         kind: 'permissions',
         allOf: [MEMBERSHIPS_MEMBER_VIEW.key],
@@ -119,6 +120,32 @@ describe.each([['AU'], ['ZZ']] as const)('the plans of customers in market %s', 
     expect(first.ok && [plain, other]).toContain(first.ok && first.value.accountIds[0]);
   });
 
+  it('counts the customers on each plan, without paused ones and strangers', async () => {
+    const count = (accountIds: readonly Id<'Account'>[]) =>
+      new CountBuyersOnPlans(h.gate, h.deps).execute(h.admin(), { accountIds });
+    const other = await h.member(4);
+    const read = await count([plain, given, paused, other, h.customer(9)]);
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.map(({ name, members }) => [name, members])).toEqual([
+      ['Bronze', 2],
+      ['Gold', 1],
+    ]);
+    expect(new Set(read.value.map(({ programName }) => programName)).size).toBe(1);
+    expect(await count([given])).toMatchObject({ value: [{ name: 'Gold', members: 1 }] });
+    expect(await count([])).toMatchObject({ value: [] });
+    // What a program that is off last gave is no level now.
+    const list = h.deps.planBuilder.listPrograms.bind(h.deps.planBuilder);
+    const off = jest
+      .spyOn(h.deps.planBuilder, 'listPrograms')
+      .mockImplementation(async (...args) =>
+        (await list(...args)).map((program) => ({ ...program, status: 'off' as const })),
+      );
+    expect(await count([given])).toMatchObject({ value: [] });
+    off.mockRestore();
+    const many = Array.from({ length: 20_001 }, () => plain);
+    expect(await count(many)).toMatchObject({ error: { code: 'batch.too-large', max: 20_000 } });
+  });
+
   it('refuses anyone but an admin acting as themselves', async () => {
     const buyer = testCallContext(
       h.market,
@@ -131,6 +158,9 @@ describe.each([['AU'], ['ZZ']] as const)('the plans of customers in market %s', 
       'buyer-plans-abcd',
     );
     expect(await plansOf([plain], buyer)).toMatchObject({ error: { code: 'access.denied' } });
+    expect(
+      await new CountBuyersOnPlans(h.gate, h.deps).execute(buyer, { accountIds: [plain] }),
+    ).toMatchObject({ error: { code: 'access.denied' } });
     expect(await onPlan(h.planId('gold'), 10, buyer)).toMatchObject({
       error: { code: 'access.denied' },
     });

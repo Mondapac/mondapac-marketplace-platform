@@ -45,8 +45,14 @@ class DisputeSellerBody {
 
 class DisputeRowBody {
   @ApiProperty({ format: 'uuid' }) disputeId!: string;
-  @ApiProperty({ format: 'uuid', description: 'There is no order number yet; show this id.' })
-  orderId!: string;
+  @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'MP-7K3D-9QXA',
+    description: 'Null without ordering.order.view, or when it cannot be read: show the id.',
+  })
+  orderReference!: string | null;
   @ApiProperty({ type: [DisputeSellerBody] }) sellers!: DisputeSellerBody[];
   @ApiProperty({ description: "Stripe's reason code (admin only)." }) reason!: string;
   @ApiProperty({ enum: MONEY_STATES }) moneyState!: string;
@@ -107,17 +113,35 @@ class DecidedBody {
   @ApiProperty({ type: MoneyBody, nullable: true }) amount!: MoneyBody | null;
   @ApiProperty({ enum: DECISION_REASON_CODES }) reasonCode!: string;
   @ApiProperty({ format: 'uuid' }) decidedBy!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "The admin's display name; null when it cannot be read: show the id.",
+  })
+  decidedByName!: string | null;
   @ApiProperty({ format: 'date-time' }) decidedAt!: string;
   @ApiProperty({
     nullable: true,
     description:
       'Set when the platform reversed a seller decision after the bank returned the money.',
   })
-  reversal!: { reasonCode: string; decidedBy: string; decidedAt: string } | null;
+  reversal!: {
+    reasonCode: string;
+    decidedBy: string;
+    decidedByName: string | null;
+    decidedAt: string;
+  } | null;
 }
 
 class DisputeSellerOrderBody {
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'MP-7K3D-9QXA-2',
+    description: 'Null without ordering.order.view, or when it cannot be read: show the id.',
+  })
+  reference!: string | null;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ nullable: true, type: String }) storeName!: string | null;
   @ApiProperty({
@@ -158,6 +182,13 @@ class TimelineBody {
 export class DisputeDetailBody {
   @ApiProperty({ format: 'uuid' }) disputeId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'MP-7K3D-9QXA',
+    description: 'Null without ordering.order.view, or when it cannot be read: show the id.',
+  })
+  orderReference!: string | null;
   @ApiProperty({ description: "Stripe's dispute id; the panel builds the Dashboard link." })
   providerDisputeId!: string;
   @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
@@ -247,6 +278,7 @@ export class OwnDisputesBody {
 const rowBody = (row: AdminDisputeRow): DisputeRowBody => ({
   disputeId: row.disputeId,
   orderId: row.orderId,
+  orderReference: row.orderReference,
   sellers: row.sellers.map((s) => ({ sellerId: s.sellerId, storeName: s.storeName })),
   reason: row.reason,
   moneyState: row.moneyState,
@@ -274,6 +306,7 @@ const decidedBody = (view: DecisionView): DecidedBody => ({
   amount: view.amount === null ? null : money(view.amount),
   reasonCode: view.reasonCode,
   decidedBy: view.decidedBy,
+  decidedByName: view.decidedByName,
   decidedAt: view.decidedAt.toString(),
   reversal:
     view.reversal === null
@@ -281,12 +314,14 @@ const decidedBody = (view: DecisionView): DecidedBody => ({
       : {
           reasonCode: view.reversal.reasonCode,
           decidedBy: view.reversal.decidedBy,
+          decidedByName: view.reversal.decidedByName,
           decidedAt: view.reversal.decidedAt.toString(),
         },
 });
 
 const sellerOrderBody = (view: DisputeSellerOrderView): DisputeSellerOrderBody => ({
   sellerOrderId: view.sellerOrderId,
+  reference: view.reference,
   sellerId: view.sellerId,
   storeName: view.storeName,
   sellerShare: money(view.sellerShare),
@@ -305,6 +340,7 @@ const timelineBody = (view: TimelineView): TimelineBody => ({
 export const disputeDetailBody = (view: DisputeDetailView): DisputeDetailBody => ({
   disputeId: view.disputeId,
   orderId: view.orderId,
+  orderReference: view.orderReference,
   providerDisputeId: view.providerDisputeId,
   amount: money(view.amount),
   status: view.status,

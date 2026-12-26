@@ -170,6 +170,9 @@ fixtures and the DB specs, on both Market fixtures (AU and ZZ); nothing is seede
 
 ## Privacy and moderation notes (after the Opus review)
 
+- **A disputed "made me sick" review** (lawyer answer 15, 26 Dec 2026): it must be hidden until a person has
+  checked it. Not built: a report never hides a review today, and the Review policy says "Not in use yet"
+  (`sellers.p4`). See `FE-20261226-reviews-hide-disputed-sickness`.
 - The moderation log never holds the author's account id (`actor_account_id` is null for submits,
   edits, deletes and automatic holds; only moderators, package 2, are recorded by id), so deleting
   the account (`detachAuthor`) removes every link (N11).

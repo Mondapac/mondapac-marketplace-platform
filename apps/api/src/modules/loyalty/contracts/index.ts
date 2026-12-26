@@ -25,6 +25,13 @@ export {
   type LoyaltyMembersFacade,
 } from './loyalty-members.facade';
 export {
+  LOYALTY_REPORT_FACADE,
+  type LoyaltyReportFacade,
+  type PointsFigures,
+  type PointsLevel,
+  type PointsOfBuyers,
+} from './loyalty-report.facade';
+export {
   LOYALTY_MEMBER_EXPORT,
   LOYALTY_MEMBER_VIEW,
   LOYALTY_PERMISSIONS,

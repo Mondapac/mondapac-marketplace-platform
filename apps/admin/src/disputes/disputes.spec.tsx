@@ -29,6 +29,7 @@ const wrap = (node: React.ReactNode) => (
 const detail = (over: Partial<DisputeDetail> = {}): DisputeDetail => ({
   disputeId: '0190a000-0000-7000-8000-000000000d01',
   orderId: ORDER,
+  orderReference: 'MP-7K3D-9QXA',
   providerDisputeId: 'dp_1ABC',
   amount: aud('12500'),
   status: 'lost',
@@ -44,6 +45,7 @@ const detail = (over: Partial<DisputeDetail> = {}): DisputeDetail => ({
   sellerOrders: [
     {
       sellerOrderId: SELLER_ORDER,
+      reference: 'MP-7K3D-9QXA-2',
       sellerId: SELLER,
       storeName: 'Cedar Lane Halal Meats',
       sellerShare: aud('10000'),
@@ -59,13 +61,15 @@ const detail = (over: Partial<DisputeDetail> = {}): DisputeDetail => ({
   ],
   ...over,
 });
-const mountDetail = (view: DisputeDetail, canDecide = true) =>
+const mountDetail = (view: DisputeDetail, canDecide = true, canOpen = true) =>
   render(
     wrap(
       <DisputeDetailView
         initial={view}
         zone={ZONE}
         canDecide={canDecide}
+        canOpenOrders={canOpen}
+        canOpenSellers={canOpen}
         accountId={ME}
         csrfToken="csrf-1"
       />,
@@ -166,6 +170,7 @@ describe('dispute detail', () => {
               amount: aud('4000'),
               reasonCode: 'no-delivery-proof',
               decidedBy: ME,
+              decidedByName: 'Dana Ali',
               decidedAt: '2026-10-22T02:00:00.000Z',
               reversal: null,
             },
@@ -194,6 +199,7 @@ describe('dispute detail', () => {
               amount: null,
               reasonCode: 'other',
               decidedBy: '0190a000-0000-7000-8000-0000000000e7',
+              decidedByName: null,
               decidedAt: '2026-10-22T02:00:00.000Z',
               reversal: null,
             },
@@ -203,6 +209,81 @@ describe('dispute detail', () => {
     );
     expect(screen.getByText('Another admin (000000E7)')).toBeTruthy();
     expect(screen.queryByText('You')).toBeNull();
+  });
+
+  it('names the order, its parts and the stores, with links to each', () => {
+    mountDetail(detail());
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+      'Dispute on order MP-7K3D-9QXA',
+    );
+    const order = screen.getByRole('link', { name: 'MP-7K3D-9QXA' });
+    expect(order.getAttribute('href')).toBe(`/orders/${ORDER}`);
+    expect(order.title).toBe(ORDER);
+    expect(screen.getByText('MP-7K3D-9QXA-2')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Cedar Lane Halal Meats' }).getAttribute('href')).toBe(
+      `/sellers/${SELLER}`,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Decide' }));
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Cedar Lane Halal Meats, order MP-7K3D-9QXA-2.',
+    );
+  });
+
+  it('shows plain text to an admin who may open neither, and short ids without references', () => {
+    mountDetail(detail(), true, false);
+    expect(screen.queryByRole('link', { name: 'MP-7K3D-9QXA' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Cedar Lane Halal Meats' })).toBeNull();
+    // In the title and in the summary.
+    expect(screen.getAllByText('MP-7K3D-9QXA')).toHaveLength(2);
+    cleanup();
+    mountDetail(
+      detail({
+        orderReference: null,
+        sellerOrders: [{ ...detail().sellerOrders[0]!, reference: null }],
+      }),
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+      'Dispute on order 000000A1',
+    );
+    expect(screen.getByRole('link', { name: '000000A1' }).getAttribute('href')).toBe(
+      `/orders/${ORDER}`,
+    );
+    expect(screen.getByText('Seller order 000000B1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Decide' }));
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Cedar Lane Halal Meats, seller order 000000B1.',
+    );
+  });
+
+  it('names who decided and who returned the money', () => {
+    const base = detail().sellerOrders[0]!;
+    const other = '0190a000-0000-7000-8000-0000000000e7';
+    mountDetail(
+      detail({
+        sellerOrders: [
+          {
+            ...base,
+            decision: 'not-allowed',
+            decided: {
+              bearer: 'seller',
+              amount: aud('4000'),
+              reasonCode: 'other',
+              decidedBy: other,
+              decidedByName: 'Dana Ali',
+              decidedAt: '2026-10-22T02:00:00.000Z',
+              reversal: {
+                reasonCode: 'other',
+                decidedBy: '0190a000-0000-7000-8000-0000000000e8',
+                decidedByName: 'Sam Lee',
+                decidedAt: '2026-10-23T02:00:00.000Z',
+              },
+            },
+          },
+        ],
+      }),
+    );
+    expect(screen.getByText('Dana Ali').title).toBe(other);
+    expect(screen.getByText('Sam Lee').parentElement!.textContent).toMatch(/^Sam Lee, 23 Oct/);
   });
 
   it('flags a case that needs review and offers to return the recovered amount', () => {
@@ -220,6 +301,7 @@ describe('dispute detail', () => {
               amount: aud('4000'),
               reasonCode: 'other',
               decidedBy: ME,
+              decidedByName: 'Dana Ali',
               decidedAt: '2026-10-22T02:00:00.000Z',
               reversal: null,
             },

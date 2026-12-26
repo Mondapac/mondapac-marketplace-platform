@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-payout-search-by-order-reference",
+  "area": "orders",
+  "title": "Search Payouts by an order reference",
+  "desc": "The Disputes list finds a case by its order reference; the Payouts list still searches by payout id and store name only. Find the payout that holds a seller order from MP-7K3D-9QXA-2, or every payout of the order without the part.",
+  "src": "Accounting PR 0.2",
+  "date": "2026-12-26",
+  "trig": "when support asks for the payout of an order",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -35,6 +35,8 @@ export interface DisputeMoney {
 export interface DisputeRow {
   readonly disputeId: string;
   readonly orderId: string;
+  /** `MP-7K3D-9QXA`; null when the admin may not see orders or it could not be read. */
+  readonly orderReference: string | null;
   readonly sellers: readonly { readonly sellerId: string; readonly storeName: string | null }[];
   readonly reason: string;
   readonly moneyState: string;
@@ -50,16 +52,20 @@ export interface DisputeDecided {
   readonly amount: DisputeMoney | null;
   readonly reasonCode: string;
   readonly decidedBy: string;
+  readonly decidedByName: string | null;
   readonly decidedAt: string;
   readonly reversal: {
     readonly reasonCode: string;
     readonly decidedBy: string;
+    readonly decidedByName: string | null;
     readonly decidedAt: string;
   } | null;
 }
 
 export interface DisputeSellerOrder {
   readonly sellerOrderId: string;
+  /** `MP-7K3D-9QXA-2`; null like the order's. */
+  readonly reference: string | null;
   readonly sellerId: string;
   readonly storeName: string | null;
   readonly sellerShare: DisputeMoney;
@@ -78,6 +84,7 @@ export interface DisputeTimelineEntry {
 export interface DisputeDetail {
   readonly disputeId: string;
   readonly orderId: string;
+  readonly orderReference: string | null;
   readonly providerDisputeId: string;
   readonly amount: DisputeMoney;
   readonly status: string;
