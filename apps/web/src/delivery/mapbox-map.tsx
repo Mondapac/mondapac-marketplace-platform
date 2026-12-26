@@ -336,7 +336,11 @@ export function MapboxMap(props: MapboxMapProps) {
   if (failed) return <StubMap {...props} />;
 
   return (
-    <div className="lmmap gl" role="group" aria-label={t(mode === 'move' ? 'map' : 'map-area', { area: areaName })}>
+    <div
+      className="lmmap gl"
+      role="group"
+      aria-label={t(mode === 'move' ? 'map' : 'map-area', { area: areaName })}
+    >
       {props.children}
       <div className="lmgl" ref={canvas} />
       {mode === 'move' || mode === 'set' ? <div className="lmhint">{t('hint')}</div> : null}

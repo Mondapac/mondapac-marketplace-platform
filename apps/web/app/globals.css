@@ -6423,7 +6423,8 @@ p.csave {
 }
 /* An English value on a right-to-left page keeps its order but stays on the page's side. */
 [dir='rtl'] :is(.fld input, .fld textarea, .lmin input)[dir='auto'] {
-  text-align: right;
+  text-align: match-parent;
+  text-align: -webkit-match-parent;
 }
 .fld textarea {
   height: auto;
@@ -7969,9 +7970,12 @@ p.csave {
 }
 /* Two classes so it outranks Mapbox's own .mapboxgl-map { position: relative }, whose stylesheet
    loads after this one; with one class the box kept a ~50px height and the map showed as a strip. */
+/* Mapbox places the pin from the left edge, so the map keeps that direction on a right-to-left page:
+   without it the pin starts at the right edge and is drawn outside the map. */
 .lmmap .lmgl {
   position: absolute;
   inset: 0;
+  direction: ltr;
 }
 .lmpin.gl {
   position: static;
@@ -16079,6 +16083,11 @@ button.login {
   }
   .adm .lmdlg.nomap .lmh .iconbtn {
     display: grid;
+  }
+  /* The map is a low strip here: the key stands beside the zoom buttons, not over them. */
+  .adm .lmlegend {
+    inset-inline-end: 64px;
+    max-width: calc(100% - 76px);
   }
   .adm .frow.two {
     grid-template-columns: repeat(2, minmax(0, 1fr));

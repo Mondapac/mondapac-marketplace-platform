@@ -2,13 +2,7 @@ import 'server-only';
 import { SAMPLE_PRODUCTS, sampleSellerId } from './sample-catalog.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { sampleProduct } from './sample-product.ts';
-import type {
-  CartItem,
-  CartSource,
-  CheckoutSource,
-  Money,
-  SellerTerms,
-} from './types.ts';
+import type { CartItem, CartSource, CheckoutSource, Money, SellerTerms } from './types.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from './sample-delivery.ts';
 
 // Sample data of the cart and checkout (approved design, cart-a-teal v3). It stands in for the

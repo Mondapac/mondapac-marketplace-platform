@@ -277,7 +277,8 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   if (!mounted || !open) return null;
 
   let summary: string;
-  if (pick.origin === 'place') summary = pick.place ? isolate(addressLine(pick.place), locale) : area;
+  if (pick.origin === 'place')
+    summary = pick.place ? isolate(addressLine(pick.place), locale) : area;
   else if (!inside && !unchecked)
     summary = t(pick.origin === 'device' ? 'device-outside' : 'dropped-outside', { area });
   else

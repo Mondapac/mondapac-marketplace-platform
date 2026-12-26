@@ -270,11 +270,7 @@ export function AddressModal({
       if (step === 'details') {
         const seen = found!.place!;
         // Only Mapbox's permanent answer may be stored (ADR-0048): asked now, for this address.
-        const kept = storable(
-          seen,
-          at.street,
-          await lookup.keep({ ...seen, street: at.street }),
-        );
+        const kept = storable(seen, at.street, await lookup.keep({ ...seen, street: at.street }));
         if (kept === null) {
           // The buyer's own correction is theirs to keep; the map's text is not.
           const own = at.street === seen.street.trim() ? '' : at.street;
@@ -584,9 +580,7 @@ export function AddressModal({
           <div>
             {place ? (
               <>
-                <b>
-                  {isolate(draft.foundStreet.trim() || place.street || place.suburb, locale)}
-                </b>
+                <b>{isolate(draft.foundStreet.trim() || place.street || place.suburb, locale)}</b>
                 <small>{isolate(locality(place), locale)}</small>
                 {areaError ? (
                   <span className="lmst no">

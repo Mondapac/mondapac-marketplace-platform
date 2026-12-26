@@ -516,11 +516,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       const invalid = created.kind === 'invalid';
       return {
         ok: false,
-        reason:
-          invalid && created.code === 'customers.address-limit-reached' ? 'limit' : 'failed',
-        fields: invalid
-          ? created.fields.flatMap(({ path }) => FIELD_OF_PATH[path] ?? [])
-          : [],
+        reason: invalid && created.code === 'customers.address-limit-reached' ? 'limit' : 'failed',
+        fields: invalid ? created.fields.flatMap(({ path }) => FIELD_OF_PATH[path] ?? []) : [],
       };
     }
     const book = live ? await api.listAddresses() : null;

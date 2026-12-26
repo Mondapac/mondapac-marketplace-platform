@@ -336,9 +336,7 @@ describe('the live lookup', () => {
     renderCheckout(LIVE);
     openAdd();
     await pick('80 Ruthven');
-    expect(
-      (await screen.findAllByText(/We do not deliver to 4350 yet/)).length,
-    ).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/We do not deliver to 4350 yet/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Save and deliver here' })).toBeNull();
     expect(document.querySelector('.lmpin.out')).toBeTruthy();
     fireEvent.click(button('Choose another address'));
@@ -360,9 +358,7 @@ describe('the live lookup', () => {
     const street = await screen.findByLabelText('Street address');
     expect(requests('address')).toHaveLength(1);
     expect(street).toHaveProperty('value', '14 Gympie Road');
-    expect(
-      screen.getByText('The closest address to your pin. Check the number.'),
-    ).toBeTruthy();
+    expect(screen.getByText('The closest address to your pin. Check the number.')).toBeTruthy();
     type('Street address', '14A Gympie Road');
     type('Mobile number', '0400 111 222');
     save();
@@ -400,9 +396,10 @@ describe('a buyer with saved addresses', () => {
   it('shows the chosen address on the map with one search each, and still offers one not found', async () => {
     routes.search = () =>
       Response.json({
-        places: asked.at(-1)!.search.includes('2+Example') || asked.at(-1)!.search.includes('2%20Example')
-          ? []
-          : [place('1 Example Street')],
+        places:
+          asked.at(-1)!.search.includes('2+Example') || asked.at(-1)!.search.includes('2%20Example')
+            ? []
+            : [place('1 Example Street')],
       });
     renderCheckout(LIVE, { addresses: book(2) });
     fireEvent.click(button('Change'));

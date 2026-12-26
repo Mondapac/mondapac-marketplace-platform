@@ -155,7 +155,9 @@ describe('checkout address picker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(document.querySelector('.cwrap')!.closest('[inert]')).not.toBeNull();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Add a new address' }));
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add a delivery address' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add a delivery address' }), {
+      key: 'Escape',
+    });
     expect(dialog()).toBeTruthy();
     fireEvent.keyDown(dialog(), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();

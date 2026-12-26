@@ -289,9 +289,10 @@ async function loadServiceArea(): Promise<AreaCheckSource> {
 /**
  * The checkout's customer, address book and delivery area. The customer is sample data until the
  * buyer's session reaches the API; with API_BASE_URL set, the area's names, a new address's region
- * and whether its postcode is delivered to come from the API.
+ * and whether its postcode is delivered to come from the API. Every page's document reads it, so the
+ * address dialog's search and map (`locator`) are the checkout page's own read.
  */
-export async function loadCheckout(): Promise<CheckoutSource> {
+export async function loadCheckout(): Promise<Omit<CheckoutSource, 'locator'>> {
   const config = storefrontApiConfig();
   const card = cardSetup();
   // The Market's country (its code, a two-letter ISO country code) is where the card fields start.
@@ -299,11 +300,9 @@ export async function loadCheckout(): Promise<CheckoutSource> {
   if (config !== null && card.kind === 'stripe') {
     country = storefrontHostFor(config, (await headers()).get('host'))?.marketId;
   }
-  const [area, locator] = await Promise.all([loadServiceArea(), loadDeliveryLocator()]);
   return {
     ...SAMPLE_CHECKOUT,
-    ...area,
-    locator,
+    ...(await loadServiceArea()),
     card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
   };
 }
