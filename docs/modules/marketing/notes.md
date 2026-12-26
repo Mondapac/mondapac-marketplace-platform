@@ -318,8 +318,25 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 
 ## Occasions
 
-The templates (name, when it usually falls in words, categories, weeks to prepare, suggested text)
-are Market config `marketing.occasions`. The system never works out a date: an admin confirms the
+An occasion is a template: name, when it usually falls in words, categories, weeks to prepare,
+suggested text. Market config `marketing.occasions` is only the list a Market starts with. Admins add,
+change, hide and remove occasions on the Occasions page; what they change is in `marketing.occasions`
+(the table), where a row stands in place of the config template with the same key. A template nobody
+changed has no row and is version 0, so nothing is seeded and later config changes still reach it.
+
+- The key comes from the first name and never changes; a campaign holds only the key, so a new name shows
+  in the campaigns that have it. Two occasions on the list cannot have the same name. At most 50 are on the list.
+- **Hidden** (Shown off): not offered to a new campaign and not in the calendar. Campaigns keep it, with
+  their dates and state, and the list still filters by it (`earlierOccasions` of the form options).
+- **Removed**: only one no campaign has. The row stays (`removed_at`), so its key is never given again.
+  The app may not delete rows. Removing one and saving a campaign are serializable units, so a campaign
+  never takes an occasion that is being removed; so are adding and editing one, for the name and the limit.
+- Each change sends the version seen (409 `marketing.changed`) and is audited as
+  `marketing.occasion.added`, `.changed` or `.removed`, without the texts.
+- `overBy` has no field on the page: it stays while the words of when it falls stay, and an added
+  occasion has none (FE-20261225-marketing-occasion-last-day).
+
+The system never works out a date: an admin confirms the
 first and last day of each year (`marketing.occasion_dates`), and until then the calendar lists the
 occasion without dates. It stops asking once the occasion cannot be ahead any more: after the config's
 `overBy` (`MM-DD`, the last day it can be on in any year), or, for one that moves through the whole
@@ -339,7 +356,8 @@ only the Seller Owner has it, as with the invite link for customers
 `campaign-list` (super list; `/counts`, `/export`; saved filters under `admin.marketing.campaigns`),
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`, `/:id/content`), `calendar?from&to` (at most 400 days and 200 campaigns) and
-`occasions/:key/:year` (PUT); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
+`occasions/:key/:year` (PUT), `occasions?year=` (GET), `occasions` (POST) and `occasions/:key` (PATCH,
+DELETE `?expectedVersion=`); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
 (POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public: `campaign-links/counting` (GET) and
 `POST marketing/campaign-links/open`. For PR 3.5: `seller-referral-terms` (GET, POST;
 `/preview`: the cost check), `seller-referral-list` (super list; `/counts`, `/export`; saved filters under
@@ -365,6 +383,9 @@ only the Seller Owner has it, as with the invite link for customers
 - **The calendar** (`/campaigns/calendar?year=`) draws one year of campaigns and occasions as bars
   that are hidden from screen readers: each row has its dates in words. The dates of an occasion are
   confirmed here.
+- **Occasions** (`/campaigns/occasions?year=`, from the calendar and the form) lists the occasions with
+  their days in one year, in December the next one. Shown saves at once; Add and Edit open a dialog that
+  can also confirm the days of that year; the bin is off for an occasion that campaigns have.
 - The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
 - **Seller referral** (`/seller-referral`, `apps/admin/src/seller-referral`, PR 3.7) has the tabs Reward and
   the list's states. The first form offers no amounts, because a Market's currency decides them. The
@@ -384,6 +405,7 @@ campaign: docs/modules/marketing/campaign-emails.md.
 
 - FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.
 - FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
+- FE-20261225-marketing-occasion-last-day: no last possible day for an occasion an admin adds.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
 - FE-20261224-marketing-slide-offer-state: a slide that follows an offer is judged without the offer.
 - FE-20261225-marketing-campaign-dates-in-calendars: the popups calendar, the slider schedule and the
