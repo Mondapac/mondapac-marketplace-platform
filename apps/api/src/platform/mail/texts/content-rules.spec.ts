@@ -265,6 +265,8 @@ describe('the open sentences of the mails about an account', () => {
     'Top. Up your account first.',
     'Top, up your account first.',
     'Your account needs a top-up.',
+    'Your de-bt has to be cleared.',
+    'You can p-ay at the desk.',
     'You can P/a/y at the desk.',
     'You can P,a,y at the desk.',
     'Your account has an unpaid balance.',
@@ -308,6 +310,8 @@ describe('the open sentences of the mails about an account', () => {
     ['identity.mail.welcome.seller', 'approval', 'Your shop is open.'],
     ['identity.mail.welcome.seller', 'approval', 'You can start trading.'],
     [SUSPENDED, null, 'Your shop is open again.'],
+    [SUSPENDED, null, 'Your shop is op-en.'],
+    [SUSPENDED, null, 'You can se-ll now.'],
     [SUSPENDED, null, 'Your shop was turned, down.'],
     ['identity.mail.seller-rejected.seller', null, 'Your shop is approved after all.'],
     [SUSPENDED, null, 'Your shop is reinstated.'],
@@ -350,8 +354,6 @@ describe('the open sentence of the certificate mails', () => {
     'certification.decision.changes-requested',
     'certification.decision.declined',
     'certification.issuer-request.not-accepted',
-    'certification.expiry.warning',
-    'catalog.certificate-expiry',
   ] as const;
   const said = (mail: MailWithPartsId, text: string) => {
     const same = defaultEdit(mailTextsOf(mail, null)!);
@@ -362,7 +364,7 @@ describe('the open sentence of the certificate mails', () => {
     return checked.fits ? [] : checked.problems.map(({ code }) => code);
   };
 
-  it('is the only one, in these five mails', () => {
+  it('is the only one, in these three mails', () => {
     const open = EDITABLE_MAIL_IDS.filter((id) => mailDefinition(id).topic === 'certificates');
     expect([...open].sort()).toEqual([...OPEN].sort());
     for (const mail of open) {
@@ -382,6 +384,18 @@ describe('the open sentence of the certificate mails', () => {
       'Your certificate still counts.',
       'You do not need to renew it.',
       'It renews automatically.',
+      'You can ignore this email.',
+      'Renewal is not required.',
+      'Renew it next year.',
+      'We will renew it for you.',
+      'You dont need to renew.',
+      'You do (not) need to renew.',
+      'Do not renew it.',
+      'It is good until next year.',
+      'Your products keep their mark.',
+      'Offers will keep the ba-dge.',
+      'Buyers can see it on your products.',
+      'We accept it.',
     ])('promises nothing: %s', (text) => {
       expect(said(mail, text)).toContain('content.badge');
     });
@@ -402,4 +416,22 @@ describe('the open sentence of the certificate mails', () => {
       expect(said(mail, text)).toEqual([]);
     });
   });
+});
+
+it('names a badge in no mail', () => {
+  const text = 'Your offers now show the badge.';
+  const open = EDITABLE_MAIL_IDS.flatMap((mail) =>
+    stateIdsOf(mail).flatMap((state) => {
+      const texts = mailTextsOf(mail, state)!;
+      return texts.parts
+        .filter(({ lock }) => lock === null)
+        .map(({ id }) => ({ mail, state, id, same: defaultEdit(texts) }));
+    }),
+  );
+  expect(open.length).toBeGreaterThan(50);
+  for (const { mail, state, id, same } of open) {
+    const checked = checkEditedText(mail, state, { ...same, texts: { ...same.texts, [id]: text } });
+    const problem = { code: 'content.badge', part: id };
+    expect(checked.fits ? [] : checked.problems).toContainEqual(problem);
+  }
 });

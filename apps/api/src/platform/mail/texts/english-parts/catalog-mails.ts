@@ -233,7 +233,8 @@ export const MAIL_PARTS = {
         holdsNext: true,
         slots: kept('type'),
       },
-      nextStep('Open your seller panel to see the offers concerned.'),
+      // Open, it could say that nobody has to renew: no list of words knows every way to say that.
+      lockedNextStep('Open your seller panel to see the offers concerned.'),
     ],
     {
       type: 'organic',

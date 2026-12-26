@@ -411,8 +411,12 @@ const REASONS = compileBlockedTerms([
   'since your',
 ]);
 
+/** Only the platform says that something has a badge (ADR-0010), so no text of any mail names one. */
+const BADGE = compileBlockedTerms(['badge', 'badged', 'badges', 'emblem', 'emblems', 'trust mark']);
 /** What a certificate counts for, what the offers show, and that nobody has to renew. */
 const BADGES = compileBlockedTerms([
+  'accept it',
+  'another year',
   'badge',
   'badged',
   'badges',
@@ -429,16 +433,28 @@ const BADGES = compileBlockedTerms([
   'do nothing',
   "don't have to renew",
   "don't need to renew",
+  'dont',
   'emblem',
+  'enough',
   'extended',
+  'ignore',
   'in force',
   'label',
   'labels',
   'logo',
   'logos',
+  'mark',
+  'marked',
+  'marks',
+  'more time',
   'need not renew',
+  'never have to',
+  'next year',
   'no action needed',
   'no need to renew',
+  'no renewal',
+  'not renew',
+  'not required',
   'nothing to do',
   'now counts',
   'offers carry',
@@ -447,16 +463,19 @@ const BADGES = compileBlockedTerms([
   'offers now show',
   'offers show',
   'offers still show',
+  'optional',
   'products carry',
   'products display',
   'products show',
   'recognised',
   'recognized',
+  'renew it for you',
   'renewed automatically',
   'renews automatically',
   'renews itself',
   'seal',
   'seals',
+  'see it on',
   'show it',
   'shown again',
   'stamp',
@@ -469,12 +488,13 @@ const BADGES = compileBlockedTerms([
   'valid',
 ]);
 
-/** What a mail says only in its locked parts. */
+/** What a mail says only in its locked parts, or not at all. */
 const inKind = (kind: MailKind): readonly (readonly [ContentProblemCode, Matcher])[] => [
   ...(kind.isMarketing ? [] : [['content.payment', DEMANDS] as const]),
   ...(kind.isWithoutMoney ? [['content.payment', MONEY] as const] : []),
   ...(kind.isAboutDecision ? [['content.decision', DECISIONS] as const] : []),
   ...(kind.hasReason ? [['content.reason', REASONS] as const] : []),
+  ['content.badge', BADGE],
   ...(kind.isAboutCertificate ? [['content.badge', BADGES] as const] : []),
 ];
 
@@ -593,11 +613,13 @@ function problemsTogether(
     codes.push('content.secret');
   }
   if (anyHolds(DISMISSALS, own) && anyHolds(WARNINGS, own)) codes.push('content.warning-undone');
-  // "Top, up" and "top-up" are "top up".
+  // "Top, up", "top-up" and "do (not) pay" are read without the signs, "ba-dge" also as one word.
   const unsigned = own.map((sentence) => ({
     ...sentence,
-    readings: sentence.readings.map((reading) =>
-      reading.replace(/[\s,;:/\u2010-\u2015-]+/gu, ' ').trim(),
+    readings: sentence.readings.flatMap((reading) =>
+      [reading.replace(/(?<=\p{L})[\u2010-\u2015-](?=\p{L})/gu, ''), reading].map((words) =>
+        words.replace(/[\s,;:/()[\]*\u2010-\u2015-]+/gu, ' ').trim(),
+      ),
     ),
   }));
   for (const [code, matcher] of inKind(kind)) {

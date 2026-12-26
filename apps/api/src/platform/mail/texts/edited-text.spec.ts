@@ -126,9 +126,11 @@ describe('an edited mail text', () => {
   it('is not asked for when every part of the mail is locked', () => {
     const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
     expect(closed.sort()).toEqual([
+      'catalog.certificate-expiry',
       'certification.decision.approved',
       'certification.decision.revoked',
       'certification.expiry.expired',
+      'certification.expiry.warning',
       'certification.issuer-derecognised',
       'certification.issuer-request.issuer-added',
       'identity.mail.confirm-email-change.customer',
