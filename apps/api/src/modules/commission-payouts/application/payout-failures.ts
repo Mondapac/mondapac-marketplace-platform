@@ -27,12 +27,11 @@ export interface FailureCounts {
 }
 
 /**
- * Some failures of a pass could not be written down, so it alerted no admin about them: the job is
- * reported as failed.
+ * A pass went over some failures without an alert: the job is reported as failed.
  */
 export class PayoutFailuresUnrecordedError extends Error {
   constructor(readonly count: number) {
-    super(`The payout job could not record ${count} failure(s)`);
+    super(`The payout job raised no alert about ${count} failure(s)`);
     this.name = 'PayoutFailuresUnrecordedError';
   }
 }

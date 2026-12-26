@@ -39,7 +39,10 @@ const SEND_TIMEOUT_LEASES = 2;
 export const RECONCILE_INTERVAL = Temporal.Duration.from({ minutes: 5 });
 /** A part sent this long ago and not reported paid keeps the parts after it: an alert every day. */
 export const PART_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
-/** A payout that cannot be settled is alerted about in the first pass and once in each hour after. */
+/**
+ * A payout that cannot be settled is alerted about in one pass of each hour since its last change of
+ * state; in the other passes the job is reported as failed.
+ */
 const FAILURE_ALERT_EVERY = Temporal.Duration.from({ hours: 1 });
 /** For how long after it was voided the key of a part above the limit is looked at. */
 const FENCE_LOOK_BACK = Temporal.Duration.from({ hours: 7 * 24 });
@@ -67,8 +70,8 @@ class Counts implements FailureCounts {
   errors = 0;
   failureAlerts = 0;
   unrecorded = 0;
-  /** Errors while the keys of voided permits were given up: no alert, the job is reported as failed. */
-  fenceErrors = 0;
+  /** Errors this pass raised no alert about: the job is reported as failed. */
+  unalerted = 0;
 }
 
 type Settlement =
@@ -182,8 +185,8 @@ export async function reconcileInstructions(
       ...summary,
     });
   }
-  const unrecorded = counts.unrecorded + counts.fenceErrors;
-  if (unrecorded > 0) throw new PayoutFailuresUnrecordedError(unrecorded);
+  const silent = counts.unrecorded + counts.unalerted;
+  if (silent > 0) throw new PayoutFailuresUnrecordedError(silent);
   return ok(summary);
 }
 
@@ -209,10 +212,9 @@ async function settleOpen(
       await alertWaitingPart(deps, context, payout);
     } catch (error) {
       // Only the alert failed: the payout itself is still settled below.
-      counts.unrecorded += 1;
+      counts.unalerted += 1;
       logFailure(context, 'commission-payouts.reconcile.waiting-alert-failed', payout.id, error);
     }
-    if (counts.unrecorded >= MAX_UNRECORDED_FAILURES) return;
   }
   const lookups = await deps.payments.lookup(
     context,
@@ -261,12 +263,14 @@ async function recordFailure(
   logFailure(context, 'commission-payouts.reconcile.payout-failed', payout.id, error);
   const waited = deps.clock.now().epochMilliseconds - payout.stateChangedAt.epochMilliseconds;
   const since = waited % FAILURE_ALERT_EVERY.total('milliseconds');
-  if (since >= RECONCILE_INTERVAL.total('milliseconds')) return;
-  await alertFailure(deps, context, logger, counts, {
-    sellerId: payout.sellerId,
-    payoutId: payout.id,
-    reason: 'reconcile-failed',
-  });
+  const attempted =
+    since < RECONCILE_INTERVAL.total('milliseconds') &&
+    (await alertFailure(deps, context, logger, counts, {
+      sellerId: payout.sellerId,
+      payoutId: payout.id,
+      reason: 'reconcile-failed',
+    }));
+  if (!attempted) counts.unalerted += 1;
 }
 
 /**
@@ -283,7 +287,7 @@ async function fenceVoidedPermits(
   try {
     await fencePages(deps, context, counts);
   } catch (error) {
-    counts.fenceErrors += 1;
+    counts.unalerted += 1;
     logFailure(context, 'commission-payouts.reconcile.fence-failed', null, error);
   }
 }
@@ -312,7 +316,7 @@ async function fencePages(
       try {
         await deps.payments.abandon(context, lookup.instructionKey);
       } catch (error) {
-        counts.fenceErrors += 1;
+        counts.unalerted += 1;
         const key = lookup.instructionKey;
         logFailure(context, 'commission-payouts.reconcile.fence-failed', key, error);
       }

@@ -1166,7 +1166,9 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       ]);
       for (let pass = 1; pass <= 12; pass += 1) {
         clock.advance(Temporal.Duration.from({ minutes: 5 }));
-        expect(await reconcile()).toMatchObject({ errors: 1 });
+        // Between two alerts the job itself is reported as failed.
+        if (pass < 12) await expect(reconcile()).rejects.toMatchObject({ count: 1 });
+        else expect(await reconcile()).toMatchObject({ errors: 1 });
         expect([pass, alerts().length]).toEqual([pass, pass < 12 ? 1 : 2]);
       }
       broken.mockRestore();
@@ -1178,7 +1180,10 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     it('bounds its alerts, and stops when no failure can be written down', async () => {
       const opened = await executed(MAX_FAILURE_ALERTS + 3);
       const change = breakSettlingOf(() => true);
-      expect(await reconcile()).toMatchObject({ errors: opened.length });
+      await expect(reconcile()).rejects.toMatchObject({
+        count: opened.length - MAX_FAILURE_ALERTS,
+      });
+      expect(change).toHaveBeenCalledTimes(opened.length);
       expect(alerts()).toHaveLength(MAX_FAILURE_ALERTS);
 
       change.mockClear();

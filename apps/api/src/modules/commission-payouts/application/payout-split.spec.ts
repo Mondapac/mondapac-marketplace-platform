@@ -487,6 +487,14 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       expect(alerts().filter((reason) => reason === 'part-waiting')).toHaveLength(2);
     });
 
+    it('settles a part whose waiting alert cannot be written, and reports the job as failed', async () => {
+      await firstSent();
+      later({ hours: 24, minutes: 2 });
+      jest.spyOn(security, 'record').mockRejectedValue(new Error('no connection'));
+      await expect(settle(rows()[0]!, 'executed')).rejects.toMatchObject({ count: 1 });
+      expect(states()[0]).toBe('paid');
+    });
+
     it('pays newer money by itself while the last part is on its way', async () => {
       // The seller's first payout is behind it.
       await owe([50_000n], SELLER, 9);
