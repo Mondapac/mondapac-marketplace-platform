@@ -58,7 +58,7 @@ function useChange() {
     kind: 'percent' | 'points',
     higherIs: 'better' | 'neither' = 'better',
   ): ReactNode => {
-    const value = kpiDelta(delta, kind, locale);
+    const value = kpiDelta(delta, kind, locale, (points) => t('kpis.delta.points', { points }));
     return (
       <StatDelta
         value={value}

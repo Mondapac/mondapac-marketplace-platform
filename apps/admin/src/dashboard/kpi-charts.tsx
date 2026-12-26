@@ -14,6 +14,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { numberFormat } from '../shared/intl.ts';
 import { CHART_HEIGHT, kpiMajor } from './kpi-format.ts';
 
 // The charts of the admin dashboard that need a formatter. A server component cannot pass a
@@ -76,7 +77,7 @@ export function RevenueChartCard({
   const [chosen, setChosen] = useState<Measure>(measures[0]!);
   const measure = measures.includes(chosen) ? chosen : measures[0]!;
   const money = measure !== 'orders';
-  const count = new Intl.NumberFormat(locale);
+  const count = numberFormat(locale);
   const value = (day: RevenueDay) => day[measure] ?? 0;
   const bothEmpty = [...days, ...previousDays].every((day) => !(value(day) > 0));
   const insufficient = days.length < 2;
@@ -207,7 +208,7 @@ export function CategoryDonut({
       {...(legend === undefined ? {} : { legend })}
       formatValue={(v) => kpiMajor(v, currency, locale)}
       formatCentre={(v) =>
-        `${new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(v)}`
+        `${numberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(v)}`
       }
       otherLabel={t('other')}
       totalLabel={t('total')}
@@ -245,7 +246,7 @@ export function StatusBar({
   readonly state?: 'empty' | 'insufficient';
 }) {
   const t = useTranslations('dashboard.kpis.status');
-  const count = new Intl.NumberFormat(locale);
+  const count = numberFormat(locale);
   return (
     <ShareBar
       title={title}

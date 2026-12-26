@@ -26,6 +26,7 @@ import type {
   PromotionUsage,
   RefundRow,
 } from './money-types.ts';
+import { WALLET_VIEW } from './page-types.ts';
 import type { CustomerOverview } from './page-types.ts';
 
 const call = vi.mocked(callApi);
@@ -226,6 +227,33 @@ describe('the Money tab sections of phase 2b', () => {
         (args) => args[1] === `ordering/admin/customers/${ID}/refunds` && args[0] === 'GET',
       ),
     ).toBe(false);
+  });
+
+  it('keeps the signs of the wallet in front of the amounts on a right-to-left page', async () => {
+    const entry = (journalId: string, amount: string) => ({
+      journalId,
+      kind: 'refund',
+      amount,
+      reasonCode: null,
+      orderId: null,
+      createdAt: '2026-11-05T01:00:00.000Z',
+    });
+    route();
+    const others = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      path.startsWith(`wallet/admin/customers/${ID}/history`)
+        ? Promise.resolve(
+            ok({
+              currency: 'AUD',
+              entries: [entry('j-1', '700'), entry('j-2', '-300')],
+              nextCursor: null,
+            }) as ApiResult<never>,
+          )
+        : others(method, path, ...rest),
+    );
+    render(wrap(<CustomerMoney {...props()} keys={new Set([...ALL, WALLET_VIEW])} />, 'fa-AU'));
+    expect((await screen.findAllByText(/^\u2066\+.*7\.00.*\u2069$/u)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^\u2066−.*3\.00.*\u2069$/u).length).toBeGreaterThan(0);
   });
 
   it('shows amounts in the Market currency, never AUD by default (NZD and JPY)', async () => {

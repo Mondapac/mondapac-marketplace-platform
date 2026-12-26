@@ -1,11 +1,12 @@
 'use client';
 
 import { Banner } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { usePoll } from '../security-centre/parts.tsx';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { API_STOPS, stopsOf, type Stops } from '../offer-review/types.ts';
 import {
   BANNER_POLL_MS,
@@ -29,7 +30,7 @@ export function EmergencyStopBanner({
   readonly canViewStops?: boolean;
 }) {
   const t = useTranslations('emergency-stop.banner');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const [stop, setStop] = useState<EmergencyStop | null>(null);
   const [stops, setStops] = useState<Stops | null>(null);
   const read = useCallback(async () => {

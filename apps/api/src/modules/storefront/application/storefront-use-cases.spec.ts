@@ -1261,7 +1261,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
     }
   });
 
-  it('uses the legal prefix for a legal page, so every translation needs a second person', async () => {
+  it('hands no text of a legal page to translation, and serves its English in every language', async () => {
     const system = testCallContext(market, 'system');
     const text = {
       module: 'text-block',
@@ -1269,11 +1269,22 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
     };
     await value(run(AddStorefrontModule, editor, { page: 'terms', slot: 'body', body: text }));
     const done = await value<PageDetailView>(publish(admin, 'terms'));
-    await value(run(SyncInfoPageTexts, system, { pageId: done.id }));
-    expect(synced.map((entry) => entry.prefix)).toEqual(['legal.terms.']);
-    expect(synced[0]!.texts.map((entry) => entry.key)).toEqual([
-      `legal.terms.${done.published!.placements.body![0]!.id}.b0`,
-    ]);
+    expect(outbox.types).toEqual([]);
+    expect(await value(run(SyncInfoPageTexts, system, { pageId: done.id }))).toEqual({
+      code: 'storefront.page-texts-skipped',
+    });
+    expect(synced).toEqual([]);
+
+    // A translation approved before the legal pages became English only is not shown any more.
+    const id = done.published!.placements.body![0]!.id;
+    translations = {
+      fa: { [`legal.terms.${id}.b0`]: 'متن قدیمی', [`page.terms.${id}.b0`]: 'متن قدیمی' },
+    };
+    const read = await value<{
+      page: { language: string | null; slots: { modules: { config: unknown }[] }[] };
+    }>(run(ViewPublishedStorefrontPage, buyer, { key: 'terms', language: 'fa' }));
+    expect(read.page.language).toBeNull();
+    expect(read.page.slots[0]!.modules[0]!.config).toEqual(text.config);
   });
 
   it('edits, switches off, reorders and removes modules; a switched-off module is not served', async () => {

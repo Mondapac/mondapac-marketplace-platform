@@ -13,6 +13,7 @@ import {
   type PasswordHasherBusy,
 } from '../src/modules/identity/application/ports/password-hasher';
 import { ONE_TIME_LINK_REPOSITORY } from '../src/modules/identity/application/ports/one-time-link.repository';
+import { SIGN_UP_SOURCE_REPOSITORY } from '../src/modules/identity/application/ports/sign-up-source.repository';
 import { THROTTLE_REPOSITORY } from '../src/modules/identity/application/ports/throttle.repository';
 import { Account, type AccountState } from '../src/modules/identity/domain/account';
 import { OUTBOX_WRITER, type OutboxWriter } from '../src/platform/events/outbox-writer';
@@ -94,6 +95,8 @@ const override = (builder: TestingModuleBuilder) =>
   builder
     .overrideProvider(THROTTLE_REPOSITORY)
     .useValue(mailCounters.throttleRepository)
+    .overrideProvider(SIGN_UP_SOURCE_REPOSITORY)
+    .useValue(mailCounters.signUpSourceRepository)
     .overrideProvider(ONE_TIME_LINK_REPOSITORY)
     .useValue(mailCounters.linkRepository)
     .overrideProvider(UNIT_OF_WORK)
@@ -173,6 +176,39 @@ describe('POST /identity/customer/sign-up (integration)', () => {
         'identity.one-time-link-requested.v1',
       ]);
       expect(state.hashed).toBe(2);
+    },
+  );
+
+  it.each(TEST_MARKETS)(
+    'keeps where the last sign-up of an unconfirmed account happened, never with Sec-GPC, in %s',
+    async (code) => {
+      await boot();
+      const kept = () => [...mailCounters.signUpSources.values()].map((s) => [s.source, s.arm]);
+      const send = (body: object, headers: Record<string, string> = {}) =>
+        signUp(code, { email: 'new@example.com', password: PASSWORD, ...body }, headers);
+
+      expect((await send({ source: 'popup', arm: 'A' })).status).toBe(202);
+      expect(kept()).toEqual([['popup', 'A']]);
+      expect((await send({ source: 'checkout' })).status).toBe(202);
+      expect(kept()).toEqual([['checkout', null]]);
+      const quiet = await send({ source: 'popup', arm: 'B' }, { 'sec-gpc': '1' });
+      expect(quiet.status).toBe(202);
+      expect(quiet.body).toEqual({ code: 'sign-up.accepted' });
+      expect(kept()).toEqual([]);
+
+      for (const [body, fields] of [
+        [{ source: 'secret-page' }, [{ path: 'source', code: 'invalid' }]],
+        [{ source: 'popup', arm: 'C' }, [{ path: 'arm', code: 'invalid' }]],
+        [{ arm: 'A' }, [{ path: 'source', code: 'required' }]],
+      ] as const) {
+        const refused = await send(body, { 'sec-gpc': '1' });
+        expect(refused.body).toEqual({
+          statusCode: 400,
+          code: 'validation.failed',
+          details: { fields },
+        });
+      }
+      expect(JSON.stringify(state.events)).not.toMatch(/popup|checkout/);
     },
   );
 

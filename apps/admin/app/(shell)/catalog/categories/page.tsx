@@ -10,6 +10,7 @@ import {
   EDIT_PERMISSION,
   READ_PERMISSION,
   RESTRUCTURE_PERMISSION,
+  TAX_PERMISSION,
 } from '../../../../src/categories/types.ts';
 import { IMPORT_PERMISSION } from '../../../../src/categories/import/import-model.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
@@ -45,6 +46,7 @@ export default async function CategoriesPage() {
           canPromote={permissionKeys.includes(PROMOTE_MERGE_PERMISSION)}
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
+          canManageTax={permissionKeys.includes(TAX_PERMISSION)}
           canImport={permissionKeys.includes(IMPORT_PERMISSION)}
           storefrontOrigin={panelConfig().storefrontOrigin ?? null}
           csrfToken={gate.session.csrfToken}

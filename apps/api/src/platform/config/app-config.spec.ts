@@ -43,6 +43,7 @@ describe('loadAppConfig', () => {
       serviceAreaConfigDirs: [expect.stringMatching(/config[\\/]service-areas$/)],
       serviceAreaBoundaryDirs: [expect.stringMatching(/config[\\/]service-area-boundaries$/)],
       postalAreaDirs: [expect.stringMatching(/config[\\/]postal-areas$/)],
+      marketMapDirs: [expect.stringMatching(/config[\\/]market-map$/)],
       localeConfigDirs: [expect.stringMatching(/config[\\/]locales$/)],
       databaseUrl: DATABASE_URL,
       databasePoolMax: 10,

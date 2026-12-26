@@ -34,8 +34,10 @@ import { RefundsSucceededQuery } from '../../src/modules/ordering/application/us
 import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/use-cases/captured-payments.use-case';
 import { PurchaseIdsQuery } from '../../src/modules/ordering/application/use-cases/purchase-ids.use-case';
 import { RefundedSellerOrderIdsQuery } from '../../src/modules/ordering/application/use-cases/refunded-seller-order-ids.use-case';
+import { MoneyOnItsWayBackQuery } from '../../src/modules/ordering/application/use-cases/money-on-its-way-back.use-case';
 import { PurchaseQuery } from '../../src/modules/ordering/application/use-cases/purchase.use-case';
 import { PrismaPurchaseIdsReader } from '../../src/modules/ordering/infrastructure/prisma-purchase-ids.reader';
+import { FirstOrdersPaidBeforeQuery } from '../../src/modules/ordering/application/use-cases/first-orders-paid-before.use-case';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
 import { SettleRefunds } from '../../src/modules/ordering/application/use-cases/settle-refunds.use-case';
 import { SellerOrdersChangedQuery } from '../../src/modules/ordering/application/use-cases/seller-orders-changed.use-case';
@@ -1417,6 +1419,35 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     }
   });
 
+  it('tells whether a refund of a buyer is on its way, for the system only (marketing PR 6.3)', async () => {
+    const query = new MoneyOnItsWayBackQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      purchases: new PrismaPurchaseIdsReader(db.service),
+    });
+    const accountId = ids.next<'Account'>();
+    const ask = (over: object = {}, context = system) =>
+      query.execute(context, { accountId, since: T0, ...over });
+    const none = ok({ refundPending: false, orderIds: [] });
+    await paidOrder(ids.next<'Seller'>(), accountId, { pay: false });
+    // Of another buyer.
+    await refunded(ids.next<'Seller'>(), 1, 'pending');
+    expect(await ask()).toEqual(none);
+    const done = await refunded(ids.next<'Seller'>(), 1, 'succeeded', { accountId });
+    expect(await ask()).toEqual(ok({ refundPending: false, orderIds: [done.orderId] }));
+    const waiting = await refunded(ids.next<'Seller'>(), 1, 'pending', { accountId });
+    const found = await ask();
+    expect(found).toMatchObject({ ok: true, value: { refundPending: true } });
+    expect(found.ok && [...found.value.orderIds].sort()).toEqual(
+      [done.orderId, waiting.orderId].sort(),
+    );
+    expect(await ask({ since: T0.add({ hours: 1 }) })).toEqual(none);
+    expect(await ask({}, otherSystem())).toEqual(none);
+    for (const bad of [{ accountId: 'nope' }, { since: 'yesterday' }]) {
+      expect(await ask(bad)).toEqual(err({ code: 'validation.failed' }));
+    }
+    await expectSystemOnly(code, (context) => ask({}, context));
+  });
+
   it('refuses a backwards window, a bad cursor and an oversized page', async () => {
     const at = clock.now();
     const query = new SellerOrdersChangedQuery(gate, changesDeps());
@@ -1467,6 +1498,34 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       expect(!refused.ok && refused.error.code).toBe('validation.failed');
     }
     expect((await query.execute(admin, { window })).ok).toBe(false);
+  });
+
+  it('answers which accounts paid their first order before a moment (guest sign-up PR 1.2)', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const [bought, later, unpaid, none] = Array.from({ length: 4 }, () => ids.next<'Account'>());
+    await paidOrder(sellerId, bought);
+    await paidOrder(sellerId, unpaid, { pay: false });
+    clock.advance(Temporal.Duration.from({ minutes: 1 }));
+    const before = clock.now();
+    await paidOrder(sellerId, later);
+    // A second order changes nothing.
+    await paidOrder(sellerId, bought);
+    const query = new FirstOrdersPaidBeforeQuery(gate, changesDeps());
+    const accountIds = [bought!, later!, unpaid!, none!];
+    expect(await query.execute(system, { accountIds, before })).toEqual(ok([bought]));
+    const after = before.add({ minutes: 1 });
+    const all = await query.execute(system, { accountIds, before: after });
+    expect(all.ok && [...all.value].sort()).toEqual([bought, later].sort());
+    expect(await query.execute(system, { accountIds: [], before })).toEqual(ok([]));
+    expect(await query.execute(otherSystem(), { accountIds, before: after })).toEqual(ok([]));
+    for (const bad of [
+      { accountIds: ['nope'], before },
+      { accountIds: Array.from({ length: 1001 }, () => bought!), before },
+      { accountIds, before: null },
+    ]) {
+      expect(await query.execute(system, bad as never)).toEqual(err({ code: 'validation.failed' }));
+    }
+    await expectSystemOnly(code, (context) => query.execute(context, { accountIds, before }));
   });
 
   it('counts who of a group of new buyers paid another order in time (marketing plan PR 0.8)', async () => {

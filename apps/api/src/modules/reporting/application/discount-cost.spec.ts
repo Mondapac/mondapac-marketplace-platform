@@ -20,6 +20,7 @@ import type { CommissionPayoutsReportingFacade } from '../../commission-payouts'
 import type { DiscountCostTotals, PromotionsReportingFacade } from '../../promotions';
 import type {
   CodeKind,
+  CreditTotals,
   DiscountTotals,
   PromotionTotals,
   RewardTotals,
@@ -70,6 +71,7 @@ const totals = (orders: number, platform: bigint, seller: bigint): DiscountTotal
     { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
   ],
   codes: { uses: 0, publicUses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
+  points: { uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
   released: { orders: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
   returned: null,
 });
@@ -108,6 +110,12 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
     rewardsAsked.push({ context, currency, window });
     return Promise.resolve(ok(rewards[rewardsAsked.length - 1]!));
   };
+  let credits: CreditTotals[];
+  let creditsAsked: { context: CallContext; currency: string; window: InstantWindow }[];
+  const pointsCreditsOf: DiscountSources['pointsCreditsOf'] = (context, currency, window) => {
+    creditsAsked.push({ context, currency, window });
+    return Promise.resolve(ok(credits[creditsAsked.length - 1]!));
+  };
   let ranges: { currency: string; range: DayRange }[];
   const useCase = () =>
     new ViewMarketplaceDiscountCost(gate, {
@@ -136,10 +144,16 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
     ranges = [];
     rewardsAsked = [];
     rewards = [NO_REWARDS, NO_REWARDS];
+    creditsAsked = [];
+    credits = [
+      { count: 0, amount: 0n },
+      { count: 0, amount: 0n },
+    ];
     answers = [totals(12, 3_000n, 9_000n), totals(10, 2_000n, 18_000n)];
     sources = {
       codeKinds,
       rewardsOf,
+      pointsCreditsOf,
       totalsOf: (context, currency, window) => {
         asked.push({ context, currency, window });
         return Promise.resolve(ok(answers[asked.length - 1]!));
@@ -264,6 +278,59 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
     }
   });
 
+  it('puts what was taken with points in a row of its own: coupons used and credits given', async () => {
+    const promotion = (key: string, uses: number, platform: bigint): PromotionTotals => ({
+      key,
+      uses,
+      amount: platform,
+      platformShare: platform,
+      sellerShare: 0n,
+    });
+    kinds = new Map([
+      ['code', 'generated'],
+      ['rewards', 'points'],
+    ]);
+    recorded = [
+      {
+        ...totals(20, 9_000n, 0n),
+        promotions: [
+          promotion('sale', 8, 5_000n),
+          promotion('code', 6, 3_000n),
+          promotion('rewards', 6, 1_000n),
+        ],
+      },
+      totals(10, 9_000n, 0n),
+    ];
+    credits = [
+      { count: 7, amount: 700n },
+      { count: 1, amount: 100n },
+    ];
+    const out = await useCase().execute(admin, { period: '7d' });
+    if (!out.ok || out.value.cost.status !== 'available') throw new Error('expected an answer');
+    const tz = zone.zoneOf(market);
+    expect(creditsAsked).toEqual(
+      [out.value.period.current, out.value.period.previous].map((range) => ({
+        context: admin,
+        currency: zone.currencyOf(market),
+        window: windowOf(range, tz),
+      })),
+    );
+    expect(out.value.cost).toMatchObject({ amount: 9_700n, previousAmount: 9_100n });
+    expect(out.value.cost.byKind.map((row) => [row.kind, row.uses, row.amount])).toEqual([
+      ['promotion', 8, 5_000n],
+      ['first-order', 0, 0n],
+      ['free-shipping', 0, 0n],
+      ['coupon', 6, 3_000n],
+      ['points-reward', 13, 1_700n],
+    ]);
+    for (const code of ['access.denied', 'access.unavailable'] as const) {
+      sources = { ...sources, pointsCreditsOf: () => Promise.resolve(err({ code })) };
+      ranges = [];
+      // A total without them would be too low and look right.
+      expect(await useCase().execute(admin, { period: '7d' })).toEqual(err({ code }));
+    }
+  });
+
   it('asks the literal instants of the Market days, never the UTC days', async () => {
     await useCase().execute(admin, { period: '7d' });
     const tz = zone.zoneOf(market);
@@ -286,6 +353,7 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
     sources = {
       codeKinds,
       rewardsOf,
+      pointsCreditsOf,
       totalsOf: (context, currency, window) => {
         asked.push({ context, currency, window });
         return asked.length === 1
@@ -317,6 +385,7 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
     sources = {
       codeKinds,
       rewardsOf,
+      pointsCreditsOf,
       totalsOf: () => Promise.resolve(err({ code: 'access.denied' })),
     };
     expect(await useCase().execute(admin, { period: '7d' })).toEqual({
@@ -326,13 +395,19 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
     sources = {
       codeKinds,
       rewardsOf,
+      pointsCreditsOf,
       totalsOf: () => Promise.resolve(err({ code: 'access.unavailable' })),
     };
     expect(await useCase().execute(admin, { period: '7d' })).toEqual({
       ok: false,
       error: { code: 'access.unavailable' },
     });
-    sources = { codeKinds, rewardsOf, totalsOf: () => Promise.reject(new TypeError('down')) };
+    sources = {
+      codeKinds,
+      rewardsOf,
+      pointsCreditsOf,
+      totalsOf: () => Promise.reject(new TypeError('down')),
+    };
     expect(await useCase().execute(admin, { period: '7d' })).toEqual({
       ok: false,
       error: { code: 'access.unavailable' },
@@ -352,6 +427,7 @@ describe('the adapter of the discount cost', () => {
   const noLedger: Pick<CommissionPayoutsReportingFacade, 'commissionRewardCost'> = {
     commissionRewardCost: () => Promise.reject(new Error('not asked')),
   };
+  const noWallet = { pointsCreditCost: () => Promise.reject(new Error('not asked')) };
   const market = testMarketContext('AU', PLATFORM_TENANT_ID);
   const system = testCallContext(market, 'system');
   const window = {
@@ -366,6 +442,7 @@ describe('the adapter of the discount cost', () => {
       { kind: 'FREE_SHIPPING', uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
     ],
     codes: { uses: 1, publicUses: 1, amount: 200n, platformShare: 0n, sellerShare: 200n },
+    points: { uses: 1, amount: 100n, platformShare: 100n, sellerShare: 0n },
     released: { orders: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
   };
 
@@ -378,7 +455,7 @@ describe('the adapter of the discount cost', () => {
         return Promise.resolve(ok(promotionsTotals));
       },
     };
-    const out = await new FacadeDiscountSources(promotions, noLedger).totalsOf(
+    const out = await new FacadeDiscountSources(promotions, noLedger, noWallet).totalsOf(
       system,
       'AUD',
       window,
@@ -391,6 +468,7 @@ describe('the adapter of the discount cost', () => {
     ]);
     expect(out.ok && out.value.kept).toEqual(promotionsTotals.kept);
     expect(out.ok && out.value.codes).toEqual(promotionsTotals.codes);
+    expect(out.ok && out.value.points).toEqual(promotionsTotals.points);
   });
 
   it('asks which promotions need a code 5,000 at a time', async () => {
@@ -410,6 +488,7 @@ describe('the adapter of the discount cost', () => {
           },
         },
         noLedger,
+        noWallet,
       ).codeKinds(system, keys);
     const out = await of(false);
     expect(asked).toEqual([5_000, 1]);
@@ -425,6 +504,7 @@ describe('the adapter of the discount cost', () => {
           discountCost: () => Promise.resolve(err(error) as never),
         },
         noLedger,
+        noWallet,
       ).totalsOf(system, 'AUD', window);
     expect(await answering({ code: 'access.denied' })).toEqual(err({ code: 'access.denied' }));
     for (const code of ['validation.failed', 'promotions.unavailable', 'access.unavailable']) {
@@ -440,13 +520,39 @@ describe('the adapter of the discount cost', () => {
     };
     const given = { allowed: true, orders: 1, uses: 2, amount: 300n };
     const answering = (answer: unknown) =>
-      new FacadeDiscountSources(none, {
-        commissionRewardCost: (context, request) => {
+      new FacadeDiscountSources(
+        none,
+        {
+          commissionRewardCost: (context, request) => {
+            calls.push({ context, request });
+            return Promise.resolve(answer as never);
+          },
+        },
+        noWallet,
+      ).rewardsOf(system, 'AUD', window);
+    expect(await answering(ok(given))).toEqual(ok(given));
+    expect(calls).toEqual([{ context: system, request: { window, currency: 'AUD' } }]);
+    expect(await answering(err({ code: 'access.denied' }))).toEqual(err({ code: 'access.denied' }));
+    expect(await answering(err({ code: 'validation.failed' }))).toEqual(
+      err({ code: 'access.unavailable' }),
+    );
+  });
+
+  it('asks the wallet for the credits given for points and names its failures the same way', async () => {
+    const calls: unknown[] = [];
+    const none = {
+      discountCost: () => Promise.reject(new Error('not asked')),
+      codePromotions: () => Promise.reject(new Error('not asked')),
+    };
+    const answering = (answer: unknown) =>
+      new FacadeDiscountSources(none, noLedger, {
+        pointsCreditCost: (context, request) => {
           calls.push({ context, request });
           return Promise.resolve(answer as never);
         },
-      }).rewardsOf(system, 'AUD', window);
-    expect(await answering(ok(given))).toEqual(ok(given));
+      }).pointsCreditsOf(system, 'AUD', window);
+    const given = ok({ count: 2, amount: 300n });
+    expect(await answering(given)).toEqual(given);
     expect(calls).toEqual([{ context: system, request: { window, currency: 'AUD' } }]);
     expect(await answering(err({ code: 'access.denied' }))).toEqual(err({ code: 'access.denied' }));
     expect(await answering(err({ code: 'validation.failed' }))).toEqual(

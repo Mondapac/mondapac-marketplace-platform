@@ -175,6 +175,14 @@ const typeReason = (dialog: HTMLElement, text: string) =>
   fireEvent.change(within(dialog).getByLabelText(/^Reason/), { target: { value: text } });
 const submitButton = (dialog: HTMLElement, name: string) =>
   within(dialog).getByRole<HTMLButtonElement>('button', { name });
+/** The Move button once the count for the chosen place is there; it is off until then. */
+async function readyToMove(dialog: HTMLElement) {
+  await waitFor(() => {
+    const go = submitButton(dialog, 'Move');
+    expect(go.disabled || go.getAttribute('aria-disabled') === 'true').toBe(false);
+  });
+  return submitButton(dialog, 'Move');
+}
 const REASON = 'Reorganised after the supplier review.';
 
 beforeEach(() => {
@@ -321,8 +329,7 @@ describe('Move dialog', () => {
     expect(go.disabled).toBe(true);
     expect(within(dialog).getByText('Choose a category to continue.')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
-    expect(go.disabled).toBe(false);
-    fireEvent.click(go);
+    fireEvent.click(await readyToMove(dialog));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([
       'POST',
@@ -338,7 +345,7 @@ describe('Move dialog', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Top level (department)' }));
     typeReason(dialog, REASON);
-    fireEvent.click(submitButton(dialog, 'Move'));
+    fireEvent.click(await readyToMove(dialog));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]![2]).toEqual({ treeVersion: 7, parentId: null, reason: REASON });
   });
@@ -349,7 +356,7 @@ describe('Move dialog', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
     typeReason(dialog, REASON);
-    fireEvent.click(submitButton(dialog, 'Move'));
+    fireEvent.click(await readyToMove(dialog));
     expect(await screen.findByText('Category moved.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement?.getAttribute('data-row-id')).toBe(id(2)));
@@ -718,7 +725,7 @@ describe('refusals', () => {
       const dialog = await startDialog('Rice', 'Move…');
       fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
       typeReason(dialog, REASON);
-      fireEvent.click(submitButton(dialog, 'Move'));
+      fireEvent.click(await readyToMove(dialog));
       // The reason hint also reads like this copy: look in the banner only.
       const banner = await within(dialog).findByRole('alert');
       expect(within(banner).getByText(copy)).toBeTruthy();
@@ -737,7 +744,7 @@ describe('refusals', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
     typeReason(dialog, REASON);
-    fireEvent.click(submitButton(dialog, 'Move'));
+    fireEvent.click(await readyToMove(dialog));
     expect(
       await within(dialog).findByText(
         "Certificate rules for halal, kosher, vegan use this category, so it can't be moved yet. Move or remove those rules first.",
@@ -763,7 +770,7 @@ describe('refusals', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
     typeReason(dialog, REASON);
-    fireEvent.click(submitButton(dialog, 'Move'));
+    fireEvent.click(await readyToMove(dialog));
     const banner = await within(dialog).findByRole('alert');
     expect(within(banner).getByText(copy)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Move' })).toBeNull();
@@ -823,7 +830,7 @@ describe('refusals', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
     typeReason(dialog, REASON);
-    fireEvent.click(submitButton(dialog, 'Move'));
+    fireEvent.click(await readyToMove(dialog));
     await within(dialog).findByRole('alert');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Oils' }));
     expect(within(dialog).queryByRole('alert')).toBeNull();
@@ -843,7 +850,7 @@ describe('refusals', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
     typeReason(dialog, REASON);
-    const go = submitButton(dialog, 'Move');
+    const go = await readyToMove(dialog);
     go.focus();
     fireEvent.click(go);
     await waitFor(() => expect(go.getAttribute('aria-busy')).toBe('true'));
@@ -871,5 +878,120 @@ describe('refusals', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(writes()).toHaveLength(0);
+  });
+});
+
+describe('a move that changes inherited tax (tax section PR 1.3)', () => {
+  const DRAFT = id(90);
+  const tax = {
+    categoriesChanged: 7,
+    changes: [
+      { categoryId: id(2), from: 'gst-free', to: 'taxable' },
+      { categoryId: id(5), from: 'gst-free', to: null },
+    ],
+    productsDiffer: 4,
+  };
+  const impact = (query: URLSearchParams) =>
+    impactBody(query.get('targetId') === id(4) ? { tax } : {});
+  async function toDrinks(canManageTax: boolean) {
+    view(<CategoriesView canEdit canRestructure canManageTax={canManageTax} csrfToken="tok" />);
+    const dialog = await startDialog('Rice', 'Move…');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
+    await within(dialog).findByTestId('restructure-tax');
+    typeReason(dialog, REASON);
+    return dialog;
+  }
+
+  it('shows the effect, stores the move and sends it with its draft', async () => {
+    serve({ impact });
+    const reads = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      path.endsWith('/move/tax-draft')
+        ? Promise.resolve(ok({ ...tax, draftId: DRAFT, subject: `${DRAFT}:7` }))
+        : reads(method, path, ...rest),
+    );
+    const dialog = await toDrinks(true);
+    const effect = within(dialog).getByTestId('restructure-tax').textContent;
+    expect(effect).toMatch(/changes the tax for new products in 7 categories/);
+    expect(effect).toMatch(/Rice: GST-free → Taxable/);
+    expect(effect).toMatch(/Basmati: GST-free → Seller must choose/);
+    expect(effect).toMatch(/5 more categories.*4 published products will differ/);
+    fireEvent.click(submitButton(dialog, 'Move with a two-step code'));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes().map(([, path, body]) => [path, body])).toEqual([
+      [`catalog/admin/categories/${id(2)}/move/tax-draft`, { treeVersion: 7, parentId: id(4) }],
+      [
+        `catalog/admin/categories/${id(2)}/move`,
+        { treeVersion: 7, parentId: id(4), reason: REASON, taxDraftId: DRAFT },
+      ],
+    ]);
+  });
+
+  it('is off for an admin who may not change category tax', async () => {
+    serve({ impact });
+    const dialog = await toDrinks(false);
+    expect(submitButton(dialog, 'Move').disabled).toBe(true);
+    expect(within(dialog).getByText(/Your role can't change category tax/)).toBeTruthy();
+    expect(within(dialog).getByText(/^Your role can't make this move\./)).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it('waits for the count before it moves', async () => {
+    serve({ impact });
+    const reads = call.getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    call.mockImplementation(async (method, path, ...rest) => {
+      if (path.includes(`targetId=${id(4)}`)) await held;
+      return reads(method, path, ...rest);
+    });
+    view(<CategoriesView canEdit canRestructure canManageTax csrfToken="tok" />);
+    const dialog = await startDialog('Rice', 'Move…');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
+    typeReason(dialog, REASON);
+    // Still reachable by keyboard, but it does nothing.
+    const go = submitButton(dialog, 'Move');
+    expect(go.getAttribute('aria-disabled')).toBe('true');
+    expect(go.disabled).toBe(false);
+    fireEvent.click(go);
+    expect(writes()).toEqual([]);
+    expect(within(dialog).getByText('Wait for the count to finish.')).toBeTruthy();
+    release();
+    await within(dialog).findByTestId('restructure-tax');
+    expect(submitButton(dialog, 'Move with a two-step code').disabled).toBe(false);
+  });
+
+  it('shows the effect when the tax rules changed after the count', async () => {
+    let changed = false;
+    serve({ impact: (query) => (changed ? impact(query) : impactBody()) });
+    const reads = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) => {
+      if (method === 'GET') return reads(method, path, ...rest);
+      changed = true;
+      return Promise.resolve(refused(409, 'category.tax-changes', { total: 7 }));
+    });
+    view(<CategoriesView canEdit canRestructure canManageTax csrfToken="tok" />);
+    const dialog = await startDialog('Rice', 'Move…');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
+    typeReason(dialog, REASON);
+    fireEvent.click(await readyToMove(dialog));
+    expect(await within(dialog).findByText(/Check the effect below, then move again/)).toBeTruthy();
+    await within(dialog).findByTestId('restructure-tax');
+    expect(submitButton(dialog, 'Move with a two-step code').disabled).toBe(false);
+  });
+
+  it('says why a merge that changes inherited tax is refused', async () => {
+    serve({
+      impact: () =>
+        impactBody({ blockers: [{ code: 'category.tax-changes', details: { total: 1 } }] }),
+    });
+    open();
+    const dialog = await startDialog('Rice', 'Merge…');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Oils' }));
+    expect(
+      await within(dialog).findByText(/would change the tax for new products in 1 category/),
+    ).toBeTruthy();
+    typeReason(dialog, REASON);
+    expect(within(dialog).getByText("This can't be done yet. The reason is above.")).toBeTruthy();
   });
 });

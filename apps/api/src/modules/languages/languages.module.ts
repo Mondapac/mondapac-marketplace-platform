@@ -43,9 +43,14 @@ import { SignNativeReview } from './application/use-cases/sign-native-review.use
 import { ViewLanguageGate } from './application/use-cases/view-language-gate.use-case';
 import { ViewTurnOffImpact } from './application/use-cases/view-turn-off-impact.use-case';
 import { BUYER_LANGUAGE_COUNTER } from './application/ports/buyer-language-count';
+import { LEGAL_PAGES_READER } from './application/ports/legal-pages';
+import { LEGAL_PAGE_ENGLISH } from '../../platform/languages/legal-page-english';
 import { BUYER_LANGUAGE_COUNT } from '../../platform/languages/buyer-language-count';
 import { FIXED_LIST_COVERAGE } from '../../platform/languages/fixed-list-coverage';
-import { AdminLanguageGateController } from './presentation/gate.controller';
+import {
+  AdminLanguageGateController,
+  AdminLegalSignOffController,
+} from './presentation/gate.controller';
 import type { TranslationListDependencies } from './application/translation-list-flow';
 import type { TranslationsDependencies } from './application/translations-dependencies';
 import {
@@ -65,7 +70,9 @@ import { RedeemLanguagePreview } from './application/use-cases/redeem-language-p
 import { StartLanguagePreview } from './application/use-cases/start-language-preview.use-case';
 import {
   AdminLanguagePreviewController,
+  AdminPanelLanguagePreviewController,
   PublicLanguagePreviewController,
+  SellerLanguagePreviewController,
 } from './presentation/preview.controller';
 import { ApproveAiDrafts } from './application/use-cases/approve-ai-drafts.use-case';
 import { ListAiDraftParts } from './application/use-cases/list-ai-draft-parts.use-case';
@@ -82,6 +89,8 @@ import { ReadMailCatalogue } from './application/use-cases/read-mail-catalogue.u
 import { SaveTranslation } from './application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from './application/use-cases/sync-page-texts.use-case';
+import { CountMailLanguages } from './application/use-cases/count-mail-languages.use-case';
+import { SyncMailText } from './application/use-cases/sync-mail-text.use-case';
 import { ReadPageTexts } from './application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from './application/use-cases/read-reviewed-page-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
@@ -172,6 +181,7 @@ const TRANSLATION_PORTS: readonly [keyof TranslationListDependencies, InjectionT
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['manifest', TRANSLATION_MANIFEST_SOURCE],
   ['audit', AUDIT_WRITER],
+  ['stepUp', STEP_UP_CONSUMER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
   ['sheetWriter', SHEET_WRITER],
@@ -204,6 +214,7 @@ const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['files', SIGN_OFF_FILES],
   ['fixedLists', FIXED_LISTS_READER],
   ['buyers', BUYER_LANGUAGE_COUNTER],
+  ['legalPages', LEGAL_PAGES_READER],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['manifest', TRANSLATION_MANIFEST_SOURCE],
   ['audit', AUDIT_WRITER],
@@ -302,7 +313,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * language with the ICU and claim checks, the second approval of sensitive texts, and the versioned
  * catalogue of Published languages) lives in the same module, and so does the staff preview of a
  * Draft language on the buyer site (build phase 8). The full publish gate (build phase 10): six
- * checks, the lawyer's sign-off of each legal page and the native reviewer's sign-off; the owners of
+ * checks, the lawyer's sign-off of the legal pages and the native reviewer's sign-off; the owners of
  * fixed lists (catalog, certification) are bound to {@link FIXED_LIST_COVERAGE} by
  * `LanguagesGateBindingModule`, which keeps languages importing no module of theirs. Each panel has
  * its own published languages, gate and private texts, and a translator's account may be limited to
@@ -318,7 +329,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     PublicCatalogueController,
     AdminLanguagePreviewController,
     PublicLanguagePreviewController,
+    SellerLanguagePreviewController,
+    AdminPanelLanguagePreviewController,
     AdminLanguageGateController,
+    AdminLegalSignOffController,
     AdminPanelLanguagesController,
     AdminTranslatorScopesController,
     AdminPanelTextsController,
@@ -391,6 +405,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SyncPageTexts,
       ReadPageTexts,
       ReadReviewedPageKeys,
+      SyncMailText,
+      CountMailLanguages,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
@@ -420,6 +436,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SyncPageTexts,
         ReadPageTexts,
         ReadReviewedPageKeys,
+        SyncMailText,
+        CountMailLanguages,
       ],
       useFactory: (
         read: ReadMarketLanguages,
@@ -429,12 +447,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         syncPages: SyncPageTexts,
         readPages: ReadPageTexts,
         reviewed: ReadReviewedPageKeys,
+        syncMail: SyncMailText,
+        countLanguages: CountMailLanguages,
       ) =>
-        new LanguagesFacadeImplementation(read, defaults, catalogue, mailCatalogue, {
-          sync: syncPages,
-          read: readPages,
-          reviewed,
-        }),
+        new LanguagesFacadeImplementation(
+          read,
+          defaults,
+          catalogue,
+          mailCatalogue,
+          { sync: syncPages, read: readPages, reviewed },
+          { sync: syncMail, count: countLanguages },
+        ),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {
@@ -508,6 +531,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     MARKET_LOCALES,
     FIXED_LIST_COVERAGE,
     BUYER_LANGUAGE_COUNT,
+    LEGAL_PAGE_ENGLISH,
   ],
 })
 export class LanguagesModule {}

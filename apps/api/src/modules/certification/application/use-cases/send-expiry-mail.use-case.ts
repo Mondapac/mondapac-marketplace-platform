@@ -5,8 +5,8 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { expiredMail, expiryWarningMail } from '../../domain/decision-mail';
 import { renewalSubmitBy } from '../../domain/expiry';
 import type { SellerOwnerContact } from '../ports/decision-mail.ports';
 import type {
@@ -14,12 +14,14 @@ import type {
   SellerCertificateExpiryRepository,
 } from '../ports/expiry.repository';
 import type { CertificationMailPolicy } from '../ports/review.ports';
+import { expiredMail, expiryWarningMail } from '../seller-mails';
 
 export interface ExpiryMailDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly expiries: SellerCertificateExpiryRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: CertificationMailPolicy;
   readonly policies: ExpiryPolicyProvider;
   readonly clock: Clock;
@@ -124,6 +126,7 @@ export class SendExpiryMail extends UseCase<
       if (to === null) skipped = 'recipient.none';
       else {
         const expiryDate = notice.expiryDate.toString();
+        const edited = await deps.mailTexts.inForce(market);
         let composed;
         if (input.kind === 'warning') {
           const thresholdDays = input.thresholdDays!;
@@ -133,16 +136,14 @@ export class SendExpiryMail extends UseCase<
             thresholdDays <= submitByDays
               ? null
               : renewalSubmitBy(notice.expiryDate, submitByDays).toString();
-          composed = expiryWarningMail({ typeCode: notice.typeCode, expiryDate, submitBy });
+          composed = expiryWarningMail({ typeCode: notice.typeCode, expiryDate, submitBy }, edited);
         } else {
-          composed = expiredMail({ typeCode: notice.typeCode, expiryDate });
+          composed = expiredMail({ typeCode: notice.typeCode, expiryDate }, edited);
         }
         await deps.transport.send({
+          ...composed,
           to,
           from: deps.mailPolicy.mailSender(market),
-          subject: composed.subject,
-          text: composed.text,
-          family: 'account',
           marketId: market.marketId,
         });
       }

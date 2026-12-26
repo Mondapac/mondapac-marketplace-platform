@@ -1,8 +1,10 @@
+import { isolate, ltr } from '@mondapac/ui/format';
 import { dateFormat } from '../shared/intl.ts';
 import { MAX_RATE_BPS, REASON_MAX, REASON_MIN, type RateTable } from './types.ts';
 
-/** Basis points as a percentage with up to two decimals ("10%", "7.5%"). */
-export const percentOf = (bps: number): string => `${percentInput(bps)}%`;
+/** Basis points as a percentage with up to two decimals ("10%", "7.5%"), whole on any page. */
+export const percentOf = (bps: number, locale: string): string =>
+  ltr(`${percentInput(bps)}%`, locale);
 
 /** Basis points as the text of an input ("7.5"). */
 export const percentInput = (bps: number): string => String(Number((bps / 100).toFixed(2)));
@@ -41,7 +43,7 @@ export function startInMarket(iso: string, locale: string, timeZone: string): st
     hourCycle: 'h23',
     timeZone,
   }).format(new Date(iso));
-  return `${text} ${placeOf(timeZone)}`;
+  return `${text} ${isolate(placeOf(timeZone), locale)}`;
 }
 
 /** The place an IANA zone is named after ("Australia/Brisbane" is Brisbane). */

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { TextField } from './text-field.tsx';
+import { useKitWords } from '../words/kit-words.tsx';
 
 /** One suggestion under a {@link SuggestField}: the text it puts in the field and a short note. */
 export interface SuggestOption {
@@ -59,7 +60,7 @@ export function SuggestField({
   onPick,
   loading = false,
   listLabel,
-  loadingLabel = 'Loading…',
+  loadingLabel,
   help,
   error,
   status,
@@ -67,6 +68,7 @@ export function SuggestField({
   disabled = false,
   maxLength,
 }: SuggestFieldProps) {
+  const words = useKitWords();
   const id = useId();
   const listId = `${id}-list`;
   const [open, setOpen] = useState(false);
@@ -164,7 +166,7 @@ export function SuggestField({
       >
         {loading && options.length === 0 ? (
           <p role="status" className="px-4 py-3 text-sm text-fg-muted">
-            {loadingLabel}
+            {loadingLabel ?? words.loading}
           </p>
         ) : null}
         {options.map((option, index) => (

@@ -23,8 +23,14 @@ import {
   type RestructurePlan,
   type RestructureRefusal,
 } from '../../domain/category-restructure';
+import {
+  restructureTaxChanges,
+  type CategoryTaxRule,
+  type InheritedTaxChange,
+} from '../../domain/category-tax-rule';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryEditStore, CategoryRestructureStore } from '../ports/category-edit.store';
+import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
 import type {
   CategoryRetirementCheck,
   CategoryRetirementRefusal,
@@ -46,6 +52,7 @@ import {
   type CategoryWriteFailure,
   type CategoryWriteView,
 } from './category-editor';
+import { rulesById, type TaxStepUpFailure } from './category-tax-rules';
 import type { ValidationFailure } from './category-admin-views';
 
 /**
@@ -66,13 +73,20 @@ import type { ValidationFailure } from './category-admin-views';
  *    the entry path `category-change`, and the request of its published revision is made pending
  *    again (`requestForCategoryChange`), so the fan-out job asks `evaluateClaims` again against the
  *    new tree (M1). The caller adds the audit row and its event.
+ *
+ * Tax (ADR-0073 decision 10.1): a plan that changes the tax rule a live category inherits needs the
+ * change's own word ({@link RestructureSpec.confirmTax}); without one it is `category.tax-changes`.
  */
 
 export type CategoryRestructureFailure =
   | CategoryWriteFailure
   | RestructureRefusal
   | CategoryRetirementRefusal
-  | { readonly code: 'category.impact-too-large'; readonly max: number };
+  | { readonly code: 'category.impact-too-large'; readonly max: number }
+  /** Live categories would inherit another tax rule (`total` of them) and nobody confirmed it. */
+  | { readonly code: 'category.tax-changes'; readonly total: number }
+  | { readonly code: 'category.tax-draft-not-found' }
+  | TaxStepUpFailure;
 
 export interface CategoryRestructureDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -81,6 +95,7 @@ export interface CategoryRestructureDependencies {
   readonly categories: PlatformCategoryRepository;
   readonly policy: CatalogMarketPolicy;
   readonly retirement: CategoryRetirementCheck;
+  readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
   readonly offers: OfferRepository;
   readonly requests: TagReevaluationRequestRepository;
   readonly audit: AuditWriter;
@@ -131,6 +146,8 @@ export interface RestructureFinish {
   readonly plan: RestructurePlan;
   readonly tagsMarked: number;
   readonly targetVersion: number;
+  /** The live categories that inherit another tax rule after the change. */
+  readonly taxChanges: readonly InheritedTaxChange[];
 }
 
 export interface RestructureSpec {
@@ -146,6 +163,14 @@ export interface RestructureSpec {
     target: EditableCategory,
     read: RestructureFacts,
   ) => Result<RestructurePlan, RestructureRefusal>;
+  /**
+   * Asked in the unit, before anything is written, when the plan changes inherited tax: spends the
+   * admin's two-step code (a move), or refuses (the undo of a move). Absent (merge, archive): the
+   * change is refused, and says so before the unit too.
+   */
+  readonly confirmTax?: (
+    changes: readonly InheritedTaxChange[],
+  ) => Promise<Result<void, CategoryRestructureFailure>>;
   /**
    * Extra writes in the unit (business activities), then the audit row and the event; a move also
    * opens its review (Admin Inbox › System requests) and answers the request, or its refusal.
@@ -180,8 +205,20 @@ export interface RestructureFacts {
 /** What a change reads and checks before its unit (also the impact read's blockers). */
 export type RestructureCheckDependencies = Pick<
   CategoryRestructureDependencies,
-  'unitOfWork' | 'store' | 'restructure' | 'policy' | 'retirement'
+  'unitOfWork' | 'store' | 'restructure' | 'policy' | 'retirement' | 'taxRules'
 >;
+
+/** The live categories a plan makes inherit another tax rule, on the tree and rules read. */
+const taxChangesOf = (
+  deps: Pick<CategoryRestructureDependencies, 'policy'>,
+  market: MarketContext,
+  nodes: readonly EditableCategory[],
+  rules: readonly CategoryTaxRule[],
+  plan: RestructurePlan,
+): readonly InheritedTaxChange[] =>
+  rules.length === 0
+    ? []
+    : restructureTaxChanges(nodes, rulesById(rules), deps.policy.taxCategoryCodes(market), plan);
 
 /** One read per kind (Mojtaba 2 and 3, #712): only the ids whose facts the plan uses. */
 async function readFacts(
@@ -225,6 +262,7 @@ export async function clearRestructure(
     readonly nodes: readonly EditableCategory[];
     readonly target: EditableCategory | null;
     readonly facts: Awaited<ReturnType<typeof readFacts>> | null;
+    readonly taxRules: readonly CategoryTaxRule[];
   } | null;
   const snapshot = await deps.unitOfWork.run<Snapshot, never>(
     market,
@@ -232,22 +270,26 @@ export async function clearRestructure(
       const nodes = await deps.store.loadAll(market, MAX_TREE_NODES + 1);
       if (nodes.length > MAX_TREE_NODES) return ok(null);
       const target = nodes.find((node) => node.id === spec.targetId);
-      if (target === undefined) return ok({ nodes, target: null, facts: null });
+      if (target === undefined) return ok({ nodes, target: null, facts: null, taxRules: [] });
       return ok({
         nodes,
         target,
         facts: await readFacts(deps, market, spec.kind, nodes, target),
+        // A move is confirmed in its unit (`confirmTax`); a merge is refused here already.
+        taxRules: spec.kind === 'merge' ? await deps.taxRules.all(market) : [],
       });
     },
     { readOnly: true },
   );
   if (!snapshot.ok || snapshot.value === null) return err({ code: 'access.unavailable' });
-  const { nodes, target, facts } = snapshot.value;
+  const { nodes, target, facts, taxRules } = snapshot.value;
   if (target === null || facts === null) return err({ code: 'category.not-found' });
   const maxTags = deps.policy.maxCategoryChangeTags(market);
   if (facts.tooMany) return err({ code: 'category.impact-too-large', max: maxTags });
   const draft = spec.plan(nodes, target, facts);
   if (!draft.ok) return draft;
+  const tax = taxChangesOf(deps, market, nodes, taxRules, draft.value);
+  if (tax.length > 0) return err({ code: 'category.tax-changes', total: tax.length });
 
   // The certification check, with no unit open (C-4; fail closed).
   const checked = new Set<string>(draft.value.retirementCheckIds);
@@ -280,6 +322,15 @@ export async function restructureInUnit(
   if (!plan.ok) return plan;
   if (plan.value.retirementCheckIds.some((id) => !checked.has(id))) {
     return err({ code: 'conflict.stale' });
+  }
+  const taxRules = await deps.taxRules.all(market);
+  const taxChanges = taxChangesOf(deps, market, locked, taxRules, plan.value);
+  if (taxChanges.length > 0) {
+    if (spec.confirmTax === undefined) {
+      return err({ code: 'category.tax-changes', total: taxChanges.length });
+    }
+    const confirmed = await spec.confirmTax(taxChanges);
+    if (!confirmed.ok) return confirmed;
   }
   const under = await deps.restructure.productsUnder(
     market,
@@ -328,6 +379,7 @@ export async function restructureInUnit(
     plan: plan.value,
     tagsMarked,
     targetVersion,
+    taxChanges,
   });
   if (!finished.ok) return finished;
   const head = plan.value.changes[0]!;

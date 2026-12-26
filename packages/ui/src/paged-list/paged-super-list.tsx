@@ -25,7 +25,7 @@ import {
   type ExportFormat,
   type SuperColumn,
 } from '../index.ts';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cleanColumnIds, keepHiddenColumns } from './columns.ts';
 import {
   PagedSavedDialogs,
@@ -112,7 +112,8 @@ export function pagedQueryString<Row>(
  * menu). The list's own words live in the namespace `config.ns`:
  * `intro`, `tabs`, `tab.<id>`, `search.label`, `search.placeholder`, `sort.field.<id>`,
  * `sort.by`, `sort.order`, `sorted`, `col.<id>`, `filter.title`, `row-name`, `loading`, `match`,
- * `error.{unavailable,refused}`, `empty.{title,body,no-match,no-match-help}`, `select.*`,
+ * `error.{unavailable,refused}`, `empty.{title,body,no-match,no-match-help}` (a tab that is empty for
+ * its own reason has `empty.view-<tab>` in place of title and body), `select.*`,
  * `selection.*`, `actions.{header,for}`, `bulk.{button,selected,all-open,export}` and
  * `export.*`. The layout, spacing, states and phone behaviour are the kit's.
  *
@@ -132,6 +133,8 @@ export function PagedSuperList<Row>({
   dialogs,
   refreshKey = 0,
   onAnswer,
+  versionOf,
+  onSelectionDropped,
   csrfToken,
   dateRange,
   runtime,
@@ -155,6 +158,13 @@ export function PagedSuperList<Row>({
   readonly refreshKey?: number;
   /** Each good answer, whole (a list route may carry more than the contract, such as locales). */
   readonly onAnswer?: (answer: PagedAnswer<Row>) => void;
+  /**
+   * The version of what the rows show, for a bulk route that is asked with one. When an answer has
+   * another version than the one before (somebody else made a change), rows ticked on an earlier page
+   * are no longer what the admin saw: nothing stays ticked, and `onSelectionDropped` is told.
+   */
+  readonly versionOf?: (answer: PagedAnswer<Row>) => number | string;
+  readonly onSelectionDropped?: () => void;
   /** The session's CSRF token: with the list's `savedKey` it turns saved filters on. */
   readonly csrfToken?: string;
   /**
@@ -218,6 +228,10 @@ export function PagedSuperList<Row>({
   const latest = useRef(0);
   const onAnswerRef = useRef(onAnswer);
   onAnswerRef.current = onAnswer;
+  const versionOfRef = useRef(versionOf);
+  versionOfRef.current = versionOf;
+  const seenVersion = useRef<number | string | null>(null);
+  const dropSelection = useRef<() => void>(() => undefined);
   const datesRef = useRef<PagedDateRanges>({ fields, resolve: () => null });
   datesRef.current = { fields, resolve: dateRange ?? (() => null) };
   const storageKey = prefsKey('admin', marketId, accountId, `${config.ns}-columns`);
@@ -254,6 +268,9 @@ export function PagedSuperList<Row>({
         return;
       }
       setAnswer(result.body);
+      const version = versionOfRef.current?.(result.body) ?? null;
+      if (seenVersion.current !== null && version !== seenVersion.current) dropSelection.current();
+      seenVersion.current = version;
       onAnswerRef.current?.(result.body);
     },
     [config, paging],
@@ -287,9 +304,21 @@ export function PagedSuperList<Row>({
   const selection = useRowSelection(pageIds, SELECTION_MAX, listKey);
   // A change the page made (a decision) leaves nothing ticked.
   const clearSelection = selection.clear;
-  useEffect(() => {
+  const refreshed = useRef(false);
+  const seenRefresh = useRef(refreshKey);
+  useLayoutEffect(() => {
     clearSelection();
+    if (seenRefresh.current !== refreshKey) {
+      seenRefresh.current = refreshKey;
+      refreshed.current = true;
+    }
   }, [refreshKey, clearSelection]);
+  dropSelection.current = () => {
+    if (!selection.allMatching && selection.selected.size === 0) return;
+    clearSelection();
+    // The answer to the page's own change: nobody else made one.
+    if (!refreshed.current) onSelectionDropped?.();
+  };
   const status = useListLoading(loading, answer !== null);
   useEffect(() => {
     if (!status.stalled) return;
@@ -299,10 +328,15 @@ export function PagedSuperList<Row>({
   }, [status.stalled]);
 
   useEffect(() => {
-    if (!loading && focusList.current) {
+    if (loading) return;
+    if (focusList.current) {
       focusList.current = false;
       listTop.current?.focus();
+    } else if (refreshed.current && document.activeElement === document.body) {
+      // The change took away what had the focus (the selection bar, a row): on to the list.
+      listTop.current?.focus({ preventScroll: true });
     }
+    refreshed.current = false;
   }, [loading, answer]);
 
   const mode: ListPagingMode = answer === null || answer.total === null ? 'prev-next' : 'pages';
@@ -369,13 +403,19 @@ export function PagedSuperList<Row>({
           },
         ]),
     ...fields.flatMap((field) => {
-      const value = field.options.find((option) => option.value === query.filters[field.id]);
+      const held = query.filters[field.id];
+      const value =
+        field.typed === undefined
+          ? field.options.find((option) => option.value === held)?.label
+          : held === undefined
+            ? undefined
+            : field.typed.chip(held);
       return value === undefined
         ? []
         : [
             {
               key: field.id,
-              label: ts('chip', { field: field.label, value: value.label }),
+              label: field.typed === undefined ? ts('chip', { field: field.label, value }) : value,
               onRemove: () => change({ filters: withoutFilter(field.id) }),
             },
           ];
@@ -491,8 +531,9 @@ export function PagedSuperList<Row>({
   const tickedHere = selection.allMatching
     ? []
     : shown.filter((row) => selection.selected.has(config.rowId(row)));
-  const bulkItems: ActionMenuItem[] = [
-    ...(config.bulk ?? []).map((action) =>
+  const decisions: ActionMenuItem[] = (config.bulk ?? [])
+    .filter((action) => action.tabs?.includes(query.tab) !== false)
+    .map((action) =>
       action.runSelection === undefined
         ? {
             id: action.id,
@@ -512,7 +553,10 @@ export function PagedSuperList<Row>({
                   : { kind: 'ids', ids: [...selection.selected] },
               ),
           },
-    ),
+    );
+  const inBar = config.bulkInBar === true;
+  const bulkItems: ActionMenuItem[] = [
+    ...decisions,
     ...(config.exportEndpoint === undefined
       ? []
       : [{ id: 'export', label: t('bulk.export'), onSelect: () => setDialog('export') }]),
@@ -528,12 +572,20 @@ export function PagedSuperList<Row>({
   const openSavedFilter = (filter: SavedFilter) =>
     openSaved(filter.id, queryOfPayload(config, defaults, filter.payload));
 
+  const emptyView = `empty.view-${query.tab}`;
+  const ownEmpty = !filtered && t.has(emptyView);
   const empty = (
     <EmptyState
       size="compact"
       icon={filtered ? 'search' : (config.icon ?? 'package')}
-      title={filtered ? t('empty.no-match') : t('empty.title')}
-      body={filtered ? t('empty.no-match-help') : t.has('empty.body') ? t('empty.body') : undefined}
+      title={filtered ? t('empty.no-match') : t(ownEmpty ? emptyView : 'empty.title')}
+      body={
+        filtered
+          ? t('empty.no-match-help')
+          : !ownEmpty && t.has('empty.body')
+            ? t('empty.body')
+            : undefined
+      }
       action={
         filtered ? (
           <Button
@@ -573,6 +625,21 @@ export function PagedSuperList<Row>({
         }}
         onSelectAll={selection.selectAllMatching}
         onClear={selection.clear}
+        {...(inBar
+          ? {
+              actions: decisions.map((action) => (
+                <Button
+                  key={action.id}
+                  variant="secondary"
+                  size="sm"
+                  disabled={action.disabled === true}
+                  onClick={action.onSelect}
+                >
+                  {action.label}
+                </Button>
+              )),
+            }
+          : {})}
       />
       <div ref={listTop} tabIndex={-1} className="outline-none">
         <SuperTable<Row>
@@ -626,7 +693,13 @@ export function PagedSuperList<Row>({
         actions: (
           <>
             {heading}
-            {config.readOnly === true ? null : (
+            {config.readOnly === true ? null : inBar ? (
+              config.exportEndpoint === undefined ? null : (
+                <Button variant="secondary" onClick={() => setDialog('export')}>
+                  {t('bulk.export')}
+                </Button>
+              )
+            ) : (
               <ActionMenu
                 label={t('bulk.button')}
                 title={
@@ -708,6 +781,9 @@ export function PagedSuperList<Row>({
                     id: field.id,
                     label: field.label,
                     options: [...field.options],
+                    ...(field.typed === undefined
+                      ? {}
+                      : { control: field.typed.control, omitIs: true }),
                   }))}
                   values={query.filters}
                   labels={{
@@ -723,6 +799,7 @@ export function PagedSuperList<Row>({
                     cancel: ts('filter.cancel'),
                     apply: ts('filter.apply'),
                   }}
+                  problemOf={config.filterProblem}
                   onApply={(values) => change({ filters: values })}
                   close={close}
                 />

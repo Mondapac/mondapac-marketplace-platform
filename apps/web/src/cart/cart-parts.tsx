@@ -112,7 +112,7 @@ export function SummaryTotals({
   credit = null,
 }: {
   readonly view: CartView;
-  readonly discountCode?: string | null;
+  readonly discountCode?: string | null | undefined;
   /** Checkout with store credit: how much of the total it pays, and what is left for the card. */
   readonly credit?: CreditSplit | null;
   /** Checkout: the delivery prices are still being asked (a placeholder shows). */

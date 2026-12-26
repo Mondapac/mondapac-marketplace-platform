@@ -4,14 +4,17 @@ import { LANGUAGES_TRANSLATION_APPROVE } from '../../contracts/permissions';
 import type { TranslationsDependencies } from '../translations-dependencies';
 import {
   approveTranslation,
+  type ApproveTranslationInput,
   type TranslationRowView,
   type TranslationsFailure,
 } from '../translations-flow';
 
-/** `languages.approve-translation`: a second person approves a sensitive text that waits for approval (a claim word, or a legal page). The approver is never the author (`translations.own-text`); the checks run again before it goes live. Refused in acting-as. Rule `permissions [languages.translation.approve]`. */
+export { MAX_APPROVED_KEYS } from '../translations-flow';
+
+/** `languages.approve-translation`: a second person approves a sensitive text that waits for approval (a claim word, a sensitive panel text, or a protected text of an email, which also takes a two-step code). The approver is never the author (`translations.own-text`); the checks run again before it goes live. Refused in acting-as. Rule `permissions [languages.translation.approve]`. */
 export class ApproveTranslation extends UseCase<
-  { readonly language?: unknown; readonly key?: unknown; readonly expectedVersion?: unknown },
-  { readonly row: TranslationRowView },
+  ApproveTranslationInput,
+  { readonly row: TranslationRowView; readonly rows: readonly TranslationRowView[] },
   TranslationsFailure
 > {
   static override readonly access: AccessDeclaration = {
@@ -28,12 +31,13 @@ export class ApproveTranslation extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: {
-      readonly language?: unknown;
-      readonly key?: unknown;
-      readonly expectedVersion?: unknown;
-    },
-  ): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
+    input: ApproveTranslationInput,
+  ): Promise<
+    Result<
+      { readonly row: TranslationRowView; readonly rows: readonly TranslationRowView[] },
+      TranslationsFailure
+    >
+  > {
     return approveTranslation(this.deps, context, input ?? {});
   }
 }

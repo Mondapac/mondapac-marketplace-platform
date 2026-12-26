@@ -101,7 +101,12 @@ while the assistant is off.
   `blockMinutes` 1440 to 10080), `hourlyCap` (codes per hour in the Market; the admins are told at
   half, at 80% and when it is reached) and `popupSharePercent` (1 to 80: the part of `hourlyCap`
   that the sign-up popup may use); 45, 30, 10/1440/1440, 500 and 40 for AU; a Market without it answers
-  `email-code.unavailable` and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
+  `email-code.unavailable`, the optional `sellerSignUpCode` of seller sign-up with an emailed code
+  (ADR-0071 decision 6; it requires `challenges` too, and is separate from the buyers' `emailCode`):
+  `resendSeconds` 30 to 300, `passwordWindowMinutes` 5 to 60 (how long a right code stays good for
+  setting the password), `failedThrottle` as above and `hourlyCap` (seller sign-up codes per hour in the
+  Market); 45, 30, 10/1440/1440 and 100 for AU; without it those routes answer `access.unavailable`,
+  and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
   `blockMinutes` 1440 to 10080, never 0: the block is the lock; 10, 1440 and 1440 for AU;
   identity design 6.8, HF2). The optional `signOutOthersThrottle` (`limit` 1 to 20,
   `windowMinutes` 10 to 1440, `blockMinutes` 0 to 1440; 5, 60 and 0 for AU) limits how often an
@@ -169,6 +174,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 - `minimumOrderMax` (required; sellers design 18): the largest minimum order a seller may set, a whole
   number of minor units of the Market's `defaultCurrency` (AU 100000 = AUD 1,000.00). The use case
   checks it; a seller's minimum is also > 0.
+- `taxEvidenceRetentionDays` (optional; ADR-0073 decision 10.4): how long the evidence files of a
+  seller's tax registration are kept after the period they prove has ended, 365 to 7305 days (AU 1827,
+  five years). Left out, they are kept for good.
 - `storeHours` (required; ADR-0064 decision 10): the limits of a store's opening hours and status:
   `periodsPerDayMax` periods a day, `specialDaysMax` special days up to `daysAheadMax` days ahead, the
   longest busy time or pause `pauseMaxMinutes` (AU 4320, three days), the extra minutes a busy store
@@ -388,6 +396,15 @@ delivery address sharing one count; a further attempt answers 429 `request.throt
 records a security event, kept as one live security-centre alert per admin (`admin-bulk-pii-reveal`). Each 1 to 1000. Without the
 section those admin actions answer `access.unavailable` (503).
 
+## `guestSignUpForms` section (optional)
+
+Owned by `storefront`. `enabled`: whether sign-up forms (a popup that lets a guest make an account)
+may be shown in this Market. Off (false or absent) approving and resuming one are refused, one approved
+before is hidden, and the panel says why; writing, previewing and sending one for approval still work. AU:
+`false`. Turn it on only after everything under "Before a sign-up form is approved" in
+`docs/modules/storefront/storefront.md` is done: bot control at the edge, the hourly cap of code mails,
+the Privacy policy text and the Cookie policy text.
+
 ## `search` section (optional)
 
 Owned by `search`. One key: `textSearchConfig`, the built-in PostgreSQL text search configuration
@@ -583,7 +600,9 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
   text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold
   the origin of every identity link page and every `notifications` page, or the Market fails
-  validation. AU sends the
+  validation. `trackingHosts` (optional) lists the hosts of delivery companies, each with its
+  subdomains (so never a public suffix such as `com.au`): only the tracking button of the shipped mail may link there, over https. Add the host of
+  a new carrier when it is switched on; without it the HTML part has no tracking button and the plain text keeps the link. AU sends the
   HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
   line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.
 - `sellerMap` (optional section; ADR-0074 decision 2, owned by `dashboard`): the admin panel's seller

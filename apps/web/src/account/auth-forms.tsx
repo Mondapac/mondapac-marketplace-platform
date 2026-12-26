@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
@@ -12,7 +13,7 @@ import {
   signUp,
   type EmailCodeSource,
 } from './customer-api.ts';
-import { EmailCodeSignIn } from './email-code-sign-in.tsx';
+import { EmailCodeSignIn, type SignInIntro } from './email-code-sign-in.tsx';
 import { AcField, PasswordField } from './fields.tsx';
 import { useLegalLinks } from './legal-links.tsx';
 import { usePasswordRules } from './password-rules.ts';
@@ -65,11 +66,15 @@ export function AuthForms({
   finishCodeSignIn,
   emailCode = EMAIL_CODE_SIGN_IN_SHOWN,
   startMode = 'login',
+  startWith,
   codeSource,
   inline = false,
+  intro,
 }: {
   /** `new` opens on Create account (an invite link's button does). */
   readonly startMode?: 'login' | 'new';
+  /** Opens on the password form or on Forgot password, with an address typed elsewhere. */
+  readonly startWith?: { readonly mode: 'login' | 'forgot'; readonly email: string };
   /**
    * Draws a step's title. `back` is given on a step that has one before it (the log-in dialog
    * draws it as an arrow beside the title; the log-in page leaves it out, its links do the same).
@@ -84,16 +89,20 @@ export function AuthForms({
   readonly finishCodeSignIn?: () => Promise<'ok' | 'failed'>;
   /** The emailed-code sign-in is the first way in (live only; the password form stays one link away). */
   readonly emailCode?: boolean;
-  /** Where on the site this form is, sent with the request for a code; absent counts as `other`. */
+  /** Where on the site this form is, sent with a code or a new account; absent counts as `other`. */
   readonly codeSource?: EmailCodeSource;
   /** The form is a part of a page with its own title (checkout): see `EmailCodeSignIn`. */
   readonly inline?: boolean;
+  /** Why the buyer is asked to log in: the first step's title and the line under it. */
+  readonly intro?: SignInIntro;
 }) {
   const t = useTranslations('account.auth');
   const legalLinks = useLegalLinks(inline);
   const codeFirst = emailCode && signIn !== undefined && finishCodeSignIn !== undefined;
   // An invite link's Create account button keeps the password form until invites use the code.
-  const [mode, setMode] = useState<Mode>(startMode === 'new' || !codeFirst ? startMode : 'code');
+  const [mode, setMode] = useState<Mode>(
+    startWith?.mode ?? (startMode === 'new' || !codeFirst ? startMode : 'code'),
+  );
   // Live: a refused sign-in or sign-up, and a call in flight.
   const [problem, setProblem] = useState<SignInOutcome | null>(null);
   const [signUpProblem, setSignUpProblem] = useState<SignUpProblem | null>(null);
@@ -105,13 +114,17 @@ export function AuthForms({
   const [resetProblem, setResetProblem] = useState<ResetProblem | null>(null);
   // The address Forgot password was asked for: "Send it again" on the sent step uses it.
   const [resetEmail, setResetEmail] = useState('');
-  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotEmail, setForgotEmail] = useState(startWith?.email ?? '');
   // The address typed on the code steps: the password form opens with it filled in.
-  const [typedEmail, setTypedEmail] = useState('');
+  const [typedEmail, setTypedEmail] = useState(startWith?.email ?? '');
   const live = signIn !== undefined;
   const rules = usePasswordRules(live);
   const providers = useSignInProviders(live && social);
-  const start = startSocial ?? (live ? startProviderSignIn : sampleSocialSignIn);
+  const start =
+    startSocial ??
+    (live
+      ? (provider: SocialProvider) => startProviderSignIn(provider, 'sign-in', codeSource)
+      : sampleSocialSignIn);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const last = useRef<Mode>(mode);
@@ -193,7 +206,7 @@ export function AuthForms({
   function createAccount(email: string, password: string) {
     clearProblems();
     setPending(true);
-    void signUp(email, password).then((result) => {
+    void signUp(email, password, codeSource).then((result) => {
       setPending(false);
       if (result.kind === 'ok') return toCheck(email);
       if (result.kind === 'throttled') return setSignUpProblem('throttled');
@@ -258,6 +271,8 @@ export function AuthForms({
           finishSignIn={finishCodeSignIn}
           {...(codeSource === undefined ? {} : { source: codeSource })}
           inline={inline}
+          {...(intro === undefined ? {} : { intro })}
+          startEmail={typedEmail}
           onUsePassword={(email) => {
             clearProblems();
             setTypedEmail(email.trim());
@@ -419,10 +434,12 @@ export function AuthForms({
       );
 
     const login = mode === 'login';
+    // Without the code steps this form is the first step, so it is the one that says why.
+    const why = codeFirst ? undefined : intro;
     return (
       <>
         {heading(
-          login ? t('log-in') : t('create-title'),
+          why?.title ?? (login ? t('log-in') : t('create-title')),
           codeFirst
             ? () => {
                 clearProblems();
@@ -430,6 +447,7 @@ export function AuthForms({
               }
             : undefined,
         )}
+        {why?.note}
         <div className="ac-tabs" role="group" aria-label={t('tabs')}>
           <button
             type="button"
@@ -491,7 +509,8 @@ export function AuthForms({
             dir="ltr"
             autoComplete="email"
             required
-            defaultValue={typedEmail}
+            value={typedEmail}
+            onText={setTypedEmail}
             error={login ? undefined : fieldErrors.email}
           />
           <PasswordField
@@ -535,7 +554,10 @@ export function AuthForms({
               ) : null}
             </>
           ) : (
-            <p className="legal">{t.rich('agree', legalLinks)}</p>
+            <p className="legal">
+              {t.rich('agree', legalLinks)}
+              <EnglishOnlyLinks />
+            </p>
           )}
           <div className="ac-note">
             <Icon name="info" />

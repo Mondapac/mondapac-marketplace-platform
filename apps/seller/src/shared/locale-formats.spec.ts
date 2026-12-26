@@ -34,9 +34,9 @@ describe('formats follow the Market locale', () => {
     expect(shortInstant(thisYear, AU.locale)).not.toMatch(/\d{4}/);
   });
 
-  it('formats minor units in the Market currency and locale', () => {
+  it('formats minor units in the Market currency, with the same marks in every language', () => {
     expect(formatMinor('1999', AU.currency, AU.locale)).toBe('$19.99');
-    expect(formatMinor('123450', DE.currency, DE.locale)).toMatch(/^1\.234,50\s€$/);
+    expect(formatMinor('123450', DE.currency, DE.locale)).toBe('€1,234.50');
   });
 
   it('reads the currency exponent from the currency, not the locale', () => {

@@ -270,6 +270,36 @@ export async function disputesOfOrder(
   );
 }
 
+/** The most orders one question may name. */
+export const MAX_DISPUTED_ORDERS = 500;
+
+/**
+ * `payments.open-dispute-among`: whether one of these orders of this Market has a dispute or an
+ * inquiry that is not closed. Stored state only (no call to Stripe).
+ */
+export async function openDisputeAmong(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  orderIds: readonly string[],
+): Promise<Result<boolean, DisputeOfFailure>> {
+  const given: unknown = orderIds;
+  if (
+    !Array.isArray(given) ||
+    given.length > MAX_DISPUTED_ORDERS ||
+    !given.every((id: unknown) => typeof id === 'string' && UUID.test(id))
+  ) {
+    return err({ code: 'validation.failed' });
+  }
+  return deps.unitOfWork.run<boolean, DisputeOfFailure>(
+    context.market,
+    async () => {
+      const rows = await deps.disputes.findByOrders(context.market, orderIds);
+      return ok(rows.some(({ status }) => !isClosed(status)));
+    },
+    { readOnly: true },
+  );
+}
+
 const toView = (row: DisputeRecord): DisputeView => ({
   disputeId: row.id,
   orderId: row.orderId,

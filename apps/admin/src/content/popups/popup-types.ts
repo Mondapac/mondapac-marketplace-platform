@@ -81,6 +81,7 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
 export const POPUP_ATTENTION = [
   'target-not-served',
+  'sign-up-off',
   'target-gone',
   'offer-missing',
   'offer-ended',
@@ -107,6 +108,13 @@ export const CTA_PATH_ROOTS: readonly string[] = [
   'help',
 ];
 
+/**
+ * How a sign-up form looks (guest sign-up PR 1.4): its words alone, a picture beside them, or a
+ * designed picture that says them. The form itself is never on a picture.
+ */
+export const SIGN_UP_LOOKS = ['text', 'picture-text', 'designed'] as const;
+export type SignUpLook = (typeof SIGN_UP_LOOKS)[number];
+
 export const HEADLINE_MAX = 60;
 export const BODY_MAX = 160;
 export const CTA_MAX = 24;
@@ -117,6 +125,8 @@ export const DESCRIPTION_MAX = 250;
 /** Of a sign-up form: its lines, the page it may open from, and the guests that never see it. */
 export const MAX_BENEFITS = 3;
 export const BENEFIT_MAX = 60;
+/** The most languages with a picture of their own. */
+export const MAX_ART_LANGUAGES = 8;
 export const PAGE_NUMBER_MIN = 2;
 export const PAGE_NUMBER_MAX = 10;
 export const HOLDOUT_MAX = 50;
@@ -149,6 +159,20 @@ export interface PopupPicture {
   readonly linkPath: string | null;
 }
 
+/** The pictures of a sign-up form in one language. */
+export interface SignUpPictures {
+  /** The tall one beside the form. */
+  readonly desktop: { readonly ref: string };
+  /** The wide one above the form on a phone; null: phones show the text only. */
+  readonly phone: { readonly ref: string } | null;
+  /** The words on the picture; null: it has none (never for a designed one). */
+  readonly description: string | null;
+}
+/** The main pictures are for the Market's default language. */
+export interface SignUpArt extends SignUpPictures {
+  readonly byLanguage: Readonly<Record<string, SignUpPictures>>;
+}
+
 /** With the `picture` layout the words, the button and `image` are null, and `picture` is there. */
 export interface PopupContent {
   /** Absent: `card`. */
@@ -158,6 +182,10 @@ export interface PopupContent {
   readonly body: string | null;
   /** Of a sign-up form: what an account is good for, at most {@link MAX_BENEFITS} lines. */
   readonly benefits?: readonly string[];
+  /** Of a sign-up form; absent: `text`. */
+  readonly look?: SignUpLook | null;
+  /** Of a sign-up form with a picture; null or absent else. */
+  readonly art?: SignUpArt | null;
   readonly ctaLabel: string | null;
   readonly ctaPath: string | null;
   readonly dismissLabel: string | null;
@@ -338,6 +366,8 @@ export interface PopupDetail extends PopupSummary {
   readonly offers: Readonly<Record<string, PopupOfferView>>;
   /** Who sent the draft that waits for approval; null when none waits. */
   readonly submittedBy: PopupStaff | null;
+  /** Whether the Market may show sign-up forms; absent: an API of before the switch. */
+  readonly signUpForms?: boolean;
   /** The signed-in admin wrote or sent the draft that waits, so a second one must approve it. */
   readonly ownDraft: boolean;
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-purge-confirmed-applicants",
+  "area": "admin",
+  "title": "Decide how long the file of a never approved applicant with an admin's GST confirmation stays",
+  "desc": "The purge of abandoned seller files (slice 18) skips a seller with a row in tax_registration_changes, because no role may delete what an admin recorded. Decide the retention period with the lawyer and add a controlled deletion path for these files, their changes and their evidence.",
+  "src": "Tax section PR 0.5, Mojtaba's review M5",
+  "date": "2026-12-25",
+  "trig": "With the purge of abandoned seller files (slice 18)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

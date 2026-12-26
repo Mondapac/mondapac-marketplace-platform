@@ -1,0 +1,344 @@
+import { Logger } from '@nestjs/common';
+import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { RewardRequested } from '../domain/events';
+import { takePoints } from '../domain/ledger';
+import { rateFor, type ProgramVersion } from '../domain/program-terms';
+import {
+  limitReached,
+  limitsSince,
+  newRedemption,
+  triedTooOften,
+  type Redemption,
+} from '../domain/redemption';
+import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
+import { customerOf } from './caller';
+import type { NamedPlan } from './ports/buyer-plans';
+import type { ProgramSettings } from './ports/loyalty-policy';
+import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
+import { reasonOf } from './run-tally';
+
+// The buyer's side of turning points into a reward (marketing PR 6.3). It only takes the points and
+// writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
+
+const logger = new Logger('LoyaltyRedeem');
+
+/** Both switches of the Market's config, as for giving points (R12). */
+export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
+  settings !== null && settings.enabled && settings.taxConfirmed;
+
+/**
+ * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
+ * that fails takes only its own rewards off.
+ */
+async function offeredAmong(
+  deps: RedeemDependencies,
+  context: CallContext,
+  rewards: readonly Reward[],
+): Promise<ReadonlySet<Reward['id']>> {
+  const kinds = [...new Set(rewards.map(({ benefit }) => benefit.kind))];
+  const offered = await Promise.all(
+    kinds.map(async (kind) => {
+      const maker = deps.makers.of(kind);
+      if (maker === null) return [];
+      const same = rewards.filter(({ benefit }) => benefit.kind === kind);
+      const answers = await maker
+        .offered(
+          context,
+          same.map(({ benefit }) => benefit),
+        )
+        .catch((error: unknown) => {
+          const { correlationId, market } = context;
+          logger.warn({
+            msg: 'loyalty.offered-failed',
+            kind,
+            error: reasonOf(error),
+            marketId: market.marketId,
+            correlationId,
+          });
+          return [];
+        });
+      return same.filter((_, index) => answers[index] === true).map(({ id }) => id);
+    }),
+  );
+  return new Set(offered.flat());
+}
+
+/** How many of a buyer's newest redemptions their page shows. */
+const NEWEST = 5;
+
+export type RewardStanding =
+  'AVAILABLE' | 'NOT_ENOUGH_POINTS' | 'MONTH_LIMIT' | 'YEAR_LIMIT' | 'NOT_AVAILABLE';
+
+export interface MyPoints {
+  /** What buyers call the points. */
+  readonly name: string | null;
+  readonly pending: bigint;
+  /** Below zero after a refund of points that were used. */
+  readonly available: bigint;
+  /** What a request to redeem has to name; null before the program begins. */
+  readonly programVersion: number | null;
+  readonly currency: string | null;
+  /** The rewards that are on, the cheapest first. */
+  readonly rewards: readonly { readonly reward: Reward; readonly standing: RewardStanding }[];
+  /** Points end after this many months without a purchase; null before the program begins. */
+  readonly expiryMonths: number | null;
+  /** The newest first: how a buyer who lost the id of one finds where the points went. */
+  readonly redemptions: readonly Redemption[];
+  /** The plans the rewards and redemptions above name; one that is absent cannot be named. */
+  readonly plans: readonly NamedPlan[];
+}
+
+function readInForce(
+  deps: RedeemDependencies,
+  market: MarketContext,
+): Promise<Result<ProgramVersion | null, never>> {
+  return deps.unitOfWork.run<ProgramVersion | null, never>(
+    market,
+    async () => ok(await deps.programs.inForce(market, deps.clock.now())),
+    { readOnly: true },
+  );
+}
+
+/** The buyer's points and what they can be turned into now. */
+export async function viewMyPoints(
+  deps: RedeemDependencies,
+  context: CallContext,
+): Promise<Result<MyPoints, RedeemFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  const settings = deps.policy.program(market);
+  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  const program = await readInForce(deps, market);
+  if (!program.ok) return program;
+  const version = program.value;
+  const rewards = (version?.rewards ?? []).filter(({ on }) => on);
+  const offered = await offeredAmong(deps, context, rewards);
+  const read = await deps.unitOfWork.run<Omit<MyPoints, 'plans'>, never>(
+    market,
+    async () => {
+      const now = deps.clock.now();
+      const account = await deps.points.findAccount(market, accountId);
+      const since = limitsSince(now, settings.timeZone);
+      const taken = await deps.redemptions.takenSince(market, accountId, since);
+      const { on } = await deps.redemptions.switchState(market);
+      const available = account?.available ?? 0n;
+      const standingOf = (reward: Reward): RewardStanding => {
+        if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
+        const limit = limitReached(reward, taken, now, settings.timeZone);
+        if (limit !== null) return `${limit}_LIMIT`;
+        return available < BigInt(reward.points) ? 'NOT_ENOUGH_POINTS' : 'AVAILABLE';
+      };
+      return ok({
+        name: (await deps.programs.name(market))?.name ?? null,
+        pending: account?.pending ?? 0n,
+        available,
+        programVersion: version?.version ?? null,
+        currency: version?.currency ?? null,
+        rewards: [...rewards]
+          .sort((a, b) => a.points - b.points)
+          .map((reward) => ({ reward, standing: standingOf(reward) })),
+        expiryMonths: version?.expiryMonths ?? null,
+        redemptions: await deps.redemptions.newest(market, accountId, NEWEST),
+      });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const shown = [...read.value.rewards.map(({ reward }) => reward), ...read.value.redemptions];
+  const planIds = shown.flatMap(({ benefit }) => (benefit.kind === 'PLAN' ? [benefit.planId] : []));
+  const plans = planIds.length === 0 ? [] : await deps.plans.named(context, [...new Set(planIds)]);
+  // A plan memberships does not name to this buyer is not offered either: its terms would tell of it.
+  // Where the points went is the buyer's own past, and stays.
+  const known = new Set(plans.map(({ id }) => id));
+  const rewardsShown = read.value.rewards.filter(
+    ({ reward: { benefit } }) => benefit.kind !== 'PLAN' || known.has(benefit.planId),
+  );
+  return ok({ ...read.value, rewards: rewardsShown, plans });
+}
+
+export interface MyEarning {
+  readonly name: string;
+  readonly currency: string;
+  /** A purchase of `goods` minor units gives `goods x rate / divisor` points, rounded down. */
+  readonly divisor: bigint;
+  /** This buyer's rate, by the amount of the whole order: the last row that is not above it. */
+  readonly rates: readonly { readonly fromMinor: bigint; readonly rate: number }[];
+}
+
+/**
+ * What a purchase would give the buyer now, for the product page and the cart. The order itself is
+ * counted by `purchase-points.ts` when it is paid: less for a share paid with store credit, and nothing
+ * for the buyer's own shop.
+ */
+export async function viewMyEarning(
+  deps: RedeemDependencies,
+  context: CallContext,
+): Promise<Result<MyEarning, RedeemFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  const read = await deps.unitOfWork.run<
+    { readonly version: ProgramVersion; readonly name: string },
+    RedeemFailure
+  >(
+    market,
+    async () => {
+      const version = await deps.programs.inForce(market, deps.clock.now());
+      const name = await deps.programs.name(market);
+      // Before the program begins there is nothing to earn.
+      return version === null || name === null
+        ? err({ code: 'loyalty.disabled' })
+        : ok({ version, name: name.name });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const { version, name } = read.value;
+  const planId = await deps.plans.planNow(context, accountId);
+  // Never the base rate as a guess: the buyer would be told a wrong number.
+  if (planId === 'unknown') return err({ code: 'loyalty.unavailable' });
+  return ok({
+    name,
+    currency: version.currency,
+    divisor: 100n * 10n ** BigInt(minorUnitExponent(version.currency)),
+    rates: version.rows
+      .filter(({ on }) => on)
+      .map(({ fromMinor }) => ({ fromMinor, rate: rateFor(version, fromMinor, planId) })),
+  });
+}
+
+export interface RedeemInput {
+  readonly rewardId?: unknown;
+  readonly programVersion?: unknown;
+  readonly requestKey?: unknown;
+}
+
+interface RedeemRequest {
+  readonly accountId: Id<'Account'>;
+  readonly rewardId: string;
+  readonly programVersion: number;
+  readonly requestKey: string;
+}
+
+function readRequest(
+  accountId: Id<'Account'>,
+  { rewardId, programVersion, requestKey }: RedeemInput,
+): Result<RedeemRequest, RedeemFailure> {
+  const fields: FieldIssue[] = [];
+  if (!isUuid(rewardId)) fields.push({ path: 'rewardId', code: 'value' });
+  if (!Number.isSafeInteger(programVersion) || (programVersion as number) < 1) {
+    fields.push({ path: 'programVersion', code: 'value' });
+  }
+  if (!isUuid(requestKey)) fields.push({ path: 'requestKey', code: 'value' });
+  if (fields.length > 0) return err({ code: 'validation.failed', fields });
+  return ok({
+    accountId,
+    rewardId: rewardId as string,
+    programVersion: programVersion as number,
+    requestKey: requestKey as string,
+  });
+}
+
+/**
+ * Takes the points of a reward and asks for it to be made. The same request key answers the same
+ * redemption, also when the program was switched off since. Limits, balance and points are looked at
+ * and changed under the lock of the buyer's account, so two requests at once never pass together.
+ */
+export async function redeemPoints(
+  deps: RedeemDependencies,
+  context: CallContext,
+  input: RedeemInput,
+): Promise<Result<Redemption, RedeemFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const read = readRequest(accountId, input);
+  if (!read.ok) return read;
+  const request = read.value;
+  const { market } = context;
+  const program = await readInForce(deps, market);
+  if (!program.ok) return program;
+  const wanted = program.value?.rewards.filter(({ id }) => id === request.rewardId) ?? [];
+  const offered = await offeredAmong(deps, context, wanted);
+  return deps.unitOfWork.run<Redemption, RedeemFailure>(market, () =>
+    redeemInUnit(deps, context, request, offered),
+  );
+}
+
+async function redeemInUnit(
+  deps: RedeemDependencies,
+  context: CallContext,
+  { accountId, rewardId, programVersion, requestKey }: RedeemRequest,
+  offered: ReadonlySet<Reward['id']>,
+): Promise<Result<Redemption, RedeemFailure>> {
+  const { market } = context;
+  const account = await deps.points.lockAccount(market, accountId, null);
+  const now: Temporal.Instant = deps.clock.now();
+  const before = await deps.redemptions.findByKey(market, accountId, requestKey);
+  if (before !== null) {
+    return before.rewardId === rewardId && before.programVersion === programVersion
+      ? ok(before)
+      : err({ code: 'idempotency.key-reused' });
+  }
+  const settings = deps.policy.program(market);
+  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  if (!(await deps.redemptions.switchState(market)).on) {
+    return err({ code: 'loyalty.redemption-stopped' });
+  }
+  const version = await deps.programs.inForce(market, now);
+  if (version === null || version.version !== programVersion) {
+    return err({ code: 'loyalty.program-changed' });
+  }
+  const reward = version.rewards.find(({ id }) => id === rewardId);
+  if (reward === undefined || !reward.on || !offered.has(reward.id)) {
+    return err({ code: 'loyalty.reward-not-available' });
+  }
+  if (account === null || account.closedAt !== null || account.available < BigInt(reward.points)) {
+    return err({ code: 'loyalty.not-enough-points' });
+  }
+  const since = limitsSince(now, settings.timeZone);
+  const taken = await deps.redemptions.takenSince(market, accountId, since);
+  const limit = limitReached(reward, taken, now, settings.timeZone);
+  if (limit !== null) return err({ code: 'loyalty.limit-reached', limit });
+  if (triedTooOften(taken, now)) return err({ code: 'loyalty.too-many-redemptions' });
+
+  const own = { id: deps.ids.next<'LoyaltyRedemption'>(), accountId, requestKey };
+  const redemption = newRedemption(own, version, reward, now);
+  const movement = takePoints(account, redemption);
+  await deps.redemptions.add(market, redemption);
+  await deps.points.saveMovement(market, movement.account, movement.entries, now);
+  await deps.outbox.append(context, [
+    RewardRequested.record({
+      aggregateId: redemption.id,
+      aggregateVersion: 1,
+      occurredAt: now,
+      payload: { redemptionId: redemption.id },
+    }),
+  ]);
+  return ok(redemption);
+}
+
+/** One redemption of the signed-in buyer, to see how it went. */
+export async function viewMyRedemption(
+  deps: RedeemDependencies,
+  context: CallContext,
+  input: { readonly redemptionId?: unknown },
+): Promise<Result<Redemption, RedeemFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const id = input.redemptionId;
+  if (!isUuid(id)) return err({ code: 'loyalty.redemption-not-found' });
+  const { market } = context;
+  return deps.unitOfWork.run<Redemption, RedeemFailure>(
+    market,
+    async () => {
+      const found = await deps.redemptions.find(market, id as Redemption['id']);
+      return found === null || found.accountId !== accountId
+        ? err({ code: 'loyalty.redemption-not-found' })
+        : ok(found);
+    },
+    { readOnly: true },
+  );
+}

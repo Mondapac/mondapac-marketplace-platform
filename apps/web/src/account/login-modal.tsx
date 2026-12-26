@@ -1,14 +1,17 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { isolate } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
+import { clearSignUpMarker } from '../popup/sign-up-marker.ts';
 import { useStore } from '../shell/store-context.tsx';
 import type { CheckoutCustomer } from '../storefront/types.ts';
 import { AuthForms } from './auth-forms.tsx';
 import { clearFollowIntent, readFollowIntent } from './follow-button.tsx';
+import { codeSourceOf } from './login-reason.ts';
 import { useDialog } from './use-dialog.ts';
 
 /**
@@ -20,23 +23,54 @@ import { useDialog } from './use-dialog.ts';
  * Signing in closes it and the buyer stays on the page they were on (john, 15 Dec 2026), at every
  * width; a Follow that waited for the sign-in goes back to its page. Sample: it signs in to
  * `customer` until customer sessions are wired.
+ * Opened for something that needs an account (`loginReason`), the first step says what it is for.
  */
 export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }) {
   const t = useTranslations('account.auth');
   const router = useRouter();
-  const { loginOpen: open, setLoginOpen, setCustomer, live, signIn, finishCodeSignIn } = useStore();
+  const locale = useLocale();
+  const {
+    loginOpen: open,
+    setLoginOpen,
+    loginReason: reason,
+    setCustomer,
+    live,
+    signIn,
+    finishCodeSignIn,
+  } = useStore();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const close = () => setLoginOpen(false);
   // Leaving without signing in drops a follow that waited for the sign-in.
   const dismiss = () => {
     clearFollowIntent();
+    // The sign-up popup sent them here: a later log-in is not its doing.
+    if (reason?.for === 'popup') clearSignUpMarker();
     close();
   };
   useEffect(() => setMounted(true), []);
-  useDialog(open, dismiss, panel, (root) => root.querySelector('input'));
+  // An address that came along is filled in: the password is what is left to type.
+  const password = reason?.for === 'popup' && reason.way === 'login' && reason.email !== '';
+  useDialog(open, dismiss, panel, (root) =>
+    root.querySelector(password ? 'input[name=password]' : 'input'),
+  );
 
   if (!mounted) return null;
+  const source = codeSourceOf(reason);
+  const intro =
+    reason === null || reason.for === 'pay' || reason.for === 'popup'
+      ? undefined
+      : {
+          title:
+            reason.for === 'follow' || reason.for === 'join'
+              ? t(`why.${reason.for}.title`, { store: isolate(reason.store, locale) })
+              : t(`why.${reason.for}.title`),
+          note: (
+            <p className="ac-why" id="login-why">
+              {t(`why.${reason.for}.text`)}
+            </p>
+          ),
+        };
   return createPortal(
     <div className={open ? 'amw open' : 'amw'}>
       <div className="amscrim" onClick={dismiss} />
@@ -47,6 +81,7 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
           role="dialog"
           aria-modal="true"
           aria-labelledby="login-title"
+          aria-describedby={intro === undefined ? undefined : 'login-why'}
           inert={!open}
         >
           {open ? (
@@ -74,6 +109,11 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
                   </button>
                 </div>
               )}
+              {...(intro === undefined ? {} : { intro })}
+              {...(reason?.for === 'popup'
+                ? { startWith: { mode: reason.way, email: reason.email } }
+                : {})}
+              {...(source === undefined ? {} : { codeSource: source })}
               {...(live ? { signIn, finishCodeSignIn } : {})}
               onSignedIn={() => {
                 // Live: the store already holds the signed-in customer.

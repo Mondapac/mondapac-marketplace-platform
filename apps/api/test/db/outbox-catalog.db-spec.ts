@@ -500,6 +500,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   'ordering.seller_orders_market_id_collect_deadline_open_idx':
     "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The dashboard's Orders in progress: paid parts still to ship, and those on their way.
+  'ordering.seller_orders_market_id_open_to_ship_idx':
+    "CREATE INDEX seller_orders_market_id_open_to_ship_idx ON ordering.seller_orders USING btree (market_id, order_id) INCLUDE (accepted_at, ready_at, delivery_method) WHERE ((fulfilment = 'to-ship'::text) AND (paid_at IS NOT NULL) AND (cancelled_at IS NULL) AND (refunded_in_full = false))",
+  'ordering.seller_orders_market_id_shipped_idx':
+    "CREATE INDEX seller_orders_market_id_shipped_idx ON ordering.seller_orders USING btree (market_id, order_id) WHERE ((fulfilment = 'shipped'::text) AND (paid_at IS NOT NULL))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
@@ -582,6 +587,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX store_status_periods_market_id_seller_id_short_key ON sellers.store_status_periods USING btree (market_id, seller_id) WHERE ((ended_at IS NULL) AND (kind <> 'closed'::text))",
   'sellers.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON sellers.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Tax section PR 0.5: the index behind the no-overlap rule, which leaves corrected periods out, and
+  // the purge of evidence files that no change took.
+  'sellers.tax_registration_periods_no_overlap_excl':
+    "CREATE INDEX tax_registration_periods_no_overlap_excl ON sellers.tax_registration_periods USING gist (market_id, seller_id, tstzrange(valid_from, valid_to, '[)'::text)) WHERE (replaced_at IS NULL)",
+  'sellers.tax_evidence_files_market_id_uploaded_at_unused_idx':
+    'CREATE INDEX tax_evidence_files_market_id_uploaded_at_unused_idx ON sellers.tax_evidence_files USING btree (market_id, uploaded_at) WHERE (change_id IS NULL)',
   'sellers.seller_business_activities_one_main_key':
     'CREATE UNIQUE INDEX seller_business_activities_one_main_key ON sellers.seller_business_activities USING btree (market_id, seller_id) WHERE is_main',
   // Business activities v2 phase 3: at most one open change request per seller.
@@ -609,6 +620,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Marketing PR 6.1: the points the settling job looks at again, by time.
   'loyalty.order_points_waiting_idx':
     "CREATE INDEX order_points_waiting_idx ON loyalty.order_points USING btree (market_id, check_at, seller_order_id) WHERE (state = 'WAITING'::text)",
+  // Marketing PR 6.3: the relay's claim index, the redemptions tried again by time, one reward each.
+  'loyalty.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON loyalty.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  'loyalty.redemptions_held_idx':
+    "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
+  'loyalty.redemptions_made_key':
+    'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':
@@ -617,6 +635,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON wallet.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Email texts PR 0.2 (ADR-0075): the relay's claim index of notifications.outbox.
+  'notifications.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON notifications.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
@@ -654,6 +675,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // reconciliation job, one open flag per seller and code, and the open flags for the admin list.
   'sellers.seller_files_market_id_decision_intent_since_idx':
     'CREATE INDEX seller_files_market_id_decision_intent_since_idx ON sellers.seller_files USING btree (market_id, decision_intent_since) WHERE (decision_intent IS NOT NULL)',
+  // ADR-0071 decision 1.8: the few files with an open changes request (tab and count).
+  'sellers.seller_files_market_id_seller_id_changes_idx':
+    'CREATE INDEX seller_files_market_id_seller_id_changes_idx ON sellers.seller_files USING btree (market_id, seller_id) WHERE (changes_revision_id IS NOT NULL)',
   'sellers.admin_flags_market_id_seller_id_code_open_key':
     'CREATE UNIQUE INDEX admin_flags_market_id_seller_id_code_open_key ON sellers.admin_flags USING btree (market_id, seller_id, code) WHERE (cleared_at IS NULL)',
   'reviews.review_photos_deleting_idx':
@@ -879,7 +903,8 @@ describe('outbox tables and partial indexes (database catalog)', () => {
         ORDER BY 1`,
     );
 
-    // docs/design/data/sellers.md 3.7 and 9.5: no two periods of one seller overlap.
+    // docs/design/data/sellers.md 3.7 and 9.5: no two periods of one seller overlap,
+    // corrected ones aside.
     // docs/design/data/pricing.md 3.3 (PD1): no two effective regular periods of a series overlap.
     // The same for the effective periods of special prices (PD2).
     // ADR-0060 decision 5: no postcode in two ServiceAreas of a Market (the length keeps "0800"
@@ -894,7 +919,7 @@ describe('outbox tables and partial indexes (database catalog)', () => {
       'pricing.special_price_records_effective_period_excl':
         "EXCLUDE USING gist (market_id WITH =, series_id WITH =, tstzrange(effective_from, GREATEST(effective_from, LEAST(ends_at, COALESCE(withdrawn_at, 'infinity'::timestamp with time zone))), '[)'::text) WITH &&) WHERE ((status = ANY (ARRAY['accepted'::text, 'approved'::text, 'withdrawn'::text])))",
       'sellers.tax_registration_periods_no_overlap_excl':
-        "EXCLUDE USING gist (market_id WITH =, seller_id WITH =, tstzrange(valid_from, valid_to, '[)'::text) WITH &&)",
+        "EXCLUDE USING gist (market_id WITH =, seller_id WITH =, tstzrange(valid_from, valid_to, '[)'::text) WITH &&) WHERE ((replaced_at IS NULL))",
     });
   });
 });

@@ -3,13 +3,14 @@
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { useGuardedCall } from '../step-up/step-up.tsx';
 import { DraftMarks } from './draft-marks.tsx';
 import type { RowStore } from './row-store.ts';
 import { isPanelKind, type TranslationRow } from './types.ts';
 import { approveRow } from './writes.ts';
 
 /**
- * A second person approves sensitive texts (a claim word, a legal page, a sensitive panel text), and a
+ * A second person approves sensitive texts (a claim word, a sensitive panel text), and a
  * person approves a text that AI wrote: one confirmation for the chosen rows. It shows the words of each text,
  * and the doubts of an AI draft, so that nobody approves them unread. Each row is written in turn; a row the API refuses (it is the approver's own text,
  * or it changed meanwhile) is counted and left as it was.
@@ -36,6 +37,7 @@ export function ApproveDialog({
   readonly onFinished: (summary: { approved: number; refused: number; waiting: number }) => void;
 }) {
   const t = useTranslations('translations.approve');
+  const guardedCall = useGuardedCall();
   const [pending, setPending] = useState(false);
   const [refused, setRefused] = useState<number | null>(null);
   const inFlight = useRef(false);
@@ -54,7 +56,9 @@ export function ApproveDialog({
     let failed = 0;
     let waiting = 0;
     for (const row of rows) {
-      const outcome = await approveRow(language, row, csrfToken);
+      const outcome = await approveRow(language, row, csrfToken, guardedCall);
+      // Such a text is always alone here ({@link isReadAlone}): the dialog stays as it was.
+      if (outcome === 'cancelled') break;
       if (outcome.change !== null) store.set(row.id, outcome.change);
       if (!outcome.ok) failed += 1;
       else if (outcome.change.status === 'needs-approval') waiting += 1;
@@ -62,6 +66,7 @@ export function ApproveDialog({
     }
     inFlight.current = false;
     setPending(false);
+    if (approved + failed + waiting === 0) return;
     if (failed === 0) {
       onFinished({ approved, refused: 0, waiting });
       return;

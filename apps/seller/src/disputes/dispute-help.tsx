@@ -23,6 +23,8 @@ export function DisputeHelp({
   const zone = useTimeZone();
   const id = reference ?? shortId(dispute.sellerOrderId);
   const { reasonCategory, sellerDeadline } = dispute;
+  // Outside a page the marks that keep the number whole on a right-to-left one are only noise.
+  const subject = t('contact-subject', { id }).replace(/[\u2066-\u2069]/gu, '');
   return (
     <>
       {reasonCategory === null ? null : (
@@ -39,7 +41,7 @@ export function DisputeHelp({
         <p>
           <a
             className="inline-flex min-h-6 items-center font-medium text-link underline"
-            href={`mailto:${supportEmail}?subject=${encodeURIComponent(t('contact-subject', { id }))}`}
+            href={`mailto:${supportEmail}?subject=${encodeURIComponent(subject)}`}
             aria-label={t('contact-label', { id })}
           >
             {t('contact')}

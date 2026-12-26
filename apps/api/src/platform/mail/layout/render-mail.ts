@@ -27,6 +27,8 @@ export interface MailLayoutSettings {
    * 1685); any other URL is shown as plain text, so text in a mail cannot become a phishing button.
    */
   readonly linkOrigins: readonly string[];
+  /** Hosts (with their subdomains) a tracking button may point to, beside the Market's own origins. */
+  readonly trackingHosts: readonly string[];
 }
 
 /** The plain-text frame's rule (standard section 7). */
@@ -67,11 +69,15 @@ export function escapeHtml(value: string): string {
     .replace(/'/gu, '&#39;');
 }
 
+/** What mail programs read in more than one way: a backslash, a space or a control character. */
+const AMBIGUOUS = /[\\\s\p{Cc}]/u;
+
 /**
  * A link target only when it is an http(s) URL on one of the Market's own origins; otherwise null
  * (the label is rendered as text).
  */
 function safeHref(url: string, origins: readonly string[]): string | null {
+  if (AMBIGUOUS.test(url)) return null;
   try {
     const parsed = new URL(url);
     const web = parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -79,6 +85,23 @@ function safeHref(url: string, origins: readonly string[]): string | null {
   } catch {
     return null;
   }
+}
+
+/** The link of a tracking button: plain https on a listed delivery company's host, or on an own origin. */
+function trackingHref(url: string, settings: MailLayoutSettings): string | null {
+  if (AMBIGUOUS.test(url)) return null;
+  try {
+    const { protocol, username, password, port, hostname, href } = new URL(url);
+    const plain = protocol === 'https:' && username === '' && password === '' && port === '';
+    const listed = settings.trackingHosts.some(
+      (host) => hostname === host || hostname.endsWith(`.${host}`),
+    );
+    // The address that was checked, never the string it was read from.
+    if (plain && listed) return escapeHtml(href);
+  } catch {
+    return null;
+  }
+  return safeHref(url, settings.linkOrigins);
 }
 
 const EMAIL_ADDRESS = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/u;
@@ -95,7 +118,9 @@ function paragraphHtml(text: string): string {
   return `<p style="margin:0 0 12px;font-size:16px;line-height:26px;color:${C.text};">${e(text)}</p>`;
 }
 
-function blockHtml(block: MailBlock): string {
+function blockHtml(block: MailBlock, rtl: boolean): string {
+  // The edge where a line ends: the values of a card stand there (section 8, mirrored layout).
+  const end = rtl ? 'left' : 'right';
   switch (block.kind) {
     case 'paragraph':
       return row('0 32px', paragraphHtml(block.text));
@@ -104,7 +129,7 @@ function blockHtml(block: MailBlock): string {
         .map(
           (fact) =>
             `<tr><td style="padding:7px 0;font-size:14px;line-height:22px;color:${C.muted};">${e(fact.label)}</td>` +
-            `<td align="right" style="padding:7px 0;font-size:14px;line-height:22px;color:${C.text};font-weight:700;">${e(fact.value)}</td></tr>`,
+            `<td align="${end}" style="padding:7px 0;font-size:14px;line-height:22px;color:${C.text};font-weight:700;">${e(fact.value)}</td></tr>`,
         )
         .join('');
       return row(
@@ -118,13 +143,13 @@ function blockHtml(block: MailBlock): string {
         .map(
           (item) =>
             `<tr><td style="padding:10px 0;border-top:1px solid ${C.border};font-size:15px;line-height:22px;color:${C.text};">${e(item.name)}</td>` +
-            `<td align="right" style="padding:10px 0;border-top:1px solid ${C.border};font-size:15px;line-height:22px;color:${C.navy};font-weight:700;white-space:nowrap;">${item.quantity === undefined ? '' : `&times; ${e(item.quantity)}`}</td></tr>`,
+            `<td align="${end}" style="padding:10px 0;border-top:1px solid ${C.border};font-size:15px;line-height:22px;color:${C.navy};font-weight:700;white-space:nowrap;">${item.quantity === undefined ? '' : `&times; ${e(item.quantity)}`}</td></tr>`,
         )
         .join('');
       return row(
         '12px 32px 4px',
         `<table role="presentation" width="100%" style="background:${C.subtle};border-radius:12px;"><tr><td style="padding:14px 18px 6px;">\n` +
-          `<p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:700;color:${C.muted};text-transform:uppercase;letter-spacing:1px;">Items</p>\n` +
+          `<p style="margin:0 0 6px;font-size:12px;line-height:18px;font-weight:700;color:${C.muted};text-transform:uppercase;letter-spacing:1px;">${e(block.label ?? 'Items')}</p>\n` +
           `<table role="presentation" width="100%">${rows}</table></td></tr></table>`,
       );
     }
@@ -163,7 +188,7 @@ function blockHtml(block: MailBlock): string {
       return row(
         '12px 32px 4px',
         `<table role="presentation" width="100%" style="background:${tone.bg};border-radius:12px;"><tr>\n` +
-          `<td width="4" style="background:${tone.bar};border-radius:12px 0 0 12px;font-size:0;">&nbsp;</td>\n` +
+          `<td width="4" style="background:${tone.bar};border-radius:${rtl ? '0 12px 12px 0' : '12px 0 0 12px'};font-size:0;">&nbsp;</td>\n` +
           `<td style="padding:12px 16px;font-size:14px;line-height:22px;color:${C.text};">${e(block.text)}</td></tr></table>`,
       );
     }
@@ -175,8 +200,11 @@ function blockHtml(block: MailBlock): string {
   }
 }
 
-function actionHtml(action: MailAction, primary: boolean, origins: readonly string[]): string {
-  const href = safeHref(action.url, origins);
+function actionHtml(action: MailAction, primary: boolean, settings: MailLayoutSettings): string {
+  const href =
+    action.tracking === true
+      ? trackingHref(action.url, settings)
+      : safeHref(action.url, settings.linkOrigins);
   const [bg, fg, border] = primary ? [C.orange, C.navy, C.orange] : [C.surface, C.navy, C.navy];
   const note =
     action.note === undefined
@@ -193,9 +221,9 @@ function actionHtml(action: MailAction, primary: boolean, origins: readonly stri
   );
 }
 
-/** A footer line with "Label: URL" or "Label: address" turned into a link (marketing footer). */
+/** A footer line with "Label: URL" or "Label: address" (also with "：") turned into a link (marketing footer). */
 function footerLineHtml(line: string, origins: readonly string[]): string {
-  const match = /^(.*?):\s+(\S+)$/u.exec(line);
+  const match = /^(.*?)(?::\s+|：\s*)([^\s：]+)$/u.exec(line);
   if (match !== null) {
     const [, label, target] = match as unknown as [string, string, string];
     // The raw URL is never shown in HTML (section 5, rule 7): the label is the link.
@@ -304,9 +332,11 @@ export function renderHtml(
       `<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${family.pillBg};color:${family.pillText};font-size:12px;line-height:18px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;">${e(family.label)}</span>\n` +
         `<h1 class="h1" style="margin:12px 0 12px;font-size:28px;line-height:36px;font-weight:800;color:${C.navy};">${e(doc.heading)}</h1>`,
     ) +
-    doc.blocks.map(blockHtml).join('') +
+    doc.blocks.map((block) => blockHtml(block, dir === 'rtl')).join('') +
+    // A tracking button that may not link is left out: it would do nothing (the plain text has the link).
     doc.actions
-      .map((action, index) => actionHtml(action, index === 0, settings.linkOrigins))
+      .filter(({ tracking, url }) => tracking !== true || trackingHref(url, settings) !== null)
+      .map((action, index) => actionHtml(action, index === 0, settings))
       .join('') +
     (smallPrint === '' ? '' : `<tr><td style="padding:10px 0 0;"></td></tr>\n${smallPrint}`) +
     footerHtml(doc, settings, base) +

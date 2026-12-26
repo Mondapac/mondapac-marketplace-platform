@@ -6,7 +6,34 @@
   "panel": {
     "name": "Admin",
     "market": "Mondapac {marketName}",
-    "support": "Need help? Email {supportEmail}."
+    "support": "Need help? Email {supportEmail}.",
+    "language": "Language",
+    "language-now": "This page is now in {language}.",
+    "preview": {
+      "title": "Language preview:",
+      "note": "Only this browser shows it. Texts can be unfinished, and some stay in English.",
+      "exit": "Exit preview"
+    },
+    "words": {
+      "on": "On",
+      "off": "Off",
+      "loading": "Loading…",
+      "scroll-left": "Scroll tabs left",
+      "scroll-right": "Scroll tabs right",
+      "better": "better",
+      "worse": "worse",
+      "unsaved": "Not saved yet",
+      "neutral": "no judgement",
+      "no-figure": "n/a",
+      "select": {
+        "search": "Search",
+        "no-results": "No results",
+        "retry": "Try again",
+        "remove": "Remove {name}",
+        "limit-reached": "You can pick up to {max}",
+        "none": "None"
+      }
+    }
   },
   "toast": {
     "region": "Action notifications",
@@ -108,7 +135,10 @@
     "sign-out": "Sign out",
     "signing-out": "Signing out…",
     "sign-out-failed": "We couldn't sign you out. Check your connection and try again.",
-    "zone": "Times are in {zone}. <change>Change</change>"
+    "zone": "Times are in {zone}. <change>Change</change>",
+    "language": "Language",
+    "language-failed": "We couldn't save your language. Try again.",
+    "language-now": "The panel is now in {language}."
   },
   "nav": {
     "menu": "Open navigation menu",
@@ -388,7 +418,7 @@
       "coupons": {
         "title": "Coupons",
         "action": "View coupons",
-        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
+        "definition": "Codes and personal coupons used in the orders paid in the period that still stand. Sellers' own codes count too. Discount given is the Coupons row of Marketing cost, so do not add the two. Coupons that buyers took with points are not here but in the row Points rewards. The bar compares uses of generated codes and personal coupons with coupons that ended in the period without one use. A coupon used twice counts twice, and cancelled coupons are not in it. Now shows the coupons that can be used today, whatever the period.",
         "unit": "used",
         "too-few": "Shown once codes and coupons were used {minimum} or more times.",
         "public": "{count, number} of them with a code anybody can type",
@@ -542,6 +572,69 @@
       "title": "Nothing to show here yet",
       "body": "Your role has no dashboard widgets. Use the menu to open the sections you can use."
     },
+    "today": {
+      "title": "Today so far",
+      "scope": "Until {time}, against last {weekday} until the same time",
+      "compared": "vs last {weekday}",
+      "sales": "Sales",
+      "orders": "Seller orders",
+      "first-time": "First-time buyers",
+      "no-change": {
+        "too-few-orders": "Too early to compare",
+        "small-base": "Last week is too small to compare",
+        "none": "No comparison"
+      },
+      "sales-failed": "Sales could not be loaded. Reload the page to try again.",
+      "orders-failed": "Orders could not be loaded. Reload the page to try again."
+    },
+    "in-progress": {
+      "title": "Orders in progress",
+      "scope": "Paid orders not delivered yet, at {time}",
+      "stage": {
+        "awaiting-acceptance": "Waiting for the shop to accept",
+        "to-prepare": "To prepare",
+        "ready": "Ready",
+        "pickup-waiting": "Ready for pickup",
+        "shipped": "On the way"
+      },
+      "ready-note": "For the courier or pickup"
+    },
+    "to-sellers": {
+      "title": "Money to sellers",
+      "scope": "Now and the last 7 days",
+      "on-its-way": "On its way to banks",
+      "next-run": "Next payout run",
+      "no-run": "Not planned yet",
+      "paid": "Paid in the last 7 days",
+      "payouts": "{count, plural, one {# payout} other {# payouts}}",
+      "shops": "{count, plural, one {# shop scheduled} other {# shops scheduled}}"
+    },
+    "next-days": {
+      "title": "Next 7 days",
+      "scope": "In Market time",
+      "today": "Today",
+      "item": {
+        "campaign-starts": "\"{name}\" starts",
+        "campaign-ends": "\"{name}\" ends",
+        "campaign-email": "Email of \"{name}\" goes out",
+        "campaign-push": "Notification of \"{name}\" goes out",
+        "promotion-starts": "\"{name}\" starts",
+        "promotion-ends": "\"{name}\" ends",
+        "coupon-starts": "Coupon \"{name}\" starts",
+        "coupon-ends": "Coupon \"{name}\" ends",
+        "certificates-end": "{count, plural, one {# seller certificate expires} other {# seller certificates expire}}"
+      },
+      "kind": {
+        "campaign": "Campaign",
+        "email": "Campaign email",
+        "push": "Notification",
+        "discount": "Discount",
+        "certificates": "Certificates"
+      },
+      "empty": "Nothing starts, ends or goes out in the next 7 days.",
+      "more": "{count, plural, one {And # more in these days.} other {And # more in these days.}}",
+      "incomplete": "Some items could not be loaded. Reload the page to try again."
+    },
     "states": {
       "title": "Sellers by access state",
       "scope": "Seller accounts, all of them",
@@ -569,6 +662,7 @@
         },
         "choose": "Choose a valid range to see figures, or",
         "back": "go back to 30 days",
+        "days": "{from} to {to}",
         "showing": "Showing {period} until you apply."
       },
       "period": {
@@ -600,7 +694,7 @@
         "take": "Mondapac net revenue as a share of GMV without GST, both of the orders that are counted in net revenue.",
         "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
         "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
-        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Stripe's account and payout fees and fixed costs are not in it.",
+        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Credit given without an order, such as store credit taken with points, counts on the day it is given, even if it ends unused. Stripe's account and payout fees and fixed costs are not in it.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
@@ -609,10 +703,11 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery; Promotions are those that need no code. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue takes off only the discounts Mondapac paid on goods. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery, but not those taken with points; Promotions are those that need no code. Points rewards are what buyers took with points, also in the total and in Mondapac funded: store credit counts on the day it is given, even if it ends unused; a coupon or free delivery counts when the order that used it is paid. Paying with store credit is not counted again. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Of these costs, Net revenue takes off only two: the discounts Mondapac paid on goods, and the store credit taken with points, which is in its row Cashback and credits. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
-        "na": "Too little in the previous period to compare."
+        "na": "Too little in the previous period to compare.",
+        "points": "{points} pts"
       },
       "gmv": {
         "label": "GMV (incl. GST)",
@@ -949,8 +1044,12 @@
           "first-order": "First-order discount",
           "free-shipping": "Free delivery",
           "coupon": "Coupons",
+          "points-reward": "Points rewards",
           "seller-referral": "Shop referrals"
         },
+        "points-reward-note": "Taken with points: store credit when given, coupons and free deliveries when used.",
+        "points-reward-uses": "{count, plural, one {# reward} other {# rewards}}",
+        "points-reward-held-back": "Fewer than 5 rewards",
         "seller-referral-note": "Not a discount: commission Mondapac did not charge, after refunds.",
         "seller-referral-uses": "{count, plural, one {# order} other {# orders}}",
         "seller-referral-held-back": "Fewer than 5 orders",
@@ -960,7 +1059,7 @@
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost.",
+        "not-enough-hint": "Shown once {minimum} or more orders had a marketing cost, or {minimum} or more rewards when no order had one.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",
@@ -1055,7 +1154,10 @@
         "pending-revisions": "Product versions awaiting review",
         "brand-merges": "Brand merge groups",
         "category-proposals": "Category proposals",
-        "photos-need-attention": "Products with a photo that needs attention"
+        "photos-need-attention": "Products with a photo that needs attention",
+        "offer-changes": "Offer edits awaiting review",
+        "offer-post-reviews": "Published offers to check",
+        "diet-reviews": "Diet reviews to do"
       },
       "security": {
         "open-alerts": "Security alerts open"
@@ -1063,7 +1165,8 @@
       "commission-payouts": {
         "disputes-due": "Disputes with a reply due within 24 hours",
         "failed-payouts": "Failed payouts (last 7 days)",
-        "payout-holds": "Active payout holds"
+        "payout-holds": "Active payout holds",
+        "payouts-to-approve": "Payouts waiting for approval"
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
@@ -1071,7 +1174,8 @@
         "delivery-problems": "Deliveries with a courier problem",
         "failed-payments": "Failed customer payments (last 24 hours)",
         "pending-refunds": "Refunds pending",
-        "pickups-uncollected": "Pickups the buyer hasn't collected"
+        "pickups-uncollected": "Pickups the buyer hasn't collected",
+        "cost-over-cap": "Deliveries with a courier cost over the cap"
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",
@@ -1100,6 +1204,15 @@
       },
       "marketing": {
         "seller-referrals": "Seller referrals to review"
+      },
+      "wallet": {
+        "credit-requests": "Wallet credit requests to decide"
+      },
+      "customers": {
+        "deletion-requests": "Account deletion requests"
+      },
+      "system-requests": {
+        "to-review": "System requests to review"
       }
     },
     "page": {
@@ -1744,7 +1857,7 @@
         "incomplete": "No incomplete applications.",
         "all": "No sellers yet.",
         "changes-needed": "No sellers need changes.",
-        "not-approved": "No sellers are out of applications.",
+        "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
         "no-match": "No seller matches",
@@ -1905,6 +2018,7 @@
         "rejected": "Rejected",
         "superseded": "Replaced",
         "withdrawn": "Withdrawn",
+        "changes-requested": "Changes requested",
         "unknown": "Unknown"
       },
       "access": {
@@ -1969,7 +2083,9 @@
           "yes": "Registered since {date}",
           "no": "Not registered",
           "differs": "Differs from the register"
-        }
+        },
+        "tax-hold": "Blocked until the GST answer is settled",
+        "tax-hold-link": "Open GST"
       },
       "no-access": {
         "title": "You don't have access to this application",
@@ -2046,7 +2162,8 @@
         "csrf": "Your session could not be checked. Reload the page and try again.",
         "unknown": "Something went wrong. Try again.",
         "checklist-incomplete": "Tick every item of the review checklist, then approve.",
-        "checklist-changed": "The seller's activities or their checklist changed meanwhile. They were read again: check them, then approve."
+        "checklist-changed": "The seller's activities or their checklist changed meanwhile. They were read again: check them, then approve.",
+        "tax-differs": "The business register gives a different GST answer. The seller's answer has to be confirmed with evidence first."
       },
       "checklist": {
         "loading": "Loading the review checklist…",
@@ -2062,7 +2179,9 @@
         "inactive": "The seller asked for {names}, but not every one of these is available any more. Set the business activities before you approve.",
         "main": "{name} (main)",
         "open": "Open Business activities"
-      }
+      },
+      "blocked-tax": "The business register gives a different GST answer. Confirm the seller's answer with evidence in the GST card before you approve.",
+      "blocked-tax-other": "The business register gives a different GST answer. A Platform Administrator has to confirm the seller's answer with evidence before you can approve."
     },
     "access": {
       "title": "Seller access",
@@ -2973,6 +3092,178 @@
         "submit-open": "Not blocked by the register check"
       },
       "wait": "You can't ask the register while a decision is being settled. Reload the page in a minute."
+    },
+    "tax": {
+      "title": "GST",
+      "check-now": "Check ABN now",
+      "record": "Record status",
+      "change": "Change status",
+      "correct": "Fix",
+      "correct-of": "Fix: {status} from {date}",
+      "confirm": "Confirm with evidence",
+      "unavailable": "The GST details could not be loaded.",
+      "retry": "Try again",
+      "registered": "Registered",
+      "not-registered": "Not registered",
+      "none": {
+        "approved": "This seller has no GST answer yet. Record it with evidence from the seller.",
+        "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
+        "none": "The seller has not sent in a GST answer."
+      },
+      "no-lookup": "This market has no register lookup, so the answer is not checked.",
+      "now": "Now",
+      "periods": "GST status over time",
+      "col": {
+        "status": "GST status",
+        "from": "From",
+        "to": "To",
+        "source": "Source",
+        "last-check": "Last ABN check",
+        "actions": "Actions"
+      },
+      "source": {
+        "seller": "Seller, recorded {date}",
+        "admin": "Admin, recorded {date}",
+        "application": "Seller, in the application"
+      },
+      "state": {
+        "settled-register": "Matches the register",
+        "settled-admin": "Confirmed by an admin",
+        "differs": "Differs from the register",
+        "not-checked": "Not checked"
+      },
+      "corrected": "Corrected",
+      "check": {
+        "not-checked": "Not checked",
+        "matches-at": "{date}, matches",
+        "differs-at": "{date}, differs",
+        "not-checked-at": "{date}, not checked"
+      },
+      "differs": {
+        "title": "The business register gives a different answer",
+        "body": "Fix the seller's answer or confirm it with evidence.",
+        "until": "Fix the seller's answer or confirm it with evidence by {date}.",
+        "holds": "This application can't be approved until the seller's answer is confirmed with evidence, or the register gives the same answer.",
+        "late": "This was due by {date}. Fix the seller's answer or confirm it with evidence.",
+        "other": "A Platform Administrator has to settle this.",
+        "until-other": "A Platform Administrator has to settle this by {date}.",
+        "late-other": "This was due by {date}. A Platform Administrator has to settle this."
+      },
+      "checked": {
+        "done": "The register was checked.",
+        "unavailable": "The register couldn't be reached. The last result stays. Try again later."
+      },
+      "saved": "GST status saved",
+      "confirmed": "GST answer confirmed",
+      "dialog": {
+        "first": "Record GST status",
+        "change": "Change GST status",
+        "correct": "Fix GST status",
+        "confirm": "Confirm the seller's GST answer"
+      },
+      "change-to": "The status changes from {from} to {to}. The old status stays in the list.",
+      "confirm-body": "The seller's answer is: {status}. Confirm it only when the evidence shows that it is right.",
+      "confirm-body-differs": "The seller's answer is: {status}. Confirm it only when the evidence shows that it is right, even though the business register differs.",
+      "status": "GST status",
+      "start": "When does it start?",
+      "start-now": "Now",
+      "start-earlier": "On an earlier date",
+      "from-date": "Start date",
+      "from-help": "The day in the seller's time zone. Placed orders stay as they are.",
+      "reason": "Reason",
+      "reason-help": "Kept with the change. Say what the evidence shows. No personal data.",
+      "reason-counter": "{n} of {max}",
+      "evidence": "Evidence",
+      "evidence-help": "Up to {max} files, 5 MB each: PDF, JPG, PNG or WebP. For example, the register's page or a letter from the tax office.",
+      "evidence-choose": "Choose a file",
+      "evidence-another": "Add another file",
+      "evidence-sending": "Sending and scanning the file…",
+      "evidence-remove": "Remove",
+      "evidence-remove-of": "Remove {name}",
+      "evidence-expired": "File {n} was deleted after its retention period.",
+      "download": "Download file {n} ({type}, {size})",
+      "download-failed": {
+        "denied": "You don't have access to this file.",
+        "missing": "This file is no longer available.",
+        "unavailable": "The file could not be downloaded. Try again."
+      },
+      "field": {
+        "registered-missing": "Choose a status.",
+        "from-missing": "Enter the start date.",
+        "from-future": "Enter today or an earlier date.",
+        "nothing-changed": "Change the status or the start date.",
+        "reason-short": "Write at least 10 characters.",
+        "reason-long": "Use 500 characters or fewer.",
+        "evidence-missing": "Add at least one file."
+      },
+      "effect": {
+        "now": "{status} from now on.",
+        "from": "{status} from {date}.",
+        "correct": "The period becomes: {status} from {date}.",
+        "confirm": "The answer \"{status}\" counts as confirmed.",
+        "confirm-differs": "The answer \"{status}\" counts as confirmed, even though the business register differs.",
+        "orders": "{count, plural, =0 {No paid orders were placed in the changed time.} one {# paid order was placed in the changed time. It stays as it is.} other {# paid orders were placed in the changed time. They stay as they are.}}",
+        "old-stays": "The old entry stays in the list, marked as corrected.",
+        "register-differs": "After this change, the business register still gives a different answer for today's status."
+      },
+      "code-note": "You'll be asked for a code from your authenticator app.",
+      "cancel": "Cancel",
+      "back": "Back",
+      "next": "Next",
+      "save": "Save",
+      "save-confirm": "Confirm",
+      "reload": "Reload",
+      "register": {
+        "not-found": "Business number not found",
+        "cancelled": "Business number cancelled",
+        "unavailable": "The register couldn't be reached",
+        "silent": "The register didn't show a GST status",
+        "registered": "Registered for GST",
+        "registered-from": "Registered for GST since {date}",
+        "not-registered": "Not registered for GST"
+      },
+      "checks": "Latest ABN checks ({count})",
+      "changes": "Changes by admins ({count})",
+      "change-kind": {
+        "first": "Recorded: {status}",
+        "change": "Changed to: {status}",
+        "correct": "Corrected to: {status}",
+        "confirm": "Confirmed: {status}"
+      },
+      "change-orders": "{count, plural, =0 {No paid orders in the changed time} one {# paid order in the changed time} other {# paid orders in the changed time}}",
+      "unknown-admin": "An admin",
+      "reason-erased": "The reason was erased with the seller's data.",
+      "error": {
+        "unchanged": "The seller already has this status, or the answer is already settled. Reload and check it.",
+        "stale": "The seller's GST details changed meanwhile. Reload and check them.",
+        "expired": "This change waited too long. Go through it again.",
+        "order": "This date overlaps another period. Choose a later date, or fix the other period first.",
+        "future": "Enter today or an earlier date.",
+        "range": "This date is too far back.",
+        "evidence-gone": "A file is no longer available. Remove it and add it again.",
+        "wrong-state": "This isn't possible while the seller is in this state. Reload the page.",
+        "in-progress": "A decision on this application is being settled. Reload in a minute.",
+        "not-found": "This seller no longer exists.",
+        "no-number": "The seller has no business number to check.",
+        "no-lookup": "This market has no register lookup.",
+        "daily-limit": "You've used today's register checks. Try again tomorrow.",
+        "throttled": "Too many requests. Try again later.",
+        "file-type": "This file type can't be used. Add a PDF, JPG, PNG or WebP file.",
+        "file-size": "This file is larger than 5 MB.",
+        "file-pixels": "This picture is too large. Use one with fewer pixels.",
+        "file-unreadable": "This file could not be read. Try another one.",
+        "file-infected": "The malware scan stopped this file. It was not saved.",
+        "file-busy": "Too many files are being scanned now. Try again in a minute.",
+        "file-scan": "The file could not be scanned for malware, so it was not saved. Try again later.",
+        "denied": "You don't have access to change GST details.",
+        "csrf": "Your session could not be checked. Reload the page and try again.",
+        "invalid": "Check the values and try again.",
+        "unavailable": "The service can't be reached. Try again later.",
+        "unknown": "Something went wrong. Try again.",
+        "file-protected": "This PDF has a password. Save it without one and add it again."
+      },
+      "status-from": "{status} from {date}",
+      "change-before": "Before: {status}"
     }
   },
   "certificates": {
@@ -4625,6 +4916,7 @@
         "dismissLabel": "Dismiss text",
         "image-alt": "Image description",
         "picture-description": "What the picture says",
+        "art-description": "What a picture of the form says",
         "benefits": "A benefit"
       }
     },
@@ -6749,6 +7041,7 @@
       },
       "attention": {
         "target-not-served": "Partly or not shown on the site",
+        "sign-up-off": "Sign-up forms are off",
         "target-gone": "A target is no longer on the site",
         "offer-missing": "Offer no longer exists",
         "offer-ended": "Offer ended",
@@ -6974,8 +7267,18 @@
           "picture-phone": "On phones",
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
+          "art-words": "Check in every language that the words on the pictures match the descriptions, and that no picture promises a discount or an amount: this form has no offer.",
+          "art-wordless": "No words on it, so screen readers skip it.",
+          "art-no-phone": "Phones show the text only.",
+          "art-desktop-only": "This form is not shown on phones.",
+          "confirm-wordless": "I have checked that the pictures without a description have no words on them.",
+          "confirm-needed-all": "Tick both boxes to confirm you have reviewed it.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
-          "sign-up-later": "The buyer site does not show sign-up forms yet, so this cannot be approved before its next update.",
+          "sign-up-first-title": "Guests see this form as soon as it starts",
+          "sign-up-first-body": "Check that bot protection is on, that the hourly limit of code emails fits your traffic, and that the Privacy and Cookie policies describe the form and its comparison group.",
+          "sign-up-off-title": "Sign-up forms are turned off in this Market",
+          "sign-up-off-body": "This form cannot be approved yet. First bot protection, the hourly limit of code emails, and the Privacy and Cookie policy texts must be ready. Then the technical team turns sign-up forms on. The draft keeps waiting here.",
+          "sign-up-off-note": "Approve is off because sign-up forms are turned off in this Market.",
           "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
         "problem": {
@@ -7001,6 +7304,7 @@
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute.",
+          "sign-up-off": "Sign-up forms are turned off in this Market, so nothing was changed.",
           "sign-up-not-served": "The buyer site does not show sign-up forms yet, so nothing was changed. This one can be approved after the next update of the site."
         }
       },
@@ -7040,6 +7344,9 @@
           "ctaLabel": "Button label",
           "ctaPath": "Button opens",
           "dismissLabel": "“No thanks” text",
+          "look": "Look",
+          "artPictures": "Pictures",
+          "artDescriptions": "What the pictures say",
           "image": "Picture",
           "alt": "Picture description",
           "phoneImage": "Phone picture",
@@ -7061,6 +7368,9 @@
           "holdout": "Comparison group"
         },
         "holdout": "{percent}% of guests never see it",
+        "main-language": "Main language",
+        "art-pictures": "{language}: picture …{picture}{phone, select, none {, no phone picture} other {, phone picture …{phonePicture}}}",
+        "art-description": "{language}: {text}",
         "from-page": "From page {page} of the visit, {seconds, plural, =0 {at once} one {after # second} other {after # seconds}}"
       },
       "actions": {
@@ -7291,9 +7601,14 @@
           "shape": "This picture does not have the shape needed here. Upload it here, or choose another one.",
           "picture-required": "Choose or upload the picture.",
           "description-required": "Type what the picture says. Without it, some buyers cannot know what the popup is about.",
+          "art-description-required": "Type the words on the picture, or turn on “There are no words on this picture”.",
+          "art-too-large": "The picture descriptions are too long together. Shorten some of them.",
           "link-path": "Choose what the picture opens: a page of this site, such as /offers. Or turn the link off."
         },
         "preview": "Preview",
+        "sign-up-off-title": "Sign-up forms are turned off in this Market",
+        "sign-up-off-body": "You can write, preview and send this form for approval. It can be approved after the technical team turns sign-up forms on.",
+        "sign-up-off-live": "Guests do not see this form now, and it cannot be resumed after a pause, until the technical team turns sign-up forms on.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
         "not-served-body": "The live version is aimed at a delivery area saved in an old form, which the buyer site cannot use. It cannot be resumed after a pause. Pick the area again by name and send a new version for approval.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
@@ -7465,6 +7780,25 @@
             "remove": "Remove phone picture",
             "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
             "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
+          },
+          "of-language": "the {language} picture",
+          "phone-of-language": "the {language} phone picture",
+          "art": {
+            "title": "Picture",
+            "choose": "Choose a picture",
+            "choose-title": "Choose a tall picture",
+            "upload": "Upload a picture",
+            "remove": "Remove picture",
+            "help": "Beside the form on desktops and large tablets. Tall (4:5), at least 640 px wide; you choose the part to use before it is sent."
+          },
+          "art-phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a wide phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Above the form on phones with a tall screen; the others show the text only. Wide (8:3), at least 960 px wide, with the same words on it.",
+            "missing": "Without a phone picture, phones show the text only."
           }
         },
         "format-sign-up": "Popup window, sign-up form",
@@ -7476,8 +7810,39 @@
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
         "sign-up-no-offer": "A sign-up form has no offer.",
-        "sign-up-later-title": "The buyer site does not show sign-up forms yet",
-        "sign-up-later-body": "You can write it, preview every step and send it for approval. It can be approved after the next update of the buyer site.",
+        "look": "Look",
+        "look-option": {
+          "text": "Text only",
+          "picture-text": "Picture and text",
+          "designed": "Designed picture"
+        },
+        "look-help": {
+          "text": "The headline, the text and the benefits above the form.",
+          "picture-text": "A picture next to the headline, the text and the benefits.",
+          "designed": "A picture with your message on it. The headline stays above the form. The text and the benefits show only where the picture has no room or does not load."
+        },
+        "art-guide": {
+          "title": "What to tell the designer",
+          "sizes": "Picture beside the form: 1200 × 1500 px (4:5), at least 640 × 800. Phone picture: 1920 × 720 px (8:3), at least 960 × 360.",
+          "text": "Smallest text: 60 px high on the 1200 px picture and 96 px high on the phone picture. Contrast at least 4.5 to 1.",
+          "edges": "Keep a tenth of the picture free of words along every edge.",
+          "phone": "On the phone picture keep both top corners empty, 340 × 340 px each: the ✕ stands there, on the right or, in Persian and Arabic, on the left.",
+          "file": "JPEG, PNG or WebP, up to 4 MB.",
+          "never": "Leave out buttons, email fields, small print, countdowns, amounts or discounts, and claims such as Halal or Organic. The site’s own form follows the picture."
+        },
+        "art-decorative": "There are no words on this picture",
+        "art-decorative-help": "Screen readers skip it. The person who approves the form confirms this.",
+        "art-description-help": "Type the words on the picture, for people who cannot see it. If it has none, turn on the switch above.",
+        "art-description-designed": "Type the words on the picture. People who cannot see it hear this after the headline.",
+        "art-languages": "Pictures in other languages",
+        "art-languages-help": "Buyers who read the site in a language without a picture of its own see the text only.",
+        "art-languages-decorative": "Buyers of every other language see the picture above, as it has no words. Add one only for a language that needs a different picture.",
+        "art-language": "Language",
+        "art-main": "Main language",
+        "art-languages-unknown": "The languages could not be read, or your role cannot see them, so none can be added here.",
+        "art-language-add": "Add language",
+        "art-language-remove": "Remove {language} pictures",
+        "art-of-language": "the {language} pictures",
         "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
@@ -7486,7 +7851,7 @@
         "page-number-help": "{min} to {max}. 3 means the third page a guest opens in a visit.",
         "frequency-note-sign-up": "After a buyer closes any popup, no other popup shows for a while.",
         "no-end": "No end date",
-        "no-end-help": "It runs until someone pauses or archives it. Turned off, it gets an end 30 days ahead.",
+        "no-end-help": "It runs until someone pauses or archives it. Turned off, it ends 30 days after its start. If that day has passed, it starts again now.",
         "window-written-no-end": "Starts {starts}, with no end date.",
         "order-no-end": "from {from}, no end date"
       },
@@ -9955,6 +10320,7 @@
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
         "promotions": "Promotion rules",
+        "free-delivery-areas": "Free delivery by area",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
         "buyer-sign-in": "Buyer sign-in",
@@ -9985,6 +10351,7 @@
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
         "promotions": "Promotions,discounts,free delivery,first order",
+        "free-delivery-areas": "free shipping,threshold,delivery amount,suburb,city,state,own amount",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "buyer-sign-in": "sign up,log in,login,register,Google,Facebook,social login,buyer accounts",
@@ -10015,6 +10382,7 @@
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
+        "free-delivery-areas": "The order amount for free delivery in each area",
         "assistant": "On or off, who sees it, what it answers and spends",
         "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
         "ai": "AI drafts of product descriptions, on or off",
@@ -16016,7 +16384,8 @@
       "network": "You're offline or the connection dropped. Check it and try again.",
       "unknown": "Something went wrong on our side. Try again.",
       "replace-unavailable": "Nothing is waiting to be confirmed. Start again from your current code."
-    }
+    },
+    "language-help-choose": "The panel uses this language wherever you sign in. Default is English. Texts that are not translated yet stay in English."
   },
   "sessions": {
     "title": "Signed-in devices",
@@ -16139,6 +16508,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -16147,6 +16517,7 @@
     },
     "category": {
       "certificates": "Certificates",
+      "emails": "Emails",
       "sign-in": "Buyer sign-in",
       "products": "Products",
       "sellers": "Sellers",
@@ -16360,6 +16731,9 @@
       "languages": {
         "language": {
           "publish": "publish a buyer language"
+        },
+        "mail-translation": {
+          "approve": "approve the translation of a protected email text"
         }
       },
       "shipping": {
@@ -16509,6 +16883,9 @@
       "promotions": {
         "platform-funding": {
           "approve": "approve platform promotion funding"
+        },
+        "free-delivery": {
+          "change": "change free delivery"
         }
       },
       "loyalty": {
@@ -16533,6 +16910,10 @@
       "notifications": {
         "automatic-mail": {
           "switch-on": "switch on this automatic email"
+        },
+        "mail-text": {
+          "publish": "publish this email text",
+          "return-all": "put every edited email back on its default text"
         }
       },
       "blog": {
@@ -16559,6 +16940,9 @@
         },
         "seller-category-exception": {
           "change": "open or remove a category for one seller"
+        },
+        "category-tax": {
+          "change": "change the tax for new products in a category"
         }
       },
       "storefront": {
@@ -16582,6 +16966,9 @@
         "service-area": {
           "save": "add, edit or archive a service area",
           "switch": "switch seller sign-up or delivery of a service area"
+        },
+        "tax-registration": {
+          "change": "record or change a seller's GST registration"
         }
       },
       "system-requests": {
@@ -17000,6 +17387,24 @@
       "won": "Won",
       "closed": "Closed",
       "unknown": "Unknown"
+    },
+    "stripe-reason": {
+      "bank-cannot-process": "Bank cannot process",
+      "check-returned": "Check returned",
+      "credit-not-processed": "Credit not processed",
+      "customer-initiated": "Customer initiated",
+      "debit-not-authorized": "Debit not authorized",
+      "duplicate": "Duplicate",
+      "fraudulent": "Fraudulent",
+      "general": "General",
+      "incorrect-account-details": "Incorrect account details",
+      "insufficient-funds": "Insufficient funds",
+      "noncompliant": "Noncompliant",
+      "product-not-received": "Product not received",
+      "product-unacceptable": "Product unacceptable",
+      "subscription-canceled": "Subscription canceled",
+      "unrecognized": "Unrecognized",
+      "other": "Other"
     },
     "footnote": "An inquiry does not move money. Only that order's seller share is held while a dispute is open.",
     "loading": "Loading disputes",
@@ -18286,7 +18691,10 @@
       "file_too-many-pixels": "The picture has too many pixels. Choose a smaller one.",
       "file_too-small": "The picture is too small. Choose one at least 200 pixels on its longest side.",
       "file_unreadable": "The picture could not be read. Choose another file.",
-      "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided."
+      "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided.",
+      "category_tax-rule-unchanged": "This is already the saved choice. Read it again.",
+      "category_tax-draft-not-found": "This change expired or was replaced. Nothing was changed. Read the page again and start once more.",
+      "category_tax-draft-not-needed": "This move no longer changes the tax. Reload and move it again."
     },
     "move-products": {
       "title": "Move products of {name}",
@@ -18355,6 +18763,7 @@
       },
       "action": {
         "move": "Move",
+        "move-code": "Move with a two-step code",
         "merge": "Merge",
         "merge-into": "Merge {name} into {target}",
         "archive": "Archive"
@@ -18395,6 +18804,9 @@
       "reason-long": "The reason is longer than 500 characters.",
       "need-target": "Choose a category to continue.",
       "need-reason": "Add a reason to continue.",
+      "need-impact": "Wait for the count to finish.",
+      "need-tax-permission": "Your role can't make this move. Choose another place or ask an admin.",
+      "need-other": "This can't be done yet. The reason is above.",
       "error": {
         "category_cycle": "A category can't go inside itself.",
         "category_depth-exceeded": "Categories can be at most {max} levels deep.",
@@ -18407,12 +18819,25 @@
         "category_move-unchanged": "It's already there. Choose another place.",
         "category_target-not-found": "The category you chose is no longer available. Reload to choose another.",
         "category_parent-not-found": "The category you chose is no longer available. Reload to choose another.",
-        "reason": "Add a reason of 10 to 500 characters."
+        "reason": "Add a reason of 10 to 500 characters.",
+        "category_tax-changes": "This would change the tax for new products in {n, plural, one {# category} other {# categories}}. First give this category the same tax choice as the one it merges into, and give its subcategories their own choice.",
+        "move-tax-changes": "This move changes the tax for new products in {n, plural, one {# category} other {# categories}}. Check the effect below, then move again."
       },
       "approval-note": "Nothing changes until another admin approves it in Admin Inbox > System requests. Your reason is the note for the reviewer.",
       "approval-intro": {
         "merge": "If another admin approves, its subcategories and products move to the category you choose, and {name} is marked merged.",
         "archive": "If another admin approves, {name} leaves the catalog."
+      },
+      "tax": {
+        "title": "This move changes the tax for new products in {n, plural, one {# category} other {# categories}}",
+        "change": "{name}: {from} → {to}",
+        "more": "{n, plural, one {# more category} other {# more categories}}",
+        "unnamed": "A category",
+        "seller-chooses": "Seller must choose",
+        "products-keep": "Existing products do not change.",
+        "will-differ": "{n, plural, one {# published product} other {# published products}} will differ from the new choice.",
+        "needs-code": "We ask for a two-step code before it moves.",
+        "not-allowed": "Your role can't change category tax, so you can't make this move. Ask an admin who can."
       }
     },
     "links": {
@@ -18998,6 +19423,58 @@
       },
       "show-all-revisions": "Show all revisions",
       "showing-revision": "Showing changes in revision {number}."
+    },
+    "tax": {
+      "title": "Tax for products in this category",
+      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice. Product forms use it in a later release.",
+      "legend": "New products start with",
+      "loading": "Reading the tax choice…",
+      "load-error": "The tax choice could not be read.",
+      "retry": "Try again",
+      "not-set": "Not set. The seller must choose the tax of each new product.",
+      "now": "Now: {value}.",
+      "now-from": "Now: {value}, from {name}.",
+      "use-parent": "Use parent category",
+      "parent-value": "{name}: {value}.",
+      "parent-not-set": "{name}: not set. The seller must choose.",
+      "parent-fallback": "Parent category",
+      "starts-as": "New products start as {value}.",
+      "seller-chooses": "Seller must choose",
+      "seller-chooses-help": "For mixed categories. The product cannot be submitted without a choice.",
+      "products-keep": "Existing products do not change.",
+      "will-differ": "{n, plural, one {# published product} other {# published products}} will differ from this choice.",
+      "differs": "{n, plural, one {# published product differs} other {# published products differ}} from this choice.",
+      "followers": "{n, plural, one {# subcategory follows} other {# subcategories follow}} this category.",
+      "discard": "Discard",
+      "save": "Save…",
+      "read-only": "You can view this choice but not change it.",
+      "note-saved": "Tax choice saved.",
+      "confirm-title": "Change the tax for new products in {name}",
+      "confirm-title-unnamed": "Change the tax for new products",
+      "confirm": "Save with a two-step code",
+      "cancel": "Cancel",
+      "reload": "Read again",
+      "effect-change": "New products start as {to} instead of {from}.",
+      "effect-to-seller": "The seller must choose the tax of each new product. Until now, new products started as {from}.",
+      "effect-from-seller": "New products start as {to}. Until now, the seller had to choose.",
+      "effect-same": "New products still start as {to}.",
+      "effect-same-seller": "The seller must still choose the tax of each new product.",
+      "effect-followers": "{n, plural, one {# subcategory that follows} other {# subcategories that follow}} this category {n, plural, one {changes} other {change}} too.",
+      "reason": "Reason",
+      "reason-help": "10 to 500 characters. It is kept in the tax history of this category.",
+      "reason-counter": "{n} / {max}",
+      "reason-short": "Add a reason of 10 to 500 characters.",
+      "reason-long": "The reason is longer than 500 characters.",
+      "code-note": "We ask for a two-step code before anything is saved.",
+      "history": "History of the tax choice",
+      "history-none": "No tax history yet.",
+      "history-show": "Show history ({n})",
+      "history-hide": "Hide history",
+      "history-version": "Version {version}",
+      "history-loading": "Reading the history…",
+      "history-error": "The history could not be read.",
+      "history-more": "Show older",
+      "unknown-author": "Unknown"
     }
   },
   "brands": {
@@ -23821,12 +24298,14 @@
       "way": {
         "orders": "{plan}, by orders",
         "pass": "{plan}, by pass",
+        "points": "{plan}, taken with points",
         "admin": "{plan}, given by an admin",
         "invite": "{plan}, by invite"
       },
       "source": {
         "orders": "By orders",
         "pass": "Pass",
+        "points": "Taken with points",
         "admin": "Given by an admin",
         "invite": "Invite",
         "default": "Everyone",
@@ -24677,7 +25156,8 @@
       "postcodes": "Postcodes",
       "sellers": "Sellers",
       "sign-up": "Seller sign-up",
-      "delivery": "Delivery"
+      "delivery": "Delivery",
+      "free-delivery": "Free delivery from"
     },
     "empty": "No service areas are configured for this Market.",
     "edited": "Edited",
@@ -24914,6 +25394,14 @@
       "unplaced": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} this area until the next postcode check:",
       "unplaced-archive": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} the archived area's code until the postcode is known, and {count, plural, one {is} other {are}} shown under sellers outside open areas:",
       "unplaced-label": "Sellers whose postcode is not known yet"
+    },
+    "free-delivery": {
+      "own": "Own amount",
+      "default": "Default",
+      "per-seller": "Amounts by seller",
+      "open": "{amount}, change the free delivery amount of {name}",
+      "inactive": "Buyers do not get free delivery now. The amounts apply when it starts.",
+      "unavailable": "Free delivery amounts can't be loaded right now. Reload the page to try again."
     }
   },
   "languages": {
@@ -24992,7 +25480,7 @@
         "buyer-emails": "Buyer emails reviewed",
         "fixed-lists": "Fixed lists (categories, attributes and their values, tags, certificates)",
         "claim-words": "Claim words for this language (halal, gluten free…)",
-        "legal-pages": "Legal pages: lawyer sign-off",
+        "legal-pages": "Legal pages, in English only: lawyer sign-off",
         "native-review": "Native reviewer sign-off"
       },
       "preview": "Preview on site",
@@ -25024,8 +25512,8 @@
       "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
       "scope-not-found": "This person has no limit any more. Reload the page.",
       "scope-conflict": "Someone changed this just now. Close this window and check the list.",
-      "legal-english-missing": "This page has no English text yet, so it cannot be signed off.",
-      "legal-translation-incomplete": "Every text of this page must be reviewed before the lawyer signs off.",
+      "legal-english-missing": "Publish every legal page first, then add the sign-off.",
+      "legal-english-changed": "The English of a legal page has changed. Close this window and check the pages again.",
       "file-type": "The file must be a PDF.",
       "file-too-large": "The file is larger than 5 MB.",
       "file-infected": "The file was refused by the virus scan.",
@@ -25034,7 +25522,8 @@
     "legal-page": {
       "terms": "Terms of service",
       "privacy": "Privacy policy",
-      "cookies": "Cookie policy"
+      "cookies": "Cookie policy",
+      "seller-terms": "Seller terms"
     },
     "gate": {
       "action": "Action",
@@ -25046,7 +25535,9 @@
       "lists-empty": "Nothing to translate",
       "open-translations": "Open in Translations",
       "add-sign-off": "Add sign-off",
-      "signed-by": "{name}, {date}",
+      "legal-version": "Version {version}, {date}",
+      "legal-publish-first": "Publish every legal page first",
+      "signed-by": "Signed by {name}, {date}",
       "download": "Download approval",
       "download-failed": "The file could not be downloaded.",
       "sign-native": "Sign off",
@@ -25058,7 +25549,7 @@
         "not-signed": "Not signed",
         "english-missing": "No English yet",
         "english-changed": "English changed",
-        "translation-changed": "Translation changed"
+        "unavailable": "Could not be read"
       },
       "retry": "Try again"
     },
@@ -25092,8 +25583,8 @@
       "done": "Native review signed."
     },
     "sign-off": {
-      "title": "Add lawyer sign-off: {page}",
-      "body": "Record the lawyer's approval of this page's translation. It stays valid until the English or the translation of the page changes.",
+      "title": "Add lawyer sign-off",
+      "body": "The lawyer agrees to the English text of all four legal pages, in the versions listed on this page, and to showing them in English only. One sign-off counts for every language. When the English of one page changes, a new sign-off is needed.",
       "name": "Lawyer's name",
       "name-error": "Enter the lawyer’s name (up to 120 characters).",
       "date": "Date on the approval",
@@ -25110,6 +25601,9 @@
     "panel": {
       "no-preview-title": "Do not publish this yet",
       "no-preview": "Nobody can open the {panel} in {name} before it is published, so nobody can check its pages. A preview is being built. You can publish {name} here when the preview is ready.",
+      "preview": "Preview",
+      "preview-help": "Preview opens the {panel} in {name} in a new tab. If it asks you to sign in, use an account of that panel. Texts that are not reviewed yet show too, and only that browser sees them.",
+      "preview-unavailable": "Preview is not set up for the {panel} of this Market yet.",
       "checks": {
         "panel-texts": "All texts reviewed",
         "sensitive-texts": "Sensitive texts approved by a second person",
@@ -26185,18 +26679,18 @@
   "promotionsSettings": {
     "title": "Promotion rules",
     "permission-view": "View promotion rules",
-    "intro": "Whether discounts reach carts in this market, the first-order discount, how free delivery is earned and the free-delivery thresholds.",
+    "intro": "Whether discounts reach carts in this market, the first-order discount, and how and from what amount orders get free delivery.",
     "last-changed": "Switch last changed {when}",
     "optional": "optional",
     "loading": "Loading promotion rules",
     "load-failed": "The first-order and free-delivery settings could not be loaded.",
-    "view-only-cards": "You can change the market switch. The first-order discount and the free-delivery thresholds need the promotions manage permission, so they are not shown.",
+    "view-only-cards": "You can change the market switch. The first-order discount and free delivery need the promotions manage permission, so they are not shown.",
     "state": {
       "on": "On",
       "off": "Off"
     },
     "notice": {
-      "saved": "Promotion rules saved. They apply to orders placed from now on."
+      "saved": "Promotion rules saved."
     },
     "switch": {
       "title": "Promotions in this market",
@@ -26206,7 +26700,7 @@
     },
     "off": {
       "title": "First-order discount and free delivery",
-      "body": "Promotions are off in this market. Turn them on to set the first-order discount and the free-delivery thresholds."
+      "body": "Promotions are off in this market. Turn them on to set the first-order discount and free delivery."
     },
     "first-order": {
       "title": "First-order discount",
@@ -26228,7 +26722,7 @@
         "percent": "From 0.01 to 100, up to two decimals.",
         "cap": "Leave empty for no limit per order.",
         "minSpend": "The cart must reach this amount. 0 means no minimum.",
-        "budget": "What the platform spends on this discount each month. 0 means it pays nothing. A budget above the market threshold needs a fresh sign-in code."
+        "budget": "What Mondapac spends on this discount each month. 0 means it pays nothing. A budget above the market threshold needs a fresh sign-in code."
       },
       "invalid": {
         "percent": "Enter a percentage from 0.01 to 100, for example 10 or 12.5.",
@@ -26236,47 +26730,92 @@
         "cap": "Enter an amount above zero, or leave it empty.",
         "minSpend": "Enter an amount, for example 30.00. Use 0 for no minimum.",
         "budget": "Enter an amount, for example 1000.00. 0 means the discount pays nothing."
+      },
+      "status": {
+        "waiting-off": {
+          "title": "Buyers do not get this discount yet",
+          "body": "It waits for the tax adviser's answer, and it is switched off. You can prepare the settings now."
+        },
+        "waiting-on": {
+          "title": "Buyers do not get this discount yet",
+          "body": "It is switched on. It starts by itself when the tax adviser answers."
+        },
+        "off": {
+          "title": "This discount is off."
+        },
+        "on": {
+          "title": "Buyers get this discount on their first order."
+        },
+        "unsaved": "Your switch change is not saved yet."
       }
     },
-    "mode": {
-      "title": "How free delivery is earned",
-      "intro": "Choose whether the whole order earns free delivery, or each seller's items earn free delivery from that seller. The platform pays for free delivery, so changing the mode or lowering a threshold needs a fresh sign-in code.",
-      "label": "Free delivery mode",
-      "WHOLE_CART": "Whole cart",
-      "PER_SELLER": "Per seller",
-      "help": {
-        "WHOLE_CART": "When the order's items, after discounts, reach the zone threshold below, delivery from every seller is free.",
-        "PER_SELLER": "Each seller's items, after discounts, count toward that seller's threshold. Only that seller's delivery becomes free."
+    "free-delivery": {
+      "title": "Free delivery",
+      "intro": "Buyers who spend enough get free delivery. Mondapac pays for it, with no monthly limit.",
+      "status": {
+        "waiting-off": {
+          "title": "Buyers do not get free delivery yet",
+          "body": "It waits for the tax adviser's answer, and it is switched off. You can prepare the settings now."
+        },
+        "waiting-on": {
+          "title": "Buyers do not get free delivery yet",
+          "body": "It is switched on. It starts by itself when the tax adviser answers."
+        },
+        "off": {
+          "title": "Free delivery from this setting is off."
+        },
+        "on": {
+          "title": "Free delivery is on for orders that reach the amount."
+        },
+        "unsaved": "Your switch change is not saved yet.",
+        "on-per-seller": {
+          "title": "Free delivery is on for each seller's items that reach that seller's amount."
+        }
       },
-      "default": "Default seller threshold",
-      "default-help": "Used for every seller without a threshold of their own."
-    },
-    "sellers": {
-      "uses-default": "Uses the default seller threshold.",
-      "threshold-for": "Free delivery threshold for {seller}",
-      "unknown": "Store {id}",
-      "add": "Add a seller",
-      "add-help": "Give one seller its own threshold.",
-      "add-label": "Seller"
-    },
-    "zones": {
-      "title": "Free delivery threshold",
-      "intro": "Orders at or above the threshold get free delivery. A zone uses the market default unless it has its own.",
-      "default": "Market default",
-      "default-help": "Set in the market configuration.",
-      "uses-default": "Uses the market default.",
-      "use-default": "Use default",
-      "set-own": "Set own",
-      "threshold-for": "Free delivery threshold for {zone}",
+      "field": {
+        "enabled": "Free delivery",
+        "mode": "How it is earned",
+        "defaultAmount": "Default amount",
+        "areas": "Amounts by area",
+        "sellerDefault": "Default amount per seller",
+        "sellers": "Amounts by seller"
+      },
+      "mode": {
+        "WHOLE_CART": "Whole order",
+        "PER_SELLER": "Per seller"
+      },
+      "help": {
+        "enabled": "Turning it on needs a fresh sign-in code. Free delivery coupons and promotions are separate and work while this is off.",
+        "WHOLE_CART": "When all items, after discounts, reach the amount, delivery from every seller is free. Changing this needs a fresh sign-in code.",
+        "PER_SELLER": "When one seller's items, after discounts, reach that seller's amount, delivery from that seller is free. Amounts by area are not used. Changing this needs a fresh sign-in code.",
+        "defaultAmount": "Used by areas without their own amount. If delivery costs more than Mondapac earns on an order, Mondapac loses money. A lower amount needs a fresh sign-in code.",
+        "sellerDefault": "Used by sellers without their own amount. If delivery costs more than Mondapac earns on an order, Mondapac loses money. A lower amount needs a fresh sign-in code."
+      },
+      "areas": {
+        "none": "There are no service areas yet.",
+        "all-default": "All areas use the default.",
+        "own": "{own, plural, one {# of {total} areas has its own amount} other {# of {total} areas have their own amount}}, {range}. {rest, plural, =0 {No area uses the default.} one {The other one uses the default.} other {The other # use the default.}}",
+        "unknown": "{count, plural, one {# saved amount is for an area that is not in Service areas. Remove it in Manage areas.} other {# saved amounts are for areas that are not in Service areas. Remove them in Manage areas.}}",
+        "manage": "Manage areas"
+      },
+      "sellers": {
+        "all-default": "All sellers use the default.",
+        "own": "{own, plural, one {# seller has its own amount} other {# sellers have their own amount}}, {range}. All others use the default.",
+        "manage": "Manage sellers"
+      },
+      "range": {
+        "one": "{from}",
+        "many": "from {from} to {to}"
+      },
       "invalid": "Enter an amount above zero, for example 60.00.",
-      "add": "Add a zone",
-      "add-help": "The zone code, as in Service areas.",
-      "add-button": "Add",
-      "code-invalid": "Use letters, numbers, dashes and underscores only (up to 64).",
-      "per-seller-note": "Free delivery is per seller, so these zone thresholds are not used. They apply again if you switch back to whole cart."
+      "state": {
+        "on": "On",
+        "off": "Off"
+      }
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
+      "changed": "Someone else changed the free delivery settings. Load the current settings, then make your change again. Loading discards any unsaved changes on this page.",
       "disabled": "Promotions are off in this market. Turn them on first.",
       "unavailable": "Promotions can't be saved right now. Try again in a minute.",
       "enrol": "Set up two-step verification in your profile before changing this setting.",
@@ -26284,7 +26823,8 @@
       "csrf": "The page expired. Reload it and try again.",
       "denied": "You can't change this. You may be acting as a seller; this setting is not available then.",
       "unknown": "The change could not be saved. Try again."
-    }
+    },
+    "reload": "Load current settings"
   },
   "system-requests": {
     "title": "System requests",
@@ -26574,7 +27114,7 @@
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
-      "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it.",
+      "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",
       "not-author": "Only the admin who made this change can withdraw it.",
       "not-reviewer": "You do not hold the review permission for this area ({permission}).",
@@ -26592,7 +27132,7 @@
       "reload": "Reload the page",
       "approval-changed-since": "The subject changed after this was requested, so the action was not applied and nothing was changed. The request stays open. Reject it, or ask the author to withdraw it.",
       "approval-subject-gone": "The subject no longer exists, so the action was not applied and nothing was changed. The request stays open. Reject it to close it.",
-      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission."
+      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission. If it would change the tax of a category, give the categories fitting tax choices first, then approve it."
     },
     "detail": {
       "not-found": "This request does not exist or you cannot see it.",
@@ -26687,6 +27227,7 @@
       "system-requests--policy-area": "Approval rules",
       "system-requests--review-due-days": "Review period",
       "memberships--plan-publish": "Membership plan",
+      "notifications--mail-text": "Email text",
       "memberships--program-status": "Membership program switch"
     },
     "badge": {
@@ -29073,11 +29614,12 @@
     "pages": {
       "home": {
         "title": "Dashboard",
-        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now.",
+        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now. Below them: today so far, orders in progress, money to sellers and what comes in the next 7 days.",
         "good": [
           "Each card shows only what your role can open.",
           "Key numbers show how many minutes ago they were updated.",
           "Analytics highlights shows one figure from each Analytics page. Select a tile to open that page for the same period.",
+          "The cards below the highlights do not follow the period. They show today, the last 7 days or the next 7 days, in Market time.",
           "To invite an admin or create a role, open search and type the name of the action."
         ],
         "related": [
@@ -29250,7 +29792,7 @@
         "title": "Marketing analytics",
         "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
         "good": [
-          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
+          "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Store credit taken with points counts on the day it is given. Every cost is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
           "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
           "Sales by campaign link counts every order once, under one source: a partner code, then a friend's invite for a first order, then the last campaign link of the 7 days before. It needs access to campaigns.",
@@ -29276,7 +29818,7 @@
         "title": "Finance analytics",
         "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
         "good": [
-          "Net revenue counts everything about an order on the day it was paid, so a month that has ended can still change.",
+          "Net revenue counts everything about an order on the day it was paid, so a month that has ended can still change. Credit given without an order counts on the day it is given.",
           "An order with a cost still to come is left out whole. The breakdown says how many are left out and why.",
           "Net revenue, the take rate and the breakdown need access to payouts, delivery costs and promotions management. Without all three you see the commission.",
           "Payouts on hold is the count right now. It does not follow the period you choose.",
@@ -30900,6 +31442,45 @@
           }
         ]
       },
+      "settings-free-delivery-areas": {
+        "title": "Free delivery by area",
+        "about": "The order amount from which delivery is free, for each service area. An area without its own amount uses the default of Promotion rules.",
+        "good": [
+          "Tick areas to set one amount for all of them, or to go back to the default. Select all matching covers every page.",
+          "A lower amount asks for a fresh sign-in code, once for the whole change.",
+          "Unknown area lists saved amounts whose area is no longer in Service areas. No buyer uses them, so you can remove them.",
+          "These amounts are used only while free delivery is earned on the whole order."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Service areas",
+            "href": "/settings/service-areas"
+          }
+        ]
+      },
+      "settings-free-delivery-sellers": {
+        "title": "Free delivery by seller",
+        "about": "The amount of goods from one seller from which delivery from that seller is free. A seller without its own amount uses the default of Promotion rules.",
+        "good": [
+          "Tick sellers to set one amount for all of them, or to go back to the default.",
+          "A lower amount asks for a fresh sign-in code, once for the whole change.",
+          "These amounts are used only while free delivery is earned per seller."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Free delivery by area",
+            "href": "/settings/free-delivery/areas"
+          }
+        ]
+      },
       "settings-review-policy": {
         "title": "Approval rules",
         "about": "Which kinds of changes need another admin's review.",
@@ -31613,6 +32194,30 @@
           "Days are on the clock of your market."
         ],
         "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          },
+          {
+            "label": "Occasions",
+            "href": "/campaigns/occasions"
+          }
+        ]
+      },
+      "campaigns-occasions": {
+        "title": "Occasions",
+        "about": "The holidays and events your market plans campaigns for.",
+        "good": [
+          "Turn off Shown to stop offering an occasion to new campaigns. It leaves the calendar too.",
+          "Campaigns keep their occasion, dates and status when you hide it or change its dates.",
+          "Dates are used only after an admin confirms them for that year. They are never worked out for you.",
+          "Only an occasion that no campaign has can be removed."
+        ],
+        "related": [
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          },
           {
             "label": "Campaigns",
             "href": "/campaigns"
@@ -32848,7 +33453,8 @@
       "product-revision-submitted": "A product version was submitted",
       "platform-import-finished": "A product import finished",
       "slider-alert": "A slider on the site needs attention",
-      "campaign-budget-alert": "A campaign is near or at its budget"
+      "campaign-budget-alert": "A campaign is near or at its budget",
+      "mail-text-changed": "The text of an email was changed"
     }
   },
   "emergency-stop": {
@@ -34108,11 +34714,13 @@
       "claim-check-unavailable": "The claim check is not available. Try again shortly.",
       "draft-digits": "The text holds digits that are not 0 to 9.",
       "draft-link-changed": "An address differs from the English.",
-      "draft-invisible": "The text holds an invisible sign."
+      "draft-invisible": "The text holds an invisible sign.",
+      "mail-address": "The translation has a link, an address or a phone number that the English does not have.",
+      "mail-secret": "The translation speaks of a code, a password or payment details that the English does not name, or it mixes in letters of another alphabet."
     },
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
-      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
+      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording, or a protected email text) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
       "body-panel": "{count, plural, one {This panel text needs} other {These panel texts need}} a second person and {count, plural, one {was} other {were}} written by someone else. Approve only if the {language} text says the same as the English.",
       "new-claim": "The translation holds a claim word that the English does not have. Read it with care before you approve.",
       "left-out": "{count, plural, one {# text that has to be read by itself was} other {# texts that have to be read one by one were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",
@@ -34170,7 +34778,7 @@
         "name": {
           "area": "Area",
           "status": "Status",
-          "claim": "Has a claim word or legal text",
+          "claim": "Has a claim word",
           "placeholders": "Has a placeholder, plural or tag",
           "kind": "Where",
           "doubt": "AI draft with a doubt"
@@ -36332,6 +36940,7 @@
       "open-seller": "Open seller",
       "pause": "Pause…",
       "resume": "Resume…",
+      "points-reward": "The platform made this for the coupons buyers get for points. Each coupon has its own amount, so nothing can be edited here. If you pause it, buyers can’t get new ones or use the ones they have until you resume it.",
       "referral-reward": "This is the reward for inviting a friend. Change it, or stop new invites, on the Buyer referral page.",
       "open-referral": "Open Buyer referral",
       "stale": "This promotion could not be read again, so what you see may be out of date. Reload the page.",
@@ -36383,6 +36992,7 @@
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
       "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
+      "points-reward": "Coupons and free deliveries that buyers get for points.",
       "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
       "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
@@ -38189,7 +38799,7 @@
       },
       "kind-help": {
         "COUPON": "Money off one order.",
-        "FREE_DELIVERY": "No delivery fee on one order.",
+        "FREE_DELIVERY": "The delivery fee of one store in one order.",
         "STORE_CREDIT": "Money in the buyer’s wallet, for any order.",
         "PLAN": "A higher plan for some months. After that the buyer goes back to their own."
       },
@@ -38295,8 +38905,8 @@
       "any-amount": "Any amount",
       "from": "From {amount}",
       "coupon": "{amount} off orders of {least} or more",
-      "delivery": "Free delivery",
-      "delivery-over": "Free delivery on orders of {least} or more",
+      "delivery": "Free delivery from one store",
+      "delivery-over": "Free delivery from one store on orders of {least} or more",
       "credit": "{amount} store credit",
       "plan": "{count, plural, one {# month of {plan}} other {# months of {plan}}}",
       "a-reward": "A reward",
@@ -38343,6 +38953,7 @@
     "all-coupons": "Show all coupons",
     "no-end": "No end",
     "reward": "{value} off",
+    "reward-free-delivery": "Free delivery",
     "kind": {
       "CODE": "Public code",
       "CODES": "Set of codes",
@@ -39471,7 +40082,8 @@
         "prepare": "Start preparing",
         "weeks": "{count, plural, one {# week before} other {# weeks before}}",
         "text": "Suggested text",
-        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>."
+        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>.",
+        "none": "Not set"
       },
       "time": "Time",
       "zone": "Times are in {zone}.",
@@ -39520,7 +40132,8 @@
         "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
         "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
         "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
-      }
+      },
+      "occasions-link": "Add or change occasions"
     },
     "calendar": {
       "link": "Calendar",
@@ -39558,6 +40171,74 @@
         "denied": "You do not have permission to do this.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
+    },
+    "occasions": {
+      "title": "Occasions",
+      "back": "Marketing calendar",
+      "list": "Occasions of this market",
+      "no-access": "You do not have permission to see occasions.",
+      "empty": "No occasions yet",
+      "add": "Add occasion",
+      "edit": "Edit {name}",
+      "switch": "Show {name}",
+      "column": {
+        "occasion": "Occasion",
+        "dates": "Dates in {year}",
+        "campaigns": "Campaigns",
+        "shown": "Shown",
+        "actions": "Actions"
+      },
+      "form": {
+        "edit-title": "Edit {name}",
+        "optional": "optional",
+        "name": "Name",
+        "renames": "Campaigns that have this occasion show the new name.",
+        "when": "Usually falls",
+        "when-help": "In words, for example: second Sunday of May.",
+        "starts": "First day in {year}",
+        "ends": "Last day in {year}",
+        "dates-later": "You can leave the dates empty and confirm them later.",
+        "weeks": "Weeks to prepare",
+        "categories": "Categories",
+        "categories-help": "Put a comma between them.",
+        "text": "Suggested text",
+        "save": "Save"
+      },
+      "done": {
+        "added": "{name} is added.",
+        "saved": "{name} is saved.",
+        "shown": "{name} is shown.",
+        "hidden": "{name} is hidden. Campaigns that have it do not change.",
+        "removed": "{name} is removed."
+      },
+      "remove": {
+        "open": "Remove {name}…",
+        "used": "{name} is in campaigns, so it can only be hidden",
+        "title": "Remove “{name}”?",
+        "body": "It leaves the list and the calendar, and its confirmed dates go too. You cannot bring it back. To keep it for later, turn off Shown instead.",
+        "action": "Remove occasion"
+      },
+      "error": {
+        "required": "Fill this in.",
+        "length": "This is too long.",
+        "taken": "Another occasion has this name.",
+        "too-many": "The list is full. Remove an occasion you do not use first.",
+        "day-required": "Choose a day.",
+        "other-year": "The first day must be in {year}.",
+        "before-start": "The last day cannot be before the first.",
+        "too-long": "An occasion can last at most 62 days.",
+        "weeks": "Use a whole number from 0 to 26.",
+        "categories-many": "Use at most 12 categories.",
+        "category-long": "A category can have at most 60 characters.",
+        "value": "Check this field.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "changed": "This occasion was changed a moment ago. The list is up to date now. Open it again and repeat your change.",
+        "in-use": "A campaign has this occasion now, so it cannot be removed. Turn off Shown instead.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      },
+      "used-help": "An occasion that campaigns have cannot be removed. Turn off Shown to hide it.",
+      "read-only": "You can view occasions but not change them."
     },
     "content": {
       "title": "Pages, popups, slides and showcases",
@@ -39696,6 +40377,287 @@
       "buyers-few": "Shown when new buyers and repeat orders are each 0, or at least 5",
       "held-back": "Held back",
       "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small."
+    }
+  },
+  "free-delivery-list": {
+    "page": {
+      "permission": "Manage promotions",
+      "not-an-area": "Not in Service areas",
+      "store": "Store {id}",
+      "yes": "Yes",
+      "no": "No",
+      "source": {
+        "own": "Own amount",
+        "default": "Default"
+      },
+      "action": {
+        "set": "Set amount",
+        "default": "Use default",
+        "remove": "Remove"
+      },
+      "sort": {
+        "name": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "region": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "amount": {
+          "first": "Lowest first",
+          "second": "Highest first"
+        }
+      },
+      "filter": {
+        "region": "State",
+        "delivers": "We deliver here",
+        "amountFrom": "Amount from",
+        "amountTo": "Amount up to"
+      },
+      "invalid": "Enter an amount above zero, for example 60.00.",
+      "counting": "Counting the selected rows…",
+      "cancel": "Cancel",
+      "too-many": "One change takes at most {max, number} rows. Narrow the search or the filters and try again.",
+      "change-default": "Change the default",
+      "set": {
+        "title": "Set the amount",
+        "title-one": "Set the amount for {name}",
+        "label": "Free delivery from",
+        "confirm": "Set amount"
+      },
+      "default": {
+        "title": "Use the default?",
+        "title-one": "Use the default for {name}?",
+        "body-one": "Its own amount is removed and the default, {amount}, applies. A lower amount needs a fresh sign-in code.",
+        "confirm": "Use default"
+      },
+      "remove": {
+        "title": "Remove the amounts?",
+        "title-one": "Remove the amount of {name}?",
+        "body-one": "{name} is not in Service areas, so no buyer uses this amount. This cannot be undone.",
+        "confirm": "Remove",
+        "done": "{count, plural, one {Amount removed for # unknown area} other {Amounts removed for # unknown areas}}"
+      },
+      "outdated": {
+        "refused": "Nothing was changed",
+        "cleared": "Your selection was cleared",
+        "body": "Someone else changed free delivery or the areas meanwhile. The list now shows the current amounts. Select the rows again."
+      },
+      "chip": {
+        "amountFrom": "Amount from {amount}",
+        "amountTo": "Amount up to {amount}"
+      },
+      "range": "\"Amount from\" is above \"Amount up to\". Change one of them.",
+      "uncounted": "The selected rows can't be counted right now, so nothing can be changed.",
+      "retry": "Try again"
+    },
+    "areas": {
+      "no-access": "You do not have access to free delivery amounts.",
+      "title": "Free delivery by area",
+      "tabs": "Area views",
+      "tab": {
+        "all": "All",
+        "own": "Own amount",
+        "default": "Default",
+        "unknown": "Unknown area"
+      },
+      "search": {
+        "label": "Search areas",
+        "placeholder": "Search by area or postcode"
+      },
+      "filter": {
+        "title": "Filter areas"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "name": "Area",
+          "region": "State",
+          "amount": "Free delivery from"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Area",
+        "region": "State",
+        "delivers": "We deliver here",
+        "amount": "Free delivery from",
+        "source": "Amount type"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading areas",
+      "match": "{count, plural, one {# area matches} other {# areas match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} areas match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Areas can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No areas in this view",
+        "body": "Areas come from Settings → Service areas.",
+        "no-match": "No areas match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No area has its own amount. All use the default.",
+        "view-default": "Every area has its own amount.",
+        "view-unknown": "Every saved amount belongs to a service area."
+      },
+      "select": {
+        "page": "Select all areas on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# area selected} other {# areas selected}}",
+        "all": "{count, plural, one {The # matching area is selected} other {All # matching areas are selected}}",
+        "all-open": "All matching areas are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# area selected} other {# areas selected}}",
+        "all-open": "All matching areas selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export areas",
+        "body": "The file holds every area the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # area you ticked} other {The file holds the # areas you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} areas match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "changed": "{count, plural, =0 {Nothing changed: the amounts were already like that} one {Amount changed for # area} other {Amounts changed for # areas}}",
+      "set-title": "{count, plural, one {Set the amount for # area} other {Set the amount for # areas}}",
+      "set-help": "The default for areas is {amount}. A lower amount needs a fresh sign-in code.",
+      "default-title": "{count, plural, one {Use the default for # area?} other {Use the default for # areas?}}",
+      "default-body": "{own, plural, one {# of {rows} selected areas has its own amount. It is removed and the default, {amount}, applies.} other {# of {rows} selected areas have their own amount. These are removed and the default, {amount}, applies.}} A lower amount needs a fresh sign-in code.",
+      "none-own": "The selected areas already use the default. There is nothing to change.",
+      "default-line": "Areas without their own amount use the default, {amount}.",
+      "remove-title": "{count, plural, one {Remove the amount of # unknown area?} other {Remove the amounts of # unknown areas?}}",
+      "remove-body": "{own, plural, one {# saved amount is removed. It is for a code that is not in Service areas, so no buyer uses it.} other {# saved amounts are removed. They are for codes that are not in Service areas, so no buyer uses them.}} This cannot be undone.",
+      "not-used": {
+        "title": "Amounts by area are not used now",
+        "body": "Free delivery is earned per seller, so each seller’s amount applies. You can still prepare the areas.",
+        "action": "Open amounts by seller"
+      }
+    },
+    "sellers": {
+      "no-access": "You do not have access to free delivery amounts.",
+      "title": "Free delivery by seller",
+      "tabs": "Seller views",
+      "tab": {
+        "all": "All",
+        "own": "Own amount",
+        "default": "Default"
+      },
+      "search": {
+        "label": "Search sellers",
+        "placeholder": "Search by store name"
+      },
+      "filter": {
+        "title": "Filter sellers"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "name": "Seller",
+          "amount": "Free delivery from"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Seller",
+        "amount": "Free delivery from",
+        "source": "Amount type"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading sellers",
+      "match": "{count, plural, one {# seller matches} other {# sellers match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} sellers match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Sellers can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No sellers in this view",
+        "body": "Approved sellers show here, and any seller with its own amount.",
+        "no-match": "No sellers match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No seller has its own amount. All use the default.",
+        "view-default": "Every seller has its own amount."
+      },
+      "select": {
+        "page": "Select all sellers on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all": "{count, plural, one {The # matching seller is selected} other {All # matching sellers are selected}}",
+        "all-open": "All matching sellers are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all-open": "All matching sellers selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export sellers",
+        "body": "The file holds every seller the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # seller you ticked} other {The file holds the # sellers you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} sellers match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "changed": "{count, plural, =0 {Nothing changed: the amounts were already like that} one {Amount changed for # seller} other {Amounts changed for # sellers}}",
+      "set-title": "{count, plural, one {Set the amount for # seller} other {Set the amount for # sellers}}",
+      "set-help": "The default for sellers is {amount}. A lower amount needs a fresh sign-in code.",
+      "default-title": "{count, plural, one {Use the default for # seller?} other {Use the default for # sellers?}}",
+      "default-body": "{own, plural, one {# of {rows} selected sellers has its own amount. It is removed and the default, {amount}, applies.} other {# of {rows} selected sellers have their own amount. These are removed and the default, {amount}, applies.}} A lower amount needs a fresh sign-in code.",
+      "none-own": "The selected sellers already use the default. There is nothing to change.",
+      "default-line": "Sellers without their own amount use the default, {amount}.",
+      "not-used": {
+        "title": "Amounts by seller are not used now",
+        "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
+        "action": "Open amounts by area"
+      }
     }
   }
 }

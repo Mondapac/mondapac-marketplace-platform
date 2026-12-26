@@ -114,7 +114,7 @@ export function RatesPanel({
           className={`${CARD_TABLE.labelled} tabular-nums`}
           data-label={label}
         >
-          <span>{bps === null ? t('unreadable') : percentOf(bps)}</span>
+          <span>{bps === null ? t('unreadable') : percentOf(bps, locale)}</span>
         </td>
       );
     });
@@ -206,7 +206,7 @@ export function RatesPanel({
             {list.versions.map((version) => (
               <tr key={version.id} className={CARD_TABLE.row}>
                 <td className={`${CARD_TABLE.cell} break-words font-medium text-fg`}>
-                  {version.name}
+                  <bdi>{version.name}</bdi>
                 </td>
                 <td className={CARD_TABLE.corner}>
                   <Badge tone={TONES[version.state]}>{t(`state.${version.state}`)}</Badge>
@@ -216,7 +216,7 @@ export function RatesPanel({
                 </td>
                 {rateCells(version.rates)}
                 <td className={CARD_TABLE.labelled} data-label={t('col.changed-by')}>
-                  <span>{version.updatedBy ?? t('unknown-admin')}</span>
+                  <bdi>{version.updatedBy ?? t('unknown-admin')}</bdi>
                 </td>
                 <td className={CARD_TABLE.actions}>
                   <Menu label={t('actions-for', { name: version.name })} items={itemsOf(version)} />

@@ -1,8 +1,9 @@
 import type { MailFamily } from './email-tokens';
 
 /**
- * A mail as the parts of the Mondapac email standard v1.0 (section 4, components C3 to C12),
- * read from the platform's composed plain text by the mapping rules of section 5. The platform's
+ * A mail as the parts of the Mondapac email standard v1.0 (section 4, components C3 to C12): built
+ * from its typed parts (`texts/compose-mail.ts`), or, for a mail without typed parts yet and for a
+ * campaign email, read from the platform's composed plain text by the mapping rules of section 5. The platform's
  * words are the content: nothing is added, reworded or dropped; the parts only arrange them.
  */
 export type MailBlock =
@@ -10,8 +11,12 @@ export type MailBlock =
   | { readonly kind: 'paragraph'; readonly text: string }
   /** C4: "Label: value" rows. */
   | { readonly kind: 'facts'; readonly rows: readonly { label: string; value: string }[] }
-  /** C5: the "Items:" list; `quantity` when the line ends with "x <n>". */
-  | { readonly kind: 'items'; readonly items: readonly { name: string; quantity?: string }[] }
+  /** C5: the "Items:" list; `quantity` when the line ends with "x <n>"; `label` when not "Items". */
+  | {
+      readonly kind: 'items';
+      readonly label?: string;
+      readonly items: readonly { name: string; quantity?: string }[];
+    }
   /** C6: "Refunded…: <amount>" and the refund-to-card sentences under it. */
   | {
       readonly kind: 'amount';
@@ -38,6 +43,11 @@ export interface MailAction {
   readonly label: string;
   readonly url: string;
   readonly note?: string;
+  /**
+   * The link of a delivery company's tracking page. Only a typed part sets it, never a text that is read,
+   * and only then may the link leave the Market's own origins (`MailLayoutSettings.trackingHosts`).
+   */
+  readonly tracking?: true;
 }
 
 export interface MailDocument {

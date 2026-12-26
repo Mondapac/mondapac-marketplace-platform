@@ -205,7 +205,7 @@ model ReportingBackfillProgress {
   marketId    String    @map("market_id") @db.VarChar(8)
   tenantId    String    @map("tenant_id")
   /// The kind of fact (CHECK). "ledger", "delivery-costs", "net-revenue", "referral-credits",
-  /// "admin-credits" and "discount-uses" are backfills with a window end of their own.
+  /// "admin-credits", "points-credits" and "discount-uses" are backfills with a window end of their own.
   kind        String    @db.VarChar(16)
   until       DateTime  @db.Timestamptz(6)
   after       String?   @db.Uuid
@@ -356,16 +356,17 @@ model ReportingOrderNetRevenue {
 }
 
 /// Credit the platform gave outside an order (net revenue, PR 2.1): both referral rewards, also one
-/// an order caused, and the credit admins gave, on the day given. A cashback is never here: it
+/// an order caused, the credit admins gave and the credit buyers took with points, on the day given. A cashback is never here: it
 /// belongs to its order. Written again when its owner reports it differently; a write never replaces
 /// a later read (`read_at`). No customer, admin, note or reason.
 model ReportingPlatformCredit {
   marketId        String   @map("market_id") @db.VarChar(8)
   tenantId        String   @map("tenant_id")
-  /// The module that owns the id: promotions | wallet (CHECK).
+  /// The owner's list the id is of: promotions | wallet | wallet-points (CHECK).
   source          String   @db.VarChar(16)
   creditId        String   @map("credit_id") @db.Uuid
-  /// referrer-reward | referee-reward (promotions) | admin-credit (wallet) (CHECK).
+  /// referrer-reward | referee-reward (promotions) | admin-credit (wallet) | points-reward
+  /// (wallet-points) (CHECK).
   kind            String   @db.VarChar(16)
   currency        String   @db.Char(3)
   givenAt         DateTime @map("given_at") @db.Timestamptz(6)
@@ -509,6 +510,32 @@ model ReportingDailyEngagement {
 
   @@id([marketId, marketDay])
   @@map("daily_engagement")
+  @@schema("reporting")
+}
+
+/// The customer accounts created on one UTC day by where they signed up and by group of the sign-up
+/// popup's comparison test, and how many of them had their first order paid within 30 days (guest
+/// sign-up PR 1.2). Written once by the daily roll-up, after which identity deletes the rows it was
+/// counted from; never changed. Aggregate only, but a group can be one account: a reader adds the
+/// days up first and hides any total under 5. Kept 13 months. The CHECKs and the grants (SELECT,
+/// INSERT and DELETE) are hand-written in the migration.
+model ReportingGuestSignUpDay {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  tenantId   String   @map("tenant_id")
+  /// UTC calendar day.
+  createdDay DateTime @map("created_day") @db.Date
+  /// popup, cart, checkout, follow or other.
+  source     String   @db.VarChar(16)
+  /// A, B or none.
+  arm        String   @db.VarChar(4)
+  /// Confirmed accounts created that day.
+  signedUp   Int      @map("signed_up")
+  /// Accounts whose first order was paid before 30 days, counted from the created day, had passed.
+  ordered    Int
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, createdDay, source, arm])
+  @@map("guest_sign_up_days")
   @@schema("reporting")
 }
 

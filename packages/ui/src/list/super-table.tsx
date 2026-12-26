@@ -119,6 +119,10 @@ export interface SuperTableProps<Row> {
   readonly highlightedId?: string | null;
 }
 
+/** A text value keeps its own order on a right-to-left page ("10% off lamb"), as in `DataList`. */
+const ownDirection = (cell: ReactNode): ReactNode =>
+  typeof cell === 'string' ? <bdi>{cell}</bdi> : cell;
+
 /**
  * The table of a super list, from one column definition: an optional select box column, the
  * columns, and the row Actions column. From 1024 px a table; below it each row is a card (title,
@@ -315,7 +319,7 @@ export function SuperTable<Row>({
                           onClick={opener}
                           className="block w-full rounded-sm text-start text-inherit group-hover:underline focus-visible:underline"
                         >
-                          {column.cell(row)}
+                          {ownDirection(column.cell(row))}
                         </button>
                       ) : column.primary === true &&
                         href !== null &&
@@ -324,10 +328,10 @@ export function SuperTable<Row>({
                           href={href}
                           className="block rounded-sm text-inherit no-underline group-hover:underline focus-visible:underline"
                         >
-                          {column.cell(row)}
+                          {ownDirection(column.cell(row))}
                         </a>
                       ) : (
-                        column.cell(row)
+                        ownDirection(column.cell(row))
                       )}
                     </td>
                   ))}

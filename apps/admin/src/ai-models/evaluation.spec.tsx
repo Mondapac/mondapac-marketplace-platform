@@ -303,9 +303,10 @@ describe('Settings › AI Models › Evaluation', () => {
     const block = await screen.findByLabelText('Run details');
     expect(block.closest('li')).not.toBeNull();
     expect(document.activeElement).toBe(block);
+    // The panel opens before the run is read.
+    expect(await screen.findByText('Overall: Failed')).toBeTruthy();
     expect(screen.getAllByText('Finished').length).toBeGreaterThan(0);
     expect(screen.queryByText('Completed')).toBeNull();
-    expect(screen.getByText('Overall: Failed')).toBeTruthy();
   });
 
   it('keeps the opened run in view while it is read again after a cancel', async () => {

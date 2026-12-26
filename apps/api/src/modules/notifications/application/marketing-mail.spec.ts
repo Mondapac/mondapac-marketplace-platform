@@ -11,6 +11,7 @@ import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ContactEmailTarget, IdentityFacade } from '../../identity';
@@ -126,6 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
       languages: {
         translationCatalogue: () => Promise.resolve(null),
       } as unknown as LanguagesFacade,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message: MailMessage) => {
           sent.push(message);
@@ -141,6 +143,7 @@ describe.each([['AU'], ['ZZ']] as const)('marketing mail in market %s', (code) =
   });
 
   const mail = (accountId: Id<'Account'> = ALICE) => ({
+    mail: 'notifications.campaign-email' as const,
     kind: 'news' as const,
     accountId,
     subject: 'New this week',

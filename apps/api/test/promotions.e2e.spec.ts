@@ -10,7 +10,7 @@ import { EditOwnPromotion } from '../src/modules/promotions/application/use-case
 import { EditPromotion } from '../src/modules/promotions/application/use-cases/edit-promotion.use-case';
 import { ListSellerCampaigns } from '../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { PreviewSellerPayout } from '../src/modules/promotions/application/use-cases/preview-seller-payout.use-case';
-import { ListFreeShippingThresholds } from '../src/modules/promotions/application/use-cases/list-free-shipping-thresholds.use-case';
+import { ViewFreeDeliverySettings } from '../src/modules/promotions/application/use-cases/view-free-delivery-settings.use-case';
 import { ListOwnPromotions } from '../src/modules/promotions/application/use-cases/list-own-promotions.use-case';
 import { CountReviewQueue } from '../src/modules/promotions/application/use-cases/count-review-queue.use-case';
 import { ExportReviewQueue } from '../src/modules/promotions/application/use-cases/export-review-queue.use-case';
@@ -38,6 +38,10 @@ import { ListCustomerPromotionUsages } from '../src/modules/promotions/applicati
 import { CompareReferralAgain } from '../src/modules/promotions/application/use-cases/compare-referral-again.use-case';
 import { CountReferrals } from '../src/modules/promotions/application/use-cases/count-referrals.use-case';
 import { ExportReferrals } from '../src/modules/promotions/application/use-cases/export-referrals.use-case';
+import { ChangeOwnAmounts } from '../src/modules/promotions/application/use-cases/change-own-amounts.use-case';
+import { CountOwnAmounts } from '../src/modules/promotions/application/use-cases/count-own-amounts.use-case';
+import { ExportOwnAmounts } from '../src/modules/promotions/application/use-cases/export-own-amounts.use-case';
+import { ListOwnAmounts } from '../src/modules/promotions/application/use-cases/list-own-amounts.use-case';
 import { ListReferralVersions } from '../src/modules/promotions/application/use-cases/list-referral-versions.use-case';
 import { ListReferrals } from '../src/modules/promotions/application/use-cases/list-referrals.use-case';
 import { PreviewReferralProgram } from '../src/modules/promotions/application/use-cases/preview-referral-program.use-case';
@@ -77,7 +81,7 @@ import { ResumeOwnPromotion } from '../src/modules/promotions/application/use-ca
 import { ResumePromotion } from '../src/modules/promotions/application/use-cases/resume-promotion.use-case';
 import { SetCoFundingOptIn } from '../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from '../src/modules/promotions/application/use-cases/set-first-order-settings.use-case';
-import { SetFreeShippingThreshold } from '../src/modules/promotions/application/use-cases/set-free-shipping-threshold.use-case';
+import { SetFreeDeliverySettings } from '../src/modules/promotions/application/use-cases/set-free-delivery-settings.use-case';
 import { SetPromotionBudget } from '../src/modules/promotions/application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from '../src/modules/promotions/application/use-cases/view-first-order-settings.use-case';
@@ -125,6 +129,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.code-taken': 409,
     'promotions.own-account': 409,
     'promotions.apology-decided': 409,
+    'promotions.free-delivery-changed': 409,
     'promotions.gift-coupon-decided': 409,
     'promotions.approver-is-requester': 409,
     'promotions.invalid-state': 409,
@@ -188,8 +193,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['decide-review', DecidePromotionReview],
     ['view-first-order', ViewFirstOrderSettings],
     ['set-first-order', SetFirstOrderSettings],
-    ['list-thresholds', ListFreeShippingThresholds],
-    ['set-threshold', SetFreeShippingThreshold],
+    ['view-free-delivery', ViewFreeDeliverySettings],
+    ['set-free-delivery', SetFreeDeliverySettings],
+    ['own-amounts', ListOwnAmounts],
+    ['own-amount-counts', CountOwnAmounts],
+    ['own-amount-export', ExportOwnAmounts],
+    ['own-amount-bulk', ChangeOwnAmounts],
     ['preview', PreviewQuote],
     ['form-options', ViewPromotionFormOptions],
     ['create-own', CreateOwnPromotion],
@@ -1140,24 +1149,104 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
 
     next = ok({
       currency: 'AUD',
-      defaultThresholdMinor: 5000n,
-      zones: [{ zoneCode: 'remote', thresholdMinor: 12000n }],
+      version: 3,
+      enabled: true,
+      waitingFor: 'tax-ruling',
+      mode: 'WHOLE_CART',
+      defaultMinor: 9900n,
+      sellerDefaultMinor: 5000n,
+      zones: [{ id: 'x', zoneCode: 'remote', thresholdMinor: 12000n }],
+      sellers: [],
+      areas: [{ code: 'remote', names: { en: 'Remote' }, region: 'QLD', deliveryEnabled: false }],
     });
-    const thresholds = await call('admin', 'get', '/promotions/admin/free-shipping', session);
-    expect(thresholds.body).toEqual({
+    const answer = {
       currency: 'AUD',
-      defaultThresholdMinor: '5000',
+      version: 3,
+      enabled: true,
+      waitingFor: 'tax-ruling',
+      mode: 'WHOLE_CART',
+      defaultMinor: '9900',
+      sellerDefaultMinor: '5000',
       zones: [{ zoneCode: 'remote', thresholdMinor: '12000' }],
+      sellers: [],
+      areas: [{ code: 'remote', names: { en: 'Remote' }, region: 'QLD', deliveryEnabled: false }],
+    };
+    const route = '/promotions/admin/free-delivery';
+    expect((await call('admin', 'get', route, session)).body).toEqual(answer);
+    const change = {
+      expectedVersion: 2,
+      enabled: true,
+      zones: [{ zoneCode: 'remote', thresholdMinor: '12000' }],
+    };
+    expect((await call('admin', 'put', route, session, change)).body).toEqual(answer);
+    expect(calls.at(-1)).toEqual({ name: 'set-free-delivery', input: change });
+    // The tax ruling is no field of this route.
+    const before = calls.length;
+    const refused = await call('admin', 'put', route, session, {
+      ...change,
+      gstRulingConfirmed: true,
     });
-    next = ok({ zoneCode: 'remote', thresholdMinor: 12000n });
-    const set = await call('admin', 'put', '/promotions/admin/free-shipping/remote', session, {
-      thresholdMinor: '12000',
+    expect(refused.status).toBe(400);
+    expect(calls).toHaveLength(before);
+  });
+
+  it('answers the areas and the sellers with their free-delivery amount, and changes many', async () => {
+    await boot();
+    const session = admin();
+    const base = '/promotions/admin/free-delivery';
+    const row = { id: 'metro', name: 'Metro', region: 'QLD', delivers: true, known: true };
+    next = ok({
+      items: [{ ...row, ownMinor: 100n, amountMinor: 100n }],
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      total: 1,
+      hasNext: false,
+      view: 'own',
+      settings: {
+        enabled: false,
+        mode: 'WHOLE_CART',
+        waitingFor: 'tax-ruling',
+        currency: 'AUD',
+        defaultMinor: 9900n,
+        version: 3,
+      },
+      regions: ['QLD'],
     });
-    expect(set.body).toEqual({ zoneCode: 'remote', thresholdMinor: '12000' });
+    const page = await call('admin', 'get', `${base}/areas?view=own&region=QLD`, session);
+    expect(page.headers['cache-control']).toBe('no-store');
+    expect(page.body).toMatchObject({
+      items: [{ ...row, ownMinor: '100', amountMinor: '100' }],
+      settings: { defaultMinor: '9900', version: 3 },
+      regions: ['QLD'],
+    });
     expect(calls.at(-1)).toEqual({
-      name: 'set-threshold',
-      input: { zoneCode: 'remote', thresholdMinor: '12000' },
+      name: 'own-amounts',
+      input: { kind: 'areas', query: { view: 'own', region: 'QLD' } },
     });
+    next = ok({ all: 2, own: 1, default: 1 });
+    expect((await call('admin', 'get', `${base}/sellers/counts`, session)).body).toEqual({
+      all: 2,
+      own: 1,
+      default: 1,
+    });
+    next = ok({ matched: 2, changed: 1, version: 4 });
+    const change = { action: 'set', thresholdMinor: '100', expectedVersion: 3, ids: ['metro'] };
+    const changed = await call('admin', 'post', `${base}/areas/bulk`, session, change);
+    expect([changed.status, changed.body]).toEqual([200, { matched: 2, changed: 1, version: 4 }]);
+    expect(calls.at(-1)).toEqual({ name: 'own-amount-bulk', input: { ...change, kind: 'areas' } });
+
+    // An unknown list and an unknown field never reach a use case; the body cannot name the list.
+    const before = calls.length;
+    expect((await call('admin', 'get', `${base}/zones`, session)).status).toBe(400);
+    for (const extra of [{ gstRulingConfirmed: true }, { kind: 'sellers' }]) {
+      const refused = await call('admin', 'post', `${base}/areas/bulk`, session, {
+        ...change,
+        ...extra,
+      });
+      expect(refused.status).toBe(400);
+    }
+    expect(calls).toHaveLength(before);
   });
 
   it('previews a quote for an admin', async () => {

@@ -11,9 +11,9 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 - `loyalty.point_entries` is the ledger, append-only. Kinds: PENDING, FINAL, REVERSAL, SPEND, EXPIRY,
   CORRECTION. The pair (kind, source, step) is unique per Market, so the same fact is never written
   twice. Every row of a purchase carries the version of the rates, the buyer's plan and the rate.
-- What the next parts must change here: the CHECK on the source of SPEND and CORRECTION names the
-  account and the entry's own number, which does not stop a repeat. PR 6.3 (spending) gives SPEND its
-  own source, so that one reward takes points once; 6.5 and 6.7 do the same for their kinds.
+- The source of a SPEND is its redemption: step 0 takes the points once, step 1 gives them back once.
+  What the next parts must change here: the CHECK on the source of EXPIRY and CORRECTION names the
+  account and the entry's own number, which does not stop a repeat; 6.5 and 6.7 give them their own.
 - `loyalty.accounts` is a buyer's balance: `pending` (can still be sent back) and `available`
   (usable). The row is the lock of every write: `PointsRepository.lockAccount` first, always. Only a
   REVERSAL takes `available` below zero; later points fill it, the buyer never owes money.
@@ -104,7 +104,7 @@ unit that writes; naming the points asks for none.
   and it is never in force. One that began cannot be cancelled: publish another.
 - **A reward keeps its id** from version to version; its kind and, for a plan, the plan cannot change under
   it. A plan reward carries its own number of free deliveries a month (R18). A plan that was retired
-  keeps its rate, and a reward of it may stay; PR 6.3 must not give it while the plan is gone.
+  keeps its rate, and a reward of it may stay; it is not given while the plan is gone.
 - **Limits** are Market config: `loyalty.maxRewardMinor` (one reward) and `loyalty.maxReturnBps` (what the
   points of a purchase may give back, also of the points buyers hold from earlier, higher rates). A free
   delivery and a month of a plan have no price, so they cost at least `loyalty.minDeliveryPoints` and
@@ -115,17 +115,141 @@ unit that writes; naming the points asks for none.
 - **The name** is `loyalty.program_names`, the highest version. It counts at once. Nothing can be published
   before there is one. The audit row has the version only.
 - Publishing gives no points by itself: `loyalty.enabled` and the tax answer still decide. The rewards
-  are only written down; PR 6.3 gives them.
+  are written down here; "Points into rewards" says how a buyer gets one.
 - What this side asks memberships, reporting and identity is bound by `LoyaltyProgramModule`; until then,
   and while plans cannot be read, it answers `loyalty.unavailable`.
+
+## Points into rewards (PR 6.3)
+
+`loyalty` takes the points and gives them back; the reward is made by the module that owns it. Open only
+with both switches of "When points are given". Every kind can be made: store credit (wallet), a coupon and
+a free delivery (promotions, "Coupons made from points" in its notes) and months of a plan (memberships). A
+kind whose module is not bound answers NOT_AVAILABLE and takes no points.
+
+1. **The request** (`POST loyalty/redemptions`, `application/redeem-flow.ts`). The buyer sends the reward,
+   the version whose price was shown, and a `requestKey` per press. Under the lock of the account: the
+   same key answers the same redemption; then the switches, the version, the limits per month and year
+   (calendar, in the Market's zone), 20 a day at most, and the balance. It takes the points (SPEND), writes
+   the redemption with what was promised (HELD) and `loyalty.reward-requested.v1`, all in one unit.
+2. **The making** (`application/make-reward.ts`), as the system, right after by the event, and again by
+   `loyalty.finish-redemptions` (every minute). A customer's request cannot do it: it never gets a system
+   context, which the other modules ask for.
+3. **The end:** DONE with the id of what was made, RETURNED with the points back and a reason, or ENDED for
+   an erased buyer (points and reward are both gone; a reward that was at that moment being made stays with
+   the erased account and is logged as `loyalty.reward-made-after-erasure`). The database checks at commit that a redemption took
+   exactly its points and has them back exactly when it is RETURNED.
+
+The buyer never ends with both or neither, by three rules:
+
+- The owner makes one reward per redemption key and looks the key up **before** any other check, so a
+  repeat answers what was made.
+- `sent_at` is written before the owner is asked. Without it loyalty may give the points back itself. With
+  it, only the owner's own final refusal does; after an unclear answer the redemption waits.
+- A refusal counts only for the try that is the last one begun (`attempts`), so a slow old answer never
+  gives points back for a reward that a later try got. A try asks no owner in the last 30 seconds of its
+  two minutes. What is left: an owner that takes longer than that, a later try that is refused, and a wallet
+  that changes its answer before the first one runs. The buyer then has both; the log says
+  `loyalty.reward-made-after-return` (error). Nobody can take the credit back in the panel yet
+  (FE-20261226-points-credit-take-back).
+
+**Before the first try** the buyer is checked (`infrastructure/facade-buyer-checks.ts`): a verified email, no
+account opened again after an erasure, no refund on its way and no open dispute among the paid orders of
+the last 540 days. An objection gives the points back; the buyer sees EMAIL_NOT_VERIFIED or
+ACCOUNT_CHECK, and only the log says which check it was. A check that cannot be read waits. Accounts that share a card are not
+found, because no module can say so (FE-20261225-points-shared-card-check). Of a buyer with more than
+500 paid orders in that time only the newest 500 are looked at.
+
+**The stop** (`PUT loyalty/admin/program/redemption`, permission `loyalty.program.publish`) is for an
+emergency. Off needs no code and no `expectedVersion`, and every press is written; on needs both. While it is off nobody
+can redeem, points that were not sent to an owner yet go back, and what was sent waits. The
+panel has no button for it yet (FE-20261225-points-stop-button).
+
+**Tries** come after 2, 4, 8 ... minutes, at most 6 hours apart. A buyer who waits for more than 24 hours,
+while nothing is stopped, fails the run of the job (`job.failed` in the log; the first time up to 30 hours
+after the request).
+
+**Before turning the program off or rolling back:** press the stop only after no HELD row with a `sent_at`
+is left, because while stopped nobody asks the owner about it and it waits.
+
+**A new kind of reward** implements `RewardMaker` (`application/ports/reward-makers.ts`) and is bound by a
+module of its own, like `LoyaltyCreditRewardModule`. Store credit is promo credit from `wallet.grantCredit`
+with the reason `points-reward` and the key `points-reward:<redemption>`; its limits and its end are the
+wallet's. ADR-0066 is about spending credit, so it does not ask for a code here; spending this credit
+does.
+
+**Months of a plan** (`LoyaltyPlanRewardModule`) are given by memberships; who is offered them and what
+stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a level taken with points".
+During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
+month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
+
+**ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
+`gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
+module. Owners check the topic of their own reward too, after the key.
+
+**Before `loyalty.enabled`:** `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` set on API and worker (without it the check of
+the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
+PR 6.4), the stop button, the shared card, an alert on `job.failed` and on the two
+`loyalty.reward-made-after-*` lines, the daily check of the sums, the most a free delivery may
+cost, what a paused or cancelled coupon gives back, months given to an erased account, the default plan of
+the months reward, the "?" panel on phones, and an admin's way to take a points credit back
+(FE-20261225-points-stop-button,
+FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check,
+FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused,
+FE-20261225-points-months-erased-account, FE-20261225-points-reward-default-plan,
+FE-20261225-points-closed-accounts-retention,
+FE-20261226-definition-hint-cut-on-phones, FE-20261226-points-credit-take-back). The release that takes points
+credits off Net revenue must be on every node, and its `points-credits` backfill ended (reporting notes,
+"Points credits, deploy").
+Also the end of unused points (PR 6.7): the page says how long points stay, and nothing ends them yet.
+
+## The buyer's pages (PR 6.4)
+
+`GET loyalty/mine` feeds "Points" on `/account/rewards`: balance, points on their way, the rewards with what
+stops each, how long points stay, and the newest five redemptions, so that a buyer who closed the window
+sees where the points went. `plans` names the plans these speak of. Memberships decides which names a buyer
+may read (`MembershipsRewardsFacade.ownPlanNames`: a public plan, one whose months are open to them, the one
+they are on), and of a club that is off none by being public. A reward of a plan without a name is not in
+the answer; what the buyer already took stays in it.
+
+`GET loyalty/mine/earning` feeds the line on the product page and in the cart. It gives the rates of the
+buyer's own level, and the site counts `goods x rate / divisor`, rounded down, as `domain/order-points.ts`
+does. The number is an "about", for signed-in buyers only: the line does not know that a share paid with store
+credit gives nothing, that goods of the buyer's own shop give nothing, or that the level can change
+before the order. A level that cannot be read answers 503 `loyalty.unavailable`, never the base rate, and the
+site then says nothing. Both facades of memberships are bound by `LoyaltyPlanRewardModule`
+(`BUYER_PLANS`); `LoyaltyModule` stays a leaf.
+
+Rules of the site (`apps/web/src/account/rewards/`):
+
+- The name comes from the setting; the unit is always the plain word "points".
+- Before the press the window says the cost, what is left, that the email address must be confirmed and that
+  a reward does not turn back into points.
+- One `requestKey` per reward, with the version it was first sent for, until its answer is clear. After a lost
+  answer Try again, or a new window, asks about the same redemption, also when the prices changed since.
+- Points are taken only from the account the page shows. The session is read before the press is sent, and
+  the request is never sent again with another session's token (two tabs, two accounts).
+- A reward of store credit says when checkout does not take credit yet, and is then never the next step.
+- Then it looks at `GET loyalty/redemptions/:id` for about half a minute. A reward that takes longer is said
+  to be on its way; the page looks again for about ten minutes and shows it when it is there.
+- Free deliveries of a month of a plan are not promised while memberships cannot give them
+  (FE-20261225-points-plan-free-deliveries).
+- While the program is off, or before the first version, no page says anything about points.
 
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
 and usable points end with one EXPIRY row and the account closes for good, also when there was none, so
-a late order event writes nothing. The rows stay with ids only. A shortage stays on the closed account.
+a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.4: no migration. API first, then the site; when rolling back, the site first. An older API answers
+404 for the earning route, and the site then says nothing.
+
+PR 6.3: migration `loyalty_redemptions`, then API and worker together: an older worker does not know
+`loyalty.reward-requested.v1`. `down.sql` refuses once a redemption exists; stop redemptions first when
+rolling back the code. The program must be off or stopped until every node runs it. `down.sql` also
+forgets the stop: after another up, redemption is on again.
 
 PR 6.2: migration `loyalty_program_terms`, then API and worker together, before the first publication: an
 older node does not know cancelled versions. `down.sql` refuses once a version is published.

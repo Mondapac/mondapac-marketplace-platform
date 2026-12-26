@@ -61,6 +61,14 @@ export class InMemoryMembers implements MembersRepository {
     );
   }
 
+  sourceOfRedemption(market: MarketContext, redemptionId: Id<'LoyaltyRedemption'>) {
+    return Promise.resolve(
+      this.sources.find(
+        (row) => row.marketId === market.marketId && row.points?.redemptionId === redemptionId,
+      ) ?? null,
+    );
+  }
+
   changesOf(market: MarketContext, memberId: MemberId, limit: number) {
     return Promise.resolve(
       this.changes

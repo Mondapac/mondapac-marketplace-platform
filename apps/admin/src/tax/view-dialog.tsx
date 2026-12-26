@@ -1,7 +1,8 @@
 'use client';
 
 import { Button, Dialog } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { isolate } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { percentOf, rateOf, rateRows } from './rates.ts';
 import type { Decision, RateTable, RateVersion, RateVersionList } from './types.ts';
@@ -24,6 +25,7 @@ export function ViewDialog({
 }) {
   const t = useTranslations('tax.view');
   const tt = useTranslations('tax');
+  const locale = useLocale();
   const labelOf = useRateLabels(list.categories);
   const instant = useInstant();
   const rates: RateTable | null = version === null ? list.builtIn : version.rates;
@@ -40,7 +42,7 @@ export function ViewDialog({
     [tt('col.starts'), starts],
     ...rateRows(list.categories).map((row): [string, string] => {
       const bps = rates === null ? null : rateOf(rates, row);
-      return [labelOf(row), bps === null ? tt('unreadable') : percentOf(bps)];
+      return [labelOf(row), bps === null ? tt('unreadable') : percentOf(bps, locale)];
     }),
     ...(version === null
       ? []
@@ -57,7 +59,7 @@ export function ViewDialog({
     <Dialog
       open
       size="form"
-      title={version === null ? tt('built-in') : version.name}
+      title={version === null ? tt('built-in') : isolate(version.name, locale)}
       onClose={onClose}
       actions={
         <Button variant="secondary" onClick={onClose}>
@@ -69,7 +71,9 @@ export function ViewDialog({
         {lines.map(([label, text], i) => (
           <div key={`${String(i)}-${label}`} className="contents">
             <dt className="text-sm text-fg-muted">{label}</dt>
-            <dd className="m-0 mb-2 whitespace-pre-line break-words sm:mb-0">{text}</dd>
+            <dd className="m-0 mb-2 whitespace-pre-line break-words sm:mb-0">
+              <bdi>{text}</bdi>
+            </dd>
           </div>
         ))}
       </dl>

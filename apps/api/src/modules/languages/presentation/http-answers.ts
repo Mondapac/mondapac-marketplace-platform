@@ -17,7 +17,8 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'languages.own-scope': 409,
   'languages.sign-off-not-found': 404,
   'languages.legal-english-missing': 409,
-  'languages.legal-translation-incomplete': 409,
+  'languages.legal-english-changed': 409,
+  'languages.legal-pages-unavailable': 503,
   'languages.native-review-done': 409,
   'file.infected': 422,
   'file.scan-unavailable': 503,
@@ -124,7 +125,12 @@ export function refusal(
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (Array.isArray(error.problems)) return fail(status, error.code, { problems: error.problems });
   if (typeof error.actionKey === 'string') {
-    return fail(status, error.code, { actionKey: error.actionKey });
+    // The subject, when the server made it: what the code has to be for.
+    const { actionKey, subject } = error;
+    return fail(status, error.code, {
+      actionKey,
+      ...(typeof subject === 'string' ? { subject } : {}),
+    });
   }
   if (typeof error.checksLeft === 'number') {
     return fail(status, error.code, { checksLeft: error.checksLeft });

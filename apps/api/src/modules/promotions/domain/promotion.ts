@@ -266,6 +266,10 @@ export function promisesWholeSite(text: string): boolean {
   return WHOLE_SITE_WORDS.some((word) => word.test(plain));
 }
 
+/** What the platform keeps a promotion of its own for: the coupons buyers make from their points. */
+export const SYSTEM_PURPOSES = ['POINTS_REWARD'] as const;
+export type SystemPurpose = (typeof SYSTEM_PURPOSES)[number];
+
 /** A stored promotion. */
 export interface PromotionRecord extends PromotionDraft {
   readonly id: Id<'Promotion'>;
@@ -281,7 +285,18 @@ export interface PromotionRecord extends PromotionDraft {
   /** An admin approved (or reviewed) this exact promotion; lifts the cautious limit of a seller's fixed reward. */
   readonly priorApproved: boolean;
   readonly pausedBy: PausedBy | null;
-  readonly createdByAccountId: Id<'Account'>;
+  /**
+   * Set on a promotion the platform keeps for itself (one per purpose and Market): nobody made it, so
+   * nobody edits it, and only the coupons of its purpose come from it. Absent or null: an ordinary one.
+   */
+  readonly systemPurpose?: SystemPurpose | null;
+  /**
+   * Never stored: set by a personal coupon for one free delivery (domain/coupon.ts), which takes one
+   * delivery charge off instead of an amount off the goods.
+   */
+  readonly oneDelivery?: boolean;
+  /** Null for a promotion the platform keeps for itself (`systemPurpose`). */
+  readonly createdByAccountId: Id<'Account'> | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
@@ -384,6 +399,14 @@ export function layerOf(
       return 'SHIPPING';
   }
 }
+
+/** The layer a promotion is calculated in: its type's, or delivery for a coupon for one free delivery. */
+export const layerOfRecord = (
+  record: Pick<PromotionRecord, 'ownerSellerId' | 'oneDelivery'> & { readonly type: DiscountType },
+): ReturnType<typeof layerOf> =>
+  record.oneDelivery === true
+    ? 'SHIPPING'
+    : layerOf(record.type, record.ownerSellerId === null ? 'platform' : 'seller');
 
 /** The platform's share of a promotion's discounts, in basis points. */
 export function platformShareBps(funding: Funding, splitBps: number | null): number {

@@ -25,8 +25,22 @@ export interface SlideImageFacts {
   readonly popup?: PictureSize | null;
 }
 
-/** The part of the library a list shows: pictures with a popup size, or with a tall one. */
-export type SlideImageShape = 'popup' | 'mobile';
+/**
+ * The part of the library a list shows: pictures with a popup size, with a tall one, or `wide`:
+ * those uploaded as a wide picture alone. A tall or a popup upload has a wide cut too, which nobody
+ * chose, so it is not one of them.
+ */
+export const SLIDE_IMAGE_SHAPES = ['popup', 'mobile', 'wide'] as const;
+export type SlideImageShape = (typeof SLIDE_IMAGE_SHAPES)[number];
+
+/** Whether a picture with these facts belongs to that part. */
+export function hasShape(
+  { hasMobile, popup = null }: SlideImageFacts,
+  shape: SlideImageShape,
+): boolean {
+  if (shape === 'mobile') return hasMobile;
+  return shape === 'popup' ? popup !== null : !hasMobile && popup === null;
+}
 
 /** A new slide image, its files already written. */
 export interface NewSlideImage {

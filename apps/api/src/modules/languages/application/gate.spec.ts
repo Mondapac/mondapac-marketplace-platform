@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { buildManifest, type Manifest } from '@mondapac/translation-kit';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeStepUp } from '../../../../test/support/step-up-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -17,11 +18,13 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { createXlsxParser } from '../../../platform/xlsx-import/xlsx-import-parser';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
-import type { FixedListCount } from '../domain/publish-gate';
+import type { FixedListCount, LegalPage } from '../domain/publish-gate';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
+import { LegalPagesRegistry } from '../infrastructure/legal-pages-registry';
 import { FixedListsRegistry } from '../infrastructure/fixed-lists-registry';
 import { StorePublishGate, type GateDependencies } from './gate-flow';
+import { InMemoryLegalPages } from './testing/in-memory-legal-pages';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
 import { InMemorySignOffFiles, InMemorySignOffs } from './testing/in-memory-sign-offs';
 import { InMemoryTranslations } from './testing/in-memory-translations';
@@ -37,8 +40,9 @@ import { ViewTurnOffImpact } from './use-cases/view-turn-off-impact.use-case';
 import { BuyerLanguageCountRegistryImpl } from '../infrastructure/buyer-language-count-registry';
 
 // The full publish gate in memory on both Market fixtures (ADR-0057 decision 7; language module
-// build phase 10): the six checks, the lawyer's sign-off of each legal page (refused until the
-// page is ready, voided when its English changes) and the native reviewer's one-time sign-off.
+// build phase 10): the six checks, the lawyer's one sign-off of the English legal pages for the whole
+// Market (refused until every page is published, voided when the English of one changes) and the
+// native reviewer's one-time sign-off.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-06T02:00:00Z');
@@ -69,13 +73,15 @@ class RecordingAudit implements AuditWriter {
 
 const SITE = {
   header: { search: 'Search' },
-  legal: {
-    terms: { body: 'Our terms of service' },
-    privacy: { body: 'How we keep your data' },
-    cookies: { body: 'The cookies we use' },
-  },
 };
-const MAIL = new Map([['notifications.order.subject', 'Your order']]);
+/** The English of the legal pages, as storefront publishes them. */
+const LEGAL = {
+  terms: 'Our terms of service',
+  privacy: 'How we keep your data',
+  cookies: 'The cookies we use',
+  'seller-terms': 'What a seller agrees to',
+};
+const MAIL = new Map([['notifications.order-shipped.subject', 'Your order']]);
 // The gate is about the site: no count, sign-off or answer below may move because these exist.
 const PANELS = {
   admin: { nav: { home: 'Home' }, legal: { terms: 'Terms' } },
@@ -116,6 +122,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
   let files: InMemorySignOffFiles;
   let lists: FixedListCount[] | null;
   let buyers: number | null;
+  let legalPages: InMemoryLegalPages;
   let audit: RecordingAudit;
   let store: TranslationsDependencies;
   let deps: GateDependencies;
@@ -139,9 +146,14 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     });
   const view = (language: unknown = 'fa', context = admin()) =>
     new ViewLanguageGate(gate, deps).execute(context, { language });
-  const signOff = (input: Record<string, unknown>, context = admin()) =>
+  const publish = (page: LegalPage, english: string) =>
+    legalPages.publish(page, english, clock.now());
+  const publishAll = (pages: Readonly<Record<string, string>> = LEGAL) => {
+    for (const [page, english] of Object.entries(pages)) publish(page as LegalPage, english);
+  };
+  const signOff = async (input: Record<string, unknown> = {}, context = admin()) =>
     new AddLegalSignOff(gate, deps).execute(context, {
-      language: 'fa',
+      legalVersion: ok(await view()).legalVersion ?? '0'.repeat(12),
       lawyerName: 'Sara Ahmadi',
       signedOn: '2026-12-01',
       file: PDF,
@@ -151,50 +163,8 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     new SignNativeReview(gate, deps).execute(context, { language: 'fa' });
   const translateAll = async () => {
     ok(await save('header.search', 'جستجو'));
-    ok(await save('legal.terms.body', 'شرایط ما'));
-    ok(await save('legal.privacy.body', 'حریم خصوصی'));
-    ok(await save('legal.cookies.body', 'کوکی‌ها'));
-    ok(await save('notifications.order.subject', 'سفارش شما'));
+    ok(await save('notifications.order-shipped.subject', 'سفارش شما'));
   };
-  const reviewLegal = async () => {
-    // Legal texts are sensitive: a second person approves them.
-    for (const [key, row] of (await translations.ofLanguage(market, 'fa')).map(
-      (r) => [r.key, r] as const,
-    )) {
-      if (row.status !== 'needs-approval') continue;
-      const approved = await translations.update(
-        market,
-        {
-          id: row.id,
-          expectedVersion: row.version,
-          text: row.text,
-          status: 'reviewed',
-          englishFingerprint: row.englishFingerprint,
-          sensitive: row.sensitive,
-          authorAccountId: row.authorAccountId,
-          ai: row.ai,
-          approvedByAccountId: REVIEWER,
-          at: T0,
-        },
-        {
-          id: id<'TranslationRevision'>(0x900 + key.length),
-          translationId: row.id,
-          ai: null,
-          language: 'fa',
-          key,
-          version: row.version + 1,
-          action: 'approve',
-          text: row.text,
-          status: 'reviewed',
-          englishFingerprint: row.englishFingerprint,
-          changedAt: T0,
-          changedBy: REVIEWER,
-        },
-      );
-      if (!approved) throw new Error('approve');
-    }
-  };
-
   beforeEach(async () => {
     clock = new FixedClock(T0);
     manifest = manifestOf(100, SITE);
@@ -203,6 +173,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     signOffs = new InMemorySignOffs();
     files = new InMemorySignOffFiles();
     lists = fullLists();
+    legalPages = new InMemoryLegalPages();
     audit = new RecordingAudit();
     const unitOfWork = new FakeUnitOfWork();
     const ids = new SequenceIdGenerator(clock);
@@ -219,6 +190,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: fullTranslatorAccess,
+      stepUp: new FakeStepUp(),
     };
     buyers = 12;
     deps = {
@@ -232,6 +204,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
         expectedLists: FIXED_LISTS,
         count: () => Promise.resolve(lists),
       },
+      legalPages,
       buyers: { count: () => Promise.resolve(buyers) },
       defaults,
       manifest: { current: () => manifest },
@@ -254,14 +227,15 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
   });
 
   it('starts with every text check not done and the legal pages not signed', async () => {
+    publishAll();
     const gateView = ok(await view());
     expect(gateView).toMatchObject({ language: 'fa', state: 'draft', ready: false });
     expect(gateView.checks).toEqual([
-      { id: 'site-text', done: false, progress: { done: 0, total: 4 } },
+      { id: 'site-text', done: false, progress: { done: 0, total: 1 } },
       { id: 'buyer-emails', done: false, progress: { done: 0, total: 1 } },
       { id: 'fixed-lists', done: true, progress: { done: 15, total: 15 } },
       { id: 'claim-words', done: true, progress: null },
-      { id: 'legal-pages', done: false, progress: { done: 0, total: 3 } },
+      { id: 'legal-pages', done: false, progress: { done: 0, total: 4 } },
       { id: 'native-review', done: false, progress: null },
     ]);
     expect(gateView.checksLeft).toBe(4);
@@ -269,23 +243,30 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       'not-signed',
       'not-signed',
       'not-signed',
+      'not-signed',
     ]);
+    expect(gateView.legalSignOff).toBeNull();
+    expect(gateView.legalVersion).toMatch(/^[0-9a-f]{12}$/);
   });
 
-  it('turns green once every text is Reviewed, each legal page signed and a native reviewer signed', async () => {
+  it('turns green with every text Reviewed, one lawyer sign-off and a native reviewer', async () => {
     await translateAll();
-    expect(failure(await signOff({ page: 'terms' }))).toEqual({
-      code: 'languages.legal-translation-incomplete',
-    });
-    await reviewLegal();
-    for (const page of ['terms', 'privacy', 'cookies']) ok(await signOff({ page }));
+    publishAll();
+    ok(await signOff());
     expect(ok(await signNative())).toEqual({ signedAt: T0 });
     const gateView = ok(await view());
     expect(gateView).toMatchObject({ ready: true, checksLeft: 0 });
-    expect(gateView.legalPages[0]).toMatchObject({
-      page: 'terms',
-      status: 'signed',
-      signOff: { lawyerName: 'Sara Ahmadi', fileSize: Buffer.from(PDF, 'base64').length },
+    expect(gateView.legalPages).toEqual(
+      ['terms', 'privacy', 'cookies', 'seller-terms'].map((page) => ({
+        page,
+        status: 'signed',
+        versionNo: 1,
+        publishedAt: T0,
+      })),
+    );
+    expect(gateView.legalSignOff).toMatchObject({
+      lawyerName: 'Sara Ahmadi',
+      fileSize: Buffer.from(PDF, 'base64').length,
     });
     expect(gateView.nativeReview).toEqual({ signedAt: T0, byYou: false });
     expect(ok(await view('fa', admin(REVIEWER))).nativeReview?.byYou).toBe(true);
@@ -294,9 +275,13 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       checksLeft: 0,
       nativeReviewer: REVIEWER,
     });
-    expect(audit.rows.map((row) => row.action)).toEqual(
-      expect.arrayContaining(['languages.legal-sign-off.added', 'languages.native-review.signed']),
-    );
+    expect(audit.rows.filter((row) => row.action.includes('sign'))).toMatchObject([
+      {
+        action: 'languages.site-legal-sign-off.added',
+        after: { pages: ['terms', 'privacy', 'cookies', 'seller-terms'] },
+      },
+      { action: 'languages.native-review.signed' },
+    ]);
   });
 
   it('waits for the running release to judge the stored texts with its claim words', async () => {
@@ -311,55 +296,132 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(await claimWords()).toBe(true);
   });
 
-  it('voids a legal sign-off when the English of its page changes', async () => {
-    await translateAll();
-    await reviewLegal();
-    ok(await signOff({ page: 'terms' }));
-    manifest = manifestOf(200, {
-      ...SITE,
-      legal: { ...SITE.legal, terms: { body: 'Our new terms of service' } },
-    });
-    ok(await sync());
-    const gateView = ok(await view());
-    expect(gateView.legalPages[0]).toMatchObject({ page: 'terms', status: 'english-changed' });
-    expect(gateView.legalPages[0]?.signOff).not.toBeNull();
-  });
-
-  it('voids a legal sign-off when a text of its page is edited after it', async () => {
-    await translateAll();
-    await reviewLegal();
-    ok(await signOff({ page: 'privacy' }));
-    expect(ok(await view()).legalPages[1]).toMatchObject({ page: 'privacy', status: 'signed' });
-    const row = (await translations.ofLanguage(market, 'fa')).find(
-      (r) => r.key === 'legal.privacy.body',
-    );
-    ok(await save('legal.privacy.body', 'حریم خصوصی شما', row?.version));
-    // Waiting for approval: not signed.
-    expect(ok(await view()).legalPages[1]).toMatchObject({ status: 'translation-changed' });
-    await reviewLegal();
-    // Reviewed again, but not the text the lawyer read.
-    const gateView = ok(await view());
-    expect(gateView.legalPages[1]).toMatchObject({ status: 'translation-changed' });
-    expect(gateView.legalPages[1]?.signOff).not.toBeNull();
-    ok(await signOff({ page: 'privacy' }));
-    expect(ok(await view()).legalPages[1]).toMatchObject({ status: 'signed' });
-  });
-
-  it('refuses a sign-off of a page with no English, and checks every field', async () => {
-    manifest = manifestOf(200, { header: SITE.header });
-    ok(await sync());
-    expect(failure(await signOff({ page: 'terms' }))).toEqual({
-      code: 'languages.legal-english-missing',
-    });
-    expect(ok(await view()).legalPages.map((p) => p.status)).toEqual([
-      'english-missing',
-      'english-missing',
-      'english-missing',
+  it('counts one sign-off for every language of the Market', async () => {
+    publishAll();
+    ok(await signOff());
+    const [fa] = languages.rows.get(market.marketId) ?? [];
+    languages.rows.set(market.marketId, [
+      fa!,
+      { ...fa!, id: id<'MarketLanguage'>(0x703), language: 'ar' },
     ]);
+    const legalOf = async (language: string) =>
+      ok(await view(language)).checks.find((check) => check.id === 'legal-pages');
+    expect(await legalOf('ar')).toEqual({
+      id: 'legal-pages',
+      done: true,
+      progress: { done: 4, total: 4 },
+    });
+    expect(await legalOf('ar')).toEqual(await legalOf('fa'));
+  });
+
+  it('stays closed and signs nothing while the published pages cannot be read', async () => {
+    publishAll();
+    ok(await signOff());
+    const { legalVersion } = ok(await view());
+    legalPages.unavailable = true;
+    const gateView = ok(await view());
+    expect(gateView.legalVersion).toBeNull();
+    expect(new Set(gateView.legalPages.map((entry) => entry.status))).toEqual(
+      new Set(['unavailable']),
+    );
+    expect(gateView.checks.find((check) => check.id === 'legal-pages')).toEqual({
+      id: 'legal-pages',
+      done: false,
+      progress: null,
+    });
+    expect(failure(await signOff({ legalVersion }))).toEqual({
+      code: 'languages.legal-pages-unavailable',
+    });
+    expect(files.objects.size).toBe(1);
+  });
+
+  it('reads every legal page from its owner, and answers unknown until bound or when one fails', async () => {
+    const registry = new LegalPagesRegistry();
+    expect(await registry.read(admin())).toBeNull();
+    publishAll({ terms: LEGAL.terms });
+    const asked: string[] = [];
+    registry.bind({
+      publishedVersion: async (_context, page) => {
+        asked.push(page);
+        return (await legalPages.read())?.[page as LegalPage] ?? null;
+      },
+    });
+    expect(await registry.read(admin())).toEqual(await legalPages.read());
+    expect(asked).toEqual(['terms', 'privacy', 'cookies', 'seller-terms']);
+    registry.bind({
+      publishedVersion: (_context, page) =>
+        page === 'cookies' ? Promise.reject(new Error('down')) : Promise.resolve(null),
+    });
+    expect(await registry.read(admin())).toBeNull();
+  });
+
+  it('voids the sign-off when the English of one legal page changes, whichever it is', async () => {
+    publishAll();
+    ok(await signOff());
+    for (const page of ['terms', 'seller-terms'] as const) {
+      publish(page, `${LEGAL[page]}, changed`);
+      const gateView = ok(await view());
+      expect(gateView.legalPages.filter((entry) => entry.status !== 'signed')).toMatchObject([
+        { page, status: 'english-changed' },
+      ]);
+      expect(gateView.checks.find((check) => check.id === 'legal-pages')).toMatchObject({
+        done: false,
+        progress: { done: 3, total: 4 },
+      });
+      // The sign-off is still shown, and the old English put back is the English that was signed.
+      expect(gateView.legalSignOff).not.toBeNull();
+      publish(page, LEGAL[page]);
+      expect(ok(await view()).legalPages.every((entry) => entry.status === 'signed')).toBe(true);
+    }
+    // A new sign-off counts for the new English.
+    publish('privacy', 'How we keep your data now');
+    ok(await signOff());
+    expect(ok(await view()).legalPages.every((entry) => entry.status === 'signed')).toBe(true);
+  });
+
+  it('refuses a sign-off while a legal page is not published', async () => {
+    const { cookies, ...others } = LEGAL;
+    publishAll(others);
+    const gateView = ok(await view());
+    expect(gateView.legalVersion).toBeNull();
+    expect(gateView.legalPages[2]).toEqual({
+      page: 'cookies',
+      status: 'english-missing',
+      versionNo: null,
+      publishedAt: null,
+    });
+    expect(failure(await signOff())).toEqual({ code: 'languages.legal-english-missing' });
+    expect(files.objects.size).toBe(0);
+    publish('cookies', cookies);
+    ok(await signOff());
+  });
+
+  it('refuses a sign-off for other English than the admin was shown', async () => {
+    publishAll();
+    const { legalVersion } = ok(await view());
+    publish('terms', 'Our new terms of service');
+    expect(failure(await signOff({ legalVersion }))).toEqual({
+      code: 'languages.legal-english-changed',
+    });
+    expect(files.objects.size).toBe(0);
+
+    // Published while the file was being stored: nothing is written either.
+    const store = files.store.bind(files);
+    files.store = async (...args) => {
+      publish('terms', 'Our newest terms of service');
+      return store(...args);
+    };
+    expect(failure(await signOff())).toEqual({ code: 'languages.legal-english-changed' });
+    expect(ok(await view()).legalSignOff).toBeNull();
+    expect(audit.rows).toEqual([]);
+  });
+
+  it('checks every field of a sign-off', async () => {
+    publishAll();
     expect(
       failure(
         await signOff({
-          page: 'about',
+          legalVersion: 'terms',
           lawyerName: ' ',
           signedOn: '2027-01-01',
           file: 'not base64!',
@@ -368,49 +430,33 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     ).toEqual({
       code: 'validation.failed',
       fields: [
-        { path: 'page', code: 'value' },
+        { path: 'legalVersion', code: 'value' },
         { path: 'lawyerName', code: 'value' },
         { path: 'signedOn', code: 'value' },
         { path: 'file', code: 'value' },
       ],
     });
-    expect(failure(await signOff({ page: 'terms', signedOn: '2026-02-30' }))).toMatchObject({
+    expect(failure(await signOff({ signedOn: '2026-02-30' }))).toMatchObject({
       code: 'validation.failed',
     });
-    expect(failure(await signOff({ page: 'terms', lawyerName: 'Sara‮Ahmadi' }))).toMatchObject({
+    expect(failure(await signOff({ lawyerName: 'Sara\u202eAhmadi' }))).toMatchObject({
       code: 'validation.failed',
     });
   });
 
   it('stores only a PDF and serves it back to a viewer', async () => {
-    await translateAll();
-    await reviewLegal();
+    publishAll();
     const notPdf = Buffer.from('<html>').toString('base64');
-    expect(failure(await signOff({ page: 'terms', file: notPdf }))).toEqual({
-      code: 'file.unsupported-type',
-    });
+    expect(failure(await signOff({ file: notPdf }))).toEqual({ code: 'file.unsupported-type' });
     files.unavailable = true;
-    expect(failure(await signOff({ page: 'terms' }))).toEqual({
-      code: 'file.storage-unavailable',
-    });
+    expect(failure(await signOff())).toEqual({ code: 'file.storage-unavailable' });
     files.unavailable = false;
-    const added = ok(await signOff({ page: 'terms' }));
-    const file = ok(
-      await new ReadLegalSignOffFile(gate, deps).execute(admin(), {
-        language: 'fa',
-        id: added.id,
-      }),
-    );
-    expect(file).toMatchObject({ page: 'terms', language: 'fa' });
-    expect(file.bytes.toString('base64')).toBe(PDF);
-    expect(
-      failure(
-        await new ReadLegalSignOffFile(gate, deps).execute(admin(), {
-          language: 'ar',
-          id: added.id,
-        }),
-      ),
-    ).toEqual({ code: 'languages.sign-off-not-found' });
+    const added = ok(await signOff());
+    const readFile = (fileId: unknown) =>
+      new ReadLegalSignOffFile(gate, deps).execute(admin(), { id: fileId });
+    expect(ok(await readFile(added.id)).bytes.toString('base64')).toBe(PDF);
+    expect(failure(await readFile(id(0x999)))).toEqual({ code: 'languages.sign-off-not-found' });
+    expect(failure(await readFile('x'))).toMatchObject({ code: 'validation.failed' });
   });
 
   it('takes one native sign-off per language, only before the first publish', async () => {
@@ -473,7 +519,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(failure(await signNative(actingAs(admin(REVIEWER))))).toEqual({
       code: 'access.denied',
     });
-    expect(failure(await signOff({ page: 'terms' }, actingAs(admin())))).toEqual({
+    expect(failure(await signOff({}, actingAs(admin())))).toEqual({
       code: 'access.denied',
     });
   });

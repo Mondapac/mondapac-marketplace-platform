@@ -1,7 +1,8 @@
+import { platformLanguage } from '@mondapac/ui/languages';
 import { Badge, Card, DataList, EmailText, LoadError, PageHeader } from '@mondapac/ui';
+import { offeredLanguages } from '../../../../src/i18n/panel-language.ts';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { PasswordCard } from '../../../../src/profile/password-card.tsx';
-import { PANEL_LANGUAGES } from '../../../../src/profile/languages.ts';
 import { ProfileEditor } from '../../../../src/profile/profile-editor.tsx';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { panelConfig } from '../../../../src/server/config.ts';
@@ -25,6 +26,7 @@ export default async function ProfilePage() {
     return <LoadError message={t('profile.unavailable')} retryLabel={t('load.retry')} />;
   }
   const { session } = gate;
+  const languages = await offeredLanguages();
   const title = t('profile.title');
   const config = panelConfig();
   const status = session.secondFactorActive ? (
@@ -52,9 +54,8 @@ export default async function ProfilePage() {
             {
               label: t('profile.language'),
               value:
-                session.locale !== null &&
-                (PANEL_LANGUAGES as readonly string[]).includes(session.locale)
-                  ? t(`profile.language-${session.locale}`)
+                session.locale !== null && languages.includes(session.locale)
+                  ? (platformLanguage(session.locale)?.nativeName ?? session.locale)
                   : t('profile.language-default'),
             },
             {
@@ -79,6 +80,7 @@ export default async function ProfilePage() {
           timezone={session.timezone}
           locale={session.locale}
           zones={ZONES}
+          languages={languages}
           csrfToken={session.csrfToken}
         />
         <PasswordCard

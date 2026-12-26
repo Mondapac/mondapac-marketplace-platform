@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-mail-frame-translated",
+  "area": "content",
+  "title": "Frame of a translated mail in the language of the mail",
+  "desc": "The label above the heading (Your order), the footer line and Need help are English in every language, and in a right-to-left mail their full stop stands at the wrong end. Give them translation keys, and wrap them in dir=ltr while they are English. Also: a paragraph right after a card has no space above it, and the preview line of the confirmation mails is only Thank you.",
+  "src": "PR email texts 0.1, review by Reza",
+  "date": "2026-12-25",
+  "trig": "Before the first right-to-left language is published",
+  "prio": "پایین",
+  "status": "موکول"
+}

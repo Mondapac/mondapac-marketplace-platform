@@ -68,8 +68,8 @@ const fail = (status: number, code: string, details?: object) => ({
   ok: false as const,
   failure: { status, code, ...(details === undefined ? {} : { details }) },
 });
-const wrap = (node: ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
+const wrap = (node: ReactNode, locale = 'en-AU') => (
+  <NextIntlClientProvider locale={locale} messages={messages}>
     <StepUpProvider>{node}</StepUpProvider>
   </NextIntlClientProvider>
 );
@@ -102,7 +102,7 @@ describe('rate helpers', () => {
   it('parses 0 to 50 with up to two decimals into basis points, and back', () => {
     expect(['10', '7,5', '0.25', '50'].map(parsePercent)).toEqual([1000, 750, 25, 5000]);
     for (const bad of ['50.01', '1.234', '-1', '', 'abc']) expect(parsePercent(bad)).toBeNull();
-    expect([1000, 750, 0].map(percentOf)).toEqual(['10%', '7.5%', '0%']);
+    expect([1000, 750, 0].map((bps) => percentOf(bps, 'en-AU'))).toEqual(['10%', '7.5%', '0%']);
   });
 
   it('shows a start on the clock of the Market, and the first day one may have', () => {
@@ -113,6 +113,11 @@ describe('rate helpers', () => {
     expect(firstStartDay('2026-12-24T13:00:00Z', ZONE)).toBe('2026-12-25');
     expect(firstStartDay('2026-12-24T14:00:00Z', ZONE)).toBe('2026-12-26');
     expect(firstStartDay('2026-12-31T00:00:00Z', 'UTC')).toBe('2027-01-01');
+  });
+
+  it('keeps a rate and the place of a start whole on a right-to-left page', () => {
+    expect(percentOf(750, 'fa-AU')).toBe('\u20667.5%\u2069');
+    expect(startInMarket('2027-06-30T14:00:00Z', 'fa-AU', ZONE)).toMatch(/\u2068Brisbane\u2069$/);
   });
 
   it('checks a reason and names every refusal', () => {
@@ -154,6 +159,16 @@ describe('the versions', () => {
         .getAllByText(/^\d+%$/)
         .map((cell) => cell.textContent),
     ).toEqual(['10%', '0%', '10%']);
+  });
+
+  it('gives a name its own direction', () => {
+    render(
+      wrap(
+        <RatesPanel initial={listOf([version(4)])} canManage={false} csrfToken="csrf" />,
+        'fa-AU',
+      ),
+    );
+    expect(screen.getByText('Food rates 4').tagName).toBe('BDI');
   });
 
   it('shows each version with its state, its start in the Market and what may be done', () => {

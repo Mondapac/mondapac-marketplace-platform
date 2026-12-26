@@ -1,20 +1,18 @@
-import { fill, renderTemplate, templateFor } from './message-templates';
-import {
-  orderAcceptedMail,
-  orderConfirmationMail,
-  orderReadyMail,
-  orderShippedMail,
-  sellerNewOrderMail,
-} from './order-mail';
+import { fill, isTranslated, renderTemplate, templateFor } from './message-templates';
+import { sellerNewOrderMail } from './order-mail';
 
 describe('message templates', () => {
   it('picks the exact locale, then its language, then English', () => {
-    expect(templateFor('order-shipped', 'en-AU')).toBe(templateFor('order-shipped', 'en'));
+    expect(templateFor('seller-new-order', 'en-AU')).toBe(templateFor('seller-new-order', 'en'));
     // A Market locale with no text of its own (ZZ is ja-JP) falls back to English.
-    expect(templateFor('order-shipped', 'ja-JP')).toBe(templateFor('order-shipped', 'en'));
-    expect(templateFor('order-shipped', '')).toBe(templateFor('order-shipped', 'en'));
-    expect(templateFor('order-shipped', 'constructor')).toBe(templateFor('order-shipped', 'en'));
-    expect(templateFor('order-shipped', '__proto__')).toBe(templateFor('order-shipped', 'en'));
+    expect(templateFor('seller-new-order', 'ja-JP')).toBe(templateFor('seller-new-order', 'en'));
+    expect(templateFor('seller-new-order', '')).toBe(templateFor('seller-new-order', 'en'));
+    expect(templateFor('seller-new-order', 'constructor')).toBe(
+      templateFor('seller-new-order', 'en'),
+    );
+    expect(templateFor('seller-new-order', '__proto__')).toBe(
+      templateFor('seller-new-order', 'en'),
+    );
   });
 
   it('fills a slot once: a value that holds a slot is not expanded again', () => {
@@ -22,98 +20,62 @@ describe('message templates', () => {
     expect(fill('Hello {missing}', {})).toBe('Hello {missing}');
   });
 
-  it('leaves no unfilled slot in any template', () => {
-    const mails = [
-      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'https://s.test/o1' }),
-      sellerNewOrderMail({ reference: 's1', lines: [] }),
-      orderShippedMail({ reference: 'o1', carrier: 'AP', trackingRef: null, orderUrl: 'u' }),
-      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'u', acceptance: 'accepted' }),
-      orderConfirmationMail({ reference: 'o1', lines: [], orderUrl: 'u', acceptance: 'awaiting' }),
-      orderAcceptedMail({ reference: 'o1', orderUrl: 'u' }),
-      orderReadyMail({ reference: 'o1', orderUrl: 'u' }),
-    ];
-    for (const mail of mails) expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}/);
-    // Seller text that looks like a slot or a replacement pattern stays inert.
-    const odd = orderShippedMail({
-      reference: 'o1',
-      carrier: '{orderId} $&',
-      trackingRef: null,
-      orderUrl: 'u',
-    });
-    expect(odd.text).toContain('Carrier: {orderId} $&');
-  });
-
-  it('keeps the shipped mail layout with and without a tracking number', () => {
-    const base = { reference: 'o1', carrier: 'Australia Post', orderUrl: 'https://s.test/o1' };
-    expect(orderShippedMail({ ...base, trackingRef: 'AP1' }).text).toBe(
-      [
-        'Shipped',
-        '',
-        'Good news: a seller has shipped part of your order.',
-        '',
-        'Order reference: o1',
-        'Carrier: Australia Post',
-        'Tracking number: AP1',
-        '',
-        'View your order (you will be asked to sign in):',
-        'https://s.test/o1',
-        '',
-      ].join('\n'),
-    );
-    expect(
-      orderShippedMail({ ...base, trackingRef: null, trackingUrl: 'https://t.example/x' }).text,
-    ).toContain(
-      'Carrier: Australia Post\nTrack your delivery: https://t.example/x\n\nView your order',
-    );
-    expect(orderShippedMail({ ...base, trackingRef: null }).text).toContain(
-      'Carrier: Australia Post\n\nView your order',
-    );
+  it('leaves no unfilled slot', () => {
+    const mail = sellerNewOrderMail({ reference: 's1', lines: [] });
+    expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}/);
   });
 });
 
 describe('translated texts (language module phase 9)', () => {
-  const values = { reference: 'MP-1', orderUrl: 'https://s.test/o1' };
-  it('uses a translated body and subject together, filling the slots once', () => {
-    const out = renderTemplate('order-accepted', 'en-AU', values, {
-      'notifications.order-accepted.subject': 'S {reference}',
-      'notifications.order-accepted.body': 'B {reference} {orderUrl}',
-    });
-    expect(out.subject).toBe('S MP-1');
-    expect(out.text).toBe('B MP-1 https://s.test/o1');
-    expect(out.family).toBe('order');
-  });
-  it.each([
-    ['no texts', undefined],
-    ['no entry for the template', { 'notifications.order-ready.body': 'x' }],
-    ['a body without its subject', { 'notifications.order-accepted.body': 'x' }],
-    [
-      'a blank body',
-      {
-        'notifications.order-accepted.body': '  ',
-        'notifications.order-accepted.subject': 'S',
-      },
-    ],
-  ])('falls back to English with %s', (_name, translated) => {
-    const out = renderTemplate('order-accepted', 'en-AU', values, translated);
-    expect(out.text).toBe(renderTemplate('order-accepted', 'en-AU', values).text);
-  });
-  it('keeps a translated subject on one line', () => {
-    const out = renderTemplate('order-accepted', 'en', values, {
-      'notifications.order-accepted.subject': 'A\r\nBcc: x@evil.example',
-      'notifications.order-accepted.body': 'B',
-    });
-    expect(out.subject).toBe('A Bcc: x@evil.example');
-  });
-  it('does not expand a slot inside a translated value', () => {
+  const ID = 'marketing-footer';
+  const KEY = 'notifications.marketing-footer.body';
+  const values = { senderName: 'S', unsubscribeUrl: 'https://s.test/u', contactEmail: 'c@s.test' };
+  const FA = '--\n{senderName}\nلغو: {unsubscribeUrl}\nتماس: {contactEmail}';
+  const english = renderTemplate(ID, 'en-AU', values);
+
+  it('uses the translated text, filling the slots once', () => {
     const out = renderTemplate(
-      'order-accepted',
-      'en',
-      { reference: '{orderUrl}', orderUrl: 'U' },
+      ID,
+      'en-AU',
+      { ...values, senderName: '{contactEmail}' },
       {
-        'notifications.order-accepted.subject': 'S',
-        'notifications.order-accepted.body': '{reference}',
+        [KEY]: FA,
       },
     );
-    expect(out.text).toBe('{orderUrl}');
+    expect(out.text).toBe('--\n{contactEmail}\nلغو: https://s.test/u\nتماس: c@s.test');
+    expect(out.family).toBe('marketing');
+    expect(isTranslated(ID, { [KEY]: FA })).toBe(true);
+    const fullWidth = FA.replaceAll(': ', '：').replace('لغو', '退订：点击');
+    expect(isTranslated(ID, { [KEY]: fullWidth })).toBe(true);
+  });
+
+  it.each([
+    ['no texts', undefined],
+    ['no entry for the template', { 'notifications.welcome.heading': 'x' }],
+    ['a blank body', { [KEY]: '  ' }],
+    ['no unsubscribe link', { [KEY]: FA.replace('{unsubscribeUrl}', '') }],
+    ['a full stop after the link', { [KEY]: FA.replace('{unsubscribeUrl}', '{unsubscribeUrl}.') }],
+    ['no separator line above the links', { [KEY]: FA.replace('--\n', '') }],
+    ['the separator line under the links', { [KEY]: `${FA.replace('--\n', '')}\n--` }],
+    ['a line separator in the label', { [KEY]: FA.replace('لغو', 'لغو\u2028x') }],
+    ['the link without a label', { [KEY]: FA.replace('لغو: ', '') }],
+    ['the link in a sentence', { [KEY]: FA.replace('\nتماس: ', ' ') }],
+    ['no contact address', { [KEY]: FA.replace('{contactEmail}', '') }],
+  ])('falls back to English with %s', (_name, translated) => {
+    expect(renderTemplate(ID, 'en-AU', values, translated)).toEqual(english);
+    expect(isTranslated(ID, translated)).toBe(false);
+  });
+
+  it('uses a body only with its subject, on one line', () => {
+    const body = { 'notifications.seller-new-order.body': '{reference} {items}' };
+    const order = { reference: 'r', items: 'i' };
+    expect(renderTemplate('seller-new-order', 'en', order, body)).toEqual(
+      renderTemplate('seller-new-order', 'en', order),
+    );
+    const subject = { 'notifications.seller-new-order.subject': 'A\r\nBcc: x@evil.example' };
+    expect(renderTemplate('seller-new-order', 'en', order, { ...body, ...subject })).toMatchObject({
+      subject: 'A Bcc: x@evil.example',
+      text: 'r i',
+    });
   });
 });

@@ -72,6 +72,9 @@ export const TranslationApproved = defineAuditAction({
     status: auditField.enumOf(TRANSLATION_STATUSES),
     version: auditField.integer(),
     author: auditField.optional(auditField.enumOf(AUTHOR_KINDS)),
+    /** Set for a protected text of a mail, which is approved with a two-step code. */
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
   },
 });
 
@@ -89,6 +92,23 @@ export const TranslationTakenBack = defineAuditAction({
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     status: auditField.enumOf(TRANSLATION_STATUSES),
     version: auditField.integer(),
+    author: auditField.enumOf(AUTHOR_KINDS),
+  },
+});
+
+/**
+ * A release cut one text into several, so the system copied a piece of the translation `from` to this new row,
+ * with its status, author and approver. The history rows of the new row are copies too, with the old times.
+ */
+export const TranslationCarriedOver = defineAuditAction({
+  action: 'languages.translation.carried-over',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: {
+    from: auditField.id(),
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    status: auditField.enumOf(TRANSLATION_STATUSES),
     author: auditField.enumOf(AUTHOR_KINDS),
   },
 });
@@ -151,8 +171,8 @@ export const TranslationsImported = defineAuditAction({
 export const LANGUAGE_PREVIEW_TARGET = 'languages.preview';
 
 /**
- * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10). The
- * link token is never in the row: the language and the lifetime only.
+ * An admin started a staff preview of a language on the buyer site (ADR-0057 decision 10) or in a
+ * panel (`surface`; rows without it are the site's). The link token is never in the row.
  */
 export const LanguagePreviewStarted = defineAuditAction({
   action: 'languages.preview.started',
@@ -162,12 +182,13 @@ export const LanguagePreviewStarted = defineAuditAction({
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     lifetimeSeconds: auditField.integer(),
+    surface: auditField.optional(auditField.enumOf(LANGUAGE_SURFACES)),
   },
 });
 
 /**
- * An admin recorded a lawyer's sign-off of one legal page's translation (build phase 10). The
- * lawyer's name and the file are on the sign-off row, not in the audit row (no free text).
+ * A lawyer's sign-off of one legal page's translation, as it was before ADR-0068 decision 7. Nothing
+ * records it any more; it stays so that old rows can be read.
  */
 export const LegalSignOffAdded = defineAuditAction({
   action: 'languages.legal-sign-off.added',
@@ -176,8 +197,24 @@ export const LegalSignOffAdded = defineAuditAction({
   actors: ['authenticated'],
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
-    page: auditField.enumOf(LEGAL_PAGES),
+    page: auditField.enumOf(['terms', 'privacy', 'cookies']),
   },
+});
+
+/** The audit target type of the lawyer's sign-off of the Market's legal pages. */
+export const SITE_LEGAL_SIGN_OFF_TARGET = 'languages.site-legal-sign-off';
+
+/**
+ * An admin recorded a lawyer's sign-off of the Market's legal pages, shown in English in every
+ * language (ADR-0068 decision 7). The lawyer's name and the file are on the sign-off row, not in the
+ * audit row (no free text).
+ */
+export const SiteLegalSignOffAdded = defineAuditAction({
+  action: 'languages.site-legal-sign-off.added',
+  targetType: SITE_LEGAL_SIGN_OFF_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { pages: auditField.listOf(auditField.enumOf(LEGAL_PAGES), LEGAL_PAGES.length) },
 });
 
 /** A native reviewer signed a language off before its first publish (build phase 10). */
@@ -258,11 +295,13 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   TranslationSaved,
   TranslationApproved,
   TranslationTakenBack,
+  TranslationCarriedOver,
   TranslationsApprovedInBulk,
   TranslationsExported,
   TranslationsImported,
   LanguagePreviewStarted,
   LegalSignOffAdded,
+  SiteLegalSignOffAdded,
   NativeReviewSigned,
   PanelLanguagePagesSeen,
   PanelLanguageStateChanged,

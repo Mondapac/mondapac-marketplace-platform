@@ -196,12 +196,18 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
         store.rendition(market, whole as Id<'SlideImage'>, 'popup-small', 'webp'),
       ),
     ).toMatchObject({ size: 'popup-small', format: 'jpeg' });
-    const listed = async (shape: 'popup' | 'mobile') =>
+    const listed = async (shape: 'popup' | 'mobile' | 'wide') =>
       (await inUnit(market, () => store.list(market, { before: null, limit: 50, shape })))
         .map(({ id }) => id)
         .filter((id) => ids.includes(id));
     expect(await listed('popup')).toEqual([whole]);
     expect(await listed('mobile')).toEqual([tall]);
+    expect(await listed('wide')).toEqual(
+      ids
+        .filter((each) => each !== whole && each !== tall)
+        .sort()
+        .reverse(),
+    );
     // Both sides of the size or neither.
     await expect(
       sql.query(

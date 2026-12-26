@@ -305,7 +305,10 @@ describe('one referral', () => {
     await waitFor(() =>
       expect(call.mock.calls.some(([, path]) => path.endsWith(`referrals/${id('a1')}`))).toBe(true),
     );
-    await new Promise((resolve) => setTimeout(resolve));
+    // Nothing can be decided before the answer is on the page.
+    await waitFor(() =>
+      expect(screen.queryByText(messages['seller-referral'].panel.loading)).toBeNull(),
+    );
   };
 
   it('approves with the version on the screen, and names the doubts', async () => {

@@ -325,12 +325,17 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/fleet-selection/history',
     'wallet/admin/settings/history',
     // The promotions settings page (promotions): the Market switch, the first-order discount and
-    // the free-delivery thresholds, read again after a save.
+    // free delivery (its switch, amounts and service areas), read again after a save.
     'promotions/admin/settings',
     'promotions/admin/first-order',
-    'promotions/admin/free-shipping',
-    // How free delivery is earned (whole cart or per seller) and the sellers' own numbers.
-    'promotions/admin/free-shipping-mode',
+    'promotions/admin/free-delivery',
+    // Free delivery by area and by seller, each a super list with its tab counts and its file.
+    'promotions/admin/free-delivery/areas',
+    'promotions/admin/free-delivery/areas/counts',
+    'promotions/admin/free-delivery/areas/export',
+    'promotions/admin/free-delivery/sellers',
+    'promotions/admin/free-delivery/sellers/counts',
+    'promotions/admin/free-delivery/sellers/export',
     // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
     // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
     'promotions/admin/promotions',
@@ -385,6 +390,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'marketing/admin/seller-referral-list/counts',
     'marketing/admin/seller-referral-list/export',
     'marketing/admin/calendar',
+    // The occasions of the Market with their days in one year.
+    'marketing/admin/occasions',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -718,12 +725,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // protected, so it may ask a fresh two-step code.
     'ordering/admin/ship-to-retention',
     // The promotions Market switch and the first-order discount (promotions); a monthly budget
-    // above the Market threshold asks a fresh two-step code. The zone thresholds are below.
+    // above the Market threshold asks a fresh two-step code.
     'promotions/admin/settings',
     'promotions/admin/first-order',
-    // How free delivery is earned and the per-seller default (promotions); platform money, so a
-    // change of mode or a lower default asks a fresh two-step code.
-    'promotions/admin/free-shipping-mode',
+    // Free delivery as one set of changes (promotions); platform money, so turning it on, another
+    // way to earn it or any lower amount asks a fresh two-step code.
+    'promotions/admin/free-delivery',
   ]),
   DELETE: new Set([]),
   POST: new Set([
@@ -731,6 +738,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A budget above the Market limit asks a fresh two-step code.
     'promotions/admin/promotions',
     'promotions/admin/preview-quote',
+    // Own free-delivery amounts set, cleared or removed for many areas or sellers at once; a lower
+    // amount anywhere asks a fresh two-step code.
+    'promotions/admin/free-delivery/areas/bulk',
+    'promotions/admin/free-delivery/sellers/bulk',
     // An apology coupon for a paid order (marketing plan PR 1.4); above a limit it waits for a
     // second admin.
     'promotions/admin/apology-coupons',
@@ -750,6 +761,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/cancel',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
+    // A new occasion of the Market.
+    'marketing/admin/occasions',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
     'catalog/admin/photo-studio/reprocess',
@@ -1187,6 +1200,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/:id/health/recalculate',
     // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
     'sellers/admin/:id/register-check',
+    // The GST card of a seller (sellers, tax section PR 0.5): ask the register, send an evidence
+    // file (a larger body), store a draft, then save it behind a two-step code for that draft.
+    'sellers/admin/:id/tax-registration/check',
+    'sellers/admin/:id/tax-registration/evidence',
+    'sellers/admin/:id/tax-registration/drafts',
+    'sellers/admin/:id/tax-registration/changes',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).
@@ -1285,6 +1304,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Move, merge and archive a platform category (catalog, categories C4a: protected key
     // `catalog.category-tree.restructure`), each with the tree version and a reason note.
     'catalog/admin/categories/:id/move',
+    // The tax rule of a category (catalog, tax section 1.3: protected key
+    // `catalog.category-tax.manage`): a stored draft, then the change with a two-step code for it;
+    // and the draft of a move that changes inherited tax.
+    'catalog/admin/categories/:id/tax-rule/drafts',
+    'catalog/admin/categories/:id/tax-rule',
+    'catalog/admin/categories/:id/move/tax-draft',
     'catalog/admin/categories/:id/merge',
     'catalog/admin/categories/:id/archive',
     // Move all the products of a category to another one (catalog, categories C5a: protected key
@@ -1439,9 +1464,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // the publish key, the API judges both).
     'storefront/admin/showcases/:id',
     'storefront/admin/showcases/:id/window',
-    // A seller's own free-delivery threshold for the per-seller mode (promotions), or null for the
-    // default; a lower number asks a fresh two-step code.
-    'promotions/admin/free-shipping-mode/sellers/:id',
     // The total budget of a platform promotion; a large one asks a fresh two-step code.
     'promotions/admin/promotions/:id/budget',
     // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1), and
@@ -1570,6 +1592,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/promotions/:id',
   ],
   DELETE: [
+    // An evidence file no GST change uses (sellers, tax section PR 0.5); the admin's own upload.
+    'sellers/admin/:id/tax-registration/evidence/:id',
     // A draft campaign; the version seen is in the query (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
@@ -1607,6 +1631,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // The GST card's answer and one evidence file, an attachment the API audits (sellers).
+    'sellers/admin/:id/tax-registration',
+    'sellers/admin/:id/tax-registration/evidence/:id',
     // One courier invoice, its lines and their export (shipping).
     'shipping/admin/courier-invoices/:id',
     'shipping/admin/courier-invoices/:id/lines',
@@ -1662,6 +1689,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/age-rules',
     // The allergen preset of one category, its own and inherited (diet and allergen plan, DA3 5b).
     'catalog/admin/categories/:id/allergen-preset',
+    // The tax rule of one category and its versions (catalog, tax section 1.3).
+    'catalog/admin/categories/:id/tax-rule',
+    'catalog/admin/categories/:id/tax-rule/history',
     // The state and counts of the jobs that move a category's products (catalog, categories C5a).
     'catalog/admin/categories/:id/move-products',
     // One seller's shelves, every status (catalog, categories C9a), read-only.
@@ -2482,6 +2512,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'ids',
   ],
   'marketing/admin/calendar': ['from', 'to'],
+  'marketing/admin/occasions': ['year'],
   'promotions/admin/list/counts': ['q', 'type', 'owner', 'funding', 'status', 'budget'],
   // The same for the Coupons super list.
   'promotions/admin/coupons/list': [
@@ -2526,6 +2557,20 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'columns',
     'ids',
   ],
+  ...Object.fromEntries(
+    Object.entries({
+      areas: ['region', 'delivers', 'amountFrom', 'amountTo'],
+      sellers: ['amountFrom', 'amountTo'],
+    }).flatMap(([kind, filters]) => {
+      const path = `promotions/admin/free-delivery/${kind}`;
+      const list = ['view', 'q', ...filters, 'sort', 'direction'];
+      return [
+        [path, [...list, 'page', 'pageSize', 'paging']],
+        [`${path}/counts`, ['q', ...filters]],
+        [`${path}/export`, [...list, 'format', 'columns', 'ids']],
+      ];
+    }),
+  ),
   'promotions/admin/coupons/list/counts': ['q', 'kind', 'source', 'status', 'mode', 'customer'],
   'promotions/admin/coupons/list/export': [
     'view',
@@ -3576,6 +3621,31 @@ const COUPON_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 
+/** An amount in minor units: digits only. */
+const MINOR_AMOUNT = /^[0-9]{1,18}$/;
+const OWN_AMOUNT_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  amountFrom: MINOR_AMOUNT,
+  amountTo: MINOR_AMOUNT,
+};
+const OWN_AREA_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...OWN_AMOUNT_FILTER_SHAPES,
+  region: /^[A-Za-z0-9 _-]{1,64}(,[A-Za-z0-9 _-]{1,64}){0,49}$/,
+  delivers: /^(yes|no)$/,
+};
+const OWN_AREA_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...OWN_AREA_FILTER_SHAPES,
+  view: /^(all|own|default|unknown)$/,
+  sort: /^(name|region|amount)$/,
+  direction: /^(asc|desc)$/,
+};
+const OWN_SELLER_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...OWN_AMOUNT_FILTER_SHAPES,
+  view: /^(all|own|default)$/,
+  sort: /^(name|amount)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const REFERRAL_REASON =
   '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE|FRIENDS_SAME_ADDRESS|FRIENDS_SAME_PHONE|FRIENDS_SAME_CARD|FRIENDS_NOT_COMPARED)';
 const REFERRAL_REFUSAL =
@@ -3652,6 +3722,32 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^([1-9][0-9]?|100)$/,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/free-delivery/areas': {
+    ...OWN_AREA_LIST_SHAPES,
+    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/free-delivery/areas/counts': OWN_AREA_FILTER_SHAPES,
+  'promotions/admin/free-delivery/areas/export': {
+    ...OWN_AREA_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['region', 'delivers', 'amount', 'source']),
+    ids: /^[A-Za-z0-9_-]{1,64}(,[A-Za-z0-9_-]{1,64}){0,199}$/,
+  },
+  'promotions/admin/free-delivery/sellers': {
+    ...OWN_SELLER_LIST_SHAPES,
+    page: /^([1-9][0-9]?|[1-3][0-9]{2}|400)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/free-delivery/sellers/counts': OWN_AMOUNT_FILTER_SHAPES,
+  'promotions/admin/free-delivery/sellers/export': {
+    ...OWN_SELLER_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['amount', 'source']),
+    ids: EXPORT_IDS,
   },
   'promotions/admin/coupons/list/counts': COUPON_FILTER_SHAPES,
   'promotions/admin/coupons/list/export': {
@@ -3734,6 +3830,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
   },
+  'marketing/admin/occasions': { year: /^[0-9]{4}$/ },
   'promotions/admin/list/export': {
     ...PROMOTION_LIST_SHAPES,
     format: /^(csv|xlsx)$/,
@@ -5432,6 +5529,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/platform-imports/:id/report': ['kind'],
   'catalog/admin/business-activities/:id/revisions': ['after', 'limit'],
+  'catalog/admin/categories/:id/tax-rule/history': ['after', 'limit'],
   'catalog/admin/categories/:id/impact': ['action', 'targetId'],
   'wallet/admin/customers/:id/history': ['cursor', 'limit'],
   'promotions/admin/customers/:id/credits': ['limit', 'cursor'],
@@ -5471,6 +5569,7 @@ const DELETE_QUERY_KEYS_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<s
     'storefront/admin/pages/:page/slots/:slot/modules/:placement': {
       layoutRevision: /^[0-9]{1,9}$/,
     },
+    'marketing/admin/occasions/:occasion': { expectedVersion: /^[0-9]{1,9}$/ },
   };
 const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
@@ -5492,6 +5591,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'promotions/admin/list/export:ids': 7400,
+  'promotions/admin/free-delivery/areas/export:ids': 7400,
+  'promotions/admin/free-delivery/sellers/export:ids': 7400,
   'promotions/admin/coupons/list/export:ids': 7400,
   'promotions/admin/referrals/export:ids': 7400,
   'marketing/admin/campaign-list/export:ids': 7400,
@@ -5591,6 +5692,13 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/list',
   'promotions/admin/list/counts',
   'promotions/admin/list/export',
+  // Free delivery by area and by seller, their counts and their files: the same.
+  'promotions/admin/free-delivery/areas',
+  'promotions/admin/free-delivery/areas/counts',
+  'promotions/admin/free-delivery/areas/export',
+  'promotions/admin/free-delivery/sellers',
+  'promotions/admin/free-delivery/sellers/counts',
+  'promotions/admin/free-delivery/sellers/export',
   // The Coupons list, its counts and its file: the same, one customer's coupons above all.
   'promotions/admin/coupons/list',
   'promotions/admin/coupons/list/counts',
@@ -5610,6 +5718,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'marketing/admin/campaign-list/counts',
   'marketing/admin/campaign-list/export',
   'marketing/admin/calendar',
+  'marketing/admin/occasions',
   // A bad id or kind refuses: a hidden popup never reads as shown because it was not asked about.
   'marketing/admin/content-campaigns',
   'promotions/admin/reviews/list',
@@ -5811,7 +5920,7 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':translator': (value) => UUID.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
   ':signOff': (value) => UUID.test(value),
-  // An occasion template of the Market and one of its years (marketing plan PR 4.1).
+  // An occasion of the Market and one of its years (marketing plan PR 4.1).
   ':occasion': (value) => /^[a-z][a-z0-9-]{0,39}$/.test(value),
   ':year': (value) => /^2[01][0-9]{2}$/.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
@@ -5830,7 +5939,7 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/panels/:panelSurface/gate',
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
     'languages/admin/languages/:language/turn-off-impact',
-    'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
+    'languages/admin/legal-sign-offs/:signOff/file',
     // One service area as the Edit area form loads it (sellers, ADR-0060 phase 3).
     'sellers/admin/service-areas/:area/form',
     // The sellers an archive would move (sellers, ADR-0060 phase 3); writes nothing.
@@ -5853,6 +5962,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The days of an occasion in one year, as an admin confirmed them (marketing plan PR 4.1).
     'marketing/admin/occasions/:occasion/:year',
   ],
+  // The terms of an occasion, with the version seen.
+  PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
     // A module added to a slot.
     'storefront/admin/pages/:page/slots/:slot/modules',
@@ -5876,11 +5987,11 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
     // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a
-    // language, a lawyer's sign-off of one legal page (a PDF as base64, its own body cap) and the
-    // native reviewer's sign-off (languages, phase 10). The API judges the keys.
+    // language, the lawyer's one sign-off of the site's legal pages (a PDF as base64, its own body
+    // cap; ADR-0068) and the native reviewer's sign-off (languages, phase 10). The API judges the keys.
     'languages/admin/languages/:language/publish',
     'languages/admin/languages/:language/turn-off',
-    'languages/admin/languages/:language/legal-sign-offs',
+    'languages/admin/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
     // The same for one panel (languages, ADR-0068): "pages seen", publish (two-step code) and turn
     // off (a reason); and what a translator's account may work on, set or taken away.
@@ -5902,11 +6013,10 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/schedules/:schedule',
     // A saved page layout deleted (storefront.page-layout.manage, PR 3.1).
     'storefront/admin/page-layouts/:layout',
+    // An occasion no campaign has, taken off the list with the version seen.
+    'marketing/admin/occasions/:occasion',
   ],
 };
-
-/** A delivery zone code as the API takes it (promotions free-shipping threshold of one zone). */
-const ZONE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The {@link PAGE_ROUTES} template a path matches, each segment by its own check. */
 function pageRouteOf(method: string, path: readonly string[]): string | undefined {
@@ -5943,17 +6053,6 @@ function isAllowed(method: string, path: readonly string[], marketId: string): b
   if (ALLOWED[method]?.has(path.join('/')) === true) return true;
   if (method === 'GET' && isLibraryPicture(path, marketId)) return true;
   if (pageRouteOf(method, path) !== undefined) return true;
-  // The free-delivery threshold of one zone (promotions): the code is not a UUID.
-  if (
-    method === 'PUT' &&
-    path.length === 4 &&
-    path[0] === 'promotions' &&
-    path[1] === 'admin' &&
-    path[2] === 'free-shipping' &&
-    ZONE_CODE.test(path[3] ?? '')
-  ) {
-    return true;
-  }
   return (ALLOWED_WITH_ID[method] ?? []).some((template) => {
     const parts = template.split('/');
     return (
@@ -6096,10 +6195,10 @@ const MAX_EMAIL_CHANGE_BODY_BYTES = 1024;
 const GROUP_MEMBERS_PATH = /^customers\/admin\/groups\/[0-9a-f-]{36}\/members\/(add|remove)$/i;
 
 /**
- * A lawyer's sign-off of a legal page (languages, phase 10) carries a PDF of at most 5 MiB as base64
+ * The lawyer's sign-off of the legal pages (languages, ADR-0068) carries a PDF of at most 5 MiB as base64
  * (about 7 MB). The API accepts 7200 kB for this one route and checks the real size itself.
  */
-const LEGAL_SIGN_OFF_PATH = /^languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs$/;
+const LEGAL_SIGN_OFF_PATH = 'languages/admin/legal-sign-offs';
 const MAX_SIGN_OFF_BODY_BYTES = 7_200 * 1024;
 
 /** A fleet's invoice file (shipping): at most 5 MiB as base64, the same cap as the API's routes. */
@@ -6108,6 +6207,9 @@ const COURIER_INVOICE_FILE_PATHS: ReadonlySet<string> = new Set([
   'shipping/admin/courier-invoices/file-columns',
 ]);
 const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
+
+/** An evidence file of a GST change (sellers): at most 5 MiB as base64, the API's own cap. */
+const TAX_EVIDENCE_PATH = /^sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence$/i;
 
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
@@ -6142,7 +6244,8 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && SEO_IMAGE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
-  if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && target === LEGAL_SIGN_OFF_PATH) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && TAX_EVIDENCE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && COURIER_INVOICE_FILE_PATHS.has(target)) {
     return MAX_COURIER_INVOICE_BODY_BYTES;
   }

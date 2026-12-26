@@ -13,7 +13,7 @@ import { callApi } from '../api/client.ts';
 import { FoodFactsCard } from './food-facts-card.tsx';
 import type { FormField } from './types.ts';
 
-const words = (en: string) => ({ 'en-AU': en });
+const words = (en: string) => ({ 'en-AU': en, ...(en === 'Milk' ? { fa: 'شیر' } : {}) });
 const option = (code: string, en: string) => ({ code, labels: words(en) });
 const ALLERGENS = [option('peanut', 'Peanut'), option('milk', 'Milk')];
 const field = (code: string, dataType: string, en: string, options = ALLERGENS): FormField => ({
@@ -46,14 +46,18 @@ function answer(routes: Record<string, (method: string, body?: unknown) => unkno
 }
 
 const onChange = vi.fn();
-function ui(inputs: Record<string, unknown> = {}, categoryIds: readonly string[] = []) {
+function ui(
+  inputs: Record<string, unknown> = {},
+  categoryIds: readonly string[] = [],
+  locale = 'en-AU',
+) {
   return (
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={messages}>
       <FoodFactsCard
         productId="p1"
         fields={FIELDS}
         inputs={inputs as never}
-        defaultLocale="en-AU"
+        defaultLocale={locale}
         refused={[]}
         issues={[]}
         netQuantity={null}
@@ -295,6 +299,13 @@ describe('Still correct?', () => {
       expect(screen.getByText(/Category starting point applied/)).toBeTruthy();
       view.rerender(ui({ 'food-contains': ['milk'] }, ['c1']));
       expect(screen.queryByText(/Category starting point applied/)).toBeNull();
+    });
+
+    it('names the allergens in the language of the page, and in English without a name in it', async () => {
+      answer({ [`GET ${PRESETS}`]: () => body(['milk'], ['peanut']) });
+      render(ui({}, ['c1'], 'fa-AU'));
+      await screen.findByText('Cat c1: Contains شیر. May contain Peanut.');
+      expect(screen.getAllByText('شیر').length).toBeGreaterThan(0);
     });
 
     it('says it replaces the allergens already on the form', async () => {

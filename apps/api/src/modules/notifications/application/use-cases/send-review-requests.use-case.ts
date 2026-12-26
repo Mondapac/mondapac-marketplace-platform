@@ -3,8 +3,8 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { ReviewsFacade } from '../../../reviews';
-import { renderTemplate, type TemplateId } from '../../domain/message-templates';
-import { buyerTexts } from '../buyer-texts';
+import type { TypedMailId } from '../../../../platform/mail/texts/mail-registry';
+import { buyerLanguage } from '../buyer-texts';
 import {
   noMarketingMailOutcomes,
   sendMarketingMail,
@@ -12,6 +12,7 @@ import {
   type MarketingMailOutcome,
 } from '../marketing-mail-flow';
 import { marketingMailHold, type MarketingMailHold } from '../marketing-mail-limits-flow';
+import { messageOf, renderMail } from '../typed-mail';
 import type {
   ReviewRequest,
   ReviewRequestRepository,
@@ -26,13 +27,13 @@ const HOUR_MS = 60 * 60 * 1000;
  * sent late; a delivery older than 10 days gets nothing more.
  */
 export const REVIEW_REQUEST_STAGES = [
-  { stage: 1, fromHours: 48, toHours: 120, template: 'review-request-first' },
-  { stage: 2, fromHours: 168, toHours: 240, template: 'review-request-second' },
+  { stage: 1, fromHours: 48, toHours: 120, mail: 'notifications.review-request-first' },
+  { stage: 2, fromHours: 168, toHours: 240, mail: 'notifications.review-request-second' },
 ] as const satisfies readonly {
   stage: ReviewRequestStage;
   fromHours: number;
   toHours: number;
-  template: TemplateId;
+  mail: TypedMailId;
 }[];
 
 /** Requests read per page, and pages per stage and run; the next run continues. */
@@ -208,19 +209,19 @@ export class SendReviewRequests extends UseCase<
       }
       if (!taken.value) return 'taken-before';
       if (state.value !== 'open') return state.value;
-      const translated = await buyerTexts(this.deps, context, request.accountId);
-      const mail = renderTemplate(
-        stage.template,
-        this.deps.policy.defaultLocale(context.market),
+      const chosen = await buyerLanguage(this.deps, context, request.accountId);
+      const mail = renderMail(
+        stage.mail,
         { reviewsUrl: reviewsLinkOf(reviewsPage, request.sellerOrderId) },
-        translated,
+        chosen,
+        await this.deps.mailTexts.inForce(context.market),
       );
       return await sendMarketingMail(this.deps, context, {
         accountId: request.accountId,
         kind: 'review-requests',
-        translated,
-        subject: mail.subject,
-        text: mail.text,
+        // One language for the whole mail: its footer is translated only when the mail is.
+        translated: mail.translated ? chosen?.messages : undefined,
+        ...messageOf(mail, chosen),
         topic: 'order',
       });
     } catch (error) {

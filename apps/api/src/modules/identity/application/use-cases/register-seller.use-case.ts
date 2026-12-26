@@ -11,12 +11,10 @@ import { parseDisplayName } from '../../domain/display-name';
 import { parseEmailAddress, type EmailAddress } from '../../domain/email-address';
 import { OneTimeLink } from '../../domain/one-time-link';
 import { checkNewPassword, type PasswordRejected } from '../../domain/password-policy';
-import { RoleAssignment } from '../../domain/role';
 import { SellerAccess } from '../../domain/seller-access';
-import { SellerMembership } from '../../domain/seller-membership';
 import type { RoleSeed } from '../ports/role-seed';
 import type { TeamAccessRepository } from '../ports/team-access.repository';
-import { foundTeamAccess } from '../sellers/team-access';
+import { foundSelfRegisteredSeller } from '../sellers/found-seller';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -247,32 +245,16 @@ export class RegisterSeller extends UseCase<
             passwordHash,
             now,
           });
-          await this.deps.sellerAccess.add(market, access);
-          await foundTeamAccess(this.deps, market, access.state.sellerId, now);
-          const added = await accounts.add(market, account);
+          const added = await foundSelfRegisteredSeller(this.deps, market, {
+            access,
+            account,
+            ownerRole,
+            now,
+          });
           if (!added.ok) {
             // An error result rolls the unit back, the seller access and its key with it.
             return err(added.error.code === 'account.email-taken' ? 'email-taken' : 'invalid');
           }
-          await this.deps.memberships.add(
-            market,
-            SellerMembership.found({
-              id: ids.next<'SellerMembership'>(),
-              marketId: market.marketId,
-              accountId: account.state.id,
-              sellerId: access.state.sellerId,
-              now,
-            }),
-          );
-          await this.deps.assignments.add(
-            market,
-            RoleAssignment.found({
-              id: ids.next<'RoleAssignment'>(),
-              account: account.state,
-              role: ownerRole,
-              now,
-            }),
-          );
           const link = OneTimeLink.request({
             id: ids.next<'OneTimeLink'>(),
             marketId: market.marketId,

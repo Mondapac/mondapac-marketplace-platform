@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { formatMoney } from '../../format/money.ts';
+import { formatNumber } from '../../format/number.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { Icon } from '../../icons/icon.tsx';
 import type { IconName } from '../../icons/icon-paths.tsx';
@@ -14,7 +15,9 @@ import { useOrdered } from '../club/you-club.tsx';
 import { useTranslations } from 'next-intl';
 import type { WalletState } from '../wallet-api.ts';
 import { Medal } from './medal.tsx';
+import type { MyPoints } from './points-api.ts';
 import type { MyCoupon } from './rewards-api.ts';
+import { usePointsWords } from './use-points-words.ts';
 import { useRewardWords } from './use-reward-words.ts';
 
 /** One number of the card, which leads to its own part; `note` says more about it. */
@@ -126,6 +129,24 @@ function CreditStat({
   );
 }
 
+/** The points the buyer can use, and the ones on their way. */
+function PointsStat({ points }: { readonly points: MyPoints }) {
+  const { t, locale, nameOf } = usePointsWords();
+  return (
+    <Stat
+      icon="gift"
+      label={nameOf(points)}
+      href="#points"
+      value={formatNumber(points.available, locale)}
+      note={
+        points.pending > 0 ? (
+          <small>{t('on-the-way-short', { count: points.pending })}</small>
+        ) : null
+      }
+    />
+  );
+}
+
 /** The level, on the way to the next one, in the words of the club card. */
 function Level({ club }: { readonly club: Club }) {
   const ordered = useOrdered();
@@ -144,17 +165,20 @@ function Level({ club }: { readonly club: Club }) {
 }
 
 /**
- * The card on top: the buyer, the club level while the club is on, their store credit and their ready
- * coupons. A number that is not there (no credit, no coupon) is left out, not shown as zero.
+ * The card on top: the buyer, the club level while the club is on, their points, store credit and
+ * ready coupons. A number that is not there (no points, no credit, no coupon) is left out, not shown as zero.
  */
 export function TopCard({
   club,
   wallet,
   retryWallet,
+  points,
   ready,
   now,
 }: {
   readonly club: Club | null;
+  /** Null while there are none, and none on their way. */
+  readonly points: MyPoints | null;
   /** Null for a wallet there is nothing to say about. */
   readonly wallet: WalletState | null;
   readonly retryWallet: () => void;
@@ -168,7 +192,7 @@ export function TopCard({
   const name = profile.fullName.trim();
   const days = ready.flatMap(({ endsAt }) => daysOf(endsAt, now) ?? []);
   const soonest = days.length === 0 ? null : Math.min(...days);
-  const hasStats = wallet !== null || ready.length > 0;
+  const hasStats = points !== null || wallet !== null || ready.length > 0;
   return (
     <section className="rw-card" aria-labelledby="rw-card-h">
       <div className="rw-head">
@@ -189,6 +213,7 @@ export function TopCard({
       {club === null ? null : <Level club={club} />}
       {hasStats ? (
         <ul className="rw-stats">
+          {points === null ? null : <PointsStat points={points} />}
           {wallet === null ? null : <CreditStat wallet={wallet} retry={retryWallet} now={now} />}
           {ready.length === 0 ? null : (
             <Stat

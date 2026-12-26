@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { PopupSignUp } from './popup-answer.ts';
-import { SignUpFrame, type SignUpProblem, type SignUpStep } from './sign-up-frame.tsx';
+import type { CodeProblem, CodeStep } from '../account/use-email-code.ts';
+import { SignUpFrame } from './sign-up-frame.tsx';
 
 const EXAMPLE = 'name@example.com';
 /** The code that shows what a wrong one looks like; any other six digits go on. */
@@ -24,10 +25,10 @@ export function SignUpPreview({
   readonly onEnd: (end: SignUpPreviewEnd) => void;
 }) {
   const t = useTranslations('popup-preview.sign-up');
-  const [step, setStep] = useState<SignUpStep>('email');
+  const [step, setStep] = useState<CodeStep>('email');
   const [email, setEmail] = useState(EXAMPLE);
-  const [problem, setProblem] = useState<SignUpProblem | null>(null);
-  const go = (next: SignUpStep) => {
+  const [problem, setProblem] = useState<CodeProblem | null>(null);
+  const go = (next: CodeStep) => {
     setProblem(null);
     setStep(next);
   };
@@ -37,7 +38,7 @@ export function SignUpPreview({
       step={step}
       email={email}
       problem={problem}
-      resendIn={45}
+      resend={{ wait: 45, state: 'idle', ready: false }}
       note={t(step, { code: WRONG_CODE })}
       onClose={() => onEnd('closed')}
       onEmail={(typed) => {
@@ -56,7 +57,9 @@ export function SignUpPreview({
       }}
       onEdit={() => setProblem(null)}
       onChangeEmail={() => go('email')}
+      onResend={() => undefined}
       onUsePassword={() => onEnd('password')}
+      onResetPassword={() => onEnd('password')}
       onCreate={() => onEnd('created')}
     />
   );

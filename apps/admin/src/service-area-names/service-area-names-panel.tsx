@@ -10,6 +10,8 @@ import { languageLabel } from './errors.ts';
 import { HistoryDialog } from './history-dialog.tsx';
 import { SwitchDialog, type AskedSwitch } from './switch-dialog.tsx';
 import { callApi } from '../api/client.ts';
+import type { AreaFreeDelivery } from './area-free-delivery.ts';
+import { FreeDeliveryCell } from './free-delivery-cell.tsx';
 import {
   AREA_SWITCHES_PATH,
   AREAS_PATH,
@@ -39,11 +41,17 @@ const SHOWN_ENTRIES = 4;
 export function ServiceAreaNamesPanel({
   initial,
   switches: initialSwitches,
+  freeDelivery = null,
+  freeDeliveryFailed = false,
   csrfToken,
 }: {
   readonly initial: AreaNames;
   /** Null when the switches could not be read. */
   readonly switches: AreaSwitches | null;
+  /** The free-delivery amounts; null for an admin who may not manage them, or when not read. */
+  readonly freeDelivery?: AreaFreeDelivery | null;
+  /** The amounts could not be read: the column is away, and the page says why. */
+  readonly freeDeliveryFailed?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('serviceAreas');
@@ -137,6 +145,9 @@ export function ServiceAreaNamesPanel({
   const description = [
     readOnly ? t('read-only') : t('intro'),
     switches !== null && !canManage && areas.length > 0 ? t('switch.read-only') : null,
+    freeDelivery !== null && areas.length > 0 && !freeDelivery.active
+      ? t('free-delivery.inactive')
+      : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -160,6 +171,9 @@ export function ServiceAreaNamesPanel({
       <SettingsSection title={t('section')} description={description}>
         <div className="flex flex-col gap-4 p-5">
           {switches === null ? <Banner tone="attention">{t('switch.unavailable')}</Banner> : null}
+          {freeDeliveryFailed ? (
+            <Banner tone="attention">{t('free-delivery.unavailable')}</Banner>
+          ) : null}
           {areas.length === 0 ? (
             <p className="rounded-lg border border-line p-4 text-sm text-fg-muted">{t('empty')}</p>
           ) : (
@@ -186,6 +200,11 @@ export function ServiceAreaNamesPanel({
                     <th scope="col" className="whitespace-nowrap px-3 py-3 font-medium">
                       {t('col.delivery')}
                     </th>
+                    {freeDelivery === null ? null : (
+                      <th scope="col" className="whitespace-nowrap px-3 py-3 text-end font-medium">
+                        {t('col.free-delivery')}
+                      </th>
+                    )}
                     {hasActions ? (
                       <th scope="col" className="px-3 py-3 font-medium">
                         <span className="sr-only">{t('col.actions')}</span>
@@ -253,6 +272,14 @@ export function ServiceAreaNamesPanel({
                           <span className="text-fg-muted sm:hidden">{t('col.delivery')}</span>
                           {switchCell(area, sw, 'delivery')}
                         </td>
+                        {freeDelivery === null ? null : (
+                          <td className="px-3 py-3 align-top tabular-nums max-sm:mt-3 max-sm:flex max-sm:items-start max-sm:justify-between max-sm:p-0 sm:text-end">
+                            <span className="text-fg-muted sm:hidden">
+                              {t('col.free-delivery')}
+                            </span>
+                            <FreeDeliveryCell saved={freeDelivery} code={area.code} name={label} />
+                          </td>
+                        )}
                         {hasActions ? (
                           <td className="px-3 py-3 align-top max-sm:absolute max-sm:end-2 max-sm:top-2 max-sm:p-0">
                             {known(area) || managed(area) ? (

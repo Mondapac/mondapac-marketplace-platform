@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-work-queue-due-soon-order",
+  "area": "admin",
+  "title": "Work queue: put a date due within hours above older rows",
+  "desc": "In byUrgency a row with a due date sorts below older rows of its level until it is overdue, also when it is due within hours.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-26",
+  "trig": "An admin misses a dated item, or the work queue order is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

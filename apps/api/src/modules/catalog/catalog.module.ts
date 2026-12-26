@@ -8,6 +8,9 @@ import { CountPendingOffers } from './application/use-cases/count-pending-offers
 import { CountPendingRevisions } from './application/use-cases/count-pending-revisions.use-case';
 import { CountBrandMerges } from './application/use-cases/count-brand-merges.use-case';
 import { CountCategoryProposals } from './application/use-cases/count-category-proposals.use-case';
+import { CountOfferChanges } from './application/use-cases/count-offer-changes.use-case';
+import { CountOfferPostReviews } from './application/use-cases/count-offer-post-reviews.use-case';
+import { CountDietReviews } from './application/use-cases/count-diet-reviews.use-case';
 import { CountPhotosNeedAttention } from './application/use-cases/count-photos-need-attention.use-case';
 import {
   CATALOG_WORK_QUEUE_COUNT_READER,
@@ -499,6 +502,7 @@ import {
   type IdentityFacade,
 } from '../identity';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { MissingDetailsEmailSellers } from './application/use-cases/missing-details-email-sellers.use-case';
 import { SendMissingDetailsEmails } from './application/use-cases/send-missing-details-emails.use-case';
 import { sendMissingDetailsEmailsJob } from './presentation/jobs/send-missing-details-emails.job';
@@ -807,6 +811,7 @@ import {
   CATEGORY_AGE_RULE_STORE,
 } from './application/ports/category-age-rule.store';
 import { CATEGORY_ALLERGEN_PRESET_STORE } from './application/ports/category-allergen-preset.store';
+import { CATEGORY_TAX_RULE_STORE } from './application/ports/category-tax-rule.store';
 import { PRODUCT_LINKS_STORE } from './application/ports/product-links.store';
 import { ProductLinksRead } from './application/use-cases/product-links-read.use-case';
 import { ProductLinksSet } from './application/use-cases/product-links-set.use-case';
@@ -815,6 +820,13 @@ import { PickedProductsSystemQuery } from './application/use-cases/picked-produc
 import { AdminProductLinksController } from './presentation/product-links.controller';
 import { CategoryAllergenPresetRead } from './application/use-cases/category-allergen-preset-read.use-case';
 import { CategoryAllergenPresetSet } from './application/use-cases/category-allergen-preset-set.use-case';
+import { CategoryMoveTaxDraft } from './application/use-cases/category-move-tax-draft.use-case';
+import { CategoryTaxManageProbe } from './application/use-cases/category-tax-manage-probe.use-case';
+import { CategoryTaxRuleDraft } from './application/use-cases/category-tax-rule-draft.use-case';
+import { CategoryTaxRuleHistory } from './application/use-cases/category-tax-rule-history.use-case';
+import { CategoryTaxRuleRead } from './application/use-cases/category-tax-rule-read.use-case';
+import { CategoryTaxRuleSet } from './application/use-cases/category-tax-rule-set.use-case';
+import { AdminCategoryTaxRuleController } from './presentation/category-tax-rule.controller';
 import { OwnCategoryAllergenPresets } from './application/use-cases/own-category-allergen-presets.use-case';
 import {
   AdminCategoryAllergenPresetController,
@@ -1074,6 +1086,7 @@ const PORT = {
   publishedImagesReader: PUBLISHED_IMAGES_READER,
   ownerContacts: OFFER_OWNER_CONTACT,
   mailTransport: MAIL_TRANSPORT,
+  mailTexts: MAIL_TEXTS,
   mailSettings: OFFER_OWNER_MAIL_SETTINGS,
   notices: OFFER_OWNER_NOTICES,
   audit: AUDIT_WRITER,
@@ -1152,6 +1165,8 @@ const PORT = {
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   presets: CATEGORY_ALLERGEN_PRESET_STORE,
+  taxRules: CATEGORY_TAX_RULE_STORE,
+  taxProbe: CategoryTaxManageProbe,
   links: PRODUCT_LINKS_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
   restructure: CATEGORY_RESTRUCTURE_STORE,
@@ -1293,10 +1308,22 @@ const RESTRUCTURE_DEPS = {
   categories: true,
   policy: true,
   retirement: true,
+  taxRules: true,
   offers: true,
   requests: true,
   audit: true,
   outbox: true,
+  clock: true,
+  ids: true,
+} as const;
+
+/** The ports of the category tax rule (tax section PR 1.3). */
+const CATEGORY_TAX_DRAFT_PORTS = {
+  unitOfWork: true,
+  store: true,
+  categories: true,
+  taxRules: true,
+  policy: true,
   clock: true,
   ids: true,
 } as const;
@@ -1382,6 +1409,7 @@ const STRUCTURE_PORTS = [
   'categories',
   'policy',
   'retirement',
+  'taxRules',
   'offers',
   'requests',
   'audit',
@@ -1555,6 +1583,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     FoodLabelReadController,
     FoodCategoryPresetsController,
     AdminCategoryAllergenPresetController,
+    AdminCategoryTaxRuleController,
     AdminProductLinksController,
     FoodBarcodeController,
     AdminDescriptionWriterController,
@@ -1578,6 +1607,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       CountCategoryProposals,
       ReadOfferReviewQueue,
       CountPhotosNeedAttention,
+      CountOfferChanges,
+      CountOfferPostReviews,
+      CountDietReviews,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, CATALOG_WORK_QUEUE_COUNT_READER],
@@ -1597,6 +1629,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         CountCategoryProposals,
         ReadOfferReviewQueue,
         CountPhotosNeedAttention,
+        CountOfferChanges,
+        CountOfferPostReviews,
+        CountDietReviews,
       ],
       useFactory: (
         claimsWithoutCertificate: CountClaimsWithoutCertificate,
@@ -1606,6 +1641,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         categoryProposals: CountCategoryProposals,
         offerReviewQueue: ReadOfferReviewQueue,
         photosNeedAttention: CountPhotosNeedAttention,
+        offerChanges: CountOfferChanges,
+        offerPostReviews: CountOfferPostReviews,
+        dietReviews: CountDietReviews,
       ) =>
         new CatalogWorkQueueFacadeImplementation(
           claimsWithoutCertificate,
@@ -1615,6 +1653,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           categoryProposals,
           offerReviewQueue,
           photosNeedAttention,
+          offerChanges,
+          offerPostReviews,
+          dietReviews,
         ),
     },
     PersistenceModule.outboxWriterFor('catalog'),
@@ -1786,6 +1827,25 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       clock: true,
     }),
+    useCaseProvider(CategoryTaxRuleRead, {
+      unitOfWork: true,
+      store: true,
+      taxRules: true,
+      policy: true,
+      adminCategoryReader: true,
+    }),
+    useCaseProvider(CategoryTaxRuleDraft, CATEGORY_TAX_DRAFT_PORTS),
+    useCaseProvider(CategoryTaxRuleSet, {
+      unitOfWork: true,
+      store: true,
+      categories: true,
+      taxRules: true,
+      policy: true,
+      clock: true,
+      stepUp: true,
+      audit: true,
+    }),
+    useCaseProvider(CategoryTaxRuleHistory, { unitOfWork: true, taxRules: true, actors: true }),
     useCaseProvider(ProductLinksRead, {
       unitOfWork: true,
       links: true,
@@ -2403,6 +2463,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brands: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
     }),
     useCaseProvider(SendAttributeSuggestionNotices, {
@@ -2411,6 +2472,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2492,6 +2554,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2541,6 +2604,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       topicReader: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2631,13 +2695,16 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeAdminReader: true,
       policy: true,
     }),
-    ...[CategoryEditProbe, CategoryRestructureProbe, CategoryImportProbe].map(
-      (probe): FactoryProvider => ({
-        provide: probe,
-        inject: [USE_CASE_GATE],
-        useFactory: (gate: UseCaseGate) => new probe(gate),
-      }),
-    ),
+    ...[
+      CategoryEditProbe,
+      CategoryRestructureProbe,
+      CategoryImportProbe,
+      CategoryTaxManageProbe,
+    ].map((probe): FactoryProvider => ({
+      provide: probe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new probe(gate),
+    })),
     {
       provide: CATEGORY_ACTION_PROBES,
       inject: [
@@ -2679,6 +2746,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       restructure: true,
       policy: true,
       retirement: true,
+      taxRules: true,
       categoryProbes: true,
     }),
     useCaseProvider(CategoryImportDryRun, {
@@ -2892,7 +2960,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       categoryImages: true,
       objectStore: true,
     }),
-    useCaseProvider(CategoryMove, RESTRUCTURE_DEPS),
+    useCaseProvider(CategoryMove, { ...RESTRUCTURE_DEPS, stepUp: true, taxProbe: true }),
+    useCaseProvider(CategoryMoveTaxDraft, CATEGORY_TAX_DRAFT_PORTS),
     useCaseProvider(CategoryMerge, RESTRUCTURE_DEPS),
     useCaseProvider(CategoryArchive, RESTRUCTURE_DEPS),
     useCaseProvider(ReportRetiredCategories, { unitOfWork: true, retirement: true }),
@@ -3851,6 +3920,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ownerContacts: true,
       mailSettings: true,
       mailTransport: true,
+      mailTexts: true,
       sellerCategories: true,
     }),
     useCaseProvider(PlatformImportRowSave, { saveDraft: true }),
@@ -4748,6 +4818,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       emailStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       missingDetailsMailSettings: true,
       clock: true,
     }),
@@ -4764,6 +4835,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       notices: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       clock: true,
     }),

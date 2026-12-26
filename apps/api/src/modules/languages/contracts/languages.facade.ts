@@ -25,8 +25,8 @@ export interface LanguagesFacade {
     language: string,
   ): Promise<TranslationCatalogue | null>;
   /**
-   * Makes the `page` keys under `prefix` (`page.<page>.`, or `legal.<page>.` for a legal page,
-   * whose every translation then needs a second person) exactly `texts`: what the published page
+   * Makes the `page` keys under `prefix` (`page.<page>.`; a legal page has
+   * none, it is English in every language) exactly `texts`: what the published page
    * shows now. Nothing is deleted; the same texts again change nothing. Rule `system`: storefront's
    * subscriber, after a page is published. Never throws for a refusal: it answers its code.
    */
@@ -35,6 +35,19 @@ export interface LanguagesFacade {
     prefix: string,
     texts: readonly { readonly key: string; readonly english: string }[],
   ): Promise<PageTextSync>;
+  /**
+   * Makes the keys of one mail follow its text in force (email texts plan PR 1.3). The translations of
+   * other words become Changed, or go on with the new ones after small fixes alone. Safe to repeat and in
+   * any order: an older revision changes nothing. Rule `system`: the subscriber and the hourly job of
+   * `notifications`. Never throws for a refusal: it answers its code. `older-release` means that this
+   * worker may not judge the text any more: a newer one has to.
+   */
+  syncMailText(context: CallContext, text: MailTextInForce): Promise<PageTextSync>;
+  /**
+   * In how many added languages of the Market the mail (`<mail id>`, or `<mail id>.<state id>`) has a
+   * translation, whatever its status; null when the store cannot be read. Rule `anonymous`: a number only.
+   */
+  mailLanguageCount(context: CallContext, mail: string): Promise<number | null>;
   /**
    * The Reviewed texts of one page in a Published language, by key, or null for the default
    * language, a language that is not Published or a store that cannot be read: the buyer then reads
@@ -67,7 +80,20 @@ export interface LanguagesFacade {
   ): Promise<Readonly<Record<string, readonly string[]>> | null>;
 }
 
-/** What a page sync answered. */
+/** The text of a mail that is sent now, for its translation keys. */
+export interface MailTextInForce {
+  /** What its keys start with: `<mail id>`, or `<mail id>.<state id>`. */
+  readonly mail: string;
+  readonly revision: number;
+  /** Every revision after this one is a small fix; the revision itself when its meaning changed. */
+  readonly sameMeaningSince: number;
+  /** False: the text of the revision does not fit the code, so the default is sent. */
+  readonly inForce: boolean;
+  /** Every part that an admin may write, with its words in force; empty while the default is sent. */
+  readonly parts: readonly { readonly id: string; readonly english: string }[];
+}
+
+/** What a sync of a page or of a mail answered. */
 export type PageTextSync = { readonly ok: true } | { readonly ok: false; readonly code: string };
 
 export const LANGUAGES_FACADE = Symbol('LANGUAGES_FACADE');

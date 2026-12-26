@@ -6,14 +6,17 @@ import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
+import { BEEN_HERE_KEY } from '../src/account/been-here.ts';
 import { CAMPAIGN_COOKIE } from '../src/campaign-link/campaign-link.ts';
 import { CONSENT_COOKIE } from '../src/consent/consent.ts';
 import { DELIVER_TO_COOKIE } from '../src/delivery/deliver-to.ts';
+import { LANGUAGE_COOKIE } from '../src/i18n/language-choice.ts';
 import {
   INVITE_FRIEND_COOKIE,
   INVITE_STORE_COOKIE,
   INVITE_TOKEN_COOKIE,
 } from '../src/invite/invite-cookie.ts';
+import { GROUP_KEY } from '../src/popup/comparison-group.ts';
 import { PALETTE_COOKIE, TEXT_SIZE_COOKIE } from '../src/preferences/preferences.ts';
 import type * as infoPageSource from '../src/storefront/info-page-source.ts';
 import type { InfoRead } from '../src/storefront/info-page-source.ts';
@@ -134,10 +137,14 @@ describe('the AU starting text of the cookie policy', () => {
     DELIVER_TO_COOKIE,
     PALETTE_COOKIE,
     TEXT_SIZE_COOKIE,
+    LANGUAGE_COOKIE,
     INVITE_TOKEN_COOKIE,
     INVITE_STORE_COOKIE,
     INVITE_FRIEND_COOKIE,
     '_ga',
+    // Kept in the browser's own storage.
+    GROUP_KEY,
+    BEEN_HERE_KEY,
   ])('names %s', (name) => {
     expect(words).toMatch(new RegExp(`(?<![\\w-])${name}(?![\\w-])`, 'u'));
   });

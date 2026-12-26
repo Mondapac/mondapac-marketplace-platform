@@ -12,7 +12,14 @@ import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.t
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
 const KINDS = ['onboarding', 'identity-change'];
-const REVISION_STATUSES = ['pending', 'approved', 'rejected', 'superseded', 'withdrawn'];
+const REVISION_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'superseded',
+  'withdrawn',
+  'changes-requested',
+];
 const REGISTER_STATES = ['not-performed', 'active', 'negative', 'unavailable', 'stale'];
 const SNAPSHOT_OUTCOMES = ['not-performed', 'active', 'not-found', 'cancelled', 'unavailable'];
 const MISMATCHES = ['business-name', 'indirect-tax-registration', 'postcode'];
@@ -148,6 +155,7 @@ function RegisterPanel({
   zone,
   review,
   relookup,
+  canSettleTax,
 }: {
   readonly t: Translate;
   readonly locale: string;
@@ -155,6 +163,7 @@ function RegisterPanel({
   readonly review: ReviewRead;
   /** The anti-forgery token when this reviewer may ask the register again, else null. */
   readonly relookup: string | null;
+  readonly canSettleTax: boolean;
 }) {
   const { register, current } = review;
   const snapshot = current.registerAtSubmission;
@@ -168,8 +177,8 @@ function RegisterPanel({
             date: formatDate(tax.effectiveFrom, locale, 'UTC'),
           })
         : t('sellers.review.register.seller-tax.no');
-  // A warning only: a difference never blocks the approval (ADR-0071 decision 4).
-  // The register's answer of today replaces the one kept at the submission.
+  // Whether it also holds the approval is the API's word, `taxHold` (ADR-0073 decision 3.3): an
+  // answer confirmed with evidence still differs, and holds nothing. The register's answer of today replaces the one kept at the submission.
   const taxDiffers = (
     register.state === 'active' ? register.mismatches : snapshot.mismatches
   ).includes('indirect-tax-registration');
@@ -227,9 +236,20 @@ function RegisterPanel({
           },
           {
             label: t('sellers.review.register.approval'),
-            value: register.blocksApproval
-              ? t(`sellers.review.register.${blocksKey(register)}`)
-              : t('sellers.review.register.clear'),
+            value: register.blocksApproval ? (
+              t(`sellers.review.register.${blocksKey(register)}`)
+            ) : register.taxHold === true ? (
+              <>
+                {t('sellers.review.register.tax-hold')}{' '}
+                {canSettleTax ? (
+                  <a href="#gst" className="font-medium text-link underline">
+                    {t('sellers.review.register.tax-hold-link')}
+                  </a>
+                ) : null}
+              </>
+            ) : (
+              t('sellers.review.register.clear')
+            ),
           },
         ]}
         missing={t('sellers.review.not-given')}
@@ -258,8 +278,11 @@ export async function ReviewView({
   header,
   reveal,
   zone = 'UTC',
+  canSettleTax = false,
 }: {
   readonly review: ReviewRead;
+  /** This reviewer may confirm a GST answer: the page has the GST card (`#gst`) below. */
+  readonly canSettleTax?: boolean;
   /** The zone the times read in: the admin's own, else the Market's. */
   readonly zone?: string;
   /** The page's own title row (the seller page header); without it the view draws a plain one. */
@@ -342,6 +365,7 @@ export async function ReviewView({
         locale={locale}
         zone={zone}
         review={review}
+        canSettleTax={canSettleTax}
         relookup={
           // The number of a waiting submission is the number the file holds: a change withdraws it.
           decide?.canCheck === true &&
@@ -361,6 +385,7 @@ export async function ReviewView({
           decisionInProgress={review.decisionInProgress}
           canDecide={decide.canDecide}
           canCheck={decide.canCheck}
+          canSettleTax={canSettleTax}
           csrfToken={decide.csrfToken}
         />
       ) : null}

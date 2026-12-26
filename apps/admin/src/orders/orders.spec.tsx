@@ -469,6 +469,22 @@ describe('order detail layout', () => {
     ).toHaveLength(4);
   });
 
+  it('keeps both ends of the customer window whole on a right-to-left page', () => {
+    const deliveryWindowStart = '2026-10-13T05:00:00.000Z';
+    const deliveryWindowEnd = '2026-10-13T07:00:00.000Z';
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({ sellerOrders: [part({ deliveryWindowStart, deliveryWindowEnd })] })}
+        />,
+        'fa-AU',
+      ),
+    );
+    expect(screen.getByText(/^\u2068.+\u2069 \u2013 \u2068.+\u2069$/u)).toBeTruthy();
+  });
+
   it('shows Not recorded for an unknown delivery method', () => {
     render(
       wrap(

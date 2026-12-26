@@ -1,3 +1,4 @@
+import { ltr } from '@mondapac/ui/format';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
 import type { KpiDelta, KpiMoney, KpiPeriodId } from './kpi-types.ts';
 
@@ -57,15 +58,22 @@ export function kpiRate(bp: number | null, locale: string): string {
 
 /**
  * A change as the card shows it. The literal 'n/a' is a contract with `StatDelta` (no arrow, the
- * comparison read alone); "pts" stays English because admin panels are English LTR.
+ * comparison read alone), which shows it in the page's language. `points` writes the points of a
+ * rate in words ("+1.5 pts").
  * Shapes: "+12.5%" or "−12.5%" for a count or an amount, "+1.5 pts" for a rate, "n/a".
  */
-export function kpiDelta(delta: KpiDelta, kind: 'percent' | 'points', locale: string): string {
+export function kpiDelta(
+  delta: KpiDelta,
+  kind: 'percent' | 'points',
+  locale: string,
+  points: (value: string) => string,
+): string {
   if (delta.state === 'na') return 'n/a';
-  const signed = (text: string) => (delta.value > 0 ? `+${text}` : withMinus(text));
+  const signed = (text: string) => (delta.value > 0 ? ltr(`+${text}`, locale) : withMinus(text));
   if (kind === 'points') {
-    const points = numberFormat(locale, { maximumFractionDigits: 1 }).format(delta.value / 100);
-    return `${signed(points)} pts`;
+    return points(
+      signed(numberFormat(locale, { maximumFractionDigits: 1 }).format(delta.value / 100)),
+    );
   }
   const percent = numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
     delta.value / 10000,
@@ -137,7 +145,7 @@ export function signedMoney(
   return moved === 0n
     ? { text, direction: 'flat' }
     : moved > 0n
-      ? { text: `+${text}`, direction: 'up' }
+      ? { text: ltr(`+${text}`, locale), direction: 'up' }
       : { text, direction: 'down' };
 }
 

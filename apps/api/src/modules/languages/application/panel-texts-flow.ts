@@ -72,6 +72,7 @@ export function readPanelTexts(
         signInOnly ? signInKeyPrefixes(kind) : null,
       ),
     ),
+    follows: {},
   }));
 }
 

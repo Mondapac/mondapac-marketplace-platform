@@ -442,6 +442,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   EffectiveAllergenPreset: {
     noCustomerText: 'a category id and allergen codes of the Market list',
   },
+  TaxRuleValue: { noCustomerText: 'a choice and a tax category code of the Market' },
+  CategoryTaxRule: { noCustomerText: 'a category id, a choice, a code and a version' },
+  EffectiveTaxRule: { noCustomerText: 'a tax category code and a category id' },
+  TaxRuleRefusal: {
+    noCustomerText: 'a refusal code and the path and code of each refused field',
+  },
+  InheritedTaxChange: { noCustomerText: 'a category id and two tax category codes' },
   // Risk-based Offer approval slice 6: the post-publication review row. Ids, codes, counts and
   // instants; the decision note is an admin's text, shown to admins only, never to a customer.
   OfferPostReviewState: {
@@ -512,29 +519,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       "a seller's value suggestion: ids, status codes, times and the seller's own text, shown to admins only; an approval writes the value's labels through the attribute editor, which claim-checks them",
   },
-  BrandProposalMailFacts: {
-    noCustomerText:
-      'facts of the one mail to a seller about their brand proposal; never shown to buyers',
-  },
-  BrandProposalMail: {
-    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
-  },
-  SuggestionNoticeFacts: {
-    noCustomerText: 'facts of the one mail to a seller about a suggestion; never shown to buyers',
-  },
-  SuggestionNoticeMail: {
-    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
-  },
   VariantRequest: { noCustomerText: 'aggregate class around VariantRequestState' },
   VariantRequestState: {
     noCustomerText:
       "a seller's size request: ids, option codes, status codes, times and the reviewer's decline reason, shown to the requesting seller and admins only; no buyer text, and an approval writes the variant through the product draft save",
-  },
-  VariantRequestNoticeFacts: {
-    noCustomerText: 'facts of the one mail to a seller about a size request; never shown to buyers',
-  },
-  VariantRequestNoticeMail: {
-    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
   },
   TopicSuggestion: {
     noCustomerText: 'aggregate class around TopicSuggestionState',
@@ -542,13 +530,6 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   TopicSuggestionState: {
     noCustomerText:
       "a seller's tag suggestion: ids, status codes, times and the seller's own text, shown to admins only; the text is claim-checked when it is suggested and again when an approval makes it a topic name",
-  },
-  TopicSuggestionNoticeFacts: {
-    noCustomerText:
-      'facts of the one mail to a seller about a tag suggestion; never shown to buyers',
-  },
-  TopicSuggestionNoticeMail: {
-    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
   },
   AttributeRelaxationRequestState: {
     noCustomerText: 'a two-admin request: ids, kind and status codes, times; no text',
@@ -716,19 +697,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   CatalogFacade: { noCustomerText: 'interface of methods' },
   CatalogIndexFacade: { noCustomerText: 'interface of methods' },
   CatalogValidationFailed: { noCustomerText: 'refusal code with fixed paths' },
-  CertificateExpiryNoticeMail: {
-    noCustomerText: 'mail to an Offer owner from a type code, a count and a date; never content',
-  },
   Classification: { noCustomerText: 'sensitive-change verdict: codes and flags' },
-  MissingDetailsEmail: {
-    noCustomerText: 'mail to a seller from fixed English text, product names and detail names',
-  },
-  MissingDetailsEmailInput: {
-    noCustomerText: 'input of the seller mail: names already in the catalogue, never typed text',
-  },
-  MissingDetailsEmailProduct: {
-    noCustomerText: 'a product name and detail names already in the catalogue',
-  },
   CategoryName: { table: 'CATEGORY_NAME_FIELDS' },
   DraftText: { noCustomerText: 'a text found in a draft, already named by its checked field id' },
   FamilyAttribute: { table: 'FAMILY_ATTRIBUTE_FIELDS' },
@@ -885,10 +854,6 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   ProductCategoryNode: {
     noCustomerText: 'ids and status of a category, for the product category rules; no text',
-  },
-  CategoryMoveNoticeMail: {
-    noCustomerText:
-      'the plain-text mail to a seller about a moved product: product code and category names; never shown to buyers',
   },
   ProductCategoryIssue: {
     noCustomerText: 'a path and a closed code of a refused product category; no text',

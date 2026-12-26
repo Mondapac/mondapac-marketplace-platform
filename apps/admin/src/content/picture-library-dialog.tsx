@@ -10,8 +10,8 @@ import { READY_PICTURES, isReadyPicture, readyPictureUrl } from './sliders/ready
 /** `GET storefront/admin/slide-images` (key `storefront.slide.read`; query: `before`, `shape`). */
 export const SLIDE_IMAGES_API_PATH = 'storefront/admin/slide-images';
 
-/** Only the pictures uploaded as a whole popup, or with a tall one for phones. */
-export type LibraryShape = 'popup' | 'mobile';
+/** Only the pictures uploaded as a whole popup, with a tall one for phones, or as a wide one alone. */
+export type LibraryShape = 'popup' | 'mobile' | 'wide';
 
 interface LibraryItem {
   readonly imageId: string;

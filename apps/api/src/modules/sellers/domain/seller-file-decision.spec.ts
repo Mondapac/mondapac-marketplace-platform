@@ -64,6 +64,17 @@ describe.each(['AU', 'ZZ'] as const)('the decision intent of a file in %s', (cod
     });
   });
 
+  it('ends an open changes request with either decision (ADR-0071 decision 1.8)', () => {
+    const asked = () => SellerFile.restore({ ...fresh().state, changesRevisionId: OTHER });
+    const approved = asked();
+    approved.recordApproval(REVISION, T0);
+    expect(approved.state.changesRevisionId).toBeNull();
+    const rejected = asked();
+    rejected.beginDecision(intent);
+    rejected.recordRejection(REVISION, T0);
+    expect(rejected.state).toMatchObject({ changesRevisionId: null, decisionIntent: null });
+  });
+
   it('is stale for the job five minutes after it was set', () => {
     expect(isStale(intent, T0.add({ minutes: 4, seconds: 59 }))).toBe(false);
     expect(isStale(intent, T0.add({ minutes: 5 }))).toBe(true);

@@ -111,10 +111,11 @@ function mount(
     zone?: string;
     marketId?: string;
     currency?: string;
+    locale?: string;
   } = {},
 ) {
   return render(
-    <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <NextIntlClientProvider locale={options.locale ?? 'en-AU'} messages={messages}>
       <LedgerCard
         sellerId={SELLER}
         currency={options.currency ?? 'AUD'}
@@ -166,6 +167,13 @@ const applyFilter = async (field: string, value: string, add = false) => {
 };
 
 describe('Ledger list: page numbers', () => {
+  it('keeps the minus in front of the amount on a right-to-left page', async () => {
+    serve(() => pageOf([row(2, { kind: 'commission', direction: 'debit', amount: '450' })]));
+    mount({ locale: 'fa-AU' });
+    const table = await screen.findByRole('table');
+    expect(await within(table).findByText(/^\u2066−.*4\.50.*\u2069$/u)).toBeTruthy();
+  });
+
   it('asks for page 1, newest record first, with no view, and shows the totals, the row and the range', async () => {
     serve(() =>
       pageOf([row(), row(2, { kind: 'commission', direction: 'debit', amount: '450' })], {

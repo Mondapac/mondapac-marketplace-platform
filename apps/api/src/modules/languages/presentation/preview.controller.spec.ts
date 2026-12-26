@@ -9,8 +9,10 @@ import type { RedeemLanguagePreview } from '../application/use-cases/redeem-lang
 import type { StartLanguagePreview } from '../application/use-cases/start-language-preview.use-case';
 import {
   AdminLanguagePreviewController,
+  AdminPanelLanguagePreviewController,
   PREVIEW_HEADER,
   PublicLanguagePreviewController,
+  SellerLanguagePreviewController,
 } from './preview.controller';
 
 // The HTTP side of the staff preview (ADR-0057 decision 10): every answer is no-store with
@@ -34,9 +36,13 @@ const fake = <T>(answer: unknown): T =>
 
 describe('language preview routes', () => {
   it('puts the public routes in the public-catalogue rate-limit class', () => {
-    expect(Reflect.getMetadata(RATE_LIMIT_CLASS.KEY, PublicLanguagePreviewController)).toBe(
-      'public-catalogue',
-    );
+    for (const type of [
+      PublicLanguagePreviewController,
+      SellerLanguagePreviewController,
+      AdminPanelLanguagePreviewController,
+    ]) {
+      expect(Reflect.getMetadata(RATE_LIMIT_CLASS.KEY, type)).toBe('public-catalogue');
+    }
     expect(PREVIEW_HEADER).toBe('x-language-preview');
   });
 
@@ -87,7 +93,9 @@ describe('language preview routes', () => {
   it('answers a read and an end', async () => {
     const controller = new PublicLanguagePreviewController(
       fake<RedeemLanguagePreview>(ok({ cookie: 'mlc1_x', language: 'fa', expiresAt: EXPIRES })),
-      fake<ReadLanguagePreview>(ok({ language: 'fa', expiresAt: EXPIRES, messages: { a: 'ب' } })),
+      fake<ReadLanguagePreview>(
+        ok({ language: 'fa', expiresAt: EXPIRES, messages: { a: 'ب' }, startedBy: 'admin-1' }),
+      ),
       fake<EndLanguagePreview>(ok({ ended: true })),
     );
     const { response } = fakeResponse();
@@ -102,5 +110,38 @@ describe('language preview routes', () => {
       messages: { a: 'ب' },
     });
     expect(await controller.endPreview(context, 'mlc1_x', response)).toEqual({ ended: true });
+  });
+
+  it.each([
+    ['seller-panel', SellerLanguagePreviewController],
+    ['admin-panel', AdminPanelLanguagePreviewController],
+  ] as const)('tells the use cases the surface of the route: %s', async (surface, Controller) => {
+    const inputs: unknown[] = [];
+    const recording = <T>(answer: unknown): T =>
+      ({
+        execute: (_context: unknown, input: unknown) => {
+          inputs.push(input);
+          return Promise.resolve(answer);
+        },
+      }) as unknown as T;
+    const panel = new Controller(
+      recording(ok({ cookie: 'mlc1_x', language: 'fa', expiresAt: EXPIRES })),
+      recording(ok({ language: 'fa', expiresAt: EXPIRES, messages: {}, startedBy: 'admin-1' })),
+      recording(ok({ ended: true })),
+    );
+    const { response } = fakeResponse();
+    await panel.redeemPreview(context, json, response, { token: 't' });
+    const read = await panel.readPreview(context, 'c', response);
+    // Only the admin panel can tell whether the reader is the admin who started it.
+    expect(read.startedBy).toBe(surface === 'admin-panel' ? 'admin-1' : undefined);
+    await panel.endPreview(context, 'c', response);
+    expect(inputs).toEqual([
+      { token: 't', surface },
+      { cookie: 'c', surface },
+      { cookie: 'c', surface },
+    ]);
+    await expect(
+      panel.redeemPreview(context, json, response, { token: 't', surface: 'site' }),
+    ).rejects.toBeInstanceOf(HttpException);
   });
 });

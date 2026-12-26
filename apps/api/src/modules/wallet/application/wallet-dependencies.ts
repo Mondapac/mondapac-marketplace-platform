@@ -27,7 +27,7 @@ export interface WalletDependencies {
   readonly stepUp: StepUpProofConsumer;
   /** "Last changed by" and the history of the switch, from this module's audit rows. */
   readonly trail: ChangeTrail;
-  /** This module's outbox: an admin credit was given, the daily check found a mismatch. */
+  /** This module's outbox: a credit was given by an admin or for points, the daily check found a mismatch. */
   readonly outbox: OutboxWriter;
   /** Opens the review of a switch in Admin Inbox › System requests (area money). */
   readonly review: SystemRequestRecorder;

@@ -4,6 +4,7 @@ import { OrderStepDots, PhotoZoom, buildOrderSteps, currentOrderStep } from '@mo
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { TimeCell } from '../sales/cells.tsx';
+import { relativeTimeFormat } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { FallbackId } from './fallback-id.tsx';
 import { linePhotoSrc } from './line-photo.ts';
@@ -154,7 +155,7 @@ export function DeadlineCell({
   const minutes = Math.round((Date.parse(deadline.at) - now.getTime()) / 60_000);
   const late = minutes < 0;
   const hours = Math.round(Math.abs(minutes) / 60);
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'short' });
+  const relative = relativeTimeFormat(locale, { numeric: 'always', style: 'short' });
   const away =
     Math.abs(minutes) < 90
       ? relative.format(minutes, 'minute')

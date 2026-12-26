@@ -1,0 +1,70 @@
+import { englishMail, type EnglishMail } from '../../../platform/mail/texts/compose-in-force';
+import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
+
+// The mails of this module to a seller's Owner (docs/modules/notifications/mail-texts.md): each function
+// gives the values of one mail; its words are in platform/mail/texts/english-parts/store-mails.ts, or are
+// the ones an admin put in force (`edited`). English only (sellers get English, john 11 Nov); no markup.
+
+/** What became of the seller's business activity change request (business activities v2 phase 3). */
+export const activityRequestMail = (
+  facts: {
+    readonly outcome: 'approved' | 'turned-down';
+    /** The main activity's name after the decision; null when the store has none. */
+    readonly main: string | null;
+    /** The other activities' names after the decision. */
+    readonly others: readonly string[];
+    /** The admin's reason (a turn-down always has one). */
+    readonly reason: string | null;
+  },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    `sellers.activity-request.${facts.outcome}`,
+    null,
+    {
+      mainActivity: facts.main ?? 'none',
+      otherActivities: facts.others.length === 0 ? 'none' : facts.others.join(', '),
+      reason: facts.reason ?? '',
+    },
+    edited,
+  );
+
+/** An admin switched AI on for the seller (Hassan L4 on PR 860). It holds no value of the seller. */
+export const aiAccessEnabledMail = (edited: EditedMailTexts): EnglishMail =>
+  englishMail('sellers.ai-access-enabled', null, {}, edited);
+
+/**
+ * The receipt once an application is really submitted (seller sign-up journey, PR 0.1). It holds no value
+ * of the seller's file: no name, no store, no business number, no phone, no address. It promises no
+ * answer time yet: that comes with the review deadline of the same plan.
+ */
+export const applicationReceiptMail = (
+  facts: {
+    /** The file had an earlier submission (withdrawn or not approved): the seller submitted again. */
+    readonly resubmission: boolean;
+    /** When it was submitted, written out in the seller's own zone. */
+    readonly submittedAt: string;
+    /** The seller panel's sign-in page; without one the mail has no button. */
+    readonly signInPage: string | null;
+  },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    'sellers.application-receipt',
+    facts.resubmission ? 'again' : 'first',
+    { submittedAt: facts.submittedAt, signInPage: facts.signInPage ?? '' },
+    edited,
+  );
+
+/**
+ * A reviewer asked for changes on the application (ADR-0071 decision 1.7). It says that changes are
+ * needed, never which part or why: that is on the seller's own page, after signing in.
+ */
+export const changesRequestedMail = (
+  facts: {
+    /** The seller panel's sign-in page; without one the mail has no button. */
+    readonly signInPage: string | null;
+  },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail('sellers.changes-requested', null, { signInPage: facts.signInPage ?? '' }, edited);

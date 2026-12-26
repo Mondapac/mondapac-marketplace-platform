@@ -360,6 +360,7 @@ const SCOPE_LABELS: Readonly<Record<PopupWhere['scope'], readonly [every: string
 };
 const ATTENTION_LABELS: Readonly<Record<PopupAttention, string>> = {
   'target-not-served': 'Partly or not shown on the site',
+  'sign-up-off': 'Sign-up forms are off',
   'target-gone': 'A target is gone',
   'offer-missing': 'Offer is gone',
   'offer-ended': 'Offer ended',

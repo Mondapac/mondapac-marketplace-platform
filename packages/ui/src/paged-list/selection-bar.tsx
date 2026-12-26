@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@mondapac/ui';
+import type { ReactNode } from 'react';
 
 export interface SelectionBarLabels {
   /** "3 shipments selected". */
@@ -24,6 +25,7 @@ export function SelectionBar({
   labels,
   onSelectAll,
   onClear,
+  actions,
 }: {
   /** Something is selected: rows ticked one by one, or the whole filter. */
   readonly active: boolean;
@@ -33,6 +35,8 @@ export function SelectionBar({
   readonly labels: SelectionBarLabels;
   readonly onSelectAll: () => void;
   readonly onClear: () => void;
+  /** What the selected rows can take, at the end of the bar. */
+  readonly actions?: ReactNode;
 }) {
   if (!active) return null;
   return (
@@ -48,6 +52,9 @@ export function SelectionBar({
       <Button variant="link" size="sm" onClick={onClear}>
         {labels.clear}
       </Button>
+      {actions === undefined ? null : (
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:ms-auto">{actions}</div>
+      )}
     </div>
   );
 }

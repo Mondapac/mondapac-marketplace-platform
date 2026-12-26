@@ -15,6 +15,7 @@ import {
   CAMPAIGN_EMAIL_STATUSES,
   type CampaignEmailRecord,
 } from './campaign-email';
+import type { MarketOccasion } from './occasion-list';
 import { REFERRAL_AUDIT_ACTIONS } from './referral-audit';
 import { MAX_CAMPAIGN_CONTENT, type ContentRef } from './content';
 
@@ -26,6 +27,7 @@ export const CAMPAIGN_TARGET = 'marketing.campaign';
 export const CAMPAIGN_EMAIL_TARGET = 'marketing.campaign-email';
 export const CAMPAIGN_LINK_TARGET = 'marketing.campaign-link';
 export const CAMPAIGN_PARTNER_TARGET = 'marketing.campaign-partner';
+export const OCCASION_TARGET = 'marketing.occasion';
 export const OCCASION_DATES_TARGET = 'marketing.occasion-dates';
 
 const status = auditField.enumOf(codesOf(CAMPAIGN_STATUSES));
@@ -178,8 +180,8 @@ export const auditContentOf = (refs: readonly ContentRef[]) => ({
 });
 
 /**
- * An admin confirmed (or corrected) the dates of an occasion in one year. The occasion is Market
- * config, so its key is not a closed code here: the target is the row's id. The instants are the
+ * An admin confirmed (or corrected) the dates of an occasion in one year. An admin can add an
+ * occasion, so its key is not a closed code here: the target is the row's id. The instants are the
  * start of the first day and the end of the last one in the Market's zone.
  */
 export const OccasionDatesConfirmed = defineAuditAction({
@@ -196,6 +198,47 @@ export const OccasionDatesConfirmed = defineAuditAction({
     startsAt: auditField.instant(),
     endsAt: auditField.instant(),
   },
+});
+
+/** An occasion as an audit row states it: its texts are free text and have no field. */
+const occasionTerms = {
+  shown: auditField.boolean(),
+  leadWeeks: auditField.integer(),
+  categoryCount: auditField.integer(),
+};
+
+export const OccasionAdded = defineAuditAction({
+  action: 'marketing.occasion.added',
+  targetType: OCCASION_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: occasionTerms,
+});
+
+export const OccasionChanged = defineAuditAction({
+  action: 'marketing.occasion.changed',
+  targetType: OCCASION_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: occasionTerms,
+  after: { ...occasionTerms, textsChanged: auditField.boolean() },
+});
+
+/** An occasion no campaign uses was taken off the list; its row stays. */
+export const OccasionRemoved = defineAuditAction({
+  action: 'marketing.occasion.removed',
+  targetType: OCCASION_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: occasionTerms,
+});
+
+export const auditOccasionOf = (
+  one: Pick<MarketOccasion, 'shown' | 'leadWeeks' | 'categories'>,
+) => ({
+  shown: one.shown,
+  leadWeeks: one.leadWeeks,
+  categoryCount: one.categories.length,
 });
 
 const emailStatus = auditField.enumOf(codesOf(CAMPAIGN_EMAIL_STATUSES));
@@ -317,6 +360,9 @@ export const MARKETING_AUDIT_ACTIONS = [
   CampaignPromotionsChanged,
   CampaignContentChanged,
   OccasionDatesConfirmed,
+  OccasionAdded,
+  OccasionChanged,
+  OccasionRemoved,
   CampaignLinkCreated,
   CampaignLinkChanged,
   CampaignLinkRemoved,

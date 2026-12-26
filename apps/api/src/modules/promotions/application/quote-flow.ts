@@ -11,7 +11,7 @@ import type {
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
 import { giftOffersOf, type GiftOffer as CalculatedGift } from '../domain/calculation/gift-offers';
-import { couponIdOf, isCouponOver, withCouponAmount, type CouponRecord } from '../domain/coupon';
+import { couponIdOf, isCouponOver, withCouponTerms, type CouponRecord } from '../domain/coupon';
 import { savedCodeIdOf } from '../domain/saved-code';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
@@ -24,7 +24,7 @@ import {
   CODE_TYPES,
   isCreditType,
   isShopHistorySegment,
-  layerOf,
+  layerOfRecord,
   normaliseCode,
   platformShareBps,
   type DiscountType,
@@ -47,7 +47,7 @@ import { budgetMonthOf, limitedUnitsByLine } from '../domain/redemption';
 import type { BatchCodeRecord } from './ports/batch-code.repository';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
-import { loadFreeShippingTerms, type FreeShippingTerms } from './free-shipping-mode-flow';
+import { loadFreeShippingTerms, type FreeShippingTerms } from './free-delivery-flow';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { effectiveFirstOrder } from './admin-settings-flow';
 
@@ -160,7 +160,8 @@ export function calculationPromotionOf(
   return {
     id: record.id,
     type: record.type,
-    layer: layerOf(record.type, record.ownerSellerId === null ? 'platform' : 'seller'),
+    layer: layerOfRecord(record),
+    oneCharge: record.oneDelivery === true,
     platformShareBps: platformShareBps(record.funding, record.platformSplitBps),
     sellerId: record.ownerSellerId,
     combinable: record.combinable,
@@ -249,7 +250,7 @@ export function promotionsForCart(args: {
    * zone's threshold. PER_SELLER: each seller's goods against its own number or the default; the
    * zone thresholds do not apply.
    */
-  readonly freeShipping?: FreeShippingTerms;
+  readonly freeShipping?: FreeShippingTerms | null;
   readonly testMode: boolean;
   /** Units a flash sale may still sell, per promotion; a flash sale not in the map is left out. */
   readonly flashRemaining?: ReadonlyMap<Id<'Promotion'>, number>;
@@ -373,8 +374,10 @@ export function promotionsForCart(args: {
       firstOrderOnly: true,
     });
   }
-  if (platformMoneyAllowed) {
-    const perSeller = args.freeShipping?.mode === 'PER_SELLER' ? args.freeShipping : null;
+  // Off (or its settings not given): no free delivery, in a test order too.
+  const freeDelivery = args.freeShipping ?? null;
+  if (platformMoneyAllowed && freeDelivery !== null) {
+    const perSeller = freeDelivery.mode === 'PER_SELLER' ? freeDelivery : null;
     for (const zone of args.zones) {
       out.push({
         id: `free-shipping:${zone}`,
@@ -392,7 +395,7 @@ export function promotionsForCart(args: {
         budgetRemaining: null,
         minSpend: perSeller
           ? perSeller.sellerDefaultMinor
-          : (args.thresholds.get(zone) ?? settings.freeShippingThresholdMinor),
+          : (args.thresholds.get(zone) ?? freeDelivery.defaultMinor),
         // One offer per zone in both modes, so a redemption's key stays `free-shipping:<zone>`.
         ...(perSeller ? { perSellerMinSpend: perSeller.sellers } : {}),
         productIds: null,
@@ -578,7 +581,7 @@ export interface LoadedCart {
   readonly optIns: ReadonlyMap<Id<'Promotion'>, readonly Id<'Seller'>[]>;
   readonly firstOrder: FirstOrderSettings | null;
   readonly thresholds: readonly { readonly zoneCode: string; readonly thresholdMinor: bigint }[];
-  readonly freeShipping: FreeShippingTerms;
+  readonly freeShipping: FreeShippingTerms | null;
   readonly found: BatchCodeRecord | null;
   /** The hash of that code's row; null without one. */
   readonly foundHash: string | null;
@@ -666,7 +669,7 @@ export async function loadCart(
     coupon === null
       ? live
       : live.map((record) =>
-          record.id === coupon.promotionId ? withCouponAmount(record, coupon) : record,
+          record.id === coupon.promotionId ? withCouponTerms(record, coupon) : record,
         );
   const ids = records.map((record) => record.id);
   const usage = await deps.promotions.usageOf(context.market, ids);
@@ -675,13 +678,14 @@ export async function loadCart(
     records.filter((record) => record.type === 'CO_FUNDED_CAMPAIGN').map((record) => record.id),
   );
   const firstOrder = await effectiveFirstOrder(deps, context, settings);
-  const thresholds = await deps.thresholds.list(context.market);
   const freeShipping = await loadFreeShippingTerms(
     deps,
     context.market,
     settings,
     [...new Set(request.lines.map((line) => line.sellerId))].sort(),
   );
+  // After the terms: a change that turns free delivery on and raises a zone is seen whole.
+  const thresholds = await deps.thresholds.list(context.market);
   const foundAccountUses =
     foundHash === null || accountId === null || !perCustomer
       ? 0
@@ -1112,10 +1116,12 @@ export async function refusalOf(
     }
   }
   const readRecord = async () => {
-    const record =
+    const stored =
       found === null
         ? await deps.promotions.findByCode(context.market, code)
         : await deps.promotions.find(context.market, found.promotionId);
+    // As the cart was priced: a coupon may have an amount and a minimum spend of its own.
+    const record = stored === null || coupon === null ? stored : withCouponTerms(stored, coupon);
     const usage =
       record === null
         ? undefined

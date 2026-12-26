@@ -184,7 +184,11 @@ export function FollowControl({
         return;
       }
       setFollowing(false);
-      if (result.kind === 'signed-out') return setLoginOpen(true);
+      if (result.kind === 'signed-out') {
+        // The session had ended: the follow the dialog names is applied after the log-in.
+        keepFollowIntent({ sellerId: id, path });
+        return setLoginOpen(true, { for: 'follow', store: storeName });
+      }
       if (result.kind === 'throttled') {
         setWait(Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60)));
         return setProblem('throttled');
@@ -195,7 +199,7 @@ export function FollowControl({
         return setProblem('limit');
       setProblem('failed');
     },
-    [storeName, t, setLoginOpen],
+    [storeName, path, t, setLoginOpen],
   );
 
   // The status line ("Following {store}") shows for a few seconds, then goes.
@@ -243,7 +247,8 @@ export function FollowControl({
     return () => {
       current = false;
     };
-  }, [active, signedIn, sessionReady, sellerId, follow]);
+    // `customer`: logging in again after the session ended is a new customer, not a new `signedIn`.
+  }, [active, signedIn, customer, sessionReady, sellerId, follow]);
 
   if (!active)
     // No Follow here (an unknown store or a stopped storefront): Share still shows on the page.
@@ -267,7 +272,7 @@ export function FollowControl({
     setBusy(false);
     if (result.kind === 'ok') return setAnnounce(t('unfollowed-announce', { store: storeName }));
     setFollowing(true);
-    if (result.kind === 'signed-out') return setLoginOpen(true);
+    if (result.kind === 'signed-out') return setLoginOpen(true, { for: 'my-stores' });
     if (result.kind === 'throttled') {
       setWait(Math.max(1, Math.ceil((result.retryAfterSeconds ?? 60) / 60)));
       return setProblem('throttled');
@@ -278,7 +283,7 @@ export function FollowControl({
   const onClick = () => {
     if (!signedIn) {
       keepFollowIntent({ sellerId, path });
-      setLoginOpen(true);
+      setLoginOpen(true, { for: 'follow', store: storeName });
       return;
     }
     if (following === true) void unfollow();

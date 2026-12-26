@@ -97,7 +97,13 @@ export function DecisionDialog({
           const [from, to] = [rateOf(followed.rates!, row), rateOf(version.rates!, row)];
           return from === null || to === null || from === to
             ? []
-            : [t('change', { name: labelOf(row), from: percentOf(from), to: percentOf(to) })];
+            : [
+                t('change', {
+                  name: labelOf(row),
+                  from: percentOf(from, locale),
+                  to: percentOf(to, locale),
+                }),
+              ];
         });
   const start =
     version.startsAt === null

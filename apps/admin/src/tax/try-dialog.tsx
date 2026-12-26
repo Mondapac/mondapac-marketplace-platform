@@ -1,6 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, RadioGroup, Select, TextField } from '@mondapac/ui';
+import { isolate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useTaxCategoryOptions } from '../shared/tax-category-options.ts';
@@ -97,7 +98,7 @@ export function TryDialog({
             : [{ label: nameOf(answer.chosen.versionId), tried: answer.chosen }]),
         ];
   const figures: readonly (readonly [string, (line: TriedAmount) => string])[] = [
-    [t('rate'), (line) => percentOf(line.rateBps)],
+    [t('rate'), (line) => percentOf(line.rateBps, locale)],
     [t('tax'), (line) => money(line.taxMinor)],
     [t('net'), (line) => money(line.netMinor)],
     [t('gross'), (line) => money(line.grossMinor)],
@@ -172,7 +173,7 @@ export function TryDialog({
             { value: '', label: t('no-version') },
             ...others.map(({ id, name, state }) => ({
               value: id,
-              label: `${name} (${tt(`state.${state}`)})`,
+              label: `${isolate(name, locale)} (${tt(`state.${state}`)})`,
             })),
           ]}
           onChange={(event) => changed(setVersionId)(event.target.value)}
@@ -195,7 +196,7 @@ export function TryDialog({
                       scope="col"
                       className="break-words px-3 py-2 text-end font-medium"
                     >
-                      {label}
+                      <bdi>{label}</bdi>
                     </th>
                   ))}
                 </tr>

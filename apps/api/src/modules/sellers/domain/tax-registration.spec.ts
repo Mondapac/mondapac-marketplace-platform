@@ -268,7 +268,12 @@ describe.each(FIXTURES)('SellerTaxProfile in $marketId (zone $zone)', ({ marketI
       const future = (profile.record(registered('2027-02-01')) as { value: TaxRegistrationPeriod })
         .value;
       profile.cancel(future.id, NOW);
-      expect(profile.changes).toEqual({ deleted: [], validToChanged: [], inserted: [] });
+      expect(profile.changes).toEqual({
+        deleted: [],
+        replaced: [],
+        validToChanged: [],
+        inserted: [],
+      });
       expect(profile.periods).toEqual([]);
     });
   });

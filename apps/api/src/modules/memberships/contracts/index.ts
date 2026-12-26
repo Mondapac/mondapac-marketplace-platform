@@ -25,6 +25,14 @@ export {
   type MembershipsPrivacyFacade,
 } from './memberships-privacy.facade';
 export {
+  MEMBERSHIPS_REWARDS_FACADE,
+  type GivenPlanMonths,
+  type MembershipsRewardsFacade,
+  type NamedPlan,
+  type PlanMonthsOrder,
+  type PlanMonthsRefusal,
+} from './memberships-rewards.facade';
+export {
   MEMBERSHIPS_MEMBER_EXPORT,
   MEMBERSHIPS_MEMBER_GRANT,
   MEMBERSHIPS_MEMBER_VIEW,

@@ -22,15 +22,15 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 // landing pages and every section title (page editor PR 5.1). The words an admin publishes on such
 // a page become translatable texts of the languages module; a buyer who reads the site in a
 // Published language reads each text in it once a translator's text is Reviewed, and the English
-// meanwhile. A legal page's texts use the legal prefix, so a second person approves every one of
-// their translations. Other pages (offers, category, cart, ...) are not translated here.
+// meanwhile. A legal page is never translated: the buyer reads its English in every language (ADR-0068
+// decision 7). Other pages (offers, category, cart, ...) are not translated here.
 
 /** The system page whose words are translated besides the information pages. */
 const HOME_KEY = 'home';
 
 /**
  * The key prefix of a page's translatable texts, or null for a page that has none: an information
- * page (`page.<key>.` or `legal.<key>.`), a plan page (`page.<key>.`), the home page (`page.home.`) or a landing page
+ * page that is no legal page, a plan page (`page.<key>.`), the home page (`page.home.`) or a landing page
  * (`page.l-<id>.`). Also what the buyer read answers as `textPrefix`.
  */
 export function translationPrefixOf(page: {
@@ -39,12 +39,14 @@ export function translationPrefixOf(page: {
   readonly systemKey: string | null;
   readonly templateKey: string;
 }): string | null {
+  // English in every language (ADR-0068 decision 7).
+  if (isLegalPage(page)) return null;
   if (page.kind === 'dynamic') return landingTextPrefix(page.id);
   if (page.systemKey === null) return null;
   if (page.templateKey === INFO_TEMPLATE_KEY || page.templateKey === MEMBERSHIP_TEMPLATE_KEY) {
-    return pageTextPrefix(page.systemKey, isLegalPage(page));
+    return pageTextPrefix(page.systemKey);
   }
-  return page.systemKey === HOME_KEY ? pageTextPrefix(HOME_KEY, false) : null;
+  return page.systemKey === HOME_KEY ? pageTextPrefix(HOME_KEY) : null;
 }
 
 const logger = new Logger('StorefrontPageTranslation');

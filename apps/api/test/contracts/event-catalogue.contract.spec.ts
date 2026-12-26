@@ -181,6 +181,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.seller-approved-mail',
       'identity.seller-reinstated-mail',
       'identity.seller-rejected-mail',
+      // Seller sign-up with an emailed code (ADR-0071 decision 6): the code mail.
+      'identity.seller-sign-up-code-mail',
       'identity.seller-suspended-mail',
       'identity.welcome-mail',
       'inventory.ensure-seller-inventory',
@@ -190,6 +192,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'inventory.retire-on-variant-removed',
       // Marketing PR 6.1: the points of a purchase, off in AU.
       'loyalty.earn-on-order-paid',
+      // Marketing PR 6.3: the reward of points a buyer turned in, off in AU.
+      'loyalty.make-reward-on-request',
       'loyalty.settle-on-dispute-decided',
       'loyalty.settle-on-refund',
       // Marketing plan PR 3.6: a closed shop referral loses what is left of its rewards.
@@ -209,6 +213,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',
       'notifications.admin-language-turned-off-notice',
+      // Email texts plan PR 1.1: the text of an email changed, or every one went back to its default.
+      'notifications.admin-mail-text-changed-notice',
+      'notifications.admin-mail-texts-returned-notice',
       // Page editor PR 4.1: a page schedule that ran late, failed or skipped its return.
       // Marketing 3.1b: the store credit of a refund or a payment waits for a person.
       'notifications.admin-order-credit-notice',
@@ -233,6 +240,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.customer-review-notice',
       'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',
+      'notifications.mail-text-changed-mail',
+      'notifications.mail-text-translations',
+      'notifications.mail-texts-returned-mail',
       'notifications.new-order-push',
       'notifications.order-accepted-mail',
       'notifications.order-confirmation-mail',
@@ -339,6 +349,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'reporting.net-revenue-fee',
       'reporting.net-revenue-ledger-marked',
       'reporting.net-revenue-paid',
+      'reporting.net-revenue-points-credit',
       'reporting.net-revenue-refunded',
       'reporting.order-cancelled',
       'reporting.order-paid',
@@ -391,6 +402,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.application-receipt-mail',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
+      // Seller sign-up journey PR 2.3 (ADR-0071 decision 1.7): a reviewer asked for changes.
+      'sellers.changes-requested-mail',
       'sellers.close-decision-approved',
       'sellers.close-decision-rejected',
       'sellers.create-file',
@@ -500,6 +513,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
       'identity.email-sign-in-code-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.seller-sign-up-code-requested.v1')).toEqual([
+      'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
       'identity.existing-account-mail',

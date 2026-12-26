@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import { DRAFT_DOUBTS } from '@mondapac/translation-kit';
 import type {
@@ -11,6 +11,7 @@ import { BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case'
 import type { AiDraftPartsView } from '../application/use-cases/list-ai-draft-parts.use-case';
 import type { BulkSampleView } from '../application/use-cases/sample-ai-drafts.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
+import { MAX_APPROVED_KEYS } from '../application/use-cases/approve-translation.use-case';
 import type { AiDraftMarks } from '../domain/translation-list';
 import {
   KEY_KINDS,
@@ -58,7 +59,7 @@ export class TranslationRowBody {
   @ApiProperty({ type: String, nullable: true }) text!: string | null;
   @ApiProperty({
     description:
-      'Holds a claim word or belongs to a legal page; in a panel, its key is on the sensitive list: a second person approves it',
+      'Holds a claim word, is on the sensitive list of a panel, or is a protected text of an email: a second person approves it',
   })
   sensitive!: boolean;
   @ApiProperty({ description: '0 when nothing is saved yet; send it back as expectedVersion' })
@@ -85,6 +86,11 @@ export class TranslationRowBody {
 
 export class TranslationRowResultBody {
   @ApiProperty({ type: TranslationRowBody }) row!: TranslationRowBody;
+}
+
+export class TranslationsApprovedBody extends TranslationRowResultBody {
+  @ApiProperty({ type: [TranslationRowBody], description: 'Every approved text, in key order' })
+  rows!: TranslationRowBody[];
 }
 
 export class TranslationListBody {
@@ -131,10 +137,22 @@ export class SaveTranslationRequest {
   expectedVersion!: number;
 }
 
-export class ApproveTranslationRequest {
-  @ApiProperty() language!: string;
+export class ApproveTranslationKey {
   @ApiProperty() key!: string;
   @ApiProperty({ description: 'The version the approver saw' }) expectedVersion!: number;
+}
+
+export class ApproveTranslationRequest {
+  @ApiProperty() language!: string;
+  @ApiPropertyOptional() key?: string;
+  @ApiPropertyOptional({ description: 'The version the approver saw' }) expectedVersion?: number;
+  @ApiPropertyOptional({
+    type: [ApproveTranslationKey],
+    maxItems: MAX_APPROVED_KEYS,
+    description:
+      'Instead of key and expectedVersion: keys with the same English and the same translation',
+  })
+  keys?: ApproveTranslationKey[];
 }
 
 export class AiDraftPartBody {
@@ -222,6 +240,14 @@ export const rowResultBody = (value: {
   readonly row: TranslationRowView;
 }): TranslationRowResultBody => ({
   row: rowBody(value.row),
+});
+
+export const approvedBody = (value: {
+  readonly row: TranslationRowView;
+  readonly rows: readonly TranslationRowView[];
+}): TranslationsApprovedBody => ({
+  row: rowBody(value.row),
+  rows: value.rows.map(rowBody),
 });
 
 export const listBody = (view: TranslationListView): TranslationListBody => ({

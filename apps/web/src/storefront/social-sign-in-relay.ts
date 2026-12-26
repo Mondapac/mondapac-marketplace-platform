@@ -3,7 +3,7 @@
 // rules of their own beside the JSON relay (session-relay.ts):
 //
 // - Only GET, only the configured providers' two paths, and only the query parameters each needs,
-//   each when well shaped (`intent` on the start; `code`, `state` and `error` on the callback).
+//   each when well shaped (`intent`, `source` and `arm` on the start; `code`, `state` and `error` on the callback).
 // - The start must come from the site itself (or a typed address); the callback comes from the
 //   provider's page, a cross-site navigation, and is protected by the API's checks instead: the
 //   state bound to the flow cookie, PKCE and the ID token's nonce.
@@ -44,6 +44,9 @@ export const SOCIAL_TIMEOUT_MS = 15_000;
 const START_FETCH_SITES: ReadonlySet<string | null> = new Set(['same-origin', 'none', null]);
 
 const INTENTS: ReadonlySet<string> = new Set(['sign-in', 'link']);
+/** Where an account made by this start came from, and its comparison group (closed lists, as the API's). */
+const SOURCES: ReadonlySet<string> = new Set(['popup', 'cart', 'checkout', 'follow', 'other']);
+const ARMS: ReadonlySet<string> = new Set(['A', 'B']);
 /** The provider's one-time code (printable ASCII, no spaces), the API's state and an error code. */
 const CODE_SHAPE = /^[\x21-\x7e]{1,2048}$/;
 const STATE_SHAPE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -62,8 +65,11 @@ export function isSocialTarget(method: string, path: readonly string[]): boolean
   );
 }
 
-/** The query that crosses: each kept parameter only when well shaped, nothing else. */
-export function socialQuery(url: string, step: 'start' | 'callback'): string {
+/**
+ * The query that crosses: each kept parameter only when well shaped, nothing else. `counted` false
+ * (Global Privacy Control): neither the source nor the group.
+ */
+export function socialQuery(url: string, step: 'start' | 'callback', counted: boolean): string {
   let params: URLSearchParams;
   try {
     params = new URL(url).searchParams;
@@ -75,8 +81,13 @@ export function socialQuery(url: string, step: 'start' | 'callback'): string {
     const value = params.get(name);
     if (value !== null && shape(value)) kept.set(name, value);
   };
-  if (step === 'start') keep('intent', (value) => INTENTS.has(value));
-  else {
+  if (step === 'start') {
+    keep('intent', (value) => INTENTS.has(value));
+    if (counted) {
+      keep('source', (value) => SOURCES.has(value));
+      if (kept.has('source')) keep('arm', (value) => ARMS.has(value));
+    }
+  } else {
     keep('code', (value) => CODE_SHAPE.test(value));
     keep('state', (value) => STATE_SHAPE.test(value));
     keep('error', (value) => ERROR_SHAPE.test(value));
@@ -163,7 +174,7 @@ export async function relaySocialSignIn(
   let upstream: Response;
   try {
     upstream = await fetchImpl(
-      `${config.apiBaseUrl}/${path.join('/')}${socialQuery(request.url, step)}`,
+      `${config.apiBaseUrl}/${path.join('/')}${socialQuery(request.url, step, request.headers.get('sec-gpc') !== '1')}`,
       {
         method: 'GET',
         headers: outgoing,

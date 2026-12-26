@@ -30,8 +30,6 @@ describe('the facts a sync stores on a key', () => {
   it.each([
     ['header.search', 'Search', { area: 'header', claimWord: false }],
     ['product.badge', 'Certified halal', { area: 'product', claimWord: true }],
-    // Every text of a legal page counts, whatever it says.
-    ['legal.terms.p1.b0', 'Who we are', { area: 'legal', claimWord: true }],
     ['identity.mail.welcome.subject', 'Welcome', { area: 'emails', claimWord: false }],
     ['admin-panel.payouts.title', 'Payouts', { area: 'payouts', claimWord: false }],
     ['seller-panel.catalog.badge', 'Certified halal', { area: 'catalog', claimWord: true }],
@@ -59,6 +57,7 @@ describe('judging a save', () => {
       text,
       pluralCategories: ['one', 'other'],
       asDraft: false,
+      mail: null,
     });
   const NEW_CLAIM = ['Fresh meat', 'گوشت حلال'] as const;
 
@@ -122,6 +121,7 @@ describe('judging a save', () => {
           ai: row.ai ?? null,
           approvedByAccountId: row.approved ? 'someone' : null,
         },
+        null,
       );
     const WAITS = { status: 'needs-approval', ai: null };
 
@@ -136,7 +136,7 @@ describe('judging a save', () => {
       expect(again('Halal meat', 'گوشت تازه')).toEqual(WAITS);
       expect(again(...NEW_CLAIM)).toEqual(WAITS);
       expect(again(...NEW_CLAIM, { approved: true })).toEqual(WAITS);
-      expect(again('Hello', 'سلام', { key: 'legal.terms.a', kind: 'page' })).toEqual(WAITS);
+      expect(again('Hello', 'سلام', { key: 'consent.title', kind: 'site' })).toEqual(WAITS);
     });
 
     it('makes an approved AI text with a new claim a draft with that doubt', () => {

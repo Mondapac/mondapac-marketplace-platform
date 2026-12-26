@@ -153,13 +153,20 @@ export function stepUpFailure(refusal: StepUpRefusal): SystemRequestsFailure {
   return { code: refusal.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied' };
 }
 
+/** The authorisation check could not say whether the caller holds a review key. */
+class ReviewKeyUnavailableError extends Error {
+  override readonly name = 'ReviewKeyUnavailableError';
+}
+
 /**
  * The areas whose review key the caller holds, asked of the authorisation check (one call per
- * distinct key, outside any unit). A failed check fails closed: the area is not reviewable.
+ * distinct key, outside any unit). A failed check fails closed: the area is not reviewable. With
+ * `whenUnavailable: 'throw'` it throws instead, for a caller that must not show too low a number.
  */
 export async function reviewableAreas(
   deps: SystemRequestsDependencies,
   context: CallContext,
+  options: { readonly whenUnavailable: 'closed' | 'throw' } = { whenUnavailable: 'closed' },
 ): Promise<ReadonlySet<ReviewArea>> {
   const answers = new Map<string, boolean>();
   const areas = new Set<ReviewArea>();
@@ -172,6 +179,9 @@ export async function reviewableAreas(
           name: 'system-requests.review-area',
           rule: { kind: 'permissions', allOf: [key] },
         });
+        if (!decision.allowed && decision.denial.code === 'access.unavailable') {
+          throw new ReviewKeyUnavailableError();
+        }
         allowed = decision.allowed;
       } catch (error) {
         logger.error({
@@ -180,6 +190,7 @@ export async function reviewableAreas(
           marketId: context.market.marketId,
           correlationId: context.correlationId,
         });
+        if (options.whenUnavailable === 'throw') throw error;
         allowed = false;
       }
       answers.set(key, allowed);

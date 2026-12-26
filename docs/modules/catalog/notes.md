@@ -250,7 +250,7 @@ Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
 - The merge preview (`merge-impact`) counts the products without a brand that a proposal's merge
   links (`productsLinked`); «What happens» says how many.
 - Turn down, single and bulk, has three ready reasons (`turn-down-reason.tsx`). The reason goes to
-  the seller word for word, in the decision mail (`domain/brand-proposal-mail.ts`) and beside the
+  the seller word for word, in the decision mail (`application/seller-mails.ts`) and beside the
   proposal in the seller panel, so the ready texts are written to the seller.
 - The list has the column Similar on the Proposed view only. `columnTabs` of the shared paged list
   (`packages/ui`) ties a column to views; the column picker offers it only there and keeps the
@@ -1327,6 +1327,19 @@ never filled, and "None" is never written. Nothing is saved until the seller sav
 Codes the Market no longer offers are left out of both views. No product revision or category
 version changes.
 
+## Category tax rule (tax section PR 1.3, ADR-0073 decisions 8 and 10, 2026-12-25)
+
+- What a new product in a category starts with: a tax category code of the Market, "seller must choose", or the parent's value. The nearest category up the chain with its own choice wins (like the allergen preset, not the age rule); no choice anywhere is "not set" and means the seller must choose. `catalog` knows codes, never a rate. A code the Market no longer offers reads as "seller must choose".
+- It is a starting value. No product, revision or order changes when a rule changes; the page only counts the published products (by primary category) that carry another tax. Products read the rule from PR 1.4 on; until then the rule is stored and shown only.
+- Keys: read `catalog.category-tree.view`, change `catalog.category-tax.manage` (protected). Refused in an acting-as session.
+- A change is a draft, a code, then the change. `POST .../tax-rule/drafts` stores the choice and reason (30 minutes, own account; a new one replaces the older one of that category and kind) and answers a `subject` (`<draft id>:<tree version>`); the code (action `catalog.category-tax.change`) is given for that subject; `POST .../tax-rule {draftId}` spends it inside the unit. Every rule change raises the tree version, so any change of the tree or of a rule voids every open draft and code.
+- "Use parent category" keeps the row with choice `parent`, so versions never go back. `category_tax_rule_revisions` is insert-only and holds the reason; the audit entry says only that one was given, with the version that leads to the revision.
+- Moving a category so that a live category in it inherits another tax is refused with `category.tax-changes` until the move brings a draft of `POST .../move/tax-draft` and its code. The impact read shows the effect. A merge that would do the same, for a subcategory or for the merged category itself (its value against the target's), is always refused: give the categories fitting choices first. "Not set" and "seller must choose" count as equal.
+- ADR-0073 decision 10.3 reading (Ali, 2026-12-25): the audit row may give a tax category code by reference, as category id plus rule version, only while that version is an insert-only revision holding the code, written in the same unit; version 0 means never set. A later protected tax change without such a revision holds its values in the audit row. Accepted limit: the revision is outside the audit hash chain.
+- Undoing a move (Admin Inbox > System requests) never changes inherited tax: a decision carries no code, so it answers `not-permitted`, in `check` and again under the tree lock. The admin moves the category back on its page, with a draft and a code, and then closes the request.
+- Panel: `category-tax-rule.tsx` on the Product rules tab, `category-tax-history.tsx`, and the tax part of `restructure-dialog.tsx`. Pictures: `apps/admin/test/category-tax-shots`.
+- No starting values are seeded. A proposal waits for the owner and the tax adviser: FE-20261225-category-tax-starting-values.
+
 ## Picked related products (related products phase 5, 2026-12-22)
 
 An admin hand-picks up to 12 related products for a PLATFORM product's page, in order
@@ -1472,3 +1485,10 @@ FE-20261222-related-products-picked-follow-match.
 - **After a rejection** the drafts stay readable and cannot be changed or deleted; PR 0.6b purges them.
 - **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
   drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).
+
+## Offer edits, checks after publication and diet reviews in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`CatalogWorkQueueFacade` has three more counts, all `catalog.product.view` and platform admins only:
+`offerChanges` (pending edits of live Offers), `offerPostReviews` (open checks after publication)
+and `dietReviews` (open diet reviews). Each counts what its list's open rows are. Definitions:
+dashboard notes.

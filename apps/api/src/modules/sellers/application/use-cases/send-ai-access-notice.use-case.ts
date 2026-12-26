@@ -4,16 +4,18 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { aiAccessEnabledMail } from '../../domain/ai-access-mail';
 import type { AiAccessSettingRepository } from '../ports/ai-access-setting.repository';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
+import { aiAccessEnabledMail } from '../seller-mails';
 
 export interface SendAiAccessNoticeDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly aiAccessSetting: AiAccessSettingRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: SellerMailPolicy;
 }
 
@@ -84,13 +86,11 @@ export class SendAiAccessNotice extends UseCase<
       const to = await deps.contacts.emailOf(context, seller.value);
       if (to === null) skipped = 'recipient.none';
       else {
-        const composed = aiAccessEnabledMail();
+        const composed = aiAccessEnabledMail(await deps.mailTexts.inForce(market));
         await deps.transport.send({
+          ...composed,
           to,
           from: deps.mailPolicy.sender(market),
-          subject: composed.subject,
-          text: composed.text,
-          family: 'account',
           marketId: market.marketId,
         });
       }

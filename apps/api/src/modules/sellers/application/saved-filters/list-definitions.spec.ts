@@ -110,6 +110,7 @@ describe('the sellers saved-filter lists', () => {
       ['all', { activityId: 'none' }, 'queue', 'desc'],
       ['incomplete', { activityId: '01990000-0000-7000-8000-000000000a01' }, 'queue', 'desc'],
       ['changes-needed', undefined, 'queue', 'desc'],
+      ['changes-needed', { areaCode: 'greater-brisbane' }, 'name', 'asc'],
       ['not-approved', undefined, undefined, undefined],
       ['approved', undefined, 'queue', undefined],
       ['suspended', undefined, undefined, 'desc'],
@@ -182,7 +183,7 @@ describe('the sellers saved-filter lists', () => {
         'outside-view',
       ],
       [{ v: 1, view: 'suspended', sort: 'name' }, 'payload.sort', 'outside-view'],
-      [{ v: 1, view: 'changes-needed', direction: 'asc' }, 'payload.direction', 'outside-view'],
+      [{ v: 1, view: 'not-approved', direction: 'asc' }, 'payload.direction', 'outside-view'],
     ])('refuses %j at %s (%s)', (raw, path, code) => {
       expect(fieldsOf(SELLER_LIST.parsePayload(raw))).toEqual([{ path, code }]);
     });

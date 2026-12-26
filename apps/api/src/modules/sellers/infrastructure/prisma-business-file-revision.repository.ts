@@ -371,6 +371,26 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
     return count === 1;
   }
 
+  async saveChangesRequested(
+    market: MarketContext,
+    revision: BusinessFileRevision,
+  ): Promise<boolean> {
+    if (revision.status !== 'changes-requested') {
+      throw new RangeError('saveChangesRequested: the revision must be changes-requested');
+    }
+    const { count } = await this.prisma.tx(market).sellersBusinessFileRevision.updateMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: revision.sellerId,
+        id: revision.id,
+        status: 'pending',
+        kind: 'onboarding',
+      },
+      data: { status: 'changes-requested', statusChangedAt: toDate(revision.statusChangedAt) },
+    });
+    return count === 1;
+  }
+
   async saveDecision(market: MarketContext, revision: BusinessFileRevision): Promise<boolean> {
     if (
       (revision.status !== 'approved' && revision.status !== 'rejected') ||

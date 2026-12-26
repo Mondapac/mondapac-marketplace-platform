@@ -15,8 +15,10 @@ import {
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   FakeAccess,
+  FakeChangeNoteCipher,
   FakeDecider,
   FakeSealer,
+  InMemoryChangesRequests,
   InMemoryClaims,
   InMemoryFiles,
   InMemoryFlags,
@@ -61,7 +63,10 @@ import { ReconcileDecisions } from './reconcile-decisions.use-case';
 import { ReviewApprove } from './review-approve.use-case';
 import { ReviewRecordManualCheck } from './review-record-manual-check.use-case';
 import { ReviewReject } from './review-reject.use-case';
+import { ReviewRequestChanges } from './review-request-changes.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
+import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
+import { newStanding, standingAfterConfirmation } from '../../domain/tax-registration-standing';
 
 // The reviewer's decision of slice 7a-decide (sellers design 3.1, 3.4, 3.6, 7.3; AC 10, 21, 22, 31,
 // 32), on both Market fixtures, in memory: the two units around the call into `identity`, the
@@ -179,6 +184,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let claims: InMemoryClaims;
   let flags: InMemoryFlags;
   let taxProfiles: InMemoryTaxProfiles;
+  let taxRecords: InMemoryTaxRegistrations;
   let outbox: RecordingOutbox;
   let slugs: InMemorySlugs;
   let reviewChecks: InMemoryReviewChecks;
@@ -186,6 +192,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let access: FakeAccess;
   let decider: FakeDecider;
   let audit: RecordingAudit;
+  let changesRequests: InMemoryChangesRequests;
+  let noteCipher: FakeChangeNoteCipher;
   let policy: FixedRegisterLookupPolicy;
   let activities: FakeActivities;
   let checklists: FakeChecklists;
@@ -202,6 +210,18 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   const gate = () => createUseCaseGate(markets, admitAll);
   const approve = () => new ReviewApprove(gate(), deps);
   const reject = () => new ReviewReject(gate(), deps);
+  const requestChanges = () =>
+    new ReviewRequestChanges(gate(), {
+      unitOfWork: deps.unitOfWork,
+      files,
+      revisions,
+      changesRequests,
+      noteCipher,
+      accessReader: access,
+      audit,
+      outbox,
+      clock,
+    });
   const closeDecision = () => new CloseDecision(gate(), deps);
   const reconcile = () => new ReconcileDecisions(gate(), deps);
   const manualCheck = () =>
@@ -315,6 +335,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     claims = new InMemoryClaims();
     flags = new InMemoryFlags();
     taxProfiles = new InMemoryTaxProfiles();
+    taxRecords = new InMemoryTaxRegistrations(taxProfiles);
     outbox = new RecordingOutbox();
     slugs = new InMemorySlugs();
     reviewChecks = new InMemoryReviewChecks();
@@ -322,6 +343,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     access = new FakeAccess();
     decider = new FakeDecider();
     audit = new RecordingAudit();
+    changesRequests = new InMemoryChangesRequests();
+    noteCipher = new FakeChangeNoteCipher();
     activities = new FakeActivities();
     checklists = new FakeChecklists();
     asked = new Map();
@@ -336,9 +359,11 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         flags,
         slugs,
         taxProfiles,
+        taxRecords,
         outbox,
         reviewChecks,
         activities,
+        changesRequests,
       ]),
       accessReader: access,
       decider,
@@ -374,6 +399,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       flags,
       slugs,
       taxProfiles,
+      taxRecords,
       outbox,
       ids,
       clock,
@@ -1002,6 +1028,201 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     });
   });
 
+  describe('ask for changes (ADR-0071 decision 1)', () => {
+    const NOTE = 'Canary note: use the name on the certificate';
+    const CHANGES = [
+      { part: 'address', reason: 'incomplete' },
+      { part: 'business-name', reason: 'incorrect', note: NOTE },
+    ];
+    const ask = (context = admin(), over: Record<string, unknown> = {}) =>
+      requestChanges().execute(context, { sellerId, revisionId, changes: CHANGES, ...over });
+    const STALE = { ok: false, error: { code: 'conflict.stale' } };
+
+    it('ends the revision, stores the sealed marks and tells the seller by event, without identity', async () => {
+      const reviewer = admin();
+      const before = stateOf(sellerId);
+      const spies = (['log', 'warn', 'error'] as const).map((level) =>
+        jest.spyOn(Logger.prototype, level),
+      );
+
+      const result = await ask(reviewer);
+
+      expect(result).toEqual({ ok: true, value: { decision: 'changes-requested', revisionId } });
+      expect(decider.calls).toHaveLength(0);
+      expect(access.states.get(sellerId)).toBe('pending');
+      expect(await statusOf(sellerId, revisionId)).toBe('changes-requested');
+      expect(stateOf(sellerId)).toMatchObject({
+        changesRevisionId: revisionId,
+        version: before.version + 1,
+        draft: before.draft,
+        hasApprovedRevision: false,
+      });
+      const [stored] = [...changesRequests.rows.values()];
+      expect(stored).toMatchObject({
+        revisionId,
+        requestedByAccountId:
+          reviewer.actor.kind === 'authenticated' ? reviewer.actor.accountId : null,
+        requestedAt: clock.now(),
+        marks: [
+          { part: 'business-name', reason: 'incorrect' },
+          { part: 'address', reason: 'incomplete', note: null },
+        ],
+      });
+      expect(stored!.marks[0]!.note).toMatch(/^sealed:/);
+      expect(outbox.events.map((event) => event.type)).toEqual([
+        'sellers.business-file-changes-requested.v1',
+      ]);
+      expect(audit.rows).toMatchObject([
+        {
+          action: 'sellers.seller-file.changes-requested',
+          after: {
+            revisionId,
+            parts: ['business-name', 'address'],
+            reasons: ['incorrect', 'incomplete'],
+          },
+        },
+      ]);
+      // The text is in the sealed row only.
+      const logged = spies.map((spy): unknown => spy.mock.calls);
+      expect(JSON.stringify(logged)).toContain('sellers.review-request-changes');
+      expect(JSON.stringify([outbox.events, audit.rows, logged])).not.toContain('Canary');
+      expect(JSON.stringify(outbox.events)).not.toContain('business-name');
+    });
+
+    it('answers the same request again as done, once, and refuses another one', async () => {
+      const reviewer = admin();
+      await ask(reviewer);
+
+      expect(await ask(reviewer, { changes: [...CHANGES].reverse() })).toMatchObject({ ok: true });
+      expect(await ask(reviewer, { changes: [{ part: 'slug', reason: 'unclear' }] })).toEqual(
+        STALE,
+      );
+      expect(await ask(admin())).toEqual(STALE);
+      expect(changesRequests.rows.size).toBe(1);
+      expect(outbox.events).toHaveLength(1);
+      expect(audit.rows).toHaveLength(1);
+    });
+
+    it('keeps one winner against a rejection, an edit and a withdrawal', async () => {
+      await reject().execute(admin(), { sellerId, revisionId, reason: REASON });
+      access.set(sellerId, 'pending');
+      expect(await ask()).toEqual(STALE);
+      expect(await statusOf(sellerId, revisionId)).toBe('rejected');
+
+      // The file moves between this request's read and its write: an edit or a withdrawal.
+      const other = await submittedSeller();
+      files.beforeWrite = () => {
+        files.beforeWrite = null;
+        const key = `${market.marketId}|${other.sellerId}`;
+        const state = files.stored.get(key)!;
+        files.stored.set(key, { ...state, version: state.version + 1 });
+      };
+      expect(await ask(admin(), other)).toEqual(STALE);
+      expect(await statusOf(other.sellerId, other.revisionId)).toBe('pending');
+      expect(changesRequests.rows.size).toBe(0);
+      expect(outbox.events.filter((e) => e.type.includes('changes-requested'))).toEqual([]);
+
+      // Asked first: no later decision on that revision.
+      expect(await ask(admin(), other)).toMatchObject({ ok: true });
+      activeCheck(other.sellerId);
+      decider.calls.length = 0;
+      for (const late of [
+        await approve().execute(admin(), other),
+        await reject().execute(admin(), { ...other, reason: REASON }),
+      ]) {
+        expect(late).toEqual({ ok: false, error: { code: 'review.not-current-revision' } });
+      }
+      expect(decider.calls).toHaveLength(0);
+    });
+
+    it('waits for a decision in flight, and a late one of a released intent changes nothing', async () => {
+      activeCheck(sellerId);
+      decider.script.push('throw');
+      await approve().execute(admin(), { sellerId, revisionId });
+      expect(await ask()).toEqual({ ok: false, error: { code: 'file.decision-in-progress' } });
+
+      const late = decider.recorded.splice(0)[0]!;
+      clock.set(clock.now().add({ minutes: 6 }));
+      await reconcile().execute(system(), {});
+      expect(await ask()).toMatchObject({ ok: true });
+      await closeDecision().execute(system(), {
+        delivery: delivery(),
+        outcome: 'approved',
+        sellerId,
+        decisionId: late.decisionId,
+        basisId: revisionId,
+      });
+
+      expect(await statusOf(sellerId, revisionId)).toBe('changes-requested');
+      expect(stateOf(sellerId)).toMatchObject({
+        hasApprovedRevision: false,
+        changesRevisionId: revisionId,
+      });
+    });
+
+    it('asks only a pending seller, by a person, on a revision of this seller', async () => {
+      for (const state of ['approved', 'rejected', 'suspended'] as const) {
+        access.set(sellerId, state);
+        expect(await ask()).toEqual({ ok: false, error: { code: 'seller-access.wrong-state' } });
+      }
+      access.set(sellerId, 'pending');
+      expect(await ask(system())).toEqual({ ok: false, error: { code: 'access.denied' } });
+      const person = admin();
+      const asSeller = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId,
+        }),
+      );
+      const actingAs = { ...person, actor: { ...person.actor, actingAs: { sellerId } } };
+      for (const refused of [asSeller, actingAs as CallContext]) {
+        expect(await ask(refused)).toEqual({ ok: false, error: { code: 'access.denied' } });
+      }
+      const other = await submittedSeller();
+      expect(await ask(admin(), { revisionId: other.revisionId })).toEqual({
+        ok: false,
+        error: { code: 'review.not-current-revision' },
+      });
+      for (const unknown of ['nope', ids.next<'Seller'>()]) {
+        expect(await ask(admin(), { sellerId: unknown })).toEqual({
+          ok: false,
+          error: { code: 'file.not-found' },
+        });
+      }
+      expect(await statusOf(sellerId, revisionId)).toBe('pending');
+    });
+
+    it('answers sellers.unavailable when identity or the seller key cannot answer', async () => {
+      noteCipher.destroyed = true;
+      expect(await ask()).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
+      noteCipher.destroyed = false;
+      access.failing = true;
+      expect(await ask()).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
+      expect(await statusOf(sellerId, revisionId)).toBe('pending');
+    });
+
+    it('names every malformed field and never its value', async () => {
+      const result = await ask(admin(), {
+        revisionId: 'x',
+        changes: [{ part: 'Canary', reason: 'other' }],
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [
+            { path: 'revisionId', code: 'format' },
+            { path: 'changes.0.part', code: 'enum' },
+          ],
+        },
+      });
+    });
+  });
+
   it('marks an event without a basisId handled and changes nothing', async () => {
     await expect(
       closeDecision().execute(system(), {
@@ -1086,6 +1307,84 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     });
   });
 
+  /** An active answer of the register that says `registered` about the tax registration. */
+  function taxCheck(seller: Id<'Seller'>, registered: boolean | null) {
+    activeCheck(seller);
+    const key = `${market.marketId}|${seller}|${indexKey}`;
+    const check = registerChecks.rows.get(key)!;
+    registerChecks.rows.set(key, {
+      ...check,
+      mismatches: registered === false ? ['indirect-tax-registration'] : [],
+      tax: { registered, registeredFrom: null },
+    });
+  }
+
+  describe('a difference with the register holds the approval (ADR-0073 decision 3.3)', () => {
+    const refused = { ok: false, error: { code: 'review.tax-registration-differs' } };
+
+    it('refuses the approval, asks identity nothing and leaves the submission as it was', async () => {
+      taxCheck(sellerId, false);
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual(refused);
+      expect(decider.calls).toHaveLength(0);
+      expect(stateOf(sellerId).decisionIntent).toBeNull();
+      expect(await statusOf(sellerId, revisionId)).toBe('pending');
+      expect((await taxProfiles.findBySellerId(market, sellerId))!.periods).toEqual([]);
+    });
+
+    it('approves once an admin confirmed the answer, and still lets the reviewer reject', async () => {
+      taxCheck(sellerId, false);
+      const periodId = revisionId as string as Id<'TaxRegistrationPeriod'>;
+      await taxRecords.saveStanding(
+        market,
+        sellerId,
+        standingAfterConfirmation(newStanding(periodId, index), false, clock.now()),
+      );
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toMatchObject({
+        value: { decision: 'approved' },
+      });
+      // The confirmation is the period's own: the approval does not write over it.
+      await expect(taxRecords.standing(market, sellerId, periodId)).resolves.toMatchObject({
+        settled: { by: 'admin' },
+        version: 1,
+      });
+
+      const other = await submittedSeller();
+      taxCheck(other.sellerId, false);
+      await expect(reject().execute(admin(), { ...other, reason: REASON })).resolves.toMatchObject({
+        value: { decision: 'rejected' },
+      });
+    });
+
+    it('refuses when the register speaks after an admin confirmed its silence', async () => {
+      taxCheck(sellerId, false);
+      await taxRecords.saveStanding(
+        market,
+        sellerId,
+        standingAfterConfirmation(
+          newStanding(revisionId as string as Id<'TaxRegistrationPeriod'>, index),
+          null,
+          clock.now(),
+        ),
+      );
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual(refused);
+    });
+
+    it('does not count a confirmation given for another business number', async () => {
+      taxCheck(sellerId, false);
+      const other = identifierIndexKeyOf(new Uint8Array(32).fill(4));
+      await taxRecords.saveStanding(
+        market,
+        sellerId,
+        standingAfterConfirmation(
+          newStanding(revisionId as string as Id<'TaxRegistrationPeriod'>, other),
+          false,
+          clock.now(),
+        ),
+      );
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual(refused);
+    });
+  });
+
   describe('the first tax period, written by the approval (ADR-0071 decision 4)', () => {
     const periodsOf = async (seller: Id<'Seller'>) =>
       (await taxProfiles.findBySellerId(market, seller))!.periods;
@@ -1113,6 +1412,32 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       // The seller file counts its own versions under the seller id.
       expect(taxEvents()[0]!.aggregateId).not.toBe(sellerId);
       expect(flags.open.size).toBe(0);
+    });
+
+    it('gives the first period the standing of the check it was approved on', async () => {
+      taxCheck(sellerId, true);
+      await approve().execute(admin(), { sellerId, revisionId });
+
+      const [period] = await periodsOf(sellerId);
+      await expect(taxRecords.standing(market, sellerId, period!.id)).resolves.toMatchObject({
+        settled: { by: 'register' },
+        difference: null,
+        lastCheck: { result: 'matches' },
+        version: 1,
+      });
+    });
+
+    it('leaves the first period not checked when the register did not say', async () => {
+      taxCheck(sellerId, null);
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toMatchObject({
+        value: { decision: 'approved' },
+      });
+      const [period] = await periodsOf(sellerId);
+      await expect(taxRecords.standing(market, sellerId, period!.id)).resolves.toMatchObject({
+        settled: null,
+        difference: null,
+        lastCheck: { result: 'not-checked' },
+      });
     });
 
     it('starts a no at the approval', async () => {

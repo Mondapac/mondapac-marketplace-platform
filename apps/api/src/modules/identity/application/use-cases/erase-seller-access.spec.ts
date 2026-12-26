@@ -107,6 +107,7 @@ describe.each(TEST_MARKETS)('EraseSellerAccess in market %s (sellers R-9)', (cod
       sellerAccessOf: notUsed(),
       sellerAccountSummaries: notUsed(),
       sellerIdsByState: notUsed(),
+      sellerAccessStates: notUsed(),
       describeSellerStatus: notUsed(),
       notifyAccessReviewers: notUsed(),
       approveSellerAccess: notUsed(),

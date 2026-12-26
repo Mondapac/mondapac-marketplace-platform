@@ -228,7 +228,7 @@ export function AttributionDecideDialogs({
                 <ul className="flex flex-col gap-1 text-sm">
                   {summary.unchanged.slice(0, LISTED_MAX).map((row) => (
                     <li key={row.accountId} className="wrap-anywhere">
-                      {labelOf(row.accountId) ?? row.accountId}
+                      <bdi>{labelOf(row.accountId) ?? row.accountId}</bdi>
                       {' - '}
                       {t(`outcome-short.${row.outcome}`)}
                     </li>

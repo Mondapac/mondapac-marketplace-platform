@@ -10,7 +10,7 @@ export const LOYALTY_PROGRAM_VIEW = definePermission('loyalty', {
   protected: true,
 });
 
-/** Publish or cancel a change of the points program, and name the points. Protected. */
+/** Publish or cancel a change of the points program, name the points, stop their use. Protected. */
 export const LOYALTY_PROGRAM_PUBLISH = definePermission('loyalty', {
   key: 'loyalty.program.publish',
   scope: 'platform',

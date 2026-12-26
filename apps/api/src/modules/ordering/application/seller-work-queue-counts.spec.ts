@@ -78,6 +78,7 @@ const counts: WorkQueueCountReader = {
   pickupsUncollected: admin,
   deliveryProblems: admin,
   costOverCap: admin,
+  ordersInProgress: admin,
   sellerLateOrders: (market, sellerId, now, overdueBefore) =>
     record({ method: 'late', market, sellerId, args: [now, overdueBefore] }),
   sellerToShipToday: (market, sellerId, now, dayStart, dayEnd) =>

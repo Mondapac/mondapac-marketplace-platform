@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-months-erased-account",
+  "area": "users",
+  "title": "Remove points months of an account erased while they were given",
+  "desc": "givePlanMonths looks at the account before and after its write. When the erasure runs in between and the process ends before the second look (or identity does not answer), loyalty does not ask again, because its redemption is closed, and the member rows stay. A system job must check the accounts that hold a way in of kind points and call removeBuyers for those that are gone.",
+  "src": "docs/modules/memberships/notes.md (Months of a level taken with points), marketing PR 6.3 C",
+  "date": "2026-12-25",
+  "trig": "Before loyalty.enabled",
+  "prio": "متوسط",
+  "status": "موکول"
+}

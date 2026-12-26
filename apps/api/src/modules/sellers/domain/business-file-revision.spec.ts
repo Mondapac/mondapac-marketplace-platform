@@ -401,6 +401,7 @@ describe.each(FIXTURES)('revision status rules in $marketId', (f) => {
       ['pending', 'approved'],
       ['pending', 'rejected'],
       ['pending', 'withdrawn'],
+      ['pending', 'changes-requested'],
       ['approved', 'superseded'],
     ];
     for (const from of REVISION_STATUSES) {

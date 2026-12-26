@@ -74,6 +74,7 @@ import { EnqueueFeeRead } from './application/use-cases/enqueue-fee-read.use-cas
 import { InstructTransfer } from './application/use-cases/instruct-transfer.use-case';
 import { CompareOrderCard } from './application/use-cases/compare-order-card.use-case';
 import { DisputesOfOrderQuery } from './application/use-cases/disputes-of-order.use-case';
+import { OpenDisputeAmong } from './application/use-cases/open-dispute-among.use-case';
 import { OpenPayoutAccountLink } from './application/use-cases/open-payout-account-link.use-case';
 import { OrderDisputeFactsQuery } from './application/use-cases/order-dispute-facts.use-case';
 import { OrderFeeFactsQuery } from './application/use-cases/order-fee-facts.use-case';
@@ -269,6 +270,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ResolveTransfers),
     useCaseProvider(DisputesOfOrderQuery),
     useCaseProvider(CompareOrderCard),
+    useCaseProvider(OpenDisputeAmong),
     useCaseProvider(SyncPayoutSchedules),
     useCaseProvider(EnqueueFeeRead),
     useCaseProvider(ReadFees),
@@ -349,6 +351,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         AbandonTransfer,
         DisputesOfOrderQuery,
         CompareOrderCard,
+        OpenDisputeAmong,
       ],
       useFactory: (
         readiness: PayoutReadinessQuery,
@@ -358,6 +361,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         abandon: AbandonTransfer,
         orderDisputes: DisputesOfOrderQuery,
         cards: CompareOrderCard,
+        openDisputes: OpenDisputeAmong,
       ) =>
         new PaymentsFacadeImplementation(
           readiness,
@@ -367,6 +371,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
           abandon,
           orderDisputes,
           cards,
+          openDisputes,
         ),
     },
     {

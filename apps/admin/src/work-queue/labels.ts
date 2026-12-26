@@ -16,7 +16,14 @@ export function useQueueDefinitions(): (key: string) => WorkQueueDefinition | nu
   return (key) => {
     const queue = adminQueue(key);
     if (queue === null) return null;
-    return { label: t(labelKey(key)), href: queue.href, signal: queue.signal };
+    return {
+      label: t(labelKey(key)),
+      href: queue.href,
+      signal: queue.signal,
+      ...(queue.calmBeyondMinutes === undefined
+        ? {}
+        : { calmBeyondMinutes: queue.calmBeyondMinutes }),
+    };
   };
 }
 

@@ -21,6 +21,7 @@ export const ENDING_SOON_DAYS = 30;
 export const MEMBER_LIST_SOURCES = [
   'orders',
   'pass',
+  'points',
   'admin',
   'invite',
   'default',

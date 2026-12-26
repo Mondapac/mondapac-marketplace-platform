@@ -3,7 +3,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { EarnPoints } from '../account/rewards/earn-points.tsx';
 import { Crumbs } from '../catalog/results.tsx';
 import { CheckoutProgress } from '../checkout/progress.tsx';
 import { formatMoney } from '../format/money.ts';
@@ -13,7 +14,13 @@ import { SellerLogo } from '../product/seller-logo.tsx';
 import { sellerHref } from '../storefront/links.ts';
 import type { FreeDelivery } from '../storefront/types.ts';
 import { useStore, type StockChange } from '../shell/store-context.tsx';
-import { sellerFreeOf, type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
+import {
+  goodsOf,
+  sellerFreeOf,
+  type CartGroup,
+  type CartGroupLine,
+  type CartView,
+} from './cart.ts';
 import { useServerPricedView } from './cart-pricing.ts';
 import {
   CartFoodNotice,
@@ -49,7 +56,8 @@ export function scrollToSeller(sellerId: string) {
     ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-export function CartPage() {
+/** `guest`: the request had no session cookie, so the page need not wait to know that. */
+export function CartPage({ guest = false }: { readonly guest?: boolean }) {
   const t = useTranslations('cart');
   const tc = useTranslations('catalog');
   const locale = useLocale();
@@ -144,8 +152,9 @@ export function CartPage() {
           <FreeDeliveryCard view={view} />
           <DiscountBox />
           <SummaryTotals view={view} />
+          <SaveCartStrip guest={guest} />
           <CheckoutAction view={view} onCheckout={checkout} />
-          {customer ? null : <small>{t('guest-note')}</small>}
+          <EarnPoints goods={goodsOf(view)} place="cart" />
           <TrustLines sellerCount={view.groups.length} />
         </div>
       </div>
@@ -163,6 +172,53 @@ export function CartPage() {
           {t('checkout')}
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A guest's way to keep the cart: the log-in dialog, saying why. A request without a session cookie
+ * has it from the first paint, so Checkout below does not move; with one it waits for the session read,
+ * so a signed-in buyer never sees it. After a log-in from here the strip says where the cart is now
+ * and takes the focus its button had.
+ */
+function SaveCartStrip({ guest }: { readonly guest: boolean }) {
+  const t = useTranslations('cart');
+  const { customer, sessionReady, live, accountCart, loginOpen, setLoginOpen } = useStore();
+  const [asked, setAsked] = useState(false);
+  const saved = useRef<HTMLParagraphElement>(null);
+  const signedIn = customer !== null;
+  useEffect(() => {
+    if (!asked || loginOpen) return;
+    // The dialog closed: without a log-in the strip is as it was.
+    if (!signedIn) setAsked(false);
+    else if (document.activeElement === null || document.activeElement === document.body)
+      saved.current?.focus({ preventScroll: true });
+  }, [asked, loginOpen, signedIn]);
+  if (signedIn ? !asked : !sessionReady && !guest) return null;
+  if (signedIn)
+    return (
+      <p className="csave" role="status" ref={saved} tabIndex={-1}>
+        <Icon name="check" />
+        {/* The account's cart is read after the log-in: nothing is said of it before. */}
+        <span>{t(!live || accountCart ? 'save-cart-done' : 'save-cart-in')}</span>
+      </p>
+    );
+  return (
+    <div className="csave">
+      <Icon name="bag" />
+      <span>{t('save-cart-hint')}</span>
+      <button
+        className="lnk"
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setAsked(true);
+          setLoginOpen(true, { for: 'cart' });
+        }}
+      >
+        {t('save-cart')}
+      </button>
     </div>
   );
 }

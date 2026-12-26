@@ -3,17 +3,12 @@
 // server asks again at publish time, so a direct API call cannot skip it.
 
 /**
- * The legal pages a translated site must carry (owner decision D4): each needs a lawyer's sign-off
- * of its translation, tied to the English it was signed against.
+ * The legal pages of the site. They are shown in English in every language (ADR-0068 decision 7):
+ * a lawyer signs once per Market that the English of all of them, and showing them in English only,
+ * is right.
  */
-export const LEGAL_PAGES = ['terms', 'privacy', 'cookies'] as const;
+export const LEGAL_PAGES = ['terms', 'privacy', 'cookies', 'seller-terms'] as const;
 export type LegalPage = (typeof LEGAL_PAGES)[number];
-
-export const isLegalPage = (value: unknown): value is LegalPage =>
-  typeof value === 'string' && (LEGAL_PAGES as readonly string[]).includes(value);
-
-/** The keys of one legal page: `legal.<page>.*`. */
-export const legalPagePrefix = (page: LegalPage): string => `legal.${page}.`;
 
 /** The six checks, in the order the language page lists them. */
 export const GATE_CHECKS = [
@@ -38,14 +33,10 @@ export interface FixedListCount {
   readonly translated: number;
 }
 
-/** The newest lawyer sign-off of one legal page of the language. */
-export interface GateLegalSignOff {
-  readonly page: LegalPage;
-  /** The English of the page it was signed against. */
-  readonly englishFingerprint: string;
-  /** The page's Reviewed translation it was signed against. */
-  readonly translationFingerprint: string;
-}
+/** The hash of the published content of each legal page; null when none is published. */
+export type LegalEnglish = Readonly<Record<LegalPage, string | null>>;
+/** The English a lawyer signed, page by page. A page that was not on the list then has no entry. */
+export type SignedEnglish = Readonly<Partial<Record<LegalPage, string>>>;
 
 export interface GateInput {
   /** The Market's active site texts, and how many of them are Reviewed in the language. */
@@ -60,11 +51,10 @@ export interface GateInput {
   readonly claimWordsCovered: boolean;
   /** Whether the claim words of the running release judged every stored text (the worker's key sync). */
   readonly claimsJudged: boolean;
-  /** The fingerprint of the current English of each legal page; null when it has no text yet. */
-  readonly legalEnglish: Readonly<Record<LegalPage, string | null>>;
-  /** The fingerprint of the language's current Reviewed texts of each legal page. */
-  readonly legalTranslation: Readonly<Record<LegalPage, string>>;
-  readonly legalSignOffs: readonly GateLegalSignOff[];
+  /** Null when the pages could not be read: the check is then not done. */
+  readonly legalEnglish: LegalEnglish | null;
+  /** What the Market's newest lawyer sign-off names; null when there is none. */
+  readonly signedEnglish: SignedEnglish | null;
   /** A native reviewer signed the language off (once, before its first publish). */
   readonly nativeReviewSigned: boolean;
   /** Published once: the native sign-off is not asked again. */
@@ -72,8 +62,15 @@ export interface GateInput {
 }
 
 /** Why a legal page is not done. */
-export type LegalPageStatus =
-  'signed' | 'english-missing' | 'not-signed' | 'english-changed' | 'translation-changed';
+export const LEGAL_PAGE_STATUSES = [
+  'signed',
+  'english-missing',
+  'not-signed',
+  'english-changed',
+  /** The published page could not be read. */
+  'unavailable',
+] as const;
+export type LegalPageStatus = (typeof LEGAL_PAGE_STATUSES)[number];
 
 export interface GateCheck {
   readonly id: GateCheckId;
@@ -95,24 +92,24 @@ export interface GateAnswer {
 const complete = (progress: GateProgress): boolean =>
   progress.total > 0 && progress.done === progress.total;
 
-/** The status of one legal page against its newest sign-off. */
+/** The status of one legal page against the newest sign-off. */
 export function legalPageStatus(
-  english: string | null,
-  translation: string,
-  signOff: GateLegalSignOff | undefined,
+  english: string | null | undefined,
+  signed: string | undefined,
 ): LegalPageStatus {
+  if (english === undefined) return 'unavailable';
   if (english === null) return 'english-missing';
-  if (signOff === undefined) return 'not-signed';
-  if (signOff.englishFingerprint !== english) return 'english-changed';
-  return signOff.translationFingerprint === translation ? 'signed' : 'translation-changed';
+  if (signed === undefined) return 'not-signed';
+  return signed === english ? 'signed' : 'english-changed';
 }
 
 /**
  * The six checks of one language (design 5.2). Site text and buyer emails: every active key of the
  * kind Reviewed (a Needs-approval, Draft or Changed text is not). Fixed lists: every list counted
  * and every entry named in the language; a list with no source fails closed. Claim words: the
- * shared claim check covers the language. Legal pages: each page has English and a sign-off of that
- * same English and of the same Reviewed translation (a later edit of the page's text voids it).
+ * shared claim check covers the language. Legal pages: every page is published in English and the
+ * Market's newest lawyer sign-off names that same content of every one of them (a change of one page,
+ * its words, links or order, voids the sign-off); pages that cannot be read fail closed; no translation is asked, and the answer is the same for every language.
  * Native review: signed once, or the language was published before.
  */
 export function evaluateGate(input: GateInput): GateAnswer {
@@ -133,14 +130,9 @@ export function evaluateGate(input: GateInput): GateAnswer {
   const listsDone =
     everyListCounted && (input.fixedLists ?? []).every((count) => count.translated >= count.total);
 
-  const newest = new Map(input.legalSignOffs.map((signOff) => [signOff.page, signOff]));
   const legalPages = LEGAL_PAGES.map((page) => ({
     page,
-    status: legalPageStatus(
-      input.legalEnglish[page],
-      input.legalTranslation[page],
-      newest.get(page),
-    ),
+    status: legalPageStatus(input.legalEnglish?.[page], input.signedEnglish?.[page]),
   }));
   const legal: GateProgress = {
     done: legalPages.filter((entry) => entry.status === 'signed').length,
@@ -153,7 +145,11 @@ export function evaluateGate(input: GateInput): GateAnswer {
     { id: 'buyer-emails', done: complete(emails), progress: emails },
     { id: 'fixed-lists', done: listsDone, progress: everyListCounted ? lists : null },
     { id: 'claim-words', done: input.claimWordsCovered && input.claimsJudged, progress: null },
-    { id: 'legal-pages', done: legal.done === legal.total, progress: legal },
+    {
+      id: 'legal-pages',
+      done: legal.done === legal.total,
+      progress: input.legalEnglish === null ? null : legal,
+    },
     { id: 'native-review', done: native, progress: null },
   ];
   const checksLeft = checks.filter((check) => !check.done).length;

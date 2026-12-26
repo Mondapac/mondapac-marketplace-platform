@@ -1,3 +1,5 @@
+import { localizedEntry } from '../shared/localized.ts';
+
 // The seller's own certificates as the certification API answers them (certification design 7.2;
 // own-certificate.dto.ts). Every type name, issuer, form setting and status comes from the API:
 // the panel never names a certification type, a Market or a file limit itself.
@@ -285,15 +287,7 @@ export function marketText<T>(
   texts: Readonly<Record<string, T>> | undefined,
   locale: string,
 ): { readonly locale: string; readonly text: T } | null {
-  const entries = Object.entries(texts ?? {});
-  const language = locale.split('-')[0] ?? locale;
-  const found =
-    entries.find(([key]) => key === locale) ??
-    entries.find(([key]) => key === language) ??
-    entries.find(([key]) => key.split('-')[0] === language) ??
-    entries.find(([key]) => key === 'en') ??
-    entries[0];
-  return found === undefined ? null : { locale: found[0], text: found[1] };
+  return localizedEntry(texts, locale);
 }
 
 /** The type's name in the panel's language ({@link marketText}), then the code itself. */

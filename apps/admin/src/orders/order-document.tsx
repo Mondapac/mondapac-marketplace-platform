@@ -1,4 +1,5 @@
 import { PageHeader } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatMoney } from '../pricing/format.ts';
 import { known } from '../sellers/format.ts';
@@ -124,7 +125,9 @@ export function OrderDocumentView({
                 <dt className="text-fg-muted">{t('buyer-name')}</dt>
                 <dd className="break-words">{customer.displayName?.trim() || t('no-name')}</dd>
                 <dt className="text-fg-muted">{t('buyer-email')}</dt>
-                <dd className="break-all">{customer.email}</dd>
+                <dd className="break-all">
+                  <bdi>{customer.email}</bdi>
+                </dd>
               </>
             )}
             {parts.length === 0 ? null : (
@@ -166,9 +169,9 @@ export function OrderDocumentView({
                 <thead>
                   <tr className="text-fg-muted">
                     <th className="py-1 text-start font-medium">{t('item')}</th>
-                    <th className="py-1 text-end font-medium">{t('quantity')}</th>
-                    <th className="py-1 text-end font-medium">{t('unit-price')}</th>
-                    <th className="py-1 text-end font-medium">{t('amount')}</th>
+                    <th className="py-1 text-end rtl:text-start font-medium">{t('quantity')}</th>
+                    <th className="py-1 text-end rtl:text-start font-medium">{t('unit-price')}</th>
+                    <th className="py-1 text-end rtl:text-start font-medium">{t('amount')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -177,15 +180,15 @@ export function OrderDocumentView({
                       <td className="py-1 break-words">
                         {names.get(line.lineId)?.trim() || t('item')}
                       </td>
-                      <td className="py-1 text-end tabular-nums">{line.quantity}</td>
-                      <td className="py-1 text-end tabular-nums">
+                      <td className="py-1 text-end rtl:text-start tabular-nums">{line.quantity}</td>
+                      <td className="py-1 text-end rtl:text-start tabular-nums">
                         {formatMoney(line.unitPrice, locale)}
                       </td>
-                      <td className="py-1 text-end tabular-nums">
+                      <td className="py-1 text-end rtl:text-start tabular-nums">
                         {formatMoney(line.lineAmount, locale)}
                         {isPositive(line.discount) ? (
                           <span className="block text-fg-muted">
-                            {t('discount')} −{formatMoney(line.discount, locale)}
+                            {t('discount')} {ltr(`−${formatMoney(line.discount, locale)}`, locale)}
                           </span>
                         ) : null}
                       </td>
@@ -196,29 +199,31 @@ export function OrderDocumentView({
             </div>
             <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-2 text-sm">
               <dt className="text-fg-muted">{to('field.subtotal')}</dt>
-              <dd className="text-end tabular-nums">{formatMoney(section.subtotal, locale)}</dd>
+              <dd className="text-end rtl:text-start tabular-nums">
+                {formatMoney(section.subtotal, locale)}
+              </dd>
               {isPositive(section.discount) ? (
                 <>
                   <dt className="text-fg-muted">{to('field.discount')}</dt>
-                  <dd className="text-end tabular-nums">
-                    −{formatMoney(section.discount, locale)}
+                  <dd className="text-end rtl:text-start tabular-nums">
+                    {ltr(`−${formatMoney(section.discount, locale)}`, locale)}
                   </dd>
                 </>
               ) : null}
               <dt className="text-fg-muted">{to('field.shipping')}</dt>
-              <dd className="text-end tabular-nums">
+              <dd className="text-end rtl:text-start tabular-nums">
                 {freePickup ? t('pickup-free') : formatMoney(section.shipping, locale)}
               </dd>
               {isPositive(section.shippingDiscount) ? (
                 <>
                   <dt className="text-fg-muted">{to('field.shipping-discount')}</dt>
-                  <dd className="text-end tabular-nums">
-                    −{formatMoney(section.shippingDiscount, locale)}
+                  <dd className="text-end rtl:text-start tabular-nums">
+                    {ltr(`−${formatMoney(section.shippingDiscount, locale)}`, locale)}
                   </dd>
                 </>
               ) : null}
               <dt className="font-semibold">{to('field.part-total')}</dt>
-              <dd className="text-end font-semibold tabular-nums">
+              <dd className="text-end rtl:text-start font-semibold tabular-nums">
                 {formatMoney(section.total, locale)}
               </dd>
             </dl>
@@ -227,19 +232,19 @@ export function OrderDocumentView({
       })}
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3">
         <dt className="font-semibold">{to('field.total')}</dt>
-        <dd className="text-end font-semibold tabular-nums">
+        <dd className="text-end rtl:text-start font-semibold tabular-nums">
           {formatMoney(document.total, locale)}
         </dd>
         {document.payment && isPositive(document.payment.storeCredit) ? (
           <>
             <dt className="text-sm">{to('field.store-credit')}</dt>
-            <dd className="text-end text-sm tabular-nums">
+            <dd className="text-end rtl:text-start text-sm tabular-nums">
               {formatMoney(document.payment.storeCredit, locale)}
             </dd>
             {isPositive(document.payment.card) ? (
               <>
                 <dt className="text-sm">{to('field.card')}</dt>
-                <dd className="text-end text-sm tabular-nums">
+                <dd className="text-end rtl:text-start text-sm tabular-nums">
                   {formatMoney(document.payment.card, locale)}
                 </dd>
               </>
@@ -247,7 +252,7 @@ export function OrderDocumentView({
           </>
         ) : null}
         <dt className="text-sm text-fg-muted">{t(inclusive ? 'gst-included' : 'gst-added')}</dt>
-        <dd className="text-end text-sm text-fg-muted tabular-nums">
+        <dd className="text-end rtl:text-start text-sm text-fg-muted tabular-nums">
           {document.tax === null ? to('tax.not-recorded') : formatMoney(document.tax, locale)}
         </dd>
       </dl>

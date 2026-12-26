@@ -99,13 +99,13 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
                   <th scope="col" className="px-4 py-3 text-start font-medium">
                     {t(`${P}.col.fleet`)}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-end font-medium">
+                  <th scope="col" className="px-4 py-3 text-end rtl:text-start font-medium">
                     {t(`${P}.col.active`)}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-end font-medium">
+                  <th scope="col" className="px-4 py-3 text-end rtl:text-start font-medium">
                     {t(`${P}.col.problems`)}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-end font-medium">
+                  <th scope="col" className="px-4 py-3 text-end rtl:text-start font-medium">
                     {t(`${P}.col.no-update`, { minutes: board.noUpdateMinutes })}
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-medium">
@@ -126,15 +126,17 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
                       </th>
                       {state === 'numbers' ? (
                         <>
-                          <td className="px-4 py-3 text-end tabular-nums">{row.active}</td>
-                          <td className="px-4 py-3 text-end tabular-nums">
+                          <td className="px-4 py-3 text-end rtl:text-start tabular-nums">
+                            {row.active}
+                          </td>
+                          <td className="px-4 py-3 text-end rtl:text-start tabular-nums">
                             {row.problems > 0 ? (
                               <Badge tone="critical">{row.problems}</Badge>
                             ) : (
                               row.problems
                             )}
                           </td>
-                          <td className="px-4 py-3 text-end tabular-nums">
+                          <td className="px-4 py-3 text-end rtl:text-start tabular-nums">
                             {row.noUpdate > 0 ? (
                               <Badge tone="attention">{row.noUpdate}</Badge>
                             ) : (
@@ -166,9 +168,9 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
                   {state === 'numbers' ? (
                     <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
                       <dt className="text-fg-muted">{t(`${P}.col.active`)}</dt>
-                      <dd className="text-end tabular-nums">{row.active}</dd>
+                      <dd className="text-end rtl:text-start tabular-nums">{row.active}</dd>
                       <dt className="text-fg-muted">{t(`${P}.col.problems`)}</dt>
-                      <dd className="text-end tabular-nums">
+                      <dd className="text-end rtl:text-start tabular-nums">
                         {row.problems > 0 ? (
                           <Badge tone="critical">{row.problems}</Badge>
                         ) : (
@@ -178,7 +180,7 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
                       <dt className="text-fg-muted">
                         {t(`${P}.col.no-update`, { minutes: board.noUpdateMinutes })}
                       </dt>
-                      <dd className="text-end tabular-nums">
+                      <dd className="text-end rtl:text-start tabular-nums">
                         {row.noUpdate > 0 ? (
                           <Badge tone="attention">{row.noUpdate}</Badge>
                         ) : (
@@ -186,9 +188,11 @@ export function FleetBoardView({ zone }: { readonly zone: string }) {
                         )}
                       </dd>
                       <dt className="text-fg-muted">{t(`${P}.col.median`)}</dt>
-                      <dd className="text-end">{duration(row.medianBookedToDeliveredMinutes)}</dd>
+                      <dd className="text-end rtl:text-start">
+                        {duration(row.medianBookedToDeliveredMinutes)}
+                      </dd>
                       <dt className="text-fg-muted">{t(`${P}.col.feed`)}</dt>
-                      <dd className="text-end">{feed(row)}</dd>
+                      <dd className="text-end rtl:text-start">{feed(row)}</dd>
                     </dl>
                   ) : (
                     <p className="mt-2 text-sm text-fg-muted">{text(row)}</p>
