@@ -2639,6 +2639,9 @@ const marketSchema = z
      * (AU 300 each): a mistyped reward would stand for the 60 days of a loss. `lossNoticeOn`: a
      * change that takes something away from buyers may be published, and `notifications` mails the
      * buyers with points about it; it needs `notifications.pointsPage`. Off, none is published.
+     * `corrections` (PR 6.6), in points, given and taken both counted up: what one admin may give or
+     * take by hand alone, per buyer and month (AU 2,000) and in all of a month (AU 20,000). More waits
+     * for a second admin, up to `maxPoints` in one correction (AU 50,000). Without it nobody corrects.
      * Without this section the admin side is unavailable.
      */
     loyalty: z
@@ -2649,6 +2652,18 @@ const marketSchema = z
         lossNoticeOn: z.boolean(),
         minDeliveryPoints: z.number().int().min(1).max(100_000),
         minPlanMonthPoints: z.number().int().min(1).max(80_000),
+        corrections: z
+          .strictObject({
+            buyerMonthPoints: z.number().int().min(1).max(1_000_000),
+            staffMonthPoints: z.number().int().min(1).max(1_000_000),
+            maxPoints: z.number().int().min(1).max(1_000_000),
+          })
+          .refine(
+            ({ buyerMonthPoints, staffMonthPoints, maxPoints }) =>
+              buyerMonthPoints <= staffMonthPoints && buyerMonthPoints <= maxPoints,
+            'buyerMonthPoints must be at most staffMonthPoints and maxPoints',
+          )
+          .optional(),
       })
       .optional(),
     /**

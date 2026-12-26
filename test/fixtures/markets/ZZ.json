@@ -100,7 +100,12 @@
     "maxReturnBps": 1000,
     "lossNoticeOn": true,
     "minDeliveryPoints": 300,
-    "minPlanMonthPoints": 300
+    "minPlanMonthPoints": 300,
+    "corrections": {
+      "buyerMonthPoints": 3000,
+      "staffMonthPoints": 5000,
+      "maxPoints": 50000
+    }
   },
   "marketing": {
     "budgetStepUpMinor": 300000,

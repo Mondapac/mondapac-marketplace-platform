@@ -23,6 +23,7 @@ import type {
   PurchasePeers,
   Release,
 } from './ports/purchase-peers';
+import { InMemoryCorrections } from './testing/in-memory-corrections';
 import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPoints } from './testing/in-memory-points';
 import { forgetBuyer } from './points-ledger';
@@ -600,7 +601,9 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     it('ends what waits with the account of an erased buyer', async () => {
       offer([way('FIRST_ORDER', 100)]);
       await earn(order(part(80)));
-      await forgetBuyer({ ...deps, redemptions: new InMemoryRedemptions() }, market, BUYER);
+      const redemptions = new InMemoryRedemptions();
+      const corrections = new InMemoryCorrections();
+      await forgetBuyer({ ...deps, redemptions, corrections }, market, BUYER);
       expect(awards()).toEqual(['FIRST_ORDER 100 ENDED']);
       expect(monthGiven()).toEqual([0]);
       expect(balance()).toEqual([0, 0]);

@@ -51,7 +51,7 @@ export interface CustomerListDependencies {
   readonly dayZone: AdminDayZone;
   /** Resolves an order number to the account that placed it (phase 2b); bound at start. */
   readonly orders: OrderAccountPeer;
-  /** The club plan and the store credit, from their owners; bound at start. */
+  /** The club plan, the store credit and the points, from their owners; bound at start. */
   readonly standing: CustomerStandingPeers;
 }
 
@@ -314,6 +314,7 @@ export async function listCustomers(
     items: rows.map((row) => ({ ...rowView(row), ...standing.of(row.accountId) })),
     club: standing.club,
     credit: standing.credit,
+    points: standing.points,
     counts,
     paging:
       request.page === null || total === null

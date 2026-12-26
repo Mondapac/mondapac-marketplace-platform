@@ -1077,7 +1077,11 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
   audit row says whether the file held them (`withClub`, `withCredit`).
 - The admin page leaves the column, the filter and the export column out for an admin without the
   key. The customer's page has the wallet tile ("Wallet off" when it is) and the Club card.
-- The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
+- **Points** (marketing PR 6.6) are the third peer, from `loyalty` under `loyalty.member.view`: `points` of a row
+  is `{available, pending}` (whole points as text, `available` below zero after a refund of used points) or null;
+  `points.state` is shown, hidden, off (the program is not open) or unavailable. The filter `points` means usable
+  points above zero. Export columns `points` and `points-waiting`; the audit row says `withPoints`. The same rules
+  as above hold for all of it.
 - Not built (register): `FE-20261224-customers-sort-by-club-and-credit`. An index for "Has credit" was
   measured and refused: see "Database design" in the wallet notes.
 

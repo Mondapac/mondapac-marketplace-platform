@@ -59,10 +59,12 @@ const givenAtColumns = ({ programVersion, plan, rate }: GivenAt) => ({
   rate,
 });
 
-function sourceColumns({ purchase, redemptionId, awardId, accountId }: PointEntry) {
+function sourceColumns(entry: PointEntry) {
+  const { purchase, redemptionId, awardId, correctionId, accountId } = entry;
   if (purchase !== null) return { sourceKind: 'SELLER_ORDER', sourceId: purchase.sellerOrderId };
   if (redemptionId !== null) return { sourceKind: 'REDEMPTION', sourceId: redemptionId };
   if (awardId !== null) return { sourceKind: 'ACTIVITY', sourceId: awardId };
+  if (correctionId !== null) return { sourceKind: 'CORRECTION', sourceId: correctionId };
   return { sourceKind: 'ACCOUNT', sourceId: accountId };
 }
 
@@ -177,6 +179,7 @@ export class PrismaPointsRepository implements PointsRepository {
           sourceStep: entry.sourceStep,
           redemptionId: entry.redemptionId,
           awardId: entry.awardId,
+          correctionId: entry.correctionId,
           ...(entry.purchase === null
             ? {}
             : {

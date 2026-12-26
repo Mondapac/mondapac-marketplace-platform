@@ -17,9 +17,16 @@ export const CUSTOMER_EXPORT_COLUMNS = [
   'groups',
   'club',
   'credit',
+  'points',
+  'points-waiting',
 ] as const;
-/** Owned by memberships and wallet: in the file only when asked for, and under their keys. */
-export const CUSTOMER_EXPORT_STANDING_COLUMNS = ['club', 'credit'] as const;
+/** Owned by memberships, wallet and loyalty: in the file only when asked for, and under their keys. */
+export const CUSTOMER_EXPORT_STANDING_COLUMNS = [
+  'club',
+  'credit',
+  'points',
+  'points-waiting',
+] as const;
 /** The file of a request that names no columns. */
 export const CUSTOMER_EXPORT_DEFAULT_COLUMNS = CUSTOMER_EXPORT_COLUMNS.filter(
   (column) => !(CUSTOMER_EXPORT_STANDING_COLUMNS as readonly string[]).includes(column),
@@ -41,6 +48,8 @@ export const CUSTOMER_EXPORT_HEADERS: Readonly<Record<CustomerExportColumn | 'em
     groups: 'Groups',
     club: 'Club level',
     credit: 'Wallet balance (minor units)',
+    points: 'Points',
+    'points-waiting': 'Waiting points',
   });
 
 /** The plans by name; a paused member keeps its level's name, one in no plan is said to be so. */
@@ -59,12 +68,15 @@ export const exportHeader = (column: CustomerExportColumn, standing: Standing | 
     ? `Wallet balance (${standing.credit.currency}, minor units)`
     : CUSTOMER_EXPORT_HEADERS[column];
 
-/** `standing` is there when a club or credit column was asked for. */
+/** As a number: a balance below zero is no formula to guard against. */
+const whole = (points: string): string | number => (points === '' ? '' : Number(points));
+
+/** `standing` is there when a club, credit or points column was asked for. */
 export function exportCell(
   column: CustomerExportColumn,
   row: CustomerListRow,
   standing: Standing | null,
-): string {
+): string | number {
   switch (column) {
     case 'name':
       return row.displayName ?? '';
@@ -90,5 +102,9 @@ export function exportCell(
       return standing === null ? '' : clubCell(standing, row.accountId);
     case 'credit':
       return standing?.of(row.accountId).creditMinor ?? '';
+    case 'points':
+      return whole(standing?.of(row.accountId).points?.available ?? '');
+    case 'points-waiting':
+      return whole(standing?.of(row.accountId).points?.pending ?? '');
   }
 }

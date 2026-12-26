@@ -8,5 +8,23 @@ export {
   type NoticeReward,
   type ProgramNotice,
 } from './loyalty-notice.facade';
-export { LOYALTY_PERMISSIONS, LOYALTY_PROGRAM_PUBLISH, LOYALTY_PROGRAM_VIEW } from './permissions';
-export { LOYALTY_PROGRAM_STEP_UP, LOYALTY_STEP_UP_ACTIONS } from './step-up';
+export {
+  LOYALTY_MEMBERS_FACADE,
+  type CustomerPoints,
+  type LoyaltyMembersFacade,
+} from './loyalty-members.facade';
+export {
+  LOYALTY_MEMBER_EXPORT,
+  LOYALTY_MEMBER_VIEW,
+  LOYALTY_PERMISSIONS,
+  LOYALTY_POINTS_CORRECT,
+  LOYALTY_PROGRAM_PUBLISH,
+  LOYALTY_PROGRAM_VIEW,
+  LOYALTY_SAVED_FILTER_SHARE,
+} from './permissions';
+export {
+  LOYALTY_MEMBER_EXPORT_STEP_UP,
+  LOYALTY_POINTS_CORRECT_STEP_UP,
+  LOYALTY_PROGRAM_STEP_UP,
+  LOYALTY_STEP_UP_ACTIONS,
+} from './step-up';

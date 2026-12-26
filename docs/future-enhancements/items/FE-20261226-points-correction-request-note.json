@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-correction-request-note",
+  "area": "admin",
+  "title": "Hide and erase the note of a points correction request",
+  "desc": "The note of a filed correction is read by everybody who may read System requests and stays after the buyer is erased. Hide it from those who may not see the values, and blank it with the erasure.",
+  "src": "Marketing PR 6.6, security review",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled",
+  "prio": "متوسط",
+  "status": "موکول"
+}

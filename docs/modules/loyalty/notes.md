@@ -12,8 +12,8 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
   CORRECTION. The pair (kind, source, step) is unique per Market, so the same fact is never written
   twice. Every row of a purchase carries the version of the rates, the buyer's plan and the rate.
 - The source of a SPEND is its redemption: step 0 takes the points once, step 1 gives them back once.
-  What the next parts must change here: the CHECK on the source of EXPIRY and CORRECTION names the
-  account and the entry's own number, which does not stop a repeat; 6.5 and 6.7 give them their own.
+  A CORRECTION has its own row as source (PR 6.6). What 6.7 must change here: the CHECK on the source of
+  EXPIRY names the account and the entry's own number, which does not stop a repeat.
 - `loyalty.accounts` is a buyer's balance: `pending` (can still be sent back) and `available`
   (usable). The row is the lock of every write: `PointsRepository.lockAccount` first, always. Only a
   REVERSAL takes `available` below zero; later points fill it, the buyer never owes money.
@@ -299,6 +299,58 @@ Not made up for, by choice:
 Before a version with missions is published: FE-20261226-points-missions-minimum-spend (one dollar in each
 of many shops brings the same points as a real basket), and the owner's number for the monthly budget.
 
+## Members, corrections and what is owed (PR 6.6)
+
+Permissions: `loyalty.member.view`, `loyalty.member.export`, `loyalty.points.correct` and
+`loyalty.saved-filter.share` (all protected, platform). The report is read with `loyalty.program.view` and its
+level is set with `loyalty.program.publish`. No checked-in role holds the new keys: give them to a role.
+
+**Members.** `GET loyalty/admin/members` is a super list of everybody with an entry in the ledger, with the views
+`all`, `usable`, `waiting`, `short` (below zero after a refund) and `closed` (erased buyers, in no other view).
+Names and emails come from identity by the admin's own rights and are never kept: without the right to see
+customers the list has no names (`names` is `hidden`) and a search finds nobody; when identity does not answer a
+search is refused, not empty. A name cannot be sorted by. There is no index on `accounts.available` or
+`pending`: every purchase changes them, and without an index PostgreSQL updates the row in place.
+`GET loyalty/admin/members/:accountId` is one buyer with the ledger, 25 entries at a time.
+
+**A correction** (`POST …/members/:accountId/corrections`) gives points or takes them, with a reason from a
+closed list and a note of 1 to 500 characters. It is a row of `point_corrections` and one CORRECTION entry of the
+ledger; the database refuses, at commit, one without the other or with other points. The rules:
+
+- A fresh two-step code each time. Never the admin's own account, and refused when identity cannot say whose
+  account it is. "Own" means the customer account with the admin's own sign-in address, as for coupons. Never while the program is not open. Points never go below zero by a correction.
+- `requestKey` is made by the page for one press: sent again, it corrects nothing twice. A correction that was
+  made answers the same; one that was filed answers `loyalty.correction-waiting` with the number of the request.
+- Limits, in market config `loyalty.corrections`: `buyerMonthPoints` (one buyer in a month, by all admins),
+  `staffMonthPoints` (one admin in a month, for all buyers) and `maxPoints` (one correction). Given and taken
+  points both count up, so taking some back makes no room. AU: 2,000, 20,000 and 50,000 (our numbers).
+- Over a month's limit nothing is corrected: a request `loyalty.points-correction` waits in System requests
+  (area money, risk high) for a second admin who holds `loyalty.points.correct`, who may not be the one who asked
+  nor the buyer. One request of a buyer waits at a time (`loyalty.correction-waiting`). The rules are checked
+  again at the approval; approved points count in nobody's month, and have no total of their own. A Market that does not review the area money
+  refuses instead (`loyalty.correction-limit`).
+- The audit row holds the numbers and the reason, never the note. The note goes when the buyer is erased; that of
+  a request stays with the request, where everybody who may read System requests sees it: the page asks for no
+  personal data in it (FE-20261226-points-correction-request-note).
+
+**What is owed** (`GET loyalty/admin/liability`): the usable points of open accounts plus the points of rewards
+that are still being made (HELD). Waiting points can still be sent back, so they stand apart, and so does what
+buyers are short of. Money is what the points give when everybody takes the reward with the most money for them;
+null while no such reward is in force, because the points then have no price. The balances of the accounts equal
+the ledger (checked by the database at every commit), and the two months of movements are added up from the
+ledger itself. The sums are read one after the other, so a reward taken in between can count twice until the next
+read, and rewards being made are priced like the rest. An admin sets from what amount owed the pages warn (`liability_alerts`, one row a change, no code
+because it only warns); `passed` is null when it cannot be said. Nothing is mailed:
+FE-20261226-points-owed-level-notice.
+
+**The Customers page** asks `LOYALTY_MEMBERS_FACADE` for the points of a page of customers and for who has
+usable points (docs/modules/customers/notes.md).
+
+Before `loyalty.enabled`: FE-20261226-points-correction-own-request-reject (an admin can reject, though never
+approve, a request about their own points).
+
+Not here: points that end soon and members by level (6.7 and 6.9).
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -306,6 +358,10 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.6: migration `loyalty_corrections`, then API and worker together, then the admin panel. `down.sql` refuses
+once a correction exists, and otherwise forgets the level of the warning; from then on never roll the code back past PR 6.6: older code does not blank the notes
+of an erased buyer.
 
 PR 6.5: migration `loyalty_activity_points`, then API and worker together, before a version with missions is
 published: an older node gives the points of the purchase without them, and never makes up for it.

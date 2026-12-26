@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-owed-level-notice",
+  "area": "admin",
+  "title": "Tell admins when the points owed pass the level",
+  "desc": "Today the report and the program page warn when somebody opens them. Send a bell notice and a mail to the admins who may see the program, once for each time the amount owed passes the level.",
+  "src": "Marketing PR 6.6",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled, or when the first buyers hold points",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -12,7 +12,7 @@ export type AreaOwners = Readonly<Record<ReviewArea, readonly string[]>>;
  */
 export const AREA_OWNERS: AreaOwners = Object.freeze({
   people: Object.freeze(['identity']),
-  money: Object.freeze(['commission-payouts', 'memberships', 'wallet']),
+  money: Object.freeze(['commission-payouts', 'loyalty', 'memberships', 'wallet']),
   delivery: Object.freeze(['shipping']),
   catalogue: Object.freeze(['catalog']),
   certification: Object.freeze(['certification']),

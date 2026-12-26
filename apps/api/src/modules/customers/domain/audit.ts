@@ -125,6 +125,7 @@ export const CustomersExported = defineAuditAction({
     selection: auditField.enumOf(['ids', 'filter'] as const),
     withClub: auditField.boolean(),
     withCredit: auditField.boolean(),
+    withPoints: auditField.boolean(),
     /** The customer group the list was narrowed to; null without one, or for picked ids. */
     groupId: auditField.optional(auditField.id()),
     stepUpSessionId: auditField.id(),

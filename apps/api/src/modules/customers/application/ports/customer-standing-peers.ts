@@ -1,10 +1,9 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 
-// What the Customers list and its export ask of `memberships` and `wallet` about many customers at
-// once: the club plan and the store credit. The real facades satisfy these structurally;
+// What the Customers list and its export ask of `memberships`, `wallet` and `loyalty` about many
+// customers at once: the club plan, the store credit and the points. The real facades satisfy these structurally;
 // `CustomersSectionsModule` binds them at start, and until then every call fails closed. Each owner
-// checks its own key with the caller's context. The Mondapoint balance joins here as a third peer
-// when the points ledger exists (marketing build, part 6.6).
+// checks its own key with the caller's context.
 
 type Failure = { readonly code: string };
 
@@ -63,9 +62,26 @@ export interface CustomerCreditPeer {
   >;
 }
 
+export interface CustomerPointsPeer {
+  /** Rule `permissions [loyalty.member.view]`; `loyalty.disabled` while the points program is off. */
+  adminCustomerPoints(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<
+    Result<ReadonlyMap<string, { readonly available: bigint; readonly pending: bigint }>, Failure>
+  >;
+  adminCustomersWithPoints(
+    context: CallContext,
+    limit: number,
+  ): Promise<
+    Result<{ readonly accountIds: readonly Id<'Account'>[]; readonly more: boolean }, Failure>
+  >;
+}
+
 export interface CustomerStandingPeers {
   readonly club: CustomerClubPeer;
   readonly credit: CustomerCreditPeer;
+  readonly points: CustomerPointsPeer;
 }
 
 export const CUSTOMER_STANDING_PEERS = Symbol('CUSTOMER_STANDING_PEERS');

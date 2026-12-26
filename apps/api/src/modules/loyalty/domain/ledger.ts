@@ -34,12 +34,14 @@ export interface PointEntry {
   readonly availableAfter: bigint;
   /** Tells entries of one kind and source apart, so the same fact is never written twice. */
   readonly sourceStep: bigint;
-  /** Null, with no redemption and no award either: the account itself. */
+  /** Null, with no redemption, award or correction either: the account itself. */
   readonly purchase: PurchaseSource | null;
   /** Of a SPEND only: what the points were turned into. */
   readonly redemptionId: Id<'LoyaltyRedemption'> | null;
   /** Of a PENDING, FINAL or REVERSAL that no purchase gave: the activity or mission. */
   readonly awardId: Id<'LoyaltyActivityAward'> | null;
+  /** Of a CORRECTION: what an admin did by hand. */
+  readonly correctionId: Id<'LoyaltyPointCorrection'> | null;
 }
 
 interface Change {
@@ -51,6 +53,7 @@ interface Change {
   readonly purchase?: PurchaseSource;
   readonly redemptionId?: Id<'LoyaltyRedemption'>;
   readonly awardId?: Id<'LoyaltyActivityAward'>;
+  readonly correctionId?: Id<'LoyaltyPointCorrection'>;
 }
 
 export interface Movement {
@@ -61,7 +64,7 @@ export interface Movement {
 /** The next entry of an account. Throws when it would break the ledger: a fault, never an outcome. */
 function append({ account, entries }: Movement, change: Change): Movement {
   if (account.closedAt !== null) throw new Error('loyalty: the points account is closed');
-  const { kind, pending = 0n, available = 0n, step, purchase, redemptionId, awardId } = change;
+  const { kind, pending = 0n, available = 0n, step, purchase } = change;
   const seq = account.lastSeq + 1n;
   const after = {
     pending: account.pending + pending,
@@ -85,8 +88,9 @@ function append({ account, entries }: Movement, change: Change): Movement {
         availableAfter: after.available,
         sourceStep: step ?? seq,
         purchase: purchase ?? null,
-        redemptionId: redemptionId ?? null,
-        awardId: awardId ?? null,
+        redemptionId: change.redemptionId ?? null,
+        awardId: change.awardId ?? null,
+        correctionId: change.correctionId ?? null,
       },
     ],
   };
@@ -229,6 +233,16 @@ export const givePointsBack = (account: PointsAccount, { id, points }: Spent): M
   append(
     { account, entries: [] },
     { kind: 'SPEND', available: BigInt(points), step: 1n, redemptionId: id },
+  );
+
+/** An admin gives or takes points by hand; the caller has checked that enough are there. */
+export const correctPoints = (
+  account: PointsAccount,
+  { id, points }: { readonly id: Id<'LoyaltyPointCorrection'>; readonly points: number },
+): Movement =>
+  append(
+    { account, entries: [] },
+    { kind: 'CORRECTION', available: BigInt(points), step: 0n, correctionId: id },
   );
 
 /** The buyer was erased (R22): what is left ends and the account closes; a shortage stays. */

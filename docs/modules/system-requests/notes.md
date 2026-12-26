@@ -77,7 +77,7 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
    application does not start) a second registrar of the same module name, a kind outside
    `<module>.`, a kind registered twice (as a reverter or an applier) and an area the module does
    not own. Area owners (`application/area-owners.ts`): people identity; money
-   commission-payouts and wallet; delivery shipping; catalogue catalog; certification
+   commission-payouts, loyalty, memberships and wallet; delivery shipping; catalogue catalog; certification
    certification; marketplace settings; review-policy system-requests; content notifications (the texts of the emails). A module
    that hooks a new area adds itself there in the same change. The contract spec
    `test/contracts/system-change-registrars.contract.spec.ts` checks that each registrar is created
@@ -125,6 +125,10 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
   on. A revert publishes the version before as a new version, cancels a schedule that has not started,
   or turns the program off again; a plan's first version cannot be taken back (`gone`). Details:
   `docs/modules/memberships/notes.md`, "Publishing".
+- **loyalty** (area money): `loyalty.points-correction` (subject = the buyer's account), waits for approval
+  (applier). Points an admin corrects by hand over a limit of the Market; the approver needs the key of a
+  correction and may not be the buyer. Where the area is not reviewed it is refused. Details:
+  `docs/modules/loyalty/notes.md`, "Members, corrections and what is owed".
 - **catalog** (area `catalogue`, on by default, risk medium): field edits of existing PLATFORM
   catalogue structure. Three kinds, each with the id of the record as subject:
   `catalog.category-details` (names, short descriptions, keywords per locale, SEO, show in menu),

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-members-one-read",
+  "area": "infra",
+  "title": "One statement for the counts and sums of the points members",
+  "desc": "The list counts its tabs in five statements and the report reads its sums in four, the month in two. One statement each with FILTER is faster and one snapshot. An export asks the last entries with a 500-way OR.",
+  "src": "Marketing PR 6.6, database review",
+  "date": "2026-12-26",
+  "trig": "A Market near 100,000 points accounts",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -165,8 +165,10 @@ export class PrismaCustomerListReader implements CustomerListReader {
     const { selector, now, zone } = query;
     const and: Where[] = [];
     // An unresolved filter would match every customer: fail instead of selecting too many.
-    if (selector.club != null || selector.credit != null) {
-      throw new Error('customers.customer-list: the club or credit filter was not resolved');
+    if (selector.club != null || selector.credit != null || selector.points != null) {
+      throw new Error(
+        'customers.customer-list: the club, credit or points filter was not resolved',
+      );
     }
 
     switch (selector.view) {

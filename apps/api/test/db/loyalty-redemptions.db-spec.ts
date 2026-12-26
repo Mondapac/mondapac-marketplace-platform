@@ -13,6 +13,7 @@ import {
   forgetBuyer,
   giveForOrder,
   settlePart,
+  type ForgetBuyerDependencies,
 } from '../../src/modules/loyalty/application/points-ledger';
 import type { MakeRefusal } from '../../src/modules/loyalty/application/ports/reward-makers';
 import type { DueRedemption } from '../../src/modules/loyalty/application/ports/redemption.repository';
@@ -26,6 +27,7 @@ import { rewardJson } from '../../src/modules/loyalty/domain/rewards';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { LateBoundRewardMakers } from '../../src/modules/loyalty/infrastructure/late-bound-reward-makers';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
+import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
@@ -60,7 +62,10 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
   const ids = new UuidV7IdGenerator(clock);
   let db: Persistence;
   let sql: Client;
-  let deps: RedeemDependencies & MakeRewardDependencies & LedgerDependencies;
+  let deps: RedeemDependencies &
+    MakeRewardDependencies &
+    LedgerDependencies &
+    ForgetBuyerDependencies;
   let refusal: MakeRefusal | null;
 
   const next = <K extends string>() => ids.next() as string as Id<K>;
@@ -93,6 +98,7 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       programs: new PrismaProgramRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
       activities: new PrismaActivityRepository(db.service),
+      corrections: new PrismaCorrectionsRepository(db.service),
       past: {
         hasOrdered: () => Promise.resolve(false),
         hasReturned: () => Promise.resolve(false),

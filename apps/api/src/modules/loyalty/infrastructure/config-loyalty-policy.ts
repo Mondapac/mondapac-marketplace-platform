@@ -32,6 +32,7 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
       minPlanMonthPoints: loyalty.minPlanMonthPoints,
       lossNoticeOn: loyalty.lossNoticeOn,
       maxReturnBps: loyalty.maxReturnBps,
+      corrections: loyalty.corrections ?? null,
     };
   }
 }

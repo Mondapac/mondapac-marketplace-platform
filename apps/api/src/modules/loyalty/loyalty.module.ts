@@ -15,12 +15,18 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
+import { ListsModule } from '../lists';
 import {
   ACTIVITY_REPOSITORY,
   type ActivityRepository,
 } from './application/ports/activity.repository';
 import { BUYER_PAST } from './application/ports/buyer-past';
 import { BUYER_PLANS } from './application/ports/buyer-plans';
+import {
+  CORRECTIONS_REPOSITORY,
+  type CorrectionsRepository,
+} from './application/ports/corrections.repository';
+import { MEMBER_PEERS } from './application/ports/member-peers';
 import { PROGRAM_POLICY } from './application/ports/loyalty-policy';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
 import { PROGRAM_PEERS } from './application/ports/program-peers';
@@ -49,6 +55,7 @@ import { ViewMyPoints } from './application/use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from './application/use-cases/view-my-redemption.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
 import {
+  LOYALTY_MEMBERS_FACADE,
   LOYALTY_NOTICE_FACADE,
   LOYALTY_PERMISSIONS,
   LOYALTY_PRIVACY_FACADE,
@@ -59,6 +66,8 @@ import {
 import { LOYALTY_AUDIT_ACTIONS } from './domain/audit';
 import { LOYALTY_EVENTS } from './domain/events';
 import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
+import { loyaltyMembersProviders } from './infrastructure/loyalty-members-providers';
+import { AdminPointsMembersController } from './presentation/admin-members.controller';
 import { AdminProgramController } from './presentation/admin-program.controller';
 import { MyPointsController } from './presentation/my-points.controller';
 
@@ -101,14 +110,14 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
 
 /**
  * The points program (marketing plan section 10; ADR-0065): its ledger, which counts points and
- * nothing else, and its published rates and rewards. A leaf: it imports no other module, because the
- * modules it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
+ * nothing else, and its published rates and rewards. A leaf: it imports no module but the lists kit,
+ * because the modules it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
  * points of a purchase; `LoyaltyProgramModule` binds what the admin side asks; here a buyer's points are
  * taken for a reward, which `LoyaltyRedemptionModule` makes.
  */
 @Module({
-  imports: [PersistenceModule],
-  controllers: [AdminProgramController, MyPointsController],
+  imports: [PersistenceModule, ListsModule],
+  controllers: [AdminProgramController, AdminPointsMembersController, MyPointsController],
   providers: [
     PersistenceModule.auditWriterFor('loyalty'),
     PersistenceModule.outboxWriterFor('loyalty'),
@@ -117,6 +126,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     registerPermissions('loyalty', LOYALTY_PERMISSIONS),
     registerStepUpActions('loyalty', LOYALTY_STEP_UP_ACTIONS),
     ...loyaltyInfrastructure,
+    ...loyaltyMembersProviders,
     ...[
       ViewProgram,
       ListProgramVersions,
@@ -183,6 +193,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
         POINTS_REPOSITORY,
         ACTIVITY_REPOSITORY,
         REDEMPTION_REPOSITORY,
+        CORRECTIONS_REPOSITORY,
         CLOCK,
       ],
       useFactory: (
@@ -191,8 +202,17 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
         points: PointsRepository,
         activities: ActivityRepository,
         redemptions: RedemptionRepository,
+        corrections: CorrectionsRepository,
         clock: Clock,
-      ) => new ForgetPointsBuyer(gate, { unitOfWork, points, activities, redemptions, clock }),
+      ) =>
+        new ForgetPointsBuyer(gate, {
+          unitOfWork,
+          points,
+          activities,
+          redemptions,
+          corrections,
+          clock,
+        }),
     },
     {
       provide: LOYALTY_PRIVACY_FACADE,
@@ -206,8 +226,10 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     ACTIVITY_REPOSITORY,
     BUYER_PAST,
     BUYER_PLANS,
+    LOYALTY_MEMBERS_FACADE,
     LOYALTY_NOTICE_FACADE,
     LOYALTY_PRIVACY_FACADE,
+    MEMBER_PEERS,
     POINTS_REPOSITORY,
     PROGRAM_PEERS,
     PROGRAM_POLICY,
