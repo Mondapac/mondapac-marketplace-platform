@@ -86,6 +86,7 @@ describe.each([['AU'], ['ZZ']] as const)('behaviour capture in market %s', (code
     followStore: null as never,
     shoppingFunnel: null as never,
     searchShoppers: null as never,
+    signUpGuests: null as never,
   };
   let clock: FixedClock;
   let events: InMemoryBehaviourEvents;
