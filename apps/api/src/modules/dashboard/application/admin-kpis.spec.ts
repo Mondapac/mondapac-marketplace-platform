@@ -357,7 +357,7 @@ const pointsProgram: PointsProgramAnswer = {
     pending: 18_900n,
     ending: { days: 30, members: 3, points: null },
     members: 2_338,
-    levels: [{ programName: 'Club', name: 'Gold', members: 88 }],
+    levels: [{ programId: 'c1', programName: 'Club', name: 'Gold', members: 88 }],
     withoutLevel: 2_250,
   },
 };
@@ -1845,7 +1845,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         pending: '18900',
         ending: { days: 30, members: 3, points: null },
         members: 2_338,
-        levels: [{ programName: 'Club', name: 'Gold', members: 88 }],
+        levels: [{ programId: 'c1', programName: 'Club', name: 'Gold', members: 88 }],
         withoutLevel: 2_250,
       },
     });

@@ -795,6 +795,8 @@ export type PointsProgramKpis =
   | {
       readonly status: 'not-enough-data';
       readonly name: string | null;
+      /** False: the program is closed. */
+      readonly open: boolean;
       /** No member at all; else there are 1 to 4. */
       readonly none: boolean;
       readonly minimum: number;
@@ -828,6 +830,7 @@ export type PointsProgramKpis =
       /** By plan of the buyers' club; null: not told. */
       readonly levels:
         | readonly {
+            readonly programId: string;
             readonly programName: string;
             readonly name: string;
             readonly members: number;

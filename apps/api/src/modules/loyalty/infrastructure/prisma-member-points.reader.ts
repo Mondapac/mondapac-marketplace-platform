@@ -219,7 +219,7 @@ export class PrismaMemberPointsReader implements MemberPointsReader {
 
   async movers(
     market: MarketContext,
-    kind: EntryKind,
+    kind: 'PENDING' | 'SPEND',
     from: Temporal.Instant,
     to: Temporal.Instant,
     limit: number,
@@ -231,6 +231,8 @@ export class PrismaMemberPointsReader implements MemberPointsReader {
         kind,
         recordedAt: { gte: toDate(from), lt: toDate(to) },
       },
+      // Points that went back are entries of the same kind.
+      ...(kind === 'SPEND' ? { having: { availableDelta: { _sum: { lt: 0 } } } } : {}),
       orderBy: { accountId: 'asc' },
       take: limit,
     });

@@ -34,13 +34,14 @@ export interface PointsFigures {
   /** Now: the open accounts of the ledger. */
   readonly members: number;
   /**
-   * Now: the members by their plan of the buyers' club. Null when the caller may not see the plans of
+   * Now: the members by their plan of the buyers' clubs that are on. Null when the caller may not see the plans of
    * members, they cannot be read, or there are more than 20,000 members.
    */
   readonly levels: readonly PointsLevel[] | null;
 }
 
 export interface PointsLevel {
+  readonly programId: string;
   readonly programName: string;
   readonly name: string;
   readonly members: number;

@@ -360,11 +360,13 @@ to 4. No buyer is named and nothing is stored.
 
 - **The same sums as the report.** What is owed, its money and `passed` come from `liabilityAt`, which the report
   uses too, and `given` and `used` from the read behind its months, over the period asked for. `used` is net
-  of points that went back, so it can be below zero in a period; reporting shows that as zero.
+  of points that went back, so it can be below zero in a period; reporting shows that as zero. Its `buyers` are
+  those with points used after what went back.
 - **End soon**: the usable points of open accounts whose written `ends_at` is still to come. Null while nothing
-  ends (`lifeOf`). The hourly job writes the ends, so a purchase of this hour may still be counted.
+  ends (`lifeOf`). A purchase takes the end off at once. For up to an hour a written end
+  can be out of date after the months of the program change or its switch went off and on.
 - **Members by level**: the ledger has no levels. The ids of the members (open accounts with an entry) go to
-  `MembershipsFacade.adminBuyerCounts` under the admin's own rights, and only counts come back. Null without
+  `MembershipsFacade.adminBuyerCounts` under the admin's own rights, and only counts come back, for clubs that are on. Null without
   `memberships.member.view`, when it fails, and above 20,000 members (FE-20261226-points-levels-many-members).
 - **Cost**, measured with 20,000 members and 400,000 entries of one year, all inside the period: the sums of the
   entries 65 ms, the slowest other read 31 ms, the ids about 100 ms, the levels about 115 ms, of the 1.5 s a card has.

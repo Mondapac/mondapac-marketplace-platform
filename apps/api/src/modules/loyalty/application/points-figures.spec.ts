@@ -43,7 +43,7 @@ describe.each(['AU', 'ZZ'])('the figures of the points program in market %s', (c
       }),
     );
   const admin = caller('admin');
-  const LEVELS = [{ programName: 'Club', name: 'Gold', members: 2 }];
+  const LEVELS = [{ programId: 'c1', programName: 'Club', name: 'Gold', members: 2 }];
   const ids = [uuid<'Account'>(1), uuid<'Account'>(2)];
 
   let settings: ProgramSettings | null;
@@ -127,7 +127,10 @@ describe.each(['AU', 'ZZ'])('the figures of the points program in market %s', (c
   });
 
   it('refuses anyone but an admin', async () => {
-    expect(await read(caller('customer'))).toMatchObject({ error: { code: 'access.denied' } });
+    const actingAs = { ...admin, actor: { ...admin.actor, actingAs: { sellerId: uuid(9) } } };
+    for (const context of [caller('customer'), actingAs as typeof admin]) {
+      expect(await read(context)).toMatchObject({ error: { code: 'access.denied' } });
+    }
   });
 
   it('has no levels when the club refuses, fails or is not there', async () => {

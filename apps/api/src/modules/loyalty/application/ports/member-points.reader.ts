@@ -78,10 +78,13 @@ export interface MemberPointsReader {
   ): Promise<readonly MemberEntry[]>;
   totals(market: MarketContext): Promise<PointsTotals>;
   moved(market: MarketContext, from: Temporal.Instant, to: Temporal.Instant): Promise<PointsMoved>;
-  /** How many buyers have an entry of the kind in the time; it stops counting at `limit`. */
+  /**
+   * How many buyers have an entry of the kind in the time, for SPEND only those with points used after
+   * what went back; it stops counting at `limit`.
+   */
   movers(
     market: MarketContext,
-    kind: EntryKind,
+    kind: 'PENDING' | 'SPEND',
     from: Temporal.Instant,
     to: Temporal.Instant,
     limit: number,

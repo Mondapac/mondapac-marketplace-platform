@@ -181,7 +181,9 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
         adminNames: () => Promise.resolve(new Map()),
         memberLevels: (_context: unknown, ids: readonly Id<'Account'>[]) => {
           levelsOf.push(ids);
-          return Promise.resolve([{ programName: 'Club', name: 'Gold', members: ids.length }]);
+          return Promise.resolve([
+            { programId: 'c1', programName: 'Club', name: 'Gold', members: ids.length },
+          ]);
         },
       } as unknown as MembersDependencies['peers'],
       people,
@@ -543,6 +545,10 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
     )) as [{ available: string }];
     await end(members.amina, T0.add({ hours: 240 }));
     await end(members.bilal, T0.subtract({ hours: 1 }));
+    await sql.query('UPDATE loyalty.accounts SET ends_at = $2 WHERE market_id = $1', [
+      elsewhere.marketId,
+      T0.add({ hours: 240 }).toString(),
+    ]);
     try {
       expect(await ending()).toEqual(ok({ points: BigInt(available), buyers: 1 }));
     } finally {

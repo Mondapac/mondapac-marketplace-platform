@@ -172,8 +172,8 @@ export interface MembershipsFacade {
     limit: number,
   ): Promise<Result<BuyersOnPlan, { readonly code: string }>>;
   /**
-   * How many of these customers (at most 20,000) are on each plan, in rank order, as last evaluated;
-   * paused ones are on none, and a plan with none of them is left out. The same rule as
+   * How many of these customers (at most 20,000) are on each plan of the programs that are on, in rank order,
+   * as last evaluated; paused ones are on none, and a plan with none of them is left out. The same rule as
    * {@link adminBuyerPlans}.
    */
   adminBuyerCounts(
@@ -184,6 +184,7 @@ export interface MembershipsFacade {
 
 /** How many of the customers asked for are on a plan. */
 export interface BuyerPlanCount {
+  readonly programId: string;
   readonly programName: string;
   readonly name: string;
   readonly members: number;

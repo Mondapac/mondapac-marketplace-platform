@@ -20,7 +20,12 @@ export interface PointsCounts {
   readonly ending: (PointsOfBuyers & { readonly days: number }) | null;
   readonly members: number;
   readonly levels:
-    | readonly { readonly programName: string; readonly name: string; readonly members: number }[]
+    | readonly {
+        readonly programId: string;
+        readonly programName: string;
+        readonly name: string;
+        readonly members: number;
+      }[]
     | null;
 }
 
@@ -33,6 +38,8 @@ export type PointsProgram =
   | {
       readonly status: 'not-enough-data';
       readonly name: string | null;
+      /** False: closed, and no more members are coming. */
+      readonly open: boolean;
       /** No member at all; else there are 1 to 4. */
       readonly none: boolean;
       readonly minimum: number;
@@ -86,14 +93,18 @@ export function pointsProgramOf(counts: PointsCounts | null): PointsProgram {
     return { status: 'off' };
   }
   if (members < MIN_COUNT_BASE) {
-    return { status: 'not-enough-data', name, none: members === 0, minimum: MIN_COUNT_BASE };
+    return { status: 'not-enough-data', name, open, none: members === 0, minimum: MIN_COUNT_BASE };
   }
   const given = heldBack(counts.given);
   const spent = heldBack(counts.used);
   // Points that went back in the period may be of rewards of an earlier one.
   const used = spent !== null && spent < 0n ? 0n : spent;
   const owed = heldBack(counts.owed);
-  const clubs = new Set(levels?.map(({ programName }) => programName));
+  // Of the buyers with usable points, those whose points do not end: the difference would tell theirs.
+  const lasting = ending === null ? 0 : counts.owed.buyers - ending.buyers;
+  const endingPoints =
+    ending === null || (lasting > 0 && lasting < MIN_COUNT_BASE) ? null : heldBack(ending);
+  const clubs = new Set(levels?.map(({ programId }) => programId));
   return {
     status: 'available',
     name,
@@ -106,7 +117,7 @@ export function pointsProgramOf(counts: PointsCounts | null): PointsProgram {
         ? null
         : { points: owed, amount: counts.owed.minor, passed: counts.owed.passed },
     pending: heldBack(counts.pending),
-    ending: ending && { days: ending.days, members: ending.buyers, points: heldBack(ending) },
+    ending: ending && { days: ending.days, members: ending.buyers, points: endingPoints },
     members,
     levels,
     withoutLevel:

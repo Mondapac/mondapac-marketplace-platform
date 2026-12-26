@@ -138,6 +138,8 @@ const views = [
   ['analytics-marketing-program', 'mk-all', [1280, 768, 375], 'page:marketing'],
   ['analytics-marketing-program-held', 'mk-pp-held', [1280, 375], 'page:marketing'],
   ['analytics-marketing-program-closed', 'mk-pp-closed', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-program-owed-held', 'mk-pp-owed-held', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-program-closed-few', 'mk-pp-closed-few', [1280, 375], 'page:marketing'],
   ['analytics-marketing-program-few', 'mk-pp-few', [1280, 375], 'page:marketing'],
   ['analytics-marketing-program-failed', 'mk-pp-failed', [1280], 'page:marketing'],
   ['analytics-marketing-thin', 'p2-thin', [1280, 375], 'page:marketing'],

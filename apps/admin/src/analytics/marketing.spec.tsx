@@ -765,7 +765,7 @@ describe('the card of the points program', () => {
       'Used42,00043.7% of given',
       '318,400 points not used yet',
       'About $3,184.00 owed to customersUnder the warning level',
-      'Waiting pointsFrom orders that can still be returned18,900',
+      'Waiting pointsNot owed yet, from orders that can still be returned18,900',
       'End within 30 days212 members5,200',
       'Members by levelBronze 1,940 · Silver 310 · Gold 882,338',
     ]) {
@@ -795,18 +795,23 @@ describe('the card of the points program', () => {
     show(POINTS_HELD);
     expect(words()).toContain('UsedNot enough data yetShown for 5 or more customers.');
     expect(words()).toContain('No reward in force gives money, so points have no price.');
-    expect(words()).toContain('End within 30 days3 membersNot enough data yet');
+    expect(words()).toContain(
+      'End within 30 days3 members · Shown for 5 or more customers.Not enough data yet',
+    );
     expect(words()).toContain('Bronze 36 · No level 541');
     expect(words()).not.toMatch(/warning level|% of given|\$/);
     cleanup();
-    show({ ...POINTS, owed: null });
+    show({ ...POINTS, owed: null, pending: null });
     expect(words()).toContain('NowNot enough data yet');
     expect(words()).not.toContain('not used yet');
+    expect(words()).toContain('Waiting pointsShown for 5 or more customers.Not enough data yet');
+    // The report stays open to the admin.
+    expect(hrefs()).toContain('/points-program/report');
   });
 
   it('keeps the figures of a closed program, warns over the level, and names no level it is not told', () => {
     show(POINTS_CLOSED);
-    expect(words()).toContain('The points program is off in this Market.');
+    expect(words()).toContain('The points program is off in this Market, so no points are given.');
     expect(words()).toContain('Given0');
     expect(words()).toContain('At or above the warning level');
     expect(words()).toContain('MembersCustomers with points, now or before2,338');
@@ -815,18 +820,21 @@ describe('the card of the points program', () => {
 
   it('names the club of a level when there are two', () => {
     const levels = [
-      { programName: 'Club', name: 'Gold', members: 7 },
-      { programName: 'Friends', name: 'Gold', members: 2 },
+      { programId: '1', programName: 'Club', name: 'Gold', members: 7 },
+      { programId: '2', programName: 'Friends', name: 'Gold', members: 2 },
     ];
     show({ ...POINTS, levels, withoutLevel: null });
     expect(words()).toContain('Club, Gold 7 · Friends, Gold 2');
   });
 
   it('says too few members and none, is absent when off, and fails in place', () => {
-    const few = { status: 'not-enough-data' as const, name: null, minimum: 5 };
+    const few = { status: 'not-enough-data' as const, name: null, open: true, minimum: 5 };
     show({ ...few, none: false });
     // Without a name for the points the card has a plain one.
     expect(words('Points program')).toContain('Shown once the program has 5 or more members.');
+    cleanup();
+    show({ ...few, open: false, none: false });
+    expect(words('Points program')).toContain('is off in this Market, and it has fewer than 5');
     cleanup();
     show({ ...few, none: true });
     expect(words('Points program')).toContain('No customer has points yet.');

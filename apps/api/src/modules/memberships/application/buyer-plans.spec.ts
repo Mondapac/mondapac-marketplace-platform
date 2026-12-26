@@ -133,6 +133,15 @@ describe.each([['AU'], ['ZZ']] as const)('the plans of customers in market %s', 
     expect(new Set(read.value.map(({ programName }) => programName)).size).toBe(1);
     expect(await count([given])).toMatchObject({ value: [{ name: 'Gold', members: 1 }] });
     expect(await count([])).toMatchObject({ value: [] });
+    // What a program that is off last gave is no level now.
+    const list = h.deps.planBuilder.listPrograms.bind(h.deps.planBuilder);
+    const off = jest
+      .spyOn(h.deps.planBuilder, 'listPrograms')
+      .mockImplementation(async (...args) =>
+        (await list(...args)).map((program) => ({ ...program, status: 'off' as const })),
+      );
+    expect(await count([given])).toMatchObject({ value: [] });
+    off.mockRestore();
     const many = Array.from({ length: 20_001 }, () => plain);
     expect(await count(many)).toMatchObject({ error: { code: 'batch.too-large', max: 20_000 } });
   });

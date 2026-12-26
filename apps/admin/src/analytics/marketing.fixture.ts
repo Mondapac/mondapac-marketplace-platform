@@ -269,9 +269,9 @@ export const POINTS: Extract<PointsProgramKpis, { status: 'available' }> = {
   ending: { days: 30, members: 212, points: '5200' },
   members: 2_338,
   levels: [
-    { programName: 'Mondapac Club', name: 'Bronze', members: 1_940 },
-    { programName: 'Mondapac Club', name: 'Silver', members: 310 },
-    { programName: 'Mondapac Club', name: 'Gold', members: 88 },
+    { programId: 'club', programName: 'Mondapac Club', name: 'Bronze', members: 1_940 },
+    { programId: 'club', programName: 'Mondapac Club', name: 'Silver', members: 310 },
+    { programId: 'club', programName: 'Mondapac Club', name: 'Gold', members: 88 },
   ],
   withoutLevel: 0,
 };
@@ -283,7 +283,7 @@ export const POINTS_HELD: typeof POINTS = {
   owed: { points: '4180', amount: null, passed: null },
   ending: { days: 30, members: 3, points: null },
   members: 41,
-  levels: [{ programName: 'Mondapac Club', name: 'Bronze', members: 36 }],
+  levels: [{ programId: 'club', programName: 'Mondapac Club', name: 'Bronze', members: 36 }],
   withoutLevel: 5,
 };
 /** Closed after it ran, with more owed than the warning level. */
@@ -306,6 +306,7 @@ const points = (kpis: PointsProgramKpis) => ({
 const POINTS_FEW: PointsProgramKpis = {
   status: 'not-enough-data',
   name: 'Mondapoint',
+  open: true,
   none: false,
   minimum: 5,
 };
@@ -553,7 +554,9 @@ const SCENARIOS: Readonly<Record<string, Answer>> = {
   'mk-ref-failed': { ...ALL_ON, shopReferrals: { status: 'error' } },
   'mk-pp-held': points(POINTS_HELD),
   'mk-pp-closed': points(POINTS_CLOSED),
+  'mk-pp-owed-held': points({ ...POINTS_HELD, owed: null, pending: null }),
   'mk-pp-few': points(POINTS_FEW),
+  'mk-pp-closed-few': points({ ...POINTS_FEW, open: false }),
   'mk-pp-failed': { ...ALL_ON, pointsProgram: { status: 'error' } },
   'p2-thin': TOO_FEW,
   'p2-failed': FAILED,

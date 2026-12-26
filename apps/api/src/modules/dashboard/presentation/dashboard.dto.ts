@@ -1047,7 +1047,8 @@ export class PointsEndingBody {
 }
 
 export class PointsLevelBody {
-  @ApiProperty({ description: "The buyers' club" }) programName!: string;
+  @ApiProperty({ description: "The buyers' club; only clubs that are on" }) programId!: string;
+  @ApiProperty() programName!: string;
   @ApiProperty({ description: 'The plan of the club' }) name!: string;
   @ApiProperty({ type: Number }) members!: number;
 }
@@ -1067,7 +1068,11 @@ export class PointsProgramKpiBody {
   name?: string | null;
   @ApiProperty({ required: false, type: Boolean, description: 'No member at all.' }) none?: boolean;
   @ApiProperty({ required: false, type: Number }) minimum?: number;
-  @ApiProperty({ required: false, type: Boolean, description: 'False: the figures of before.' })
+  @ApiProperty({
+    required: false,
+    type: Boolean,
+    description: 'False: closed; the figures of before.',
+  })
   open?: boolean;
   @ApiProperty({
     required: false,

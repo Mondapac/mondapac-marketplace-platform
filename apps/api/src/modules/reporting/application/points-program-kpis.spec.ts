@@ -53,8 +53,8 @@ describe.each(TEST_MARKETS)('the points program in market %s', (code) => {
     );
   const admin = person('admin');
   const LEVELS = [
-    { programName: 'Club', name: 'Bronze', members: 12 },
-    { programName: 'Club', name: 'Gold', members: 3 },
+    { programId: 'c1', programName: 'Club', name: 'Bronze', members: 12 },
+    { programId: 'c1', programName: 'Club', name: 'Gold', members: 3 },
   ];
   const FIGURES: PointsFigures = {
     open: true,
@@ -97,9 +97,15 @@ describe.each(TEST_MARKETS)('the points program in market %s', (code) => {
   };
 
   it('needs the key of the points report beside the two of the page, and an admin', async () => {
-    expect(await view(person('seller'))).toEqual(err({ code: 'access.denied' }));
+    const actingAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { sellerId: id(0x5e12) } },
+    } as unknown as CallContext;
+    for (const other of [person('seller'), actingAs]) {
+      expect(await view(other)).toEqual(err({ code: 'access.denied' }));
+    }
     expect(asked).toEqual([]);
-    expect(checked).toEqual([
+    expect(checked.slice(0, 1)).toEqual([
       {
         kind: 'permissions',
         allOf: [
@@ -157,6 +163,11 @@ describe.each(TEST_MARKETS)('the points program in market %s', (code) => {
       await points({ owed: { points: 50n, buyers: 0, minor: 50n, passed: false } }),
     ).toMatchObject({ owed: null });
     expect(await points({ given: NONE })).toMatchObject({ given: 0n, usedBp: null });
+    // Four buyers have points that do not end: owed less ending would be theirs.
+    expect(await points({ ending: { points: 30_000n, buyers: 13, days: 30 } })).toMatchObject({
+      owed: { points: 31_840n },
+      ending: { members: 13, points: null },
+    });
     // More went back than was used.
     expect(await points({ used: { points: -30n, buyers: 9 } })).toMatchObject({ used: 0n });
   });
@@ -165,6 +176,7 @@ describe.each(TEST_MARKETS)('the points program in market %s', (code) => {
     expect(await points({ members: 4 })).toEqual({
       status: 'not-enough-data',
       name: 'Mondapoint',
+      open: true,
       none: false,
       minimum: 5,
     });
@@ -179,7 +191,7 @@ describe.each(TEST_MARKETS)('the points program in market %s', (code) => {
   it('counts who is on no level only when the levels are of one club', async () => {
     expect(await points({ levels: null })).toMatchObject({ levels: null, withoutLevel: null });
     expect(await points({ levels: [] })).toMatchObject({ levels: [], withoutLevel: null });
-    const two = [...LEVELS, { programName: 'Other club', name: 'Friend', members: 2 }];
+    const two = [...LEVELS, { programId: 'c2', programName: 'Club', name: 'Friend', members: 2 }];
     expect(await points({ levels: two })).toMatchObject({ withoutLevel: null });
   });
 

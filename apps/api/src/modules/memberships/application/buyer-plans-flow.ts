@@ -105,13 +105,14 @@ export async function buyerCounts(
       const counts = await deps.list.onPlans(market, accountIds);
       return ok(
         (await allPrograms(deps, market))
-          .filter(({ program }) => program.audience === 'buyer')
+          // The plans of a program that is off are those of the day it was switched off.
+          .filter(({ program }) => program.audience === 'buyer' && program.status === 'on')
           .flatMap(({ program, plans }) =>
             plans.flatMap((plan) => {
               const members = counts.get(plan.id) ?? 0;
               if (members === 0) return [];
               const { name } = planNameOf(deps, market, plan);
-              return [{ programName: program.name, name, members }];
+              return [{ programId: program.id, programName: program.name, name, members }];
             }),
           ),
       );

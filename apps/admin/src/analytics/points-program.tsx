@@ -39,7 +39,8 @@ function Period({ k }: { readonly k: Available }) {
   );
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
+      {k.open ? null : <p className={`m-0 ${MUTED}`}>{t('points.off')}</p>}
+      <div className="grid grid-cols-2 gap-3 lg:gap-x-8">
         {tile(t('points.given'), k.given)}
         {tile(
           t('points.used'),
@@ -49,8 +50,19 @@ function Period({ k }: { readonly k: Available }) {
             : t('points.of-given', { share: kpiRate(k.usedBp, locale) }),
         )}
       </div>
-      {k.open ? null : <p className={`m-0 ${MUTED}`}>{t('points.off')}</p>}
     </div>
+  );
+}
+
+function ReportLink() {
+  const t = useTranslations('analytics.marketing.points');
+  return (
+    <a
+      className={`inline-flex min-h-11 items-center text-xs font-medium lg:min-h-0 ${LINK}`}
+      href={REPORT_HREF}
+    >
+      {t('report')}
+    </a>
   );
 }
 
@@ -85,12 +97,6 @@ function Owed({ owed }: { readonly owed: Available['owed'] }) {
           </Badge>
         )}
       </div>
-      <a
-        className={`inline-flex min-h-11 items-center text-xs font-medium lg:min-h-0 ${LINK}`}
-        href={REPORT_HREF}
-      >
-        {t('points.report')}
-      </a>
     </div>
   );
 }
@@ -99,7 +105,7 @@ function Owed({ owed }: { readonly owed: Available['owed'] }) {
 function useLevels(k: Available): string | null {
   const t = useTranslations('analytics.marketing.points.members');
   if (k.levels === null || k.levels.length === 0) return null;
-  const clubs = new Set(k.levels.map(({ programName }) => programName));
+  const clubs = new Set(k.levels.map(({ programId }) => programId));
   return [
     ...k.levels.map(({ programName, name, members }) =>
       clubs.size === 1
@@ -117,6 +123,7 @@ function Now({ k }: { readonly k: Available }) {
   const locale = useLocale();
   const points = usePoints();
   const levels = useLevels(k);
+  const held = t('points.held-back', { minimum: MIN_ORDERS });
   const figure = (value: string | null) =>
     value === null ? (
       <span className="shrink-0 font-medium text-fg-secondary">{t('not-enough')}</span>
@@ -127,15 +134,24 @@ function Now({ k }: { readonly k: Available }) {
     <div className="flex min-w-0 flex-col gap-3">
       <h3 className={SMALL_TITLE}>{t('points.now')}</h3>
       <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-        <Owed owed={k.owed} />
+        <div className="flex flex-col items-start gap-1">
+          <Owed owed={k.owed} />
+          <ReportLink />
+        </div>
         <ul className="m-0 flex list-none flex-col p-0">
-          <FigureRow label={t('points.pending.label')} about={t('points.pending.about')}>
+          <FigureRow
+            label={t('points.pending.label')}
+            about={k.pending === null ? held : t('points.pending.about')}
+          >
             {figure(k.pending)}
           </FigureRow>
           {k.ending === null ? null : (
             <FigureRow
               label={t('points.ending.label', { days: k.ending.days })}
-              about={t('points.ending.about', { count: k.ending.members })}
+              about={[
+                t('points.ending.about', { count: k.ending.members }),
+                ...(k.ending.points === null && k.ending.members < MIN_ORDERS ? [held] : []),
+              ].join(' · ')}
             >
               {figure(k.ending.points)}
             </FigureRow>
@@ -190,7 +206,11 @@ export function PointsProgramCard({
               <div className="flex flex-col gap-1">
                 <span className="text-lg font-medium text-fg-secondary">{t('not-enough')}</span>
                 <span className={MUTED}>
-                  {k.none ? t('points.none') : t('points.too-few', { minimum: k.minimum })}
+                  {!k.open
+                    ? t('points.off-few', { minimum: k.minimum })
+                    : k.none
+                      ? t('points.none')
+                      : t('points.too-few', { minimum: k.minimum })}
                 </span>
               </div>
             ) : (

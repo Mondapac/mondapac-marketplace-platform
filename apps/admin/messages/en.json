@@ -1112,8 +1112,9 @@
       "points": {
         "title": "Points program",
         "action": "View members",
-        "definition": "Points given and points used count in the period. Points used can come from an earlier period, so they can be more than those given. The figures under Now are as of today, whatever the period, and are those of the points report: points customers can use, and those in rewards that are being made. The money is what they are worth at the best reward in force.",
-        "off": "The points program is off in this Market. The figures are those from before.",
+        "definition": "Points given and points used count in the period. Points used can come from an earlier period, so they can be more than those given. The figures under Now are as of today, whatever the period, and are those of the points report: points customers can use, and those in rewards that are being made. Waiting points are not in it. The money is what they are worth at the best reward in force.",
+        "off": "The points program is off in this Market, so no points are given. The figures are those from before.",
+        "off-few": "The points program is off in this Market, and it has fewer than {minimum} members.",
         "none": "No customer has points yet.",
         "too-few": "Shown once the program has {minimum} or more members.",
         "held-back": "Shown for {minimum} or more customers.",
@@ -1124,14 +1125,14 @@
         "unused": "points not used yet",
         "owed": "About {amount} owed to customers",
         "no-price": "No reward in force gives money, so points have no price.",
-        "report": "Open the report",
+        "report": "Open the points report",
         "level": {
           "passed": "At or above the warning level",
           "under": "Under the warning level"
         },
         "pending": {
           "label": "Waiting points",
-          "about": "From orders that can still be returned"
+          "about": "Not owed yet, from orders that can still be returned"
         },
         "ending": {
           "label": "End within {days, plural, one {# day} other {# days}}",
