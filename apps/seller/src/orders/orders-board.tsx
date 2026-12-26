@@ -12,6 +12,7 @@ import { boardQuery } from './orders-query.ts';
 import { useOrderRowActions } from './orders-row-actions.tsx';
 import { statusOf, TONE } from './status.ts';
 import type { SellerOrderPage, SellerOrderRow } from './types.ts';
+import { formatNumber } from '@mondapac/ui/format';
 
 /**
  * The board's stages, in the order an order moves through them; each is the list's tab of the
@@ -152,7 +153,7 @@ export function OrdersBoard({
   // With IntersectionObserver the next 20 load as the column scrolls: "Show more" is then only
   // for a failed read (Try again); without it the button stays the way to load more.
   const lazy = typeof IntersectionObserver !== 'undefined';
-  const number = (n: number) => n.toLocaleString(locale);
+  const number = (n: number) => formatNumber(n, locale);
   const countLabel = (id: BoardStage) => {
     const source = sources[id];
     const shown = number(source.orders.length);

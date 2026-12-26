@@ -44,7 +44,7 @@ export function ImportSteps({ active }: { readonly active: 1 | 2 | 3 }) {
                 {done ? <Icon name="check" className="size-3.5" /> : number}
               </span>
               <span
-                className={`min-w-0 text-sm ${on ? 'font-semibold text-fg' : done ? 'text-fg' : 'text-fg-muted'}`}
+                className={`min-w-0 text-sm break-words hyphens-auto ${on ? '' : 'max-sm:not-[:lang(en)]:sr-only'} ${on ? 'font-semibold text-fg' : done ? 'text-fg' : 'text-fg-muted'}`}
               >
                 {t(step)}
                 {done ? <span className="sr-only"> {t('done')}</span> : null}
@@ -98,7 +98,9 @@ export function FileRow({
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-line p-3">
       <Icon name="clipboard" className="size-5 shrink-0 text-fg-muted" />
       <div className="flex min-w-0 flex-1 basis-48 flex-col">
-        <span className="break-words text-sm font-semibold text-fg">{name}</span>
+        <span className="break-words text-sm font-semibold text-fg">
+          <bdi>{name}</bdi>
+        </span>
         <span className="text-xs text-fg-muted">{meta}</span>
       </div>
       {action}

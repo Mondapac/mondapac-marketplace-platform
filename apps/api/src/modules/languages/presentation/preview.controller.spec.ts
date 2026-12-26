@@ -11,6 +11,7 @@ import {
   AdminLanguagePreviewController,
   PREVIEW_HEADER,
   PublicLanguagePreviewController,
+  SellerLanguagePreviewController,
 } from './preview.controller';
 
 // The HTTP side of the staff preview (ADR-0057 decision 10): every answer is no-store with
@@ -34,9 +35,9 @@ const fake = <T>(answer: unknown): T =>
 
 describe('language preview routes', () => {
   it('puts the public routes in the public-catalogue rate-limit class', () => {
-    expect(Reflect.getMetadata(RATE_LIMIT_CLASS.KEY, PublicLanguagePreviewController)).toBe(
-      'public-catalogue',
-    );
+    for (const type of [PublicLanguagePreviewController, SellerLanguagePreviewController]) {
+      expect(Reflect.getMetadata(RATE_LIMIT_CLASS.KEY, type)).toBe('public-catalogue');
+    }
     expect(PREVIEW_HEADER).toBe('x-language-preview');
   });
 
@@ -102,5 +103,33 @@ describe('language preview routes', () => {
       messages: { a: 'ب' },
     });
     expect(await controller.endPreview(context, 'mlc1_x', response)).toEqual({ ended: true });
+  });
+
+  it('tells the use cases the surface of the route, never one of the request', async () => {
+    const inputs: unknown[] = [];
+    const recording = <T>(answer: unknown): T =>
+      ({
+        execute: (_context: unknown, input: unknown) => {
+          inputs.push(input);
+          return Promise.resolve(answer);
+        },
+      }) as unknown as T;
+    const panel = new SellerLanguagePreviewController(
+      recording(ok({ cookie: 'mlc1_x', language: 'fa', expiresAt: EXPIRES })),
+      recording(ok({ language: 'fa', expiresAt: EXPIRES, messages: {} })),
+      recording(ok({ ended: true })),
+    );
+    const { response } = fakeResponse();
+    await panel.redeemPreview(context, json, response, { token: 't' });
+    await panel.readPreview(context, 'c', response);
+    await panel.endPreview(context, 'c', response);
+    expect(inputs).toEqual([
+      { token: 't', surface: 'seller-panel' },
+      { cookie: 'c', surface: 'seller-panel' },
+      { cookie: 'c', surface: 'seller-panel' },
+    ]);
+    await expect(
+      panel.redeemPreview(context, json, response, { token: 't', surface: 'site' }),
+    ).rejects.toBeInstanceOf(HttpException);
   });
 });

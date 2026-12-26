@@ -3299,7 +3299,8 @@
     "before": null,
     "after": {
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
-      "lifetimeSeconds": "integer"
+      "lifetimeSeconds": "integer",
+      "surface": "optional(enumOf(site|seller-panel|admin-panel))"
     }
   },
   {

@@ -13,7 +13,7 @@ import {
   useOrderRing,
   useTitleAlert,
 } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -39,6 +39,7 @@ import { CounterStart } from './counter-start.tsx';
 import { COUNTER_HREF, type CounterOrder } from './types.ts';
 import { useCounterOrders, type CounterConnection } from './use-counter-orders.ts';
 import { useWakeLock } from './use-wake-lock.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 const ORDERS_HREF = '/orders';
 /** A tap this soon after the cards moved was meant for the card that stood there before. */
@@ -104,7 +105,7 @@ function Running({
 }: CounterScreenProps & { readonly onExit: () => void }) {
   const t = useTranslations('counter');
   const n = useTranslations('notifications');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const chime = useMemo(panelChime, []);
   const speaks = useRef<() => boolean>(() => false);
   const feed = useNoticeFeed<ListedNotice>({

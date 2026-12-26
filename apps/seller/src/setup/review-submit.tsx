@@ -207,7 +207,7 @@ export function ReviewSubmit({
                 <dt className="text-sm text-fg-muted">{row.label}</dt>
                 <dd className="break-words text-fg">
                   {row.value !== null && row.value !== '' ? (
-                    row.value
+                    <bdi>{row.value}</bdi>
                   ) : (
                     <span className="text-fg-muted">{t('sellers.submit.row.not-entered')}</span>
                   )}
