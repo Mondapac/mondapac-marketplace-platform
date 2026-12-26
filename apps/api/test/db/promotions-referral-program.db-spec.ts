@@ -55,6 +55,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import {
+  policyOf,
   FakeFlashSales,
   FakePriceHistory,
   FakeProductNames,
@@ -156,12 +157,10 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
       thresholds: new PrismaShippingThresholdRepository(db.service),
       freeShipping: new PrismaFreeShippingModeRepository(db.service),
-      policy: {
-        settings: (m) => {
-          const found = own.settings(m);
-          return found && { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
-        },
-      },
+      policy: policyOf((m) => {
+        const found = own.settings(m);
+        return found && { ...found, rules: { ...found.rules, gstRulingConfirmed: true } };
+      }),
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
       flashSales: new FakeFlashSales(),

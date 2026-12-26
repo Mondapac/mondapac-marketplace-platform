@@ -81,6 +81,17 @@ import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.re
 import { OPT_IN_REPOSITORY } from './application/ports/opt-in.repository';
 import { PRICE_HISTORY } from './application/ports/price-history';
 import { PROMOTION_REPOSITORY } from './application/ports/promotion.repository';
+import {
+  PROMOTION_LIMIT_ADMIN,
+  type PromotionLimitDependencies,
+} from './application/ports/promotion-limit-admin';
+import { ApprovePromotionLimit } from './application/use-cases/approve-promotion-limit.use-case';
+import { CancelPromotionLimit } from './application/use-cases/cancel-promotion-limit.use-case';
+import { ChangePromotionLimit } from './application/use-cases/change-promotion-limit.use-case';
+import { ReadOrderPaymentFees } from './application/use-cases/read-order-payment-fees.use-case';
+import { ViewPromotionLimitHistory } from './application/use-cases/view-promotion-limit-history.use-case';
+import { ViewPromotionLimits } from './application/use-cases/view-promotion-limits.use-case';
+import { PromotionLimitsController } from './presentation/promotion-limits.controller';
 import { PROMOTIONS_POLICY } from './application/ports/promotions-policy';
 import { REDEMPTION_REPOSITORY } from './application/ports/redemption.repository';
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
@@ -629,6 +640,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminReferralProgramController,
     AdminReferralListController,
     AdminOwnAmountListController,
+    PromotionLimitsController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -653,6 +665,18 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     registerStepUpActions('promotions', PROMOTIONS_STEP_UP_ACTIONS),
     SubjectRateLimits,
     ...promotionsProviders,
+    ...[
+      ViewPromotionLimits,
+      ViewPromotionLimitHistory,
+      ChangePromotionLimit,
+      ApprovePromotionLimit,
+      CancelPromotionLimit,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, PROMOTION_LIMIT_ADMIN],
+      useFactory: (gate: UseCaseGate, deps: PromotionLimitDependencies) => new type(gate, deps),
+    })),
+    useCaseProvider(ReadOrderPaymentFees),
     registerLists('promotions', PROMOTIONS_LISTS),
     {
       provide: PromotionManageProbe,
@@ -940,12 +964,18 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     useCaseProvider(StopCampaignOffers),
     {
       provide: PROMOTIONS_CAMPAIGN_FACADE,
-      inject: [DescribeCampaignOffers, CampaignPlatformSpendQuery, StopCampaignOffers],
+      inject: [
+        DescribeCampaignOffers,
+        CampaignPlatformSpendQuery,
+        StopCampaignOffers,
+        ReadOrderPaymentFees,
+      ],
       useFactory: (
         describe: DescribeCampaignOffers,
         spend: CampaignPlatformSpendQuery,
         stop: StopCampaignOffers,
-      ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop),
+        fees: ReadOrderPaymentFees,
+      ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop, fees),
     },
     // The friend referrals marketing copies into its account sources (marketing plan PR 3.2).
     {

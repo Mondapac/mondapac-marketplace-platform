@@ -42,6 +42,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import type { HandledOnce, UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { olderReferralPromotion } from '../support/older-referral';
 import {
+  policyOf,
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
@@ -96,12 +97,10 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
   const currency = settings.currency;
   const rulingConfirmed = settings.rules.gstRulingConfirmed;
   /** The Market's own policy with the tax ruling taken as confirmed. */
-  const confirmedPolicy: PromotionsPolicy = {
-    settings: (m) => {
-      const own = policy.settings(m);
-      return own === null ? null : { ...own, rules: { ...own.rules, gstRulingConfirmed: true } };
-    },
-  };
+  const confirmedPolicy: PromotionsPolicy = policyOf((m) => {
+    const own = policy.settings(m);
+    return own === null ? null : { ...own, rules: { ...own.rules, gstRulingConfirmed: true } };
+  });
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });

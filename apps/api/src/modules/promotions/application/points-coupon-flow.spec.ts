@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -97,27 +98,25 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
   let deps: PromotionsDependencies;
 
   // The adviser's answer is open in one fixture; both are tried with it given, and without.
-  const policy: PromotionsPolicy = {
-    settings: (of) => {
-      const own = real.settings(of);
-      if (own === null) return null;
-      const { gstRulingConfirmed, most } = rules;
-      return {
-        ...own,
-        rules: { ...own.rules, gstRulingConfirmed },
-        pointsRewardMaxMinor: most,
-        firstOrderDefaults: {
-          enabled: true,
-          kind: 'FIXED',
-          percentBps: null,
-          amountMinor: 800n,
-          capMinor: null,
-          minSpendMinor: 3000n,
-          monthlyBudgetMinor: 100_000n,
-        },
-      };
-    },
-  };
+  const policy: PromotionsPolicy = policyOf((of) => {
+    const own = real.settings(of);
+    if (own === null) return null;
+    const { gstRulingConfirmed, most } = rules;
+    return {
+      ...own,
+      rules: { ...own.rules, gstRulingConfirmed },
+      pointsRewardMaxMinor: most,
+      firstOrderDefaults: {
+        enabled: true,
+        kind: 'FIXED',
+        percentBps: null,
+        amountMinor: 800n,
+        capMinor: null,
+        minSpendMinor: 3000n,
+        monthlyBudgetMinor: 100_000n,
+      },
+    };
+  });
 
   beforeEach(() => {
     rules = { gstRulingConfirmed: true, most: MOST };

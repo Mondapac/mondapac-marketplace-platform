@@ -16,7 +16,7 @@ import { budgetMonthOf } from '../domain/redemption';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { PromotionsFailure } from './failures';
 import type { UsageRecord } from './ports/promotion.repository';
-import { activeSettings } from './market-switch';
+import { activeSettings, settingsInForce } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { effectiveFirstOrder } from './admin-settings-flow';
 
@@ -420,7 +420,7 @@ export async function describeSiteOffers(
     }
     ids.push(id.value);
   }
-  const settings = deps.policy.settings(context.market);
+  const settings = await settingsInForce(deps, context);
   if (settings === null) return err({ code: 'promotions.unavailable' });
   const switched = await activeSettings(deps, context);
   if (!switched.ok && switched.error.code !== 'promotions.disabled') return switched;

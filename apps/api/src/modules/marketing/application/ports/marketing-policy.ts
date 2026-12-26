@@ -24,7 +24,7 @@ export interface MarketingSettings {
   /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
   readonly commissionRateBps: number | null;
   /** What an order leaves, for the cost check of the shop referral; null when not set. */
-  readonly orderMargin: OrderMargin | null;
+  readonly orderMargin: Omit<OrderMargin, 'paymentFeeBps' | 'paymentFeeFixedMinor'> | null;
 }
 
 /** The Market's rules for campaign emails (Market config `marketing.campaignEmails`). */

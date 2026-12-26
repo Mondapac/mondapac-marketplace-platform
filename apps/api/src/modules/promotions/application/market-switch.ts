@@ -6,6 +6,19 @@ import type { PromotionsSettings } from './ports/promotions-policy';
 export type SwitchFailure =
   { readonly code: 'promotions.disabled' } | { readonly code: 'promotions.unavailable' };
 
+/** The settings with the limits in force; null when the Market has none or they cannot be read. */
+export async function settingsInForce(
+  { policy }: Pick<PromotionsDependencies, 'policy'>,
+  { market }: CallContext,
+): Promise<PromotionsSettings | null> {
+  try {
+    return await policy.inForce(market);
+  } catch {
+    // Logged by the reader. Fail closed: no discount is counted with a limit nobody knows.
+    return null;
+  }
+}
+
 /**
  * The Market's promotions settings while promotions are on. No settings in Market config is
  * `promotions.unavailable` (fail closed); a Market with no switch row, or `off`, is
@@ -16,7 +29,7 @@ export async function activeSettings(
   deps: PromotionsDependencies,
   context: CallContext,
 ): Promise<Result<PromotionsSettings, SwitchFailure>> {
-  const settings = deps.policy.settings(context.market);
+  const settings = await settingsInForce(deps, context);
   if (settings === null) return err({ code: 'promotions.unavailable' });
   const row = await deps.unitOfWork.run(
     context.market,

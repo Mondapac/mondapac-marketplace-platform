@@ -23,7 +23,10 @@ const SELLER = id<'Seller'>(0x5e1);
 const OTHER = id<'Seller'>(0x5e2);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (code) => {
-  const settings = policy.settings(testMarketContext(code, 'default'))!;
+  const settings = {
+    ...policy.settings(testMarketContext(code, 'default'))!,
+    limitsApplied: true,
+  } as const;
   const confirmed = settings.rules.gstRulingConfirmed;
 
   const record = (n: number, extra: Partial<PromotionRecord> = {}): PromotionRecord => ({

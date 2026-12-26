@@ -18,6 +18,19 @@ import {
   FacadeExclusiveCustomers,
   FacadeCustomerOrderHistory,
 } from './facade-customer-order-history';
+import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import { AUDIT_WRITER, type AuditWriter } from '../../../platform/audit/audit-writer';
+import { STEP_UP_CONSUMER, type StepUpProofConsumer } from '../../../platform/authz';
+import { CLOCK } from '../../../platform/clock/clock.module';
+import { limitAdminNames } from '../../../platform/dated-limits';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import { promotionLimitEntry } from '../application/promotion-limit-audit';
+import {
+  PROMOTION_LIMIT_ADMIN,
+  type PromotionLimitDependencies,
+} from '../application/ports/promotion-limit-admin';
+import { PROMOTIONS_LIMIT_STEP_UPS } from '../contracts/step-up';
+import { PROMOTION_LIMITS, promotionLimitConflict } from '../domain/promotion-limits';
 import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
@@ -113,7 +126,11 @@ import {
   type FreeShippingModeRepository,
   type ShippingThresholdRepository,
 } from '../application/ports/settings.repository';
-import { ConfigPromotionsPolicy } from './config-promotions-policy';
+import {
+  promotionLimitOfFile,
+  promotionLimitRepository,
+  StoredPromotionsPolicy,
+} from './stored-promotions-policy';
 import { FacadeWalletCredit } from './facade-wallet-credit';
 import {
   REWARD_HISTORY_READER,
@@ -242,8 +259,58 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PROMOTIONS_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): PromotionsPolicy => new ConfigPromotionsPolicy(markets),
+    inject: [MarketRegistry, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ): PromotionsPolicy =>
+      new StoredPromotionsPolicy(markets, promotionLimitRepository(prisma), unitOfWork, clock),
+  },
+  {
+    provide: PROMOTION_LIMIT_ADMIN,
+    inject: [
+      MarketRegistry,
+      PrismaService,
+      UNIT_OF_WORK,
+      CLOCK,
+      ID_GENERATOR,
+      STEP_UP_CONSUMER,
+      AUDIT_WRITER,
+      IDENTITY_FACADE,
+    ],
+    useFactory: (
+      markets: MarketRegistry,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+      ids: IdGenerator,
+      stepUp: StepUpProofConsumer,
+      audit: AuditWriter,
+      identity: IdentityFacade,
+    ): PromotionLimitDependencies => {
+      const currency = (market: MarketContext) => markets.get(market.marketId).defaultCurrency;
+      return {
+        unitOfWork,
+        clock,
+        ids,
+        stepUp,
+        repository: promotionLimitRepository(prisma),
+        definitions: PROMOTION_LIMITS,
+        fileAmount: (market, setting) => promotionLimitOfFile(markets, market, setting),
+        currency,
+        stepUpActions: PROMOTIONS_LIMIT_STEP_UPS,
+        record: (context, decision) =>
+          audit.record(context, promotionLimitEntry(decision, currency(context.market))),
+        namesOf: limitAdminNames(identity),
+        settledAdmins: async (context) => {
+          const answer = await identity.settledPlatformAdmins(context);
+          return answer.ok ? answer.value : null;
+        },
+        conflictOf: promotionLimitConflict,
+      };
+    },
   },
   {
     provide: BATCH_CODE_REPOSITORY,

@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { Logger } from '@nestjs/common';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
@@ -618,7 +619,7 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
     }
     deps = {
       ...deps,
-      policy: { settings: (m) => ({ ...policy.settings(m)!, giftLimits: null }) },
+      policy: policyOf((m) => ({ ...policy.settings(m)!, giftLimits: null })),
     };
     for (const answer of [await ask(), await viewCouponOptions(deps, admin)]) {
       expect(answer).toMatchObject({ error: { code: 'promotions.unavailable' } });

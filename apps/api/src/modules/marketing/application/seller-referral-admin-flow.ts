@@ -97,11 +97,11 @@ export interface ReferralTermsCost extends ShopReferralCost {
  * What one referral on these terms can cost at most, and what the goal's sales leave (R17). It reads
  * and writes nothing, and works while the switch is off.
  */
-export function previewReferralTerms(
+export async function previewReferralTerms(
   deps: SellerReferralDependencies,
   context: CallContext,
   input: { readonly terms?: unknown },
-): Result<ReferralTermsCost, MarketingFailure> {
+): Promise<Result<ReferralTermsCost, MarketingFailure>> {
   const admin = adminOf(context);
   if (!admin.ok) return admin;
   const settings = deps.policy.settings(context.market);
@@ -111,7 +111,11 @@ export function previewReferralTerms(
   const { currency, commissionRateBps, orderMargin } = settings;
   const read = readTerms(input.terms, commissionRateBps);
   if ('issues' in read) return invalid(read.issues);
-  return ok({ currency, ...shopReferralCost(read.terms, commissionRateBps, orderMargin) });
+  // The example order is the file's; what its payment costs is set by an admin.
+  const fees = orderMargin === null ? null : await deps.paymentFees.now(context);
+  if (fees === 'unavailable') return err({ code: 'marketing.unavailable' });
+  const margin = orderMargin === null || fees === null ? null : { ...orderMargin, ...fees };
+  return ok({ currency, ...shopReferralCost(read.terms, commissionRateBps, margin) });
 }
 
 /**

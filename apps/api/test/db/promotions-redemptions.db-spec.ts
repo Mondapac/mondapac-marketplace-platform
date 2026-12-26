@@ -70,6 +70,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  policyOf,
   FakeInvitePoints,
   FakePriceHistory,
   FakeSellerActivity,
@@ -111,14 +112,12 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   // A customer adds codes of real promotions only. The tests that need one of the platform's take the
   // Market's tax ruling as confirmed; for all the others the Market's own answer holds.
   let isRulingConfirmed = false;
-  const policy: PromotionsPolicy = {
-    settings: (m) => {
-      const settings = configured.settings(m);
-      return settings === null || !isRulingConfirmed
-        ? settings
-        : { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
-    },
-  };
+  const policy: PromotionsPolicy = policyOf((m) => {
+    const settings = configured.settings(m);
+    return settings === null || !isRulingConfirmed
+      ? settings
+      : { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
+  });
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);

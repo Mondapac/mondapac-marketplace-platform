@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { QuoteOwnDiscounts } from './use-cases/quote-own-discounts.use-case';
 import { RedeemOwnDiscounts } from './use-cases/redeem-own-discounts.use-case';
 import { ListStaleRedemptions } from './use-cases/list-stale-redemptions.use-case';
@@ -116,12 +117,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
   /** The ruling the current test runs with: the Market's own, or the override of a money path. */
   let rulingInForce = rulingConfirmed;
   /** The Market's own policy with the tax ruling taken as confirmed. */
-  const confirmedPolicy: PromotionsPolicy = {
-    settings: (m) => {
-      const own = policy.settings(m);
-      return own === null ? null : { ...own, rules: { ...own.rules, gstRulingConfirmed: true } };
-    },
-  };
+  const confirmedPolicy: PromotionsPolicy = policyOf((m) => {
+    const own = policy.settings(m);
+    return own === null ? null : { ...own, rules: { ...own.rules, gstRulingConfirmed: true } };
+  });
 
   let clock: FixedClock;
   let promotions: MemoryPromotions;

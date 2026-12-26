@@ -109,6 +109,7 @@ import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
 import {
+  policyOf,
   FakeInvitePoints,
   FakePriceHistory,
   FakeSellerActivity,
@@ -161,14 +162,12 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
   // take the ruling as confirmed (`confirmed`); without it the Market's own answer holds.
   const own = new ConfigPromotionsPolicy(markets);
   let confirmed = true;
-  const policy: PromotionsPolicy = {
-    settings: (m) => {
-      const settings = own.settings(m);
-      if (settings === null) return null;
-      const rules = { ...settings.rules, shopCustomerGroups: true };
-      return { ...settings, rules: confirmed ? { ...rules, gstRulingConfirmed: true } : rules };
-    },
-  };
+  const policy: PromotionsPolicy = policyOf((m) => {
+    const settings = own.settings(m);
+    if (settings === null) return null;
+    const rules = { ...settings.rules, shopCustomerGroups: true };
+    return { ...settings, rules: confirmed ? { ...rules, gstRulingConfirmed: true } : rules };
+  });
 
   let db: Persistence;
   let directory: PrismaCustomerReadModelRepository;

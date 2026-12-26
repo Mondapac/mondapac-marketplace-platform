@@ -873,23 +873,30 @@ export class FakeProductNames implements ProductNames {
   }
 }
 
-/** The Market's own settings with gifts with purchase switched on. */
-export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
-  settings: (market) => {
-    const own = policy.settings(market);
-    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+/** A policy whose limits are those of the Market file: no admin changed one. */
+export const policyOf = (settings: PromotionsPolicy['settings']): PromotionsPolicy => ({
+  settings,
+  inForce: (market) => {
+    const own = settings(market);
+    return Promise.resolve(own && { ...own, limitsApplied: true });
   },
 });
 
+/** The Market's own settings with gifts with purchase switched on. */
+export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy =>
+  policyOf((market) => {
+    const own = policy.settings(market);
+    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+  });
+
 /** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
-export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy => ({
-  settings: (market) => {
+export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy =>
+  policyOf((market) => {
     const own = policy.settings(market);
     return own === null
       ? null
       : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
-  },
-});
+  });
 
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {
@@ -1388,16 +1395,15 @@ export class MemoryApologies implements ApologyRepository {
 }
 
 /** The Market's policy with gift limits nobody reaches, for tests that are not about them. */
-export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy => ({
-  settings: (market) => {
+export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy =>
+  policyOf((market) => {
     const own = policy.settings(market);
     const giftLimits = {
       perCustomerMonthlyMinor: 1_000_000_000_000n,
       monthlyPerStaffMinor: 1_000_000_000_000n,
     };
     return own === null ? null : { ...own, giftLimits };
-  },
-});
+  });
 
 /** The gift coupons in memory; the locks are the database test's. */
 export class MemoryGiftCoupons implements GiftCouponRepository {

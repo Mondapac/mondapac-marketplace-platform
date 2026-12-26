@@ -99,7 +99,7 @@ describe('the reference of a coupon', () => {
 
 describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const settings = policy.settings(market)!;
+  const settings = { ...policy.settings(market)!, limitsApplied: true } as const;
   const { currency } = settings;
   const { gstRulingConfirmed } = settings.rules;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>

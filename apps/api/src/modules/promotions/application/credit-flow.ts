@@ -13,6 +13,7 @@ import {
   type ReferralRejectReason,
 } from '../domain/credit';
 import type { PromotionRecord } from '../domain/promotion';
+import { settingsInForce } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
@@ -135,8 +136,9 @@ export async function switchState(
   deps: PromotionsDependencies,
   context: CallContext,
 ): Promise<'off' | 'fault' | PromotionsSettings> {
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return 'off';
+  if (deps.policy.settings(context.market) === null) return 'off';
+  const settings = await settingsInForce(deps, context);
+  if (settings === null) return 'fault';
   const row = await deps.unitOfWork.run(
     context.market,
     async () => ok(await deps.settings.find(context.market)),

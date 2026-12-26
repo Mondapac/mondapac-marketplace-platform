@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -318,7 +319,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
 
   it('holds a page that follows a platform offer until its hours, and says why', async () => {
     const confirmed = { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
-    deps = { ...deps, policy: { ...policy, settings: () => confirmed } };
+    deps = { ...deps, policy: policyOf(() => confirmed) };
     const { id: promotionId } = await create(platform({ testMode: false }));
     const ref = { kind: 'promotion', id: promotionId } as const;
     const seen = async () => {

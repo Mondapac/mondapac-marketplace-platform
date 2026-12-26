@@ -152,6 +152,7 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       referrals: new PrismaSellerReferralRepository(db.service),
       sources: new PrismaSourceRepository(db.service),
       codes: new RandomReferralCodes(),
+      paymentFees: { now: () => Promise.resolve(null) },
       shops: {
         namesOf: (_context, sellerIds) =>
           Promise.resolve(

@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { Logger } from '@nestjs/common';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
@@ -166,12 +167,10 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       firstOrder: new MemoryFirstOrder(),
       thresholds: new MemoryThresholds(),
       freeShipping: new MemoryFreeShipping(),
-      policy: {
-        settings: (m) => {
-          const found = own.settings(m);
-          return found && { ...found, rules: { ...found.rules, gstRulingConfirmed } };
-        },
-      },
+      policy: policyOf((m) => {
+        const found = own.settings(m);
+        return found && { ...found, rules: { ...found.rules, gstRulingConfirmed } };
+      }),
       batchCodes: p3.coupons.codes,
       codeCrypto: new FakeBatchCodeCrypto(),
       flashSales: new FakeFlashSales(),
@@ -669,12 +668,10 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       const lower = { ...settings.rules, gstRulingConfirmed: true };
       deps = {
         ...deps,
-        policy: {
-          settings: () => ({
-            ...settings,
-            rules: { ...lower, referral: { ...limits, maxRewardMinor: 500n } },
-          }),
-        },
+        policy: policyOf(() => ({
+          ...settings,
+          rules: { ...lower, referral: { ...limits, maxRewardMinor: 500n } },
+        })),
       };
       await deliver(FRIEND);
       expect(wallet()).toEqual([[REFERRER, 500n]]);

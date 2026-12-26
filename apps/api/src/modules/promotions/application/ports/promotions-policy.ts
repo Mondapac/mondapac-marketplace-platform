@@ -23,8 +23,11 @@ export interface BatchCodeSettings {
   readonly maxPerPromotion: number;
 }
 
-/** The Market's promotions settings (Market config `promotions`), all in whole units. */
-export interface PromotionsSettings {
+/**
+ * The Market's promotions settings as the Market file has them, all in whole units. A limit an admin
+ * changed is not in it: money is counted with {@link PromotionsSettings} only.
+ */
+export interface PromotionsConfig {
   /** The currency of every promotion and cart of the Market. */
   readonly currency: string;
   /** The Market's price convention: shown prices include tax (AU) or not. */
@@ -58,9 +61,19 @@ export interface PromotionsSettings {
   readonly referralOrderMargin: OrderMargin | null;
 }
 
+/** The settings with the limits in force: what an admin set, else the value of the Market file. */
+export interface PromotionsSettings extends PromotionsConfig {
+  readonly limitsApplied: true;
+}
+
 export interface PromotionsPolicy {
   /** Null when the Market has no promotions settings: promotions are unavailable (fail closed). */
-  settings(market: MarketContext): PromotionsSettings | null;
+  settings(market: MarketContext): PromotionsConfig | null;
+  /**
+   * The same with the limits in force. Opens a unit of its own, so never call it inside one; a failed
+   * read throws, as a discount is never counted on a guess.
+   */
+  inForce(market: MarketContext): Promise<PromotionsSettings | null>;
 }
 
 export const PROMOTIONS_POLICY = Symbol('PROMOTIONS_POLICY');

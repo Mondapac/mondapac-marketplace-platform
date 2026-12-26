@@ -71,6 +71,20 @@ export interface PromotionsCampaignFacade {
       readonly promotionIds: readonly Id<'Promotion'>[];
     },
   ): Promise<Result<{ readonly stopped: number }, CampaignOffersFailure>>;
+  /**
+   * What the card payment of an order costs, as the cost checks of the referrals count it: an admin sets
+   * both numbers under Settings > Promotion rules. Null: the Market sets none. Key
+   * `promotions.settings.view`. One read-only unit, so never call it inside one.
+   */
+  orderPaymentFees(
+    context: CallContext,
+  ): Promise<Result<OrderPaymentFees | null, CampaignOffersFailure>>;
+}
+
+/** A share of the order, in basis points, and a fixed part, in minor units of the Market currency. */
+export interface OrderPaymentFees {
+  readonly paymentFeeBps: number;
+  readonly paymentFeeFixedMinor: bigint;
 }
 
 /** Nest token of the {@link PromotionsCampaignFacade}, exported by `PromotionsModule`. */

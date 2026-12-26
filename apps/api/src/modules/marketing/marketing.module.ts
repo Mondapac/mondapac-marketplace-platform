@@ -46,6 +46,7 @@ import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
 import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
 import { DELIVERY_ZONES } from './application/ports/delivery-zones';
 import { MARKETING_POLICY, type MarketingPolicy } from './application/ports/marketing-policy';
+import { PAYMENT_FEES } from './application/ports/payment-fees';
 import { OFFER_SPEND } from './application/ports/offer-spend';
 import { EARLIER_SOURCES } from './application/ports/earlier-sources';
 import { SOURCE_REPOSITORY } from './application/ports/source.repository';
@@ -226,6 +227,7 @@ const REFERRAL_PORTS: readonly [keyof SellerReferralDependencies, InjectionToken
   ['sales', REFERRAL_SALES],
   ['bankAccounts', REFERRAL_BANK_ACCOUNTS],
   ['rewards', REFERRAL_REWARDS],
+  ['paymentFees', PAYMENT_FEES],
   ['policy', MARKETING_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],

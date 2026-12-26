@@ -2,6 +2,7 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type {
   FirstOrderSettings,
+  PromotionsConfig,
   PromotionsPolicy,
   PromotionsSettings,
 } from '../application/ports/promotions-policy';
@@ -10,7 +11,13 @@ import type {
 export class ConfigPromotionsPolicy implements PromotionsPolicy {
   constructor(private readonly markets: MarketRegistry) {}
 
-  settings(market: MarketContext): PromotionsSettings | null {
+  /** The file alone, without a change an admin made; {@link StoredPromotionsPolicy} adds them. */
+  inForce(market: MarketContext): Promise<PromotionsSettings | null> {
+    const settings = this.settings(market);
+    return Promise.resolve(settings === null ? null : { ...settings, limitsApplied: true });
+  }
+
+  settings(market: MarketContext): PromotionsConfig | null {
     const config = this.markets.get(market.marketId);
     const promotions = config.promotions;
     if (promotions === undefined) return null;
