@@ -6,8 +6,11 @@ import { isolate } from '../../i18n/bidi.ts';
 import { languageTag } from '../../i18n/locale.ts';
 import type { Benefit, MyPoints, PointsReward } from './points-api.ts';
 
-/** The words of the points on the Rewards page. Every number comes from the API's answer. */
-export function usePointsWords() {
+/**
+ * The words of the points on the Rewards page. Every number comes from the API's answer. `creditWaits`:
+ * checkout does not take store credit yet, which a reward of credit then says.
+ */
+export function usePointsWords(creditWaits = false) {
   const t = useTranslations('account.points');
   const rewards = useTranslations('account.rewards');
   const locale = useLocale();
@@ -35,7 +38,7 @@ export function usePointsWords() {
     benefit.kind === 'free-delivery' ? t('free-delivery') : titleOf(benefit);
   /** The conditions of the reward itself, one by one. */
   const termsOf = (benefit: Benefit): readonly string[] => {
-    if (benefit.kind === 'credit') return [];
+    if (benefit.kind === 'credit') return creditWaits ? [rewards('credit-not-yet')] : [];
     if (benefit.kind === 'plan') return [t('plan-after')];
     const { minSpend, days } = benefit;
     return [

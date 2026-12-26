@@ -274,6 +274,11 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     expect(await give()).toEqual(refused('not-for-buyer'));
   });
 
+  it('names no plan of a club that is off, though it was public', async () => {
+    setProgram('off');
+    expect(await facade().ownPlanNames(buyer, [planId('gold'), planId('silver')])).toEqual([]);
+  });
+
   it('names a plan by invitation only to the buyer who may have it or is on it', async () => {
     const named = async (context = buyer) =>
       (await facade().ownPlanNames(context, [planId('gold'), planId('silver'), id(0xee)])).map(

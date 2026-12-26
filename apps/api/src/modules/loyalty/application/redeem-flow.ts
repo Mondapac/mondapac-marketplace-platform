@@ -149,7 +149,13 @@ export async function viewMyPoints(
   const shown = [...read.value.rewards.map(({ reward }) => reward), ...read.value.redemptions];
   const planIds = shown.flatMap(({ benefit }) => (benefit.kind === 'PLAN' ? [benefit.planId] : []));
   const plans = planIds.length === 0 ? [] : await deps.plans.named(context, [...new Set(planIds)]);
-  return ok({ ...read.value, plans });
+  // A plan memberships does not name to this buyer is not offered either: its terms would tell of it.
+  // Where the points went is the buyer's own past, and stays.
+  const known = new Set(plans.map(({ id }) => id));
+  const rewardsShown = read.value.rewards.filter(
+    ({ reward: { benefit } }) => benefit.kind !== 'PLAN' || known.has(benefit.planId),
+  );
+  return ok({ ...read.value, rewards: rewardsShown, plans });
 }
 
 export interface MyEarning {

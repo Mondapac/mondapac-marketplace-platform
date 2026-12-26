@@ -354,6 +354,8 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
         plans: [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' }],
       },
     });
+    // The terms of a plan nobody may tell this buyer about are not in the answer either.
+    expect(seen.ok && seen.value.rewards.map(({ reward: { id } }) => id)).toEqual([CREDIT, COUPON]);
   });
 
   it('says what a purchase gives at the level of the buyer, and never guesses the level', async () => {

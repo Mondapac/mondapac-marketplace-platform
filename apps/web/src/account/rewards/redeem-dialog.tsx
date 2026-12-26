@@ -8,7 +8,6 @@ import { useDialog } from '../use-dialog.ts';
 import {
   outcomeOf,
   redeem,
-  type MyPoints,
   type PointsReward,
   type RedeemRefusal,
   type ReturnReason,
@@ -33,22 +32,26 @@ type Step =
  */
 export function RedeemDialog({
   reward,
-  points,
-  requestKey,
+  available,
+  creditWaits,
+  request,
   onAnswered,
   onSettled,
   onClose,
 }: {
   readonly reward: PointsReward;
-  readonly points: MyPoints;
-  /** The key of this press, the same one until the answer is known. */
-  readonly requestKey: () => string;
+  readonly available: number;
+  /** Checkout does not take store credit yet. */
+  readonly creditWaits: boolean;
+  /** The key of this press and the version it was made for: the same two until the answer is known. */
+  readonly request: () => { readonly key: string; readonly version: number };
   readonly onAnswered: () => void;
+  /** The points or the reward may have changed. */
   readonly onSettled: () => void;
   readonly onClose: () => void;
 }) {
-  const { t, titleOf, inTextOf, termsOf } = usePointsWords();
-  const { setCustomer } = useStore();
+  const { t, titleOf, inTextOf, termsOf } = usePointsWords(creditWaits);
+  const { customer, setCustomer } = useStore();
   const id = useId();
   const [step, setStep] = useState<Step>({ kind: 'ask' });
   const [mounted, setMounted] = useState(false);
@@ -62,7 +65,13 @@ export function RedeemDialog({
       isOpen.current = false;
     };
   }, []);
-  useDialog(mounted, onClose, panel, () => title.current);
+  // Closed while the reward is being made: the page shows from then on how it goes.
+  const isTaken = useRef(false);
+  const close = () => {
+    if (isTaken.current) onSettled();
+    onClose();
+  };
+  useDialog(mounted, close, panel, () => title.current);
   usePageWindow(mounted);
   // The buttons change with the step: the focus stays in the window, at what is new.
   useLayoutEffect(() => {
@@ -70,8 +79,10 @@ export function RedeemDialog({
   }, [step.kind]);
 
   const use = async () => {
+    if (customer === null) return;
     setStep({ kind: 'working' });
-    const answer = await redeem(reward, points.version, requestKey());
+    const { key, version } = request();
+    const answer = await redeem(customer.email, reward, version, key);
     if (answer.kind === 'unknown') {
       onSettled();
       return setStep({ kind: 'unknown' });
@@ -79,13 +90,19 @@ export function RedeemDialog({
     onAnswered();
     if (answer.kind === 'refused') {
       if (answer.reason === 'signed-out') {
+        // Closed already: someone may have logged in since.
+        if (!isOpen.current) return;
         onClose();
         return setCustomer(null);
       }
       onSettled();
       return setStep({ kind: 'refused', reason: answer.reason });
     }
+    if (!isOpen.current) return onSettled();
+    isTaken.current = true;
     const outcome = await outcomeOf(answer.id, () => !isOpen.current);
+    if (!isOpen.current) return;
+    isTaken.current = false;
     onSettled();
     setStep(
       outcome === null
@@ -110,8 +127,9 @@ export function RedeemDialog({
   const body = (): string | null => {
     switch (step.kind) {
       case 'ask':
-      case 'working':
         return null;
+      case 'working':
+        return t('working-body');
       case 'done':
         return t(`done-${reward.benefit.kind}`, { reward: what });
       case 'returned':
@@ -128,7 +146,7 @@ export function RedeemDialog({
   if (!mounted) return null;
   return createPortal(
     <div className="amw open">
-      <div className="amscrim" onClick={onClose} />
+      <div className="amscrim" onClick={close} />
       <div className="ambox">
         <div
           className="amdlg pt-dlg"
@@ -142,7 +160,7 @@ export function RedeemDialog({
             <h2 id={`${id}-h`} ref={title} tabIndex={-1}>
               {heading[step.kind]}
             </h2>
-            <button className="iconbtn" type="button" aria-label={t('close')} onClick={onClose}>
+            <button className="iconbtn" type="button" aria-label={t('close')} onClick={close}>
               <Icon name="close" />
             </button>
           </div>
@@ -156,7 +174,7 @@ export function RedeemDialog({
                   </div>
                   <div>
                     <dt>{t('left')}</dt>
-                    <dd>{t('count', { count: points.available - reward.points })}</dd>
+                    <dd>{t('count', { count: available - reward.points })}</dd>
                   </div>
                 </dl>
                 <ul>
@@ -178,7 +196,7 @@ export function RedeemDialog({
               <button
                 className={step.kind === 'ask' || step.kind === 'unknown' ? 'btn ghost' : 'btn'}
                 type="button"
-                onClick={onClose}
+                onClick={close}
               >
                 {t(step.kind === 'ask' ? 'cancel' : 'close')}
               </button>

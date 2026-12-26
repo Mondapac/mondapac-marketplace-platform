@@ -4338,7 +4338,7 @@
       [
         "account.points.to-go",
         "ed3061d76a80",
-        "{count, plural, one {# امتیاز مانده} other {# امتیاز مانده}}"
+        "{count, plural, one {# امتیاز دیگر لازم است} other {# امتیاز دیگر لازم است}}"
       ],
       ["account.points.next-month", "980cd960a4b6", "دوباره از ماه بعد"],
       ["account.points.next-year", "f6eeeadb6e85", "دوباره از سال بعد"],
@@ -4364,18 +4364,18 @@
       [
         "account.points.per-month",
         "175f6bbee3f1",
-        "{count, plural, one {ماهی # بار} other {ماهی # بار}}"
+        "{count, plural, =1 {ماهی یک بار} one {ماهی # بار} other {ماهی # بار}}"
       ],
       [
         "account.points.per-year",
         "43508e6ac535",
-        "{count, plural, one {سالی # بار} other {سالی # بار}}"
+        "{count, plural, =1 {سالی یک بار} one {سالی # بار} other {سالی # بار}}"
       ],
       ["account.points.used-title", "ad95af1698af", "امتیازهایتان کجا رفت"],
       ["account.points.being-made", "8d6d65bf43e9", "در حال آماده شدن است"],
       ["account.points.ask", "4af013bd621e", "{reward} را می‌گیرید؟"],
       ["account.points.cost", "45345529f5d3", "هزینه"],
-      ["account.points.left", "235956bfc6d1", "برای شما می‌ماند"],
+      ["account.points.left", "9951fd1a4325", "برای شما می‌ماند"],
       [
         "account.points.needs-email",
         "7e01d34554df",
@@ -4391,6 +4391,11 @@
       ["account.points.close", "7d9eb7acb13e", "بستن"],
       ["account.points.try-again", "d8b8392e2c54", "تلاش دوباره"],
       ["account.points.working", "6d1474a1e6d0", "پاداش شما آماده می‌شود…"],
+      [
+        "account.points.working-body",
+        "6dd23b4c8bc4",
+        "این کار ممکن است نیم دقیقه طول بکشد. می‌توانید این پنجره را ببندید؛ نتیجه در همین صفحه نشان داده می‌شود."
+      ],
       ["account.points.done", "a5109473ad34", "مال شما شد"],
       ["account.points.done-coupon", "200349f11ffd", "{reward} حالا در کوپن‌های شماست."],
       ["account.points.done-free-delivery", "200349f11ffd", "{reward} حالا در کوپن‌های شماست."],
@@ -4401,8 +4406,8 @@
       ["account.points.returned-STOPPED", "021454479ff3", "اکنون نمی‌توانید امتیاز خرج کنید."],
       [
         "account.points.returned-EMAIL_NOT_VERIFIED",
-        "aeae55daf9a0",
-        "ایمیل شما هنوز تأیید نشده است."
+        "8ef0e77df849",
+        "ایمیل شما هنوز تأیید نشده است. اول آن را تأیید کنید."
       ],
       [
         "account.points.returned-ACCOUNT_CHECK",
@@ -4424,8 +4429,8 @@
       ],
       [
         "account.points.refused-limit",
-        "28de8eddd6ee",
-        "این پاداش را فعلاً به تعداد مجاز گرفته‌اید."
+        "3b2140fbcc56",
+        "به سقف گرفتن این پاداش رسیده‌اید. بعداً دوباره می‌توانید آن را بگیرید."
       ],
       ["account.points.refused-stopped", "021454479ff3", "اکنون نمی‌توانید امتیاز خرج کنید."],
       ["account.points.refused-not-available", "87797d43f173", "این پاداش اکنون در دسترس نیست."],
@@ -4433,6 +4438,16 @@
         "account.points.refused-too-many",
         "2f19b6ffc849",
         "امروز بارها امتیاز خرج کرده‌اید. فردا دوباره امتحان کنید."
+      ],
+      [
+        "account.points.refused-busy",
+        "30d586099aee",
+        "اکنون سرمان شلوغ است. کمی بعد دوباره امتحان کنید."
+      ],
+      [
+        "account.points.refused-other-account",
+        "4f79793cf1fb",
+        "اکنون حساب دیگری در این مرورگر وارد شده است. اول این صفحه را دوباره باز کنید."
       ],
       ["account.points.waiting", "cc9d26aab57b", "پاداش شما در راه است"],
       [
@@ -8798,7 +8813,7 @@
       [
         "account.points.on-the-way",
         "0f13b696c25a",
-        "{count, plural, zero {# نقطة أخرى في الطريق من طلباتك.} one {نقطة واحدة أخرى في الطريق من طلباتك.} two {نقطتان أخرى في الطريق من طلباتك.} few {# نقاط أخرى في الطريق من طلباتك.} many {# نقطة أخرى في الطريق من طلباتك.} other {# نقطة أخرى في الطريق من طلباتك.}}"
+        "{count, plural, zero {# نقطة أخرى في الطريق من طلباتك.} one {نقطة واحدة أخرى في الطريق من طلباتك.} two {نقطتان أخريان في الطريق من طلباتك.} few {# نقاط أخرى في الطريق من طلباتك.} many {# نقطة أخرى في الطريق من طلباتك.} other {# نقطة أخرى في الطريق من طلباتك.}}"
       ],
       [
         "account.points.on-the-way-short",
@@ -8813,11 +8828,11 @@
       ["account.points.use-title", "d24309a93745", "استخدم نقاطك"],
       ["account.points.nothing", "fa6687c85311", "لا يمكنك استخدام النقاط الآن. نقاطك محفوظة."],
       ["account.points.get", "5fb9c3aba7ad", "احصل عليه"],
-      ["account.points.get-named", "b50938230c6b", "احصل على {reward}"],
+      ["account.points.get-named", "b50938230c6b", "احصل عليه: {reward}"],
       [
         "account.points.to-go",
         "ed3061d76a80",
-        "{count, plural, zero {بقيت # نقطة} one {بقيت نقطة واحدة} two {بقيت نقطتان} few {بقيت # نقاط} many {بقيت # نقطة} other {بقيت # نقطة}}"
+        "{count, plural, zero {تحتاج إلى # نقطة أخرى} one {تحتاج إلى نقطة واحدة أخرى} two {تحتاج إلى نقطتين أخريين} few {تحتاج إلى # نقاط أخرى} many {تحتاج إلى # نقطة أخرى} other {تحتاج إلى # نقطة أخرى}}"
       ],
       ["account.points.next-month", "980cd960a4b6", "مجددًا الشهر القادم"],
       ["account.points.next-year", "f6eeeadb6e85", "مجددًا السنة القادمة"],
@@ -8854,7 +8869,7 @@
       ["account.points.being-made", "8d6d65bf43e9", "نجهّزه لك الآن"],
       ["account.points.ask", "4af013bd621e", "هل تريد {reward}؟"],
       ["account.points.cost", "45345529f5d3", "التكلفة"],
-      ["account.points.left", "235956bfc6d1", "يبقى لديك"],
+      ["account.points.left", "9951fd1a4325", "سيبقى لديك"],
       [
         "account.points.needs-email",
         "7e01d34554df",
@@ -8870,6 +8885,11 @@
       ["account.points.close", "7d9eb7acb13e", "إغلاق"],
       ["account.points.try-again", "d8b8392e2c54", "حاول مرة أخرى"],
       ["account.points.working", "6d1474a1e6d0", "نجهّز مكافأتك…"],
+      [
+        "account.points.working-body",
+        "6dd23b4c8bc4",
+        "قد يستغرق هذا نصف دقيقة. يمكنك إغلاق هذه النافذة، وستظهر النتيجة في هذه الصفحة."
+      ],
       ["account.points.done", "a5109473ad34", "أصبحت لك"],
       ["account.points.done-coupon", "200349f11ffd", "{reward} الآن ضمن قسائمك."],
       ["account.points.done-free-delivery", "200349f11ffd", "{reward} الآن ضمن قسائمك."],
@@ -8880,8 +8900,8 @@
       ["account.points.returned-STOPPED", "021454479ff3", "لا يمكنك استخدام النقاط الآن."],
       [
         "account.points.returned-EMAIL_NOT_VERIFIED",
-        "aeae55daf9a0",
-        "لم يتم تأكيد بريدك الإلكتروني بعد."
+        "8ef0e77df849",
+        "لم يتم تأكيد بريدك الإلكتروني بعد. أكّده أولًا."
       ],
       [
         "account.points.returned-ACCOUNT_CHECK",
@@ -8903,8 +8923,8 @@
       ],
       [
         "account.points.refused-limit",
-        "28de8eddd6ee",
-        "حصلت على هذه المكافأة بالعدد المسموح به حاليًا."
+        "3b2140fbcc56",
+        "وصلت إلى الحد الأقصى لهذه المكافأة. يمكنك الحصول عليها مرة أخرى لاحقًا."
       ],
       ["account.points.refused-stopped", "021454479ff3", "لا يمكنك استخدام النقاط الآن."],
       ["account.points.refused-not-available", "87797d43f173", "هذه المكافأة غير متاحة الآن."],
@@ -8912,6 +8932,12 @@
         "account.points.refused-too-many",
         "2f19b6ffc849",
         "استخدمت النقاط مرات كثيرة اليوم. حاول مرة أخرى غدًا."
+      ],
+      ["account.points.refused-busy", "30d586099aee", "نحن مشغولون الآن. حاول مرة أخرى بعد قليل."],
+      [
+        "account.points.refused-other-account",
+        "4f79793cf1fb",
+        "هناك حساب آخر مسجّل الدخول في هذا المتصفح الآن. أعد تحميل هذه الصفحة أولًا."
       ],
       ["account.points.waiting", "cc9d26aab57b", "مكافأتك في الطريق"],
       [

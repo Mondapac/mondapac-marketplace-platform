@@ -1,10 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '../../format/number.ts';
 import { ltr } from '../../i18n/bidi.ts';
 import { ReadAgain } from './history-parts.tsx';
-import type { MyPoints, PointsReward, Redemption } from './points-api.ts';
+import type { Benefit, MyPoints, PointsReward, Redemption } from './points-api.ts';
 import { RedeemDialog } from './redeem-dialog.tsx';
 import { usePointsWords } from './use-points-words.ts';
 import { useRewardWords } from './use-reward-words.ts';
@@ -83,28 +83,90 @@ function Used({ redemptions }: { readonly redemptions: readonly Redemption[] }) 
   );
 }
 
+/** The waits between looks at the page while a reward is being made: about ten minutes in all. */
+const HELD_LOOKS_MS = [4000, 8000, 15_000, 30_000, 60_000, 120_000, 180_000, 180_000];
+
+/** Reads the page again while a reward is being made, and once more when it is there or came back. */
+function useHeld(
+  redemptions: readonly Redemption[],
+  reload: () => Promise<void>,
+  onSettled: (benefit: Benefit) => void,
+): void {
+  const latest = useRef({ reload, onSettled });
+  useEffect(() => {
+    latest.current = { reload, onSettled };
+  });
+  const held = redemptions.filter(({ state }) => state === 'HELD').map(({ id }) => id);
+  const key = held.join();
+  useEffect(() => {
+    if (key === '') return;
+    let timer: number;
+    const look = (turn: number) => {
+      const wait = HELD_LOOKS_MS[turn];
+      if (wait === undefined) return;
+      timer = window.setTimeout(() => {
+        void latest.current.reload().then(() => {
+          if (timer !== 0) look(turn + 1);
+        });
+      }, wait);
+    };
+    look(0);
+    return () => {
+      window.clearTimeout(timer);
+      timer = 0;
+    };
+  }, [key]);
+  const before = useRef<readonly string[]>([]);
+  useEffect(() => {
+    for (const { id, state, benefit } of redemptions) {
+      if (state !== 'HELD' && before.current.includes(id)) latest.current.onSettled(benefit);
+    }
+    before.current = redemptions.filter(({ state }) => state === 'HELD').map(({ id }) => id);
+  }, [redemptions]);
+}
+
 /** The buyer's points (marketing plan section 10): the balance, what it buys, and where it went. */
 export function Points({
   points,
+  creditWaits,
+  reload,
   onSettled,
+  onWindow,
 }: {
   readonly points: MyPoints;
-  /** A press on Get has ended: what it may have changed is read again. */
-  readonly onSettled: (reward: PointsReward) => void;
+  /** Checkout does not take store credit yet. */
+  readonly creditWaits: boolean;
+  readonly reload: () => Promise<void>;
+  /** A press on Get has ended, or a reward is there: what it may have changed is read again. */
+  readonly onSettled: (benefit: Benefit) => void;
+  /** The window before points are used is open: the block has to stay until it is closed. */
+  readonly onWindow: (isOpen: boolean) => void;
 }) {
-  const { t, nameOf, titleOf, termsOf, limitsOf } = usePointsWords();
+  const { t, nameOf, titleOf, termsOf, limitsOf } = usePointsWords(creditWaits);
   const { available, pending, expiryMonths, redemptions } = points;
   const [asked, setAsked] = useState<{
     readonly reward: PointsReward;
     readonly points: MyPoints;
   } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  // One key per reward and price until its answer is known: a press after a lost answer asks about the
-  // same redemption, and never takes the points a second time.
-  const keys = useRef(new Map<string, string>());
+  // One key per reward until its answer is known, with the version it was first sent for: a press after a
+  // lost answer asks about the same redemption, and never takes the points a second time, also when the
+  // prices changed in between.
+  const requests = useRef(new Map<string, { readonly key: string; readonly version: number }>());
+  useHeld(redemptions, reload, onSettled);
+  // The button that had the focus can go with a read after the window closed: the heading takes it.
+  const watchesFocus = useRef(false);
+  const focusStays = () => {
+    const at = document.activeElement;
+    if (at === null || at === document.body) heading.current?.focus();
+  };
+  useEffect(() => {
+    if (!watchesFocus.current) return;
+    watchesFocus.current = false;
+    focusStays();
+  }, [points]);
   // One that nobody can take now is not an offer.
   const rewards = points.rewards.filter(({ standing }) => standing !== 'NOT_AVAILABLE');
-  const keyOf = (reward: PointsReward, version: number) => `${reward.id}|${version}`;
   return (
     <section className="ac-card pt" id="points" aria-labelledby="points-h">
       <h2 id="points-h" ref={heading} tabIndex={-1}>
@@ -141,7 +203,11 @@ export function Points({
               <Action
                 reward={reward}
                 available={available}
-                onGet={() => setAsked({ reward, points })}
+                onGet={() => {
+                  watchesFocus.current = false;
+                  setAsked({ reward, points });
+                  onWindow(true);
+                }}
               />
             </li>
           ))}
@@ -151,22 +217,24 @@ export function Points({
       {asked === null ? null : (
         <RedeemDialog
           reward={asked.reward}
-          points={asked.points}
-          requestKey={() => {
-            const key = keyOf(asked.reward, asked.points.version);
-            const kept = keys.current.get(key) ?? crypto.randomUUID();
-            keys.current.set(key, kept);
+          available={asked.points.available}
+          creditWaits={creditWaits}
+          request={() => {
+            const { version } = asked.points;
+            const kept = requests.current.get(asked.reward.id) ?? {
+              key: crypto.randomUUID(),
+              version,
+            };
+            requests.current.set(asked.reward.id, kept);
             return kept;
           }}
-          onAnswered={() => keys.current.delete(keyOf(asked.reward, asked.points.version))}
-          onSettled={() => onSettled(asked.reward)}
+          onAnswered={() => requests.current.delete(asked.reward.id)}
+          onSettled={() => onSettled(asked.reward.benefit)}
           onClose={() => {
             setAsked(null);
-            // The button may have gone with the points: the focus then goes to the heading.
-            requestAnimationFrame(() => {
-              const at = document.activeElement;
-              if (at === null || at === document.body) heading.current?.focus();
-            });
+            onWindow(false);
+            watchesFocus.current = true;
+            requestAnimationFrame(focusStays);
           }}
         />
       )}

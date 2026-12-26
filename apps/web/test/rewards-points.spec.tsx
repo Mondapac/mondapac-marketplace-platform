@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -302,7 +302,9 @@ describe('the points on the Rewards page', () => {
     const list = (await section()).querySelector('.rw-log')!;
     const [held, returned, done] = [...list.children].map((row) => row.textContent);
     expect(held).toMatch(/A\$5\.00 offWe are getting it ready−500$/u);
-    expect(returned).toMatch(/A\$5\.00 offYour email address is not confirmed yet\.$/u);
+    expect(returned).toMatch(
+      /A\$5\.00 offYour email address is not confirmed yet\. Confirm it first\.$/u,
+    );
     expect(done).toMatch(/A\$5\.00 off−500$/u);
   });
 });
@@ -321,7 +323,7 @@ describe('using points', () => {
 
   it('says the cost, what is left and that the email must be confirmed, before anything is sent', async () => {
     const dialog = await open();
-    expect(dialog.textContent).toMatch(/It costs500 points.*You have left740 points/u);
+    expect(dialog.textContent).toMatch(/It costs500 points.*You will have left740 points/u);
     expect(dialog.textContent).toContain('Your email address must be confirmed.');
     expect(calls(REDEEM)).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -368,7 +370,7 @@ describe('using points', () => {
     await open();
     press();
     expect((await says('Your points are back')).textContent).toContain(
-      'Your email address is not confirmed yet. You did not lose any points.',
+      'Your email address is not confirmed yet. Confirm it first. You did not lose any points.',
     );
   });
 
@@ -404,10 +406,12 @@ describe('using points', () => {
 
   it.each([
     [409, 'loyalty.program-changed', 'The rewards have changed.'],
-    [409, 'loyalty.limit-reached', 'as often as it can be taken'],
+    [409, 'loyalty.limit-reached', 'You have reached the limit for this reward.'],
     [409, 'loyalty.redemption-stopped', 'You can’t use points right now.'],
     [409, 'loyalty.reward-not-available', 'This reward is not available right now.'],
     [429, 'loyalty.too-many-redemptions', 'Try again tomorrow.'],
+    [429, 'throttled', 'Try again in a moment.'],
+    [403, 'request.csrf', 'Another account is logged in on this browser now.'],
   ])('words the refusal %s %s, and reads the points again', async (status, code, text) => {
     answers[REDEEM] = { status, body: { code } };
     await open();
@@ -416,6 +420,121 @@ describe('using points', () => {
     expect(refused.textContent).toContain(text);
     expect(refused.textContent).toContain('No points were used.');
     await waitFor(() => expect(calls(POINTS)).toHaveLength(2));
+    expect(calls(REDEEM)).toHaveLength(1);
+  });
+
+  it('takes nothing from another account that logged in on this browser meanwhile', async () => {
+    await open();
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { accountId: 'b2', email: 'sam@example.com', csrfToken: 'csrf-2' },
+    };
+    press();
+    const refused = await says('This did not work');
+    expect(refused.textContent).toContain('Another account is logged in on this browser now.');
+    expect(calls(REDEEM)).toEqual([]);
+  });
+
+  it('logs out a buyer whose session has ended', async () => {
+    answers[REDEEM] = { status: 401 };
+    await open();
+    press();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /reward|A\$5/u })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Mondapoint' })).toBeNull());
+  });
+
+  it('asks about the first request also when the prices changed after its answer was lost', async () => {
+    answers[REDEEM] = { status: 0 };
+    await open();
+    answers[POINTS] = mine({ programVersion: 4 });
+    press();
+    const unknown = await says('We got no answer');
+    await waitFor(() => expect(calls(POINTS)).toHaveLength(2));
+    fireEvent.click(within(unknown).getAllByRole('button', { name: 'Close' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Get A$5.00 off' }));
+    await says('Get A$5.00 off?');
+    press();
+    await waitFor(() => expect(calls(REDEEM)).toHaveLength(2));
+    expect(calls(REDEEM)[1]!.body).toEqual(calls(REDEEM)[0]!.body);
+  });
+
+  it('says how it went also when the program goes off in between, and then goes', async () => {
+    answers[REDEEM] = { status: 200, body: redemption({ state: 'HELD' }) };
+    answers[`GET loyalty/redemptions/${REDEMPTION}`] = { status: 200, body: redemption() };
+    await open();
+    answers[POINTS] = off;
+    press();
+    const done = await says('It’s yours');
+    await waitFor(() => expect(calls(POINTS)).toHaveLength(2));
+    expect(done.isConnected).toBe(true);
+    fireEvent.click(within(done).getAllByRole('button', { name: 'Close' })[0]!);
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Mondapoint' })).toBeNull());
+  });
+
+  it('shows on the page a reward whose window was closed too early, once it is there', async () => {
+    answers[REDEEM] = { status: 200, body: redemption({ state: 'HELD' }) };
+    answers[`GET loyalty/redemptions/${REDEMPTION}`] = {
+      status: 200,
+      body: redemption({ state: 'HELD' }),
+    };
+    await open();
+    const taken = { available: '740', rewards: [reward(COUPON, { standing: 'MONTH_LIMIT' })] };
+    answers[POINTS] = mine({ ...taken, redemptions: [redemption({ state: 'HELD' })] });
+    press();
+    const working = await says('Getting your reward…');
+    expect(working.textContent).toContain('You can close this window');
+    await waitFor(() => expect(calls(`GET loyalty/redemptions/${REDEMPTION}`)).toHaveLength(1));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.click(within(working).getByRole('button', { name: 'Close' }));
+      await screen.findByText('We are getting it ready');
+      expect((await section()).textContent).toContain('740 points');
+      // The button it was opened with is gone, so the heading has the focus.
+      await waitFor(() => expect(document.activeElement?.textContent).toBe('Mondapoint'));
+      const before = calls(COUPONS).length;
+      answers[POINTS] = mine({ ...taken, redemptions: [redemption()] });
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      await waitFor(() => expect(screen.queryByText('We are getting it ready')).toBeNull());
+      await waitFor(() => expect(calls(COUPONS).length).toBeGreaterThan(before));
+      const reads = calls(POINTS).length;
+      await act(() => vi.advanceTimersByTimeAsync(600_000));
+      expect(calls(POINTS).length).toBeLessThanOrEqual(reads + 1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('store credit that checkout does not take yet', () => {
+  const credit = reward(CREDIT, {
+    points: 600,
+    benefit: { kind: 'STORE_CREDIT', amountMinor: '500' },
+  });
+
+  it.each([
+    [false, 'Get A$5.00 off'],
+    [true, 'Get A$5.00 of store credit'],
+  ])('is said before the press, and is not the next step (taken: %s)', async (takes, next) => {
+    answers[POINTS] = mine({ rewards: [reward(COUPON), credit] });
+    answers['GET wallet/me'] = {
+      status: 200,
+      body: {
+        marketStatus: 'active',
+        currency: 'AUD',
+        available: '0',
+        held: '0',
+        expiringSoon: [],
+        spendsAtCheckout: takes,
+      },
+    };
+    await draw();
+    const points = within(await section());
+    expect(screen.getByRole('region', { name: next })).toBeTruthy();
+    fireEvent.click(points.getByRole('button', { name: 'Get A$5.00 of store credit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Get A$5.00 of store credit?' });
+    expect(dialog.textContent?.includes('You can’t use store credit at checkout yet.')).toBe(
+      !takes,
+    );
   });
 });
 
@@ -499,6 +618,24 @@ describe('what a purchase gives', () => {
     line();
     await waitFor(() => expect(calls(EARNING).length).toBe(reads));
     expect(document.body.textContent).toBe('');
+  });
+
+  it('is read again for another buyer', async () => {
+    answers[EARNING] = { status: 200, body };
+    const first = line();
+    await screen.findByText('Mondapoint: about 120 points for this order');
+    first.unmount();
+    answers['GET identity/customer/session'] = {
+      status: 200,
+      body: { accountId: 'b2', email: 'sam@example.com', displayName: 'Sam', csrfToken: 'csrf-2' },
+    };
+    answers[EARNING] = {
+      status: 200,
+      body: { ...body, rates: [{ fromMinor: '0', rate: 100 }] },
+    };
+    line();
+    await screen.findByText('Mondapoint: about 80 points for this order');
+    expect(calls(EARNING)).toHaveLength(2);
   });
 
   it('asks nothing for a visitor', async () => {

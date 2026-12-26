@@ -218,8 +218,9 @@ describe.each([
     const late = new LateBoundBuyerPlans();
     expect(await late.planNow(context, BUYER)).toBe('unknown');
     expect(await late.named(context, [GOLD])).toEqual([]);
+    level = { state: 'known', planRef: { id: GOLD } };
     late.bind(plans);
-    expect(await late.planNow(context, BUYER)).toBe('unknown');
+    expect(await late.planNow(context, BUYER)).toBe(GOLD);
     expect(await late.named(context, [GOLD])).toEqual(named);
   });
 

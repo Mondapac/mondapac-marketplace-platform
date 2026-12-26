@@ -117,7 +117,7 @@ export async function planMonthsOffered(
 }
 
 /**
- * How to name plans to the buyer: a public one, one whose months are offered to them, and the one they
+ * How to name plans to the buyer: a public one of a club that is on, one whose months are offered to them, and the one they
  * are on. Any other is not spoken of. A failure names nothing.
  */
 export async function planNamesFor(
@@ -135,7 +135,7 @@ export async function planNamesFor(
         const presentation = live?.content.presentation;
         if (!planIds.includes(id) || !presentation) return [];
         const open =
-          presentation.visibility === 'public' ||
+          (member.program.status === 'on' && presentation.visibility === 'public') ||
           inForce?.plan.id === id ||
           standingOf(member, id) === 'open';
         return open ? [{ id, names: presentation.names, tone: presentation.tone }] : [];

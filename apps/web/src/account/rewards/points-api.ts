@@ -1,9 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../shell/store-context.tsx';
 import type { Money } from '../../storefront/types.ts';
-import { call, isRecord, type ApiResult } from '../customer-api.ts';
+import {
+  call,
+  callAs,
+  knownCsrfToken,
+  isRecord,
+  readSession,
+  type ApiResult,
+} from '../customer-api.ts';
 import { useSignedOut } from './use-signed-out.ts';
 
 // The buyer's points and the rewards they buy (marketing plan PR 6.4): `GET loyalty/mine` and
@@ -201,8 +208,12 @@ export function useMyPoints(): {
   const signedIn = live && customer !== null;
   const [state, setState] = useState<PointsState>({ kind: signedIn ? 'loading' : 'off' });
   const isSignedOut = useSignedOut();
+  const newest = useRef(0);
   const reload = useCallback(async () => {
+    const read = (newest.current += 1);
     const result = await call('GET', 'loyalty/mine', undefined, pointsOf);
+    // A later read has the newer balance, whichever answer comes first.
+    if (read !== newest.current) return;
     if (isSignedOut(result)) return;
     const next = stateOf(result);
     setState((before) => (next.kind === 'failed' && before.kind === 'ok' ? before : next));
@@ -216,7 +227,15 @@ export function useMyPoints(): {
 
 /** Why no points were taken. */
 export type RedeemRefusal =
-  'changed' | 'not-enough' | 'limit' | 'stopped' | 'not-available' | 'too-many' | 'signed-out';
+  | 'changed'
+  | 'not-enough'
+  | 'limit'
+  | 'stopped'
+  | 'not-available'
+  | 'too-many'
+  | 'busy'
+  | 'other-account'
+  | 'signed-out';
 
 export type RedeemAnswer =
   | { readonly kind: 'taken'; readonly id: string; readonly state: Redemption['state'] }
@@ -229,6 +248,7 @@ const REFUSED: Readonly<Record<string, RedeemRefusal>> = {
   'loyalty.not-enough-points': 'not-enough',
   'loyalty.limit-reached': 'limit',
   'loyalty.redemption-stopped': 'stopped',
+  'request.csrf': 'other-account',
 };
 
 /** The part of a redemption that says how it goes. */
@@ -245,13 +265,24 @@ const progressOf = (json: Record<string, unknown>): Progress | undefined => {
   return { id: json.id, state, refusal };
 };
 
-/** Takes the points of a reward, once for one `requestKey`. */
+/**
+ * Takes the points of a reward, once for one `requestKey`, and only from the account the page shows
+ * (`email`): another one may have signed in on this browser meanwhile. The session is read first, and the
+ * request goes with that session's token and is never sent a second time with a newer one.
+ */
 export async function redeem(
+  email: string,
   reward: Pick<PointsReward, 'id'>,
   version: number,
   requestKey: string,
 ): Promise<RedeemAnswer> {
-  const result = await call(
+  const session = await readSession();
+  if (session.kind === 'signed-out') return { kind: 'refused', reason: 'signed-out' };
+  const token = session.kind === 'ok' ? knownCsrfToken() : null;
+  if (session.kind !== 'ok' || token === null) return { kind: 'unknown' };
+  if (session.value.email !== email) return { kind: 'refused', reason: 'other-account' };
+  const result = await callAs(
+    token,
     'POST',
     'loyalty/redemptions',
     { rewardId: reward.id, programVersion: version, requestKey },
@@ -263,7 +294,7 @@ export async function redeem(
     case 'signed-out':
       return { kind: 'refused', reason: 'signed-out' };
     case 'throttled':
-      return { kind: 'refused', reason: 'too-many' };
+      return { kind: 'refused', reason: result.code === undefined ? 'busy' : 'too-many' };
     case 'invalid':
       return { kind: 'refused', reason: REFUSED[result.code] ?? 'not-available' };
     default:

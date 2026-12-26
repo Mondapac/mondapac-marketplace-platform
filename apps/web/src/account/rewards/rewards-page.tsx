@@ -15,7 +15,8 @@ import { Coupons, CouponsFailed } from './coupons.tsx';
 import { useRewardHistory, useSavings } from './history-api.ts';
 import { LatestActivity, SavedPill } from './history-parts.tsx';
 import { nextStepOf, readyReward } from './next-step.ts';
-import { useMyPoints } from './points-api.ts';
+import { forgetEarning } from './earning-api.ts';
+import { useMyPoints, type MyPoints } from './points-api.ts';
 import { Points, PointsFailed } from './points.tsx';
 import { useMyRewards } from './rewards-api.ts';
 import { InviteStepCard, NextStepCard, PointsStepCard, WelcomeCard } from './side-card.tsx';
@@ -136,9 +137,35 @@ export function RewardsPage() {
           now,
           timeZone,
         });
-  const points = pointsState.kind === 'ok' ? pointsState.points : null;
+  // The program can go off while a buyer has the window open: what it says stays until it is closed.
+  const [hasWindow, setHasWindow] = useState(false);
+  const [lastPoints, setLastPoints] = useState<MyPoints | null>(null);
+  if (pointsState.kind === 'ok' && pointsState.points !== lastPoints) {
+    setLastPoints(pointsState.points);
+  }
+  const points =
+    pointsState.kind === 'ok'
+      ? pointsState.points
+      : hasWindow && pointsState.kind === 'off'
+        ? lastPoints
+        : null;
+  // Credit that checkout does not take yet is said beside it, and is never the next step.
+  const creditWaits = walletState.kind === 'ok' && !walletState.wallet.spendsAtCheckout;
   const counted = points !== null && (points.available !== 0 || points.pending > 0) ? points : null;
-  const reached = points === null ? null : readyReward(points.rewards);
+  const reached =
+    points === null
+      ? null
+      : readyReward(
+          points.rewards.filter(
+            ({ benefit }) =>
+              !(benefit.kind === 'credit' && creditWaits) &&
+              // One free delivery in hand is used first.
+              !(
+                benefit.kind === 'free-delivery' &&
+                ready.some(({ reward }) => reward.kind === 'free-delivery')
+              ),
+          ),
+        );
   const hasCard = club !== null || counted !== null || wallet !== null || ready.length > 0;
   const firstOrder = rewards?.firstOrder ?? null;
   const hasCoupons = rewards !== null && (rewards.canAddCode || rewards.coupons.length > 0);
@@ -207,12 +234,18 @@ export function RewardsPage() {
       {points === null ? null : (
         <Points
           points={points}
-          onSettled={({ benefit }) => {
+          creditWaits={creditWaits}
+          reload={reloadPoints}
+          onWindow={setHasWindow}
+          onSettled={(benefit) => {
             void reloadPoints();
             // The part that has the new reward.
             if (benefit.kind === 'credit') retryWallet();
-            else if (benefit.kind === 'plan') retryClub();
-            else void reload();
+            else if (benefit.kind === 'plan') {
+              // The product pages and the cart then count at the new level.
+              forgetEarning();
+              retryClub();
+            } else void reload();
             void history.reload();
           }}
         />

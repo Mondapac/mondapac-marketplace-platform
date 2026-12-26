@@ -45,23 +45,28 @@ export function pointsFor({ divisor, rates }: Earning, amount: number): number {
 
 /** One read serves the product pages and the cart for some minutes, also the answer that it is off. */
 const FRESH_MS = 5 * 60_000;
-let stored: { readonly at: number; readonly answer: Promise<Earning | null> } | null = null;
+let stored: {
+  /** Whose rate it is. */
+  readonly email: string;
+  readonly at: number;
+  readonly answer: Promise<Earning | null>;
+} | null = null;
 
-/** Forgets the stored read (sign-out; tests). */
+/** Forgets the stored read (sign-out, a new level; tests). */
 export function forgetEarning(): void {
   stored = null;
 }
 
-function readEarning(): Promise<Earning | null> {
+function readEarning(email: string): Promise<Earning | null> {
   const now = Date.now();
-  if (stored === null || now - stored.at > FRESH_MS) {
+  if (stored === null || stored.email !== email || now - stored.at > FRESH_MS) {
     let isKept = true;
     const answer = call('GET', 'loyalty/mine/earning', undefined, earningOf).then((result) => {
       isKept =
         result.kind === 'ok' || (result.kind === 'invalid' && result.code === 'loyalty.disabled');
       return result.kind === 'ok' ? result.value : null;
     });
-    stored = { at: now, answer };
+    stored = { email, at: now, answer };
     // A failed read is not kept: the next page asks again.
     void answer.then(() => {
       if (!isKept && stored?.answer === answer) stored = null;
@@ -73,21 +78,21 @@ function readEarning(): Promise<Earning | null> {
 /** What a purchase gives the signed-in buyer; null for anyone else, while off, and when not known. */
 export function useEarning(): Earning | null {
   const { live, customer } = useStore();
-  const signedIn = live && customer !== null;
+  const email = live ? (customer?.email ?? null) : null;
   const [earning, setEarning] = useState<Earning | null>(null);
   useEffect(() => {
     setEarning(null);
-    if (!signedIn) {
-      if (customer === null) forgetEarning();
+    if (email === null) {
+      forgetEarning();
       return;
     }
     let current = true;
-    void readEarning().then((answer) => {
+    void readEarning(email).then((answer) => {
       if (current) setEarning(answer);
     });
     return () => {
       current = false;
     };
-  }, [signedIn, customer]);
+  }, [email]);
   return earning;
 }

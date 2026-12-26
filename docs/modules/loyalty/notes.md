@@ -191,7 +191,10 @@ PR 6.4), the stop button, the shared card, an alert on `job.failed` and on the t
 `loyalty.reward-made-after-*` lines, the daily check of the sums, the most a free delivery may
 cost, and what a paused or cancelled coupon gives back (FE-20261225-points-stop-button,
 FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check,
-FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused).
+FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused,
+FE-20261225-points-months-erased-account, FE-20261225-points-reward-default-plan,
+FE-20261225-points-closed-accounts-retention). Also the end of unused points (PR 6.7): the page says how
+long points stay, and nothing ends them yet.
 
 ## The buyer's pages (PR 6.4)
 
@@ -199,7 +202,8 @@ FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused).
 stops each, how long points stay, and the newest five redemptions, so that a buyer who closed the window
 sees where the points went. `plans` names the plans these speak of. Memberships decides which names a buyer
 may read (`MembershipsRewardsFacade.ownPlanNames`: a public plan, one whose months are open to them, the one
-they are on); the site shows no reward of a plan without a name.
+they are on), and of a club that is off none by being public. A reward of a plan without a name is not in
+the answer; what the buyer already took stays in it.
 
 `GET loyalty/mine/earning` feeds the line on the product page and in the cart. It gives the rates of the
 buyer's own level, and the site counts `goods x rate / divisor`, rounded down, as `domain/order-points.ts`
@@ -214,10 +218,13 @@ Rules of the site (`apps/web/src/account/rewards/`):
 - The name comes from the setting; the unit is always the plain word "points".
 - Before the press the window says the cost, what is left, that the email address must be confirmed and that
   a reward does not turn back into points.
-- One `requestKey` per reward and price until its answer is clear. After a lost answer Try again, or a new
-  window, asks about the same redemption.
+- One `requestKey` per reward, with the version it was first sent for, until its answer is clear. After a lost
+  answer Try again, or a new window, asks about the same redemption, also when the prices changed since.
+- Points are taken only from the account the page shows. The session is read before the press is sent, and
+  the request is never sent again with another session's token (two tabs, two accounts).
+- A reward of store credit says when checkout does not take credit yet, and is then never the next step.
 - Then it looks at `GET loyalty/redemptions/:id` for about half a minute. A reward that takes longer is said
-  to be on its way, and the list of redemptions has it.
+  to be on its way; the page looks again for about ten minutes and shows it when it is there.
 - Free deliveries of a month of a plan are not promised while memberships cannot give them
   (FE-20261225-points-plan-free-deliveries).
 - While the program is off, or before the first version, no page says anything about points.
