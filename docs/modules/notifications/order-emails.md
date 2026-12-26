@@ -63,8 +63,9 @@ come with their own packages.
 ## Templates (Phase 6 package 4)
 
 - **The customer's mails moved** (email texts plan PR 0.1): their texts are typed parts in
-  `platform/mail/texts/parts/`, see [mail-texts.md](mail-texts.md). The lines below are about the other messages.
-- **Templates:** the texts of all messages are data in `domain/message-templates.ts` (`{name}`
+  `platform/mail/texts/parts/`, see [mail-texts.md](mail-texts.md). So did the seller's two ("New order", "Payment dispute", PR 2.2), in
+  `english-parts/`. The lines below are about the few messages left.
+- **Templates:** the texts of these messages are data in `domain/message-templates.ts` (`{name}`
   slots, filled in one pass, so a value holding `{x}` is never expanded). The Market's
   `defaultLocale` picks the text: exact tag, then the language part, then English. A new language
   is a new entry per template; no flow changes. Today only English exists, and the three mails read

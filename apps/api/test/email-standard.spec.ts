@@ -25,7 +25,17 @@ import {
   changesRequestedMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
-import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
+import {
+  offerQueueBacklogMail,
+  seoIndexingChangedMail,
+  supportMessageMail,
+} from '../src/modules/notifications/application/admin-mails';
+import {
+  firstProductLiveMail,
+  noProductYetMail,
+  sellerNewOrderMail,
+  sellerOrderDisputedMail,
+} from '../src/modules/notifications/application/seller-mails';
 import {
   attributeSuggestionMail,
   brandProposalMail,
@@ -123,21 +133,15 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   unsubscribeUrl: 'https://www.mondapac.com.au/email/unsubscribe?token=u1.abc',
   contactEmail: 'support@mondapac.com.au',
   marketId: 'AU',
-  headline: '12 Offers waiting',
-  summary: 'More Offers are waiting than the limit you set.',
+  summary: 'An admin published a new text for an email. It is sent from now on.',
   emails: 'Order confirmation',
   changedBy: 'Ada Admin',
   at: '2026-12-26 10:30 (Australia/Brisbane)',
   count: '12',
-  hours: '30 hours',
-  state: 'on',
-  version: '7',
   language: 'en',
   title: 'Fresh dates are here',
   body: 'From shops near you, until Thursday.',
   pageUrl: 'https://www.mondapac.com.au/go/fresh-dates',
-  product: '\n\nProduct: Loose black tea, 500 g',
-  panelUrl: 'https://seller.au.mondapac.test/sign-in',
 };
 
 function notificationSamples(): Sample[] {
@@ -153,6 +157,34 @@ function notificationSamples(): Sample[] {
         text: mail.text,
       };
     });
+}
+
+/** The mails of `notifications` to sellers, admins and support (email texts plan PR 2.2). */
+function noticeSamples(): Sample[] {
+  const panelUrl = 'https://seller.au.mondapac.test/sign-in';
+  const reference = 'MP-24F7-K9Q2-1';
+  const tea = 'Loose black tea, 500 g';
+  return [
+    sellerNewOrderMail({ reference, lines: [{ name: tea, quantity: 2 }] }, NO_EDITED_TEXTS),
+    sellerOrderDisputedMail({ reference }, NO_EDITED_TEXTS),
+    firstProductLiveMail({ productName: tea, panelUrl }, NO_EDITED_TEXTS),
+    noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
+    offerQueueBacklogMail(
+      { reason: 'both', limits: { count: 50, hours: 24 }, count: 51, hours: 30, marketId: 'AU' },
+      NO_EDITED_TEXTS,
+    ),
+    seoIndexingChangedMail({ indexing: 'on', version: 7, marketId: 'AU' }, NO_EDITED_TEXTS),
+    supportMessageMail(
+      {
+        name: 'Sara Ahmadi',
+        email: 'sara@example.com',
+        orderReference: 'MP-10482',
+        topic: 'order-problem',
+        message: 'One jar arrived broken.',
+      },
+      NO_EDITED_TEXTS,
+    ),
+  ].map((mail) => ({ ...mail, name: mail.mail.replace('notifications.', 'notifications-') }));
 }
 
 /** The customer mails with typed parts, every optional part shown; those with values of their own are below. */
@@ -462,17 +494,6 @@ function sellerNoticeSamples(): Sample[] {
       ),
     ),
     account(
-      'notifications-support-message',
-      'notifications.support-message',
-      supportMessageMail({
-        name: 'Sara Ahmadi',
-        email: 'sara@example.com',
-        orderReference: 'MP-10482',
-        topic: 'order-problem',
-        message: 'One jar arrived broken.',
-      }),
-    ),
-    account(
       'certification-approved',
       'certification.decision.approved',
       certificateDecisionMail(
@@ -579,6 +600,7 @@ function campaignSamples(): Sample[] {
 
 const SAMPLES: readonly Sample[] = [
   ...notificationSamples(),
+  ...noticeSamples(),
   ...typedSamples(),
   ...automaticSamples(),
   ...pointsChangeSamples(),

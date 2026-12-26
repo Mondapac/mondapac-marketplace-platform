@@ -1,10 +1,11 @@
 import type { CallContext, Clock, Id } from '@mondapac/shared-kernel';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
+import type { EnglishMail } from '../../../platform/mail/texts/compose-in-force';
+import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { IdentityFacade } from '../../identity';
 import type { SellersFacade } from '../../sellers';
-import type { SellerFirstDaysMail } from '../domain/seller-first-days-mail';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 import type { SellerFirstDaysRepository } from './ports/seller-first-days.repository';
 
@@ -16,6 +17,7 @@ export interface SellerFirstDaysDependencies {
   readonly sellers: SellersFacade;
   readonly identity: IdentityFacade;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly policy: NotificationsPolicy;
   readonly clock: Clock;
 }
@@ -46,15 +48,12 @@ export function sendTo(
   deps: SellerFirstDaysDependencies,
   context: CallContext,
   to: string,
-  mail: SellerFirstDaysMail,
+  mail: EnglishMail,
 ): Promise<void> {
   return deps.transport.send({
-    mail: mail.mail,
+    ...mail,
     to,
     from: deps.policy.mailSender(context.market),
-    subject: mail.subject,
-    text: mail.text,
-    family: mail.family,
     marketId: context.market.marketId,
   });
 }

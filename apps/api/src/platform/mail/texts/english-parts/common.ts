@@ -1,4 +1,4 @@
-// The parts that the English mails of several modules share (email texts plan PR 2.4). Data only, as the
+// The parts that the English mails of several modules share (email texts plan PRs 2.2 and 2.4). Data only, as the
 // files beside it.
 import type { MailPart, MailTexts, TextPart } from '../mail-parts';
 
@@ -53,6 +53,35 @@ export const reason: TextPart = {
   lock: 'data',
   slots: kept('reason'),
   optional: true,
+};
+
+/** The sign-in page of the seller panel; a mail without one has no button. */
+export const signInButton = (text: string): readonly MailPart[] => [
+  {
+    id: 'button',
+    type: 'button',
+    name: 'Button',
+    text,
+    value: 'signInPage',
+    lock: null,
+    optional: true,
+  },
+  {
+    id: 'button-note',
+    type: 'button-note',
+    name: 'Sign-in note',
+    text: 'you will be asked to sign in',
+    lock: 'shared',
+  },
+];
+export const SIGN_IN = { signInPage: 'https://seller.mondapac.com.au/sign-in' };
+
+export const accountLine: TextPart = {
+  id: 'account-line',
+  type: 'small-print',
+  name: 'Which account',
+  text: 'This email is about your seller account. A customer account with the same email is separate.',
+  lock: 'shared',
 };
 
 export const account = (

@@ -8,6 +8,7 @@
 import type { MailPart, MailTexts, TextPart } from '../mail-parts';
 import {
   account,
+  accountLine,
   beside,
   condition,
   heading,
@@ -15,44 +16,21 @@ import {
   nextStep,
   paragraph,
   reason,
+  SIGN_IN,
+  signInButton,
   subject,
 } from './common';
 
-/** The sign-in page; a mail without one has no button. */
-const signInButton = (text: string): readonly MailPart[] => [
-  {
-    id: 'button',
-    type: 'button',
-    name: 'Button',
-    text,
-    value: 'signInPage',
-    lock: null,
-    optional: true,
-  },
-  {
-    id: 'button-note',
-    type: 'button-note',
-    name: 'Sign-in note',
-    text: 'you will be asked to sign in',
-    lock: 'shared',
-  },
-];
-const shared = (part: Omit<TextPart, 'lock'>): TextPart => ({ ...part, lock: 'shared' });
 const applicationEnd: readonly TextPart[] = [
-  shared({
-    id: 'account-line',
-    type: 'small-print',
-    name: 'Which account',
-    text: 'This email is about your seller account. A customer account with the same email is separate.',
-  }),
-  shared({
+  accountLine,
+  {
     id: 'footer',
     type: 'footer-line',
     name: 'Footer line',
     text: 'This is an automatic message from Mondapac. Replies are not read.',
-  }),
+    lock: 'shared',
+  },
 ];
-const SIGN_IN = { signInPage: 'https://seller.mondapac.com.au/sign-in' };
 
 const receipt = (words: {
   readonly subject: string;

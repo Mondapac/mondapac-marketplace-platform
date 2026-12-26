@@ -1,0 +1,240 @@
+// The mails of `notifications` to sellers, admins and support as typed parts (email texts plan PR 2.2). Data
+// only, as `parts/`. Locked are the values and their labels, what happens to money and to an approved
+// product, what we will send and when, why an admin gets an alert, and the shopper's own words.
+import type { MailPart, MailTexts, TextPart } from '../mail-parts';
+import {
+  account,
+  accountLine,
+  beside,
+  condition,
+  heading,
+  kept,
+  nextStep,
+  paragraph,
+  SIGN_IN,
+  signInButton,
+  subject,
+} from './common';
+
+/** What happened: may be reworded, but the mail never goes out without it. */
+const opening = (text: string): TextPart => ({
+  ...paragraph('opening', 'Opening text', text),
+  keep: true,
+});
+const fact = (id: string, label: string, value: string, gap?: 'line'): MailPart => ({
+  id,
+  type: 'fact',
+  name: label,
+  text: label,
+  value,
+  lock: 'data',
+  ...(gap === undefined ? {} : { gap }),
+});
+/** What happened, in the words of the platform: they go with the numbers and the setting. */
+const summary: TextPart = {
+  ...paragraph('summary', 'What happened', '{summary}', kept('summary')),
+  lock: 'data',
+};
+const adminStep = (text: string): TextPart =>
+  paragraph('next-step', 'Where the admin can look', text);
+const whyYou = (text: string): TextPart => condition(paragraph('why-you', 'Why you get it', text));
+const nextLine = (part: TextPart): TextPart => ({ ...part, gap: 'line' });
+
+export const MAIL_PARTS = {
+  // No customer data in the mails about an order.
+  'notifications.seller-new-order': account(
+    [
+      subject('New order'),
+      heading('New order'),
+      opening('You have a new paid order to prepare.'),
+      fact('reference', 'Order reference', 'reference'),
+      { id: 'items', type: 'items', name: 'Items', text: 'Items', value: 'items', lock: 'data' },
+      nextStep('Open your seller panel to see the order and record the shipment.'),
+    ],
+    {
+      reference: 'MP-7K3D-9QXA-2',
+      items: '- Saffron threads, 4 g x 1\n- Loose black tea, 500 g x 2',
+    },
+  ),
+  // Nothing of the dispute is in it: no reason, amount, card or buyer data.
+  'notifications.seller-order-disputed': account(
+    [
+      subject('Payment dispute on an order'),
+      heading('Payment dispute'),
+      condition(
+        paragraph(
+          'dispute',
+          'What was disputed, and what is on hold',
+          'A payment on order {reference} was disputed. Your share of this order is on hold until the dispute is closed.',
+          kept('reference'),
+        ),
+      ),
+      nextStep('Open your seller panel to see the order.'),
+    ],
+    { reference: 'MP-7K3D-9QXA-2' },
+  ),
+  'notifications.seller-first-product-live': account(
+    [
+      subject('Your first product is live on Mondapac'),
+      heading('Your first product is live'),
+      { ...opening('Customers can now find it on Mondapac.'), holdsNext: true },
+      { ...fact('product', 'Product', 'product'), optional: true },
+      nextStep(
+        'Keep your stock up to date, because customers can only order what you have in stock.',
+      ),
+      beside(
+        condition(
+          paragraph(
+            'order-emails',
+            'When we email the seller',
+            "We'll email you when you get an order.",
+          ),
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+    ],
+    { ...SIGN_IN, product: 'Loose black tea, 500 g' },
+  ),
+  'notifications.seller-no-product-yet': account(
+    [
+      subject('Add your first product on Mondapac'),
+      heading('Add your first product'),
+      condition(
+        paragraph(
+          'opening',
+          'Where the store stands',
+          "Your store is approved, but it has no products yet. Customers can't buy from you until your first product is live.",
+        ),
+      ),
+      // "After we approve it" below is about the product named here.
+      {
+        ...nextStep('Add a product in your seller panel and submit it for review.'),
+        keep: true,
+      },
+      beside(
+        condition(
+          paragraph(
+            'after-approval',
+            'What happens after our review',
+            "After we approve it, you'll see a notification in your panel, not an email. Come back then and submit its offer, so it can go on sale.",
+          ),
+        ),
+      ),
+      condition(
+        paragraph(
+          'only-reminder',
+          'How often we write',
+          'This is the only reminder we send about this.',
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+    ],
+    SIGN_IN,
+  ),
+  // Counts only: no seller, Offer or product data, and no link.
+  'notifications.offer-queue-backlog-alert': account(
+    [
+      subject(
+        'Offer review queue is behind ({marketId}): {headline}',
+        kept('marketId', 'headline'),
+      ),
+      heading('Offer review queue is behind'),
+      summary,
+      fact('market', 'Market', 'marketId'),
+      fact('count', 'Offers waiting', 'count', 'line'),
+      fact('oldest', 'Oldest Offer has waited', 'hours', 'line'),
+      adminStep('In the admin panel, open Catalogue requests and choose the Offers tab.'),
+      whyYou('You get this email because you can approve Offers in this Market.'),
+      nextLine(
+        condition(
+          paragraph(
+            'how-often',
+            'How often we write',
+            'You get one email each time the queue goes past a limit. The next one comes only after the queue is back within both limits in Settings > Catalogue > Offer review > Queue alert.',
+          ),
+        ),
+      ),
+      nextLine(
+        condition(
+          paragraph(
+            'business-hours',
+            'What business hours are',
+            'Business hours are Monday to Friday, Market time.',
+          ),
+        ),
+      ),
+    ],
+    {
+      marketId: 'MARKET',
+      headline: '51 Offers waiting, oldest 30 business hours',
+      summary:
+        'More than 50 Offers are waiting, and the oldest has waited more than 24 business hours (the limits in Settings).',
+      count: '51',
+      hours: 'at least 30 business hours',
+    },
+  ),
+  'notifications.seo-indexing-changed': account(
+    [
+      subject('Search engine listing turned {state} ({marketId})', kept('state', 'marketId')),
+      heading('Search engine listing turned {state}', kept('state')),
+      summary,
+      fact('market', 'Market', 'marketId'),
+      fact('version', 'SEO settings version', 'version', 'line'),
+      adminStep(
+        'In the admin panel, open Settings > Storefront > SEO. Its history shows who made the change.',
+      ),
+      whyYou(
+        'You get this email because you can change the search engine settings in this Market.',
+      ),
+      {
+        id: 'not-expected',
+        type: 'info',
+        name: 'When nobody expected the change',
+        text: 'If you did not expect this change, check it with your team now.',
+        lock: 'safety',
+        gap: 'line',
+      },
+    ],
+    {
+      state: 'off',
+      summary:
+        'An admin asked search engines to stop listing the buyer site. Pages already listed drop out over the next days or weeks.',
+      marketId: 'MARKET',
+      version: '12',
+    },
+  ),
+  'notifications.support-message': account(
+    [
+      subject('Contact form: {about}', kept('about')),
+      heading('New message from the contact form'),
+      opening(
+        'A shopper sent this message from the Contact support page. Reply to them at the email address below.',
+      ),
+      fact('name', 'Name', 'name'),
+      fact('email', 'Email', 'email', 'line'),
+      fact('order-number', 'Order number', 'orderNumber', 'line'),
+      fact('topic', 'Topic', 'topic', 'line'),
+      {
+        ...paragraph('message-label', 'Label of the message', 'Message:'),
+        lock: 'data',
+      },
+      // The shopper's words, a paragraph for each line. No text of ours may stand after them.
+      {
+        ...paragraph('message', 'What the shopper wrote', '{message}', kept('message')),
+        lock: 'data',
+        gap: 'line',
+        holdsNext: true,
+      },
+    ],
+    {
+      about: 'Order problem, order MP-7K3D-9QXA',
+      name: 'Sara Ahmadi',
+      email: 'sara@example.com',
+      orderNumber: 'MP-7K3D-9QXA',
+      topic: 'Order problem',
+      message: 'One jar arrived broken.',
+    },
+  ),
+} as const satisfies Readonly<Record<string, MailTexts>>;

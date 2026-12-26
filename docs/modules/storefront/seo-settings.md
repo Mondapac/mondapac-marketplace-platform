@@ -84,7 +84,7 @@ When the indexing switch moves, notifications mails the Market's senior admins
 so senior admins only), are active, have a verified email and an active second factor; at most 50.
 A contract spec keeps that key equal to storefront's declaration.
 
-- One plain-text mail per recipient, family `account`, template `seo-indexing-changed`: the new
+- One plain-text mail per recipient, family `account`, mail `notifications.seo-indexing-changed`: the new
   value, the Market and the settings version. No person, no address and no link; the tab's history
   names who changed it.
 - At most once: a failed recipient read throws (the delivery is retried); after the inbox mark, a
