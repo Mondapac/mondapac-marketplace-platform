@@ -12,7 +12,7 @@ export const adminRest = [
   {
     label: 'Marketing',
     icon: 'tag',
-    items: ['admin/marketing/points-members-and-report'],
+    items: ['admin/marketing/automatic-emails', 'admin/marketing/points-members-and-report'],
   },
   {
     label: 'Content',
@@ -22,6 +22,10 @@ export const adminRest = [
   {
     label: 'Settings',
     icon: 'sliders',
-    items: ['admin/settings/emails', 'admin/settings/email-text'],
+    items: [
+      'admin/settings/payment-time-limit',
+      'admin/settings/emails',
+      'admin/settings/email-text',
+    ],
   },
 ];

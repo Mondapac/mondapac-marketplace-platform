@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   AutomaticMail,
+  AutomaticMailTimes,
   AutomaticMailState,
   KeptAutomaticMail,
 } from '../../domain/automatic-mail';
@@ -18,9 +19,15 @@ export interface AutomaticMailSwitch {
   readonly version: number;
 }
 
+/** The times of one message with why they were changed last. */
+export interface StoredAutomaticMailTimes extends AutomaticMailTimes {
+  readonly reason: string;
+}
+
 /**
  * The automatic emails taken for sending (`notifications.automatic_mails`) and the switch of each
- * message (`notifications.automatic_mail_switches`). Every method runs in the open unit of the
+ * message (`notifications.automatic_mail_switches`), and when each one goes out
+ * (`notifications.automatic_mail_times`, insert-only). Every method runs in the open unit of the
  * use case, through the Market-scoped client.
  */
 export interface AutomaticMailRepository {
@@ -35,6 +42,17 @@ export interface AutomaticMailRepository {
     market: MarketContext,
     message: AutomaticMail,
     next: AutomaticMailSwitch,
+    by: { readonly changedAt: Temporal.Instant; readonly changedBy: Id<'Account'> },
+  ): Promise<boolean>;
+
+  /** The times in force of each message whose times were ever changed. */
+  times(market: MarketContext): Promise<ReadonlyMap<AutomaticMail, StoredAutomaticMailTimes>>;
+
+  /** Adds the next times of a message; false when another change came first. */
+  appendTimes(
+    market: MarketContext,
+    message: AutomaticMail,
+    next: StoredAutomaticMailTimes,
     by: { readonly changedAt: Temporal.Instant; readonly changedBy: Id<'Account'> },
   ): Promise<boolean>;
 

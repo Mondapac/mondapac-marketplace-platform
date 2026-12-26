@@ -7,6 +7,7 @@ import {
   testOrderingPolicy,
   TEST_ACCEPTANCE_RULES,
   testAcceptance,
+  testPaymentWindow,
   testPickupDays,
 } from '../../../../test/support/ordering-policy';
 import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
@@ -377,6 +378,24 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
         expect([...orders.rows.keys()]).toEqual([taken.id]);
       });
+    });
+
+    it('gives an order the payment time limit in force when it is placed, and keeps it', async () => {
+      let minutes: number | null = 45;
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(minutes);
+      const first = await placed();
+      minutes = 10;
+      const second = await start();
+      if (!second.ok) throw new Error('not placed');
+      expect(second.value.payBy).toEqual(T0.add({ minutes: 10 }));
+      expect(orders.rows.get(first.id)!.paymentExpiresAt).toEqual(T0.add({ minutes: 45 }));
+    });
+
+    it('opens no order and holds no goods when the payment time limit cannot be read', async () => {
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(null);
+      expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+      expect(inventory.calls).toEqual([]);
+      expect(orders.rows.size).toBe(0);
     });
 
     it('splits the cart by seller, totals it, reserves the stock and authorises the card', async () => {
@@ -2366,6 +2385,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
       };
@@ -2426,6 +2446,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         expect(await options()).toEqual(err({ code: 'ordering.check-unavailable' }));
@@ -2480,6 +2501,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         );
       }
       override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
@@ -2945,6 +2967,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       atWork(deps.sellerZones);
@@ -4591,6 +4614,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
           atWork(deps.sellerZones);
@@ -5205,6 +5229,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         atWork(deps.sellerZones);
@@ -6193,12 +6218,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(promotions.staleRequests).toEqual([]);
     });
 
-    it('asks for redemptions older than the payment window plus an hour, 50 at a time', async () => {
+    it('asks for redemptions older than the longest payment window plus an hour, 50 at a time', async () => {
+      // A shorter limit in force changes nothing: an older order still waits for its own payBy.
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(10);
       expect(await sweep()).toEqual(
         ok({ confirmed: 0, released: 0, expired: 0, waiting: 0, failed: 0 }),
       );
       expect(promotions.staleRequests).toEqual([
-        { before: T0.subtract({ minutes: 30 }).subtract({ hours: 1 }), limit: 50 },
+        { before: T0.subtract({ minutes: 60 }).subtract({ hours: 1 }), limit: 50 },
       ]);
     });
 
@@ -7529,6 +7556,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         expect(await bulk(sellerA, [mine])).toEqual(
@@ -7552,6 +7580,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });

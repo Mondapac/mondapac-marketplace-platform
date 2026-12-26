@@ -44,9 +44,11 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one
   'marketing.campaign-budget.approve', // schedule and edit spend a code only above the Market step-up amount, or with no limit
   'marketing.campaign-email.send', // schedule and approve of a campaign email always spend a code, for that email only
+  'notifications.automatic-mail.change-times', // changeAutomaticMailTimes: every change, for those hours of that message over that version only
   'notifications.automatic-mail.switch-on', // switchAutomaticMail: switching a message on, for that message at that version only
   'notifications.mail-text.publish', // publishMailText: every publish, for the words of that draft at that version only
   'notifications.mail-text.return-all', // returnAllMailTexts: always
+  'ordering.payment-window.change', // setPaymentWindow: every change, for those minutes over that version only
   'system-requests.request.decide-high', // approve, reject and withdraw spend a code only for a high-risk request
   // AI Gateway (design section 8): each spends a code in its use case's unit, only for a change
   // that allows more AI (or, for the models and a revert, for every change that saves).

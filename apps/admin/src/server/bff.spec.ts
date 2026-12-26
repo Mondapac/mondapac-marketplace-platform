@@ -1324,23 +1324,27 @@ describe('relay allowlist for seller decisions', () => {
     expect((await read(activities)).status).toBe(404);
   });
 
-  it('relays the ship-to retention on GET and PUT only, with no query', async () => {
-    const path = 'ordering/admin/ship-to-retention';
-    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
-    const send = (method: string, target: string) =>
-      relay(
-        config,
-        new Request(`http://admin.localhost:3002/api/${target}`, { method, headers: sameOrigin }),
-        target.split('?')[0]!.split('/'),
-        fetcher,
+  it.each(['ordering/admin/ship-to-retention', 'ordering/admin/payment-window'])(
+    'relays %s on GET and PUT only, with no query',
+    async (path) => {
+      const fetcher = vi.fn<typeof fetch>(() =>
+        Promise.resolve(new Response('{}', { status: 200 })),
       );
-    expect((await send('GET', path)).status).toBe(200);
-    expect((await send('PUT', path)).status).toBe(200);
-    expect((await send('GET', `${path}?x=1`)).status).toBe(200);
-    expect(fetcher.mock.calls[2]?.[0] as string).toMatch(/ship-to-retention$/);
-    expect((await send('DELETE', path)).status).toBe(404);
-    expect((await send('POST', path)).status).toBe(404);
-  });
+      const send = (method: string, target: string) =>
+        relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${target}`, { method, headers: sameOrigin }),
+          target.split('?')[0]!.split('/'),
+          fetcher,
+        );
+      expect((await send('GET', path)).status).toBe(200);
+      expect((await send('PUT', path)).status).toBe(200);
+      expect((await send('GET', `${path}?x=1`)).status).toBe(200);
+      expect(fetcher.mock.calls[2]?.[0] as string).toBe(`http://api.test/${path}`);
+      expect((await send('DELETE', path)).status).toBe(404);
+      expect((await send('POST', path)).status).toBe(404);
+    },
+  );
 
   it('relays the membership routes on their exact methods and plans only', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
@@ -8624,6 +8628,9 @@ describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
     ['PUT', `${page}/welcome`],
     ['PUT', `${page}/coupon-ending`],
     ['PUT', `${page}/win-back`],
+    ['PUT', `${page}/welcome/times`],
+    ['PUT', `${page}/coupon-ending/times`],
+    ['PUT', `${page}/win-back/times`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8634,6 +8641,8 @@ describe('relay of the automatic emails (marketing plan PR 5.4)', () => {
   it.each([
     ['PUT', page],
     ['PUT', `${page}/birthday`],
+    ['PUT', `${page}/birthday/times`],
+    ['GET', `${page}/welcome/times`],
     ['GET', `${page}/welcome`],
     ['POST', `${page}/welcome`],
     ['DELETE', `${page}/welcome`],

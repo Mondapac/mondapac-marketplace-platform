@@ -1,4 +1,4 @@
-import type { Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
 
 // The automatic emails to customers (marketing plan PR 5.4): a welcome, a coupon that ends soon,
 // and a customer who has been away. Each goes out by itself when its moment comes, at most once
@@ -11,17 +11,124 @@ export const isAutomaticMail = (value: unknown): value is AutomaticMail =>
   typeof value === 'string' && (AUTOMATIC_MAILS as readonly string[]).includes(value);
 
 /**
- * When each one is due, in hours. `welcome`: this long after the customer first agreed to marketing
- * email. `coupon-ending`: the first coupon ends within this time, and not so soon that the mail is no
- * help. `win-back`: this long after the last paid order. The far ends keep a switch-on, or a long
- * stop, from mailing everybody of the past.
+ * When a message goes out, as an admin set it. `startHours`: this long after the customer first
+ * agreed to marketing email (`welcome`) or after the last paid order (`win-back`), or this long
+ * before the first coupon ends (`coupon-ending`). `stopHours`, for a coupon only: closer to its end
+ * than this the mail is no help any more.
  */
-export const WELCOME_FROM_HOURS = 1;
-export const WELCOME_TO_HOURS = 72;
-export const COUPON_ENDING_FROM_HOURS = 12;
-export const COUPON_ENDING_TO_HOURS = 72;
-export const WIN_BACK_FROM_HOURS = 60 * 24;
-export const WIN_BACK_TO_HOURS = 67 * 24;
+export interface AutomaticMailHours {
+  readonly startHours: number;
+  readonly stopHours: number | null;
+}
+
+/** The times in force; version 0 while no admin ever changed them. */
+export interface AutomaticMailTimes extends AutomaticMailHours {
+  readonly version: number;
+  /**
+   * An agreement, last order or coupon end before this instant is passed over: see
+   * {@link notBeforeOf}. Null while the start never changed.
+   */
+  readonly notBefore: Temporal.Instant | null;
+}
+
+/** The times of a Market where nobody changed them. */
+export const DEFAULT_AUTOMATIC_MAIL_TIMES: Readonly<Record<AutomaticMail, AutomaticMailTimes>> =
+  Object.freeze({
+    welcome: { startHours: 1, stopHours: null, version: 0, notBefore: null },
+    'coupon-ending': { startHours: 72, stopHours: 12, version: 0, notBefore: null },
+    'win-back': { startHours: 60 * 24, stopHours: null, version: 0, notBefore: null },
+  });
+
+/** What an admin may set (and the database CHECK): the least and most hours, and the step. */
+export const AUTOMATIC_MAIL_BOUNDS = Object.freeze({
+  welcome: { minHours: 1, maxHours: 72, stepHours: 1 },
+  'coupon-ending': { minHours: 6, maxHours: 168, stepHours: 1 },
+  'win-back': { minHours: 30 * 24, maxHours: 180 * 24, stepHours: 24 },
+}) satisfies Readonly<
+  Record<AutomaticMail, { minHours: number; maxHours: number; stepHours: number }>
+>;
+
+/** A coupon email is due for a day at least, so that no run is missed. */
+export const MIN_COUPON_ENDING_HOURS = 24;
+
+/**
+ * How long after its start a message is still sent. Not a setting: this far end keeps a switch-on,
+ * or a long stop, from mailing everybody of the past.
+ */
+const DUE_FOR_HOURS = Object.freeze({ welcome: 71, 'win-back': 7 * 24 });
+
+/** The hours an admin typed, or the names of the fields that are not right. */
+export function automaticMailHoursOf(
+  message: AutomaticMail,
+  input: { readonly startHours: unknown; readonly stopHours: unknown },
+): AutomaticMailHours | readonly ('startHours' | 'stopHours')[] {
+  const { minHours, maxHours, stepHours } = AUTOMATIC_MAIL_BOUNDS[message];
+  const inBounds = (value: unknown): value is number =>
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= minHours &&
+    value <= maxHours &&
+    value % stepHours === 0;
+  const { startHours, stopHours } = input;
+  if (!inBounds(startHours)) return ['startHours'];
+  if (message !== 'coupon-ending') {
+    return stopHours === null ? { startHours, stopHours } : ['stopHours'];
+  }
+  return inBounds(stopHours) && startHours - stopHours >= MIN_COUPON_ENDING_HOURS
+    ? { startHours, stopHours }
+    : ['stopHours'];
+}
+
+const later = (a: Temporal.Instant, b: Temporal.Instant | null): Temporal.Instant =>
+  b !== null && Temporal.Instant.compare(b, a) > 0 ? b : a;
+
+/**
+ * The agreements or last orders the message is due for now, or for a coupon the ends: from `from`,
+ * until before `to`. Null when there are none.
+ */
+export function dueWindow(
+  message: AutomaticMail,
+  times: AutomaticMailTimes,
+  now: Temporal.Instant,
+): { readonly from: Temporal.Instant; readonly to: Temporal.Instant } | null {
+  const [from, to] =
+    message === 'coupon-ending'
+      ? [now.add({ hours: times.stopHours ?? 0 }), now.add({ hours: times.startHours })]
+      : [
+          now.subtract({ hours: times.startHours + DUE_FOR_HOURS[message] }),
+          now.subtract({ hours: times.startHours }),
+        ];
+  const first = later(from, times.notBefore);
+  return Temporal.Instant.compare(first, to) < 0 ? { from: first, to } : null;
+}
+
+/**
+ * From which agreement, last order or coupon end on new hours count, when they are saved at `at`.
+ * Only for a customer whose moment is still to come by the old hours and by the new ones. So an
+ * earlier start mails nobody whose moment has passed, which could be a crowd, and a later start
+ * mails nobody a second time. Those in between get no email of this kind once.
+ */
+export function notBeforeOf(
+  message: AutomaticMail,
+  before: AutomaticMailTimes,
+  next: AutomaticMailHours,
+  at: Temporal.Instant,
+): Temporal.Instant | null {
+  if (before.startHours === next.startHours) return before.notBefore;
+  return later(
+    message === 'coupon-ending'
+      ? at.add({ hours: Math.max(before.startHours, next.startHours) })
+      : at.subtract({ hours: Math.min(before.startHours, next.startHours) }),
+    before.notBefore,
+  );
+}
+
+/** What the two-step code to change the times is for: that message, these hours, that version. */
+export const automaticMailTimesProofSubject = (
+  message: AutomaticMail,
+  { startHours, stopHours }: AutomaticMailHours,
+  version: number,
+): string => `${message}:${startHours}:${stopHours ?? '-'}:${version}`;
 
 /** After one message, the customer gets no other of the same kind for this long. */
 export const AUTOMATIC_MAIL_GAP_HOURS = 72;

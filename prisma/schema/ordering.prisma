@@ -667,6 +667,27 @@ model OrderingShipToRetentionSetting {
   @@schema("ordering")
 }
 
+/// How long a new order waits for its card payment, one insert-only row per change: the highest
+/// version of the Market is in force, no row is 30 minutes. An order keeps the `payBy` it was
+/// placed with. The CHECKs and the grants are hand-written in the migration.
+model OrderingPaymentWindowVersion {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  /// 1 for the first change, then 2, 3, ...; a change names the version it read.
+  version            Int
+  tenantId           String   @map("tenant_id")
+  /// 10 to 60 (CHECK).
+  minutes            Int
+  /// Why the admin changed it, in their words; never in the audit row or a log.
+  reason             String   @db.VarChar(300)
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  /// The admin (a plain id, no foreign key).
+  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("payment_window_versions")
+  @@schema("ordering")
+}
+
 /// One row per seller that started a refund (decision 6): the seller's refunds are counted under
 /// this row's lock, so two at once cannot both pass a cap, and the admin is alerted at most once
 /// in 24 hours when one is refused. Ids and instants only.

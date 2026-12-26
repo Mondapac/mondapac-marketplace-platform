@@ -112,6 +112,7 @@ describe.each(['AU', 'ZZ'] as const)('the automatic email switches in market %s'
       isOn: false,
       version: 0,
       lastChanged: null,
+      times: { startHours: 72, stopHours: 12, version: 0, reason: null, lastChanged: null },
       counts: {},
     });
   });

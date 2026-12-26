@@ -2661,6 +2661,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'changed_by_account_id', 'is_on', 'version'],
     },
+    // When each automatic email goes out: insert-only versions, like the support contact.
+    'notifications.automatic_mail_times': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
     // two taken instants are updated; deleted by retention (30 days after delivery).
     'notifications.review_requests': {
@@ -2795,6 +2797,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['alerts', 'checked_at', 'last_alerted_at'],
     },
+    // The payment time limit of card orders: insert-only versions, the latest in force.
+    'ordering.payment_window_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Ship-to retention (owner decision 2026-11-15): one row per Market, inserted once and then
     // edited (never its id or Market); never deleted.
     'ordering.ship_to_retention_settings': {

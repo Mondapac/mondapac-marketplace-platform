@@ -1,5 +1,10 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
+import {
+  testAreas,
+  testAcceptance,
+  testPaymentWindow,
+  testPickupDays,
+} from '../support/ordering-policy';
 import { FakeStepUp } from '../support/reviews-fakes';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
@@ -295,6 +300,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         new FixedServiceAreaReader(testAreas),
         testAcceptance,
         testPickupDays(markets),
+        testPaymentWindow,
       ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
@@ -553,6 +559,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         new FixedServiceAreaReader(testAreas),
         testAcceptance,
         testPickupDays(markets),
+        testPaymentWindow,
       ),
     };
 
@@ -1644,6 +1651,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       expect(await sellerUnavailableRefund(off, sellerOf(o.sellerId), input)).toEqual({
@@ -1715,6 +1723,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
           outbox: {
             append: (_context, pending) => {
@@ -1913,6 +1922,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
         expect(await reject(o, 'closed', sellerOf(o.sellerId), off)).toEqual({
@@ -2405,6 +2415,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           );
           const blocked = { ...after(), storeSchedules: schedules, policy };
           const deadlineOf = async () =>
@@ -2528,6 +2539,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
                 new FixedServiceAreaReader(testAreas),
                 testAcceptance,
                 testPickupDays(markets),
+                testPaymentWindow,
               ),
             };
             const o = await waiting();
@@ -2552,6 +2564,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
           // Nothing is cancelled; the due orders (this one, and any an earlier test left due) are
@@ -2727,6 +2740,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
           const o = await paidOrder();
@@ -3292,6 +3306,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
             clock: new FixedClock(readyAt.add({ hours: 30 })),
           };
@@ -3318,6 +3333,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
               testPickupDays(markets),
+              testPaymentWindow,
             ),
           };
 
@@ -4568,6 +4584,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           new FixedServiceAreaReader(testAreas),
           testAcceptance,
           testPickupDays(markets),
+          testPaymentWindow,
         ),
       };
       expect(await cancel(o.orderId, off)).toEqual({

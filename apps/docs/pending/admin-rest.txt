@@ -8,7 +8,6 @@ admin:/analytics/sales
 admin:/analytics/seller-map
 admin:/analytics/seller-map/postcodes
 admin:/analytics/sellers
-admin:/automatic-emails
 admin:/buyer-referral
 admin:/campaigns
 admin:/campaigns/[campaignId]

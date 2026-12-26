@@ -26,7 +26,12 @@ import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { LegalFacade } from '../../legal';
 import type { PromotionsMessagesFacade } from '../../promotions';
-import { AUTOMATIC_MAILS, type AutomaticMail } from '../domain/automatic-mail';
+import {
+  AUTOMATIC_MAILS,
+  DEFAULT_AUTOMATIC_MAIL_TIMES,
+  notBeforeOf,
+  type AutomaticMail,
+} from '../domain/automatic-mail';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import { HmacUnsubscribeTokens } from '../infrastructure/hmac-unsubscribe-tokens';
 import { isHeldOut, type AutomaticMailDependencies } from './automatic-mail-flow';
@@ -375,6 +380,132 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
       orders.set(ALICE, T0);
       await runAt(67.1 * DAY);
       expect(sent).toEqual([]);
+    });
+  });
+
+  describe('after an admin changed the times', () => {
+    /** As the use case saves it. */
+    const setTimes = async (
+      message: AutomaticMail,
+      hours: number,
+      startHours: number,
+      stopHours: number | null = null,
+    ) => {
+      const before =
+        (await mails.times(market)).get(message) ?? DEFAULT_AUTOMATIC_MAIL_TIMES[message];
+      const next = { startHours, stopHours };
+      await mails.appendTimes(market, message, {
+        ...next,
+        version: before.version + 1,
+        notBefore: notBeforeOf(message, before, next, at(hours)),
+        reason: 'a reason of the admin',
+      });
+    };
+    /** Forty customers whose moment has long passed by the new times, and Alice. */
+    const crowd = Array.from({ length: 40 }, (_, n) => id<'Account'>(0x2000 + n));
+
+    it('mails no crowd when the win-back comes earlier, but the next ones on time', async () => {
+      only('win-back');
+      crowd.forEach((one, n) => {
+        consents.add(one);
+        orders.set(one, at(-(31 + (n % 28)) * DAY));
+      });
+      orders.set(ALICE, at(-20 * DAY));
+      await setTimes('win-back', 0, 30 * DAY);
+      for (const day of [0, 1, 3, 6]) await runAt(day * DAY + 1);
+      expect(sent).toEqual([]);
+      await runAt(10 * DAY + 1);
+      expect(sent).toHaveLength(1);
+      // Nor when their moment by the old times comes, nor after going back to them.
+      for (const day of [15, 25, 29]) await runAt(day * DAY);
+      await setTimes('win-back', 29 * DAY, 60 * DAY);
+      for (const day of [29.5, 36, 41]) await runAt(day * DAY);
+      expect(sent).toHaveLength(1);
+    });
+
+    it('sends no second win-back when it comes later, after the first row is gone', async () => {
+      only('win-back');
+      orders.set(ALICE, T0);
+      await runAt(60.1 * DAY);
+      expect(sent).toHaveLength(1);
+      orders.set(BOB, at(DAY));
+      await setTimes('win-back', 60.5 * DAY, 100 * DAY);
+      await runAt(62 * DAY);
+      await runAt(100.1 * DAY);
+      expect(states()).toEqual([]);
+      expect(sent).toHaveLength(1);
+      await runAt(101.1 * DAY);
+      expect(sent).toHaveLength(2);
+      expect(states()).toEqual([['win-back', BOB, 'sent']]);
+    });
+
+    it('welcomes at the new hour, and nobody who was past it', async () => {
+      only('welcome');
+      await setTimes('welcome', -100, 48);
+      for (const one of crowd) {
+        consents.add(one);
+        orders.set(one, null);
+        agreedAt.set(one, at(-10));
+      }
+      agreedAt.set(ALICE, at(-1));
+      await runAt(0);
+      await setTimes('welcome', 0, 2);
+      await runAt(0.5);
+      expect(sent).toEqual([]);
+      await runAt(1.5);
+      expect(states()).toEqual([['welcome', ALICE, 'sent']]);
+    });
+
+    it('tells of a coupon earlier or later, and mails no crowd for the days between', async () => {
+      only('coupon-ending');
+      for (const one of crowd) coupons.set(one, [at(100)]);
+      crowd.forEach((one) => consents.add(one));
+      coupons.set(ALICE, [at(170)]);
+      await setTimes('coupon-ending', 0, 168, 24);
+      await runAt(1);
+      expect(sent).toEqual([]);
+      await runAt(3);
+      expect(states()).toEqual([['coupon-ending', ALICE, 'sent']]);
+      await runAt(40);
+      expect(sent).toHaveLength(1);
+
+      coupons = new Map([[BOB, [at(300)]]]);
+      await setTimes('coupon-ending', 60, 48, 24);
+      await runAt(251);
+      expect(sent).toHaveLength(1);
+      await runAt(277);
+      expect(sent).toHaveLength(1);
+      await runAt(253);
+      expect(sent).toHaveLength(2);
+    });
+
+    it('sends nothing when the times cannot be read or are none an admin could set', async () => {
+      agreedAt.set(ALICE, T0);
+      const read = mails.times.bind(mails);
+      mails.times = () => Promise.reject(new Error('down'));
+      expect(await runAt(2)).toMatchObject({
+        error: { code: 'notifications.automatic-mails-failed' },
+      });
+      mails.times = read;
+      await setTimes('welcome', 0, 0);
+      expect(await runAt(3)).toMatchObject({
+        error: { code: 'notifications.automatic-mails-failed' },
+      });
+      expect(sent).toEqual([]);
+      expect(states()).toEqual([]);
+    });
+
+    it('looks at the times again before the send', async () => {
+      only('win-back');
+      orders.set(ALICE, T0);
+      const take = mails.insert.bind(mails);
+      mails.insert = async (...args) => {
+        await setTimes('win-back', 60.1 * DAY, 90 * DAY);
+        return take(...args);
+      };
+      await runAt(60.1 * DAY);
+      expect(sent).toEqual([]);
+      expect(states()).toEqual([]);
     });
   });
 

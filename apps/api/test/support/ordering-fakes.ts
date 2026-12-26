@@ -77,6 +77,8 @@ import type {
   ShipToPurgeCursor,
   ShipToRetentionRepository,
 } from '../../src/modules/ordering/application/ports/ship-to-retention.repository';
+import type { PaymentWindow } from '../../src/modules/ordering/domain/payment-window';
+import type { PaymentWindowRepository } from '../../src/modules/ordering/application/ports/payment-window.repository';
 import type { PaymentAttemptLimits } from '../../src/modules/ordering/application/ports/payment-attempt-limits';
 import type {
   CardPaymentFailure,
@@ -516,6 +518,24 @@ export interface ShipToOrder {
   readonly marketId: string;
   shipTo: string | null;
   readonly facts: ShipToSettlementFacts;
+}
+
+/** The changes of the payment time limit per Market, in memory, oldest first. */
+export class MemoryPaymentWindows implements PaymentWindowRepository {
+  readonly rows = new Map<string, PaymentWindow[]>();
+  /** Set to make the next reads fail. */
+  down = false;
+
+  latest(market: MarketContext) {
+    if (this.down) return Promise.reject(new Error('the database is down'));
+    return Promise.resolve(this.rows.get(market.marketId)?.at(-1) ?? null);
+  }
+  append(market: MarketContext, next: PaymentWindow) {
+    const known = this.rows.get(market.marketId) ?? [];
+    if (known.length !== next.version - 1) return Promise.resolve(false);
+    this.rows.set(market.marketId, [...known, next]);
+    return Promise.resolve(true);
+  }
 }
 
 /** The ship-to retention setting per Market and the orders the purge clears, in memory. */

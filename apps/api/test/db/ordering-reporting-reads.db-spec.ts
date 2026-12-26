@@ -1,5 +1,10 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
+import {
+  testAreas,
+  testAcceptance,
+  testPaymentWindow,
+  testPickupDays,
+} from '../support/ordering-policy';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -178,6 +183,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         new FixedServiceAreaReader(testAreas),
         testAcceptance,
         testPickupDays(markets),
+        testPaymentWindow,
       ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),

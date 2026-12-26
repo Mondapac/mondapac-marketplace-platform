@@ -4,6 +4,7 @@ import { registerEvents } from '../../platform/events/event-catalogue';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
+import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import {
@@ -27,7 +28,7 @@ import {
   CommissionPayoutsModule,
 } from '../commission-payouts';
 import { CUSTOMERS_CHECKOUT_FACADE, CustomersModule } from '../customers';
-import { IDENTITY_FACADE, IdentityModule } from '../identity';
+import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
 import { INVENTORY_ORDERING_PORT } from '../inventory/contracts/ordering-port';
 import { SellersModule } from '../sellers';
@@ -43,10 +44,15 @@ import {
 } from './application/ports/ship-to-retention.repository';
 import type { ShipToRetentionDependencies } from './application/ship-to-retention-flow';
 import type { RefundLimitsDependencies } from './application/refund-limits-flow';
+import { AdminSetPaymentWindow } from './application/use-cases/admin-set-payment-window.use-case';
+import { AdminViewPaymentWindow } from './application/use-cases/admin-view-payment-window.use-case';
+import { PAYMENT_WINDOW_REPOSITORY } from './application/ports/payment-window.repository';
+import type { PaymentWindowDependencies } from './application/payment-window-flow';
 import { AdminSetShipToRetention } from './application/use-cases/admin-set-ship-to-retention.use-case';
 import { AdminViewShipToRetention } from './application/use-cases/admin-view-ship-to-retention.use-case';
 import { PurgeSettledShipTo } from './application/use-cases/purge-settled-ship-to.use-case';
 import { ORDERING_STEP_UP_ACTIONS } from './contracts/step-up';
+import { AdminPaymentWindowController } from './presentation/admin-payment-window.controller';
 import { AdminShipToRetentionController } from './presentation/admin-ship-to-retention.controller';
 import { AdminShipmentsController } from './presentation/admin-shipments.controller';
 import { AdminDeliveryCostsController } from './presentation/admin-delivery-costs.controller';
@@ -483,6 +489,33 @@ function shipToRetentionProvider<U>(type: ShipToRetentionUseCaseClass<U>): Facto
   };
 }
 
+const PAYMENT_WINDOW_PORTS: readonly [keyof PaymentWindowDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['windows', PAYMENT_WINDOW_REPOSITORY],
+  ['policy', ORDERING_POLICY],
+  ['audit', AUDIT_WRITER],
+  ['trail', CHANGE_TRAIL],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['clock', CLOCK],
+];
+
+/** The payment time limit of card orders, as an admin reads and sets it. */
+function paymentWindowProvider<U>(
+  type: new (gate: UseCaseGate, deps: PaymentWindowDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PAYMENT_WINDOW_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PAYMENT_WINDOW_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PaymentWindowDependencies,
+      ),
+  };
+}
+
 type RefundLimitsUseCaseClass<U> = new (gate: UseCaseGate, deps: RefundLimitsDependencies) => U;
 
 /**
@@ -702,6 +735,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminRefundLimitsController,
     AdminCustomerRefundsController,
     AdminShipToRetentionController,
+    AdminPaymentWindowController,
     AdminShipmentsController,
     AdminDeliveryCostsController,
     AdminDocumentsController,
@@ -715,6 +749,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   providers: [
     PersistenceModule.outboxWriterFor('ordering'),
     PersistenceModule.auditWriterFor('ordering'),
+    PersistenceModule.auditTrailReaderFor('ordering'),
+    changeTrailProvider(),
     registerAuditActions('ordering', ORDERING_AUDIT_ACTIONS),
     registerLists('ordering', ORDERING_LISTS),
     registerEvents('ordering', ORDERING_EVENTS),
@@ -752,6 +788,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
+    paymentWindowProvider(AdminViewPaymentWindow),
+    paymentWindowProvider(AdminSetPaymentWindow),
     ...[AdminViewShipToRetention, AdminSetShipToRetention, PurgeSettledShipTo].map((type) =>
       shipToRetentionProvider(type as ShipToRetentionUseCaseClass<unknown>),
     ),

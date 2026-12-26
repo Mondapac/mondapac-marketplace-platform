@@ -5,6 +5,7 @@ import type {
   AutomaticMailKey,
   AutomaticMailRepository,
   AutomaticMailSwitch,
+  StoredAutomaticMailTimes,
 } from '../application/ports/automatic-mail.repository';
 import {
   isAutomaticMail,
@@ -66,6 +67,53 @@ export class PrismaAutomaticMailRepository implements AutomaticMailRepository {
             skipDuplicates: true,
           })
         : await table.updateMany({ where: { ...key, version: version - 1 }, data });
+    return count === 1;
+  }
+
+  async times(market: MarketContext) {
+    const rows = await this.prisma.tx(market).notificationsAutomaticMailTimes.findMany({
+      where: { marketId: market.marketId },
+      orderBy: [{ message: 'asc' }, { version: 'desc' }],
+      distinct: ['message'],
+    });
+    const times = new Map<AutomaticMail, StoredAutomaticMailTimes>();
+    for (const { message, startHours, stopHours, version, notBefore, reason } of rows) {
+      if (!isAutomaticMail(message)) continue;
+      times.set(message, {
+        startHours,
+        stopHours,
+        version,
+        notBefore:
+          notBefore === null ? null : Temporal.Instant.fromEpochMilliseconds(notBefore.getTime()),
+        reason,
+      });
+    }
+    return times;
+  }
+
+  async appendTimes(
+    market: MarketContext,
+    message: AutomaticMail,
+    { startHours, stopHours, version, notBefore, reason }: StoredAutomaticMailTimes,
+    by: { readonly changedAt: Temporal.Instant; readonly changedBy: Id<'Account'> },
+  ) {
+    const { count } = await this.prisma.tx(market).notificationsAutomaticMailTimes.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          message,
+          version,
+          tenantId: market.tenantId,
+          startHours,
+          stopHours,
+          notBefore: notBefore === null ? null : date(notBefore),
+          reason,
+          changedAt: date(by.changedAt),
+          changedByAccountId: by.changedBy,
+        },
+      ],
+      skipDuplicates: true,
+    });
     return count === 1;
   }
 

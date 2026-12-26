@@ -22,6 +22,7 @@ import {
   testAreas,
   testOrderingPolicy,
   testAcceptance,
+  testPaymentWindow,
   testPickupDays,
 } from '../support/ordering-policy';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
@@ -537,6 +538,7 @@ describe.each(TEST_MARKETS)(
             new FixedServiceAreaReader(testAreas),
             testAcceptance,
             testPickupDays(markets),
+            testPaymentWindow,
           ),
         };
       });

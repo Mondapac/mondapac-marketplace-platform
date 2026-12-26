@@ -36,6 +36,31 @@ export const AutomaticMailSwitched = defineAuditAction({
   },
 });
 
+/**
+ * An admin changed when an automatic email goes out, after a two-step code for this change. The
+ * hours are those of `AutomaticMailHours`; `stopHours` is null but for a coupon; version 0 before is
+ * the time of the code. The reason is kept with the change, in `notifications.automatic_mail_times`.
+ */
+export const AutomaticMailTimesChanged = defineAuditAction({
+  action: 'notifications.automatic-mail.times-changed',
+  targetType: 'notifications.automatic-mail',
+  targetId: auditField.enumOf(AUTOMATIC_MAILS),
+  actors: ['authenticated'],
+  before: {
+    startHours: auditField.integer(),
+    stopHours: auditField.optional(auditField.integer()),
+    version: auditField.integer(),
+  },
+  after: {
+    startHours: auditField.integer(),
+    stopHours: auditField.optional(auditField.integer()),
+    version: auditField.integer(),
+    notBefore: auditField.optional(auditField.instant()),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 // The texts of the emails: the row names the versions and the kind of the change. The words are in
 // `notifications.mail_text_revisions`, which nobody can change; a draft is kept only as it is now.
 
@@ -117,6 +142,7 @@ export const MailTextsTested = defineAuditAction({
 
 export const NOTIFICATIONS_AUDIT_ACTIONS = [
   AutomaticMailSwitched,
+  AutomaticMailTimesChanged,
   MailTextDraftDiscarded,
   MailTextDraftSaved,
   MailTextPublished,

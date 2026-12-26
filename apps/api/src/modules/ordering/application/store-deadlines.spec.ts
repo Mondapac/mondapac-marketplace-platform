@@ -35,6 +35,7 @@ import {
 } from '../../../../test/support/ordering-fakes';
 import {
   testAcceptance,
+  testPaymentWindow,
   testPickupDays,
   testAreas,
   TEST_ACCEPTANCE_RULES,
@@ -125,7 +126,13 @@ class Rules extends ConfigOrderingPolicy {
   unreadable = false;
   refundsOn = false;
   constructor(private readonly changes: Partial<AcceptanceRules>) {
-    super(markets, new FixedServiceAreaReader(testAreas), testAcceptance, testPickupDays(markets));
+    super(
+      markets,
+      new FixedServiceAreaReader(testAreas),
+      testAcceptance,
+      testPickupDays(markets),
+      testPaymentWindow,
+    );
   }
   override refundsEnabled(market: MarketContext) {
     return this.refundsOn || super.refundsEnabled(market);
