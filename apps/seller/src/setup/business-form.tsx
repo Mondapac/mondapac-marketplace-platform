@@ -93,6 +93,7 @@ export function BusinessForm({
 
   return (
     <form
+      method="post"
       ref={formRef}
       onSubmit={(event) => void submit(event)}
       noValidate

@@ -287,6 +287,7 @@ export function CreditConfirm({
       </p>
       {sent === 'no' ? null : (
         <form
+          method="post"
           className="ac-f"
           onSubmit={(event) => {
             event.preventDefault();

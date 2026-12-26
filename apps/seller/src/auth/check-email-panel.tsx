@@ -43,7 +43,12 @@ export function CheckEmailPanel({ fromSignIn }: { readonly fromSignIn: boolean }
     : t('check-email.body-no-address');
 
   return (
-    <form onSubmit={(event) => void resend(event)} noValidate className="flex flex-col gap-5">
+    <form
+      method="post"
+      onSubmit={(event) => void resend(event)}
+      noValidate
+      className="flex flex-col gap-5"
+    >
       <p className="text-fg-secondary">{body}</p>
       <p className="text-sm text-fg-muted">{t('check-email.help')}</p>
       {resent ? <Banner tone="success">{t('check-email.status.resent')}</Banner> : null}

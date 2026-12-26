@@ -186,6 +186,7 @@ function LanguageCard({
       ) : null}
       {languages.length > 1 ? (
         <form
+          method="post"
           className="ac-f"
           onSubmit={(event) => {
             event.preventDefault();
@@ -306,6 +307,7 @@ function ProfileCard() {
     <section className="ac-card" aria-labelledby="settings-profile">
       <h2 id="settings-profile">{t('profile')}</h2>
       <form
+        method="post"
         className="ac-f"
         onSubmit={(event) => {
           event.preventDefault();
@@ -481,6 +483,7 @@ function ChangePasswordCard() {
     <section className="ac-card" aria-labelledby="settings-password">
       <h2 id="settings-password">{t('password')}</h2>
       <form
+        method="post"
         className="ac-f"
         noValidate
         onSubmit={(event) => {

@@ -52,7 +52,12 @@ export function ConfirmEmailForm() {
   }
   if (link.state === 'missing' || rejected) return <LinkRejected />;
   return (
-    <form onSubmit={(event) => void confirm(event)} noValidate className="flex flex-col gap-5">
+    <form
+      method="post"
+      onSubmit={(event) => void confirm(event)}
+      noValidate
+      className="flex flex-col gap-5"
+    >
       <p className="text-fg-secondary">{t('confirm-email.body')}</p>
       {error ? <Banner tone="critical">{t(`error.${error.key}`, error.values)}</Banner> : null}
       <TextField
@@ -93,7 +98,12 @@ function LinkRejected() {
   }
 
   return (
-    <form onSubmit={(event) => void sendNew(event)} noValidate className="flex flex-col gap-5">
+    <form
+      method="post"
+      onSubmit={(event) => void sendNew(event)}
+      noValidate
+      className="flex flex-col gap-5"
+    >
       <FocusHeading>{t('link.title.rejected')}</FocusHeading>
       <p className="text-fg-secondary">{t('link.body.rejected')}</p>
       {sent ? <Banner tone="success">{t('link.status.sent')}</Banner> : null}

@@ -386,6 +386,7 @@ export function AuthForms({
             </>
           ) : (
             <form
+              method="post"
               className="ac-f"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -482,6 +483,7 @@ export function AuthForms({
           />
         ) : null}
         <form
+          method="post"
           className="ac-f"
           id={`${id}-form`}
           onSubmit={(event) => {

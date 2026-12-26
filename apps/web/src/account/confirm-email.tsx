@@ -71,6 +71,7 @@ export function ConfirmEmail() {
     <Frame>
       <h1 className="ac-ah">{t('title')}</h1>
       <form
+        method="post"
         className="ac-f"
         onSubmit={(event) => {
           event.preventDefault();
@@ -131,6 +132,7 @@ function NewLink({ live }: { readonly live: boolean }) {
   const [state, setState] = useState<'idle' | 'pending' | 'sent' | 'throttled' | 'failed'>('idle');
   return (
     <form
+      method="post"
       className="ac-f"
       onSubmit={(event) => {
         event.preventDefault();

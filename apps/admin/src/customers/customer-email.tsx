@@ -151,7 +151,12 @@ export function CustomerEmailDialog({
         </>
       }
     >
-      <form className="flex flex-col gap-4" onSubmit={(event) => void send(event)} noValidate>
+      <form
+        method="post"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => void send(event)}
+        noValidate
+      >
         <TextField label={t('current')} value={email} readOnly />
         {pending === null ? null : (
           <TextField label={t('pending')} help={t('replaces')} value={pending.email} readOnly />

@@ -1011,6 +1011,7 @@ function AccountStep({ onSignedIn }: { readonly onSignedIn: () => void }) {
           </button>
         </div>
         <form
+          method="post"
           className="stb flush"
           id={`${id}-form`}
           onSubmit={(event) => {
