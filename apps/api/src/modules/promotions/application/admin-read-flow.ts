@@ -48,7 +48,6 @@ import { promotionViewOf, usageViewOf, type PromotionUsageView, type PromotionVi
 const logger = new Logger('PromotionsAdminReads');
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
-/** Deepest page: a search is narrowed, not walked to the end. */
 const MAX_TEXT = 100;
 
 export interface ListQuery {

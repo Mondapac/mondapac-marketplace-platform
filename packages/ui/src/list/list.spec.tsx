@@ -60,6 +60,8 @@ describe('pageItems on a phone', () => {
     expect(pageItems(1092, 1093, true)).toEqual([1, 'gap', 1092, 1093]);
     expect(pageItems(497, 497, true)).toEqual([1, 'gap', 496, 497]);
     expect(pageItems(3, 6, true)).toEqual([1, 'gap', 3, 'gap', 6]);
+    // The list got shorter: no button for a page that is gone.
+    expect(pageItems(12, 9, true)).toEqual([1, 'gap', 9]);
   });
 
   it('lists every page up to five, and never more than five entries', () => {

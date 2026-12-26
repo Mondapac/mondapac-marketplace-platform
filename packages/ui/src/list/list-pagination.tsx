@@ -20,7 +20,10 @@ export function pageItems(current: number, last: number, compact = false): PageI
     // screen, and Previous and Next reach them.
     if (last <= 5) return Array.from({ length: last }, (_, index) => index + 1);
     const beside = current === 1 ? [2] : current === last ? [last - 1] : [];
-    const shown = [...new Set([1, ...beside, current, last])].sort((a, b) => a - b);
+    // A list that got shorter can leave the current page past the last one: no button for it.
+    const shown = [...new Set([1, ...beside, current, last])]
+      .filter((page) => page <= last)
+      .sort((a, b) => a - b);
     return shown.flatMap((page, index) =>
       index > 0 && page - shown[index - 1]! > 1 ? (['gap', page] as PageItem[]) : [page],
     );

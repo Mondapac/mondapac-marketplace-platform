@@ -2,7 +2,7 @@
   "id": "FE-20261226-lists-in-memory-row-limits",
   "area": "admin",
   "title": "Page the lists that still hold their rows in memory to their last row",
-  "desc": "These panel lists read a bounded number of rows into memory, so a longer list stops there: attributes (2,000), brands sorted by products (20,000), sellers in an identity state tab (2,000), business activities sorted by sellers (500), pages and popups (500), showcases (1,000), issuer requests and the certificate queue (500), attribute and category changes (10,000), missing details (10,000 products), unlinked brand names (20,000 texts). Move their sort and filter into SQL.",
+  "desc": "These panel lists read a bounded number of rows into memory, so a longer list stops there: attributes (2,000), brands sorted by products (20,000), sellers in an identity state tab (2,000), business activities sorted by sellers (500), pages and popups (500), showcases (1,000), issuer requests and the certificate queue (500), attribute and category changes (10,000), missing details (10,000 products), unlinked brand names (20,000 texts), customers pending deletion (5,000), the seller health queue (200), assistant insights (200 groups), products sorted by name (5,000 admin, 500 seller, refused above it), the seller map (1,000 pages). Move their sort and filter into SQL.",
   "src": "PR 2572 review (Sajad, Mojtaba)",
   "date": "2026-12-26",
   "trig": "A list comes near its limit",

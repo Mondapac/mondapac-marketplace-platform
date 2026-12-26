@@ -176,7 +176,7 @@ export class RequestListBody {
     description: 'Every view for the same search and filters (each at most 10,000).',
   })
   counts!: RequestCountsBody;
-  @ApiProperty({ type: Number, nullable: true, description: 'Page mode only; at most 10,000.' })
+  @ApiProperty({ type: Number, nullable: true, description: 'Page mode only; exact.' })
   total!: number | null;
   @ApiProperty({ type: Number, nullable: true, description: 'Page mode only: from 1.' })
   page!: number | null;
