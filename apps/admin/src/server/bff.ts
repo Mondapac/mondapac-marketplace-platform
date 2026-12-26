@@ -1933,6 +1933,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An id, or the shape of an order reference as people type it (`MP-7K3D-9QXA-2`); the API reads it. */
+const UUID_OR_ORDER_REFERENCE =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(MP[ -]{0,3})?[0-9A-Z]{4}[ -]?[0-9A-Z]{4}([ -]{1,3}[1-9][0-9]{0,2})?)$/i;
 /** An opaque API cursor (base64url or dotted ids): URL-safe characters only. */
 const CURSOR = /^[A-Za-z0-9._~:=-]{1,256}$/;
 /** The only GET paths whose query string crosses to the API, and the keys that may cross. */
@@ -4532,8 +4535,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
-    // A dispute id or an order id, exact.
-    q: UUID,
+    // A dispute id or an order id, exact, or an order reference.
+    q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,
     // ISO instants: the opening (`to` excluded) and the evidence deadline.
     from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
@@ -4560,8 +4563,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
-    // A dispute id or an order id, exact.
-    q: UUID,
+    // A dispute id or an order id, exact, or an order reference.
+    q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,
     // ISO instants: the opening (`to` excluded) and the evidence deadline.
     from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,

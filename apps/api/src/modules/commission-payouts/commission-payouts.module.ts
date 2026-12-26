@@ -99,6 +99,9 @@ import { AdminPayoutsController, SellerPayoutsController } from './presentation/
 import { payoutRunJob, reconcileInstructionsJob } from './presentation/jobs/payout-jobs';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
+import { ADMIN_NAMES } from './application/ports/admin-names';
+import { ORDER_LABELS } from './application/ports/order-labels';
+import { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import { SELLER_NAMES, type SellerNames } from './application/ports/seller-names';
 import { DecideDispute } from './application/use-cases/decide-dispute.use-case';
 import { ListDisputes } from './application/use-cases/list-disputes.use-case';
@@ -245,6 +248,8 @@ const DISPUTE_PORTS: readonly [keyof DisputeDependencies, InjectionToken][] = [
   ['source', DISPUTE_SOURCE],
   ['orders', ORDER_PAYMENT_LOOKUP],
   ['sellerNames', SELLER_NAMES],
+  ['orderLabels', ORDER_LABELS],
+  ['adminNames', ADMIN_NAMES],
   ['policy', COMMISSION_POLICY],
   ['access', SELLER_PAYOUT_ACCESS],
   ['outbox', OUTBOX_WRITER],
@@ -273,6 +278,8 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['prerequisites', PAYOUT_PREREQUISITES],
   ['payments', PAYMENTS_PAYOUTS],
   ['sellerNames', SELLER_NAMES],
+  ['orderLabels', ORDER_LABELS],
+  ['adminNames', ADMIN_NAMES],
   ['securityEvents', SECURITY_EVENTS],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
@@ -374,6 +381,7 @@ function disputeListUseCaseProvider<U>(type: DisputeListUseCaseClass<U>): Factor
       UNIT_OF_WORK,
       ADMIN_DISPUTE_LIST_READER,
       DISPUTE_REPOSITORY,
+      ORDER_LABELS,
       SELLER_NAMES,
       STORE_NAME_SEARCH,
       DisputeAttributeProbe,
@@ -385,6 +393,7 @@ function disputeListUseCaseProvider<U>(type: DisputeListUseCaseClass<U>): Factor
       unitOfWork: AdminDisputeListDependencies['unitOfWork'],
       list: AdminDisputeListDependencies['list'],
       disputes: AdminDisputeListDependencies['disputes'],
+      orderLabels: AdminDisputeListDependencies['orderLabels'],
       sellerNames: AdminDisputeListDependencies['sellerNames'],
       storeSearch: AdminDisputeListDependencies['storeSearch'],
       attribute: DisputeAttributeProbe,
@@ -396,6 +405,7 @@ function disputeListUseCaseProvider<U>(type: DisputeListUseCaseClass<U>): Factor
         unitOfWork,
         list,
         disputes,
+        orderLabels,
         sellerNames,
         storeSearch,
         probes: { [attributeKey]: attribute },
@@ -701,6 +711,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     { provide: DISPUTE_SOURCE, useClass: LateBoundDisputeSource },
     { provide: ORDER_PAYMENT_LOOKUP, useClass: LateBoundOrderPaymentLookup },
     { provide: PAYMENTS_PAYOUTS, useClass: LateBoundPaymentsPayouts },
+    { provide: ORDER_LABELS, useClass: LateBoundOrderLabels },
     PersistenceModule.auditWriterFor('commission-payouts'),
     registerAuditActions('commission-payouts', COMMISSION_PAYOUTS_AUDIT_ACTIONS),
     registerPermissions('commission-payouts', COMMISSION_PAYOUTS_PERMISSIONS),
@@ -851,6 +862,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,
     PAYMENTS_PAYOUTS,
+    ORDER_LABELS,
   ],
 })
 export class CommissionPayoutsModule {}

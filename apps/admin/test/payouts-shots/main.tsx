@@ -19,6 +19,8 @@ createRoot(document.getElementById('root')!).render(
             initial={splitPayout}
             zone="Australia/Brisbane"
             canApprove
+            canOpenOrders
+            canOpenSellers
             accountId="shots"
             csrfToken="c"
           />

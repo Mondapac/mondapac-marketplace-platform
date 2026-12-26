@@ -123,6 +123,20 @@ export class PayoutListBody {
 
 class PayoutItemBody {
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The order of the seller order; null with the reference.',
+  })
+  orderId!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'MP-7K3D-9QXA-2',
+    description: 'Null without ordering.order.view, or when it cannot be read: show the id.',
+  })
+  reference!: string | null;
   @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
 }
 
@@ -142,6 +156,12 @@ class PayoutPartBody {
 
 class PayoutApprovalBody {
   @ApiProperty({ format: 'uuid' }) approvedBy!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "The admin's display name; null when it cannot be read: show the id.",
+  })
+  approvedByName!: string | null;
   @ApiProperty({ format: 'date-time' }) approvedAt!: string;
   @ApiProperty({ type: MoneyBody, description: "This payout's own part of the approved amount." })
   approvedTransfer!: MoneyBody;
@@ -259,11 +279,14 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
       ? null
       : {
           approvedBy: view.approval.approvedBy,
+          approvedByName: view.approval.approvedByName,
           approvedAt: instant(view.approval.approvedAt),
           approvedTransfer: money(view.approval.approvedTransfer),
         },
   items: view.items.map((item) => ({
     sellerOrderId: item.sellerOrderId,
+    orderId: item.orderId,
+    reference: item.reference,
     amount: money(item.amount),
   })),
   accountReadiness: view.accountReadiness,

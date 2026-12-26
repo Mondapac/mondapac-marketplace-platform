@@ -18781,7 +18781,7 @@
     "another-admin": "Another admin ({id})",
     "detail": {
       "page-title": "Dispute",
-      "title": "Dispute on order {id}"
+      "title": "Dispute on order <ref>{id}</ref>"
     },
     "review": {
       "badge": "Needs review",
@@ -18794,7 +18794,6 @@
       "evidence": "Evidence due",
       "reason": "Reason",
       "order": "Order",
-      "open-order": "Open order",
       "opened": "Opened",
       "stripe": "Stripe"
     },
@@ -18818,7 +18817,7 @@
       "amount": "Amount",
       "amount-none": "None",
       "returned": "Recovery returned",
-      "returned-value": "{who}, {when}",
+      "returned-value": "<who>{name}</who>, {when}",
       "returned-reason": "Reason for return",
       "decide": "Decide",
       "return": "Return recovered amount",
@@ -18839,7 +18838,8 @@
     "decision": {
       "title": "Who bears this loss?",
       "title-reverse": "Return the recovered amount",
-      "about": "{store}, seller order {order}.",
+      "about": "<name>{store}</name>, seller order <ref>{order}</ref>.",
+      "about-reference": "<name>{store}</name>, order <ref>{order}</ref>.",
       "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and Mondapac bears the loss.",
       "bearer": {
         "legend": "Who bears the loss",
@@ -18905,11 +18905,15 @@
       "row-name": "case {id} of {sellers}",
       "search": {
         "label": "Search",
-        "placeholder": "Store name, dispute ID or order ID",
-        "help": "A store name (2 characters or more), or a full dispute or order ID.",
-        "too-short": "Type at least {min} characters, or a full dispute or order ID."
+        "placeholder": "Store name, order reference or ID",
+        "placeholder-store": "Store name or ID",
+        "help": "A store name (2 characters or more), an order reference such as MP-7K3D-9QXA, or a full dispute or order ID.",
+        "help-store": "A store name (2 characters or more), or a full dispute or order ID.",
+        "too-short": "Type at least {min} characters, an order reference, or a full dispute or order ID.",
+        "too-short-store": "Type at least {min} characters, or a full dispute or order ID."
       },
       "chip-id": "Dispute or order ID is {text}",
+      "chip-reference": "Order reference is {text}",
       "chip-store": "Store contains \"{text}\"",
       "chip-seller": "Seller is {name}",
       "search-capped": "The search matched too many stores, so not every case of them is listed. Type more of the store name.",
@@ -19160,9 +19164,9 @@
         "label": "What did you check?",
         "placeholder": "Choose what you checked",
         "help": "Saved with the approval. It covers only the parts marked Above the limit, and only this time.",
-        "order-checked": "I checked the order and its delivery",
+        "order-checked": "I checked the order and delivery",
         "buyer-confirmed": "The buyer confirmed the order",
-        "seller-confirmed": "The seller confirmed the order and the amount"
+        "seller-confirmed": "Seller confirmed order and total"
       },
       "queued": "This part is approved together with part 1. Open part 1 to approve the payout.",
       "over-level": "Today's total is above the daily alert level. You can still approve; the platform will be alerted.",

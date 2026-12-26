@@ -9,6 +9,8 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
+  FakeAdminNames,
+  FakeOrderLabels,
   FakeSellerNames,
   RecordingSecurityEvents,
 } from '../../../../test/support/commission-payouts-dispute-fakes';
@@ -120,6 +122,8 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       prerequisites: new ScriptedPrerequisites(),
       payments,
       sellerNames: new FakeSellerNames(),
+      orderLabels: new FakeOrderLabels(),
+      adminNames: new FakeAdminNames(),
       securityEvents: security,
       stepUp: stores.stepUp,
       audit: {

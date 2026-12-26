@@ -1,6 +1,12 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
-import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
+import {
+  ORDERING_FACADE,
+  ORDERING_ORDER_LABELS_FACADE,
+  OrderingModule,
+  type OrderingFacade,
+  type OrderingOrderLabelsFacade,
+} from '../ordering';
 import {
   PAYMENTS_ACCOUNT_MATCH_FACADE,
   PAYMENTS_FACADE,
@@ -11,6 +17,7 @@ import {
   type PaymentsTransferPermitFacade,
 } from '../payments';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
+import { ORDER_LABELS } from './application/ports/order-labels';
 import { PAYMENTS_PAYOUTS } from './application/ports/payout-gateways';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
 import { ReleaseCancelledRewards } from './application/use-cases/release-cancelled-rewards.use-case';
@@ -20,7 +27,9 @@ import type {
   LateBoundDisputeSource,
   LateBoundOrderPaymentLookup,
 } from './infrastructure/late-bound-dispute-ports';
+import type { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import type { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
+import { OrderingOrderLabels } from './infrastructure/ordering-order-labels';
 import { OrderingOrderPaymentLookup } from './infrastructure/ordering-order-payment-lookup';
 import { PaymentsFacadePayouts } from './infrastructure/payments-payouts';
 import { PaymentsDisputeSource } from './infrastructure/payments-dispute-source';
@@ -29,10 +38,11 @@ import { rewardSubscriptions } from './presentation/subscribers/reward.subscript
 import { transferSubscriptions } from './presentation/subscribers/transfer.subscriptions';
 
 /**
- * Binds the dispute consumer of commission-payouts to payments and ordering (package 8b), and the
- * payout run's calls and consumer to payments (package 6d). It is a
- * module of its own because payments imports ordering and ordering imports commission-payouts:
- * `CommissionPayoutsModule` provides its two read ports refusing until this module binds the real
+ * Binds the dispute consumer of commission-payouts to payments and ordering (package 8b), the
+ * payout run's calls and consumer to payments (package 6d), and the admin pages to ordering's
+ * order references (accounting PR 0.2). It is a module of its own because payments imports
+ * ordering and ordering imports commission-payouts:
+ * `CommissionPayoutsModule` provides these ports refusing until this module binds the real
  * ones at start, and registers nothing from payments; this module (which imports all three) holds
  * the subscription to payments' event and is registered beside them in `modules/index.ts`. It is
  * not exported from the commission-payouts entry point, so no file cycle forms.
@@ -62,16 +72,20 @@ export class CommissionPayoutsDisputesModule implements OnModuleInit {
     @Inject(DISPUTE_SOURCE) private readonly source: LateBoundDisputeSource,
     @Inject(ORDER_PAYMENT_LOOKUP) private readonly orders: LateBoundOrderPaymentLookup,
     @Inject(PAYMENTS_PAYOUTS) private readonly payouts: LateBoundPaymentsPayouts,
+    @Inject(ORDER_LABELS) private readonly labels: LateBoundOrderLabels,
     @Inject(PAYMENTS_FACADE) private readonly payments: PaymentsFacade,
     @Inject(PAYMENTS_TRANSFER_PERMIT_FACADE)
     private readonly permits: PaymentsTransferPermitFacade,
     @Inject(PAYMENTS_ACCOUNT_MATCH_FACADE) private readonly accounts: PaymentsAccountMatchFacade,
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
+    @Inject(ORDERING_ORDER_LABELS_FACADE)
+    private readonly orderLabels: OrderingOrderLabelsFacade,
   ) {}
 
   onModuleInit(): void {
     this.source.bind(new PaymentsDisputeSource(this.payments));
     this.orders.bind(new OrderingOrderPaymentLookup(this.ordering));
+    this.labels.bind(new OrderingOrderLabels(this.orderLabels));
     this.payouts.bind(new PaymentsFacadePayouts(this.payments, this.permits, this.accounts));
   }
 }

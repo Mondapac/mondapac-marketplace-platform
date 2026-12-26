@@ -250,8 +250,10 @@ import {
   ORDERING_RANKING_FACADE,
   ORDERING_WORK_QUEUE_FACADE,
   ORDERING_COURIER_INVOICE_FACADE,
+  ORDERING_ORDER_LABELS_FACADE,
   ORDERING_PURCHASES_FACADE,
   ORDERING_REPORTING_FACADE,
+  type OrderingOrderLabelsFacade,
   type OrderingPurchasesFacade,
 } from './contracts';
 import {
@@ -294,6 +296,12 @@ import {
 import { SellerViewCounterOrders } from './application/use-cases/seller-view-counter-orders.use-case';
 import { WaitingOrderCounts } from './application/use-cases/waiting-order-counts.use-case';
 import { SellerViewWaitingOrders } from './application/use-cases/seller-view-waiting-orders.use-case';
+import { ORDER_LABELS_READER } from './application/ports/order-labels.reader';
+import {
+  OrderLabelsQuery,
+  type OrderLabelsDependencies,
+} from './application/use-cases/order-labels.use-case';
+import { OrderOfReferenceQuery } from './application/use-cases/order-of-reference.use-case';
 import { COURIER_DELIVERY_FACTS_READER } from './application/ports/courier-delivery-facts.reader';
 import {
   CourierDeliveryFactsQuery,
@@ -1558,6 +1566,27 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         changes: ReportingChangesDependencies['changes'],
       ) => new type(gate, { unitOfWork, changes }),
     })),
+    // Accounting PR 0.2: how the payouts and disputes pages name an order.
+    ...[OrderLabelsQuery, OrderOfReferenceQuery].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_LABELS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: OrderLabelsDependencies['unitOfWork'],
+        labels: OrderLabelsDependencies['labels'],
+      ) => new type(gate, { unitOfWork, labels }),
+    })),
+    {
+      provide: ORDERING_ORDER_LABELS_FACADE,
+      inject: [OrderLabelsQuery, OrderOfReferenceQuery],
+      useFactory: (
+        labels: OrderLabelsQuery,
+        ofReference: OrderOfReferenceQuery,
+      ): OrderingOrderLabelsFacade => ({
+        orderLabels: (context, request) => labels.execute(context, request),
+        orderOfReference: (context, request) => ofReference.execute(context, request),
+      }),
+    },
     // Delivery cost report phase 3: what shipping checks a courier's invoice against.
     {
       provide: CourierDeliveryFactsQuery,
@@ -1771,6 +1800,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDERING_RANKING_FACADE,
     ORDERING_WORK_QUEUE_FACADE,
     ORDERING_COURIER_INVOICE_FACADE,
+    ORDERING_ORDER_LABELS_FACADE,
     ORDERING_PURCHASES_FACADE,
     ORDERING_REPORTING_FACADE,
   ],
