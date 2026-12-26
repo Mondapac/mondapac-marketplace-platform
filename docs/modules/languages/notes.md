@@ -856,3 +856,8 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - **Drag and drop**: the hidden instructions of a dnd-kit list are `screenReaderInstructions`, or they stay English.
 - **Stays in English**: FE-20261226-admin-panel-english-leftovers; what buyers read (previews, email texts) keeps its own language.
 - **Deploy and rollback**: only the panels; no migration, no API change. As part 1.
+
+## Which emails have a translation that is behind (email texts plan PR 1.6)
+
+`LanguagesFacade.outdatedMailKeys(context)` gives, for each email key, the added languages with at least one translation in the state
+Changed: one grouped query for the whole list of emails. Null when it cannot be read; the caller then leaves the sign out.
