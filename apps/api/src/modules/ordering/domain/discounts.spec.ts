@@ -1,5 +1,5 @@
 import { lineCommission } from '../../commission-payouts';
-import { ledgerLineAmount, netGoodsOf } from './discounts';
+import { ledgerLineAmount, netGoodsOf, platformShareOf } from './discounts';
 
 describe('order discounts (promotions package T2)', () => {
   it("takes commission on the line after the seller's share, without the line's own tax", () => {
@@ -53,5 +53,20 @@ describe('order discounts (promotions package T2)', () => {
     }
     // A line discounted to nothing gives nothing back.
     expect(netGoodsOf({ lineAmount: 700n, discountAmount: 700n, quantity: 7 }, 0, 7)).toBe(0n);
+  });
+
+  it("spreads the platform's share over the units so that all of them give back exactly the share", () => {
+    const line = {
+      lineAmount: 3301n,
+      discountAmount: 1000n,
+      discountSellerShare: 199n,
+      quantity: 3,
+    };
+    for (let first = 0; first <= 3; first += 1) {
+      const parts = [platformShareOf(line, 0, first), platformShareOf(line, first, 3 - first)];
+      expect(parts[0]! + parts[1]!).toBe(801n);
+      expect(parts.every((part) => part >= 0n)).toBe(true);
+    }
+    expect(platformShareOf({ ...line, discountSellerShare: 1000n }, 1, 1)).toBe(0n);
   });
 });

@@ -141,3 +141,15 @@ each the number on that chip of the Orders list. The chip and the count share on
   `DROP INDEX CONCURRENTLY IF EXISTS "ordering"."<the index>";`, mark the migration rolled back
   (`prisma migrate resolve --rolled-back <the migration>`) and deploy again. The migrations are
   `20261225186770_ordering_seller_orders_open_to_ship_index` and `20261225186780_ordering_seller_orders_shipped_index`.
+
+## The tax of a discounted line (26 Dec 2026)
+
+- A goods line is taxed on its price less the **seller's** share of the discount (`ledgerLineAmount`), the amount the ledger
+  books for the seller. The buyer still pays the price less the whole discount. Rule and reason: ADR-0073, addendum of 2026-12-26.
+- A delivery is still taxed on what the buyer pays for it, also when Mondapac gives the discount: the adviser has not answered that yet.
+- Everything after checkout reads the frozen tax, so the summary, documents, lists, exports and refunds follow by themselves.
+  A full refund gives back all of the frozen tax ($3.00 of the $25.00 refunded in the adviser's example).
+- Checkout refuses (`ordering.check-unavailable`) when the tax inside a line's price would be above what the buyer pays for it: a refund
+  could not hold it. A Market's `lineDiscountCapBps` keeps orders far from this. One unit of a very cheap line can still
+  miss by a cent through rounding: FE-20261226-refund-unit-tax-above-gross.
+- For reporting, each line of the sale and refund facts says how much of the discount Mondapac paid (`platformDiscount`).

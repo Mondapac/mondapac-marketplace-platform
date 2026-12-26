@@ -1558,3 +1558,14 @@ the median time from the stage before: started, email proven, business, store, a
   fails so the alarm sees it. The next run catches up; a stop of more than 35 days loses the sign-ups in between.
 - **Release order:** migration, then all API nodes and the worker, then the admin panel. An older API answers an unknown section with
   a 400, so the panel must be last.
+
+## Discounts Mondapac pays, and the seller's tax (26 Dec 2026)
+
+The seller's taxable amount keeps the discount that Mondapac pays (ADR-0073, addendum of 2026-12-26). For $33.00 with $8.00 paid by
+Mondapac:
+
+- **`seller_tax_facts`** counts $33.00 as taxable with $3.00 of tax: the four parts hold what the buyer paid **plus** Mondapac's part of the
+  discount, on sales and on refunds. So they equal the documents' goods plus those discounts, no longer the documents alone.
+- **GMV without GST** is the goods paid less their tax, so $22.00, not $22.73. It is the base of the take rate, which is
+  a little higher for such orders. GMV with GST ($25.00), commission and every part of Net revenue do not change.
+- No migration and no backfill: no paid order had such a discount before.

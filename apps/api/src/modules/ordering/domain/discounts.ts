@@ -11,11 +11,39 @@ export interface LineDiscount {
 
 export const NO_DISCOUNT: LineDiscount = { amount: 0n, sellerShare: 0n, platformShare: 0n };
 
-/** What the seller is paid for a line before commission: the line less the seller's share. */
+/**
+ * What the seller is paid for a line before commission: the line less the seller's share. It is also
+ * the amount the line's tax is worked out on: a discount the platform pays does not lower what the
+ * seller is paid for its goods, so it does not lower the seller's taxable amount (ADR-0073, addendum
+ * of 26 Dec 2026).
+ */
 export const ledgerLineAmount = (line: {
   readonly lineAmount: bigint;
   readonly discountSellerShare: bigint;
 }): bigint => line.lineAmount - line.discountSellerShare;
+
+/**
+ * The platform's share of the discount on `units` of a line, after `before` units already refunded:
+ * what the seller was paid for them less what the buyer paid, both spread as {@link netGoodsOf}
+ * spreads them, so all units together give exactly the share.
+ */
+export function platformShareOf(
+  line: {
+    readonly lineAmount: bigint;
+    readonly discountAmount: bigint;
+    readonly discountSellerShare: bigint;
+    readonly quantity: number;
+  },
+  before: number,
+  units: number,
+): bigint {
+  const paidToSeller = netGoodsOf(
+    { ...line, discountAmount: line.discountSellerShare },
+    before,
+    units,
+  );
+  return paidToSeller - netGoodsOf(line, before, units);
+}
 
 /**
  * The goods the buyer paid for `units` of a line, after `before` units already refunded: the

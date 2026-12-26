@@ -47,6 +47,10 @@ If Mondapac changes the terms in a way that can cost you more, your store is tak
 
 The campaign "Eid sweets" gives 20% off: the store pays 12% and Mondapac pays 8%. Nadia sells a box of sweets for $30.00. The customer pays $24.00. Nadia's part of the discount is $3.60, and Mondapac's is $2.40. The page shows what Nadia receives after the commission, with and without the campaign. She sees that she still earns on each box, and joins.
 
+## GST on a shared discount
+
+Only your part of the discount lowers the GST of your sale. The part that Mondapac pays does not, because you receive it. If GST applies to your product, it is worked out on the price less your part. For the box above that is $30.00 less $3.60: $26.40, with $2.40 of GST in it.
+
 ## If something goes wrong
 
 | You see                                                  | Why                                                       | What to do                                                       |

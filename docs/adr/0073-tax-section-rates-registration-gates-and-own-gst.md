@@ -309,3 +309,26 @@ Ruling of Ali (cto), 2026-12-25: **yes, PR 3.3 may be built and merged before th
 - **One ruling flag:** the answer to one question opens the others.
 - **Mondapac's status as a setting:** a default or a seeded value would be a guess about tax.
 - **Net the commission's GST out of the 15 %:** decided by the owner: it is added on top.
+
+## Addendum, 2026-12-26: a discount Mondapac pays does not lower the seller's taxable amount
+
+The tax adviser answered questions 16 and 27; the owner confirmed the answers as final on 2026-12-26.
+
+1. **The rule.** The taxable amount of a goods line is its price less **the seller's own share** of the
+   discount. The share that Mondapac pays does not lower it: the seller is paid that share. An item of $33.00
+   with $8.00 off, paid by Mondapac: the buyer pays $25.00 and the GST is $3.00, not $2.27.
+2. **It also holds** for points turned into a coupon, and for Mondapac's part of a discount shared with
+   the seller. A discount the seller pays lowers the taxable amount, as before.
+3. **Where prices exclude tax**, the tax added on top is worked out on the same amount.
+4. **One place.** `ledgerLineAmount` (`ordering`, `domain/discounts.ts`) gives what the seller is paid for a line
+   before commission; checkout taxes it and the ledger books it. `tax` still computes on the amount
+   it is given. A Market whose own adviser answers otherwise needs its own rule there before its
+   topic `platform-discounts` opens.
+5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
+   that Mondapac paid, because `gstRulingConfirmed` was never on.
+6. **Not answered, so not changed:**
+   - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;
+   - the effect of cashback on the sale at the moment it is given;
+   - how a tax invoice shows a GST above one eleventh of the amount paid. PR 3.1 settles it with the adviser.
+
+This opens no topic and turns no switch on.
