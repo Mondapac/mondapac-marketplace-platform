@@ -905,14 +905,17 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
       expect(await answersOf(id)).toEqual([]);
     });
 
-    it('keeps the submitted answers insert-only: 42501 for the application, 23001 for the owner', async () => {
+    it('keeps the submitted answers append-only for the application and the owner', async () => {
       const { write } = await answered();
       await inUnit(() => repository.submit(market, write));
       for (const statement of [
         `UPDATE certification.seller_submission_answers SET choice_key = 'south' WHERE submission_id = $1 AND kind = 'choice'`,
         `DELETE FROM certification.seller_submission_answers WHERE submission_id = $1`,
       ]) {
-        expect(await sqlState(sql, statement, [write.submissionId])).toBe('42501');
+        // A DELETE is granted for a purged seller only: the trigger refuses it here (data design 10.4).
+        expect(await sqlState(sql, statement, [write.submissionId])).toBe(
+          statement.startsWith('DELETE') ? '23001' : '42501',
+        );
         expect(await sqlState(owner, statement, [write.submissionId])).toBe('23001');
       }
       expect(await sqlState(owner, `TRUNCATE certification.seller_submission_answers`)).toBe(
@@ -1490,7 +1493,7 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
       ).toBe('23503');
     });
 
-    it('keeps submission files and history insert-only: 42501 for the application, 23001 for the owner', async () => {
+    it('keeps submission files and history append-only for the application and the owner', async () => {
       const { id, write } = await readyToSubmit();
       await inUnit(() => repository.submit(market, write));
       const statements = [
@@ -1498,14 +1501,19 @@ describe.each(TEST_MARKETS)('certification seller certificates in market %s (dat
         `DELETE FROM certification.seller_submission_documents WHERE submission_id = $1`,
       ];
       for (const statement of statements) {
-        expect(await sqlState(sql, statement, [write.submissionId])).toBe('42501');
+        // A DELETE is granted for a purged seller only: the trigger refuses it here (data design 10.4).
+        expect(await sqlState(sql, statement, [write.submissionId])).toBe(
+          statement.startsWith('DELETE') ? '23001' : '42501',
+        );
         expect(await sqlState(owner, statement, [write.submissionId])).toBe('23001');
       }
       for (const statement of [
         `UPDATE certification.seller_certification_history SET to_status = 'approved' WHERE seller_certification_id = $1`,
         `DELETE FROM certification.seller_certification_history WHERE seller_certification_id = $1`,
       ]) {
-        expect(await sqlState(sql, statement, [id])).toBe('42501');
+        expect(await sqlState(sql, statement, [id])).toBe(
+          statement.startsWith('DELETE') ? '23001' : '42501',
+        );
         expect(await sqlState(owner, statement, [id])).toBe('23001');
       }
       expect(await sqlState(sql, `TRUNCATE certification.seller_certification_history`)).toBe(

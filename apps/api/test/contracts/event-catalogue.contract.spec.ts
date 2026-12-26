@@ -119,6 +119,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'certification.expired-mail',
       'certification.expiry-warning-mail',
       'certification.issuer-request-mail',
+      // What follows the purge of an abandoned seller application.
+      'certification.purge-seller-certificates',
       'certification.revoked-mail',
       // Phase 5 package 6b: payout holds from identity's seller access.
       // Phase 5 package 6d: payments' transfer events settle the payout they belong to.
@@ -595,6 +597,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // ... and a seller that its tax registration closed for buying or opened (tax section PR 0.6).
     expect(subscriptions.subscribersOf('sellers.seller-file-purged.v1')).toEqual([
       'catalog.purge-seller-drafts',
+      'certification.purge-seller-certificates',
       'pricing.purge-seller-prices',
       'sellers.erase-purged-acceptances',
       'sellers.erase-purged-access',

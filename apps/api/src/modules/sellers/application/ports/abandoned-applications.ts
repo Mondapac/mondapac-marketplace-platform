@@ -82,7 +82,7 @@ export interface DraftWork {
 }
 
 /**
- * The work on product drafts and their prices, from `catalog` and `pricing` (ADR-0071: work on a
+ * The work on product drafts, prices and certificates, from `catalog`, `pricing` and `certification` (ADR-0071: work on a
  * draft is activity). At most 100 sellers; one with nothing is absent. Throws when a module cannot
  * answer: nobody is purged on a guess.
  */
