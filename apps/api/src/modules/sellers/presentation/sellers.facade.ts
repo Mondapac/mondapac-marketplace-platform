@@ -44,6 +44,14 @@ import type { SellingEligibility } from '../application/use-cases/selling-eligib
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
 import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
 import type { OpenSellerMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
+import type { MapSellerExport } from '../application/use-cases/map-seller-export.use-case';
+import type {
+  MapSellerList,
+  MapSellerListInput,
+  SellerSuperListFailure,
+  SellerSuperListPage,
+} from '../application/use-cases/map-seller-list.use-case';
+import type { ExportFile } from '../../../platform/list-export';
 import type { SellerMapSellers } from '../application/use-cases/seller-map-sellers.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';
 import type { ListApprovedStoreNames } from '../application/use-cases/list-approved-store-names.use-case';
@@ -92,6 +100,8 @@ export interface SellersFacadeUseCases {
   readonly adminSellerNames: AdminSellerNames;
   readonly sellerMapSellers: SellerMapSellers;
   readonly openSellerMapPostcode: OpenSellerMapPostcode;
+  readonly mapSellerList: MapSellerList;
+  readonly mapSellerExport: MapSellerExport;
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
   readonly draftingEligibility: DraftingEligibilityOwn;
@@ -179,6 +189,20 @@ export class SellersFacadeImplementation implements SellersFacade {
     Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
   > {
     return this.useCases.openSellerMapPostcode.execute(context, query);
+  }
+
+  mapSellerList(
+    context: CallContext,
+    query: MapSellerListInput,
+  ): Promise<Result<SellerSuperListPage, AccessDenied | SellerSuperListFailure>> {
+    return this.useCases.mapSellerList.execute(context, query);
+  }
+
+  mapSellerExport(
+    context: CallContext,
+    query: MapSellerListInput,
+  ): Promise<Result<ExportFile, AccessDenied | SellerSuperListFailure>> {
+    return this.useCases.mapSellerExport.execute(context, query);
   }
 
   adminSellerNames(

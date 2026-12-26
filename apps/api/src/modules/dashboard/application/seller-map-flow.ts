@@ -30,7 +30,10 @@ export const SELLER_MAP_TIMEOUT_MS = 3_000;
 export interface SellerMapDependencies {
   readonly viewer: ViewerPermissions;
   readonly source: SellerMapSource;
-  readonly sellers: Pick<SellersFacade, 'sellerMapSellers' | 'openSellerMapPostcode'>;
+  readonly sellers: Pick<
+    SellersFacade,
+    'sellerMapSellers' | 'openSellerMapPostcode' | 'mapSellerList' | 'mapSellerExport'
+  >;
   readonly reporting: Pick<
     ReportingKpiFacade,
     'resolvePeriod' | 'marketplaceSellerOrders' | 'marketplaceSellerSales'
@@ -90,6 +93,19 @@ export async function openMap(
 /** A part that needs a key of its own: null without the key, `error` when its read failed. */
 export type MapPart<T> = KpiSection<T> | null;
 
+/** The paid orders of each seller in the period; null without their key. */
+export async function readOrders(
+  deps: SellerMapDependencies,
+  context: CallContext,
+  viewer: MapViewer,
+  period: PeriodRequest,
+): Promise<MapPart<SellerOrdersAnswer>> {
+  if (!viewer.orders) return null;
+  return section('seller-map-orders', deps.timeoutMs, () =>
+    deps.reporting.marketplaceSellerOrders(context, { period }),
+  );
+}
+
 /** Each part under its own key, side by side; the owner checks the key again. */
 export async function readSales(
   deps: SellerMapDependencies,
@@ -99,11 +115,7 @@ export async function readSales(
 ): Promise<{ orders: MapPart<SellerOrdersAnswer>; sales: MapPart<SellerSalesAnswer> }> {
   const { reporting, timeoutMs } = deps;
   const [orders, sales] = await Promise.all([
-    viewer.orders
-      ? section('seller-map-orders', timeoutMs, () =>
-          reporting.marketplaceSellerOrders(context, { period }),
-        )
-      : null,
+    readOrders(deps, context, viewer, period),
     viewer.money
       ? section('seller-map-sales', timeoutMs, () =>
           reporting.marketplaceSellerSales(context, { period }),

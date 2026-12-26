@@ -4,9 +4,26 @@ import {
   ListColumnsPanel,
   ListFilterPanel,
   ListSortPanel,
+  TextField,
+  type ListFilterControl,
   type ListFilterField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { longDay } from '../dashboard/kpi-format.ts';
+import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
+import {
+  ANY_MAP_STATUS,
+  DEFAULT_MAP_PERIOD,
+  MAP_FIELDS,
+  MAP_SELECTIONS,
+  MAP_STATUSES,
+  POSTCODE_MAX,
+  asksWhoSells,
+  isMapStatus,
+  rangeOf,
+  type MapFilterOptions,
+} from './seller-map-filters.ts';
 import {
   DEFAULT_COLUMNS,
   NO_ACTIVITY,
@@ -22,15 +39,61 @@ import {
 import { KINDS, isStateTab, type Tab } from './types.ts';
 
 /**
+ * The map filters of the applied values; the default period is left out, like any default. A period
+ * alone asks who sold in it, unless its row only stayed behind when the status was removed.
+ */
+function mapValues(applied: Readonly<Record<string, string>>, hadStatus: boolean): Filters {
+  const values =
+    !hadStatus && applied['period'] !== undefined && applied['mapStatus'] === undefined
+      ? { ...applied, mapStatus: 'selling' }
+      : applied;
+  return Object.fromEntries(
+    MAP_FIELDS.flatMap((field) => {
+      const value = values[field]?.trim() ?? '';
+      return value === '' || (field === 'period' && value === DEFAULT_MAP_PERIOD)
+        ? []
+        : [[field, value]];
+    }),
+  );
+}
+
+/** The words of the seller map's filters, for the panel and the chips. */
+export function useMapWords() {
+  const t = useTranslations('sellers.list.filter');
+  const locale = useLocale();
+  const period = (value: string): string => {
+    const range = rangeOf(value);
+    if (range !== null) {
+      return t('period.range', {
+        from: longDay(range.from, locale),
+        to: longDay(range.to, locale),
+      });
+    }
+    const known = KPI_PERIODS.find((preset) => preset === value);
+    return known === undefined ? value : t(`period.${known}`);
+  };
+  return {
+    period,
+    status: (value: string): string => (isMapStatus(value) ? t(`map-status.${value}`) : value),
+    selection: (value: string): string => {
+      const known = MAP_SELECTIONS.find((selection) => selection === value);
+      return known === undefined ? value : t(`selection.${known}`);
+    },
+  };
+}
+
+/**
  * The filter builder: the submission kind (awaiting review), the outside-the-area switch
- * (incomplete) and the service area (every tab read from the seller files). The identity state
- * tabs have no filter, so the page does not offer this panel there.
+ * (incomplete), the filters of the seller map (all sellers) and the service area and activity
+ * (every tab read from the seller files). The identity state tabs have no filter, so the page does
+ * not offer this panel there.
  */
 export function SellersFilterPanel({
   view,
   filters,
   areas,
   activities,
+  map,
   onApply,
   close,
 }: {
@@ -39,11 +102,17 @@ export function SellersFilterPanel({
   readonly areas: readonly { readonly code: string; readonly name: string }[];
   /** The Market's business activities (empty when the admin may not read them). */
   readonly activities: readonly { readonly id: string; readonly name: string }[];
+  /** The filters of the seller map this admin may use; null when none. */
+  readonly map: MapFilterOptions | null;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
   const t = useTranslations('sellers.list.filter');
   const ts = useTranslations('sales-lists');
+  const words = useMapWords();
+  const current = filtersFor(view, filters);
+  const mapOffered = view === 'all' && map !== null;
+  const canAskWhoSells = map?.statuses.includes('selling') === true;
   const fields: ListFilterField[] = [
     ...(view === 'awaiting-review'
       ? [
@@ -60,6 +129,67 @@ export function SellersFilterPanel({
             id: 'outsideArea',
             label: t('name.outsideArea'),
             options: [{ value: 'true', label: t('outside-area-yes') }],
+          },
+        ]
+      : []),
+    ...(mapOffered
+      ? [
+          {
+            id: 'mapStatus',
+            label: t('name.mapStatus'),
+            options: MAP_STATUSES.filter(
+              (value) => value === ANY_MAP_STATUS || map.statuses.includes(value),
+            ).map((value) => ({ value, label: words.status(value) })),
+          },
+          ...(canAskWhoSells
+            ? [
+                {
+                  id: 'period',
+                  label: t('name.period'),
+                  // A range comes from a link of the map; here it can be kept or changed to a preset.
+                  options: [
+                    ...KPI_PERIODS,
+                    ...(current.period !== undefined && rangeOf(current.period) !== null
+                      ? [current.period]
+                      : []),
+                  ].map((value) => ({ value, label: words.period(value) })),
+                },
+              ]
+            : []),
+          ...(map.regionLabel !== null && map.regions.length > 0
+            ? [
+                {
+                  id: 'region',
+                  label: map.regionLabel,
+                  options: map.regions.map((region) => ({
+                    value: region.code,
+                    label: region.name,
+                  })),
+                },
+              ]
+            : []),
+          ...(map.postcodeLabel !== null
+            ? [
+                {
+                  id: 'postcode',
+                  label: map.postcodeLabel,
+                  options: [],
+                  control: ({ label, value, onChange }: ListFilterControl) => (
+                    <TextField
+                      label={label}
+                      value={value}
+                      maxLength={POSTCODE_MAX}
+                      autoComplete="off"
+                      onChange={(event) => onChange(event.target.value)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: 'selection',
+            label: t('name.selection'),
+            options: MAP_SELECTIONS.map((value) => ({ value, label: words.selection(value) })),
           },
         ]
       : []),
@@ -85,10 +215,21 @@ export function SellersFilterPanel({
         ]
       : []),
   ];
-  return (
+  // A filter whose field was not offered when the panel opened (its options were not read, or the
+  // admin may not use it) has no row here, so applying the others must not drop it.
+  const [offered] = useState(() => new Set(fields.map((field) => field.id)));
+  const hidden = Object.fromEntries(
+    Object.entries(current).filter(([field]) => !offered.has(field)),
+  ) as Filters;
+  const panel = (
     <ListFilterPanel
       fields={fields}
-      values={filtersFor(view, filters)}
+      values={
+        // The days Selling looks at when none were chosen, so that they can be seen and changed.
+        canAskWhoSells && asksWhoSells(current.mapStatus)
+          ? { ...current, period: current.period ?? DEFAULT_MAP_PERIOD }
+          : current
+      }
       labels={{
         title: t('title'),
         matchAll: ts('filter.match-all'),
@@ -105,10 +246,12 @@ export function SellersFilterPanel({
       onApply={(values) =>
         onApply(
           filtersFor(view, {
+            ...hidden,
             ...(values['kind'] === undefined || values['kind'] === ''
               ? {}
               : { kind: values['kind'] }),
             ...(values['outsideArea'] === 'true' ? { outsideArea: 'true' } : {}),
+            ...mapValues(values, current.mapStatus !== undefined),
             ...(values['areaCode'] === undefined || values['areaCode'] === ''
               ? {}
               : { areaCode: values['areaCode'] }),
@@ -120,6 +263,14 @@ export function SellersFilterPanel({
       }
       close={close}
     />
+  );
+  return mapOffered ? (
+    <div className="flex flex-col gap-3">
+      {panel}
+      <p className="text-sm text-fg-muted">{t('map-help')}</p>
+    </div>
+  ) : (
+    panel
   );
 }
 

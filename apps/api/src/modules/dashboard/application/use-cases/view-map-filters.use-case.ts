@@ -1,0 +1,59 @@
+import { ok } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
+import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { MAP_STATUSES, type MapStatus } from '../../../sellers';
+import {
+  openMap,
+  SELLER_MAP_KEYS,
+  type SellerMapDependencies,
+  type SellerMapFailure,
+} from '../seller-map-flow';
+
+/** The map filters the Sellers list offers this viewer, in the words of the Market. */
+export interface MapFilterOptions {
+  /** Null, with no region, in a Market without regions. */
+  readonly regionLabel: string | null;
+  readonly regions: readonly { readonly code: string; readonly name: string }[];
+  /** Null when the viewer may not filter by postcode. */
+  readonly postcodeLabel: string | null;
+  readonly statuses: readonly MapStatus[];
+}
+
+/**
+ * `dashboard.view-map-filters` (seller map PR 4): which of the map's filters the viewer may use. It
+ * reads no seller. A Market without a map answers `seller-map.not-available`.
+ */
+export class ViewMapFilters extends UseCase<
+  Record<string, never>,
+  MapFilterOptions,
+  SellerMapFailure
+> {
+  static override readonly access: AccessDeclaration = {
+    name: 'dashboard.view-map-filters',
+    rule: { kind: 'permissions', allOf: SELLER_MAP_KEYS },
+  };
+
+  constructor(
+    gate: UseCaseGate,
+    private readonly deps: SellerMapDependencies,
+  ) {
+    super(gate);
+  }
+
+  protected async handle(
+    context: CallContext,
+  ): Promise<Result<MapFilterOptions, SellerMapFailure>> {
+    const opened = await openMap(this.deps, context, '30d');
+    if (!opened.ok) return opened;
+    const { viewer, map } = opened.value;
+    const { regionLabel, regionNames, postcodeLabel } = map.settings;
+    return ok({
+      regionLabel,
+      regions: [...regionNames].map(([code, name]) => ({ code, name })),
+      postcodeLabel: viewer.postcodes ? postcodeLabel : null,
+      statuses: MAP_STATUSES.filter(
+        (status) => viewer.orders || (status !== 'selling' && status !== 'not-selling'),
+      ),
+    });
+  }
+}

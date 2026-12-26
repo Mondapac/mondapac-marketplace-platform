@@ -5,9 +5,12 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { numberFormat } from '../shared/intl.ts';
 import { ExportFailure, csvRecords, safeFileName } from '../sales/sales-export.tsx';
+import { MAP_EXPORT_PATH } from './seller-map-filters.ts';
 import {
   SELECT_MAX,
   exportColumns,
+  filtersFor,
+  isMapQuery,
   selectorBody,
   type OptionalColumn,
   type Query,
@@ -44,10 +47,14 @@ function failureOf(status: number, body: ErrorBody | null): ExportFailure {
   return new ExportFailure('unavailable');
 }
 
+const postcodeOf = (query: Query): string | undefined =>
+  filtersFor(query.view, query.filters).postcode;
+
 /**
  * The request body of an export: the ticked ids alone (comma-separated, at most 200), or after
  * "Select all matching" the list's selector and sort, never both (the API refuses a mix). The
- * owner's name and email are never in a file, so no column asks for them.
+ * owner's name and email are never in a file, so no column asks for them. Ticked rows of a list by
+ * postcode carry the postcode, so that the audit log shows that it was opened.
  */
 export function exportBody(input: {
   readonly format: ExportFormat;
@@ -56,16 +63,27 @@ export function exportBody(input: {
   readonly columns: readonly OptionalColumn[];
 }): Record<string, unknown> {
   const columns = exportColumns(input.columns);
+  const postcode = postcodeOf(input.query);
   return {
     format: input.format,
     ...(columns === '' ? {} : { columns }),
     ...(input.selection.allMatching
       ? selectorBody(input.query)
-      : { ids: input.selection.ids.join(',') }),
+      : {
+          ids: input.selection.ids.join(','),
+          ...(postcode === undefined ? {} : { map: { postcode } }),
+        }),
   };
 }
 
+/** The seller map answers for its own filters: all the rows they match, or rows of a postcode. */
+const exportPath = (selection: SellersSelection, query: Query): string =>
+  isMapQuery(query) && (selection.allMatching || postcodeOf(query) !== undefined)
+    ? MAP_EXPORT_PATH
+    : SELLER_EXPORT_PATH;
+
 async function download(input: {
+  readonly path: string;
   readonly csrfToken: string;
   readonly format: ExportFormat;
   readonly body: Record<string, unknown>;
@@ -73,7 +91,7 @@ async function download(input: {
 }): Promise<number | null> {
   let response: Response;
   try {
-    response = await fetch(`/api/${SELLER_EXPORT_PATH}`, {
+    response = await fetch(`/api/${input.path}`, {
       method: 'POST',
       headers: {
         accept: 'text/csv, application/json',
@@ -165,6 +183,7 @@ export function SellersBulk({
     }
     setBusy(true);
     const work = download({
+      path: exportPath(selection, query),
       csrfToken,
       format,
       body: exportBody({ format, selection, query, columns }),

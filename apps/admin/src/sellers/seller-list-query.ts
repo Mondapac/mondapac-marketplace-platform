@@ -3,6 +3,7 @@
 // API validates.
 
 import { cleanColumnIds } from '../sales/columns.ts';
+import { MAP_FIELDS, hasMapFilter, mapBody, mapFiltersOf } from './seller-map-filters.ts';
 import { isStateTab, type Tab } from './types.ts';
 
 export const SEARCH_MIN = 2;
@@ -13,7 +14,13 @@ export const SELECT_MAX = 200;
 /** The API stops page numbers at this row (an identity state tab stops sooner). */
 export const MAX_PAGED_ROWS = 10_000;
 
-export const FILTER_FIELDS = ['kind', 'outsideArea', 'areaCode', 'activityId'] as const;
+export const FILTER_FIELDS = [
+  'kind',
+  'outsideArea',
+  ...MAP_FIELDS,
+  'areaCode',
+  'activityId',
+] as const;
 /** The `activityId` value of sellers that carry no business activity. */
 export const NO_ACTIVITY = 'none';
 export type FilterField = (typeof FILTER_FIELDS)[number];
@@ -58,7 +65,10 @@ export const searchOf = (q: string): string | undefined => {
   return text.length >= SEARCH_MIN ? text : undefined;
 };
 
-/** The filters a view takes: kind on awaiting review, outside-area on incomplete, area on files. */
+/**
+ * The filters a view takes: kind on awaiting review, outside-area on incomplete, those of the seller
+ * map on all, area and activity on every file view.
+ */
 export function filtersFor(view: Tab, filters: Filters): Filters {
   if (isStateTab(view)) return {};
   return {
@@ -66,13 +76,19 @@ export function filtersFor(view: Tab, filters: Filters): Filters {
     ...(view === 'incomplete' && filters.outsideArea !== undefined
       ? { outsideArea: filters.outsideArea }
       : {}),
+    ...(view === 'all' ? mapFiltersOf(filters) : {}),
     ...(filters.areaCode !== undefined ? { areaCode: filters.areaCode } : {}),
     ...(filters.activityId !== undefined ? { activityId: filters.activityId } : {}),
   };
 }
 
+/** How many filters are set; the period belongs to the map status beside it. */
 export const filterCount = (filters: Filters): number =>
-  FILTER_FIELDS.filter((field) => filters[field] !== undefined).length;
+  FILTER_FIELDS.filter((field) => field !== 'period' && filters[field] !== undefined).length;
+
+/** Whether the seller map answers the query: then only sellers on the map are listed. */
+export const isMapQuery = (query: Query): boolean =>
+  query.view === 'all' && hasMapFilter(query.filters);
 
 /** A built-in tab opened from a saved tab: the list's defaults, on that tab. */
 export const forView = (view: string): Query => ({
@@ -115,6 +131,7 @@ export function selectorBody(query: Query): Record<string, unknown> {
     ...(filters.areaCode === undefined ? {} : { areaCode: filters.areaCode }),
     ...(filters.activityId === undefined ? {} : { activityId: filters.activityId }),
     ...(q === undefined ? {} : { q }),
+    ...(isMapQuery(query) ? { map: mapBody(query.filters) } : {}),
     sort: query.sort,
     direction: query.direction,
   };
