@@ -405,6 +405,30 @@ const lastRow: Partial<AdminKpis> = {
     },
   },
   deliveryCosts: { status: 'ok', kpis: deliveryKpis },
+  guestSignUps: {
+    status: 'ok',
+    kpis: {
+      status: 'available',
+      from: day(118),
+      to: day(35),
+      withForm: {
+        guests: 12_480,
+        accounts: 312,
+        accountRateBp: 250,
+        ordered: 41,
+        orderRateBp: 1314,
+      },
+      withoutForm: {
+        guests: 12_395,
+        accounts: 236,
+        accountRateBp: 190,
+        ordered: null,
+        orderRateBp: null,
+      },
+      enoughGuests: true,
+      minimumGuests: 10_000,
+    },
+  },
 };
 const phase2Failed: Partial<AdminKpis> = {
   marketTarget: { status: 'error' },
@@ -633,6 +657,7 @@ const EVERY_KEY = [
   'settings.monthly-revenue-target.manage',
   'promotions.promotion.manage',
   'reviews.settings.view',
+  'storefront.popup.read',
   'reporting.delivery-report.view',
   'identity.seller-access.view',
   'promotions.promotion.view',
@@ -777,7 +802,7 @@ const cardsAnswer: Partial<AdminKpis> =
                       zeroResultSearches: null,
                     }
                   : scenario === 'reviews-only'
-                    ? { shoppingFunnel: null, abandonedCarts: null }
+                    ? { shoppingFunnel: null, abandonedCarts: null, guestSignUps: null }
                     : scenario === 'one-failed'
                       ? {
                           health: { ...health, listings: { status: 'error' } },
@@ -788,6 +813,10 @@ const cardsAnswer: Partial<AdminKpis> =
                             reviews: {
                               status: 'ok',
                               kpis: { status: 'not-enough-data', minimum: 5 },
+                            },
+                            guestSignUps: {
+                              status: 'ok',
+                              kpis: { status: 'no-data', from: day(118), to: day(35) },
                             },
                           }
                         : {};

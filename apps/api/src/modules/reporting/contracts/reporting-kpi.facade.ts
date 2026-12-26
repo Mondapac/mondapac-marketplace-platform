@@ -20,6 +20,7 @@ import type {
 } from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { OrdersByStateAnswer } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
 import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
+import type { GuestSignUpsAnswer } from '../application/use-cases/view-marketplace-guest-sign-ups.use-case';
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
@@ -94,6 +95,8 @@ export type {
   OrdersByStateAnswer,
   ShoppingFunnelAnswer,
 };
+export type { GuestSignUpsAnswer };
+export type { GuestSignUpResult, SignUpResultGroup } from '../domain/guest-sign-ups';
 export type { MarketReviews } from '../domain/reviews';
 export type { ZeroResultSearchesAnswer };
 export type { ZeroResultQuery, ZeroResultSearches } from '../domain/zero-result-searches';
@@ -217,6 +220,14 @@ export interface ReportingKpiFacade {
    * `reviews.settings.view`, platform admin only.
    */
   marketplaceReviews(context: CallContext): Promise<Result<MarketplaceReviewsAnswer, KpiFailure>>;
+
+  /**
+   * The guest sign-up form's comparison test over the last 12 full weeks that are counted (guest
+   * sign-up PR 3.1b): of the guests shown the form and of those not shown it, how many made an
+   * account and how many of them paid a first order within 30 days. A group under five is hidden.
+   * Never a winner. Keys `ordering.order.view` and `storefront.popup.read`, platform admin only.
+   */
+  marketplaceGuestSignUps(context: CallContext): Promise<Result<GuestSignUpsAnswer, AccessDenied>>;
 
   /**
    * The top ten texts the storefront search found nothing for in the period (dashboards v2, phase

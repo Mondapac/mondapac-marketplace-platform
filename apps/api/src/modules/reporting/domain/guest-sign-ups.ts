@@ -58,3 +58,90 @@ export class GuestSignUpTally {
 /** The instant before which a first order counts: the end of the day's 30th UTC day. */
 export const orderWindowEnd = (day: Temporal.PlainDate, days: number): Temporal.Instant =>
   day.add({ days }).toZonedDateTime({ timeZone: 'UTC' }).toInstant();
+
+/** The groups that are compared: A is shown the form, B is not. */
+export type SignUpTestGroup = 'A' | 'B';
+
+/** What one group did over the days read, before anything is hidden. */
+export type SignUpGroupTotals = Pick<GuestSignUpGroup, 'accounts' | 'ordered'>;
+
+/** Full weeks the comparison looks back. Whole weeks, so two reads cannot be told apart by a day. */
+export const SIGN_UP_RESULT_WEEKS = 12;
+
+/**
+ * Guests each group needs before the comparison says something: enough to tell a rise from 2% to
+ * 2.6% from chance (design v4, section 8).
+ */
+export const MIN_GUESTS_TO_COMPARE = 10_000;
+
+/** One group as the card shows it. Null: hidden, or (a rate) not to be worked out. */
+export interface SignUpResultGroup {
+  /** Browsers that joined the group; reported by browsers, so approximate. */
+  readonly guests: number;
+  readonly accounts: number | null;
+  /** Accounts ÷ guests, basis points. */
+  readonly accountRateBp: number | null;
+  /** Of the accounts, whose first order was paid within 30 days. */
+  readonly ordered: number | null;
+  /** Ordered ÷ accounts, basis points. */
+  readonly orderRateBp: number | null;
+}
+
+export type GuestSignUpResult =
+  /** Nothing was counted in the weeks read: no form ran, or it is not 30 days ago yet. */
+  | { readonly status: 'no-data' }
+  | {
+      readonly status: 'available';
+      readonly withForm: SignUpResultGroup;
+      readonly withoutForm: SignUpResultGroup;
+      /** Whether both groups are big enough to compare. It never names a winner: a person decides. */
+      readonly enoughGuests: boolean;
+      readonly minimumGuests: number;
+    };
+
+const rate = (part: number, whole: number): number | null =>
+  whole <= 0 || part > whole ? null : Math.round((part * 10_000) / whole);
+
+function resultGroup(guests: number, { accounts, ordered }: SignUpGroupTotals): SignUpResultGroup {
+  const tooFew = accounts < MIN_SIGN_UP_GROUP;
+  // Those who did not order can be worked out from the two totals, so they count as a group too.
+  const hideOrders =
+    tooFew || ordered < MIN_SIGN_UP_GROUP || accounts - ordered < MIN_SIGN_UP_GROUP;
+  return {
+    guests,
+    accounts: tooFew ? null : accounts,
+    accountRateBp: tooFew ? null : rate(accounts, guests),
+    ordered: hideOrders ? null : ordered,
+    orderRateBp: hideOrders ? null : rate(ordered, accounts),
+  };
+}
+
+/** The comparison from totals already added up over all days; small groups are hidden here. */
+export function guestSignUpResult(
+  guests: Readonly<Record<SignUpTestGroup, number>>,
+  totals: Readonly<Record<SignUpTestGroup, SignUpGroupTotals>>,
+): GuestSignUpResult {
+  if (guests.A + guests.B + totals.A.accounts + totals.B.accounts === 0) {
+    return { status: 'no-data' };
+  }
+  return {
+    status: 'available',
+    withForm: resultGroup(guests.A, totals.A),
+    withoutForm: resultGroup(guests.B, totals.B),
+    enoughGuests: Math.min(guests.A, guests.B) >= MIN_GUESTS_TO_COMPARE,
+    minimumGuests: MIN_GUESTS_TO_COMPARE,
+  };
+}
+
+/**
+ * The weeks the comparison reads: the last {@link SIGN_UP_RESULT_WEEKS} full weeks, Monday to
+ * Sunday in UTC, whose accounts have all had `days` days to order and a day to be counted in.
+ */
+export function signUpResultWindow(
+  today: Temporal.PlainDate,
+  days: number,
+): { readonly from: Temporal.PlainDate; readonly to: Temporal.PlainDate } {
+  const counted = today.subtract({ days: days + 1 });
+  const to = counted.subtract({ days: counted.dayOfWeek % 7 });
+  return { from: to.subtract({ days: SIGN_UP_RESULT_WEEKS * 7 - 1 }), to };
+}

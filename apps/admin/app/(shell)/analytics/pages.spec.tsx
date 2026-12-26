@@ -63,10 +63,10 @@ const PAGES = [
     title: 'Customers',
     Page: CustomersPage,
     metadata: customersMetadata,
-    sections: ['shopping-funnel', 'abandoned-carts', 'reviews'],
+    sections: ['shopping-funnel', 'abandoned-carts', 'reviews', 'guest-sign-ups'],
     opens: [ORDERS, REVIEWS],
     // The key of the customers list opens none of these figures.
-    closed: [PRODUCTS, CERTIFICATES, 'customers.customers.view'],
+    closed: [PRODUCTS, CERTIFICATES, 'customers.customers.view', 'storefront.popup.read'],
   },
 ] as const;
 

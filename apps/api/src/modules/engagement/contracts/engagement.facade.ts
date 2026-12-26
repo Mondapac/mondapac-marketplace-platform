@@ -105,6 +105,16 @@ export interface EngagementFacade {
     context: CallContext,
     request: SearchShoppersRequest,
   ): Promise<Result<readonly SearchShoppers[], SearchShoppersFailure>>;
+
+  /**
+   * How many browsers joined each group of the guest sign-up form's comparison test from `from` to
+   * `to` (UTC days, both included): group A is shown the form, group B is not. Approximate, for
+   * browsers report it. Key `storefront.popup.read` (guest sign-up PR 3.1b).
+   */
+  signUpGuests(
+    context: CallContext,
+    request: { readonly from: Temporal.PlainDate; readonly to: Temporal.PlainDate },
+  ): Promise<Result<{ readonly A: number; readonly B: number }, AccessDenied>>;
 }
 
 /**

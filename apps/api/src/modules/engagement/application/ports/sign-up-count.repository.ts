@@ -1,5 +1,5 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { SignUpStepEvent } from '../../domain/sign-up-count';
+import type { SignUpArm, SignUpStepEvent } from '../../domain/sign-up-count';
 
 /**
  * `engagement.sign_up_counts`: the daily steps of the guest sign-up popup, per group of its
@@ -17,6 +17,13 @@ export interface SignUpCountRepository {
     at: Temporal.Instant,
     event: Pick<SignUpStepEvent, 'arm' | 'device' | 'step'>,
   ): Promise<void>;
+
+  /** The `reached` steps of each group, added up from `from` to `to`, both days included. */
+  reachedByArm(
+    market: MarketContext,
+    from: Temporal.PlainDate,
+    to: Temporal.PlainDate,
+  ): Promise<Readonly<Record<SignUpArm, number>>>;
 
   /** Deletes the Market's rows of days before `day`; answers how many went. */
   purgeBefore(market: MarketContext, day: Temporal.PlainDate): Promise<number>;

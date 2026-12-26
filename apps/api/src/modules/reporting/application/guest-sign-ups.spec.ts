@@ -39,6 +39,9 @@ class FakeStore implements GuestSignUpStore {
     this.days.set(key, groups);
     return Promise.resolve(true);
   }
+  totalsByGroup() {
+    return Promise.reject(new Error('not the roll-up'));
+  }
   purgeBefore(_market: MarketContext, day: Temporal.PlainDate) {
     this.purgedBefore = day.toString();
     return Promise.resolve(3);

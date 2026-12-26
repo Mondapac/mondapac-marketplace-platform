@@ -1077,6 +1077,73 @@ export class RunningDiscountsSectionBody {
   @ApiProperty({ required: false, type: RunningDiscountsKpiBody }) kpis?: RunningDiscountsKpiBody;
 }
 
+export class GuestSignUpGroupBody {
+  @ApiProperty({
+    type: Number,
+    description: 'Browsers that joined the group. Reported by browsers, so approximate.',
+  })
+  guests!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Accounts they made, wherever on the site. Null: hidden, a group under five.',
+  })
+  accounts!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Accounts ÷ guests, in basis points. Null when hidden or not to be worked out.',
+  })
+  accountRateBp!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Accounts whose first order was paid within 30 days. Null: hidden, for it or what it leaves of the accounts is under five.',
+  })
+  ordered!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Ordered ÷ accounts, in basis points.',
+  })
+  orderRateBp!: number | null;
+}
+
+export class GuestSignUpsKpiBody {
+  @ApiProperty({
+    enum: ['available', 'no-data'],
+    description: '`no-data`: nothing was counted in these weeks.',
+  })
+  status!: string;
+  @ApiProperty({ description: 'First UTC day of the 12 weeks, whatever the period.' })
+  from!: string;
+  @ApiProperty({ description: 'Last UTC day of the 12 weeks, included.' })
+  to!: string;
+  @ApiProperty({ required: false, type: GuestSignUpGroupBody })
+  withForm?: GuestSignUpGroupBody;
+  @ApiProperty({
+    required: false,
+    type: GuestSignUpGroupBody,
+    description: 'The comparison group, which is never shown the form.',
+  })
+  withoutForm?: GuestSignUpGroupBody;
+  @ApiProperty({
+    required: false,
+    type: Boolean,
+    description:
+      'Whether both groups have `minimumGuests`. It is no verdict: a person compares the groups.',
+  })
+  enoughGuests?: boolean;
+  @ApiProperty({ required: false, type: Number })
+  minimumGuests?: number;
+}
+
+export class GuestSignUpsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: GuestSignUpsKpiBody }) kpis?: GuestSignUpsKpiBody;
+}
+
 export class ReviewsKpiBody {
   @ApiProperty({
     enum: ['available', 'not-enough-data', 'off'],
@@ -1524,6 +1591,13 @@ export class AdminKpisBody {
   })
   reviews!: ReviewsSectionBody | null;
   @ApiProperty({
+    type: GuestSignUpsSectionBody,
+    nullable: true,
+    description:
+      'The comparison test of the guest sign-up form over its own 12 weeks. Null unless `sections` names `guest-sign-ups`, and without both `ordering.order.view` and `storefront.popup.read`.',
+  })
+  guestSignUps!: GuestSignUpsSectionBody | null;
+  @ApiProperty({
     type: TopSellersSectionBody,
     nullable: true,
     description: 'Null without `commission-payouts.settlement.view`: leave the card out.',
@@ -1942,6 +2016,28 @@ function deliveryCostsSection(
   };
 }
 
+function guestSignUpsSection(
+  section: AdminKpisAnswer['guestSignUps'],
+): GuestSignUpsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { from, to, result } = section.value;
+  const window = { from: from.toString(), to: to.toString() };
+  if (result.status === 'no-data') return { status: 'ok', kpis: { status: 'no-data', ...window } };
+  const { status, withForm, withoutForm, enoughGuests, minimumGuests } = result;
+  return {
+    status: 'ok',
+    kpis: {
+      status,
+      ...window,
+      withForm: { ...withForm },
+      withoutForm: { ...withoutForm },
+      enoughGuests,
+      minimumGuests,
+    },
+  };
+}
+
 function reviewsSection(section: AdminKpisAnswer['reviews']): ReviewsSectionBody | null {
   if (section === null) return null;
   if (section.status === 'error') return { status: 'error' };
@@ -2121,6 +2217,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     commission: commissionSection(answer.commission),
     abandonedCarts: abandonedCartsSection(answer.abandonedCarts),
     reviews: reviewsSection(answer.reviews),
+    guestSignUps: guestSignUpsSection(answer.guestSignUps),
     topSellers: topSellersSection(answer.topSellers),
     topCategories: topCategoriesSection(answer.topCategories),
     health:

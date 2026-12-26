@@ -1137,3 +1137,9 @@ The two cards: "The added cards in the panel" below. The existing cards and read
   (`FE-20261226-certificates-ending-list`).
 - **Left for later:** `FE-20261226-net-sales-in-analytics`, `FE-20261226-system-requests-count-abort`,
   `FE-20261226-work-queue-cost-over-cap-limit`, `FE-20261226-work-queue-due-soon-order`.
+
+## Result of the guest sign-up form (guest sign-up PR 3.1b, 2026-12-26)
+
+The section `guestSignUps` (`?sections=guest-sign-ups`, keys `ordering.order.view` and `storefront.popup.read`) is read only
+by name: Analytics > Customers shows it, the dashboard does not. It covers its own 12 weeks, whatever the period. What it
+counts and hides is in `docs/modules/reporting/notes.md`, "The result card".

@@ -1253,6 +1253,7 @@
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
+        "guest-sign-ups": "While a sign-up form runs, guests are put in one of two groups at random: one may see the form, the other never does. An account counts for its group wherever on the site it was made. The figures cover 12 full weeks, whatever the period of the page, and end about a month ago, because each account gets 30 days for its first order. The number of guests comes from browsers, so it is approximate. Guests who logged in here before, or whose browser asks not to be tracked, are in neither group, so this is not all sign-ups. A group under 5 is hidden, and so are first orders when under 5 accounts did not order.",
         "funnel": "Signed-in shoppers with personalization on. Each step counts customer-days: each day counts distinct shoppers, and a shopper who comes back on another day counts again. Each step is the shoppers of the step before who went on. A step with fewer than 5 is hidden in each answer, and so is every step after it; it is never shown as 0. Today is counted tomorrow.",
         "reviews": "Reviews published in the last 30 days, whatever period the page shows, against the 30 days before. The average is of the stars given (1 to 5). Only counts: no text, author or product. A review hidden or removed later stops counting. Nothing is shown below 5 reviews.",
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
@@ -1561,6 +1562,25 @@
         "not-enough": "Not enough data yet",
         "not-enough-hint": "A text is shown only on a day at least {minimum} shoppers searched it.",
         "days": "{days, plural, one {# day} other {# days}} · {shoppers} shopper-days"
+      },
+      "guest-sign-ups": {
+        "title": "Guest sign-up form",
+        "scope": "With and without the form",
+        "action": "Popups",
+        "group": "Group",
+        "guests": "Guests",
+        "accounts": "Made an account",
+        "ordered": "First order in 30 days",
+        "table": "The two groups",
+        "with-form": "May see the form",
+        "without-form": "Never sees the form",
+        "of-guests": "{rate} of guests",
+        "of-accounts": "{rate} of accounts",
+        "hidden": "Hidden",
+        "none": "No results yet",
+        "none-hint": "Results appear about a month after a sign-up form goes live.",
+        "not-clear": "Not clear yet. Each group needs about {minimum} guests before a difference is likely to be more than chance.",
+        "enough": "Both groups have enough guests to compare. A small difference can still be chance."
       },
       "reviews": {
         "title": "Reviews",
