@@ -197,7 +197,13 @@ export function Points({
             <li key={reward.id}>
               <div>
                 <b>{titleOf(reward.benefit)}</b>
-                <small>{[...termsOf(reward.benefit), ...limitsOf(reward)].join(' · ')}</small>
+                <small>
+                  {/* What is said of store credit is a sentence, so it stands last. */}
+                  {(reward.benefit.kind === 'credit'
+                    ? [...limitsOf(reward), ...termsOf(reward.benefit)]
+                    : [...termsOf(reward.benefit), ...limitsOf(reward)]
+                  ).join(' · ')}
+                </small>
               </div>
               <b className="pt-cost">{t('count', { count: reward.points })}</b>
               <Action
