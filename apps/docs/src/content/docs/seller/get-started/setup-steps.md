@@ -91,6 +91,6 @@ All three steps say **Done**. She goes on to [send her application](/seller/get-
 | --------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | "A store name with "…" in it needs our approval"                      | The name claims a certificate                           | Choose another name for now                                                   |
 | "Your store can't use this invite code"                               | Your store already has an invitation, or it is approved | Clear the field and go on                                                     |
-| "We can't check invite codes right now."                              | The check is not available for a moment                 | Save again to go on. Add the code later, before your store is approved        |
+| "We can't check invite codes right now."                              | The check is not available for a moment                 | Save again: the page tries once more and goes on. You can add the code later  |
 | "We can't search addresses right now."                                | The address search is not available                     | Type the address yourself                                                     |
 | "We're not in your area yet."                                         | We open city by city                                    | Save your details and come back when we open there                             |

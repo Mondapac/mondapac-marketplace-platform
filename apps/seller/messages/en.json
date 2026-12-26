@@ -10122,7 +10122,7 @@
         "format": "An invite code has 12 letters and numbers. Check it, or clear this field to go on.",
         "not-found": "This invite code doesn't work. Check it, or clear this field to go on.",
         "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
-        "unavailable": "We can't check invite codes right now. Save again to go on without it. You can add it until your store is approved."
+        "unavailable": "We can't check invite codes right now. Save again: we try once more, and you go on either way. You can add the code until your store is approved."
       }
     }
   }

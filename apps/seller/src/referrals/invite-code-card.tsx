@@ -96,7 +96,7 @@ export function useInviteCode(
     return false;
   }
 
-  /** The first press says that codes cannot be checked now; the next one goes on without the code. */
+  /** The first press says that codes cannot be checked now; the next one tries again and goes on either way. */
   const outage = (): boolean => problem === 'unavailable' || refuse('unavailable');
 
   /** Whether the step can go on: the shop joined, or there is no code. */

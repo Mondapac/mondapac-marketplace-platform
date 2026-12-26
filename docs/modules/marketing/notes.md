@@ -304,7 +304,7 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
 - **The link** is `<seller panel>/sign-up#invite=CODE`. The part after `#` never leaves the browser, so
   the code is in no log. The sign-up page takes it out of the address bar, shows who invites
   (`seller-referral-codes/open`) and keeps the code in `sessionStorage` (`mp.invite-code`), only from a link, only
-  for this tab and only for the address that signs up with it; signing out drops it. Step 1 of the setup fills it in, or takes a typed code or a pasted link, and joins with the
+  for this tab and only for the address that signs up with it; signing out drops it, and a new sign-up in the tab, which names the inviting shop, takes it over. Step 1 of the setup fills it in, or takes a typed code or a pasted link, and joins with the
   version of the terms on the page; when none is on it, or it changed, the page shows them and waits for another press
   (seller sign-up PR 4.3, `apps/seller/src/referrals/invite-code*`). The join is no part of the application: it
   withdraws nothing. A refusal can be passed by emptying the field, an outage by another press.

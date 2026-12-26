@@ -44,7 +44,8 @@ export async function openInvite(code: string): Promise<OpenedInvite> {
 
 // The link's code stays in this tab until step 1 of the setup sends it: the account is made in
 // between. Only a code from a link is kept, never what is typed. It belongs to the address that signs
-// up with it, so another person's shop in the same tab does not get it. Storage can be blocked: the
+// up with it, so another account that signs in in the same tab does not get it. A new sign-up in that tab
+// takes it over: its page names the shop that invites. Storage can be blocked: the
 // seller then types the code.
 const KEY = 'mp.invite-code';
 
