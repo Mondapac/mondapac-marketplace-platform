@@ -79,7 +79,7 @@ export function PayoutsTable({
         : tn(`block-short.${reason}` as 'block-short.below-minimum');
     }
     if (status === 'settled') return th('settled-note', { amount: money(row.netted) });
-    if (status === 'awaiting-approval') return th('first-note');
+    if (status === 'awaiting-approval') return th('check-note');
     return '-';
   };
 

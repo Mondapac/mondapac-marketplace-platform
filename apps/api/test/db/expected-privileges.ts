@@ -879,6 +879,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'abandoned_at',
+        'above_limit_reason',
         'approved_at',
         'approved_by',
         'approved_transfer_minor',
@@ -2232,6 +2233,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['settled_at', 'state'],
     },
     'loyalty.activity_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['given'] },
+    'loyalty.point_corrections': { table: ['INSERT', 'SELECT'], columnUpdate: ['note'] },
+    'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
+    'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -2842,6 +2846,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // Accounting 0.4: an admin's permit for one transfer above the limit; insert-only (a trigger too).
+    'payments.transfer_permits': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.stripe_events': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_attempt_at', 'outcome', 'processed_at'],

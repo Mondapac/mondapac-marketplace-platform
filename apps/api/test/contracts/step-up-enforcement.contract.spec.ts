@@ -28,6 +28,7 @@ import type { StepUpActionDeclaration } from '../../src/platform/authz';
 // fail closed (503) only at request time.
 const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
+  'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
   'catalog.category-tax.change', // setCategoryTaxRule: always; CategoryMove: when inherited tax changes
@@ -36,6 +37,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
   'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
+  'loyalty.points.correct', // correctMemberPoints, in the unit that corrects or files the request
+  'loyalty.member.export', // exportMembers, in the unit that picks the rows
   'loyalty.program.publish', // publishProgram, cancelProgramChange, and switchRedemption to on: every one that saves something
   'marketing.seller-referral-terms.publish', // publishReferralTerms: every publication
   'marketing.seller-referral.decide', // decideSellerReferral: every approval of a held one

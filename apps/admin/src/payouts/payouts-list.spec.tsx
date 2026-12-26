@@ -56,6 +56,7 @@ const row = (over: Partial<PayoutListRow> = {}): PayoutListRow => ({
   outcomeCode: null,
   createdAt: '2026-11-15T23:00:00.000Z',
   stateChangedAt: '2026-11-15T23:00:00.000Z',
+  split: null,
   activeHoldId: null,
   actions: ['open', 'approve', 'place-hold'],
   ...over,
@@ -198,6 +199,20 @@ describe('Payouts list: page numbers', () => {
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
     expect(buttons).toEqual([`Actions for payout 000000A1 of ${STORE}`]);
+  });
+
+  it('says which part of a payout a row is, and nothing for a payout of one transfer', async () => {
+    serve(() =>
+      pageOf([
+        row({ split: { partNo: 1, partCount: 3, total: aud('1400000') } }),
+        row({ payoutId: payoutId(2) }),
+      ]),
+    );
+    mount();
+    await screen.findByRole('link', { name: 'Payout 000000A1' });
+    expect(screen.getAllByText(/^Part \d of \d$/).map((note) => note.textContent)).toEqual([
+      'Part 1 of 3',
+    ]);
   });
 
   it('lists exactly the actions the row names, in order, and ignores one it does not know', async () => {
@@ -356,6 +371,8 @@ describe('Payouts list: money actions', () => {
     items: [],
     accountReadiness: 'ready',
     lastBankChangeAt: null,
+    bankChangeKnown: true,
+    parts: [],
     limits: null,
     ...over,
   });

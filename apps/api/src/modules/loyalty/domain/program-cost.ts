@@ -21,6 +21,16 @@ function bestReward(rewards: readonly RewardDraft[]) {
   return best;
 }
 
+/**
+ * What points are worth when every buyer takes the reward that gives the most money for them, in minor
+ * units, rounded up. Null while no reward gives money: the points have no price yet.
+ */
+export function moneyOfPoints(rewards: readonly RewardDraft[], points: bigint): bigint | null {
+  const best = bestReward(rewards);
+  if (best === null) return null;
+  return points <= 0n ? 0n : up(points * best.amountMinor, best.points);
+}
+
 export interface ProgramCost {
   /** Per range that is on: what 100 major units of goods cost, in minor units. */
   readonly rows: readonly {

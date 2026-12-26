@@ -5254,7 +5254,7 @@ describe('relay of the wallet and step-up routes', () => {
       'http://api.test/commission-payouts/admin/payouts',
     );
     // Every state of the list's Status filter crosses, the ones the All view shows too.
-    for (const state of ['pending', 'voided', 'settled-by-netting']) {
+    for (const state of ['pending', 'queued', 'voided', 'settled-by-netting']) {
       const other = await run(
         'GET',
         `commission-payouts/admin/payouts?status=${state}`,
@@ -5293,12 +5293,12 @@ describe('relay of the wallet and step-up routes', () => {
     );
     const file = await run(
       'GET',
-      `commission-payouts/admin/payouts/export?format=xlsx&columns=gross,outcome&ids=${id}&view=paid&page=2`,
+      `commission-payouts/admin/payouts/export?format=xlsx&columns=gross,outcome,part&ids=${id}&view=paid&page=2`,
       readHeaders,
     );
     expect(file.response.status).toBe(200);
     expect(file.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/payouts/export?format=xlsx&columns=gross%2Coutcome&ids=${id}&view=paid`,
+      `http://api.test/commission-payouts/admin/payouts/export?format=xlsx&columns=gross%2Coutcome%2Cpart&ids=${id}&view=paid`,
     );
   });
 

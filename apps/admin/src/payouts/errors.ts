@@ -4,6 +4,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'commission-payouts.payout.amount-changed': 'amount-changed',
   'commission-payouts.payout.not-awaiting-approval': 'not-awaiting',
   'commission-payouts.payout-not-found': 'not-found',
+  'commission-payouts.payout.above-limit-reason-required': 'reason-required',
+  'commission-payouts.payout.above-limit-not-allowed': 'above-limit-denied',
+  'commission-payouts.payout.account-not-ready': 'account-not-ready',
   'access.denied': 'denied',
   'validation.failed': 'unknown',
   'request.csrf': 'session',
@@ -18,4 +21,9 @@ export function approveProblemOf(failure: ApiFailure): string {
 }
 
 /** Problems after which the payout on screen is out of date and the list must be read again. */
-export const STALE_PROBLEMS: readonly string[] = ['amount-changed', 'not-awaiting', 'not-found'];
+export const STALE_PROBLEMS: readonly string[] = [
+  'amount-changed',
+  'not-awaiting',
+  'not-found',
+  'reason-required',
+];

@@ -403,7 +403,7 @@ export function PayoutsList({
     const row = rows?.find((entry) => entry.payoutId === done.payoutId);
     setApproving(null);
     toast.success(
-      tp('approved-notice', {
+      tp(row === undefined || row.split === null ? 'approved-notice' : 'approved-notice-parts', {
         amount: formatMinor(done.transfer.amountMinor, done.transfer.currency, locale),
         seller: row === undefined ? tp('approved-notice-seller') : storeOf(row),
       }),
