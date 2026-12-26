@@ -54,7 +54,7 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       lastId: null,
     },
     {
-      rule: 'gst-evidence',
+      rule: 'tax-status-evidence',
       fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
       inForce: { ...starting, values: market === 'AU' ? { retentionDays: 2557 } : null },
       lastId: null,
@@ -95,9 +95,14 @@ const waiting = (one = version()): LawRules => {
   };
 };
 const preview = (patch: Partial<LawRulePreview> = {}): LawRulePreview => ({
-  ...{ rule: 'gst-evidence', before: { retentionDays: 2557 }, after: { retentionDays: 1827 } },
+  ...{
+    rule: 'tax-status-evidence',
+    before: { retentionDays: 2557 },
+    after: { retentionDays: 1827 },
+  },
   ...{ startsAt: '2027-02-28T14:00:00Z', noticeHours: 720, tooEarly: false },
-  ...{ earliestDay: '2027-01-27', subject: 'gst-evidence:abc' },
+  cancelNoticeHours: 0,
+  ...{ earliestDay: '2027-01-27', subject: 'tax-status-evidence:abc' },
   ...patch,
 });
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -213,11 +218,11 @@ describe('the Rules page', () => {
     press('Check change');
     expect(await screen.findByText('Keep for: from 2,557 days to 1,827 days.')).toBeTruthy();
     const change = {
-      ...{ rule: 'gst-evidence', values: { retentionDays: 1827 }, followsId: null },
+      ...{ rule: 'tax-status-evidence', values: { retentionDays: 1827 }, followsId: null },
       ...{ startsNow: false, startsOn: '2027-03-01' },
     };
     expect(sentTo(PREVIEW).map(([, , body]) => body)).toEqual([change]);
-    expect(screen.getByText(/deleted for good/)).toBeTruthy();
+    expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
     expect(screen.getByText('1 Mar 2027, 00:00 Brisbane')).toBeTruthy();
 
     press('Schedule');

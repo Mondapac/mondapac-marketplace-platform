@@ -9,6 +9,7 @@ import {
   SORTS,
   defaultDirection,
   filterCount,
+  filtersInView,
   filtersOf,
   isView,
   type Direction,
@@ -47,11 +48,12 @@ export function payloadOf(query: Query, paging: ListPagingMode): SavedPayload {
 
 /** The query a saved filter opens, on its first page; a value the list does not know is dropped. */
 export function queryOf(payload: SavedPayload): Query {
+  const view = isView(payload.view) ? payload.view : DEFAULT_QUERY.view;
   const sort = SORTS.find((value) => value === payload.sort) ?? DEFAULT_QUERY.sort;
   return {
     ...DEFAULT_QUERY,
-    view: isView(payload.view) ? payload.view : DEFAULT_QUERY.view,
-    filters: filtersOf(stringsOf(payload.filters)),
+    view,
+    filters: filtersInView(filtersOf(stringsOf(payload.filters)), view),
     sort,
     direction: payload.direction ?? defaultDirection(sort),
   };

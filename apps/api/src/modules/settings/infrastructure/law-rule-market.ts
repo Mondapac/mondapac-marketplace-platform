@@ -31,7 +31,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
           ? null
           : { requiredMinor: limits.required, buyerDetailsMinor: limits.buyerDetails },
       'tax-year': startMonth === undefined ? null : { startMonth },
-      'gst-evidence': retentionDays === undefined ? null : { retentionDays },
+      'tax-status-evidence': retentionDays === undefined ? null : { retentionDays },
       'was-price': promotions?.wasPrice ?? null,
       'marketing-mail':
         quiet === undefined

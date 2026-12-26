@@ -67,10 +67,37 @@ const steps = {
     await dialog.getByLabel('Reason').selectOption('duplicate');
   },
 };
-const everywhere = ['list'];
-for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 768, 375]) {
-    const names = width === 1280 ? Object.keys(steps) : [...everywhere, 'filter', 'actions'];
+const giveOpen = async (page) => {
+  await page.getByRole('button', { name: 'Give credit' }).click();
+  await page.getByRole('dialog', { name: 'Give credit' }).waitFor();
+};
+const giveFor = async (page, amount) => {
+  await giveOpen(page);
+  await page.getByRole('combobox', { name: 'Customer' }).click();
+  await page.getByRole('option', { name: /Ada/ }).click();
+  await page.getByLabel(/^Amount/).fill(amount);
+  await page.getByLabel('Reason').selectOption('goodwill');
+};
+const giveSend = async (page, amount) => {
+  await giveFor(page, amount);
+  await page.getByRole('dialog').getByRole('button', { name: 'Give credit' }).click();
+  await page.getByRole('button', { name: 'Give again' }).waitFor();
+};
+Object.assign(steps, {
+  give: giveOpen,
+  'give-customer': (page) => giveFor(page, '25'),
+  'give-done': (page) => giveSend(page, '25'),
+  'give-pending': (page) => giveSend(page, '90'),
+});
+const everywhere = ['list', 'give', 'give-customer', 'give-pending'];
+// SHOTS=give,list WIDTHS=360 SCHEMES=light takes a part of them.
+const part = (name, all) => process.env[name]?.split(',') ?? all;
+for (const scheme of part('SCHEMES', ['light', 'dark'])) {
+  for (const width of part('WIDTHS', ['1280', '768', '360']).map(Number)) {
+    const names = part(
+      'SHOTS',
+      width >= 1280 ? Object.keys(steps) : [...everywhere, 'filter', 'actions'],
+    );
     for (const name of names) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },

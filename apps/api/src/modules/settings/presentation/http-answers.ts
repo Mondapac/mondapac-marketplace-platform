@@ -19,6 +19,7 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.law-rule-not-found': 404,
   'settings.law-rule-started': 409,
   'settings.law-rule-followed': 409,
+  'settings.law-rule-cancel-notice': 409,
   // Blocked words page (unified blocked words phase 3).
   'blocked-words.category-not-found': 404,
   'blocked-words.category-not-empty': 409,

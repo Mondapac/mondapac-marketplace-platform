@@ -6,7 +6,7 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 // Settings pages moved under /settings (settings hub). The old addresses keep working with a
 // permanent redirect, so bookmarks and links in sent emails still land on the page. The query
-// string is kept. `/wallet/credits` and `/wallet/credit-requests` are not settings and stay put.
+// string is kept.
 export const settingsRedirects = [
   { source: '/delivery-settings', destination: '/settings/delivery' },
   { source: '/fleet-selection', destination: '/settings/fleets' },
@@ -20,6 +20,10 @@ export const settingsRedirects = [
   },
   // Social media moved under Settings › Storefront as its own tab (18 Dec 2026).
   { source: '/settings/social-media', destination: '/settings/storefront/social-media' },
+  // Accounting PR 0.5: Issue credit and Credit approvals became the one Store credit page. It reads
+  // `?customer=`, `?view=` and the older `?status=` of both.
+  { source: '/wallet/credits', destination: '/store-credit' },
+  { source: '/wallet/credit-requests', destination: '/store-credit' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
 const config: NextConfig = {

@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { useSelectLabels } from '../attributes/select-labels.ts';
 import { localToInstant } from '../content/slides/zone-time.ts';
-import { searchOf } from '../customers/list-types.ts';
+import { CustomerSelect, type PickedCustomer } from '../customers/customer-select.tsx';
 import type { AdminOrderPage, AdminOrderRow } from '../orders/types.ts';
 import { shortDateInZone, shortInstantInZone } from '../shared/format.ts';
 import { partsText } from '../shared/intl.ts';
@@ -47,10 +47,7 @@ import {
 import { useRead, useSearchOptions } from './use-options.ts';
 
 /** A customer as the dropdown and the customer's own page name them. */
-export interface CouponCustomer {
-  readonly accountId: string;
-  readonly name: string;
-}
+export type CouponCustomer = PickedCustomer;
 
 type Field = 'customer' | 'promotion' | 'order' | 'amount' | 'reason' | 'note' | 'uses' | 'ends';
 type Errors = Partial<Record<Field, string>>;
@@ -421,7 +418,7 @@ function GiveForm({
         </div>
       )}
       {fixedCustomer ? null : (
-        <CustomerField
+        <CustomerSelect
           value={customer}
           error={errors.customer}
           csrfToken={csrfToken}
@@ -541,12 +538,6 @@ function GiveForm({
   );
 }
 
-interface FoundCustomer {
-  readonly accountId: string;
-  readonly email: string;
-  readonly displayName: string | null;
-}
-const CHOICES = 20;
 /** One full page: a part of an order number is looked for in the customer's latest orders. */
 const ORDER_CHOICES = 100;
 /** An order number as it is compared: case, dashes and spaces do not matter, O is 0, I and L are 1. */
@@ -567,67 +558,6 @@ function ordersOf(orders: readonly AdminOrderRow[], text: string): readonly Admi
   if (isWholeOrderNumber(text)) return orders;
   const typed = orderKey(text);
   return orders.filter((row) => orderKey(row.reference).includes(typed));
-}
-
-function CustomerField({
-  value,
-  error,
-  csrfToken,
-  onChange,
-}: {
-  readonly value: CouponCustomer | null;
-  readonly error: string | undefined;
-  readonly csrfToken: string;
-  readonly onChange: (customer: CouponCustomer | null) => void;
-}) {
-  const t = useTranslations('coupons.give.customer');
-  const labels = useSelectLabels();
-  const ask = useCallback(
-    (text: string) => {
-      // Shorter text than the list can search shows the newest customers.
-      const q = searchOf(text);
-      return callApi<{ readonly items: readonly FoundCustomer[] }>(
-        'POST',
-        'customers/admin/list',
-        {
-          view: 'all',
-          ...(q === undefined ? {} : { q }),
-          sort: 'joined',
-          direction: 'desc',
-          page: 1,
-          pageSize: CHOICES,
-        },
-        csrfToken,
-      );
-    },
-    [csrfToken],
-  );
-  const found = useSearchOptions(ask, (one: FoundCustomer) => {
-    const name = one.displayName?.trim() ?? '';
-    return name === ''
-      ? { value: one.accountId, label: one.email }
-      : { value: one.accountId, label: name, description: one.email };
-  });
-  return (
-    <SearchSelect
-      label={t('label')}
-      placeholder={t('choose')}
-      alwaysSearch
-      required
-      labels={labels}
-      options={found.options}
-      {...(found.optionsFor === undefined ? {} : { optionsFor: found.optionsFor })}
-      loading={found.loading}
-      loadError={found.failed ? t('failed') : undefined}
-      onRetry={found.retry}
-      onSearch={found.onSearch}
-      error={error}
-      value={value === null ? null : { value: value.accountId, label: value.name }}
-      onChange={(option) =>
-        onChange(option === null ? null : { accountId: option.value, name: option.label })
-      }
-    />
-  );
 }
 
 /** A paid order of the customer, by its number, the newest first. */

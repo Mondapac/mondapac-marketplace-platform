@@ -14,7 +14,7 @@ export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 export type LawRuleCode =
   | 'invoice-limits'
   | 'tax-year'
-  | 'gst-evidence'
+  | 'tax-status-evidence'
   | 'was-price'
   | 'marketing-mail'
   | 'points-notice'
@@ -78,6 +78,8 @@ export interface LawRulePreview {
   /** Null: as soon as it is confirmed. */
   readonly startsAt: string | null;
   readonly noticeHours: number;
+  /** It can be cancelled until this long before its start; 0: until a minute before. */
+  readonly cancelNoticeHours: number;
   readonly tooEarly: boolean;
   /** `YYYY-MM-DD` in the Market's zone. */
   readonly earliestDay: string;

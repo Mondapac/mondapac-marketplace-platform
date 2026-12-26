@@ -175,7 +175,9 @@ export class AdminLawRulesController {
   @ApiNotFoundResponse({ ...ERROR, description: 'settings.law-rule-not-found' })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'settings.conflict, settings.law-rule-started or settings.law-rule-followed',
+    description:
+      'settings.conflict, settings.law-rule-started, settings.law-rule-followed, ' +
+      'settings.law-rule-cancel-notice or tax.second-admin-no-step',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   cancel(

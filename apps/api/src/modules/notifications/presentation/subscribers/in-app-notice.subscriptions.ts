@@ -47,7 +47,7 @@ import { LanguageTurnedOff } from '../../../languages';
 import { StorefrontPageScheduleAlertEvent, StorefrontSliderAlertEvent } from '../../../storefront';
 import { CampaignBudgetAlerted } from '../../../marketing';
 import { WalletBooksMismatched } from '../../../wallet';
-import { AiInHouseRolledBack, LawRuleRiskScheduled } from '../../../settings';
+import { AiInHouseRolledBack, LawRuleRiskDecided } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
 import { DeliveryFallbackOverCap } from '../../../shipping';
 import { BusinessFileSubmitted, SellerActivityChangeRequestDecided } from '../../../sellers';
@@ -692,9 +692,9 @@ export function inAppNoticeSubscriptions(
     }),
     subscription({
       name: ADMIN_LAW_RULE_RISK_NOTICE_SUBSCRIBER,
-      event: LawRuleRiskScheduled,
+      event: LawRuleRiskDecided,
       handle: (event, delivery, context) =>
-        lawRuleRisk({ kind: ADMIN_LAW_RULE_RISK, rule: event.payload.rule }, delivery, context),
+        lawRuleRisk({ kind: ADMIN_LAW_RULE_RISK, ...event.payload }, delivery, context),
     }),
     subscription({
       name: ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER,

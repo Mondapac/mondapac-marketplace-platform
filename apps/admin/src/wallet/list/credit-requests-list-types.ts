@@ -9,7 +9,8 @@ export const PAGE_SIZES = [25, 50, 100] as const;
 export const SELECTION_MAX = 200;
 /** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
 export { MAX_PAGED_ROWS } from '@mondapac/ui';
-/** A pasted id is 36 characters; the box takes a little more, for spaces around it. */
+/** The API's limits of a search by name or email (`CREDIT_SEARCH`); an id is shorter. */
+export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 80;
 
 /** The views (tabs): the older queue's three, then every request. */
@@ -28,6 +29,12 @@ export const ROW_ACTIONS = ['open', 'approve', 'reject'] as const;
 export type RowAction = (typeof ROW_ACTIONS)[number];
 
 export interface CreditListRow extends AdminCredit {
+  /** The customer's name and sign-in email; null when unknown or not for this admin. */
+  readonly customerName?: string | null;
+  readonly customerEmail?: string | null;
+  /** The admins' names; null when unknown. */
+  readonly requestedByName?: string | null;
+  readonly decidedByName?: string | null;
   readonly actions: readonly string[];
 }
 
@@ -42,6 +49,13 @@ export interface CreditListPage {
   readonly pageSize: number;
   /** Previous and next: the cursor of the next page, null on the last one. */
   readonly nextCursor: string | null;
+  /**
+   * Whether the customers' names are in the rows: `hidden` for an admin who may not see them (a
+   * search by name then finds nothing), `unavailable` when they could not be read just now.
+   */
+  readonly names?: 'shown' | 'hidden' | 'unavailable';
+  /** More customers match the words than one search looks at: some requests may be missing. */
+  readonly searchCapped?: boolean;
 }
 
 export const FILTER_FIELDS = [
@@ -56,6 +70,14 @@ export type FilterField = (typeof FILTER_FIELDS)[number];
 /** One status inside the view (the API's `status`). */
 export const STATUSES = ['granted', 'pending', 'approved', 'rejected', 'expired'] as const;
 export type StatusFilter = (typeof STATUSES)[number];
+
+/** The statuses each view holds: the API refuses a status outside the view asked for. */
+export const VIEW_STATUSES: Readonly<Record<View, readonly StatusFilter[]>> = {
+  pending: ['pending'],
+  decided: ['approved', 'rejected', 'expired'],
+  granted: ['granted'],
+  all: STATUSES,
+};
 
 export const REASONS = CREDIT_REASONS;
 export type ReasonFilter = (typeof REASONS)[number];
@@ -98,9 +120,15 @@ export function filtersOf(values: Readonly<Record<string, string | undefined>>):
   };
 }
 
+/** The filters without a status that `view` does not hold; the same object when nothing goes. */
+export function filtersInView(filters: Filters, view: View): Filters {
+  const { status, ...rest } = filters;
+  return status === undefined || VIEW_STATUSES[view].includes(status) ? filters : rest;
+}
+
 export interface Query {
   readonly view: View;
-  /** The search box as typed: a request id or a customer account id (exact). */
+  /** The search box as typed: a customer (name or email), or a request or customer account id. */
   readonly q: string;
   readonly filters: Filters;
   readonly sort: Sort;

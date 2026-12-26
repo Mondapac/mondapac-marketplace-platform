@@ -104,7 +104,7 @@ export {
   AiInHouseRolledBack,
   BLOCKED_WORDS_CHANGES,
   BlockedWordsChanged,
-  LawRuleRiskScheduled,
+  LawRuleRiskDecided,
 } from '../domain/events';
 export {
   SETTINGS_AGENTS_MANAGE,

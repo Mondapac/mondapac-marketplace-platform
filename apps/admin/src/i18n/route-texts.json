@@ -90,7 +90,7 @@
     "settings.leave",
     "translations"
   ],
-  "(shell)/coupons": ["attributes.select", "coupons", "promotions.unavailable"],
+  "(shell)/coupons": ["attributes.select", "coupons", "customer-select", "promotions.unavailable"],
   "(shell)/payouts": ["orders.reference", "payouts"],
   "(shell)/pickups": [
     "orders.actions.pickup",
@@ -291,6 +291,7 @@
     "offer-review.first",
     "offer-review.reason"
   ],
+  "(shell)/store-credit": ["attributes.select", "customer-select", "orders.reference", "wallet"],
   "(shell)/content/menus": [
     "attributes.select",
     "content.mega-menus",
@@ -372,7 +373,6 @@
     "identity.roles",
     "settings.danger"
   ],
-  "(shell)/wallet/credits": ["wallet"],
   "(shell)/points-program": [
     "points-program",
     "promotions.unavailable",
@@ -548,6 +548,7 @@
     "account-deletion.requests",
     "attributes.select",
     "coupons",
+    "customer-select",
     "customers.activity",
     "customers.edit",
     "customers.email",
@@ -631,7 +632,6 @@
   "(shell)/settings/blocked-words": ["blocked-words"],
   "(shell)/settings/review-policy": ["certificates.types.only-approver", "system-requests"],
   "(shell)/settings/service-areas": ["serviceAreas"],
-  "(shell)/wallet/credit-requests": ["orders.reference", "wallet"],
   "(shell)/settings/free-delivery": [
     "free-delivery-list",
     "promotions.unavailable",

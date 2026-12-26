@@ -9,11 +9,13 @@ import { walletProblemOf } from '../errors.ts';
 import { wordFor } from '../labels.ts';
 import { formatMinor } from '../money.ts';
 import { REJECT_REASONS, type AdminCredit } from '../types.ts';
+import type { CreditListRow } from './credit-requests-list-types.ts';
+import { customerLabel } from './credit-requests-table.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
 
 export type DecideAsk = {
   readonly kind: 'approve' | 'reject';
-  readonly row: AdminCredit;
+  readonly row: CreditListRow;
 } | null;
 
 /**
@@ -81,7 +83,16 @@ export function CreditDecideDialogs({
   const row = ask?.row ?? null;
   const reference = row === null ? '' : shortId(row.id);
   const amount = row === null ? '' : formatMinor(row.amount, row.currency, locale);
-  const customer = row === null ? '' : shortId(row.customerAccountId);
+  // With the email beside the name, so two customers of one name are not mixed up; the whole id
+  // when this admin may see neither: money is never decided on a part of an id.
+  const customer =
+    row === null
+      ? ''
+      : row.customerName && row.customerEmail
+        ? tl('customer-with-email', { name: row.customerName, email: row.customerEmail })
+        : (row.customerName ??
+          row.customerEmail ??
+          tl('customer-by-id', { id: row.customerAccountId }));
 
   return (
     <>
@@ -146,7 +157,7 @@ export function CreditDetailsDialog({
   zone,
   onClose,
 }: {
-  readonly row: AdminCredit | null;
+  readonly row: CreditListRow | null;
   readonly accountId: string;
   readonly zone: string;
   readonly onClose: () => void;
@@ -155,8 +166,8 @@ export function CreditDetailsDialog({
   const tl = useTranslations('wallet.list');
   const locale = useLocale();
   const none = tl('none');
-  const person = (id: string | null) =>
-    id === null ? null : id === accountId ? tl('you') : shortId(id);
+  const person = (id: string | null, name: string | null | undefined) =>
+    id === null ? null : id === accountId ? tl('you') : <bdi>{name ?? shortId(id)}</bdi>;
   const when = (iso: string | null) =>
     iso === null ? null : shortInstantInZone(iso, locale, zone);
   const own = row !== null && row.requestedBy === accountId && row.status === 'pending';
@@ -180,6 +191,26 @@ export function CreditDetailsDialog({
             missing={none}
             rows={[
               {
+                label: tl('details.customer'),
+                value:
+                  row.customerName || row.customerEmail ? (
+                    <span className="flex flex-col wrap-anywhere">
+                      <bdi>{customerLabel(row)}</bdi>
+                      {row.customerName && row.customerEmail ? (
+                        <bdi className="text-sm text-fg-muted">{row.customerEmail}</bdi>
+                      ) : null}
+                    </span>
+                  ) : null,
+              },
+              {
+                label: tl('details.customer-id'),
+                value: <span className="wrap-anywhere">{row.customerAccountId}</span>,
+              },
+              {
+                label: tl('details.requested-by'),
+                value: person(row.requestedBy, row.requestedByName),
+              },
+              {
                 label: tl('details.note'),
                 value:
                   row.note === null ? null : (
@@ -195,7 +226,7 @@ export function CreditDetailsDialog({
                     ? null
                     : wordFor(t, 'result.approval-reason', row.approvalReason),
               },
-              { label: tl('details.decided-by'), value: person(row.decidedBy) },
+              { label: tl('details.decided-by'), value: person(row.decidedBy, row.decidedByName) },
               { label: tl('details.decided'), value: when(row.decidedAt) },
               {
                 label: tl('details.decision-reason'),

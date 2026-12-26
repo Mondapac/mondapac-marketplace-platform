@@ -641,6 +641,9 @@ export async function expireAdminCredits(
 
 export interface CustomerWalletSummary {
   readonly customerAccountId: Id<'Account'>;
+  /** Who receives the credit; null when unknown, or when this admin may not see customers. */
+  readonly customerName: string | null;
+  readonly customerEmail: string | null;
   readonly currency: string;
   readonly marketStatus: WalletStatus;
   /** `none` while the customer was never granted credit. */
@@ -670,6 +673,8 @@ export async function viewCustomerWallet(
   if (policy === null) return err({ code: 'wallet.unavailable' });
   const unknownCustomer = await customerCheck(deps, context, customer);
   if (unknownCustomer !== null) return err(unknownCustomer);
+  const names = await deps.people.customers(context, [customer]);
+  const name = typeof names === 'string' ? undefined : names.get(customer);
   const now = deps.clock.now();
   return deps.unitOfWork.run<CustomerWalletSummary, AdminCreditFailure>(
     context.market,
@@ -690,6 +695,8 @@ export async function viewCustomerWallet(
       const room = policy.balanceCapMinor - balance.availableMinor - balance.heldMinor;
       return ok({
         customerAccountId: customer,
+        customerName: name?.displayName ?? null,
+        customerEmail: name?.email ?? null,
         currency: policy.currency,
         marketStatus,
         accountStatus: wallet?.status ?? 'none',

@@ -31,6 +31,9 @@ import { useTaxCall } from './use-tax-call.ts';
 
 const HOURS_A_DAY = 24;
 
+/** Brings what just appeared into view, on a phone too. */
+const scrollTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ block: 'nearest' });
+
 /** Moves to the first field at fault after each try. */
 function useFirstProblem(tries: number) {
   const form = useRef<HTMLDivElement>(null);
@@ -107,6 +110,11 @@ export function LawRuleChangeDialog({
   const [tries, setTries] = useState(0);
   const [confirms, setConfirms] = useState(0);
   const form = useFirstProblem(preview === null ? tries : confirms);
+  const top = useRef<HTMLDivElement>(null);
+  // The second step takes the place of the first: a screen reader starts at what changes.
+  useEffect(() => {
+    if (preview !== null) top.current?.focus();
+  }, [preview]);
 
   const tried = tries > 0;
   const firstDay = firstStartDay(page.now, timeZone);
@@ -217,7 +225,11 @@ export function LawRuleChangeDialog({
               {t('change.follows', { at: startInMarket(last.startsAt, locale, timeZone) })}
             </Banner>
           ) : null}
-          {tried && same ? <Banner tone="attention">{t('change.same')}</Banner> : null}
+          {tried && same ? (
+            <div ref={scrollTo}>
+              <Banner tone="attention">{t('change.same')}</Banner>
+            </div>
+          ) : null}
           {rule.fields.map((field, i) => {
             const shared = {
               label: t(`field.${field.name}.label`, { currency }),
@@ -275,7 +287,13 @@ export function LawRuleChangeDialog({
     );
   }
 
-  const { before, after, startsAt, noticeHours, tooEarly, earliestDay } = preview;
+  const { before, after, startsAt, noticeHours, cancelNoticeHours, tooEarly, earliestDay } =
+    preview;
+  // Files are deleted for good: said as a warning, not in passing.
+  const deletes =
+    rule.rule === 'tax-status-evidence' &&
+    (before === null || after.retentionDays! < before.retentionDays!);
+  const effect = t(`rule.${rule.rule}.${deletes ? 'effect-shorter' : 'effect'}`);
   const changes = rule.fields
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
@@ -316,17 +334,21 @@ export function LawRuleChangeDialog({
       }
     >
       <div ref={form} className="flex flex-col gap-4">
+        <div ref={top} tabIndex={-1} className="sr-only">
+          {t('review.title', { name })}
+        </div>
         {refusal}
         {tooEarly ? (
           <Banner tone="attention">
             {noticeHours === 0
               ? t('review.after-other', { day: dayText(earliestDay) })
-              : t('review.too-early', {
+              : t(`rule.${rule.rule}.too-early`, {
                   days: noticeHours / HOURS_A_DAY,
                   day: dayText(earliestDay),
                 })}
           </Banner>
         ) : null}
+        {deletes ? <Banner tone="critical">{effect}</Banner> : null}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
           <div>
             <dt className="text-sm text-fg-muted">{t('review.changes')}</dt>
@@ -336,20 +358,26 @@ export function LawRuleChangeDialog({
                   <li key={change}>{change}</li>
                 ))}
               </ul>
-              <p className="m-0 mt-1 text-sm text-fg-muted">{t(`rule.${rule.rule}.effect`)}</p>
+              {deletes ? null : <p className="m-0 mt-1 text-sm text-fg-muted">{effect}</p>}
             </dd>
           </div>
-          <div>
-            <dt className="text-sm text-fg-muted">{t('col.starts')}</dt>
-            <dd className="m-0">
-              {startsAt === null ? t('review.at-once') : startInMarket(startsAt, locale, timeZone)}
-              {tooEarly ? null : (
+          {tooEarly ? null : (
+            <div>
+              <dt className="text-sm text-fg-muted">{t('col.starts')}</dt>
+              <dd className="m-0">
+                {startsAt === null
+                  ? t('review.at-once')
+                  : startInMarket(startsAt, locale, timeZone)}
                 <p className="m-0 mt-1 text-sm text-fg-muted">
-                  {t(startsAt === null ? 'review.final-now' : 'review.final-day')}
+                  {startsAt === null
+                    ? t('review.final-now')
+                    : cancelNoticeHours === 0
+                      ? t('review.final-day')
+                      : t('review.final-notice', { days: cancelNoticeHours / HOURS_A_DAY })}
                 </p>
-              )}
-            </dd>
-          </div>
+              </dd>
+            </div>
+          )}
         </dl>
         {tooEarly ? null : (
           <>

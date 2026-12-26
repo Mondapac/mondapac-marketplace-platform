@@ -23,20 +23,13 @@ BEGIN
 END; $$;
 
 ALTER TABLE "settings"."law_rule_versions"
-  DROP CONSTRAINT "law_rule_versions_values_check",
-  ADD CONSTRAINT "law_rule_versions_values_check" CHECK (
-    CASE
-      WHEN jsonb_typeof("values") <> 'object' THEN false
-      WHEN "rule" = 'gst-evidence' THEN "values" - 'retentionDays' = '{}'::jsonb
-        AND "settings"."law_rule_number_fits"("values" -> 'retentionDays', 1827, 7305)
-      WHEN "rule" = 'invoice-limits' THEN "values" - 'requiredMinor' - 'buyerDetailsMinor' = '{}'::jsonb
-        AND "settings"."law_rule_number_fits"("values" -> 'requiredMinor', 0, 100000000)
-        AND "settings"."law_rule_number_fits"("values" -> 'buyerDetailsMinor', 0, 100000000)
-        AND ("values" -> 'requiredMinor') <= ("values" -> 'buyerDetailsMinor')
-      WHEN "rule" = 'tax-year' THEN "values" - 'startMonth' = '{}'::jsonb
-        AND "settings"."law_rule_number_fits"("values" -> 'startMonth', 1, 12)
-      ELSE false
-    END);
+  DROP CONSTRAINT "law_rule_versions_rule_check",
+  DROP CONSTRAINT "law_rule_versions_marketing_mail_check",
+  DROP CONSTRAINT "law_rule_versions_plan_notice_check",
+  DROP CONSTRAINT "law_rule_versions_points_notice_check",
+  DROP CONSTRAINT "law_rule_versions_was_price_check",
+  ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
+    "rule" IN ('invoice-limits', 'tax-status-evidence', 'tax-year'));
 
 ALTER TABLE "loyalty"."program_versions"
   DROP CONSTRAINT "program_versions_notice_check",

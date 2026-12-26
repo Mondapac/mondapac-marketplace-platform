@@ -1,5 +1,6 @@
 -- Reverses 20261225188610_settings_law_rules. Refused once a version has started: the release before
--- would go back to the Market's configuration without a word. Not yet started ones are lost.
+-- would go back to the Market's configuration without a word. Not yet started ones and the
+-- cancelled history are lost.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
