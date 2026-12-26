@@ -124,6 +124,52 @@ model ReportingSalesEntry {
   @@schema("reporting")
 }
 
+/// The seller's tax on one document (tax section PR 2.1): a paid seller order (`kind` sale, its order
+/// confirmation) or a succeeded refund (`kind` refund, its credit note), written in the same unit as
+/// its fact above. Everything comes from what was frozen on the order (ADR-0073); nothing is worked
+/// out again and an unknown is never 0. Amounts are positive and include tax. The seller's goods are
+/// in exactly one of the four parts; the delivery is Mondapac's supply and kept apart, so the parts
+/// and the delivery add up to the document.
+model ReportingSellerTaxFact {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// sale | refund (CHECK).
+  kind               String   @db.VarChar(8)
+  /// The seller order of a sale, the refund of a refund.
+  sourceId           String   @map("source_id") @db.Uuid
+  orderId            String   @map("order_id") @db.Uuid
+  sellerOrderId      String   @map("seller_order_id") @db.Uuid
+  sellerId           String   @map("seller_id") @db.Uuid
+  currency           String   @db.Char(3)
+  /// When the order was paid, or the refund succeeded.
+  occurredAt         DateTime @map("occurred_at") @db.Timestamptz(6)
+  /// The seller's own IANA zone when the fact was first recorded, and the day in it. Not the Market
+  /// day of the other tables. The zone never changes: a seller who moves keeps its past days.
+  sellerZone         String   @map("seller_zone") @db.VarChar(64)
+  sellerDay          DateTime @map("seller_day") @db.Date
+  /// registered | not-registered | unknown (CHECK), as frozen on the seller order at placement.
+  sellerStatus       String   @map("seller_status") @db.VarChar(16)
+  /// False when a line has no saved tax: the document's tax is then not known.
+  taxRecorded        Boolean  @map("tax_recorded")
+  /// Goods taxed above 0; goods at 0 because of what they are; goods at 0 because the seller was not
+  /// registered; goods without a saved tax.
+  taxableAmount      BigInt   @map("taxable_amount")
+  taxFreeAmount      BigInt   @map("tax_free_amount")
+  unregisteredAmount BigInt   @map("unregistered_amount")
+  unrecordedAmount   BigInt   @map("unrecorded_amount")
+  /// The tax saved on the goods.
+  taxAmount          BigInt   @map("tax_amount")
+  deliveryAmount     BigInt   @map("delivery_amount")
+  deliveryTaxAmount  BigInt   @map("delivery_tax_amount")
+  recordedAt         DateTime @map("recorded_at") @db.Timestamptz(6)
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, kind, sourceId])
+  @@index([marketId, sellerDay, sellerId])
+  @@map("seller_tax_facts")
+  @@schema("reporting")
+}
+
 /// The daily rollup per seller: one row per Market day, seller and currency, rebuilt from the
 /// facts above whenever a fact of that day and seller changes. Removed when no fact remains.
 model ReportingDailySellerSales {

@@ -73,6 +73,8 @@ class FakeOwners implements ReportSources {
     quotes: new Map(),
     pickups: new Map(),
   };
+  /** What sellers answers: the operating zone of each seller that has one. */
+  zones = new Map<Id<'Seller'>, string>();
   reads = 0;
 
   sellerOrders(_context: CallContext, refs: readonly SellerOrderSourceRef[]) {
@@ -87,6 +89,7 @@ class FakeOwners implements ReportSources {
               order,
               this.categories,
               deliveryOf(order, this.regions as DeliveryRegions),
+              this.zones.get(order.sellerId) ?? null,
             ),
           ),
       ),
@@ -98,7 +101,9 @@ class FakeOwners implements ReportSources {
       ok(
         this.refundFacts
           .filter((refund) => wanted.has(refund.refundId))
-          .map((refund) => refundSource(refund, this.categories)),
+          .map((refund) =>
+            refundSource(refund, this.categories, this.zones.get(refund.sellerId) ?? null),
+          ),
       ),
     );
   }
@@ -182,7 +187,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
     sellerOrderId: idOf<'SellerOrder'>(),
     sellerId,
     currency,
-    lines: [{ offerId, quantity: 2, goods: { amount: 2200n, tax: 200n } }],
+    lines: [{ offerId, quantity: 2, goods: { amount: 2200n, tax: 200n }, taxRateBps: 1000 }],
     shipping: { amount: 550n, tax: 50n },
     paidAt,
     cancelledAt: null,
@@ -194,6 +199,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
     // Ordering freezes the flags at payment: known once paid.
     buyerFirstOrder: paidAt === null ? null : false,
     buyerFirstWithSeller: paidAt === null ? null : false,
+    sellerRegistered: true,
   });
   const days = async (sellerId: string) =>
     (
@@ -258,8 +264,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       shipping: { amount: 0n, tax: 0n },
       refundedAt: T0.subtract({ hours: 1 }),
       lines: [
-        { offerId: order.lines[0]!.offerId, quantity: 1, goods: { amount: 1100n, tax: 100n } },
+        {
+          offerId: order.lines[0]!.offerId,
+          quantity: 1,
+          goods: { amount: 1100n, tax: 100n },
+          taxRateBps: 1000,
+        },
       ],
+      sellerRegistered: true,
     });
     const done = await reconcileWindow(deps, system(), window);
     expect(done).toEqual(ok({ sellerOrders: 1, refunds: 1, failedFacts: 0 }));
@@ -287,6 +299,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       shipping: { amount: 0n, tax: 0n },
       refundedAt: T0.subtract({ hours: 1 }),
       lines: [],
+      sellerRegistered: true,
     });
     // A good refund in the same batch is still written: the batch is retried one fact at a time.
     const kept = idOf<'Refund'>();
@@ -300,8 +313,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       shipping: { amount: 0n, tax: 0n },
       refundedAt: T0.subtract({ hours: 1 }),
       lines: [
-        { offerId: good.lines[0]!.offerId, quantity: 1, goods: { amount: 1100n, tax: 100n } },
+        {
+          offerId: good.lines[0]!.offerId,
+          quantity: 1,
+          goods: { amount: 1100n, tax: 100n },
+          taxRateBps: 1000,
+        },
       ],
+      sellerRegistered: true,
     });
     // Lines that cover more than the refund's goods are refused, not trimmed.
     owners.refundFacts.push({
@@ -314,8 +333,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       shipping: { amount: 0n, tax: 0n },
       refundedAt: T0.subtract({ hours: 1 }),
       lines: [
-        { offerId: good.lines[0]!.offerId, quantity: 1, goods: { amount: 1100n, tax: 100n } },
+        {
+          offerId: good.lines[0]!.offerId,
+          quantity: 1,
+          goods: { amount: 1100n, tax: 100n },
+          taxRateBps: 1000,
+        },
       ],
+      sellerRegistered: true,
     });
     const done = await reconcileWindow(deps, system(), window);
     expect(done).toEqual(ok({ sellerOrders: 1, refunds: 1, failedFacts: 2 }));
@@ -392,8 +417,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       shipping: { amount: 0n, tax: 0n },
       refundedAt: T0.subtract({ hours: 240 }),
       lines: [
-        { offerId: order.lines[0]!.offerId, quantity: 1, goods: { amount: 1100n, tax: 100n } },
+        {
+          offerId: order.lines[0]!.offerId,
+          quantity: 1,
+          goods: { amount: 1100n, tax: 100n },
+          taxRateBps: 1000,
+        },
       ],
+      sellerRegistered: true,
     });
     const stored = async (sellerId: string) =>
       (
@@ -408,6 +439,9 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       await owner.query('DELETE FROM reporting.backfill_progress WHERE market_id = ANY($1)', [
         [market.marketId, other.marketId],
       ]);
+      // The tax passes walk every sale and refund of the Market: only those of the test itself.
+      for (const table of ['seller_tax_facts', 'sales_entries', 'refunds', 'seller_orders'])
+        await owner.query(`DELETE FROM reporting.${table} WHERE market_id = $1`, [market.marketId]);
       // The other Market is part way through its own backfill: no run of this Market moves it.
       await owner.query(
         `INSERT INTO reporting.backfill_progress (market_id, tenant_id, kind, until, after, pages,
@@ -450,6 +484,8 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       );
       // Both kinds start together, with one window end.
       expect(await progressOf()).toEqual([
+        { kind: 'tax-sales', after: null, pages: 0, failed: 0, done: false },
+        { kind: 'tax-refunds', after: null, pages: 0, failed: 0, done: false },
         { kind: 'seller-orders', after: orderIds[199], pages: 2, failed: 0, done: false },
         { kind: 'refunds', after: null, pages: 0, failed: 0, done: false },
         { kind: 'delivery', after: null, pages: 0, failed: 0, done: false },
@@ -469,12 +505,29 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       );
       const fourth = await backfillHistory(backfill, system(), limits(2));
       expect(fourth).toEqual(
-        // The buyer-first pass: every paid row here already has its flags.
-        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 1, finished: true }),
+        // The buyer-first pass (every paid row has its flags), then the first page of the tax sales.
+        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 2, finished: false }),
+      );
+      const fifth = await backfillHistory(backfill, system(), limits(2));
+      expect(fifth).toEqual(
+        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 2, finished: false }),
+      );
+      const sixth = await backfillHistory(backfill, system(), limits(2));
+      expect(sixth).toEqual(
+        // The tax refunds: every sale and refund here already has its tax fact.
+        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 2, finished: true }),
       );
       expect(windows.length).toBe(5);
       expect(windows.every((window) => window.from === null && window.to.equals(T0))).toBe(true);
       expect(await progressOf()).toEqual([
+        { kind: 'tax-sales', after: orderIds[199], pages: 3, failed: 0, done: true },
+        {
+          kind: 'tax-refunds',
+          after: idsOf(owners.refundFacts, (refund) => refund.refundId)[99],
+          pages: 2,
+          failed: 0,
+          done: true,
+        },
         { kind: 'seller-orders', after: orderIds[199], pages: 3, failed: 0, done: true },
         {
           kind: 'refunds',
@@ -523,9 +576,11 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
               : recorder.recordBatch(target, facts),
         }),
       };
-      const stopped = await backfillHistory(failing, system(), limits(5));
+      const stopped = await backfillHistory(failing, system(), limits(9));
       expect(!stopped.ok && stopped.error.cause).toBe('reporting seller-orders write');
       expect(await progressOf()).toEqual([
+        { kind: 'tax-sales', after: null, pages: 0, failed: 0, done: false },
+        { kind: 'tax-refunds', after: null, pages: 0, failed: 0, done: false },
         { kind: 'seller-orders', after: null, pages: 0, failed: 0, done: false },
         { kind: 'refunds', after: null, pages: 0, failed: 0, done: false },
         { kind: 'delivery', after: null, pages: 0, failed: 0, done: false },
@@ -533,11 +588,13 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       ]);
 
       // The connection is back: the page is written again, and the refused refund is counted.
-      const done = await backfillHistory(backfill, system(), limits(5));
+      const done = await backfillHistory(backfill, system(), limits(9));
       expect(done).toEqual(
-        ok({ sellerOrders: 3, refunds: 1, failedFacts: 1, pages: 4, finished: true }),
+        ok({ sellerOrders: 3, refunds: 1, failedFacts: 1, pages: 6, finished: true }),
       );
       expect(await progressOf()).toEqual([
+        { kind: 'tax-sales', after: null, pages: 1, failed: 0, done: true },
+        { kind: 'tax-refunds', after: null, pages: 1, failed: 0, done: true },
         { kind: 'seller-orders', after: null, pages: 1, failed: 0, done: true },
         { kind: 'refunds', after: null, pages: 1, failed: 1, done: true },
         { kind: 'delivery', after: null, pages: 1, failed: 0, done: true },
@@ -554,16 +611,16 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       const down: ReportSources['sellerOrders'] = () =>
         Promise.resolve(err({ code: 'reporting.source-unavailable', cause: 'down' }));
       const failing = { ...backfill, sources: { ...backfill.sources, sellerOrders: down } };
-      const stopped = await backfillHistory(failing, system(), limits(5));
+      const stopped = await backfillHistory(failing, system(), limits(9));
       expect(!stopped.ok && stopped.error.code).toBe('reporting.source-unavailable');
-      expect((await progressOf())[0]).toEqual({
+      expect((await progressOf()).find((row) => row.kind === 'seller-orders')).toEqual({
         kind: 'seller-orders',
         after: null,
         pages: 0,
         failed: 0,
         done: false,
       });
-      const resumed = await backfillHistory(backfill, system(), limits(5));
+      const resumed = await backfillHistory(backfill, system(), limits(9));
       expect(resumed.ok && resumed.value.finished).toBe(true);
       expect(await stored(sellerId)).toEqual({ orders: '150', refunds: '0' });
     });
@@ -583,7 +640,10 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         ),
       );
       expect(steps.filter((moved) => moved.ok && moved.value !== null)).toHaveLength(1);
-      expect((await progressOf())[0]).toMatchObject({ after: step.after, pages: 1 });
+      expect((await progressOf()).find((row) => row.kind === 'seller-orders')).toMatchObject({
+        after: step.after,
+        pages: 1,
+      });
     });
 
     it('ends with every page counted once when two runs overlap', async () => {
@@ -599,6 +659,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       // A run overtaken stops; one more run finishes whatever is left.
       await backfillHistory(backfill, system(), limits(20));
       expect(await progressOf()).toEqual([
+        {
+          kind: 'tax-sales',
+          after: idsOf(owners.orders, (order) => order.sellerOrderId)[199],
+          pages: 3,
+          failed: 0,
+          done: true,
+        },
+        { kind: 'tax-refunds', after: null, pages: 1, failed: 0, done: true },
         {
           kind: 'seller-orders',
           after: idsOf(owners.orders, (order) => order.sellerOrderId)[199],
@@ -660,10 +728,11 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         failed: 0,
         done: false,
       });
-      const second = await backfillHistory(backfill, system(), limits(5));
+      const second = await backfillHistory(backfill, system(), limits(9));
       expect(second).toEqual(
-        // The last delivery page, then the buyer-first pass (every row has its flags).
-        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 2, finished: true }),
+        // The last delivery page, then the passes whose values every row already has: buyer-first,
+        // two pages of tax sales and one of tax refunds.
+        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 5, finished: true }),
       );
 
       const rows = (
@@ -694,7 +763,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       // The unknown state stays null, and the pass does not visit the row again.
       expect(rows.filter((row) => row.state === null)).toHaveLength(1);
       const reads = owners.reads;
-      await backfillHistory(backfill, system(), limits(5));
+      await backfillHistory(backfill, system(), limits(9));
       expect(owners.reads).toBe(reads);
       // Nothing about the delivery is in the rollups: one day, 150 orders, as before.
       expect((await days(sellerId)).map((row) => row.orders_paid)).toEqual([150]);
@@ -746,9 +815,9 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         failed: 0,
         done: false,
       });
-      const second = await backfillHistory(backfill, system(), limits(5));
+      const second = await backfillHistory(backfill, system(), limits(9));
       expect(second).toEqual(
-        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 1, finished: true }),
+        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 4, finished: true }),
       );
 
       const rows = (
@@ -774,10 +843,71 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         owners.orders[2]!.sellerOrderId,
       ]);
       const reads = owners.reads;
-      await backfillHistory(backfill, system(), limits(5));
+      await backfillHistory(backfill, system(), limits(9));
       expect(owners.reads).toBe(reads);
       // Nothing about the flags is in the rollups: one day, 150 paid orders, as before.
       expect((await days(sellerId)).map((row) => row.orders_paid)).toEqual([150]);
+    });
+
+    it('fills the tax of the sales and refunds recorded before the table, resuming from its cursor', async () => {
+      const sellerId = idOf<'Seller'>();
+      const offer = idOf<'Offer'>();
+      const zone = code === 'AU' ? 'Australia/Perth' : 'Pacific/Auckland';
+      owners.zones.set(sellerId, zone);
+      for (let i = 0; i < 150; i += 1)
+        owners.orders.push(sellerOrder(sellerId, offer, T0.subtract({ hours: 720 })));
+      // Never paid: no sale, so no tax fact.
+      const unpaid = sellerOrder(sellerId, offer, null);
+      for (const order of owners.orders.slice(0, 120)) owners.refundFacts.push(refundOf(order));
+      await reconcileWindow(deps, system(), window);
+      await owner.query(
+        `INSERT INTO reporting.backfill_progress (market_id, tenant_id, kind, until, after, pages,
+           failed_facts, started_at, updated_at, finished_at)
+         SELECT $1, $2, kind, $3, NULL, 1, 0, $3, $3, $3
+           FROM unnest(ARRAY['seller-orders', 'refunds', 'delivery', 'buyer-first']) AS kind`,
+        [market.marketId, market.tenantId, new Date(T0.epochMilliseconds)],
+      );
+      // As an earlier release left them: no tax facts, but for one the worker wrote since.
+      const orderIds = idsOf(owners.orders, (order) => order.sellerOrderId);
+      await owner.query(
+        'DELETE FROM reporting.seller_tax_facts WHERE seller_id = $1 AND source_id <> $2',
+        [sellerId, orderIds[0]],
+      );
+      owners.orders.push(unpaid);
+
+      const first = await backfillHistory(backfill, system(), limits(1));
+      expect(first).toEqual(
+        ok({ sellerOrders: 99, refunds: 0, failedFacts: 0, pages: 1, finished: false }),
+      );
+      expect((await progressOf()).find((row) => row.kind === 'tax-sales')).toEqual({
+        kind: 'tax-sales',
+        after: orderIds[99],
+        pages: 1,
+        failed: 0,
+        done: false,
+      });
+      const second = await backfillHistory(backfill, system(), limits(9));
+      expect(second).toEqual(
+        ok({ sellerOrders: 50, refunds: 120, failedFacts: 0, pages: 3, finished: true }),
+      );
+      const facts = await owner.query(
+        `SELECT kind, seller_zone AS zone, seller_status AS status, count(*)::int AS n,
+                sum(taxable_amount)::text AS taxable, sum(tax_amount)::text AS tax
+           FROM reporting.seller_tax_facts WHERE seller_id = $1
+          GROUP BY kind, seller_zone, seller_status ORDER BY kind`,
+        [sellerId],
+      );
+      expect(facts.rows).toEqual([
+        { kind: 'refund', zone, status: 'registered', n: 120, taxable: '132000', tax: '12000' },
+        { kind: 'sale', zone, status: 'registered', n: 150, taxable: '330000', tax: '30000' },
+      ]);
+      const reads = owners.reads;
+      await backfillHistory(backfill, system(), limits(9));
+      expect(owners.reads).toBe(reads);
+      // Nothing about the tax is in the rollups: one paid day, 150 orders, as before.
+      expect((await days(sellerId)).map((row) => row.orders_paid).filter((n) => n > 0)).toEqual([
+        150,
+      ]);
     });
   });
 });

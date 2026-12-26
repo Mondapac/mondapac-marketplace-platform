@@ -10,6 +10,11 @@ import {
   type RefundFact,
   type SellerOrderFact,
 } from '../domain/facts';
+import {
+  sellerTaxFactOf,
+  type SellerTaxDocument,
+  type SellerTaxSource,
+} from '../domain/seller-tax';
 import { distinctSellerDays, rollUpSellerDay, type SellerDay } from '../domain/rollup';
 import type { FactStore, SellerOrderDays } from './ports/fact-store';
 import type { MarketZone } from './ports/market-zone';
@@ -41,22 +46,24 @@ export interface FactRecorderDependencies {
 export class FactRecorder {
   constructor(private readonly deps: FactRecorderDependencies) {}
 
-  /** A seller order and its goods by category, as ordering and catalog report them now. */
+  /** A seller order, its goods by category and its tax, as the owners report them now. */
   async recordSellerOrder(
     market: MarketContext,
     order: SellerOrderFact,
     goods: readonly CategoryGoods[],
+    tax: SellerTaxSource,
   ): Promise<void> {
-    await this.refresh(market, await this.putSellerOrder(market, order, goods));
+    await this.refresh(market, await this.putSellerOrder(market, order, goods, tax));
   }
 
-  /** A succeeded refund and its goods by category. */
+  /** A succeeded refund, its goods by category and its tax. */
   async recordRefund(
     market: MarketContext,
     refund: RefundFact,
     goods: readonly CategoryGoods[],
+    tax: SellerTaxSource,
   ): Promise<void> {
-    await this.refresh(market, await this.putRefund(market, refund, goods));
+    await this.refresh(market, await this.putRefund(market, refund, goods, tax));
   }
 
   /**
@@ -69,10 +76,12 @@ export class FactRecorder {
       readonly sellerOrders: readonly {
         readonly order: SellerOrderFact;
         readonly goods: readonly CategoryGoods[];
+        readonly tax: SellerTaxSource;
       }[];
       readonly refunds: readonly {
         readonly refund: RefundFact;
         readonly goods: readonly CategoryGoods[];
+        readonly tax: SellerTaxSource;
       }[];
     },
   ): Promise<void> {
@@ -84,11 +93,11 @@ export class FactRecorder {
     const refunds = [...batch.refunds].sort((a, b) =>
       a.refund.refundId < b.refund.refundId ? -1 : 1,
     );
-    for (const { order, goods } of sellerOrders) {
-      keys.push(...(await this.putSellerOrder(market, order, goods)));
+    for (const { order, goods, tax } of sellerOrders) {
+      keys.push(...(await this.putSellerOrder(market, order, goods, tax)));
     }
-    for (const { refund, goods } of refunds) {
-      keys.push(...(await this.putRefund(market, refund, goods)));
+    for (const { refund, goods, tax } of refunds) {
+      keys.push(...(await this.putRefund(market, refund, goods, tax)));
     }
     await this.refresh(market, keys);
   }
@@ -98,6 +107,7 @@ export class FactRecorder {
     market: MarketContext,
     read: SellerOrderFact,
     goods: readonly CategoryGoods[],
+    tax: SellerTaxSource,
   ): Promise<SellerDay[]> {
     this.checkCurrency(market, read.currency);
     // A fact read before a newer one was written keeps what the stored one already knows.
@@ -124,6 +134,24 @@ export class FactRecorder {
       order.sellerOrderId,
       entries,
     );
+    // Only a paid seller order is a sale; an unpaid one has no document.
+    if (order.paidAt !== null) {
+      await this.putTax(
+        market,
+        {
+          kind: 'sale',
+          sourceId: order.sellerOrderId,
+          orderId: order.orderId,
+          sellerOrderId: order.sellerOrderId,
+          sellerId: order.sellerId,
+          currency: order.currency,
+          goods: order.goods,
+          delivery: order.shipping,
+          occurredAt: order.paidAt,
+        },
+        tax,
+      );
+    }
     const after = [days.paidDay, days.cancelledDay, days.shippedDay, days.deliveredDay]
       .filter((value) => value !== null)
       .map((marketDay) => ({ marketDay, sellerId: order.sellerId }));
@@ -135,6 +163,7 @@ export class FactRecorder {
     market: MarketContext,
     refund: RefundFact,
     goods: readonly CategoryGoods[],
+    tax: SellerTaxSource,
   ): Promise<SellerDay[]> {
     this.checkCurrency(market, refund.currency);
     checkGoods(
@@ -152,7 +181,42 @@ export class FactRecorder {
       refund.refundId,
       refundEntries(refund, goods, zone),
     );
+    await this.putTax(
+      market,
+      {
+        kind: 'refund',
+        sourceId: refund.refundId,
+        orderId: refund.orderId,
+        sellerOrderId: refund.sellerOrderId,
+        sellerId: refund.sellerId,
+        currency: refund.currency,
+        goods: {
+          amount: refund.total.amount - refund.shipping.amount,
+          tax: refund.total.tax - refund.shipping.tax,
+        },
+        delivery: refund.shipping,
+        occurredAt: refund.refundedAt,
+      },
+      tax,
+    );
     return [...before, ...entriesBefore, { marketDay: refundDay, sellerId: refund.sellerId }];
+  }
+
+  /**
+   * Writes the tax fact of a sale or a refund. Its day is the seller's own day (ADR-0005), in the
+   * zone the fact was first recorded with: a seller who moves later keeps the past as it was. A
+   * seller without a zone of its own counts in the Market's.
+   */
+  private async putTax(
+    market: MarketContext,
+    document: SellerTaxDocument,
+    tax: SellerTaxSource,
+  ): Promise<void> {
+    const zone =
+      (await this.deps.facts.sellerTaxZone(market, document.kind, document.sourceId)) ??
+      tax.sellerZone ??
+      this.deps.zone.zoneOf(market);
+    await this.deps.facts.putSellerTax(market, sellerTaxFactOf(document, tax, zone));
   }
 
   private checkCurrency(market: MarketContext, currency: string): void {

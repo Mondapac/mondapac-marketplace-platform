@@ -5,11 +5,19 @@ import { FactRecorder } from '../../src/modules/reporting/application/fact-recor
 import { ReportingFactConflict } from '../../src/modules/reporting/application/ports/fact-store';
 import {
   UNKNOWN_CATEGORY,
+  type MarketDay,
   type RefundFact,
   type SellerOrderFact,
 } from '../../src/modules/reporting/domain/facts';
 import { PrismaFactStore } from '../../src/modules/reporting/infrastructure/prisma-fact-store';
+import {
+  sellerTaxFactOf,
+  sellerTaxRows,
+  type SellerTaxSource,
+} from '../../src/modules/reporting/domain/seller-tax';
+import { PrismaSellerTaxReader } from '../../src/modules/reporting/infrastructure/prisma-seller-tax-reader';
 import { PrismaRollupStore } from '../../src/modules/reporting/infrastructure/prisma-rollup-store';
+import { sellerTaxSourceOf } from '../support/seller-tax-source';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -143,10 +151,15 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     const drink = idOf<'Category'>();
     const order = sellerOrder(sellerId);
     await within(market, () =>
-      recorder.recordSellerOrder(market, order, [
-        { categoryId: food, goods: { amount: 1100n, tax: 100n }, units: 1 },
-        { categoryId: drink, goods: { amount: 1100n, tax: 100n }, units: 1 },
-      ]),
+      recorder.recordSellerOrder(
+        market,
+        order,
+        [
+          { categoryId: food, goods: { amount: 1100n, tax: 100n }, units: 1 },
+          { categoryId: drink, goods: { amount: 1100n, tax: 100n }, units: 1 },
+        ],
+        sellerTaxSourceOf(order),
+      ),
     );
 
     expect(await sellerDays(sellerId)).toEqual([
@@ -170,8 +183,12 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     const category = idOf<'Category'>();
     const goods = [{ categoryId: category, goods: { amount: 2200n, tax: 200n }, units: 2 }];
     const order = sellerOrder(sellerId);
-    await within(market, () => recorder.recordSellerOrder(market, order, goods));
-    await within(market, () => recorder.recordSellerOrder(market, order, goods));
+    await within(market, () =>
+      recorder.recordSellerOrder(market, order, goods, sellerTaxSourceOf(order)),
+    );
+    await within(market, () =>
+      recorder.recordSellerOrder(market, order, goods, sellerTaxSourceOf(order)),
+    );
     expect(await sellerDays(sellerId)).toHaveLength(1);
 
     // The owner's state now says it was paid two days later and shipped on time on 25 Nov.
@@ -181,7 +198,9 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       shippedAt: at('2026-11-25T03:00:00Z'),
       shippedOnTime: true,
     };
-    await within(market, () => recorder.recordSellerOrder(market, moved, goods));
+    await within(market, () =>
+      recorder.recordSellerOrder(market, moved, goods, sellerTaxSourceOf(moved)),
+    );
 
     expect(
       (await sellerDays(sellerId)).map((row) => [
@@ -202,9 +221,12 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     const category = idOf<'Category'>();
     const order = sellerOrder(sellerId);
     await within(market, () =>
-      recorder.recordSellerOrder(market, order, [
-        { categoryId: category, goods: { amount: 2200n, tax: 200n }, units: 2 },
-      ]),
+      recorder.recordSellerOrder(
+        market,
+        order,
+        [{ categoryId: category, goods: { amount: 2200n, tax: 200n }, units: 2 }],
+        sellerTaxSourceOf(order),
+      ),
     );
     const refund: RefundFact = {
       refundId: idOf<'Refund'>(),
@@ -217,8 +239,12 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       refundedAt: at('2026-11-26T01:00:00Z'),
     };
     const goods = [{ categoryId: category, goods: { amount: 1100n, tax: 100n }, units: 1 }];
-    await within(market, () => recorder.recordRefund(market, refund, goods));
-    await within(market, () => recorder.recordRefund(market, refund, goods));
+    await within(market, () =>
+      recorder.recordRefund(market, refund, goods, sellerTaxSourceOf(refund)),
+    );
+    await within(market, () =>
+      recorder.recordRefund(market, refund, goods, sellerTaxSourceOf(refund)),
+    );
 
     expect(
       (await sellerDays(sellerId)).map((row) => [
@@ -249,7 +275,9 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
   it('keeps every row in its Market', async () => {
     const sellerId = idOf<'Seller'>();
     const order = sellerOrder(sellerId);
-    await within(market, () => recorder.recordSellerOrder(market, order, allGoods(order)));
+    await within(market, () =>
+      recorder.recordSellerOrder(market, order, allGoods(order), sellerTaxSourceOf(order)),
+    );
     const seen = await within(other, () =>
       db.service
         .tx(other)
@@ -274,7 +302,9 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
   it('lets the application role rewrite the measures of a fact but never its keys', async () => {
     const sellerId = idOf<'Seller'>();
     const order = sellerOrder(sellerId);
-    await within(market, () => recorder.recordSellerOrder(market, order, allGoods(order)));
+    await within(market, () =>
+      recorder.recordSellerOrder(market, order, allGoods(order), sellerTaxSourceOf(order)),
+    );
     await expect(
       app.query(`UPDATE reporting.seller_orders SET seller_id = $1 WHERE seller_order_id = $2`, [
         idOf(),
@@ -291,11 +321,15 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
   it('refuses a fact that names another seller or currency, and goods that do not add up', async () => {
     const sellerId = idOf<'Seller'>();
     const order = sellerOrder(sellerId);
-    await within(market, () => recorder.recordSellerOrder(market, order, allGoods(order)));
+    await within(market, () =>
+      recorder.recordSellerOrder(market, order, allGoods(order), sellerTaxSourceOf(order)),
+    );
 
     const moved = { ...order, sellerId: idOf<'Seller'>() };
     await expect(
-      within(market, () => recorder.recordSellerOrder(market, moved, allGoods(moved))),
+      within(market, () =>
+        recorder.recordSellerOrder(market, moved, allGoods(moved), sellerTaxSourceOf(moved)),
+      ),
     ).rejects.toThrow(ReportingFactConflict);
     const refund: RefundFact = {
       refundId: idOf<'Refund'>(),
@@ -309,13 +343,22 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     };
     const refundGoods = [{ categoryId: UNKNOWN_CATEGORY, goods: refund.total, units: 1 }];
     await expect(
-      within(market, () => recorder.recordRefund(market, refund, refundGoods)),
+      within(market, () =>
+        recorder.recordRefund(market, refund, refundGoods, sellerTaxSourceOf(refund)),
+      ),
     ).rejects.toThrow(ReportingFactConflict);
     await expect(
-      within(market, () => recorder.recordSellerOrder(market, { ...order, currency: 'NZD' }, [])),
+      within(market, () =>
+        recorder.recordSellerOrder(
+          market,
+          { ...order, currency: 'NZD' },
+          [],
+          sellerTaxSourceOf({ ...order, currency: 'NZD' }),
+        ),
+      ),
     ).rejects.toThrow(RangeError);
     await expect(
-      within(market, () => recorder.recordSellerOrder(market, order, [])),
+      within(market, () => recorder.recordSellerOrder(market, order, [], sellerTaxSourceOf(order))),
     ).rejects.toThrow(RangeError);
 
     // Nothing moved: the first seller still holds its day.
@@ -337,12 +380,17 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       refundedAt: at('2026-11-26T01:00:00Z'),
     };
     await within(market, () =>
-      recorder.recordRefund(market, early, [
-        { categoryId: UNKNOWN_CATEGORY, goods: early.total, units: 1 },
-      ]),
+      recorder.recordRefund(
+        market,
+        early,
+        [{ categoryId: UNKNOWN_CATEGORY, goods: early.total, units: 1 }],
+        sellerTaxSourceOf(early),
+      ),
     );
     await expect(
-      within(market, () => recorder.recordSellerOrder(market, order, allGoods(order))),
+      within(market, () =>
+        recorder.recordSellerOrder(market, order, allGoods(order), sellerTaxSourceOf(order)),
+      ),
     ).rejects.toThrow(ReportingFactConflict);
     expect(await sellerDays(sellerId)).toEqual([]);
   });
@@ -366,7 +414,11 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       for (let round = 0; round < 2; round += 1) {
         await within(market, () =>
           recorder.recordBatch(market, {
-            sellerOrders: [delivered, pickup].map((order) => ({ order, goods: allGoods(order) })),
+            sellerOrders: [delivered, pickup].map((order) => ({
+              order,
+              goods: allGoods(order),
+              tax: sellerTaxSourceOf(order),
+            })),
             refunds: [],
           }),
         );
@@ -380,16 +432,22 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     it('keeps an unknown state null and a known state as first recorded', async () => {
       const sellerId = idOf<'Seller'>();
       const unknown = sellerOrder(sellerId, { delivery: { method: 'instant', state: null } });
-      await within(market, () => recorder.recordSellerOrder(market, unknown, allGoods(unknown)));
+      await within(market, () =>
+        recorder.recordSellerOrder(market, unknown, allGoods(unknown), sellerTaxSourceOf(unknown)),
+      );
       expect(await deliveryOf(unknown.sellerOrderId)).toEqual([{ method: 'instant', state: null }]);
 
       const known = sellerOrder(sellerId, { delivery: { method: 'pickup', state } });
-      await within(market, () => recorder.recordSellerOrder(market, known, allGoods(known)));
+      await within(market, () =>
+        recorder.recordSellerOrder(market, known, allGoods(known), sellerTaxSourceOf(known)),
+      );
       // A later read no longer knows it (a removed quote), or gives another (the store moved).
       const later = code === 'AU' ? 'NSW' : 'ZB';
       for (const read of [null, later]) {
         const again = { ...known, delivery: { method: 'pickup' as const, state: read } };
-        await within(market, () => recorder.recordSellerOrder(market, again, allGoods(again)));
+        await within(market, () =>
+          recorder.recordSellerOrder(market, again, allGoods(again), sellerTaxSourceOf(again)),
+        );
         expect(await deliveryOf(known.sellerOrderId)).toEqual([{ method: 'pickup', state }]);
       }
     });
@@ -398,10 +456,14 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       const sellerId = idOf<'Seller'>();
       const bad = sellerOrder(sellerId, { delivery: { method: 'instant', state: '4000' } });
       await expect(
-        within(market, () => recorder.recordSellerOrder(market, bad, allGoods(bad))),
+        within(market, () =>
+          recorder.recordSellerOrder(market, bad, allGoods(bad), sellerTaxSourceOf(bad)),
+        ),
       ).rejects.toThrow(RangeError);
       const order = sellerOrder(sellerId);
-      await within(market, () => recorder.recordSellerOrder(market, order, allGoods(order)));
+      await within(market, () =>
+        recorder.recordSellerOrder(market, order, allGoods(order), sellerTaxSourceOf(order)),
+      );
       for (const [method, value] of [
         ['instant', 'q1'],
         ['instant', 'Q-1'],
@@ -440,7 +502,9 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
         )
       ).rows;
     const record = (order: SellerOrderFact) =>
-      within(market, () => recorder.recordSellerOrder(market, order, allGoods(order)));
+      within(market, () =>
+        recorder.recordSellerOrder(market, order, allGoods(order), sellerTaxSourceOf(order)),
+      );
 
     it('stores the two flags as ordering reports them, outside the rollups', async () => {
       const sellerId = idOf<'Seller'>();
@@ -531,6 +595,261 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
             AND (column_name ~ '(account|customer|buyer|shopper)' AND column_name NOT IN ('buyer_first_order', 'buyer_first_with_seller', 'buyer_paid_amount'))`,
       );
       expect(columns.rows).toEqual([]);
+    });
+  });
+
+  describe("the sellers' tax (tax section PR 2.1)", () => {
+    /** Behind the Market's own zone in both Markets, so the seller's day is the day before. */
+    const zone = code === 'AU' ? 'Australia/Perth' : 'Europe/Berlin';
+    // 14:30 UTC on 5 Dec: 6 Dec 00:30 in Brisbane and 23:30 in Tokyo, 5 Dec 22:30 in Perth.
+    const paidAt = at(code === 'AU' ? '2026-12-05T14:30:00Z' : '2026-12-05T16:30:00Z');
+    const line = (amount: bigint, tax: bigint, rateBps: number | null) => ({
+      goods: { amount, tax },
+      rateBps,
+    });
+    const source = (overrides: Partial<SellerTaxSource> = {}): SellerTaxSource => ({
+      sellerRegistered: true,
+      sellerZone: zone,
+      lines: [line(1650n, 200n, 1500), line(550n, 0n, 0)],
+      ...overrides,
+    });
+    const record = (order: SellerOrderFact, tax: SellerTaxSource) =>
+      within(market, () => recorder.recordSellerOrder(market, order, allGoods(order), tax));
+    const refundOf = (order: SellerOrderFact, refundedAt: string): RefundFact => ({
+      refundId: idOf<'Refund'>(),
+      orderId: order.orderId,
+      sellerOrderId: order.sellerOrderId,
+      sellerId: order.sellerId,
+      currency,
+      total: { amount: 1650n, tax: 150n },
+      shipping: { amount: 550n, tax: 50n },
+      refundedAt: at(refundedAt),
+    });
+    const recordRefund = (refund: RefundFact, tax: SellerTaxSource) =>
+      within(market, () =>
+        recorder.recordRefund(
+          market,
+          refund,
+          [{ categoryId: UNKNOWN_CATEGORY, goods: { amount: 1100n, tax: 100n }, units: 1 }],
+          tax,
+        ),
+      );
+    const taxFacts = async (sellerId: string) =>
+      (
+        await owner.query<Record<string, unknown>>(
+          `SELECT market_id AS market, kind, source_id AS source, seller_zone AS zone,
+                  to_char(seller_day, 'YYYY-MM-DD') AS day, seller_status AS status,
+                  tax_recorded AS recorded, taxable_amount AS taxable, tax_free_amount AS free,
+                  unregistered_amount AS unregistered, unrecorded_amount AS unrecorded,
+                  tax_amount AS tax, delivery_amount AS delivery, delivery_tax_amount AS "deliveryTax"
+             FROM reporting.seller_tax_facts WHERE seller_id = $1 ORDER BY kind, seller_day`,
+          [sellerId],
+        )
+      ).rows;
+    const groupsOf = async (sellerId: string, from: string, to: string, target = market) => {
+      const read = await db.unitOfWork.run(
+        target,
+        async () =>
+          ok(
+            await new PrismaSellerTaxReader(db.service).groups(
+              target,
+              CURRENCIES[target.marketId] as string,
+              { from: from as MarketDay, to: to as MarketDay },
+            ),
+          ),
+        { readOnly: true },
+      );
+      if (!read.ok) throw new Error('read');
+      return read.value.filter((group) => group.sellerId === sellerId);
+    };
+
+    it("keeps each sale and refund on the seller's own day, in the zone it had then", async () => {
+      const sellerId = idOf<'Seller'>();
+      const order = sellerOrder(sellerId, { paidAt });
+      await record(order, source());
+      const refund = refundOf(order, '2026-12-08T03:00:00Z');
+      await recordRefund(refund, source({ lines: [line(1100n, 100n, 1000)] }));
+      const expected = [
+        {
+          market: code,
+          kind: 'refund',
+          source: refund.refundId,
+          zone,
+          day: '2026-12-08',
+          status: 'registered',
+          recorded: true,
+          taxable: '1100',
+          free: '0',
+          unregistered: '0',
+          unrecorded: '0',
+          tax: '100',
+          delivery: '550',
+          deliveryTax: '50',
+        },
+        {
+          market: code,
+          kind: 'sale',
+          source: order.sellerOrderId,
+          zone,
+          day: '2026-12-05',
+          status: 'registered',
+          recorded: true,
+          taxable: '1650',
+          free: '550',
+          unregistered: '0',
+          unrecorded: '0',
+          tax: '200',
+          delivery: '550',
+          deliveryTax: '50',
+        },
+      ];
+      expect(await taxFacts(sellerId)).toEqual(expected);
+      // The day of the sales report is the Market's.
+      expect((await sellerDays(sellerId))[0]?.day).toBe('2026-12-06');
+
+      // Recorded again after the seller moved: the same rows, in the zone of the first record.
+      await record(order, source({ sellerZone: 'Pacific/Auckland' }));
+      await recordRefund(refund, source({ sellerZone: null, lines: [line(1100n, 100n, 1000)] }));
+      expect(await taxFacts(sellerId)).toEqual(expected);
+    });
+
+    it("counts a seller without a zone in the Market's, and an unpaid order not at all", async () => {
+      const sellerId = idOf<'Seller'>();
+      const order = sellerOrder(sellerId, { paidAt: null });
+      await record(order, source({ sellerZone: null }));
+      expect(await taxFacts(sellerId)).toEqual([]);
+      await record({ ...order, paidAt }, source({ sellerZone: null }));
+      expect(await taxFacts(sellerId)).toMatchObject([
+        { kind: 'sale', zone: ZONES[code], day: '2026-12-06' },
+      ]);
+    });
+
+    it('reads a period as two rows when the status changed, refunds in their own period', async () => {
+      const sellerId = idOf<'Seller'>();
+      const before = sellerOrder(sellerId, {
+        paidAt: at('2027-01-05T03:00:00Z'),
+        goods: { amount: 2200n, tax: 0n },
+      });
+      const after = sellerOrder(sellerId, { paidAt: at('2027-01-20T03:00:00Z') });
+      const untaxed = sellerOrder(sellerId, {
+        paidAt: at('2027-01-21T03:00:00Z'),
+        goods: { amount: 2200n, tax: 0n },
+      });
+      await record(before, source({ sellerRegistered: false, lines: [line(2200n, 0n, 0)] }));
+      await record(after, source());
+      // Placed before tax was saved: counted, and never as a tax of 0.
+      await record(untaxed, source({ sellerRegistered: null, lines: [line(2200n, 0n, null)] }));
+      await recordRefund(
+        refundOf(after, '2027-02-02T03:00:00Z'),
+        source({ lines: [line(1100n, 100n, 1000)] }),
+      );
+      const none = {
+        documents: 0,
+        withoutTax: 0,
+        taxable: 0n,
+        taxFree: 0n,
+        unregistered: 0n,
+        unrecorded: 0n,
+        tax: 0n,
+      };
+      const january = sellerTaxRows(await groupsOf(sellerId, '2027-01-01', '2027-01-31'));
+      expect(january).toEqual([
+        {
+          sellerId,
+          status: 'registered',
+          sales: { ...none, documents: 1, taxable: 1650n, taxFree: 550n, tax: 200n },
+          refunds: none,
+        },
+        {
+          sellerId,
+          status: 'not-registered',
+          sales: { ...none, documents: 1, unregistered: 2200n },
+          refunds: none,
+        },
+        {
+          sellerId,
+          status: 'unknown',
+          sales: { ...none, documents: 1, withoutTax: 1, unrecorded: 2200n },
+          refunds: none,
+        },
+      ]);
+      expect(sellerTaxRows(await groupsOf(sellerId, '2027-02-01', '2027-02-28'))).toEqual([
+        {
+          sellerId,
+          status: 'registered',
+          sales: none,
+          refunds: { ...none, documents: 1, taxable: 1100n, tax: 100n },
+        },
+      ]);
+      expect(await groupsOf(sellerId, '2027-01-01', '2027-02-28', other)).toEqual([]);
+    });
+
+    it('refuses tax lines that do not add up and a fact stored for another seller', async () => {
+      const sellerId = idOf<'Seller'>();
+      const order = sellerOrder(sellerId, { paidAt });
+      for (const lines of [[line(2199n, 200n, 1000)], [line(2200n, 199n, 1000)], []])
+        await expect(record(order, source({ lines }))).rejects.toThrow(RangeError);
+      expect(await taxFacts(sellerId)).toEqual([]);
+      const refund = refundOf(order, '2026-12-08T03:00:00Z');
+      await recordRefund(refund, source({ lines: [line(1100n, 100n, 1000)] }));
+      const stored = new PrismaFactStore(db.service, () => Temporal.Now.instant());
+      await expect(
+        within(market, async () => {
+          await stored.putSellerTax(
+            market,
+            sellerTaxFactOf(
+              {
+                ...refund,
+                kind: 'refund',
+                sourceId: refund.refundId,
+                sellerId: idOf<'Seller'>(),
+                goods: { amount: 1100n, tax: 100n },
+                delivery: refund.shipping,
+                occurredAt: refund.refundedAt,
+              },
+              source({ lines: [line(1100n, 100n, 1000)] }),
+              zone,
+            ),
+          );
+        }),
+      ).rejects.toThrow(ReportingFactConflict);
+    });
+
+    it('holds the parts in CHECKs, and keeps the keys and the zone from the application role', async () => {
+      const sellerId = idOf<'Seller'>();
+      const order = sellerOrder(sellerId, { paidAt });
+      await record(order, source());
+      const change = (client: Client, set: string) =>
+        client.query(
+          `UPDATE reporting.seller_tax_facts SET ${set} WHERE market_id = $1 AND source_id = $2`,
+          [market.marketId, order.sellerOrderId],
+        );
+      for (const set of [
+        "kind = 'other'",
+        'seller_order_id = order_id',
+        "seller_status = 'maybe'",
+        "seller_zone = ''",
+        'taxable_amount = -1',
+        'tax_amount = taxable_amount + 1',
+        'delivery_tax_amount = delivery_amount + 1',
+        // Only a seller who was not registered sells at 0 for that reason, and then for no other.
+        'unregistered_amount = 1',
+        "seller_status = 'not-registered'",
+        // Goods without a saved tax are never called recorded.
+        'unrecorded_amount = 1',
+      ])
+        await expect(change(owner, set)).rejects.toMatchObject({ code: CHECK });
+      for (const set of [
+        "kind = 'refund'",
+        `seller_id = '${idOf<'Seller'>()}'`,
+        "seller_zone = 'UTC'",
+        "currency = 'USD'",
+      ])
+        await expect(change(app, set)).rejects.toMatchObject({ code: DENIED });
+      await expect(
+        app.query('DELETE FROM reporting.seller_tax_facts WHERE seller_id = $1', [sellerId]),
+      ).rejects.toMatchObject({ code: DENIED });
+      expect((await change(app, 'tax_amount = 1')).rowCount).toBe(1);
     });
   });
 });

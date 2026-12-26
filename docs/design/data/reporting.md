@@ -22,6 +22,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
 | `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
 | `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave or a buyer took with points (net revenue, PR 2.1) | a few thousand, plus one per store credit taken with points once loyalty is on |
+| `seller_tax_facts` | `(market_id, kind, source_id)` | one per paid seller order and one per succeeded refund (tax section, PR 2.1) | about 103k |
 | `discount_uses` | `(market_id, discount_key, part_id)` | one per discount and seller order it fell on (marketing plan PR 0.8) | about 50k (half of the seller orders with one discount) |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 
@@ -169,6 +170,14 @@ key `(market_id, created_day, source, arm)`, `signed_up` (above zero), `ordered`
 15 rows a day. Written once per day by the roll-up; the application role has SELECT, INSERT and DELETE, no UPDATE.
 Read by ranges of the primary key.
 
+`seller_tax_facts` (migration `reporting_seller_tax_facts`, tax section PR 2.1): the seller's goods of one document in four
+parts (taxed, tax free, seller not registered, tax not saved) with their tax, the seller's status frozen on the order, and
+Mondapac's delivery apart. CHECKs: a sale's `source_id` is its seller order; no amount is negative; tax only on goods
+that were taxed or whose tax is unknown, and never above them; `unregistered_amount` only for a `not-registered` seller, who then
+has no `tax_free_amount`; goods without a saved tax are never `tax_recorded`. That the parts add up to the
+fact's goods is checked by the recorder, not here: the goods are in `seller_orders` and `refunds`. The application role has SELECT,
+INSERT and column UPDATE on the measures; the keys, the currency and `seller_zone` are written once, nothing is deleted.
+
 All rows are small (under 200 bytes), so even 10x this volume stays under a few GB with indexes.
 
 ## Access paths
@@ -188,6 +197,9 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   given in it: `platform_credits (market_id, given_day)`. A writer's lock: the primary key. The
   orders a later read can still settle (the nightly check of PR 2.2): the partial
   `(market_id, order_id) WHERE status IN ('waiting', 'disputed', 'unknown')`.
+- Sellers' tax of a period: `seller_tax_facts (market_id, seller_day, seller_id)`, grouped by seller, status and kind. A period is
+  read from the facts, not a rollup: a quarter is about 26k rows a Market. The backfill's two passes read `seller_orders` and `refunds`
+  by primary key and look the page's ids up by this table's.
 - The month-end forecast: the admin month to date and the month before are two `dailyTotals` ranges
   (primary key range); the seller's are two `daily` ranges on `(market_id, seller_id, market_day)`
   plus one primary-key read of `seller_monthly_goals`.
@@ -217,6 +229,7 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   gone and that `seller_orders` does not hold either.
 - `order_net_revenue` and `platform_credits` are derived data: the backfills of net revenue PR 2.2
   read them again from their owners. Ids and money only.
+- `seller_tax_facts` is derived data, but for `seller_zone`: rebuilt from ordering, a row gets the zone the seller has on that day.
 - `seller_monthly_goals` is authored data: keep it like the other modules' settings; a goal is
   changed in place, never removed yet (FE-20261125-seller-goal-remove).
 - The rollups and facts are derived data: kept as long as the dashboards show history, rebuilt by

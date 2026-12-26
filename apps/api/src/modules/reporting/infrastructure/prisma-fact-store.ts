@@ -17,6 +17,7 @@ import {
   type SellerOrderInstants,
 } from '../domain/facts';
 import type { SellerDay, SellerDayFacts } from '../domain/rollup';
+import type { SellerTaxFact, SellerTaxKind } from '../domain/seller-tax';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toOptionalDate = (instant: Temporal.Instant | null): Date | null =>
@@ -28,8 +29,8 @@ const optionalDay = (date: Date | null): MarketDay | null =>
   date === null ? null : dateToDay(date);
 
 /**
- * {@link FactStore} on `reporting.seller_orders`, `reporting.refunds` and
- * `reporting.sales_entries`. Every statement goes through `PrismaService.tx(market)` with
+ * {@link FactStore} on `reporting.seller_orders`, `reporting.refunds`,
+ * `reporting.sales_entries` and `reporting.seller_tax_facts`. Every statement goes through `PrismaService.tx(market)` with
  * `marketId` in `where`; it reads no table of another module.
  */
 export class PrismaFactStore implements FactStore {
@@ -312,6 +313,97 @@ export class PrismaFactStore implements FactStore {
     return {
       items: rows,
       next: rows.length === limit ? (rows[rows.length - 1]?.sellerOrderId ?? null) : null,
+    };
+  }
+
+  async sellerTaxZone(
+    market: MarketContext,
+    kind: SellerTaxKind,
+    sourceId: string,
+  ): Promise<string | null> {
+    const row = await this.prisma.tx(market).reportingSellerTaxFact.findFirst({
+      where: { marketId: market.marketId, kind, sourceId },
+      select: { sellerZone: true },
+    });
+    return row?.sellerZone ?? null;
+  }
+
+  async putSellerTax(market: MarketContext, fact: SellerTaxFact): Promise<void> {
+    const client = this.prisma.tx(market);
+    const key = { marketId: market.marketId, kind: fact.kind, sourceId: fact.sourceId };
+    const identity = {
+      orderId: fact.orderId,
+      sellerOrderId: fact.sellerOrderId,
+      sellerId: fact.sellerId,
+      currency: fact.currency,
+      sellerZone: fact.sellerZone,
+    };
+    const at = toDate(this.now());
+    const measures = {
+      occurredAt: toDate(fact.occurredAt),
+      sellerDay: dayToDate(fact.sellerDay),
+      sellerStatus: fact.status,
+      taxRecorded: fact.taxRecorded,
+      taxableAmount: fact.taxable,
+      taxFreeAmount: fact.taxFree,
+      unregisteredAmount: fact.unregistered,
+      unrecordedAmount: fact.unrecorded,
+      taxAmount: fact.tax,
+      deliveryAmount: fact.delivery.amount,
+      deliveryTaxAmount: fact.delivery.tax,
+      updatedAt: at,
+    };
+    const updated = await client.reportingSellerTaxFact.updateMany({
+      where: { ...key, ...identity },
+      data: measures,
+    });
+    if (updated.count > 0) return;
+    // Nothing stored, or stored for another seller, order, currency or zone: then it is refused.
+    const stored = await client.reportingSellerTaxFact.count({ where: key });
+    if (stored > 0) throw new ReportingFactConflict('seller-tax', fact.sourceId);
+    await client.reportingSellerTaxFact.create({
+      data: { ...key, tenantId: market.tenantId, ...identity, recordedAt: at, ...measures },
+    });
+  }
+
+  async missingSellerTax(
+    market: MarketContext,
+    kind: SellerTaxKind,
+    after: string | null,
+    limit: number,
+  ) {
+    const client = this.prisma.tx(market);
+    const scope = { marketId: market.marketId };
+    const page =
+      kind === 'sale'
+        ? (
+            await client.reportingSellerOrder.findMany({
+              where: {
+                ...scope,
+                paidAt: { not: null },
+                ...(after === null ? {} : { sellerOrderId: { gt: after } }),
+              },
+              orderBy: { sellerOrderId: 'asc' },
+              take: limit,
+              select: { orderId: true, sellerOrderId: true },
+            })
+          ).map((row) => ({ orderId: row.orderId, sourceId: row.sellerOrderId }))
+        : (
+            await client.reportingRefund.findMany({
+              where: { ...scope, ...(after === null ? {} : { refundId: { gt: after } }) },
+              orderBy: { refundId: 'asc' },
+              take: limit,
+              select: { orderId: true, refundId: true },
+            })
+          ).map((row) => ({ orderId: row.orderId, sourceId: row.refundId }));
+    const recorded = await client.reportingSellerTaxFact.findMany({
+      where: { ...scope, kind, sourceId: { in: page.map((item) => item.sourceId) } },
+      select: { sourceId: true },
+    });
+    const known = new Set(recorded.map((row) => row.sourceId));
+    return {
+      items: page.filter((item) => !known.has(item.sourceId)),
+      next: page.length === limit ? (page[page.length - 1]?.sourceId ?? null) : null,
     };
   }
 
