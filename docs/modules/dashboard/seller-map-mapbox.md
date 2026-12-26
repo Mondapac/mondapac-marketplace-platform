@@ -11,10 +11,17 @@ token of its own, never the shop's and never a secret one: start-up refuses an `
 1. Sign in to Mapbox and open the [Access Tokens page](https://console.mapbox.com/account/access-tokens/).
 2. Create a new token. Keep only the public scopes. The account's default token does not do: it takes no URL limit.
 3. Under URL restrictions add the panel's host, for example `admin.example.com`. A host without a protocol also allows
-   its subdomains. A token with a limit does not work on `localhost`: use a second token for a trial there and delete it after.
+   its subdomains. A local panel is another host: see below.
 4. Put the token in `ADMIN_MAPBOX_TOKEN` and restart the panel.
 5. In the account settings set a usage alert for map loads. Mapbox has no spending cap, and an alert stops nothing: to
    stop at once, empty the variable and restart the panel, or delete the token.
+
+### On a developer's computer and in the pilot
+
+`pnpm dev:admin` without `PANEL_MAPBOX_TOKEN` takes the shop's public token (`MAPBOX_MAP_TOKEN` of `apps/web`), never its search
+token (`apps/admin/src/server/shop-map-token.ts`). A token limited to the shop's address must also allow
+`http://admin.localhost:3002` in Mapbox, or the tiles answer 403 and the plain map shows with a notice. `pnpm start` and
+production never take it: there the panel needs its own token.
 
 One opened map page is one map load, for up to 12 hours; moving, zooming and changing the level are free, a change between
 light and dark is another load. Loads count toward the same allowance as the shop's.

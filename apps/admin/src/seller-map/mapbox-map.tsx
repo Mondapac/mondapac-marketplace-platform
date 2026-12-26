@@ -55,7 +55,8 @@ export function MapboxMap({
   const canvas = useRef<HTMLDivElement>(null);
   const map = useRef<GlMap | null>(null);
   const latest = useRef({ view, onFail });
-  useEffect(() => {
+  // Before the browser goes on: the library may arrive right after a new view, and starts with this one.
+  useLayoutEffect(() => {
     latest.current = { view, onFail };
   });
 
