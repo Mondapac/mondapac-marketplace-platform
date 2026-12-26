@@ -1,6 +1,9 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { topicsAreOpen, type AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
+import {
+  topicsAreOpen,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import type {
   LoyaltyPolicy,
   LoyaltySettings,
@@ -41,6 +44,7 @@ export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy {
       minPlanMonthPoints: loyalty.minPlanMonthPoints,
       lossNoticeOn: loyalty.lossNoticeOn,
       maxReturnBps: loyalty.maxReturnBps,
+      corrections: loyalty.corrections ?? null,
     };
   }
 }

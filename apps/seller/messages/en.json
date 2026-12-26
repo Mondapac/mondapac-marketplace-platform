@@ -10163,6 +10163,37 @@
       "confirm": "Create new code",
       "cancel": "Cancel"
     },
-    "intro-closed": "The program is closed to new shops now."
+    "intro-closed": "The program is closed to new shops now.",
+    "join": {
+      "title": "Who told you about us?",
+      "code": "Invite code",
+      "optional": "optional",
+      "help": "Did another shop invite you? Type its code or paste its link. You can add it until your store is approved.",
+      "checking": "Checking the code…",
+      "invited-by": "{store} invited you to sell on Mondapac.",
+      "on-save": "It is added when you save, and you can't change it after that.",
+      "read-first": "Read what you get below, then save again.",
+      "offer-goal": "When you reach a sales goal, you get:",
+      "offer-approval": "After your store is approved, or when you reach a sales goal, you get:",
+      "kept": "Create your account in this browser tab, and we fill in the invite code in step 1. Keep the link in case you change device.",
+      "link-unavailable": "We can't show your invite right now. You can still create your account.",
+      "joined": "Your invite code is added. It can't be changed.",
+      "you-get": "You get",
+      "goal": "The goal",
+      "goal-text": "Deliver {goal} of sales within {days, plural, one {# day} other {# days}} of your approval. Refunded sales and sales that can still be returned don't count.",
+      "start": "When it starts",
+      "start-goal": "When you reach the goal",
+      "start-approval": "Your lower commission starts after your store is approved. Everything else starts at the goal.",
+      "link-not-found": {
+        "title": "This invite code doesn't work",
+        "body": "You can still create your account. Ask the shop that invited you for its new link."
+      },
+      "error": {
+        "format": "An invite code has 12 letters and numbers. Check it, or clear this field to go on.",
+        "not-found": "This invite code doesn't work. Check it, or clear this field to go on.",
+        "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
+        "unavailable": "We can't check invite codes right now. Save again: we try once more, and you go on either way. You can add the code until your store is approved."
+      }
+    }
   }
 }

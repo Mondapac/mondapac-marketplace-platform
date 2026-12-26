@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
+import { claimInvite } from '../referrals/invite-code.ts';
+import { SignUpInvite, useSignUpInvite } from '../referrals/sign-up-invite.tsx';
 import { ProblemBanner } from '../setup/problem-banner.tsx';
 import { fieldErrorKeys, formErrorKey, type ErrorKey } from './messages-for-errors.ts';
 import { forgetSignUp, recallSignUp } from './pending-sign-up.ts';
@@ -23,6 +25,8 @@ export function SignUpForm({ open }: { readonly open: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
   const throttle = useThrottle();
+  // Read here, so the code leaves the address bar also while sign-up is closed.
+  const invite = useSignUpInvite();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   // Stays on while the browser leaves for the code page, so a second press starts nothing.
@@ -58,6 +62,7 @@ export function SignUpForm({ open }: { readonly open: boolean }) {
       email: address,
     });
     if (result.ok) {
+      claimInvite(address);
       // The same address again keeps the open sign-up: its first code may still be the one to use.
       const open = recallSignUp();
       if (open !== null && open.email.toLowerCase() !== address.toLowerCase()) forgetSignUp();
@@ -96,6 +101,7 @@ export function SignUpForm({ open }: { readonly open: boolean }) {
       className="flex flex-col gap-5"
     >
       <p className="text-sm text-fg-secondary">{t('sign-up.body')}</p>
+      <SignUpInvite invite={invite} />
       {formError ? <ProblemBanner message={t(`error.${formError.key}`, formError.values)} /> : null}
       <TextField
         label={t('common.label.name')}

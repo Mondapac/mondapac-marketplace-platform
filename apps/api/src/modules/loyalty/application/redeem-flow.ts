@@ -37,9 +37,11 @@ export async function openProgram(
   return (await policy.taxConfirmed(context)) ? settings : null;
 }
 
-/** The same for a buyer's request: what cannot be read is closed. */
-const openForBuyer = (deps: RedeemDependencies, context: CallContext) =>
-  openProgram(deps, context).catch(() => null);
+/** The same for a request of a person: what cannot be read is closed. */
+export const openForRequest = (
+  deps: { readonly policy: ProgramPolicy },
+  context: CallContext,
+): Promise<ProgramSettings | null> => openProgram(deps, context).catch(() => null);
 
 /**
  * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
@@ -158,7 +160,7 @@ export async function viewMyPoints(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  const settings = await openForBuyer(deps, context);
+  const settings = await openForRequest(deps, context);
   if (settings === null) return err({ code: 'loyalty.disabled' });
   const program = await readInForce(deps, market);
   if (!program.ok) return program;
@@ -239,7 +241,7 @@ export async function viewMyEarning(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  if ((await openForBuyer(deps, context)) === null) return err({ code: 'loyalty.disabled' });
+  if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   const read = await deps.unitOfWork.run<
     { readonly version: ProgramVersion; readonly name: string },
     RedeemFailure
@@ -322,7 +324,7 @@ export async function redeemPoints(
   if (!program.ok) return program;
   const wanted = program.value?.rewards.filter(({ id }) => id === request.rewardId) ?? [];
   const offered = await offeredAmong(deps, context, wanted);
-  const settings = await openForBuyer(deps, context);
+  const settings = await openForRequest(deps, context);
   return deps.unitOfWork.run<Redemption, RedeemFailure>(market, () =>
     redeemInUnit(deps, context, request, offered, settings),
   );
