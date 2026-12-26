@@ -2,10 +2,10 @@
   "id": "FE-20261226-cashback-kept-after-refund-of-discounted-order",
   "area": "orders",
   "title": "Cashback is kept in part after a full refund of a discounted order",
-  "desc": "delivered-seller-order-facts counts the goods before the discount and the refunds after it. After a full refund of 33.00 with 8.00 off, 8.00 still counts as kept, so the buyer keeps about a quarter of the cashback. It happens with a discount the seller pays too. Decide whether cashback is earned on the price before or after a discount, then count goods and refunds the same way.",
+  "desc": "delivered-seller-order-facts counts the goods before the discount and the refunds after it. After a full refund of 33.00 with 8.00 off, 8.00 still counts as kept, so the buyer keeps about a quarter of the cashback. It happens with a discount the seller pays too. The same figure feeds the minimum first order of a buyer referral. Decide whether cashback is earned on the price before or after a discount, then count goods and refunds the same way.",
   "src": "Security review of the tax base of discounts Mondapac pays, 26 Dec 2026; apps/api/src/modules/ordering/application/use-cases/delivered-seller-order-facts.use-case.ts",
   "date": "2026-12-26",
-  "trig": "Before cashback is switched on in a Market",
+  "trig": "Before cashback or referral rewards are switched on in a Market",
   "prio": "پایین",
   "status": "موکول"
 }
