@@ -1435,7 +1435,7 @@ const sellersSchema = z
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     /**
      * How many days the evidence files of a tax registration change are kept after the period they
-     * prove has ended (ADR-0073 decision 10.4), until the law and tax rule `gst-evidence` (ADR-0076)
+     * prove has ended (ADR-0073 decision 10.4), until the law and tax rule `tax-status-evidence` (ADR-0076)
      * has a version in force. Left out: no starting value, and the files are kept. 5 to 20 years, the
      * limits of the rule.
      */

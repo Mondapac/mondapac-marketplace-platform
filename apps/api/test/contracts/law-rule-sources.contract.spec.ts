@@ -12,6 +12,7 @@ const MAY_NAME = [
   'modules/settings/application/tax-settings.ts',
   'modules/settings/infrastructure/law-rule-market.ts',
   'modules/settings/presentation/tax-settings.dto.ts',
+  'modules/settings/settings.module.ts',
   'platform/market-config/market-config.ts',
 ];
 

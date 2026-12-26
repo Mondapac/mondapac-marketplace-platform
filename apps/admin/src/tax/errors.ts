@@ -16,6 +16,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'settings.law-rule-not-found': 'rule-change-not-found',
   'settings.law-rule-started': 'rule-started',
   'settings.law-rule-followed': 'rule-followed',
+  'settings.law-rule-cancel-notice': 'rule-cancel-notice',
   'settings.conflict': 'setting-changed',
   'settings.proposal-not-found': 'proposal-not-found',
   'tax.unavailable': 'unavailable',
@@ -34,6 +35,7 @@ const OUTDATED: ReadonlySet<string> = new Set([
   'rule-change-not-found',
   'rule-started',
   'rule-followed',
+  'rule-cancel-notice',
 ]);
 
 /** The message key (under `tax.error`) for a failed call. */

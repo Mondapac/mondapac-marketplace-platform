@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-27
+reviewed: 2026-12-26
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -14,7 +14,7 @@ sources:
 Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
 
 - <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Money & tax**.
-- <i class="i-users"></i> **Who can use it:** Platform Administrators. Every change needs a reason and a two-step code.
+- <i class="i-users"></i> **Who can use it:** Platform Administrators. Every change needs a reason and a two-step code. A role with **Law and tax rules: view** can read the page.
 
 ## The rules
 
@@ -24,7 +24,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
 
-**Starting value** means that nobody has changed the rule yet. Tax rates are on [another page](/admin/catalog/correct-tax/), **Tax rates**. Commission is not a rule of law, so it is not here.
+**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
 
 ## Change a rule
 
@@ -48,7 +48,7 @@ If the day you chose is too early, the window offers the first possible day. The
 
 ## Cancel a change
 
-Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. After the start you cannot cancel it: schedule another change.
+Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change.
 
 ## Example
 
@@ -58,6 +58,6 @@ A new law raises the total from which an invoice names the buyer from $1,000 to 
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "Another admin changed this setting" | Somebody scheduled a change while your window was open | Select **Show it as it is now** and start again |
+| "Another admin changed this setting" | Somebody scheduled a change while your window was open | Select **Show it as it is now** and enter the change again |
 | **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and no file is deleted | Schedule a change of that rule with the right values, and tell a developer |
 | "While that is on, rules cannot be changed" | **Second admin required** is on in **Tax settings**, and this page has no step for a second admin | Turn it off there, with the second admin |

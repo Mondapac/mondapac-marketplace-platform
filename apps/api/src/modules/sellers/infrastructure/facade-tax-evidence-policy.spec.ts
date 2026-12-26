@@ -18,7 +18,7 @@ describe('FacadeTaxEvidencePolicy', () => {
     const values = { retentionDays: 2557 };
     const { asked, days } = policy(ok({ values, versionId: null }));
     expect(await days()).toBe(2557);
-    expect(asked).toEqual([[context, 'gst-evidence']]);
+    expect(asked).toEqual([[context, 'tax-status-evidence']]);
   });
 
   it('keeps every file without a rule, and while the rule cannot be read', async () => {

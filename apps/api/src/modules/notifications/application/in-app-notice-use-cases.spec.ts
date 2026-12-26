@@ -317,7 +317,11 @@ describe('parseNoticeParams', () => {
       ADMIN_ASSISTANT_SPEND_CAP_REACHED,
       { cap: 'weekly' },
     ],
-    ['a law rule notice with an unknown rule', ADMIN_LAW_RULE_RISK, { rule: 'gst-rate' }],
+    [
+      'a law rule notice with an unknown rule',
+      ADMIN_LAW_RULE_RISK,
+      { rule: 'gst-rate', decision: 'scheduled' },
+    ],
     [
       'an in-house rollback notice with an unknown reason',
       ADMIN_AI_IN_HOUSE_ROLLED_BACK,
@@ -851,7 +855,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         textId: id(0x76),
         action: 'published',
       },
-      lawRule: { kind: ADMIN_LAW_RULE_RISK, rule: 'gst-evidence' },
+      lawRule: { kind: ADMIN_LAW_RULE_RISK, rule: 'tax-status-evidence', decision: 'scheduled' },
     };
     const review = (item: AdminReviewItem, eventNo = nextEvent++) =>
       new RecordAdminReviewNotice(gate, deps).execute(system, {
@@ -963,7 +967,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
           audience: 'admin',
           sellerId: null,
           kind: ADMIN_LAW_RULE_RISK,
-          params: { rule: 'gst-evidence' },
+          params: { rule: 'tax-status-evidence', decision: 'scheduled' },
           m: code,
         },
       ]);

@@ -189,7 +189,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     ...more,
   });
   const evidence = (retentionDays: number, startsOn: string): LawRuleChangeInput => ({
-    ...{ rule: 'gst-evidence', values: { retentionDays }, followsId: null },
+    ...{ rule: 'tax-status-evidence', values: { retentionDays }, followsId: null },
     ...{ startsNow: false, startsOn },
   });
   const otherMonth = starting['tax-year']?.startMonth === 4 ? 5 : 4;
@@ -259,8 +259,8 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
   it('gives a change that takes something away its notice, and tells the admins', async () => {
     // A longer period deletes less: it may start at once, whatever applied.
     const long = await scheduled({
-      ...{ rule: 'gst-evidence', values: { retentionDays: 7305 }, followsId: null },
-      ...(starting['gst-evidence'] === null
+      ...{ rule: 'tax-status-evidence', values: { retentionDays: 7305 }, followsId: null },
+      ...(starting['tax-status-evidence'] === null
         ? { startsNow: false, startsOn: day(32) }
         : { startsNow: true }),
     });
@@ -277,12 +277,15 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     });
     const version = await scheduled(change(71));
     expect(outbox.appended).toMatchObject([
-      { type: 'settings.law-rule-risk-scheduled.v1', payload: { rule: 'gst-evidence' } },
+      {
+        type: 'settings.law-rule-risk-decided.v1',
+        payload: { rule: 'tax-status-evidence', decision: 'scheduled' },
+      },
     ]);
     // Nothing is shorter before its start.
-    expect((await ruleOf('gst-evidence')).inForce.values).toEqual({ retentionDays: 7305 });
+    expect((await ruleOf('tax-status-evidence')).inForce.values).toEqual({ retentionDays: 7305 });
     clock.set(rules.rows.at(-1)!.startsAt);
-    expect((await ruleOf('gst-evidence')).inForce).toMatchObject({
+    expect((await ruleOf('tax-status-evidence')).inForce).toMatchObject({
       ...{ values: { retentionDays: 2000 }, versionId: version },
     });
     expect((await view()).versions.map(({ state }) => state)).toEqual(['in-force', 'ended']);
@@ -343,6 +346,44 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(kept).toMatchObject({ state: 'scheduled', cancellable: true, scheduledBy: 'Sara' });
     clock.set(rules.rows[0]!.startsAt);
     expect(await cancel(first)).toEqual(err({ code: 'settings.law-rule-started' }));
+  });
+
+  it('takes the same notice to cancel a longer retention as to shorten it', async () => {
+    const short = await scheduled({ ...evidence(2000, day(32)), followsId: null });
+    const long = await scheduled({ ...evidence(7305, day(72)), followsId: short });
+    outbox.appended.length = 0;
+    codes = [`settings.law-rule.cancel ${long}`];
+    // Without a second admin nobody takes it back alone.
+    secondAdmin = 'on';
+    expect(await cancel(long)).toEqual(err({ code: 'tax.second-admin-no-step' }));
+    secondAdmin = null;
+    clock.set(rules.rows[1]!.startsAt.subtract({ hours: 719 }));
+    expect(await cancel(long)).toEqual(err({ code: 'settings.law-rule-cancel-notice' }));
+    expect((await view()).versions[0]).toMatchObject({ id: long, cancellable: false });
+    expect(outbox.appended).toEqual([]);
+    clock.set(rules.rows[1]!.startsAt.subtract({ hours: 721 }));
+    expect(await cancel(long)).toEqual(ok({ id: long }));
+    expect(outbox.appended).toMatchObject([
+      { payload: { rule: 'tax-status-evidence', decision: 'cancelled' } },
+    ]);
+  });
+
+  it('gives a change after a damaged one the longest notice of its rule', async () => {
+    const at = T0.subtract({ hours: 1 });
+    rules.rows.push({
+      ...{ id: id(0x91), rule: 'invoice-limits', values: null, startsAt: at, followsId: null },
+      ...{ reason: REASON, scheduledAt: at, scheduledBy: SARA, cancelled: null },
+    });
+    const values = { requiredMinor: 0, buyerDetailsMinor: 0 };
+    const change = { rule: 'invoice-limits', values, startsNow: true, followsId: id(0x91) };
+    expect(await preview(change)).toMatchObject({ value: { noticeHours: 72, tooEarly: true } });
+  });
+
+  it('cancels a change that takes nothing away also while a second admin is required', async () => {
+    const version = await scheduled(month(otherMonth, { startsNow: false, startsOn: day(3) }));
+    secondAdmin = 'on';
+    codes = [`settings.law-rule.cancel ${version}`];
+    expect(await cancel(version)).toEqual(ok({ id: version }));
   });
 
   it('changes nothing while a second admin is required, or for anybody but an admin', async () => {

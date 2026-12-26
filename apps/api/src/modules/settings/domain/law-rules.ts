@@ -17,7 +17,7 @@ export interface LawRuleValues {
   /** The month (1 to 12) the Market's tax year starts in. */
   readonly 'tax-year': { readonly startMonth: number };
   /** How long the evidence of a seller's GST status is kept after its period ended. */
-  readonly 'gst-evidence': { readonly retentionDays: number };
+  readonly 'tax-status-evidence': { readonly retentionDays: number };
 }
 export type LawRule = keyof LawRuleValues;
 /** The values of a rule whose name is only known at run time. */
@@ -40,12 +40,14 @@ export interface LawRuleDefinition {
   readonly misfit?: (values: AnyLawRuleValues) => string | null;
   /** The notice a change needs. `before` is null where nothing applied. */
   readonly noticeHours: (before: AnyLawRuleValues | null, after: AnyLawRuleValues) => number;
+  /** The longest of them: what a change needs when what it replaces cannot be read. */
+  readonly mostNoticeHours: number;
 }
 
 /**
- * The registry, in the page's order. The CHECK `law_rule_versions_values_check` holds the same names and
- * limits: a limit is there so that a slip of the keyboard does no harm, and a law beyond it is a
- * release.
+ * The registry, in the page's order. The CHECKs of the table hold the same names and limits: a limit is
+ * there so that a slip of the keyboard does no harm, and a law beyond it is a release. Stored versions
+ * never change, so limits only widen and the fields of a rule stay; another shape is another rule.
  */
 export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
   'invoice-limits': {
@@ -62,24 +64,27 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
         after.buyerDetailsMinor! > before.buyerDetailsMinor!)
         ? RISKY_NOTICE_HOURS
         : 0,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
   },
   'tax-year': {
     fields: [{ name: 'startMonth', min: 1, max: 12 }],
     noticeHours: () => 0,
+    mostNoticeHours: 0,
   },
-  'gst-evidence': {
+  'tax-status-evidence': {
     // Five years, the least a tax record is kept in Australia, to twenty.
     fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
     // Without a period every file is kept, so a first one is shorter too.
     noticeHours: (before, after) =>
       before === null || after.retentionDays! < before.retentionDays! ? LONG_NOTICE_HOURS : 0,
+    mostNoticeHours: LONG_NOTICE_HOURS,
   },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
   'invoice-limits',
   'tax-year',
-  'gst-evidence',
+  'tax-status-evidence',
 ] as const satisfies readonly LawRule[];
 
 export const isLawRule = (name: unknown): name is LawRule =>

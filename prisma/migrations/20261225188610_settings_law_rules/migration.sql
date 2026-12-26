@@ -57,22 +57,32 @@ CREATE FUNCTION "settings"."law_rule_number_fits"("value" jsonb, "low" bigint, "
 $$;
 
 -- Hand-written: every rule names its exact values and their limits, the same as the registry in
--- modules/settings/domain/law-rules.ts. A rule added later replaces the values check.
+-- modules/settings/domain/law-rules.ts. A rule added later brings a check of its own and replaces the
+-- list of names (law_rule_versions_rule_check) only.
 ALTER TABLE "settings"."law_rule_versions"
   ADD CONSTRAINT "law_rule_versions_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "law_rule_versions_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
-  ADD CONSTRAINT "law_rule_versions_values_check" CHECK (
-    CASE
+  ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
+    "rule" IN ('invoice-limits', 'tax-status-evidence', 'tax-year')),
+  ADD CONSTRAINT "law_rule_versions_invoice_limits_check" CHECK (
+    CASE WHEN "rule" <> 'invoice-limits' THEN true
       WHEN jsonb_typeof("values") <> 'object' THEN false
-      WHEN "rule" = 'gst-evidence' THEN "values" - 'retentionDays' = '{}'::jsonb
-        AND "settings"."law_rule_number_fits"("values" -> 'retentionDays', 1827, 7305)
-      WHEN "rule" = 'invoice-limits' THEN "values" - 'requiredMinor' - 'buyerDetailsMinor' = '{}'::jsonb
+      ELSE "values" - 'requiredMinor' - 'buyerDetailsMinor' = '{}'::jsonb
         AND "settings"."law_rule_number_fits"("values" -> 'requiredMinor', 0, 100000000)
         AND "settings"."law_rule_number_fits"("values" -> 'buyerDetailsMinor', 0, 100000000)
         AND ("values" -> 'requiredMinor') <= ("values" -> 'buyerDetailsMinor')
-      WHEN "rule" = 'tax-year' THEN "values" - 'startMonth' = '{}'::jsonb
+    END),
+  ADD CONSTRAINT "law_rule_versions_tax_status_evidence_check" CHECK (
+    CASE WHEN "rule" <> 'tax-status-evidence' THEN true
+      WHEN jsonb_typeof("values") <> 'object' THEN false
+      ELSE "values" - 'retentionDays' = '{}'::jsonb
+        AND "settings"."law_rule_number_fits"("values" -> 'retentionDays', 1827, 7305)
+    END),
+  ADD CONSTRAINT "law_rule_versions_tax_year_check" CHECK (
+    CASE WHEN "rule" <> 'tax-year' THEN true
+      WHEN jsonb_typeof("values") <> 'object' THEN false
+      ELSE "values" - 'startMonth' = '{}'::jsonb
         AND "settings"."law_rule_number_fits"("values" -> 'startMonth', 1, 12)
-      ELSE false
     END),
   ADD CONSTRAINT "law_rule_versions_never_backdated_check" CHECK ("starts_at" >= "scheduled_at"),
   ADD CONSTRAINT "law_rule_versions_follows_check" CHECK ("follows_id" <> "id"),
@@ -101,9 +111,12 @@ BEGIN
       AND (NEW."follows_id" IS NULL OR EXISTS (
         SELECT 1 FROM "settings"."law_rule_versions" AS f
         WHERE f."market_id" = NEW."market_id" AND f."rule" = NEW."rule" AND f."id" = NEW."follows_id"
-          AND f."cancelled_at" IS NULL AND f."starts_at" < NEW."starts_at"));
+          AND f."cancelled_at" IS NULL AND f."starts_at" < NEW."starts_at"
+        -- Whoever cancels it meanwhile waits, and then sees this one.
+        FOR SHARE));
   ELSE
     allowed := OLD."cancelled_at" IS NULL AND NEW."cancelled_at" IS NOT NULL
+      AND NEW."cancelled_at" BETWEEN clock_timestamp() - interval '5 minutes' AND clock_timestamp() + interval '1 minute'
       AND OLD."starts_at" > clock_timestamp() + interval '1 minute'
       AND to_jsonb(NEW) - cancelling = to_jsonb(OLD) - cancelling
       AND NOT EXISTS (

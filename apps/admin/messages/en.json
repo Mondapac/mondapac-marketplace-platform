@@ -17887,7 +17887,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "law-rule-risk": "A change of a <strong>rule</strong> that takes something away is scheduled: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} gst_evidence {how long GST evidence is kept} other {a law or tax rule}}. Check it before it starts",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} other {a law or tax rule}}. Check that it is right",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -26735,7 +26735,7 @@
       "about": "For goods only. The tax on delivery is not included."
     },
     "error": {
-      "invalid": "The rates were refused. Check the fields and try again.",
+      "invalid": "The change was refused. Check the fields and try again.",
       "missing-category": "This draft has no rate for a new tax category. Edit it, then schedule it.",
       "start-invalid": "Choose a start day after today, within 10 years.",
       "changed": "The rates changed meanwhile. Nothing was saved. Look at them again before you confirm.",
@@ -26761,7 +26761,8 @@
       "rule-started": "This change has started, or starts within a minute, so it cannot be cancelled. Schedule another change instead.",
       "rule-followed": "A later change follows this one. Cancel the later one first.",
       "rule-change-not-found": "This change no longer exists.",
-      "second-admin-no-step": "A second admin is required for tax changes, and rules have no step for a second admin yet. While that is on, rules cannot be changed."
+      "second-admin-no-step": "A second admin is required for tax changes, and rules have no step for a second admin yet. While that is on, rules cannot be changed.",
+      "rule-cancel-notice": "Cancelling this change would take something away, and its start is too near for that. Schedule another change after it instead."
     }
   },
   "tax-settings": {
@@ -26956,17 +26957,21 @@
       "invoice-limits": {
         "name": "Tax invoice limits",
         "about": "Order totals, with tax. Nothing uses them yet: tax invoices are not built.",
-        "effect": "Nothing uses these limits yet: tax invoices are not built."
+        "effect": "Nothing uses these limits yet: tax invoices are not built.",
+        "too-early": "A higher invoice limit needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
       "tax-year": {
         "name": "First month of the tax year",
         "about": "Shown in Tax settings. The tax reports that will use it are not built yet.",
-        "effect": "Tax settings shows the new month. The tax reports that will use it are not built yet."
+        "effect": "Tax settings shows the new month. The tax reports that will use it are not built yet.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
-      "gst-evidence": {
+      "tax-status-evidence": {
         "name": "How long GST evidence is kept",
         "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
-        "effect": "From the start, files older than this are deleted for good. A longer time keeps files that are not deleted yet."
+        "effect": "A longer time keeps files that are not deleted yet.",
+        "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping evidence for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27017,14 +27022,14 @@
       "at-once": "As soon as you confirm",
       "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",
       "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
-      "too-early": "This change takes something away, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
       "after-other": "Another change is scheduled first. The earliest this one can start is {day}.",
       "use-earliest": "Start on {day}",
       "reason-help": "Say why, for example which law or which letter of the tax adviser it follows. Do not write personal details.",
       "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
       "back": "Back",
       "confirm": "Schedule",
-      "confirm-now": "Change now"
+      "confirm-now": "Change now",
+      "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
     },
     "cancel": {
       "title": "Cancel the change: {name}?",
@@ -27039,7 +27044,9 @@
       "scheduled": "Scheduled by",
       "reason": "Reason",
       "cancelled": "Cancelled by",
-      "cancel-reason": "Why it was cancelled"
+      "cancel-reason": "Why it was cancelled",
+      "cancelling": "Cancelling",
+      "not-now": "Not possible now. A later change follows it, or its start is too near. Cancel the later change first, or schedule another change."
     }
   },
   "serviceAreas": {
@@ -33373,7 +33380,7 @@
         "title": "Rules",
         "about": "The numbers a law or your tax adviser sets for this Market, and every change with its start.",
         "good": [
-          "A change starts on a day and is never edited. Until one minute before its start you can cancel it.",
+          "A change starts on a day and is never edited. Until one minute before its start you can cancel it. If cancelling takes something away, it needs the same notice.",
           "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
           "The admins who can change rules get a notice when such a change is scheduled.",
           "While a second admin is required for tax changes, rules cannot be changed."

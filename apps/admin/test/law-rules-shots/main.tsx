@@ -13,7 +13,7 @@ const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const zz = variant === 'zz';
 const version = (patch: Partial<LawRuleVersion>): LawRuleVersion => ({
   id: 'v1',
-  rule: 'gst-evidence',
+  rule: 'tax-status-evidence',
   values: { retentionDays: 2557 },
   startsAt: '2027-01-31T14:00:00Z',
   state: 'scheduled',
@@ -72,7 +72,7 @@ const page: LawRules = {
       lastId: null,
     },
     {
-      rule: 'gst-evidence',
+      rule: 'tax-status-evidence',
       fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
       inForce: { ...starting, values: zz ? null : { retentionDays: 1827 } },
       lastId: history.length > 0 ? 'v1' : null,
@@ -87,6 +87,7 @@ const preview: LawRulePreview = {
   after: { requiredMinor: 10000, buyerDetailsMinor: 100000 },
   startsAt: early ? null : '2027-01-31T14:00:00Z',
   noticeHours: 72,
+  cancelNoticeHours: 0,
   tooEarly: early,
   earliestDay: '2026-12-31',
   subject: 'invoice-limits:abc',

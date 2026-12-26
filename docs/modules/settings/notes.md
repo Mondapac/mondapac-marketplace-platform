@@ -578,17 +578,22 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Page Settings > Rules, `/settings/tax/rules`; API `settings/admin/law-rules` (`GET`, `POST /preview`, `POST /versions`,
   `POST /versions/:versionId/cancel`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
-- **What reads a rule today:** `gst-evidence`, the purge of `sellers`; `tax-year`, only the sentence on Tax settings;
+- **What reads a rule today:** `tax-status-evidence`, the purge of `sellers`; `tax-year`, only the sentence on Tax settings;
   `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
 - The two-step code is given for a digest of the rule, its values, its start and the version it follows
   (`subject` of the preview), so it schedules what the admin saw and nothing else.
 - Writes of a Market take the page's lock first; the chain is also held by two unique indexes and a trigger that uses
   the clock of the database.
-- **To add a rule:** the registry, its starting value, the CHECK `law_rule_versions_values_check` (all rules again),
+- **To add a rule:** the registry, its starting value, a CHECK of its own and its name in `law_rule_versions_rule_check`,
   `LAW_RULE_CODES` in `notifications`, the two catalogue snapshots, the words `law-rules.*` of the admin panel and the
   key in `law-rule-sources.contract.spec.ts`. Its limits are there against slips of the keyboard.
+- **Never** add a field to a rule or narrow a limit: stored rows, cancelled ones too, would fail the CHECK, and the
+  trigger refuses to change them. Use a new rule. The `down.sql` of a migration that adds a rule refuses while rows of
+  that rule exist.
+- A purge that is running keeps the days it read at its start, for at most one run of 100 files.
 - Release: migration, every API and worker node, then the admin panel. A node of the release before still reads the
-  Market file: change a rule only after every node runs this one. Give `settings.law-rules.*` to a role, if others
+  Market file: change a rule only after every node runs this one. **Before going back to that release**,
+  copy the rules in force into the Market file: the old purge would otherwise delete by the old number. Give `settings.law-rules.*` to a role, if others
   than the Platform Administrator need the page.
 - Later: FE-20261226-law-rules-second-admin. The number of files a shorter period deletes, and a hold that stops
   deleting, come with the retention rules.
