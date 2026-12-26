@@ -14,6 +14,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { MAIL_SENDER_IDENTITY } from '../../platform/mail/layout/company-details';
 import { MAIL_PREVIEWER, MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { CLOCK } from '../../platform/clock/clock.module';
@@ -53,6 +54,9 @@ import {
 } from '../marketing';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
 import { DiscardMailTextDraft } from './application/use-cases/discard-mail-text-draft.use-case';
+import { CountMailTexts } from './application/use-cases/count-mail-texts.use-case';
+import { ExportMailTexts } from './application/use-cases/export-mail-texts.use-case';
+import { NOTIFICATIONS_LISTS } from './application/saved-filters/list-definitions';
 import { ListMailTexts } from './application/use-cases/list-mail-texts.use-case';
 import { PublishMailText } from './application/use-cases/publish-mail-text.use-case';
 import { ReturnMailTexts } from './application/use-cases/return-mail-texts.use-case';
@@ -76,6 +80,7 @@ import {
   MAIL_TEXT_SUBJECT_KIND,
 } from './application/mail-text-publish-flow';
 import { MailTextReverter } from './application/mail-text-reverter';
+import { ListsModule, registerLists } from '../lists';
 import { MAIL_TEXT_ADMIN_REPOSITORY } from './application/ports/mail-text-admin.repository';
 import { NOTIFICATIONS_EVENTS } from './domain/events';
 import { AdminMailTextsController } from './presentation/admin-mail-texts.controller';
@@ -453,6 +458,14 @@ function mailTextProvider<U>(
   };
 }
 
+/** The file of the Emails list needs the writer of the sheets beside the shared ports. */
+const mailTextExportProvider: FactoryProvider<ExportMailTexts> = {
+  provide: ExportMailTexts,
+  inject: [USE_CASE_GATE, SHEET_WRITER, ...MAIL_TEXT_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, sheetWriter: SheetWriter, ...values: unknown[]) =>
+    new ExportMailTexts(gate, { ...mailTextPortsOf(values), sheetWriter }),
+};
+
 const MAIL_TEXT_PREVIEW_PORTS: readonly [keyof MailTextPreviewDependencies, InjectionToken][] = [
   ...MAIL_TEXT_PORTS,
   ['identity', IDENTITY_FACADE],
@@ -806,6 +819,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     CatalogModule,
     IdentityModule,
     LegalModule,
+    ListsModule,
     MarketingModule,
     CartModule,
     CustomersModule,
@@ -926,7 +940,11 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       inject: [IDENTITY_FACADE],
       useFactory: (identity: IdentityFacade) => changeActorSourceOf(identity),
     },
+    { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+    registerLists('notifications', NOTIFICATIONS_LISTS),
     mailTextProvider(ListMailTexts),
+    mailTextProvider(CountMailTexts),
+    mailTextExportProvider,
     mailTextProvider(ViewMailText),
     mailTextProvider(ViewMailTextHistory),
     mailTextProvider(SaveMailTextDraft),

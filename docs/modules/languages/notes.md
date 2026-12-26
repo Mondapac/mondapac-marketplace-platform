@@ -807,3 +807,8 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - **Deploy**: no migration. All API nodes first, then the panels. Logs in front of the admin panel must drop the query of
   `/language-preview`. The Market needs `allowedOrigins.admin`, or Preview says that it is not set up.
 - **Rollback**: turn the admin panel's languages off, then the panel, then the API.
+
+## Which emails have a translation that is behind (email texts plan PR 1.6)
+
+`LanguagesFacade.outdatedMailKeys(context)` gives, for each email key, the added languages with at least one translation in the state
+Changed: one grouped query for the whole list of emails. Null when it cannot be read; the caller then leaves the sign out.

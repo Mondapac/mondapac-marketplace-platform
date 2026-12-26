@@ -91,6 +91,7 @@ import { SyncTranslationKeys } from './application/use-cases/sync-translation-ke
 import { SyncPageTexts } from './application/use-cases/sync-page-texts.use-case';
 import { CountMailLanguages } from './application/use-cases/count-mail-languages.use-case';
 import { SyncMailText } from './application/use-cases/sync-mail-text.use-case';
+import { ReadOutdatedMailKeys } from './application/use-cases/read-outdated-mail-keys.use-case';
 import { ReadPageTexts } from './application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from './application/use-cases/read-reviewed-page-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
@@ -407,6 +408,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadReviewedPageKeys,
       SyncMailText,
       CountMailLanguages,
+      ReadOutdatedMailKeys,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
@@ -438,6 +440,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadReviewedPageKeys,
         SyncMailText,
         CountMailLanguages,
+        ReadOutdatedMailKeys,
       ],
       useFactory: (
         read: ReadMarketLanguages,
@@ -449,6 +452,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         reviewed: ReadReviewedPageKeys,
         syncMail: SyncMailText,
         countLanguages: CountMailLanguages,
+        outdatedKeys: ReadOutdatedMailKeys,
       ) =>
         new LanguagesFacadeImplementation(
           read,
@@ -456,7 +460,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           catalogue,
           mailCatalogue,
           { sync: syncPages, read: readPages, reviewed },
-          { sync: syncMail, count: countLanguages },
+          { sync: syncMail, count: countLanguages, outdated: outdatedKeys },
         ),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },

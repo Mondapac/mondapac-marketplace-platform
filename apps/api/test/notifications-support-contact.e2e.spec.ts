@@ -50,6 +50,7 @@ const LAST_CHANGED_BODY = {
 it('maps every refusal code of the notifications routes to its exact status', () => {
   expect(NOTIFICATIONS_STATUS).toEqual({
     'validation.failed': 400,
+    'batch.too-large': 413,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'notifications.automatic-mail-not-found': 404,

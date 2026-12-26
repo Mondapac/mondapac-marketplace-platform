@@ -324,6 +324,26 @@ export class InMemoryTranslations implements TranslationRepository {
     return Promise.resolve(new Set(found.map((row) => row.language)).size);
   }
 
+  changedMailTexts(
+    market: MarketContext,
+    languages: readonly string[],
+  ): Promise<readonly { readonly key: string; readonly language: string }[]> {
+    const keys = this.keysOf(market);
+    return Promise.resolve(
+      [...this.rowsOf(market).values()]
+        .filter((row) => {
+          const key = keys.get(row.key);
+          return (
+            row.status === 'changed' &&
+            languages.includes(row.language) &&
+            key?.state === 'active' &&
+            key.kind === 'email'
+          );
+        })
+        .map(({ key, language }) => ({ key, language })),
+    );
+  }
+
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null> {
     return Promise.resolve(this.keysOf(market).get(key) ?? null);
   }

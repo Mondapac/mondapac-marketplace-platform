@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
+import { EMAILS_HREF } from '../mail-texts/types.ts';
 import { languageName } from '../shared/intl.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
 import {
@@ -172,6 +173,7 @@ function hrefOf(notice: AdminNotice): string | null {
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
+  if (notice.kind === MAIL_TEXT_CHANGED) return EMAILS_HREF;
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
     return cause === 'store-hours' && sellerId !== undefined && UUID.test(sellerId)

@@ -61,7 +61,7 @@ export interface MailTextPreviewDependencies extends MailTextDependencies {
   readonly identity: Pick<IdentityFacade, 'ownAdminEmail'>;
   readonly languages: Pick<
     LanguagesFacade,
-    'publishedLanguages' | 'translationCatalogue' | 'mailLanguageCount'
+    'publishedLanguages' | 'translationCatalogue' | 'mailLanguageCount' | 'outdatedMailKeys'
   >;
   readonly previewer: MailPreviewer;
   readonly transport: MailTransport;

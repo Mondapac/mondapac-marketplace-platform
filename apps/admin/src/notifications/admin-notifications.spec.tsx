@@ -552,6 +552,27 @@ describe('AdminNotifications assistant spend cap notice', () => {
   });
 });
 
+describe('AdminNotifications email text notice', () => {
+  it('links to the Emails page', async () => {
+    const item = notice(NEW, {
+      kind: 'admin.mail-text-changed',
+      params: { textId: '0190a000-0000-7000-8000-000000000031' },
+    });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const links = await screen.findAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toContain('/settings/emails');
+  });
+});
+
 describe('AdminNotifications in-house rollback notice', () => {
   it('words the task, stage and reason and links to the AI models settings', async () => {
     const items = [

@@ -176,6 +176,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/free-delivery/areas', slug: 'settings-free-delivery-areas' },
     { route: '/settings/free-delivery/sellers', slug: 'settings-free-delivery-sellers' },
     { route: '/settings/review-policy', slug: 'settings-review-policy' },
+    { route: '/settings/emails', slug: 'settings-emails' },
     { route: '/settings/admins', slug: 'settings-admins' },
     { route: '/settings/roles', slug: 'settings-roles' },
     { route: '/settings/roles/new', slug: 'settings-roles-new' },
