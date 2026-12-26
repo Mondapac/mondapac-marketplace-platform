@@ -210,6 +210,12 @@ and case folding, with look-alike letters refused outright: each sentence alone,
 | `content.claim`          | Certification words (halal, organic and the others of the shared list, ADR-0010)                |
 | `content.advertising`    | An offer in a mail that is not marketing                                                        |
 | `content.fixed-offer`    | Amounts, percentages and, in marketing, dates typed by hand: the platform fills them in         |
+| `content.payment` | Asking to pay, a fee, a deposit, a debt; in mails about an account, a product, a certificate or our own work, any word about paying |
+| `content.decision` | In a mail about an account, an application or a certificate: what was decided or what the seller may now do ("approved", "sell"). Only the locked parts say it |
+| `content.reason` | In a mail with a locked line for the reason of an admin: another reason ("because", "the reason from Mondapac") |
+| `content.badge` | A badge, in any mail. In a certificate mail also what the certificate counts for, what the offers show, or that nobody has to renew |
+
+A text needs a word: one of signs alone (".", an emoji) is `part.blank`.
 
 Warnings (`subject.long`, `content.exclamation`, `content.emoji`, `content.promotional`) never stop a publish.
 
@@ -390,10 +396,6 @@ or for each state of a mail, by its `mailKey`.
 - **1.4, the customer's language.** `compose` needs the reader's language (the page's for a visitor); `valuesOf` must format
   dates and durations in it, not in the Market's; `composeTyped` passes the texts of that language and hands on
   `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
-- **Before `mailTexts.editing` goes on, from 2.1** (FE-20261226-account-mail-content-rules). The open sentences of the seller account mails tell people to
-  sign in or contact support. The content rules do not refuse yet: a request to pay a fee, words that imitate a
-  locked label ("The reason from Mondapac", which stands beside the open sentence of `seller-suspended`), words that contradict a
-  locked sentence ("you can sell now" in `welcome.seller`, `approval`), and a text without real words (".").
 - **1.7, the editor.** Mails without an editable part are in the list with the reason; the editor must say it too. Show an open
   sentence inside its whole paragraph, so that a contradiction with the locked words beside it is seen.
 - **A translated mail with states** (none today): `isProtectedMailText` reads the parts of the mail: give it those of the
@@ -408,8 +410,7 @@ or for each state of a mail, by its `mailKey`.
   The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail; a list uses `outdatedMailKeys`.
 - **1.7, the notice and the review.** The panel notice about a changed text and the System requests line both link to the
   list. With the editor they link to the email itself: `textId` of the notice names the row of the store, so the API must say which mail it is.
-- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live and FE-20261226-certificate-mails-badge-words and
-  FE-20261226-account-mail-content-rules are done.
+- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live.
 - **1.7, preview.** Add the preview route to the panel's allow-list (the test is there). Show `html` with `srcdoc` in an `iframe` whose `sandbox` is empty, and check that
   the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
   (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
@@ -417,10 +418,9 @@ or for each state of a mail, by its `mailKey`.
 - **Next mails.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
 - **Seller mails** (2.x): give a part `holdsNext` when what follows belongs to it, so that no added paragraph can stand between them.
-- **Claims in certificate mails.** The content rules do not know "Your offers now show the badge" (no certification word in it), so the
-  last sentence of `certification.decision.approved` is locked too, and no paragraph can be added. `next-step` stays open in `changes-requested`,
-  `declined`, `not-accepted`, `expiry.warning` and `catalog.certificate-expiry`: before `mailTexts.editing` goes on, make the rules refuse the word "badge"
-  in these mails, or lock them as well (FE-20261226-certificate-mails-badge-words).
+- **Claims in certificate mails.** The last sentence of `certification.decision.approved` is locked, and no paragraph can be added.
+  `next-step` stays open in `changes-requested`, `declined` and `not-accepted`: `content.badge` and `content.decision` keep promises out of it.
+  In `expiry.warning` and `catalog.certificate-expiry` it is locked: no list of words knows every way to say that nobody has to renew.
 - **1.7, from 2.4.** `next-step` and the button of `sellers.changes-requested` never name a part of the application or a reason, and the
   open parts of `sellers.application-receipt` never state an answer time or a decision (ADR-0071): say so beside their fields.
 

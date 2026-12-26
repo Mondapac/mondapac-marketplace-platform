@@ -376,7 +376,7 @@ function mixesScripts(language: string, text: string): boolean {
 function readingsOf(language: string, text: string): readonly string[] {
   // "c o d e" and "c.o.d.e" are read as the word, and so are "pass-word" and "Passw0rt".
   const joined = withoutDigitLetters(
-    text.replace(APART, (letters) => letters.replace(/[\s._*-]/gu, '')),
+    text.replace(APART, (letters) => letters.replace(/[\s.,/_*-]/gu, '')),
   );
   return [
     text,

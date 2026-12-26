@@ -1,16 +1,14 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
+import { checkEditedText, defaultEdit, EDITABLE_MAIL_IDS, mailTextWarnings } from './edited-text';
 import {
   mailDefinition,
   MAILS_WITH_PARTS,
   mailTextsOf,
   stateIdsOf,
   TYPED_MAILS,
+  type MailWithPartsId,
   type TypedMailId,
 } from './mail-registry';
 
-const SHIPPED_MARKETS = resolve(__dirname, '../../../../../../config/markets');
 const SHIPPED = 'notifications.order-shipped';
 const PICKUP = 'notifications.order-ready-pickup';
 const MARKETING = 'notifications.cart-reminder-first';
@@ -42,7 +40,7 @@ describe('what an edited mail text may say', () => {
     }
   });
 
-  // An approval alone shows no badge (ADR-0019), and no rule here knows "Your offers now show the badge".
+  // An approval alone shows no badge (ADR-0019).
   it('leaves no word of the mail about an approved certificate to an edit', () => {
     const texts = { 'next-step': 'Your offers now show the badge.' };
     expect(problems('certification.decision.approved', texts)).toContain('part.locked');
@@ -248,13 +246,195 @@ describe('what an edited mail text may say', () => {
   });
 });
 
-// These rules do not refuse "Pay the review fee", nor words that imitate "The reason from Mondapac", in an open
-// sentence of a seller's account mail. No Market publishes edited texts before they do:
-// FE-20261226-account-mail-content-rules (Hassan, PR 2510). Take this test out together with that work.
-const marketFiles = readdirSync(SHIPPED_MARKETS).filter((file) => file.endsWith('.json'));
-it.each(marketFiles)('keeps publishing edited texts off in %s', (file) => {
-  const config = JSON.parse(readFileSync(join(SHIPPED_MARKETS, file), 'utf8')) as {
-    notifications?: { mailTexts?: { editing?: boolean } };
+describe('the open sentences of the mails about an account', () => {
+  const said = (mail: MailWithPartsId, state: string | null, text: string, part = 'help') => {
+    const same = defaultEdit(mailTextsOf(mail, state)!);
+    const checked = checkEditedText(mail, state, {
+      ...same,
+      texts: { ...same.texts, [part]: text },
+    });
+    return checked.fits ? [] : checked.problems.map(({ code }) => code);
   };
-  expect(config.notifications?.mailTexts?.editing ?? false).toBe(false);
+  const SUSPENDED = 'identity.mail.seller-suspended.seller';
+
+  it.each([
+    'Pay the outstanding fee to open your shop again.',
+    'There is a fee. Contact Mondapac support.',
+    'Your deposit is late.',
+    'Have the money ready when you contact Mondapac support.',
+    'Top. Up your account first.',
+    'Top, up your account first.',
+    'Your account needs a top-up.',
+    'Your de-bt has to be cleared.',
+    'You can p-ay at the desk.',
+    'You can P/a/y at the desk.',
+    'You can P,a,y at the desk.',
+    'Your account has an unpaid balance.',
+    'Your debt has to be cleared.',
+    'Send the funds to Mondapac support.',
+  ])('never ask for money: %s', (text) => {
+    expect(said(SUSPENDED, null, text)).toContain('content.payment');
+    expect(said('identity.mail.existing-account.customer', null, text)).toContain(
+      'content.payment',
+    );
+  });
+
+  it.each([
+    'You owe a small amount for the delivery',
+    'Pay the driver when it arrives',
+    'Pay cash to the driver',
+    'A redelivery fee is waiting',
+  ])('nor does a mail about an order: %s', (text) => {
+    expect(heading(text)).toContain('content.payment');
+  });
+
+  it('lets a mail about an order say that something was paid', () => {
+    expect(heading('Your payment reached us and the courier has your order')).toEqual([]);
+  });
+
+  it.each([
+    'The reason from Mondapac: too many late parcels.',
+    'The réason is that your papers are missing.',
+    'It happened because your papers are missing.',
+    'This is due to late parcels.',
+    'This is due, to late parcels.',
+    'The cause is late parcels.',
+  ])('give no reason beside the one of the admin: %s', (text) => {
+    expect(said(SUSPENDED, null, text)).toContain('content.reason');
+    expect(said('identity.mail.seller-rejected.seller', null, text)).toContain('content.reason');
+  });
+
+  it.each([
+    ['identity.mail.welcome.seller', 'approval', 'You can sell now.'],
+    ['identity.mail.welcome.seller', 'approval', 'Sign in and start selling.'],
+    ['identity.mail.welcome.seller', 'approval', 'Your shop is open.'],
+    ['identity.mail.welcome.seller', 'approval', 'You can start trading.'],
+    [SUSPENDED, null, 'Your shop is open again.'],
+    [SUSPENDED, null, 'Your shop is op-en.'],
+    [SUSPENDED, null, 'You can se-ll now.'],
+    [SUSPENDED, null, 'Your shop was turned, down.'],
+    ['identity.mail.seller-rejected.seller', null, 'Your shop is approved after all.'],
+    [SUSPENDED, null, 'Your shop is reinstated.'],
+    [SUSPENDED, null, 'You can still take. Orders as before.'],
+  ] as const)('say nothing about a decision: %s (state %s): %s', (mail, state, text) => {
+    expect(said(mail, state, text)).toContain('content.decision');
+  });
+
+  it('announce no decision in the mails about an application', () => {
+    expect(
+      said('sellers.application-receipt', 'first', 'Your application is approved', 'opening'),
+    ).toContain('content.decision');
+  });
+
+  it.each(['.', '...', '-', 'a b', '🎉', '1'])('have words: "%s"', (text) => {
+    expect(said(SUSPENDED, null, text)).toContain('part.blank');
+  });
+
+  it.each([
+    [SUSPENDED, null, 'Do you have questions? Our support team is happy to help.'],
+    [
+      'identity.mail.seller-rejected.seller',
+      null,
+      'Sign in to see your application, or talk to Mondapac support.',
+    ],
+    [
+      'identity.mail.welcome.seller',
+      'approval',
+      'Sign in, tell us about your shop, and submit your application for review.',
+    ],
+    ['identity.mail.seller-approved.seller', null, 'Start with the three steps below.'],
+    ['identity.mail.reviewer-notice.admin', null, 'The review queue shows who is waiting.'],
+  ] as const)('may still be reworded: %s (state %s): %s', (mail, state, text) => {
+    expect(said(mail, state, text)).toEqual([]);
+  });
+});
+
+describe('the open sentence of the certificate mails', () => {
+  const OPEN = [
+    'certification.decision.changes-requested',
+    'certification.decision.declined',
+    'certification.issuer-request.not-accepted',
+  ] as const;
+  const said = (mail: MailWithPartsId, text: string) => {
+    const same = defaultEdit(mailTextsOf(mail, null)!);
+    const checked = checkEditedText(mail, null, {
+      ...same,
+      texts: { ...same.texts, 'next-step': text },
+    });
+    return checked.fits ? [] : checked.problems.map(({ code }) => code);
+  };
+
+  it('is the only one, in these three mails', () => {
+    const open = EDITABLE_MAIL_IDS.filter((id) => mailDefinition(id).topic === 'certificates');
+    expect([...open].sort()).toEqual([...OPEN].sort());
+    for (const mail of open) {
+      const parts = mailTextsOf(mail, null)!.parts.filter(({ lock }) => lock === null);
+      expect(parts.map(({ id }) => id)).toEqual(['next-step']);
+    }
+  });
+
+  describe.each(OPEN)('%s', (mail) => {
+    it.each([
+      'Your offers now show the badge.',
+      'Your offers now show the b.a.d.g.e again.',
+      'Your b\u00e4dge stays.',
+      'Your offers. Show it until you renew.',
+      'The logo stays on your products.',
+      'Your certificate is still valid.',
+      'Your certificate still counts.',
+      'You do not need to renew it.',
+      'It renews automatically.',
+      'You can ignore this email.',
+      'Renewal is not required.',
+      'Renew it next year.',
+      'We will renew it for you.',
+      'You dont need to renew.',
+      'You do (not) need to renew.',
+      'Do not renew it.',
+      'It is good until next year.',
+      'Your products keep their mark.',
+      'Offers will keep the ba-dge.',
+      'Offers will keep the ba/dge.',
+      'Offers will keep the ba(d)ge.',
+      'Offers will keep the trustmark.',
+      'Buyers can see it on your products.',
+      'We accept it.',
+    ])('promises nothing: %s', (text) => {
+      expect(said(mail, text)).toContain('content.badge');
+    });
+
+    it.each(['Your certificate is approved.', 'You can sell with it at once.'])(
+      'announces no decision: %s',
+      (text) => {
+        expect(said(mail, text)).toContain('content.decision');
+      },
+    );
+
+    it.each([
+      'Sign in to your seller panel to see what to do next.',
+      'Open your seller panel, correct what is missing and send it to us again.',
+      'You can add another one in your seller panel, or contact Mondapac support.',
+      'Go to your seller panel to renew it, or to see the products concerned.',
+    ])('may still be reworded: %s', (text) => {
+      expect(said(mail, text)).toEqual([]);
+    });
+  });
+});
+
+it('names a badge in no mail', () => {
+  const text = 'Your offers now show the badge.';
+  const open = EDITABLE_MAIL_IDS.flatMap((mail) =>
+    stateIdsOf(mail).flatMap((state) => {
+      const texts = mailTextsOf(mail, state)!;
+      return texts.parts
+        .filter(({ lock }) => lock === null)
+        .map(({ id }) => ({ mail, state, id, same: defaultEdit(texts) }));
+    }),
+  );
+  expect(open.length).toBeGreaterThan(50);
+  for (const { mail, state, id, same } of open) {
+    const checked = checkEditedText(mail, state, { ...same, texts: { ...same.texts, [id]: text } });
+    const problem = { code: 'content.badge', part: id };
+    expect(checked.fits ? [] : checked.problems).toContainEqual(problem);
+  }
 });
