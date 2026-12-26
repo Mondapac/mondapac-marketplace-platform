@@ -36,7 +36,9 @@ describe('the shop token of the local seller map', () => {
     expect(taken()['PANEL_MAPBOX_TOKEN']).toBe(MAP);
     files('MAPBOX_MAP_TOKEN=', `MAPBOX_MAP_TOKEN=${MAP}`);
     expect(taken()).toEqual({});
-    expect(taken({ MAPBOX_MAP_TOKEN: 'pk.process' })['PANEL_MAPBOX_TOKEN']).toBe('pk.process');
+    expect(taken({ MAPBOX_MAP_TOKEN: 'pk.token-of-the-process' })['PANEL_MAPBOX_TOKEN']).toBe(
+      'pk.token-of-the-process',
+    );
   });
 
   it("leaves the panel's own token", () => {
@@ -47,6 +49,7 @@ describe('the shop token of the local seller map', () => {
   it.each([
     ['no file', null],
     ['a secret token', 'MAPBOX_MAP_TOKEN=sk.secret'],
+    ['a placeholder', 'MAPBOX_MAP_TOKEN=pk.xxx'],
     ['the search token', `MAPBOX_MAP_TOKEN=${MAP}\nMAPBOX_SEARCH_TOKEN=${MAP}`],
   ])('is not taken from %s', (_name, text) => {
     if (text !== null) files(text);

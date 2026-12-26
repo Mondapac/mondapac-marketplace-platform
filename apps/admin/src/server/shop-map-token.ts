@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { PUBLIC_TOKEN } from './seller-map-config.ts';
 
 type Env = Record<string, string | undefined>;
 
@@ -28,7 +29,7 @@ function shopMapToken(shopDir: string, env: Env): string | null {
     }
   }
   const token = read['MAPBOX_MAP_TOKEN']?.trim() ?? '';
-  return token.startsWith('pk.') && token !== read['MAPBOX_SEARCH_TOKEN']?.trim() ? token : null;
+  return PUBLIC_TOKEN.test(token) && token !== read['MAPBOX_SEARCH_TOKEN']?.trim() ? token : null;
 }
 
 /** Fills PANEL_MAPBOX_TOKEN where it is empty; says so without the value. */
