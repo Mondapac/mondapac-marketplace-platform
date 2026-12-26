@@ -16003,6 +16003,11 @@ button.login {
 .adm .lmdlg.nomap .lmside {
   border-inline-end: 0;
 }
+/* The same line in Deliver to is justified; in this narrow box that leaves wide gaps. */
+.adm .lmst.no > span {
+  text-align: start;
+  hyphens: manual;
+}
 .adm .lmh h2 {
   outline: 0;
 }

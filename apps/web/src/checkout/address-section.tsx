@@ -1,13 +1,36 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type SetStateAction } from 'react';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { CheckoutSource, SavedAddress } from '../storefront/types.ts';
 import { AddressModal } from './address-modal.tsx';
 import { AddressCard } from './address-picker.tsx';
-import { emptyAddress, type AddressToSave, type SaveAnswer } from './new-address.ts';
+import {
+  emptyAddress,
+  type AddressToSave,
+  type NewAddress,
+  type SaveAnswer,
+} from './new-address.ts';
+
+/**
+ * The new address a buyer is adding. The page keeps it, so it outlives the modal and a log-in again
+ * after the session ended; another account never sees it.
+ */
+export function useAddressDraft(
+  buyer: { readonly email: string; readonly fullName: string } | null,
+) {
+  const [kept, setKept] = useState<{ readonly email: string; readonly draft: NewAddress } | null>(
+    null,
+  );
+  const email = buyer?.email ?? '';
+  const of = (held: typeof kept): NewAddress =>
+    held !== null && held.email === email ? held.draft : emptyAddress(buyer?.fullName ?? '');
+  const setDraft = (next: SetStateAction<NewAddress>) =>
+    setKept((held) => ({ email, draft: typeof next === 'function' ? next(of(held)) : next }));
+  return { draft: of(kept), setDraft, clear: () => setKept(null) };
+}
 
 /**
  * The checkout's Delivery address section: the chosen saved address as a card with Change, or, with
@@ -17,15 +40,15 @@ import { emptyAddress, type AddressToSave, type SaveAnswer } from './new-address
 export function AddressSection({
   source,
   addresses,
-  accountName,
+  newAddress,
   chosen,
   onChoice,
   onSave,
 }: {
   readonly source: CheckoutSource;
   readonly addresses: readonly SavedAddress[];
-  /** The signed-in buyer's name: the recipient's until they change it. */
-  readonly accountName: string;
+  /** The address being added; it starts with the signed-in buyer's name. */
+  readonly newAddress: ReturnType<typeof useAddressDraft>;
   /** The address the order goes to; undefined when none is saved. */
   readonly chosen: SavedAddress | undefined;
   readonly onChoice: (id: string) => void;
@@ -35,8 +58,6 @@ export function AddressSection({
   const t = useTranslations('checkout');
   const heading = useId();
   const [open, setOpen] = useState(false);
-  // Kept here, not in the modal: closing it by accident loses nothing the buyer typed.
-  const [draft, setDraft] = useState(() => emptyAddress(accountName));
   const [saving, setSaving] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   // Once the modal is gone (the page is no longer inert) its button takes the focus: the message's,
@@ -87,14 +108,14 @@ export function AddressSection({
           source={source}
           addresses={addresses}
           choice={chosen?.id ?? null}
-          draft={draft}
-          onDraft={setDraft}
+          draft={newAddress.draft}
+          onDraft={newAddress.setDraft}
           saving={saving}
           onSaving={setSaving}
           onSave={async (address) => {
             const answer = await onSave(address);
             if (answer.ok) {
-              setDraft(emptyAddress(accountName));
+              newAddress.clear();
               setOpen(false);
             }
             return answer;

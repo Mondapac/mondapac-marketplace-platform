@@ -28,7 +28,7 @@ import type {
   QuoteAddress,
   SavedAddress,
 } from '../storefront/types.ts';
-import { AddressSection } from './address-section.tsx';
+import { AddressSection, useAddressDraft } from './address-section.tsx';
 import { Field } from './field.tsx';
 import { FIELD_OF_PATH, type AddressToSave, type SaveAnswer } from './new-address.ts';
 import {
@@ -119,6 +119,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   // The buyer's choice, or else the default address; the address book may arrive after the first
   // render (live, it is the session's).
   const [choice, setChoice] = useState<string | null>(null);
+  const newAddress = useAddressDraft(customer);
   const saved =
     addresses.find((a) => a.id === choice) ?? addresses.find((a) => a.isDefault) ?? addresses[0];
   // Only a saved address is priced and ordered: a new one is saved first (saveNewAddress).
@@ -585,7 +586,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             <AddressSection
               source={source}
               addresses={addresses}
-              accountName={customer.fullName}
+              newAddress={newAddress}
               chosen={saved}
               onChoice={setChoice}
               onSave={saveNewAddress}

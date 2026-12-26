@@ -112,6 +112,7 @@ export function AddressModal({
   const dialog = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const another = useRef<HTMLButtonElement>(null);
 
   // --- The saved addresses ---
   const [pending, setPending] = useState(choice);
@@ -165,6 +166,7 @@ export function AddressModal({
     initial: draft.query,
     onPick: (place) => {
       pinTicket.current++;
+      startAgain();
       update({
         step: 'details',
         query: addressLine(place),
@@ -176,6 +178,8 @@ export function AddressModal({
   const search = {
     ...finder,
     type: (query: string) => {
+      // Typing is a newer choice than a device location still on its way.
+      device.reset();
       update({ query });
       finder.type(query);
     },
@@ -185,6 +189,8 @@ export function AddressModal({
     },
   };
   const pinAt = (point: GeoPoint, origin: 'pin' | 'device') => {
+    if (saving) return;
+    startAgain();
     const ticket = ++pinTicket.current;
     finder.close();
     finder.setQuery('');
@@ -226,6 +232,8 @@ export function AddressModal({
   const [tries, setTries] = useState(0);
   const [problem, setProblem] = useState<'failed' | 'limit' | 'area' | null>(null);
   const [refused, setRefused] = useState<readonly AddressField[]>([]);
+  /** Fields the API refused for this address: they stay, and win, until another address is chosen. */
+  const [toFix, setToFix] = useState<readonly AddressField[]>([]);
   const missing = tries > 0 ? missingFields({ ...draft, step }) : [];
   // A refused save takes the keyboard to the first field to fix.
   useLayoutEffect(() => {
@@ -236,12 +244,18 @@ export function AddressModal({
     setProblem(null);
     setRefused((before) => before.filter((f) => f !== field));
   };
-  const goTo = (next: NewAddress['step']) => {
+  /** Another address: what was said of the last one is gone, and a location on its way is dropped. */
+  const startAgain = () => {
     setTries(0);
     setProblem(null);
     setRefused([]);
-    finder.close();
+    setToFix([]);
     device.reset();
+  };
+  const goTo = (next: NewAddress['step']) => {
+    if (saving) return;
+    startAgain();
+    finder.close();
     update({ step: next, notKept: false });
   };
   const save = async () => {
@@ -269,16 +283,16 @@ export function AddressModal({
       let mapRegion: string | null = null;
       if (step === 'details') {
         const seen = found!.place!;
-        // Only Mapbox's permanent answer may be stored (ADR-0048): asked now, for this address.
+        // Only Mapbox's permanent answer may be stored (`keepUrl`): asked now, for this address.
         const kept = storable(seen, at.street, await lookup.keep({ ...seen, street: at.street }));
         if (kept === null) {
           // The buyer's own correction is theirs to keep; the map's text is not.
           const own = at.street === seen.street.trim() ? '' : at.street;
-          update({ step: 'manual', notKept: true, ...(own ? { street: own } : {}) });
+          update({ step: 'manual', notKept: true, street: own, suburb: '', postcode: '' });
           return;
         }
         place = kept;
-        mapRegion = seen.region || null;
+        mapRegion = kept.region || null;
       }
       const result = await onSave({
         ...name,
@@ -286,13 +300,19 @@ export function AddressModal({
         street: withUnit(draft.unit, place.street),
         line2: null,
         suburb: place.suburb,
-        region: answer.region ?? (draft.region.trim() || mapRegion),
+        region:
+          (toFix.includes('region') && draft.region.trim()) ||
+          (answer.region ?? (draft.region.trim() || mapRegion)),
         postcode: at.postcode,
         deliveryNotes: draft.note.trim() || null,
       });
       if (result.ok) return;
       setProblem(result.reason);
       setRefused(result.fields);
+      setToFix(result.fields);
+      // A found address shows no suburb or postcode field: the buyer corrects them by hand.
+      if (step === 'details' && result.fields.some((f) => f === 'suburb' || f === 'postcode'))
+        update({ step: 'manual', ...place, postcode: at.postcode });
       setTries((n) => n + 1);
     } finally {
       onSaving(false);
@@ -329,13 +349,20 @@ export function AddressModal({
         : view === 'find'
           ? fields[0]
           : fields.find((f) => !f.readOnly && f.required && f.value === '');
-    const target = narrow || !first ? heading.current : first;
+    const wrong = el.querySelector<HTMLElement>('.lmb [aria-invalid="true"]');
+    const target = wrong ?? (narrow || !first ? heading.current : first);
     target?.focus({ preventScroll: true });
     el.querySelector('.lmb')?.scrollTo?.(0, 0);
   }, [view]);
 
   // Escape and the scrim go back to the saved addresses first; what was typed stays either way.
+  // An address on its way to the address book is not called back, so nothing closes until it is there.
+  const close = () => {
+    if (!saving) onClose();
+  };
   const back = () => {
+    if (saving) return;
+    device.reset();
     if (view !== 'list' && hasBook) setAdding(false);
     else onClose();
   };
@@ -405,8 +432,12 @@ export function AddressModal({
   /** A found address that cannot be delivered to, or no address at the pin: choose another. */
   const deadEnd =
     view === 'details' && (found?.state === 'none' || (place !== null && check.state === 'out'));
+  // The answer about the postcode takes the recipient's fields away; the focus must not go with them.
+  useEffect(() => {
+    if (deadEnd && !dialog.current?.contains(document.activeElement)) another.current?.focus();
+  }, [deadEnd]);
   const regionField =
-    refused.includes('region') || (check.region === null && check.state === 'in') ? (
+    toFix.includes('region') || (check.region === null && check.state === 'in') ? (
       <Field
         label={t('region')}
         autoComplete="address-level1"
@@ -493,6 +524,10 @@ export function AddressModal({
               placeholder={t('dialog-search-placeholder')}
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
+              // Enter filters; it never sends the address that was chosen before.
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.preventDefault();
+              }}
             />
           </div>
         ) : null}
@@ -613,7 +648,7 @@ export function AddressModal({
         </div>
         {deadEnd ? (
           <>
-            <button className="lmgps" type="button" onClick={() => goTo('find')}>
+            <button className="lmgps" type="button" ref={another} onClick={() => goTo('find')}>
               <Icon name="search" />
               {t('choose-another-address')}
             </button>
@@ -625,7 +660,7 @@ export function AddressModal({
           </>
         ) : (
           <>
-            {place && found && (streetToCheck(found) || refused.includes('street'))
+            {place && found && (streetToCheck(found) || toFix.includes('street'))
               ? streetField(
                   draft.foundStreet,
                   'foundStreet',
@@ -661,17 +696,33 @@ export function AddressModal({
           required
         />
         <div className="frow two">
-          {regionField ?? <Field label={t('region')} value={check.region ?? ''} readOnly />}
+          {regionField ?? (
+            <Field
+              label={t('region')}
+              value={check.region ?? ''}
+              hint={t('region-hint')}
+              readOnly
+            />
+          )}
           <Field
             label={t('postcode')}
             autoComplete="postal-code"
             inputMode={postcodeKeyboard(source.serviceArea)}
             value={draft.postcode}
-            onText={(postcode) => setField('postcode', { postcode })}
+            onText={(postcode) => {
+              setField('postcode', { postcode });
+              // Another postcode, another state: the check says it again.
+              setToFix((before) => before.filter((f) => f !== 'region'));
+            }}
             error={postcodeError}
             required
           />
         </div>
+        <p className="sr-only" role="status">
+          {at.postcode.length >= AREA_CHECK_MIN && check.state === 'in'
+            ? `${ltr(at.postcode, locale)}. ${t('we-deliver-here')}`
+            : ''}
+        </p>
         {at.postcode.length >= AREA_CHECK_MIN ? areaLine : null}
         {recipient}
       </>
@@ -705,7 +756,7 @@ export function AddressModal({
                 className="iconbtn"
                 type="button"
                 aria-label={t('dialog-close')}
-                onClick={onClose}
+                onClick={close}
               >
                 <Icon name="close" />
               </button>
@@ -734,7 +785,12 @@ export function AddressModal({
                 </>
               ) : (
                 <>
-                  <button className="btn ghost" type="button" onClick={back}>
+                  <button
+                    className="btn ghost"
+                    type="button"
+                    aria-disabled={saving || undefined}
+                    onClick={back}
+                  >
                     {hasBook ? t('dialog-back') : td('cancel')}
                   </button>
                   {canSave ? (
@@ -760,10 +816,13 @@ export function AddressModal({
                   ? spot
                     ? 'view'
                     : 'none'
-                  : // A typed address is not on the map: no pin of an earlier find stands for it.
-                    draft.found && view !== 'manual'
-                    ? 'move'
-                    : 'set'
+                  : // A typed address is not on the map: no pin stands for it, and a tap there does
+                    // not take the typed address away.
+                    view === 'manual'
+                    ? 'none'
+                    : draft.found
+                      ? 'move'
+                      : 'set'
               }
               outside={view === 'details' && place !== null && check.state === 'out'}
               accuracy={view === 'details' && draft.found?.origin === 'device'}
@@ -773,7 +832,7 @@ export function AddressModal({
                 className="iconbtn lmx"
                 type="button"
                 aria-label={t('dialog-close')}
-                onClick={onClose}
+                onClick={close}
               >
                 <Icon name="close" />
               </button>

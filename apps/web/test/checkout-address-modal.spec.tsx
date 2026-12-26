@@ -280,7 +280,7 @@ describe('a buyer with no saved address', () => {
     expect(deliveryAreaFor.mock.calls.map(([value]) => value)).toEqual(['4210', '4000', '4031']);
   });
 
-  it('has only the typed form, and no map, when there is no address lookup', () => {
+  it('has only the typed form, and no map, when there is no address lookup, and saves it', async () => {
     renderCheckout({
       ...SAMPLE_CHECKOUT,
       areaCheck: 'api',
@@ -292,6 +292,13 @@ describe('a buyer with no saved address', () => {
     expect(document.querySelector('.lmmap')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search for the address instead' })).toBeNull();
     expect(screen.queryByText(/Mapbox/)).toBeNull();
+    type('Street address', '1 Own Street');
+    type('Suburb', 'Kedron');
+    type('Postcode', '4031');
+    type('Mobile number', '0400 111 222');
+    save();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(section()).getByText('1 Own Street, Kedron QLD 4031')).toBeTruthy();
   });
 });
 
@@ -392,6 +399,108 @@ describe('the live lookup', () => {
   });
 });
 
+describe('a newer choice wins', () => {
+  /** The device's answer, given by hand. */
+  function slowDevice() {
+    let answer!: (position: unknown) => void;
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      onLine: true,
+      geolocation: { getCurrentPosition: (ok: (position: unknown) => void) => (answer = ok) },
+    });
+    return () => act(() => answer({ coords: { latitude: -27.5, longitude: 153.1 } }));
+  }
+
+  it('drops a device location that comes after a picked address', async () => {
+    const arrives = slowDevice();
+    routes.search = () => Response.json({ places: [place('12 Gympie Road')] });
+    routes.address = () => Response.json({ place: place('99 Device Street') });
+    renderCheckout(LIVE);
+    openAdd();
+    fireEvent.click(button('Use my current location'));
+    await pick('12 Gympie');
+    arrives();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(requests('address')).toHaveLength(0);
+    expect(screen.getByText('12 Gympie Road')).toBeTruthy();
+  });
+
+  it('drops a device location that comes while the address is typed by hand', async () => {
+    const arrives = slowDevice();
+    renderCheckout(LIVE);
+    openAdd();
+    fireEvent.click(button('Use my current location'));
+    fireEvent.click(button('Enter address manually'));
+    type('Street address', '1 Own Street');
+    arrives();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(requests('address')).toHaveLength(0);
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '1 Own Street');
+  });
+
+  it('shows the last pin when the answer about an earlier one comes last', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const others = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      typeof input === 'string' && input.includes('/address?')
+        ? new Promise((resolve) => answers.push(resolve))
+        : others(input, init),
+    );
+    renderCheckout(LIVE);
+    openAdd();
+    const map = () => document.querySelector('.lmmap')!;
+    for (const [n, x] of [10, 60].entries()) {
+      fireEvent.pointerDown(map(), { clientX: x, clientY: 10 });
+      fireEvent.pointerUp(map());
+      await waitFor(() => expect(answers).toHaveLength(n + 1));
+    }
+    answers[1]!(Response.json({ place: place('2 Second Street') }));
+    expect(await screen.findByLabelText('Street address')).toHaveProperty(
+      'value',
+      '2 Second Street',
+    );
+    answers[0]!(Response.json({ place: place('1 First Street') }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByLabelText('Street address')).toHaveProperty('value', '2 Second Street');
+  });
+});
+
+describe('the keyboard', () => {
+  it('goes to Choose another address when the answer takes the focused field away', async () => {
+    let answer!: (area: DeliveryAreaAnswer) => void;
+    deliveryAreaFor.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    routes.search = () =>
+      Response.json({ places: [place('80 Ruthven Street', 'Toowoomba City', '4350')] });
+    renderCheckout(LIVE);
+    openAdd();
+    await pick('80 Ruthven');
+    expect(document.activeElement).toBe(screen.getByLabelText('Mobile number'));
+    answer({ kind: 'out', region: 'QLD' });
+    await waitFor(() => expect(document.activeElement).toBe(button('Choose another address')));
+  });
+
+  it('never sends the address chosen before on Enter in the list search', () => {
+    renderCheckout(SAMPLE_CHECKOUT, { addresses: book(8) });
+    fireEvent.click(button('Change'));
+    const search = screen.getByLabelText('Search your addresses');
+    fireEvent.change(search, { target: { value: 'Person3' } });
+    // False: the browser's own answer to Enter, sending the form, is prevented.
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
+  });
+});
+
+it('leaves a typed address alone when the map is tapped', () => {
+  renderCheckout(LIVE);
+  openAdd();
+  fireEvent.click(button('Enter address manually'));
+  type('Street address', '1 Own Street');
+  expect(screen.queryByText(/Tap the map/)).toBeNull();
+  fireEvent.pointerDown(document.querySelector('.lmmap')!, { clientX: 10, clientY: 10 });
+  fireEvent.pointerUp(document.querySelector('.lmmap')!);
+  expect(screen.getByLabelText('Street address')).toHaveProperty('value', '1 Own Street');
+  expect(screen.getByText('Filled in from your postcode.')).toBeTruthy();
+});
+
 describe('a buyer with saved addresses', () => {
   it('shows the chosen address on the map with one search each, and still offers one not found', async () => {
     routes.search = () =>
@@ -481,6 +590,7 @@ describe('the new address', () => {
     expect(storable(seen, '12 gympie road', place('12 Gympie Road'))).toEqual({
       street: '12 Gympie Road',
       suburb: 'Kedron',
+      region: 'QLD',
     });
     expect(storable(seen, '12 Gympie Road', place('120 Gympie Road'))).toBeNull();
     expect(storable(seen, '12A Gympie Road', place('12 Gympie Road'))?.street).toBe(

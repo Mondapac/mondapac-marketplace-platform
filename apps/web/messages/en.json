@@ -2115,6 +2115,7 @@
     "mobile-hint": "The seller or driver may call this number.",
     "suburb": "Suburb",
     "region": "State",
+    "region-hint": "Filled in from your postcode.",
     "region-missing": "Enter the state.",
     "postcode": "Postcode",
     "outside-area": "We do not deliver to {postcode} yet. We currently deliver to {area}.",
@@ -2333,7 +2334,7 @@
     "missing-suburb": "Enter the suburb.",
     "missing-postcode": "Enter the postcode.",
     "missing-phone": "Enter a mobile number.",
-    "field-refused": "Check this field."
+    "field-refused": "We could not save this. Check it and try again."
   },
   "deliver": {
     "title": "Choose where to deliver",

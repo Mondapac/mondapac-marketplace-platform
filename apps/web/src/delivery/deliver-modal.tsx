@@ -97,7 +97,11 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     live: source.live === true,
     // Rank towards the pin only once the buyer set it: the start point is the sample area's.
     near: pick.point === source.start.point ? undefined : pick.point,
-    onPick: (place) => choose(place),
+    onPick: (place) => {
+      // A device location still on its way does not replace the newer pick.
+      device.reset();
+      choose(place);
+    },
   });
   const device = useDeviceLocation(open, (point) => {
     finder.setQuery('');

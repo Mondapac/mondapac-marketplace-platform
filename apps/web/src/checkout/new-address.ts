@@ -141,14 +141,15 @@ const same = (a: string, b: string) =>
 /**
  * The street and suburb to save for a found address, from the answer that may be stored (`kept`),
  * or null when that answer is missing or is another address: the buyer then types it. A street the
- * buyer corrected is their own text; only its suburb and postcode come from the map.
+ * buyer corrected is their own text; only its suburb, region and postcode come from the map.
  */
 export function storable(
   shown: Place,
   street: string,
   kept: Place | null,
-): { readonly street: string; readonly suburb: string } | null {
+): { readonly street: string; readonly suburb: string; readonly region: string } | null {
   if (kept === null || kept.postcode !== shown.postcode) return null;
-  if (!same(street, shown.street)) return { street: street.trim(), suburb: kept.suburb };
-  return same(kept.street, shown.street) ? { street: kept.street, suburb: kept.suburb } : null;
+  const { suburb, region } = kept;
+  if (!same(street, shown.street)) return { street: street.trim(), suburb, region };
+  return same(kept.street, shown.street) ? { street: kept.street, suburb, region } : null;
 }

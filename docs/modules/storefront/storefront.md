@@ -963,7 +963,7 @@ The data, the API, the admin editor and a preview of every step. The form works 
 (next section). One migration (CHECKs only); no new permission key.
 
 - **Content**: `content.layout: "sign-up"` (popup window only) is `{ headline, body, benefits,
-  dismissLabel }`: the headline always, at most 3 benefits of 60 characters, none twice. Every other
+dismissLabel }`: the headline always, at most 3 benefits of 60 characters, none twice. Every other
   field must be null (`not-allowed-here`), the offer too. The email field, the button, the small
   print, the code and the Welcome step are the site's own words, never the admin's.
 - **Targeting**: `audience: "guests"` and `holdoutPercent` (0 to 50, default 50): the share of guests
@@ -2056,13 +2056,14 @@ A buyer with no saved address reads one message with one button, "Add delivery a
 
 - **One dialog, four views** (`src/checkout/address-modal.tsx`): the list of saved addresses, find (search, map,
   current location), details, and manual. It opens on the list when an address is saved, otherwise on find. The
-  draft lives in `address-section.tsx`, so a closed dialog keeps what was typed until the page is left.
+  page holds the draft (`useAddressDraft`): a closed dialog, or a log-in again by the same account, loses nothing.
+  While an address is being saved the dialog does not close.
 - **The search and the map are those of Deliver to** (`useAddressSearch`, `DeliveryMap`, `useAreaOutline`,
   `useDeviceLocation` in `src/delivery`). Without a search token the dialog has no map and opens on manual.
-- **A pin gives a street.** `POST /api/deliver-to/address` answers the nearest street address to a point, only to
+- **A pin gives a street.** `GET /api/deliver-to/address` answers the nearest street address to a point, only to
   a browser with a session cookie and within the same limits as the search. `/api/deliver-to/suburb`, which anyone may ask,
   still answers no street. The buyer is asked to check the number.
-- **Only a permanent answer is saved** (ADR-0048): a picked address and a pin are asked once more with `keep`
+- **Only a permanent answer is saved** (Mapbox's terms, `keepUrl` in `packages/panel-server`): a picked address and a pin are asked once more with `keep`
   before Save. The API stores the address, never the point. A name, a phone number and the delivery notes are
   never sent to Mapbox; the dialog says what is.
 - **Outside the delivery area** the dialog says so and offers another address; it cannot be saved from here.
