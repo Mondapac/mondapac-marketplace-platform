@@ -138,7 +138,7 @@ export function TaxPanel({
                   {list.strategies.map((strategy) => (
                     <tr key={strategy.id} className={CARD_TABLE.row}>
                       <td className={`${CARD_TABLE.cell} break-words font-medium text-fg`}>
-                        {strategy.name}
+                        <bdi>{strategy.name}</bdi>
                       </td>
                       <td className={CARD_TABLE.corner}>
                         <Badge tone={strategy.active ? 'success' : 'neutral'}>

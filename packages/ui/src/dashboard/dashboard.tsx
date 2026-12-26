@@ -281,8 +281,9 @@ export function DashboardCard({
           )}
         </div>
       ) : (
-        <div className="flex items-baseline justify-between gap-x-4 px-4 pt-4">
-          <div className="flex min-w-0 flex-col gap-0.5">
+        // A long translated link goes under the title before the title is squeezed letter by letter.
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 pt-4">
+          <div className="flex min-w-0 flex-1 basis-24 flex-col gap-0.5">
             <div className="flex min-w-0 items-center gap-1">
               <h2
                 id={id}

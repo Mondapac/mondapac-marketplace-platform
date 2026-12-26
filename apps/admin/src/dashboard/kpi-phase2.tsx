@@ -13,6 +13,8 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { PROMOTIONS_HREF } from '../promotions/types.ts';
+import { ltr } from '@mondapac/ui/format';
+import { numberFormat } from '../shared/intl.ts';
 import {
   figureOf,
   guardDelta,
@@ -458,7 +460,7 @@ export function ZeroResultSearchesCard({ source, allowed }: CardProps) {
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span data-zero-result-query="" className="break-words text-sm text-fg">
-                      {row.query}
+                      <bdi>{row.query}</bdi>
                     </span>
                     <span className={MUTED}>
                       {t('searches.days', {
@@ -784,12 +786,12 @@ export function ReviewsCard({ source, allowed }: CardProps) {
           );
         }
         const inStars = (times100: number) =>
-          (times100 / 100).toLocaleString(locale, {
+          numberFormat(locale, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-          });
+          }).format(times100 / 100);
         const signedStars = ({ value }: KpiDelta) =>
-          `${value > 0 ? '+' : ''}${withMinus(inStars(value))}`;
+          ltr(`${value > 0 ? '+' : ''}${withMinus(inStars(value))}`, locale);
         const average = inStars(k.averageTimes100);
         const countChange = delta(k.reviewsChange, 'percent', 'better');
         // The rating's change is in stars (hundredths of one), never a percentage of anything.

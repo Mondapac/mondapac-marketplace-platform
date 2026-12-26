@@ -18,6 +18,8 @@ export interface KitWords {
   readonly scrollTabs: Readonly<Record<'left' | 'right', string>>;
   /** What a screen reader hears of the change of a figure. */
   readonly change: Readonly<Record<'good' | 'bad' | 'neutral', string>>;
+  /** In the place of a change that has no figure. */
+  readonly noFigure: string;
   /** A `SearchSelect` without its own labels. */
   readonly select: SearchSelectLabels;
 }
@@ -29,6 +31,7 @@ export const ENGLISH_KIT_WORDS: KitWords = {
   unsaved: 'Not saved yet',
   scrollTabs: { left: 'Scroll tabs left', right: 'Scroll tabs right' },
   change: { good: 'better', bad: 'worse', neutral: 'no judgement' },
+  noFigure: 'n/a',
   select: {
     search: 'Search',
     noResults: 'No results',

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { percentOf } from '../commission/types.ts';
 import { formatMoney, percentChange } from '../pricing/format.ts';
 import { exponentOf, formatMinor } from '../shipping/money.ts';
-import { formatInstant, formatInstantInZone, shortInstant } from './format.ts';
-import { dateFormat, numberFormat } from './intl.ts';
+import { timeOf } from '../customers/format.ts';
+import { dayAndTime, formatInstant, formatInstantInZone, shortInstant } from './format.ts';
+import { dateFormat, listText, midSentence, numberFormat } from './intl.ts';
 
 // Two Market fixtures (CLAUDE.md): AU, and a synthetic Market with another locale and currency.
 const AU = { locale: 'en-AU', currency: 'AUD' };
@@ -38,9 +39,9 @@ describe('formats follow the Market locale', () => {
 
   it('formats minor units in the Market currency and locale', () => {
     expect(formatMinor('1999', AU.currency, AU.locale)).toBe('$19.99');
-    expect(formatMinor('123450', DE.currency, DE.locale)).toMatch(/^1\.234,50\s€$/);
+    expect(formatMinor('123450', DE.currency, DE.locale)).toBe('€1,234.50');
     expect(formatMoney({ amount: '1999', currency: AU.currency }, AU.locale)).toBe('$19.99');
-    expect(formatMoney({ amount: '1999', currency: DE.currency }, DE.locale)).toMatch(/^19,99\s€$/);
+    expect(formatMoney({ amount: '1999', currency: DE.currency }, DE.locale)).toBe('€19.99');
     expect(formatMoney({ amount: 'x', currency: DE.currency }, DE.locale)).toBe('-');
   });
 
@@ -51,9 +52,9 @@ describe('formats follow the Market locale', () => {
 
   it('formats percentages in the Market locale', () => {
     expect(percentOf(1250, AU.locale)).toBe('12.5');
-    expect(percentOf(1250, DE.locale)).toBe('12,5');
+    expect(percentOf(1250, DE.locale)).toBe('12.5');
     expect(percentChange('2280', '1000', AU.locale)).toBe('+128%');
-    expect(percentChange('2280', '1000', DE.locale)).toMatch(/^\+128\s%$/);
+    expect(percentChange('2280', '1000', DE.locale)).toBe('+128%');
     expect(percentChange('x', '1000', DE.locale)).toBeNull();
   });
 });
@@ -75,5 +76,38 @@ describe('formatInstantInZone', () => {
     expect(formatInstantInZone(iso, AU.locale, 'Australia/Brisbane')).toMatch(/11:30\s?pm AEST/i);
     expect(formatInstantInZone(iso, AU.locale, 'Mars/Olympus')).toBe(formatInstant(iso, AU.locale));
     expect(formatInstantInZone(null, AU.locale, 'UTC')).toBe('-');
+  });
+});
+
+describe('an instant with its zone', () => {
+  const at = '2026-12-25T09:52:00.000Z';
+
+  it('is unchanged in English', () => {
+    expect(formatInstantInZone(at, 'en-AU', 'Australia/Brisbane')).toBe(
+      '25 Dec 2026, 7:52 pm AEST',
+    );
+    expect(formatInstantInZone(at, 'en-AU', 'Asia/Dubai')).toBe('25 Dec 2026, 1:52 pm GMT+4');
+    expect(formatInstantInZone(at, 'en-AU', 'UTC')).toBe('25 Dec 2026, 9:52 am UTC');
+    expect(timeOf(at, 'en-AU', 'Australia/Brisbane')).toBe('25 Dec 2026, 7:52 pm AEST');
+    expect(dayAndTime(at, 'en-AU', 'Australia/Brisbane', true)).toEqual({
+      day: '25 Dec 2026',
+      time: '7:52 pm AEST',
+    });
+  });
+
+  it('names the zone in the language, or in the English of the Market', () => {
+    expect(formatInstantInZone(at, 'de-AU', 'Europe/Berlin')).toMatch(/ MEZ$/);
+    expect(formatInstantInZone(at, 'fa-AU', 'Australia/Brisbane')).toMatch(/ AEST$/);
+    expect(dayAndTime(at, 'fa-AU', 'Australia/Brisbane', true)?.day).toMatch(/^25 \S+ 2026$/);
+    expect(dayAndTime(at, 'fa-AU', 'Nowhere/Land', true)?.time).toMatch(/UTC$/);
+  });
+});
+
+describe('texts in a line', () => {
+  it('lists names and lower-cases a label in English only', () => {
+    expect(listText(['A', 'B', 'C'], 'en-AU')).toBe('A, B, C');
+    expect(listText(['A', 'B', 'C'], 'de-AU')).toBe('A, B und C');
+    expect(midSentence('Paused', 'en-AU')).toBe('paused');
+    expect(midSentence('Versand', 'de-AU')).toBe('Versand');
   });
 });

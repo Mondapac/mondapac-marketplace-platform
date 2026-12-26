@@ -175,7 +175,6 @@ describe('LanguagesPanel', () => {
           initial={data([english, persian])}
           initialSurfaces={surfacesOf('fa', {
             'seller-panel': { state: 'published' },
-            // Green, but nobody can preview a panel yet.
             'admin-panel': { state: 'draft', ready: true, checksLeft: 0 },
           })}
           csrfToken="csrf"

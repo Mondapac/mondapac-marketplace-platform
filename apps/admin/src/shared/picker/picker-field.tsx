@@ -249,7 +249,7 @@ export function PickerField({
     <div className="flex min-w-0 flex-col gap-2" role="group" aria-labelledby={headingId}>
       <div className="flex items-baseline justify-between gap-3">
         <span id={headingId} className="text-sm font-medium text-fg">
-          {label}
+          <bdi>{label}</bdi>
         </span>
         <span className="shrink-0 text-sm text-fg-muted">{count}</span>
       </div>

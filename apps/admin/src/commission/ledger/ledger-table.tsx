@@ -8,6 +8,7 @@ import {
   type RowSelectionState,
   type SuperColumn,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { TimeCell } from '../../sales/cells.tsx';
@@ -119,8 +120,7 @@ export function LedgerTable({
       skeleton: 'number',
       cell: (row) => (
         <span className="font-medium tabular-nums">
-          {row.direction === 'debit' ? '−' : ''}
-          {money(row.amount)}
+          {ltr(`${row.direction === 'debit' ? '−' : ''}${money(row.amount)}`, locale)}
         </span>
       ),
     },

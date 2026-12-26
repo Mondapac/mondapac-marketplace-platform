@@ -20,6 +20,7 @@ export function PanelKitWords({ children }: { readonly children: ReactNode }) {
       unsaved: t('unsaved'),
       scrollTabs: { left: t('scroll-left'), right: t('scroll-right') },
       change: { good: t('better'), bad: t('worse'), neutral: t('neutral') },
+      noFigure: t('no-figure'),
       select: {
         search: t('select.search'),
         noResults: t('select.no-results'),

@@ -16,6 +16,7 @@ import {
   type DataListRow,
   PageHeader,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../pricing/format.ts';
@@ -380,7 +381,7 @@ function CustomerCard({
               className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
               href={`/customers/${encodeURIComponent(order.accountId)}`}
             >
-              {name ?? t('detail.customer-unnamed')}
+              <bdi>{name ?? t('detail.customer-unnamed')}</bdi>
             </a>
           ) : (
             (name ?? t('none'))
@@ -579,27 +580,37 @@ function SellerPartCard({
       </ul>
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-3">
         <dt className="text-fg-muted">{t('field.subtotal')}</dt>
-        <dd className="text-end tabular-nums">{formatMoney(part.subtotal, locale)}</dd>
+        <dd className="text-end rtl:text-start tabular-nums">
+          {formatMoney(part.subtotal, locale)}
+        </dd>
         {isPositive(part.discount) ? (
           <>
             <dt className="text-fg-muted">{t('field.discount')}</dt>
-            <dd className="text-end tabular-nums">−{formatMoney(part.discount, locale)}</dd>
+            <dd className="text-end rtl:text-start tabular-nums">
+              {ltr(`−${formatMoney(part.discount, locale)}`, locale)}
+            </dd>
           </>
         ) : null}
         <dt className="text-fg-muted">{t('field.shipping')}</dt>
-        <dd className="text-end tabular-nums">{formatMoney(part.shipping, locale)}</dd>
+        <dd className="text-end rtl:text-start tabular-nums">
+          {formatMoney(part.shipping, locale)}
+        </dd>
         {isPositive(part.shippingDiscount) ? (
           <>
             <dt className="text-fg-muted">{t('field.shipping-discount')}</dt>
-            <dd className="text-end tabular-nums">−{formatMoney(part.shippingDiscount, locale)}</dd>
+            <dd className="text-end rtl:text-start tabular-nums">
+              {ltr(`−${formatMoney(part.shippingDiscount, locale)}`, locale)}
+            </dd>
           </>
         ) : null}
         <dt className="text-fg-muted">{t(`field.${taxLabel(part)}`)}</dt>
-        <dd className="text-end tabular-nums">
+        <dd className="text-end rtl:text-start tabular-nums">
           {part.tax === null ? t('tax.not-recorded') : formatMoney(part.tax, locale)}
         </dd>
         <dt className="font-semibold">{t('field.part-total')}</dt>
-        <dd className="text-end font-semibold tabular-nums">{formatMoney(part.total, locale)}</dd>
+        <dd className="text-end rtl:text-start font-semibold tabular-nums">
+          {formatMoney(part.total, locale)}
+        </dd>
       </dl>
       {action}
     </Card>

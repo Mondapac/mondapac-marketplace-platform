@@ -27,6 +27,7 @@
     "nav",
     "notifications",
     "palette",
+    "panel",
     "photo-cutout.banner",
     "review-note",
     "sales-lists",
@@ -450,7 +451,6 @@
     "attributes.select",
     "content.mega-menus",
     "content.pages.editor.upload",
-    "panel",
     "picker"
   ],
   "(shell)/sellers/[sellerId]": [

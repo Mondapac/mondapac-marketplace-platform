@@ -14,7 +14,7 @@ export class StartPreviewRequest {
     required: false,
     enum: PREVIEW_SURFACES,
     default: 'site',
-    description: 'Where to preview: the buyer site (also when left out) or the seller panel',
+    description: 'Where to preview: the buyer site (also when left out) or a panel',
   })
   surface?: PreviewSurface;
 }

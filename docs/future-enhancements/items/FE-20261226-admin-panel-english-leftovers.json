@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-admin-panel-english-leftovers",
+  "area": "admin",
+  "title": "Fixed English that is left in the admin panel",
+  "desc": "In a panel in another language these stay in English: the names of countries (packages/ui/src/data/countries.ts; Intl.DisplayNames has them), the status codes a courier sends, and the bare 404. The help drawer texts and every page of parts 2 and 3 are read from the messages but their dates, lists and names are not checked (translation plan 1.5 and 1.6).",
+  "src": "Translation plan 1.4",
+  "date": "2026-12-26",
+  "trig": "before the first admin panel language is published",
+  "prio": "پایین",
+  "status": "موکول"
+}

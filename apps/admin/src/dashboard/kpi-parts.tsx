@@ -113,7 +113,7 @@ export function useDelta(period: KpiPeriodId) {
     higherIs: 'better' | 'worse',
   ): StatDeltaProps | undefined => {
     if (delta === undefined) return undefined;
-    const value = kpiDelta(delta, kind, locale);
+    const value = kpiDelta(delta, kind, locale, (points) => t('delta.points', { points }));
     return {
       value,
       direction: delta.direction,

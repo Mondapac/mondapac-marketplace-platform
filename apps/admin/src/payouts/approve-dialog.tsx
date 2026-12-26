@@ -221,7 +221,11 @@ export function ApproveDialog({
               <p className="text-sm text-fg-muted">{t('step-up-note')}</p>
               <TextField
                 label={t('type-to-confirm', { id: reference })}
-                help={<span className="font-medium text-fg">{reference}</span>}
+                help={
+                  <span className="font-medium text-fg">
+                    <bdi>{reference}</bdi>
+                  </span>
+                }
                 value={typed}
                 autoComplete="off"
                 spellCheck={false}

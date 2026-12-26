@@ -115,43 +115,53 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     ).toBeNull();
   });
 
-  it('keeps a preview to the surface it was made for, and refuses an unknown surface (CHECK)', async () => {
-    const { link, record } = await started(T0, 'seller-panel');
-    const cookie = secrets.mint('cookie');
-    const at = T0.add({ minutes: 3 });
-    const on = (surface: PreviewSessionRecord['surface']) => ({
-      redeem: () => inUnit(market, () => repo.redeem(market, surface, link.hash, cookie.hash, at)),
-      find: () => inUnit(market, () => repo.findLive(market, surface, cookie.hash, at)),
-      end: () => inUnit(market, () => repo.end(market, surface, cookie.hash, at)),
-    });
-    expect(value(await on('site').redeem())).toBeNull();
-    expect(value(await on('seller-panel').redeem())).toMatchObject({ surface: 'seller-panel' });
-    expect(value(await on('site').find())).toBeNull();
-    expect(value(await on('site').end())).toBe(false);
-    expect(value(await on('seller-panel').find())).toMatchObject({ id: record.id });
-    expect(value(await on('seller-panel').end())).toBe(true);
-    await expect(
-      sql.query("UPDATE languages.preview_sessions SET surface = 'site' WHERE id = $1", [
-        record.id,
-      ]),
-    ).rejects.toMatchObject({ code: DENIED });
-    await expect(
-      sql.query(
-        `INSERT INTO languages.preview_sessions (id, market_id, tenant_id, language, surface,
+  it.each([
+    ['seller-panel', 'admin-panel'],
+    ['admin-panel', 'seller-panel'],
+  ] as const)(
+    'keeps a preview of the %s to it, and refuses an unknown surface (CHECK)',
+    async (panel, other) => {
+      const { link, record } = await started(T0, panel);
+      const cookie = secrets.mint('cookie');
+      const at = T0.add({ minutes: 3 });
+      const on = (surface: PreviewSessionRecord['surface']) => ({
+        redeem: () =>
+          inUnit(market, () => repo.redeem(market, surface, link.hash, cookie.hash, at)),
+        find: () => inUnit(market, () => repo.findLive(market, surface, cookie.hash, at)),
+        end: () => inUnit(market, () => repo.end(market, surface, cookie.hash, at)),
+      });
+      expect(value(await on('site').redeem())).toBeNull();
+      expect(value(await on(other).redeem())).toBeNull();
+      expect(value(await on(panel).redeem())).toMatchObject({ surface: panel });
+      expect(value(await on(other).find())).toBeNull();
+      expect(value(await on(other).end())).toBe(false);
+      expect(value(await on('site').find())).toBeNull();
+      expect(value(await on('site').end())).toBe(false);
+      expect(value(await on(panel).find())).toMatchObject({ id: record.id });
+      expect(value(await on(panel).end())).toBe(true);
+      await expect(
+        sql.query("UPDATE languages.preview_sessions SET surface = 'site' WHERE id = $1", [
+          record.id,
+        ]),
+      ).rejects.toMatchObject({ code: DENIED });
+      await expect(
+        sql.query(
+          `INSERT INTO languages.preview_sessions (id, market_id, tenant_id, language, surface,
            admin_account_id, admin_session_id, token_hash, created_at, expires_at)
          VALUES ($1, $2, 'default', 'fa', 'shop', $3, $4, $5, $6, $7)`,
-        [
-          ids.next(),
-          market.marketId,
-          ids.next(),
-          ids.next(),
-          secrets.mint('link').hash,
-          T0.toString(),
-          at.toString(),
-        ],
-      ),
-    ).rejects.toMatchObject({ code: CHECK });
-  });
+          [
+            ids.next(),
+            market.marketId,
+            ids.next(),
+            ids.next(),
+            secrets.mint('link').hash,
+            T0.toString(),
+            at.toString(),
+          ],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+    },
+  );
 
   it('never redeems or finds a preview after its hour', async () => {
     const { link } = await started();

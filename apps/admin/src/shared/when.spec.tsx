@@ -27,7 +27,7 @@ describe('When', () => {
 
   it('writes the date over the time in another Market locale', () => {
     show('de-DE');
-    expect(screen.getByText('09.10.2026')).toBeTruthy();
+    expect(screen.getByText('9. Okt. 2026')).toBeTruthy();
     expect(screen.getByText('23:30 UTC')).toBeTruthy();
   });
 

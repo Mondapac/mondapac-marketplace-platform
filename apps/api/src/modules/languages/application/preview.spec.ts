@@ -354,9 +354,11 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     expect(ok(await end('garbage'))).toEqual({ ended: false });
   });
 
-  describe('of the seller panel (translation plan 1.3)', () => {
-    const PANEL = 'seller-panel';
-    const sellerOrigin = 'https://seller.preview.test';
+  describe.each([
+    ['seller-panel', 'admin-panel'],
+    ['admin-panel', 'seller-panel'],
+  ] as const)('of the %s (translation plan 1.3 and 1.4)', (PANEL, OTHER) => {
+    const origin = `https://${PANEL}.preview.test`;
     const panelToken = async (language = 'fa') =>
       tokenOf(ok(await start(language, admin(), PANEL)).url);
     const panelCookie = async (language = 'fa') =>
@@ -365,20 +367,20 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     beforeEach(() => {
       deps = {
         ...deps,
-        site: { originOf: (_market, surface) => (surface === PANEL ? sellerOrigin : null) },
+        site: { originOf: (_market, surface) => (surface === PANEL ? origin : null) },
       };
     });
 
     it('opens the panel, and says so in the audit row', async () => {
       const url = new URL(ok(await start('fa', admin(), PANEL)).url);
-      expect(url.origin + url.pathname).toBe(`${sellerOrigin}/language-preview`);
+      expect(url.origin + url.pathname).toBe(`${origin}/language-preview`);
       expect(audit.rows[0]).toMatchObject({ after: { language: 'fa', surface: PANEL } });
     });
 
     it('shows the saved texts of that panel, and nothing of the site or the other panel', async () => {
       seedTexts();
       expect(ok(await read(await panelCookie(), market, PANEL)).messages).toEqual({
-        'seller-panel.nav.home': 'متن پنل',
+        [`${PANEL}.nav.home`]: 'متن پنل',
       });
     });
 
@@ -392,6 +394,10 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
       expect(ok(await read(value, market, PANEL)).language).toBe('fa');
       expect(ok(await end(value, PANEL))).toEqual({ ended: true });
       expect(failure(await read(value, market, PANEL))).toEqual({
+        code: 'languages.preview-invalid',
+      });
+      const panelCookieValue = await panelCookie();
+      expect(failure(await read(panelCookieValue, market, OTHER))).toEqual({
         code: 'languages.preview-invalid',
       });
       deps = { ...deps, site: new ConfigPreviewSite(markets) };
@@ -433,7 +439,7 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     });
 
     it('refuses a surface that has no preview, and a Market without an address for it', async () => {
-      for (const surface of ['admin-panel', 'shop', 7, null]) {
+      for (const surface of ['shop', 7, null]) {
         expect(failure(await start('fa', admin(), surface))).toEqual({
           code: 'validation.failed',
           fields: [{ path: 'surface', code: 'value' }],
