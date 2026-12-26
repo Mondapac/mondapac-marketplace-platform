@@ -1,7 +1,9 @@
 -- Reverses 20261225187700_languages_mail_texts_follow. Refuses while a mail is edited (a key would keep
 -- the admin's words as if they were the code's: return every email to its default first) and once a small
--- fix moved a text (the CHECKs find its row in the history, which nothing deletes). A rollback of the
--- release alone needs no down.
+-- fix moved a text (the CHECKs find its row in the history, which nothing deletes). The image of the
+-- release before may be started again without a down. A NEWER release without this code may not, while a
+-- mail is edited: its key sync would write over the admin's words and fail on an added paragraph. Return
+-- every email to its default first, and wait until no key is "edited".
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -10,6 +12,9 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM "languages"."translation_keys" WHERE "edited") THEN
     RAISE EXCEPTION 'languages.translation_keys: a mail is edited; return every email to its default first';
+  END IF;
+  IF EXISTS (SELECT 1 FROM "languages"."translation_revisions" WHERE "action" = 'follow') THEN
+    RAISE EXCEPTION 'languages.translation_revisions: a small fix has moved translations; their history keeps this schema';
   END IF;
 END
 $$;

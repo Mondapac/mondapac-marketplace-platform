@@ -601,9 +601,16 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async textsOfKeys(
     market: MarketContext,
     keys: readonly string[],
+    languages: readonly string[],
   ): Promise<readonly TranslationRecord[]> {
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
-      where: { marketId: market.marketId, key: { in: [...keys] }, status: { not: 'obsolete' } },
+      where: {
+        marketId: market.marketId,
+        // The index starts with the language: without it the whole Market is read.
+        language: { in: [...languages] },
+        key: { in: [...keys] },
+        status: { not: 'obsolete' },
+      },
       orderBy: [{ key: 'asc' }, { language: 'asc' }],
     });
     return rows.map(recordOf);

@@ -101,7 +101,7 @@ describe.each(TEST_MARKETS)('editing mail texts in market %s (database)', (code)
           revision,
           action,
           text: action === 'published' ? words('One') : null,
-          changeKind: 'small-fix',
+          changeKind: revision === 2 ? 'meaning-changed' : 'small-fix',
           note: null,
         },
         { at, by },
@@ -127,6 +127,11 @@ describe.each(TEST_MARKETS)('editing mail texts in market %s (database)', (code)
       text: words('One'),
     });
     expect(await unit(() => texts.revision(other, row.id, 1), other)).toBeNull();
+    const changedUpTo = (revision: number, from = market) =>
+      unit(() => texts.lastMeaningChange(from, row.id, revision), from);
+    expect([await changedUpTo(3), await changedUpTo(1), await changedUpTo(3, other)]).toEqual([
+      2, 0, 0,
+    ]);
     // Counted for the hourly limit: the admin's own, after the time, never the emergency return.
     const since = (from: Temporal.Instant, account = by) =>
       unit(async () => (await texts.publishedSince(market, account, from, 10)).map(String));

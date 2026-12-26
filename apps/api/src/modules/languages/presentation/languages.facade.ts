@@ -36,7 +36,9 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     const result = await this.mails.sync.execute(context, text);
     if (!result.ok) return { ok: false, code: result.error.code };
     const { outcome } = result.value;
-    return outcome === 'older-release' ? { ok: false, code: outcome } : { ok: true };
+    return outcome === 'older-release' || outcome === 'catalogue-behind'
+      ? { ok: false, code: outcome }
+      : { ok: true };
   }
 
   async mailLanguageCount(context: CallContext, mail: string): Promise<number | null> {

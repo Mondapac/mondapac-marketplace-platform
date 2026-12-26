@@ -38,21 +38,29 @@ export function mailTextProofSubject(
 export const textOrDefault = (stored: StoredMailText | null, texts: MailTexts): EditedMailText =>
   (stored === null ? null : parseEditedText(stored.text)) ?? defaultEdit(texts);
 
-const slotsOf = (text: string | undefined): string =>
-  [...new Set(text?.match(/\{\w+\}/gu) ?? [])].sort().join();
+/** What a small fix never changes: the slots, the numbers, and whether the text says "not". */
+const factsOf = (text = ''): string => {
+  const words = text.replace(/\{\w+\}/gu, ' ').replace(/[\u2018\u2019]/gu, "'");
+  return [
+    [...new Set(text.match(/\{\w+\}/gu) ?? [])].sort(),
+    words.match(/\d+/gu) ?? [],
+    words.match(/\b(?:not|no|never|none|nothing|without|cannot|\w+n't)\b/giu)?.length ?? 0,
+  ].join('|');
+};
 
 /**
- * Whether the translations can still stand beside the new text: the same parts, with the same slots. A
- * change that says no is never a small fix.
+ * Whether the translations can still stand beside the new text: the same parts, with the same slots,
+ * numbers and negations. A change that says no is never a small fix. The rest of the meaning is for the admin to
+ * judge, and for the second one, who reads which choice was made.
  */
 export function keepsTranslations(before: EditedMailText, after: EditedMailText): boolean {
   const paragraphs = (text: EditedMailText) =>
-    text.added.map(({ id, after: place, text: words }) => `${id} ${place} ${slotsOf(words)}`);
+    text.added.map(({ id, after: place, text: words }) => `${id} ${place} ${factsOf(words)}`);
   const parts = new Set([...Object.keys(before.texts), ...Object.keys(after.texts)]);
   return (
     [...before.removed].sort().join() === [...after.removed].sort().join() &&
     paragraphs(before).join('|') === paragraphs(after).join('|') &&
-    [...parts].every((id) => slotsOf(before.texts[id]) === slotsOf(after.texts[id]))
+    [...parts].every((id) => factsOf(before.texts[id]) === factsOf(after.texts[id]))
   );
 }
 

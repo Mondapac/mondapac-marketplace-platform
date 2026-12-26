@@ -34122,7 +34122,7 @@
       "draft-link-changed": "An address differs from the English.",
       "draft-invisible": "The text holds an invisible sign.",
       "mail-address": "The translation has a link, an address or a phone number that the English does not have.",
-      "mail-secret": "The translation speaks of a code, a password or payment details, and the English does not."
+      "mail-secret": "The translation speaks of a code, a password or payment details that the English does not name, or it mixes in letters of another alphabet."
     },
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",

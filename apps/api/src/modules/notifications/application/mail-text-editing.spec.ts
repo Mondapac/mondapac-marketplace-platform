@@ -445,6 +445,12 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       await save1(words(CART, { heading: 'Still yours' }), 1);
       expect(codeOf(await fix(2))).toBe('ok');
       expect(outbox.events.at(-1)!.payload).toMatchObject({ changeKind: 'small-fix' });
+      expect(reviews.at(-1)).toMatchObject({ after: { changeKind: 'small-fix' } });
+      // The numbers and the "not" of a text are no small matter either.
+      await save1(words(CART, { heading: 'Still not yours' }), 3);
+      expect(codeOf(await fix(4))).toBe('notifications.mail-text-not-a-small-fix');
+      await save1(words(CART, { heading: 'Still yours for 3 days' }), 4);
+      expect(codeOf(await fix(5))).toBe('notifications.mail-text-not-a-small-fix');
     });
 
     it('refuses a note that is too long or has hidden characters, and another change kind', async () => {
@@ -631,7 +637,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
     it('cuts the words of a review that would be too large where the reader sees it', () => {
       const row = { mailId: SHIPPED, stateId: null, revision: 0 };
       const changes = [{ part: 'heading', before: 'x'.repeat(9000), after: 'y' }];
-      const { before, after } = reviewValues(row, changes);
+      const { before, after } = reviewValues(row, changes, null, 'small-fix');
       expect(before).toMatchObject({
         texts: { heading: `${'x'.repeat(400)}… [shortened]` },
       });
@@ -648,7 +654,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         before: `${same}old${same}`,
         after: `${same}new${same}`,
       }));
-      const { after } = reviewValues(row, changes);
+      const { after } = reviewValues(row, changes, null, 'small-fix');
       expect((after.texts as Record<string, unknown>)['part-8']).toMatch(
         /^… xxxxxnewx+… \[shortened\]$/,
       );

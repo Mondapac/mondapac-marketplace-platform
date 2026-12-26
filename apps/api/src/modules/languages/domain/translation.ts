@@ -161,7 +161,7 @@ export type SaveProblem =
 export interface MailTextFacts {
   /** A second person approves it with a two-step code: a security mail, or a sentence nobody may edit. */
   readonly isProtected: boolean;
-  readonly problems: readonly ('mail.address' | 'mail.secret')[];
+  readonly problems: readonly ('mail.address' | 'mail.secret' | 'text.too-long')[];
 }
 
 export interface SaveJudgement {
@@ -204,7 +204,9 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
   }
   const panel = isPanelKind(input.kind);
   if (!panel && !inEnglish && inText) problems.push({ code: 'claim.new-claim' });
-  for (const code of input.mail?.problems ?? []) problems.push({ code });
+  for (const code of input.mail?.problems ?? []) {
+    if (!problems.some((found) => found.code === code)) problems.push({ code });
+  }
   if (problems.length > 0) return err(problems);
   const sensitive = panel
     ? isSensitivePanelKey(input.key)
@@ -455,6 +457,8 @@ export function planMailSync(
     if (edit.code === null) obsolete.push(key);
     else changed.push({ key, kind: 'email', ...edit.code });
   }
+  // In the order of a release sync and of an approval of several keys, so that none waits for the other.
+  changed.sort((a, b) => (a.key < b.key ? -1 : 1));
   return { insert, changed, revived, obsolete, codeMoved: [] };
 }
 

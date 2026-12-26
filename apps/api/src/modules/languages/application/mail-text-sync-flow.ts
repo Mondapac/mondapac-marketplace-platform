@@ -10,7 +10,7 @@ import {
   planMailSync,
   type KeySyncPlan,
 } from '../domain/translation';
-import { judgeSave } from './judge';
+import { judgeSave, needsApprovalCode } from './judge';
 import type { FieldIssue } from './languages-flow';
 import type { TranslationKeyRecord, TranslationRecord } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
@@ -28,6 +28,7 @@ const PART = /^[a-z][a-z0-9-]{0,63}$/u;
 /** More than an edited text may have (`edited-text.ts`). */
 const MAX_PARTS = 60;
 const MAX_ENGLISH = 2000;
+const LANGUAGE_CODES: readonly string[] = SUPPORTED_LANGUAGES.map(({ code }) => code);
 
 export interface MailTextSyncInput {
   readonly mail: unknown;
@@ -42,8 +43,11 @@ export interface MailTextSyncInput {
 }
 
 export interface MailTextSyncReport {
-  /** `late`: a newer revision is followed already. `older-release`: a newer release has its keys here. */
-  readonly outcome: 'synced' | 'up-to-date' | 'late' | 'older-release';
+  /**
+   * `late`: a newer revision is followed already. `older-release`: a newer release has its keys here.
+   * `catalogue-behind`: the keys of this release are not all here yet.
+   */
+  readonly outcome: 'synced' | 'up-to-date' | 'late' | 'older-release' | 'catalogue-behind';
   /** Texts whose English is another one now. */
   readonly moved: number;
   /** Translations that a small fix kept. */
@@ -139,6 +143,9 @@ export async function syncMailText(
       const { release } = deps.manifest.current();
       // A worker of the release before may read the text against parts that the code no longer has.
       if (Math.max(recorded?.release ?? 0, syncing ?? 0) > release) return nothing('older-release');
+      // The keys may still hold the default of the release before: a small fix of the new default would
+      // keep translations of the old one.
+      if (recorded?.release !== release || syncing !== null) return nothing('catalogue-behind');
       const followed = await deps.translations.followedMailText(market, next.mail);
       if (followed !== null && followed.revision > next.revision) return nothing('late');
 
@@ -226,18 +233,22 @@ async function followSmallFix(
         market,
         plan.changed.map(({ key }) => key),
       )
-    ).map((key) => [key.key, key.fingerprint]),
+    ).map((key) => [key.key, key]),
   );
-  const moving = plan.changed.filter(({ key, fingerprint }) => before.get(key) !== fingerprint);
+  const moving = plan.changed.filter(
+    ({ key, fingerprint }) => before.get(key)?.fingerprint !== fingerprint,
+  );
   let count = 0;
   const taken = new Set<string>();
   for (const key of moving) {
     const old = before.get(key.key);
     // A save under way holds the key: it ends first, and its text is read below.
-    if (old === undefined || !(await deps.translations.holdKey(market, key.key, old))) continue;
-    for (const row of await deps.translations.textsOfKeys(market, [key.key])) {
-      if (row.status === 'changed' || row.englishFingerprint !== old) continue;
-      const status = statusAfterFix(key, row);
+    if (old === undefined || !(await deps.translations.holdKey(market, key.key, old.fingerprint))) {
+      continue;
+    }
+    for (const row of await deps.translations.textsOfKeys(market, [key.key], LANGUAGE_CODES)) {
+      if (row.status === 'changed' || row.englishFingerprint !== old.fingerprint) continue;
+      const status = statusAfterFix(old, key, row);
       if (status === null) continue;
       // A text saved after `now` was read never changes before it was made.
       const at = Temporal.Instant.compare(row.createdAt, now) > 0 ? row.createdAt : now;
@@ -252,7 +263,7 @@ async function followSmallFix(
           sensitive: status.sensitive,
           authorAccountId: row.authorAccountId,
           ai: row.ai,
-          approvedByAccountId: row.approvedByAccountId,
+          approvedByAccountId: status.status === 'reviewed' ? row.approvedByAccountId : null,
           at,
         },
         {
@@ -281,6 +292,7 @@ async function followSmallFix(
 
 /** The status and the mark of a text beside the new English; null when a check refuses it now. */
 function statusAfterFix(
+  old: TranslationKeyRecord,
   key: { readonly key: string; readonly english: string },
   row: TranslationRecord,
 ): Pick<TranslationRecord, 'status' | 'sensitive'> | null {
@@ -298,6 +310,10 @@ function statusAfterFix(
   if (!judged.ok) return null;
   const sensitive = judged.value.sensitive || row.sensitive;
   if (row.status !== 'reviewed') return { status: row.status, sensitive };
+  // Protected only now: whoever approved it did so without a code, so somebody does it again.
+  const newlyProtected =
+    needsApprovalCode({ ...key, kind: 'email' }) && !needsApprovalCode({ ...old, kind: 'email' });
+  if (newlyProtected) return { status: row.ai === null ? 'needs-approval' : 'draft', sensitive };
   // Sensitive now, and one person stood behind it so far: it waits for the second.
   return {
     status: sensitive && row.approvedByAccountId === null ? 'needs-approval' : 'reviewed',

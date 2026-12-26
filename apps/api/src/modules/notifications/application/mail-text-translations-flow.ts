@@ -1,6 +1,10 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
-import { checkEditedText } from '../../../platform/mail/texts/edited-text';
+import {
+  checkEditedText,
+  defaultFingerprint,
+  defaultMailTexts,
+} from '../../../platform/mail/texts/edited-text';
 import { TRANSLATED_MAILS } from '../../../platform/mail/texts/mail-registry';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { LanguagesFacade, MailTextInForce } from '../../languages';
@@ -12,34 +16,34 @@ import type { MailTextAdminRepository } from './ports/mail-text-admin.repository
 
 export interface MailTextTranslationsDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly texts: Pick<MailTextAdminRepository, 'all' | 'findById' | 'revisions'>;
+  readonly texts: Pick<MailTextAdminRepository, 'all' | 'findById' | 'lastMeaningChange'>;
   readonly languages: Pick<LanguagesFacade, 'syncMailText'>;
 }
-
-const HISTORY_STEP = 50;
 
 /** What the translation keys of a mail start with, without the last dot. */
 export const translatedMailKey = (mailId: string, stateId: string | null): string =>
   stateId === null ? mailId : `${mailId}.${stateId}`;
 
 const isTranslated = ({ mailId }: MailTextRow): boolean => Object.hasOwn(TRANSLATED_MAILS, mailId);
+/** The mail, or its state, left the code. */
+const isGone = ({ mailId, stateId }: MailTextRow): boolean =>
+  defaultMailTexts(mailId, stateId) === null;
 
-/** The newest revision that changed the meaning; 0 when every one so far was a small fix. */
+/**
+ * Every revision after this one is a small fix. Judged against the default of the node that published it: when
+ * that is not the default of this worker, during a deploy, nothing is known to be small.
+ */
 async function sameMeaningSince(
   texts: MailTextTranslationsDependencies['texts'],
   market: MarketContext,
-  { id, revision }: MailTextRow,
+  { id, mailId, stateId, revision, published }: MailTextRow,
 ): Promise<number> {
-  // From the row's own revision down, so that a publish at this moment does not mix two states.
-  let before = revision + 1;
-  for (;;) {
-    const page = await texts.revisions(market, id, { before, limit: HISTORY_STEP });
-    const changed = page.find(({ changeKind }) => changeKind === 'meaning-changed');
-    if (changed !== undefined) return changed.revision;
-    const last = page.at(-1);
-    if (last === undefined || page.length < HISTORY_STEP) return 0;
-    before = last.revision;
+  const own = defaultMailTexts(mailId, stateId);
+  if (published !== null && own !== null && published.baseFingerprint !== defaultFingerprint(own)) {
+    return revision;
   }
+  // Up to the row's own revision, so that a publish at this moment does not mix two states.
+  return texts.lastMeaningChange(market, id, revision);
 }
 
 /** The words of a mail that are sent now, as `composeInForce` reads them. */
@@ -47,6 +51,8 @@ function inForceOf(row: MailTextRow, since: number): MailTextInForce {
   const mail = translatedMailKey(row.mailId, row.stateId);
   const { revision } = row;
   const base = { mail, revision, sameMeaningSince: since };
+  // Not in the code any more: nothing of it is sent, so a paragraph that was added ends too.
+  if (!isTranslated(row)) return { ...base, inForce: false, parts: [] };
   if (row.published === null) return { ...base, inForce: true, parts: [] };
   const checked = checkEditedText(row.mailId, row.stateId, row.published.text);
   if (!checked.fits) return { ...base, inForce: false, parts: [] };
@@ -107,7 +113,7 @@ export interface FollowReport {
 
 /**
  * The same for every mail that was ever published: the texts from before this subscriber, those that
- * no longer fit after a release, and any event that was lost.
+ * no longer fit after a release, those of a mail that left the code, and any event that was lost.
  */
 export async function followMailTexts(
   deps: MailTextTranslationsDependencies,
@@ -117,7 +123,7 @@ export async function followMailTexts(
   const rows = await inUnit(() => deps.texts.all(context.market));
   const report = { followed: 0, refused: 0 };
   for (const row of rows) {
-    if (row.revision === 0 || !isTranslated(row)) continue;
+    if (row.revision === 0 || (!isTranslated(row) && !isGone(row))) continue;
     const outcome = await follow(deps, context, row, inUnit);
     report[outcome === 'followed' ? 'followed' : 'refused'] += 1;
   }

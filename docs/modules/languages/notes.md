@@ -778,4 +778,9 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - `POST languages/admin/translations/approve` takes `keys` instead of `key` and `expectedVersion` (up to 100, all or none, the same
   English and the same translation), and answers `rows` beside `row`.
 - The public catalogue answers no fingerprints: `follows` is only for the mails.
-- `down.sql` refuses while an edit is in force or a `follow` revision exists.
+- A key sync that has not finished answers `catalogue-behind`, in the same way.
+- An AI draft of a mail that one person approved **before** this release stays live, also where a code is asked for now: no list says which
+  approvals had one. Before a language is published for the first time after this release, look through the Reviewed AI texts of the kind `email`.
+- **Rollback**: the image of the release before may be started again without a down. A newer release without this code may not while a mail is
+  edited: its key sync would write over the admin's words and fail on an added paragraph. Return every email to its default first and wait until
+  no key is `edited`. `down.sql` refuses while an edit is in force or a `follow` revision exists.

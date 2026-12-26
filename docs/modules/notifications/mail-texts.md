@@ -175,21 +175,25 @@ without states.
   each was made for (`follows` of the catalogue read). A mail is translated only when every part and phrase follows exactly the words it
   is sent with. Between a publish and its event the mail is English, and it never says two different things.
 - **How the event is followed** (`mail-text-translations-flow.ts`). The subscriber `notifications.mail-text-translations` reads the row
-  as it is now, goes back over the history to the last `meaning-changed` revision, and hands `languages.syncMailText` the words in force of every unlocked part, the revision and
+  as it is now, finds the last `meaning-changed` revision, and hands `languages.syncMailText` the words in force of every unlocked part, the revision and
   `sameMeaningSince`. The job `notifications.follow-mail-texts` does it for every published text when a worker starts and
   daily: it catches up on texts from before this release, on lost events, and on texts that a release put in or out of force.
   Repeated, late and unordered deliveries end in the same state.
+  During a deploy nothing is kept by mistake: `languages` refuses (`older-release`, `catalogue-behind`, the event is tried again) until its keys are exactly those of
+  the worker's release, and a text published against another default than the worker's counts as a changed meaning.
 - **What happens to the translations**: a part whose words did not change keeps its translation. For the others, "meaning changed"
   makes them Changed. Small fixes alone since the followed revision move them to the new fingerprint in their status (revision action
   `follow`, by the system), after the checks of a save. A text already Changed is never revived. The return to
   the default, a text that stopped fitting and the emergency return count as a changed meaning, unless a single reset was
   published as a small fix.
+- **What is a small fix.** The same parts with the same slots, numbers and negations; the rest is for the admin to judge. The second admin of
+  System requests reads the choice (`changeKind`). A text that a small fix makes protected waits for an approval with a code.
 - **What a translation may say** (`translation-rules.ts`). A save, an import, an approval, a carry-over and a new release check it against its
   English: `mail.address` (a link, address, message service or long number that the English does not have) and
-  `mail.secret` (a code, password or payment detail that the English does not name). The word lists are ours; a native
+  `mail.secret` (a code, password or payment detail that the English does not name, or letters of another script). A text over 2,000 characters is refused unread. The word lists are ours; a native
   reader should look at them (FE-20261226-mail-translation-word-lists).
 - **Two people and a code.** The translation of a locked sentence, of every text of a security mail, of a phrase and of any text whose
-  English names a code, a password or payment details is `sensitive`: somebody other than the author approves it
+  English names a code, a password, a bank or payment details is `sensitive`: somebody other than the author approves it
   with a two-step code (`languages.mail-translation.approve`). The refusal names the subject the code is for. One approval takes all the keys of a row of the list
   (`keys`), because several mails share a sentence. An AI draft is approved by one person, with the code when it is protected. A bulk approval leaves these texts out.
 - **One-time carry-over** (`body-carry-over.ts`, `languages/application/key-moves-flow.ts`). The first key sync of
@@ -225,7 +229,8 @@ without states.
 - **1.2 and later, a mail with states**: the key that `composeMail` uses and `translatedMailKey` (`mail-text-translations-flow.ts`) must be the
   same, `<mail id>.<state id>`. `isProtectedMailText` reads the parts of the mail: give it the parts of the state when a state has its own.
 - **1.5.** The preview (`sampleMail`) must pass the catalogue's `follows` with its texts, also for an edited mail: `composeMail` then decides by itself.
-- **1.6.** The publish dialog shows the two choices only when `translationLanguages` is above 0. A small fix is the choice that keeps them.
+- **1.6.** The publish dialog shows the two choices only when `translationLanguages` is above 0; with 0 or null it sends `meaning-changed`. A small fix is the choice that keeps them.
+  The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail: a list needs one grouped query.
 - **1.5 and 1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
   allow-list (`apps/admin/src/server/bff.ts`) with its guard test, the name of the email and a link to the panel notice (`textId`), and the
   page to `subjectHref` of System requests. The list has the subject only of mails with typed parts. Switch `mailTexts.editing` on only when the page and 1.3 are live.

@@ -298,10 +298,12 @@ export class InMemoryTranslations implements TranslationRepository {
   textsOfKeys(
     market: MarketContext,
     keys: readonly string[],
+    languages: readonly string[],
   ): Promise<readonly TranslationRecord[]> {
     return Promise.resolve(
       [...this.rowsOf(market).values()].filter(
-        (row) => keys.includes(row.key) && row.status !== 'obsolete',
+        (row) =>
+          keys.includes(row.key) && languages.includes(row.language) && row.status !== 'obsolete',
       ),
     );
   }

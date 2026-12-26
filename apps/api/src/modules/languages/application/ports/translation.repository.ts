@@ -296,6 +296,7 @@ export interface TranslationRepository {
   textsOfKeys(
     market: MarketContext,
     keys: readonly string[],
+    languages: readonly string[],
   ): Promise<readonly TranslationRecord[]>;
   /** How many of these languages have a translation, not Obsolete, of an active key under `prefix`. */
   languagesWithTexts(

@@ -246,6 +246,21 @@ describe.each(['AU', 'ZZ'] as const)('the translations of an edited mail in mark
     expect(await text(OPENING)).toMatchObject({ status: 'changed' });
   });
 
+  it('asks for an approval with a code when a small fix makes a text protected', async () => {
+    ok(await follow(1, 1, parts('Hi', { opening: 'Never share it: {reference}.' })));
+    ok(await save(OPENING, '{reference} را به کسی ندهید.', 2));
+    const rows = store.rows.get(market.marketId)!;
+    for (const [at, row] of rows) {
+      if (row.key === OPENING) rows.set(at, { ...row, approvedByAccountId: READER });
+    }
+    ok(await follow(2, 1, parts('Hi', { opening: 'Never share this code: {reference}.' })));
+    expect(await text(OPENING)).toMatchObject({
+      status: 'needs-approval',
+      sensitive: true,
+      approvedByAccountId: null,
+    });
+  });
+
   it('goes back to the English of the code, and drops a paragraph that was added', async () => {
     ok(await follow(1, 1, parts('Hello', { 'added-1': 'Thank you.' })));
     ok(await save(ADDED, 'سپاس.'));
@@ -310,6 +325,21 @@ describe.each(['AU', 'ZZ'] as const)('the translations of an edited mail in mark
       expect((await key(HEADING))?.english).toBe(CODE[HEADING]);
       expect(await store.followedMailText(market, MAIL)).toBeNull();
     });
+  });
+
+  it.each<[string, () => void]>([
+    ['before the keys of the release are here', () => (manifest = manifestOf(101))],
+    ['while they are being written', () => store.syncing.set(market.marketId, 100)],
+  ])('waits %s, so that a small fix keeps nothing of an older default', async (_name, behind) => {
+    behind();
+    const before = await text(HEADING);
+    expect(ok(await follow(1, 0, parts('Hello')))).toEqual({
+      outcome: 'catalogue-behind',
+      moved: 0,
+      kept: 0,
+    });
+    expect(await text(HEADING)).toEqual(before);
+    expect(await store.followedMailText(market, MAIL)).toBeNull();
   });
 
   it('is for the system alone, and reads its input', async () => {
