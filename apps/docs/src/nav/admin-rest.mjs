@@ -18,6 +18,10 @@ export const adminRest = [
   {
     label: 'Settings',
     icon: 'sliders',
-    items: ['admin/settings/emails', 'admin/settings/email-text'],
+    items: [
+      'admin/settings/commission-and-payouts',
+      'admin/settings/emails',
+      'admin/settings/email-text',
+    ],
   },
 ];

@@ -27,6 +27,11 @@ import {
   TAX_SETTINGS_MANAGE_PERMISSION,
   TAX_SETTINGS_VIEW_PERMISSION,
 } from '../tax/settings-types.ts';
+import {
+  COMMISSION_HREF,
+  COMMISSION_MANAGE_PERMISSION,
+  COMMISSION_VIEW_PERMISSION,
+} from '../commission-settings/types.ts';
 import { TAX_MANAGE_PERMISSION, TAX_RATES_HREF, TAX_VIEW_PERMISSION } from '../tax/types.ts';
 import {
   REFUND_LIMITS_MANAGE_PERMISSION,
@@ -417,6 +422,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: TAX_RATES_HREF,
         view: [TAX_VIEW_PERMISSION],
         manage: [TAX_MANAGE_PERMISSION],
+      },
+      {
+        id: 'commission-payouts',
+        labelKey: 'settings.hub.link.commission-payouts',
+        descriptionKey: 'settings.hub.about.commission-payouts',
+        keywordsKey: 'settings.hub.words.commission-payouts',
+        href: COMMISSION_HREF,
+        view: [COMMISSION_VIEW_PERMISSION],
+        manage: [COMMISSION_MANAGE_PERMISSION],
       },
       {
         id: 'wallet',

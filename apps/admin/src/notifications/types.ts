@@ -4,6 +4,7 @@
 import type { RingGroup } from '@mondapac/ui';
 import type { PlatformLanguageCode } from '@mondapac/ui/languages';
 import type { PushService } from '../alerts-settings/push-delivery-types.ts';
+import type { CommissionSettingCode } from '../commission-settings/types.ts';
 import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
@@ -25,6 +26,7 @@ export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 export const MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
+export const COMMISSION_CHANGE = 'admin.commission-change';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
 export const CANCELS_HELD = 'admin.cancels-held';
 export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
@@ -98,6 +100,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'storefront.page.publish',
   'marketing.campaign.view',
   'wallet.settings.view',
+  'commission-payouts.market-commission.manage',
   'settings.order-alerts.view',
   'settings.order-acceptance.view',
   'system-requests.people.review',
@@ -189,6 +192,9 @@ export interface AdminNoticeParams {
   /** admin.order-credit-stuck: the order, and what waits (the credit of a refund, or the payment). */
   readonly orderId?: string;
   readonly step?: 'refund' | 'payment';
+  /** admin.commission-change: the setting of the Market's commission, and what was decided. */
+  readonly setting?: CommissionSettingCode;
+  readonly decision?: 'scheduled' | 'cancelled' | 'started';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: PlatformLanguageCode;
 }

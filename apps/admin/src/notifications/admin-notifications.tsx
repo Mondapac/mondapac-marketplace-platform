@@ -20,6 +20,7 @@ import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
 import { emailOfTextHref, EMAILS_HREF } from '../mail-texts/types.ts';
+import { COMMISSION_HREF } from '../commission-settings/types.ts';
 import { languageName } from '../shared/intl.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
 import {
@@ -35,6 +36,7 @@ import {
   CAMPAIGN_BUDGET_ALERT,
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
+  COMMISSION_CHANGE,
   CANCELS_HELD,
   EMAIL_CODE_CAP,
   PLATFORM_IMPORT_FINISHED,
@@ -86,6 +88,7 @@ const LOOK: Readonly<
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [COMMISSION_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
   [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
@@ -173,6 +176,7 @@ function hrefOf(notice: AdminNotice): string | null {
     return `/orders/${notice.params.orderId}`;
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
+  if (notice.kind === COMMISSION_CHANGE) return COMMISSION_HREF;
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
@@ -344,6 +348,13 @@ export function AdminNotifications({
           strong,
           // ICU select keys take no dash.
           action: (notice.params.action ?? 'other').replaceAll('-', '_'),
+        });
+      case COMMISSION_CHANGE:
+        return t.rich('kind.commission-change', {
+          strong,
+          decision: notice.params.decision ?? 'scheduled',
+          // ICU select keys take no dash.
+          setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
         });
       case EMAIL_CODE_CAP:
         return t.rich('kind.email-code-cap', {

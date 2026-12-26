@@ -575,6 +575,36 @@ describe('AdminNotifications email text notice', () => {
   });
 });
 
+describe('AdminNotifications commission notice', () => {
+  it.each([
+    ['scheduled', 'general-rate', /A change of the commission is scheduled: the general rate\./],
+    [
+      'cancelled',
+      'exclusive-customer',
+      /cancelled before it started: sellers’ exclusive customers/,
+    ],
+    ['started', 'general-rate', /A new commission is in force: the general rate/],
+  ] as const)('says that a change is %s and links to the page', async (decision, setting, name) => {
+    const item = notice(NEW, { kind: 'admin.commission-change', params: { decision, setting } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const link = await screen.findByRole('link', { name });
+    expect(link.getAttribute('href')).toBe('/settings/commission-payouts');
+  });
+
+  it('shows the bell to an admin who may change the commission', () => {
+    expect(showsNoticeBell(['commission-payouts.market-commission.manage'])).toBe(true);
+  });
+});
+
 describe('AdminNotifications in-house rollback notice', () => {
   it('words the task, stage and reason and links to the AI models settings', async () => {
     const items = [

@@ -18,7 +18,7 @@ vi.mock('@mondapac/ui', async (original) => ({
 import { callApi } from '../api/client.ts';
 import { SellerNotifications } from './seller-notifications.tsx';
 import { ordersAnswered } from './orders-answered.ts';
-import type { Notice } from './types.ts';
+import { showsNoticeBell, type Notice } from './types.ts';
 
 const call = vi.mocked(callApi);
 const SLOW = 10_000;
@@ -144,6 +144,65 @@ describe('SellerNotifications polling', () => {
     await waitFor(() => expect(unreadCalls()).toHaveLength(2));
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(unreadCalls()).toHaveLength(3);
+  });
+});
+
+describe('SellerNotifications of a commission change', () => {
+  const day = 20270301;
+  const rates = { fromBps: 1500, toBps: 1650, startsOn: day };
+  it.each([
+    [
+      'commission-rate-changed',
+      { moment: 'scheduled', ...rates },
+      /^From 1 Mar 2027, your commission changes from 15% to 16\.5%$/,
+    ],
+    [
+      'commission-rate-changed',
+      { moment: 'cancelled', ...rates },
+      /^The commission change on 1 Mar 2027 is cancelled\. It stays 15%$/,
+    ],
+    [
+      'commission-rate-changed',
+      { moment: 'started', ...rates, toBps: 1400 },
+      /^Your commission is now 14%\. It was 15%$/,
+    ],
+    [
+      'exclusive-commission-changed',
+      { moment: 'scheduled', startsOn: day },
+      /^From 1 Mar 2027, the commission for new exclusive customers changes\. .* keep their terms$/,
+    ],
+    [
+      'exclusive-commission-changed',
+      { moment: 'cancelled', startsOn: day },
+      /exclusive customers on 1 Mar 2027 is cancelled$/,
+    ],
+    [
+      'exclusive-commission-changed',
+      { moment: 'started', startsOn: day },
+      /new exclusive customers is lower now$/,
+    ],
+  ] as const)('words %s, %o, and opens Earnings', async (kind, params, words) => {
+    const item = notice(NEW, { kind: `seller.${kind}`, params });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.startsWith('notifications/seller/notices?')
+          ? { ok: true as const, status: 200, body: { items: [item], next: null } }
+          : answer(path, method),
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const text = await screen.findByText(
+      (_, element) =>
+        element?.tagName !== 'A' &&
+        words.test((element?.textContent ?? '').replace(/[\u2066-\u2069\u200e]/g, '')),
+    );
+    expect(text.closest('a')?.getAttribute('href')).toBe('/earnings');
+  });
+
+  it('shows the bell to a member who may see the earnings', () => {
+    expect(showsNoticeBell(['commission-payouts.earnings.view'])).toBe(true);
   });
 });
 
