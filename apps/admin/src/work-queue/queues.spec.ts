@@ -32,7 +32,7 @@ describe('the admin queues against the API', () => {
   it('opens the added queues on the lists that hold exactly their items', () => {
     const href = (key: string) => ADMIN_QUEUES.find((queue) => queue.key === key)?.href;
     expect(href('commission-payouts.payouts-to-approve')).toBe('/payouts?status=awaiting-approval');
-    expect(href('wallet.credit-requests')).toBe('/wallet/credit-requests');
+    expect(href('wallet.credit-requests')).toBe('/store-credit');
     expect(href('ordering.cost-over-cap')).toBe('/orders?tab=cost-over-cap');
     expect(href('catalog.offer-changes')).toBe('/offer-reviews?tab=edits');
     expect(href('catalog.offer-post-reviews')).toBe('/offer-reviews?tab=after');

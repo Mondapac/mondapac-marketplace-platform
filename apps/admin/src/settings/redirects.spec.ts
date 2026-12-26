@@ -30,15 +30,17 @@ describe('settings redirects', () => {
     expect(target('/settings/account-deletion/requests')).toBe('/customers/deletion-requests');
     // Social media moved under Settings › Storefront as a tab.
     expect(target('/settings/social-media')).toBe('/settings/storefront/social-media');
+    // Issue credit and Credit approvals became one page.
+    expect(target('/wallet/credits')).toBe('/store-credit');
+    expect(target('/wallet/credit-requests')).toBe('/store-credit');
     expect(target('/roles/0190a000-0000-7000-8000-0000000000a1')).toBe(
       '/settings/roles/0190a000-0000-7000-8000-0000000000a1',
     );
   });
 
-  it('leaves the wallet credit pages, the hub and the new pages alone', () => {
+  it('leaves the Store credit page, the hub and the new pages alone', () => {
     for (const path of [
-      '/wallet/credits',
-      '/wallet/credit-requests',
+      '/store-credit',
       '/settings',
       '/settings/support',
       '/settings/assistant',

@@ -310,7 +310,7 @@ export function CustomerMoney({
                 <p>
                   <a
                     className="text-sm font-medium text-link underline"
-                    href={`/wallet/credits?customer=${id}`}
+                    href={`/store-credit?customer=${id}`}
                   >
                     {t('wallet.open')}
                   </a>
