@@ -8,6 +8,10 @@ import { ExportDisputes } from '../src/modules/commission-payouts/application/us
 import { ListDisputes } from '../src/modules/commission-payouts/application/use-cases/list-disputes.use-case';
 import { ListOwnDisputes } from '../src/modules/commission-payouts/application/use-cases/list-own-disputes.use-case';
 import { ViewDispute } from '../src/modules/commission-payouts/application/use-cases/view-dispute.use-case';
+import {
+  ORDER_LABELS,
+  type OrderLabels,
+} from '../src/modules/commission-payouts/application/ports/order-labels';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -202,6 +206,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       {
         disputeId: DISPUTE,
         orderId: ORDER,
+        orderReference: 'MP-7K3D-9QXA',
         sellers: [{ sellerId: SELLER, storeName: 'Alpha Store' }],
         reason: 'fraudulent',
         moneyState: 'withdrawn',
@@ -231,6 +236,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
   const detailView = () => ({
     disputeId: DISPUTE,
     orderId: ORDER,
+    orderReference: null,
     providerDisputeId: 'dp_1',
     amount: money(2000n),
     status: 'lost',
@@ -246,6 +252,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     sellerOrders: [
       {
         sellerOrderId: SELLER_ORDER,
+        reference: 'MP-7K3D-9QXA-2',
         sellerId: SELLER,
         storeName: null,
         sellerShare: money(850n),
@@ -257,8 +264,14 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           amount: money(100n),
           reasonCode: 'other',
           decidedBy: ADMIN,
+          decidedByName: 'Dana Ali',
           decidedAt: START,
-          reversal: null,
+          reversal: {
+            reasonCode: 'other',
+            decidedBy: OWNER,
+            decidedByName: null,
+            decidedAt: START,
+          },
         },
       },
     ],
@@ -312,6 +325,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
         {
           disputeId: DISPUTE,
           orderId: ORDER,
+          orderReference: 'MP-7K3D-9QXA',
           sellers: [{ sellerId: SELLER, storeName: 'Alpha Store' }],
           reason: 'fraudulent',
           moneyState: 'withdrawn',
@@ -394,6 +408,27 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     expect((await call('get', 'admin', `${LIST}/export?ids=${DISPUTE}`, admin())).status).toBe(404);
   });
 
+  it("is bound to ordering's labels at start, and refuses a reference search by its reason", async () => {
+    await boot();
+    // The late-bound port reaches ordering's real use case, which refuses a caller without an actor.
+    const labels = app!.get<OrderLabels>(ORDER_LABELS, { strict: false });
+    const system = testCallContext(marketOf(), 'system', 'cp-labels-0001');
+    expect(await labels.orderOf(system, 'MP-7K3D-9QXA')).toEqual({ kind: 'not-allowed' });
+    next = err({ code: 'validation.failed', fields: [{ path: 'q', code: 'not-allowed' }] });
+    for (const path of [`${LIST}?q=MP-7K3D-9QXA`, `${LIST}/export?q=MP-7K3D-9QXA`]) {
+      const refused = await call('get', 'admin', path, admin());
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({
+        details: { fields: [{ path: 'q', code: 'not-allowed' }] },
+      });
+    }
+    next = err({ code: 'commission-payouts.search-unavailable' });
+    for (const path of [`${LIST}?q=MP-7K3D-9QXA`, `${LIST}/export?q=MP-7K3D-9QXA`]) {
+      expect((await call('get', 'admin', path, admin())).status).toBe(503);
+    }
+    expect(calls[0]).toMatchObject({ name: 'list-disputes', input: { q: 'MP-7K3D-9QXA' } });
+  });
+
   it('shows one case with its seller orders and timeline', async () => {
     await boot();
     next = ok(detailView());
@@ -402,6 +437,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toMatchObject({
       disputeId: DISPUTE,
+      orderReference: null,
       providerDisputeId: 'dp_1',
       bucket: 'decision-needed',
       needsReview: false,
@@ -410,11 +446,17 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
       sellerOrders: [
         {
           sellerOrderId: SELLER_ORDER,
+          reference: 'MP-7K3D-9QXA-2',
           sellerShare: { amountMinor: '850', currency },
           recoverableCap: { amountMinor: '850', currency },
           holdActive: true,
           decision: 'allowed',
-          decided: { bearer: 'seller', amount: { amountMinor: '100', currency }, reversal: null },
+          decided: {
+            bearer: 'seller',
+            amount: { amountMinor: '100', currency },
+            decidedByName: 'Dana Ali',
+            reversal: { decidedBy: OWNER, decidedByName: null },
+          },
         },
       ],
       timeline: [{ kind: 'opened', at: START.toString(), sellerOrderId: null }],

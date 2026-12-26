@@ -18715,7 +18715,6 @@
       "evidence": "Evidence due",
       "reason": "Reason",
       "order": "Order",
-      "open-order": "Open order",
       "opened": "Opened",
       "stripe": "Stripe"
     },
@@ -18739,7 +18738,7 @@
       "amount": "Amount",
       "amount-none": "None",
       "returned": "Recovery returned",
-      "returned-value": "{who}, {when}",
+      "returned-value": "<who>{name}</who>, {when}",
       "returned-reason": "Reason for return",
       "decide": "Decide",
       "return": "Return recovered amount",
@@ -18761,6 +18760,7 @@
       "title": "Who bears this loss?",
       "title-reverse": "Return the recovered amount",
       "about": "{store}, seller order {order}.",
+      "about-reference": "{store}, order {order}.",
       "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and Mondapac bears the loss.",
       "bearer": {
         "legend": "Who bears the loss",
@@ -18826,11 +18826,12 @@
       "row-name": "case {id} of {sellers}",
       "search": {
         "label": "Search",
-        "placeholder": "Store name, dispute ID or order ID",
-        "help": "A store name (2 characters or more), or a full dispute or order ID.",
-        "too-short": "Type at least {min} characters, or a full dispute or order ID."
+        "placeholder": "Store name, order reference or ID",
+        "help": "A store name (2 characters or more), an order reference such as MP-7K2D-9QXA, or a full dispute or order ID.",
+        "too-short": "Type at least {min} characters, an order reference, or a full dispute or order ID."
       },
       "chip-id": "Dispute or order ID is {text}",
+      "chip-reference": "Order reference is {text}",
       "chip-store": "Store contains \"{text}\"",
       "chip-seller": "Seller is {name}",
       "search-capped": "The search matched too many stores, so not every case of them is listed. Type more of the store name.",

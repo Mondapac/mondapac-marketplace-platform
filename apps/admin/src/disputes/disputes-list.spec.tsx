@@ -38,11 +38,13 @@ const ORDER = '0190a000-0000-7000-8000-0000000000a1';
 const SELLER = '0190a000-0000-7000-8000-0000000000c1';
 const STORE = 'Cedar Lane Halal Meats';
 const LIST = 'commission-payouts/admin/disputes';
-const NAME = `case 000000A1 of ${STORE}`;
+const REFERENCE = 'MP-7K3D-9QXA';
+const NAME = `case ${REFERENCE} of ${STORE}`;
 
 const row = (over: Partial<DisputeListRow> = {}): DisputeListRow => ({
   disputeId: DISPUTE,
   orderId: ORDER,
+  orderReference: REFERENCE,
   sellers: [{ sellerId: SELLER, storeName: STORE }],
   reason: 'product_not_received',
   moneyState: 'withdrawn',
@@ -105,12 +107,18 @@ const lastParams = () => {
 };
 
 function mount(
-  options: { paging?: 'pages' | 'prev-next'; sellerId?: string | null; view?: 'all' | 'won' } = {},
+  options: {
+    paging?: 'pages' | 'prev-next';
+    sellerId?: string | null;
+    view?: 'all' | 'won';
+    canSeeOrders?: boolean;
+  } = {},
 ) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <DisputesList
         paging={options.paging ?? 'pages'}
+        canSeeOrders={options.canSeeOrders ?? true}
         accountId="acc-1"
         marketId="AU"
         zone={BRISBANE}
@@ -121,8 +129,14 @@ function mount(
     </NextIntlClientProvider>,
   );
 }
+/** The link of the case of order `...a{n}` (every row has the same reference here). */
 const caseLink = (n = 1) =>
-  screen.findByRole('link', { name: `Order 000000A${n === 1 ? '1' : String(n)}` });
+  waitFor(() => {
+    const links = screen.getAllByRole('link', { name: REFERENCE });
+    const link = links.find((entry) => entry.title.endsWith(`a${n}`));
+    if (link === undefined) throw new Error(`no case ${n}`);
+    return link;
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -175,6 +189,43 @@ describe('Disputes list: page numbers', () => {
     ).toEqual(['Open case', 'Record a decision']);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Record a decision' }));
     expect(push).toHaveBeenCalledWith(`/disputes/${DISPUTE}`);
+  });
+
+  it('names a case by its reference, or by the short id without one', async () => {
+    serve(() => pageOf([row(), row({ disputeId: disputeId(2), orderReference: null })]));
+    mount();
+    const link = await caseLink();
+    expect(link.getAttribute('href')).toBe(`/disputes/${DISPUTE}`);
+    expect(link.title).toBe(ORDER);
+    expect(screen.getByRole('link', { name: 'Order 000000A1' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Actions for case 000000A1 of ${STORE}` }),
+    ).toBeTruthy();
+  });
+
+  it('sends an order reference as q, with its own chip; a failed search is no empty list', async () => {
+    serve((url) => (url.includes('q=') ? 'fail' : pageOf([row()])));
+    mount();
+    await caseLink();
+    const box = screen.getByRole('searchbox', { name: 'Search' });
+    fireEvent.change(box, { target: { value: ' mp 7k3d 9qxa-2 ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(lastParams()['q']).toBe(`${REFERENCE}-2`));
+    expect(lastParams()['search']).toBeUndefined();
+    expect(screen.getByText(`Order reference is ${REFERENCE}-2`)).toBeTruthy();
+    expect(await screen.findByText('The disputes could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText('No disputes match')).toBeNull();
+  });
+
+  it('searches the stores for a reference when the admin may not see orders', async () => {
+    serve(() => pageOf([row({ orderReference: null })]));
+    mount({ canSeeOrders: false });
+    await screen.findByRole('link', { name: 'Order 000000A1' });
+    const box = screen.getByRole('searchbox', { name: 'Search' });
+    fireEvent.change(box, { target: { value: REFERENCE } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(lastParams()['search']).toBe(REFERENCE));
+    expect(lastParams()['q']).toBeUndefined();
   });
 
   it('sends an id as q and a store name as search; one letter asks nothing', async () => {
@@ -368,7 +419,7 @@ describe('Disputes list: Previous and next', () => {
 });
 
 describe('Disputes list: queries and export', () => {
-  const context = { paging: 'pages' as const, zone: BRISBANE, now: NOW };
+  const context = { paging: 'pages' as const, zone: BRISBANE, now: NOW, canSeeOrders: true };
 
   it('builds the list query with every filter', () => {
     const query = {
@@ -408,10 +459,19 @@ describe('Disputes list: queries and export', () => {
   });
 
   it('routes the search box text, and keeps only known filters and columns', () => {
-    expect(disputeSearchRoute('  ')).toEqual({ kind: 'none' });
-    expect(disputeSearchRoute('x')).toEqual({ kind: 'too-short' });
-    expect(disputeSearchRoute(DISPUTE.toUpperCase())).toEqual({ kind: 'id', value: DISPUTE });
-    expect(disputeSearchRoute(' Cedar\nLane ')).toEqual({ kind: 'store', value: 'Cedar Lane' });
+    expect(disputeSearchRoute('  ', true)).toEqual({ kind: 'none' });
+    expect(disputeSearchRoute('x', true)).toEqual({ kind: 'too-short' });
+    expect(disputeSearchRoute(DISPUTE.toUpperCase(), true)).toEqual({ kind: 'id', value: DISPUTE });
+    expect(disputeSearchRoute(' Cedar\nLane ', true)).toEqual({
+      kind: 'store',
+      value: 'Cedar Lane',
+    });
+    for (const typed of ['mp 7k3d 9qxa', '7K3D-9QXA', 'MP-7K3D-9QXA-2', 'MP7K3D9QXA']) {
+      expect(disputeSearchRoute(typed, true).kind).toBe('reference');
+      expect(disputeSearchRoute(typed, false).kind).toBe('store');
+    }
+    // Eight letters are a store, not a reference.
+    expect(disputeSearchRoute('Kitchens', true)).toEqual({ kind: 'store', value: 'Kitchens' });
     expect(filtersOf({ status: 'lost', money: 'gone', evidenceDue: 'overdue' })).toEqual({
       status: 'lost',
       evidenceDue: 'overdue',
@@ -428,6 +488,7 @@ describe('Disputes list: queries and export', () => {
             query,
             paging: 'pages',
             zone: BRISBANE,
+            canSeeOrders: true,
             format: 'csv',
             columns: [],
             selection: { ids: [], allMatching: false, total: 30 },
@@ -449,6 +510,17 @@ describe('Disputes list: queries and export', () => {
         selection: { ids: [], allMatching: true, total: null },
       }),
     ).toEqual({ search: 'cedar', sort: 'opened', direction: 'desc', format: 'xlsx' });
+  });
+
+  it('exports all matching of a reference search by the reference', () => {
+    const query = { ...DEFAULT_QUERY, q: 'mp 7k3d 9qxa' };
+    const selection = { ids: [], allMatching: true, total: 1 };
+    const input = { paging: 'pages', zone: BRISBANE, format: 'csv', columns: [] } as const;
+    const of = (canSeeOrders: boolean) =>
+      new URLSearchParams(exportParams({ ...input, query, selection, canSeeOrders, now: NOW }));
+    expect(of(true).get('q')).toBe(REFERENCE);
+    expect(of(true).has('search')).toBe(false);
+    expect(of(false).get('search')).toBe('mp 7k3d 9qxa');
   });
 
   it('downloads the file of the ticked rows from the Bulk action menu', async () => {

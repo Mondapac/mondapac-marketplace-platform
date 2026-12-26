@@ -17,6 +17,7 @@ const ZONE = 'Australia/Brisbane';
 const NOW = Date.parse('2026-10-29T00:00:00.000Z');
 const PAYOUT = '0190a000-0000-7000-8000-0000000000a1';
 const SELLER = '0190a000-0000-7000-8000-0000000000c1';
+const ORDER = '0190a000-0000-7000-8000-0000000000d1';
 const ME = '0190a000-0000-7000-8000-0000000000f1';
 const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
 const wrap = (node: React.ReactNode) => (
@@ -44,8 +45,18 @@ const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   ...row(),
   approval: null,
   items: [
-    { sellerOrderId: '0190a000-0000-7000-8000-0000000000b1', amount: aud('20000') },
-    { sellerOrderId: '0190a000-0000-7000-8000-0000000000b2', amount: aud('13000') },
+    {
+      sellerOrderId: '0190a000-0000-7000-8000-0000000000b1',
+      orderId: ORDER,
+      reference: 'MP-7K3D-9QXA-2',
+      amount: aud('20000'),
+    },
+    {
+      sellerOrderId: '0190a000-0000-7000-8000-0000000000b2',
+      orderId: null,
+      reference: null,
+      amount: aud('13000'),
+    },
   ],
   accountReadiness: 'ready',
   lastBankChangeAt: '2026-09-01T02:00:00.000Z',
@@ -282,13 +293,15 @@ describe('approve dialog', () => {
 });
 
 describe('payout detail', () => {
-  const mount = (view: PayoutDetail, canApprove = true) =>
+  const mount = (view: PayoutDetail, canApprove = true, canOpen = true) =>
     render(
       wrap(
         <PayoutDetailView
           initial={view}
           zone={ZONE}
           canApprove={canApprove}
+          canOpenOrders={canOpen}
+          canOpenSellers={canOpen}
           accountId={ME}
           csrfToken="csrf-1"
         />,
@@ -314,6 +327,7 @@ describe('payout detail', () => {
         state: 'approved',
         approval: {
           approvedBy: ME,
+          approvedByName: 'Dana Ali',
           approvedAt: '2026-10-29T00:01:00.000Z',
           approvedTransfer: aud('31000'),
         },
@@ -321,6 +335,32 @@ describe('payout detail', () => {
     );
     expect(screen.getByText('You')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+  });
+
+  it('names each seller order with a link to its order, or the short id', () => {
+    mount(detail());
+    const link = screen.getByRole('link', { name: 'MP-7K3D-9QXA-2' });
+    expect(link.getAttribute('href')).toBe(`/orders/${ORDER}`);
+    expect(link.title).toBe('0190a000-0000-7000-8000-0000000000b1');
+    expect(screen.getByText('Seller order 000000B2').closest('a')).toBeNull();
+    cleanup();
+    mount(detail(), true, false);
+    expect(screen.getByText('MP-7K3D-9QXA-2').closest('a')).toBeNull();
+    expect(screen.getByText('Cedar Lane Halal Meats').closest('a')).toBeNull();
+  });
+
+  it('names another admin who approved, or shows the short id', () => {
+    const approval = {
+      approvedBy: '0190a000-0000-7000-8000-0000000000e7',
+      approvedByName: 'Dana Ali',
+      approvedAt: '2026-10-29T00:01:00.000Z',
+      approvedTransfer: aud('31000'),
+    };
+    mount(detail({ state: 'approved', approval }));
+    expect(screen.getByText('Dana Ali')).toBeTruthy();
+    cleanup();
+    mount(detail({ state: 'approved', approval: { ...approval, approvedByName: null } }));
+    expect(screen.getByText('Another admin (000000E7)')).toBeTruthy();
   });
 
   it('has no approve button without the permission', () => {
@@ -360,6 +400,7 @@ describe('payout detail', () => {
           state: 'approved',
           approval: {
             approvedBy: ME,
+            approvedByName: 'Dana Ali',
             approvedAt: '2026-10-29T00:01:00.000Z',
             approvedTransfer: aud('31000'),
           },

@@ -94,11 +94,11 @@ const DISPUTES: ListDefinition = {
     sorts: DISPUTE_SORT_KEYS,
     read(query) {
       const fields: ListQueryField[] = [];
-      const { filter, sellerId, search } = parseDisputeSelector(query, fields);
+      const { filter, orderReference, sellerId, search } = parseDisputeSelector(query, fields);
       return {
         fields,
         canonical: canonicalQuery({
-          q: filter.caseOrOrderId,
+          q: filter.caseOrOrderId ?? orderReference,
           status: filter.status,
           money: filter.moneyState,
           search,

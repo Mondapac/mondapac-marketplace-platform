@@ -9,6 +9,8 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { AllowingStepUp, payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
+  FakeAdminNames,
+  FakeOrderLabels,
   FakeSellerNames,
   RecordingSecurityEvents,
 } from '../../../../test/support/commission-payouts-dispute-fakes';
@@ -164,6 +166,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   let payments: ScriptedPayments;
   let security: RecordingSecurityEvents;
   let names: FakeSellerNames;
+  let labels: FakeOrderLabels;
+  let admins: FakeAdminNames;
   let deps: PayoutDependencies;
   let seq: number;
 
@@ -179,6 +183,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     payments.instructAnswer = { kind: 'accepted', transferExecutionId: TRANSFER };
     security = new RecordingSecurityEvents();
     names = new FakeSellerNames();
+    labels = new FakeOrderLabels();
+    admins = new FakeAdminNames();
     seq = 0;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -197,6 +203,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       prerequisites,
       payments,
       sellerNames: names,
+      orderLabels: labels,
+      adminNames: admins,
       securityEvents: security,
       stepUp: stores.stepUp,
       audit,
@@ -1216,6 +1224,40 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         overDailyAlertLevel: false,
         transferAboveLimit: false,
       });
+    });
+
+    it('names the seller orders and the approver, each missing on its own', async () => {
+      await addSeller();
+      const all = Array.from({ length: 101 }, (_, n) => id<'SellerOrder'>(0x700 + n));
+      for (const sellerOrderId of all) await addOrder(sellerOrderId, 1000n);
+      await run();
+      const payoutId = only().id;
+      const unit = deps.unitOfWork as FakeUnitOfWork;
+      labels.onRead = admins.onRead = () => expect(unit.open).toBe(0);
+      const waiting = must(await view(payoutId));
+      expect(waiting.approval).toBeNull();
+      expect(waiting.items).toHaveLength(101);
+      expect(waiting.items.every((i) => i.reference === null && i.orderId === null)).toBe(true);
+      const order = id<'Order'>(0x101);
+      for (const [n, sellerOrderId] of all.entries()) {
+        labels.sellerOrders.set(sellerOrderId, {
+          orderId: order,
+          reference: `MP-7K3D-9QXA-${n + 1}`,
+        });
+      }
+      must(
+        await new ApprovePayout(gate, deps).execute(admin, {
+          payoutId,
+          amountMinor: waiting.transfer.amountMinor.toString(),
+        }),
+      );
+      const unnamed = must(await view(payoutId));
+      expect(unnamed.approval).toMatchObject({ approvedBy: ADMIN, approvedByName: null });
+      admins.names.set(ADMIN, 'Dana Ali');
+      const named = must(await view(payoutId));
+      expect(named.approval).toMatchObject({ approvedByName: 'Dana Ali' });
+      expect(new Set(named.items.map((i) => i.reference)).size).toBe(101);
+      expect(named.items.every((i) => i.orderId === order)).toBe(true);
     });
 
     it('flags a transfer above the per-transfer limit and a day total over the alert level', async () => {

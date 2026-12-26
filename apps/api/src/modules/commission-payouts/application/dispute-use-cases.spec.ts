@@ -12,6 +12,8 @@ import { MemoryCursors, MemoryHolds } from '../../../../test/support/commission-
 import {
   FakeDisputeSource,
   FakeOrderLookup,
+  FakeAdminNames,
+  FakeOrderLabels,
   FakeSellerNames,
   MarketLedger,
   MemoryDisputes,
@@ -121,6 +123,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
   let outbox: RecordingCpOutbox;
   let securityEvents: RecordingSecurityEvents;
   let audit: RecordingAudit;
+  let labels: FakeOrderLabels;
+  let admins: FakeAdminNames;
   let deps: DisputeDependencies;
 
   const seed = (
@@ -199,6 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     unitOfWork: new FakeUnitOfWork(),
     list: new MemoryAdminDisputeList(disputes, ledger),
     disputes,
+    orderLabels: labels,
     sellerNames: names,
     storeSearch: new FakeStoreSearch(names.names),
     probes: { [COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE.key]: new ScriptedProbe(true) },
@@ -231,6 +236,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     outbox = new RecordingCpOutbox();
     securityEvents = new RecordingSecurityEvents();
     audit = new RecordingAudit();
+    labels = new FakeOrderLabels();
+    admins = new FakeAdminNames();
     orders.intents.set(ORDER, INTENT);
     names.names.set(SELLER_A, 'Alpha Store');
     deps = {
@@ -242,6 +249,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       source,
       orders,
       sellerNames: names,
+      orderLabels: labels,
+      adminNames: admins,
       policy: new ConfigCommissionPolicy(markets),
       access,
       outbox,
@@ -791,6 +800,52 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       names.unavailable = true;
       expect(await new ListDisputes(gate, listDeps()).execute(admin, {})).toMatchObject({
         ok: true,
+      });
+    });
+
+    it('names the case, its parts and the admins, each missing on its own', async () => {
+      lost();
+      await sync();
+      const view = async () => {
+        const read = await new ViewDispute(gate, deps).execute(admin, { disputeId: DISPUTE });
+        if (!read.ok) throw new Error('no view');
+        const part = (sellerOrderId: string) =>
+          read.value.sellerOrders.find((entry) => entry.sellerOrderId === sellerOrderId)!;
+        return { ...read.value, a: part(SO_A), b: part(SO_B) };
+      };
+      await decide(SO_A, 'seller', '300');
+      // Nothing can be named: the ids stay, the page still opens.
+      expect(await view()).toMatchObject({
+        orderReference: null,
+        a: { reference: null, decided: { decidedBy: ADMIN, decidedByName: null } },
+        b: { reference: null, decided: null },
+      });
+      const second = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: id<'Account'>(0xad2),
+          sessionId: id<'Session'>(0x62),
+          sellerId: null,
+        }),
+        'cp-admin-two',
+      );
+      lost({ version: 4, fundsReinstated: true, fundsReinstatedAt: T0 });
+      await sync();
+      await decide(SO_A, 'platform', undefined, 'other', second);
+      labels.orders.set(ORDER, 'MP-7K3D-9QXA');
+      labels.sellerOrders.set(SO_B, { orderId: ORDER, reference: 'MP-7K3D-9QXA-2' });
+      admins.names.set(ADMIN, 'Dana Ali');
+      admins.names.set(id<'Account'>(0xad2), 'Sam Lee');
+      const unit = deps.unitOfWork as FakeUnitOfWork;
+      labels.onRead = admins.onRead = () => expect(unit.open).toBe(0);
+      expect(await view()).toMatchObject({
+        orderReference: 'MP-7K3D-9QXA',
+        a: {
+          reference: null,
+          decided: { decidedByName: 'Dana Ali', reversal: { decidedByName: 'Sam Lee' } },
+        },
+        b: { reference: 'MP-7K3D-9QXA-2' },
       });
     });
 

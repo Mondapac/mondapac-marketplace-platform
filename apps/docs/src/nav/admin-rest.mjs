@@ -1,4 +1,5 @@
 export const adminRest = [
+  { label: 'Accounting', icon: 'wallet', items: ['admin/accounting/find-the-order'] },
   { label: 'Content', icon: 'layout', items: ['admin/content/guest-sign-up-form'] },
   {
     label: 'Settings',

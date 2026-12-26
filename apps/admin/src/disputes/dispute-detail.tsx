@@ -14,6 +14,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { OrderName } from '../sales/order-name.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
@@ -48,6 +49,8 @@ export function DisputeDetailView({
   initial,
   zone,
   canDecide,
+  canOpenOrders,
+  canOpenSellers,
   accountId,
   csrfToken,
 }: {
@@ -55,6 +58,10 @@ export function DisputeDetailView({
   readonly zone: string;
   /** The session holds commission-payouts.dispute.attribute (the API decides again). */
   readonly canDecide: boolean;
+  /** The session holds ordering.order.view: the order is a link. */
+  readonly canOpenOrders: boolean;
+  /** The session holds sellers.seller.view: the stores are links. */
+  readonly canOpenSellers: boolean;
   readonly accountId: string;
   readonly csrfToken: string;
 }) {
@@ -74,8 +81,8 @@ export function DisputeDetailView({
 
   const money = (value: DisputeMoney) => formatMinor(value.amountMinor, value.currency, locale);
   const when = (iso: string) => shortInstantInZone(iso, locale, zone);
-  const who = (id: string) =>
-    id === accountId ? t('you') : t('another-admin', { id: shortId(id) });
+  const who = (id: string, name: string | null) =>
+    id === accountId ? t('you') : (name ?? t('another-admin', { id: shortId(id) }));
   const reasonLabel = (code: string) =>
     (REASON_CODES as readonly string[]).includes(code) ? t(`decision.reason.${code}`) : code;
   const storeOf = (order: { storeName: string | null; sellerId: string }) =>
@@ -110,13 +117,12 @@ export function DisputeDetailView({
     {
       label: t('summary.order'),
       value: (
-        <a
-          className="font-medium text-link underline"
-          href={`/orders/${encodeURIComponent(detail.orderId)}`}
-          title={t('summary.open-order')}
-        >
-          {shortId(detail.orderId)}
-        </a>
+        <OrderName
+          id={detail.orderId}
+          reference={detail.orderReference}
+          fallback={shortId(detail.orderId)}
+          href={canOpenOrders ? `/orders/${encodeURIComponent(detail.orderId)}` : undefined}
+        />
       ),
     },
     { label: t('summary.opened'), value: when(detail.openedAt) },
@@ -140,7 +146,10 @@ export function DisputeDetailView({
     const decided = order.decided;
     if (decided === null) return [];
     const rows: DataListRow[] = [
-      { label: t('part.decided-by'), value: who(decided.decidedBy) },
+      {
+        label: t('part.decided-by'),
+        value: <bdi title={decided.decidedBy}>{who(decided.decidedBy, decided.decidedByName)}</bdi>,
+      },
       { label: t('part.decided-at'), value: when(decided.decidedAt) },
       {
         label: t('part.option'),
@@ -152,16 +161,18 @@ export function DisputeDetailView({
         value: decided.amount === null ? t('part.amount-none') : money(decided.amount),
       },
     ];
-    if (decided.reversal !== null) {
+    const { reversal } = decided;
+    if (reversal !== null) {
       rows.push(
         {
           label: t('part.returned'),
-          value: t('part.returned-value', {
-            who: who(decided.reversal.decidedBy),
-            when: when(decided.reversal.decidedAt),
+          value: t.rich('part.returned-value', {
+            who: (name) => <bdi title={reversal.decidedBy}>{name}</bdi>,
+            name: who(reversal.decidedBy, reversal.decidedByName),
+            when: when(reversal.decidedAt),
           }),
         },
-        { label: t('part.returned-reason'), value: reasonLabel(decided.reversal.reasonCode) },
+        { label: t('part.returned-reason'), value: reasonLabel(reversal.reasonCode) },
       );
     }
     return rows;
@@ -171,7 +182,7 @@ export function DisputeDetailView({
     <div className="flex flex-col gap-4">
       <BackLink href="/disputes" label={t('title')} />
       <PageHeader
-        title={t('detail.title', { id: shortId(detail.orderId) })}
+        title={t('detail.title', { id: detail.orderReference ?? shortId(detail.orderId) })}
         headingRef={headingRef}
         badges={<BucketBadge bucket={detail.bucket} />}
       />
@@ -204,9 +215,24 @@ export function DisputeDetailView({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="break-words font-semibold text-fg">{storeOf(order)}</h3>
+                    <h3 className="break-words font-semibold text-fg">
+                      {canOpenSellers ? (
+                        <a
+                          className="text-link underline"
+                          href={`/sellers/${encodeURIComponent(order.sellerId)}`}
+                        >
+                          <bdi>{storeOf(order)}</bdi>
+                        </a>
+                      ) : (
+                        <bdi>{storeOf(order)}</bdi>
+                      )}
+                    </h3>
                     <p className="text-sm text-fg-muted">
-                      {t('part.order', { id: shortId(order.sellerOrderId) })}
+                      <OrderName
+                        id={order.sellerOrderId}
+                        reference={order.reference}
+                        fallback={t('part.order', { id: shortId(order.sellerOrderId) })}
+                      />
                     </p>
                   </div>
                   <Badge tone={order.holdActive ? 'attention' : 'neutral'}>

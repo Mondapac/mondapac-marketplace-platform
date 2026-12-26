@@ -13,6 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { OrderName } from '../sales/order-name.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
@@ -40,6 +41,8 @@ export function PayoutDetailView({
   initial,
   zone,
   canApprove,
+  canOpenOrders,
+  canOpenSellers,
   accountId,
   csrfToken,
 }: {
@@ -47,6 +50,10 @@ export function PayoutDetailView({
   readonly zone: string;
   /** The session holds commission-payouts.payout.approve (the API decides again). */
   readonly canApprove: boolean;
+  /** The session holds ordering.order.view: the orders are links. */
+  readonly canOpenOrders: boolean;
+  /** The session holds sellers.seller.view: the store is a link. */
+  readonly canOpenSellers: boolean;
   readonly accountId: string;
   readonly csrfToken: string;
 }) {
@@ -95,10 +102,12 @@ export function PayoutDetailView({
   const summary: DataListRow[] = [
     {
       label: t('summary.seller'),
-      value: (
+      value: canOpenSellers ? (
         <a className="font-medium text-link underline" href={`/sellers/${detail.sellerId}`}>
           <bdi>{name}</bdi>
         </a>
+      ) : (
+        <bdi>{name}</bdi>
       ),
     },
     { label: t('summary.state'), value: <StateBadge state={detail.state} /> },
@@ -188,10 +197,14 @@ export function PayoutDetailView({
               rows={[
                 {
                   label: t('approval.by'),
-                  value:
-                    approval.approvedBy === accountId
-                      ? t('you')
-                      : t('another-admin', { id: shortId(approval.approvedBy) }),
+                  value: (
+                    <bdi title={approval.approvedBy}>
+                      {approval.approvedBy === accountId
+                        ? t('you')
+                        : (approval.approvedByName ??
+                          t('another-admin', { id: shortId(approval.approvedBy) }))}
+                    </bdi>
+                  ),
                 },
                 { label: t('approval.at'), value: when(approval.approvedAt) },
                 { label: t('approval.amount'), value: money(approval.approvedTransfer) },
@@ -225,9 +238,16 @@ export function PayoutDetailView({
                 {detail.items.map((item) => (
                   <tr key={item.sellerOrderId} className={CARD_TABLE.row}>
                     <td className={CARD_TABLE.cell}>
-                      <span title={item.sellerOrderId}>
-                        {t('items.order', { id: shortId(item.sellerOrderId) })}
-                      </span>
+                      <OrderName
+                        id={item.sellerOrderId}
+                        reference={item.reference}
+                        fallback={t('items.order', { id: shortId(item.sellerOrderId) })}
+                        href={
+                          canOpenOrders && item.orderId !== null
+                            ? `/orders/${encodeURIComponent(item.orderId)}`
+                            : undefined
+                        }
+                      />
                     </td>
                     <td
                       className={`${CARD_TABLE.labelled} font-medium tabular-nums lg:text-end lg:rtl:text-start`}

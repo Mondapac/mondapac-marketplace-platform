@@ -4951,6 +4951,30 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
+  it('passes an order reference as the Disputes search, on the list and the export', async () => {
+    for (const path of ['', '/export']) {
+      const url = `http://api.test/commission-payouts/admin/disputes${path}`;
+      for (const good of ['MP-7K3D-9QXA', 'MP-7K3D-9QXA-2', '7K3D-9QXA']) {
+        const sent = await run(
+          'GET',
+          `commission-payouts/admin/disputes${path}?q=${good}`,
+          readHeaders,
+        );
+        expect(sent.upstream.mock.calls[0]?.[0]).toBe(`${url}?q=${good}`);
+      }
+      for (const bad of ['MP-7K3D', 'MP-7K3D-9QXA-1234', 'MP-7K3D-9QXA%27', 'MP-7K3D-9QXA%0A']) {
+        const sent = await run(
+          'GET',
+          `commission-payouts/admin/disputes${path}?q=${bad}`,
+          readHeaders,
+        );
+        // The list drops a malformed key; the export refuses the file instead of widening it.
+        if (path === '') expect(sent.upstream.mock.calls[0]?.[0]).toBe(url);
+        else expect(sent.response.status).toBe(400);
+      }
+    }
+  });
+
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',

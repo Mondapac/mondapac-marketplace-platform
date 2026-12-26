@@ -55,6 +55,9 @@ import {
   DISPUTE_REPOSITORY,
   type DisputeRepository,
 } from '../application/ports/dispute.repository';
+import { ADMIN_NAMES, type AdminNames } from '../application/ports/admin-names';
+import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
+import { IdentityAdminNames } from './identity-admin-names';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import {
   PAYOUT_CURSOR_REPOSITORY,
@@ -190,6 +193,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: SELLER_NAMES,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerNames => new SellersSellerNames(sellers),
+  },
+  {
+    provide: ADMIN_NAMES,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): AdminNames => new IdentityAdminNames(identity),
   },
   {
     provide: SELLER_DIRECTORY,

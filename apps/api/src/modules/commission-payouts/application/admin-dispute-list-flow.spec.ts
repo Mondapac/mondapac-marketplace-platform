@@ -9,6 +9,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeOrderLabels,
   FakeSellerNames,
   MarketLedger,
   MemoryDisputes,
@@ -79,6 +80,8 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
   let disputes: MemoryDisputes;
   let reader: MemoryAdminDisputeList;
   let names: FakeSellerNames;
+  let labels: FakeOrderLabels;
+  let unit: FakeUnitOfWork;
   let search: FakeStoreSearch;
   let decide: ScriptedProbe;
   let deps: AdminDisputeListDependencies;
@@ -91,13 +94,18 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
     names = new FakeSellerNames();
     names.names.set(SELLER_A, 'Halal Corner');
     names.names.set(SELLER_B, 'Spice Lane');
+    labels = new FakeOrderLabels();
+    unit = new FakeUnitOfWork();
+    // Ordering is read before or after the module's own unit, never inside it.
+    labels.onRead = () => expect(unit.open).toBe(0);
     search = new FakeStoreSearch(names.names);
     decide = new ScriptedProbe(true);
     const [attributeKey] = DISPUTE_ROW_KEYS;
     deps = {
-      unitOfWork: new FakeUnitOfWork(),
+      unitOfWork: unit,
       list: reader,
       disputes,
+      orderLabels: labels,
       sellerNames: names,
       storeSearch: search,
       probes: { [attributeKey]: decide },
@@ -423,6 +431,118 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
     });
   });
 
+  describe('the order reference', () => {
+    const REFERENCE = 'MP-7K3D-9QXA';
+
+    it('names each case, or none when the admin may not see orders', async () => {
+      const a = await add({ minutes: 2 });
+      await add({ minutes: 1 });
+      labels.orders.set(a.orderId, REFERENCE);
+      const references = async () =>
+        must(await list({})).disputes.map((entry) => entry.orderReference);
+      expect(await references()).toEqual([REFERENCE, null]);
+      labels.allowed = false;
+      expect(await references()).toEqual([null, null]);
+    });
+
+    it('finds the case of a typed reference, in both paging modes and beside a seller', async () => {
+      const a = await add({ minutes: 1 });
+      await add({ minutes: 2 });
+      labels.orders.set(a.orderId, REFERENCE);
+      // The views count the whole Market, as with every other search.
+      const page = must(await list({ q: ` ${REFERENCE} ` }));
+      expect(ids(page)).toEqual([a.disputeId]);
+      expect(page).toMatchObject({ total: 1, counts: { all: 2, 'needs-response': 2 } });
+      expect(ids(must(await list({ q: REFERENCE, limit: 10 })))).toEqual([a.disputeId]);
+      expect(ids(must(await list({ q: REFERENCE, sellerId: SELLER_A })))).toEqual([a.disputeId]);
+      expect(ids(must(await list({ q: REFERENCE, sellerId: SELLER_B })))).toEqual([]);
+      expect(ids(must(await list({ q: REFERENCE, search: 'spice' })))).toEqual([]);
+      expect(ids(must(await list({ q: REFERENCE, search: 'halal' })))).toEqual([a.disputeId]);
+    });
+
+    it('answers nothing for an unknown reference, never the unfiltered list', async () => {
+      const a = await add({});
+      for (const extra of [{}, { limit: 10 }, { sellerId: SELLER_A }, { search: 'halal' }]) {
+        const page = must(await list({ q: 'MP-0000-0000', ...extra }));
+        expect(page.disputes).toEqual([]);
+        expect(page.counts.all).toBe(1);
+      }
+      expect(must(await list({ q: 'MP-0000-0000' })).total).toBe(0);
+      const file = must(await exportAdminDisputes(deps, admin, { q: 'MP-0000-0000' }));
+      expect(await linesOf(file)).toHaveLength(1);
+      // The ids of a case still match as they did.
+      expect(ids(must(await list({ q: a.orderId })))).toEqual([a.disputeId]);
+      expect(ids(must(await list({ q: a.disputeId })))).toEqual([a.disputeId]);
+    });
+
+    it('takes the ways people type it, and refuses text that is no id and no reference', async () => {
+      const typed: string[] = [];
+      labels.orderOf = (_context, reference) => {
+        typed.push(reference);
+        return Promise.resolve({ kind: 'unknown' });
+      };
+      const good = ['mp 7k3d 9qxa', '7K3D-9QXA', 'MP-7K3D-9QXA-2', 'MP7K3D9QXA', '7k3d9qxa 12'];
+      for (const q of good) must(await list({ q }));
+      expect(typed).toEqual(good);
+      for (const q of ['MP-7K3D', 'MP-7K3D-9QXA-0', 'nope', 'MP-7K3D-9QXA-1234']) {
+        expect(await list({ q })).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'q', code: 'format' }] },
+        });
+      }
+      expect(typed).toHaveLength(good.length);
+    });
+
+    it('refuses the search without the order key, and when ordering says it is no reference', async () => {
+      const a = await add({});
+      labels.allowed = false;
+      reader.reads = 0;
+      for (const read of [
+        list,
+        (input: object) => exportAdminDisputes(deps, admin, { ...input }),
+      ]) {
+        expect(await read({ q: REFERENCE })).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'q', code: 'not-allowed' }] },
+        });
+      }
+      expect(reader.reads).toBe(0);
+      expect(ids(must(await list({ q: a.orderId })))).toEqual([a.disputeId]);
+      labels.orderOf = () => Promise.resolve({ kind: 'not-reference' });
+      expect(await list({ q: 'MP-UUUU-UUUU' })).toMatchObject({
+        ok: false,
+        error: { fields: [{ path: 'q', code: 'format' }] },
+      });
+    });
+
+    it('fails closed when ordering cannot be asked, and logs no reference', async () => {
+      await add({});
+      labels.down = true;
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        const refused = { ok: false, error: { code: 'commission-payouts.search-unavailable' } };
+        expect(await list({ q: REFERENCE })).toEqual(refused);
+        expect(await exportAdminDisputes(deps, admin, { q: REFERENCE })).toEqual(refused);
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('7K3D');
+      } finally {
+        warn.mockRestore();
+      }
+      expect(reader.reads).toBe(0);
+    });
+
+    it('names every row of an export longer than one chunk', async () => {
+      for (let i = 0; i < 501; i += 1) {
+        const c = await add({ seller: null });
+        labels.orders.set(c.orderId, `MP-${String(i).padStart(4, '0')}-0000`);
+      }
+      const lines = await linesOf(must(await exportAdminDisputes(deps, admin, {})));
+      expect(lines).toHaveLength(502);
+      const written = lines.slice(1).map((line) => line.split(',')[2]);
+      expect(new Set(written)).toEqual(new Set(labels.orders.values()));
+    });
+  });
+
   describe('the export', () => {
     const exportOf = (input: Record<string, unknown>, context: CallContext = admin) =>
       exportAdminDisputes(deps, context, input);
@@ -442,6 +562,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
       });
       await sell(b.orderId, SELLER_A);
       await add({}, otherMarket);
+      labels.orders.set(b.orderId, 'MP-7K3D-9QXA');
       const file = must(await exportOf({ columns: 'money,evidence-due,reason,seller-ids' }));
       expect(file).toMatchObject({
         filename: 'disputes-2026-11-02.csv',
@@ -449,12 +570,12 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
       });
       const lines = await linesOf(file);
       expect(lines[0]).toBe(
-        '﻿Dispute ID,Order ID,Sellers,Stage,Amount,Currency,Opened (UTC),Money,Evidence due (UTC),Reason,Seller IDs',
+        '﻿Dispute ID,Order ID,Order reference,Sellers,Stage,Amount,Currency,Opened (UTC),Money,Evidence due (UTC),Reason,Seller IDs',
       );
       const amount = currency === 'AUD' ? '123.45' : '12345';
       expect(lines.slice(1)).toEqual([
-        `${b.disputeId},${b.orderId},Spice Lane; Halal Corner,Decision needed,${currency === 'AUD' ? '20.00' : '2000'},${currency},${b.openedAt.toString()},Taken by bank,,product_not_received,${SELLER_B}; ${SELLER_A}`,
-        `${a.disputeId},${a.orderId},Halal Corner,Needs response,${amount},${currency},${a.openedAt.toString()},None,${due.toString()},fraudulent,${SELLER_A}`,
+        `${b.disputeId},${b.orderId},MP-7K3D-9QXA,Spice Lane; Halal Corner,Decision needed,${currency === 'AUD' ? '20.00' : '2000'},${currency},${b.openedAt.toString()},Taken by bank,,product_not_received,${SELLER_B}; ${SELLER_A}`,
+        `${a.disputeId},${a.orderId},,Halal Corner,Needs response,${amount},${currency},${a.openedAt.toString()},None,${due.toString()},fraudulent,${SELLER_A}`,
       ]);
       expect(lines.join('\n')).not.toContain('dp_secret');
       expect(await linesOf(must(await exportOf({ view: 'decision-needed' })))).toHaveLength(2);
@@ -517,12 +638,12 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
       await book.xlsx.load(Buffer.concat(chunks) as unknown as ArrayBuffer);
       const sheet = book.worksheets[0]!;
       expect(sheet.name).toBe('Disputes');
-      expect(sheet.getRow(1).getCell(8).value).toBe('Bank status');
-      expect(sheet.getRow(2).getCell(3).value).toBe('=1+2');
-      expect(sheet.getRow(2).getCell(3).formula).toBeUndefined();
+      expect(sheet.getRow(1).getCell(9).value).toBe('Bank status');
+      expect(sheet.getRow(2).getCell(4).value).toBe('=1+2');
+      expect(sheet.getRow(2).getCell(4).formula).toBeUndefined();
       sheet.getRow(2).eachCell((cell) => expect(typeof cell.value).toBe('string'));
       const csv = await linesOf(must(await exportOf({})));
-      expect(csv[1]!.split(',')[2]).toBe("'=1+2");
+      expect(csv[1]!.split(',')[3]).toBe("'=1+2");
     });
   });
 });

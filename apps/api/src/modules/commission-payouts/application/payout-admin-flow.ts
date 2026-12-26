@@ -58,11 +58,16 @@ export interface PayoutRowView {
 export interface PayoutDetailView extends PayoutRowView {
   readonly approval: {
     readonly approvedBy: Id<'Account'>;
+    /** The admin's display name; null when it cannot be read. */
+    readonly approvedByName: string | null;
     readonly approvedAt: Temporal.Instant;
     readonly approvedTransfer: MoneyView;
   } | null;
   readonly items: readonly {
     readonly sellerOrderId: Id<'SellerOrder'>;
+    /** The order and its reference; null when the admin may not see orders or they cannot be read. */
+    readonly orderId: Id<'Order'> | null;
+    readonly reference: string | null;
     readonly amount: MoneyView;
   }[];
   /** From the seller's last payout evaluation; `unknown` before the first. */
@@ -167,7 +172,11 @@ export async function viewPayout(
   );
   if (!found.ok) return found;
   const { payout, items, blockReason, evaluated, today } = found.value;
-  const names = await storeNames(deps, context, [payout]);
+  const [names, labels, admins] = await Promise.all([
+    storeNames(deps, context, [payout]),
+    deps.orderLabels.labelsOf(context, { sellerOrderIds: items.map((i) => i.sellerOrderId) }),
+    deps.adminNames.namesOf(context, payout.approval === null ? [] : [payout.approval.approvedBy]),
+  ]);
   const currency = payout.currency;
   return ok({
     ...rowOf(payout, names.get(payout.sellerId) ?? null),
@@ -176,11 +185,14 @@ export async function viewPayout(
         ? null
         : {
             approvedBy: payout.approval.approvedBy,
+            approvedByName: admins.get(payout.approval.approvedBy) ?? null,
             approvedAt: payout.approval.approvedAt,
             approvedTransfer: moneyOf(payout.approval.approvedTransfer, currency),
           },
     items: items.map((item) => ({
       sellerOrderId: item.sellerOrderId,
+      orderId: labels.sellerOrders.get(item.sellerOrderId)?.orderId ?? null,
+      reference: labels.sellerOrders.get(item.sellerOrderId)?.reference ?? null,
       amount: moneyOf(item.amount, currency),
     })),
     accountReadiness: !evaluated

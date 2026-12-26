@@ -11,6 +11,8 @@ import type { LedgerRepository } from './ports/ledger.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
 import type { PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { SellerPayoutAccess } from './ports/payout-gateways';
+import type { AdminNames } from './ports/admin-names';
+import type { OrderLabels } from './ports/order-labels';
 import type { SellerNames } from './ports/seller-names';
 
 /** What the dispute use cases need (package 8b); built from the same ports as the others. */
@@ -24,6 +26,9 @@ export interface DisputeDependencies {
   readonly source: DisputeSource;
   readonly orders: OrderPaymentLookup;
   readonly sellerNames: SellerNames;
+  /** Ordering's references of the orders on an admin page. */
+  readonly orderLabels: OrderLabels;
+  readonly adminNames: AdminNames;
   /** The Market's lead days and the seller's zone: the seller's own deadline on a dispute. */
   readonly policy: CommissionPolicy;
   readonly access: Pick<SellerPayoutAccess, 'zones'>;

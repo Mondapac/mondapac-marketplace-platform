@@ -73,7 +73,9 @@ const withView = (current: Query, view: string): Query => ({
 const searchOf = (current: Query): string => current.q;
 // One character asks for nothing: the query keeps the search it had, and the box says so.
 const withSearch = (current: Query, text: string): Query =>
-  disputeSearchRoute(text).kind === 'too-short' ? current : { ...current, q: text, cursors: [] };
+  disputeSearchRoute(text, false).kind === 'too-short'
+    ? current
+    : { ...current, q: text, cursors: [] };
 
 /** The `?sellerId=` of a link is only a start: removing its chip should not come back on reload. */
 function forgetSellerInUrl() {
@@ -89,7 +91,7 @@ function forgetSellerInUrl() {
 
 /**
  * The admin Disputes list (super list 23): the stage views with their counts, one search box (a
- * dispute or order id, or a part of a store name), the filter, sort and column panels with their
+ * dispute or order id, an order reference, or a part of a store name), the filter, sort and column panels with their
  * chips, then one page of cases with the row Actions menu. It follows the Market's List paging
  * setting: page numbers with a total and any sort, or Previous and Next, newest opened first. Rows
  * can be selected for the one bulk action, Export. A case is decided on its own page, one seller
@@ -97,6 +99,7 @@ function forgetSellerInUrl() {
  */
 export function DisputesList({
   paging,
+  canSeeOrders,
   accountId,
   marketId,
   zone,
@@ -105,6 +108,8 @@ export function DisputesList({
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
+  /** The session holds ordering.order.view: the search box takes an order reference. */
+  readonly canSeeOrders: boolean;
   readonly accountId: string;
   readonly marketId: string;
   /** The IANA zone of the table's times and of the date presets (ADR-0005). */
@@ -157,7 +162,7 @@ export function DisputesList({
   const load = useCallback(
     async (asked: Query, quiet = false) => {
       const now = new Date();
-      const request = queryString(asked, { paging, zone, now });
+      const request = queryString(asked, { paging, zone, now, canSeeOrders });
       const ticket = ++latest.current;
       if (!quiet) {
         setLoading(true);
@@ -188,7 +193,7 @@ export function DisputesList({
       setCounts(result.body.counts);
       setReadAt(now);
     },
-    [paging, zone],
+    [paging, zone, canSeeOrders],
   );
 
   // A query that is equal in content is not a new list: load again only when it changed.
@@ -205,7 +210,7 @@ export function DisputesList({
   // keeps the ticks.
   const listKey = JSON.stringify([
     query.view,
-    disputeSearchRoute(query.q),
+    disputeSearchRoute(query.q, canSeeOrders),
     query.filters,
     query.sellerId,
     query.sort,
@@ -255,8 +260,8 @@ export function DisputesList({
   }, [answer, loading, failure, mode, query.cursors, goToPage, paginate]);
 
   const number = (value: number) => numberFormat(locale, {}).format(value);
-  const route = disputeSearchRoute(query.q);
-  const draftRoute = disputeSearchRoute(draft);
+  const route = disputeSearchRoute(query.q, canSeeOrders);
+  const draftRoute = disputeSearchRoute(draft, canSeeOrders);
   // The hint about the typed text waits for the box to lose focus or Enter, so it is not read out
   // at the first keystroke of every search.
   const showHint = hinted && draftRoute.kind === 'too-short';
@@ -287,11 +292,11 @@ export function DisputesList({
     }
   };
   const chips = [
-    ...(route.kind === 'id' || route.kind === 'store'
+    ...(route.kind === 'id' || route.kind === 'reference' || route.kind === 'store'
       ? [
           {
             key: 'search',
-            label: t(route.kind === 'id' ? 'chip-id' : 'chip-store', { text: route.value }),
+            label: t(`chip-${route.kind}`, { text: route.value }),
             onRemove: () => reset({ q: '', cursors: [] }),
           },
         ]
@@ -428,6 +433,7 @@ export function DisputesList({
             selection={{ ids: [...selection.selected], allMatching: selection.allMatching, total }}
             query={query}
             paging={paging}
+            canSeeOrders={canSeeOrders}
             zone={zone}
             columns={columns}
             now={readAt ?? undefined}
@@ -463,7 +469,7 @@ export function DisputesList({
         onBlur: () => setHinted(true),
         onSubmit: (value) => {
           setHinted(true);
-          if (disputeSearchRoute(value).kind === 'too-short') return;
+          if (disputeSearchRoute(value, canSeeOrders).kind === 'too-short') return;
           changeList({ q: value.trim() });
         },
         extra: showHint ? (
