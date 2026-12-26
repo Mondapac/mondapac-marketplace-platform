@@ -296,7 +296,7 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     const { content } = version;
     const hidden = {
       ...content,
-      presentation: { ...content.presentation!, visibility: 'invite' as const },
+      presentation: { ...content.presentation, visibility: 'invite' as const },
     };
     const items = [
       {
