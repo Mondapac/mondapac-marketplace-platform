@@ -62,7 +62,7 @@ export function CartPage({ guest = false }: { readonly guest?: boolean }) {
   const tc = useTranslations('catalog');
   const locale = useLocale();
   const router = useRouter();
-  const { customer, online, stockChanges, setStockChanges } = useStore();
+  const { customer, online, stockChanges, setStockChanges, whenCartSent } = useStore();
   const view = useServerPricedView();
   const [notice, setNotice] = useState(true);
   const food = useCartFoodCheck(view);
@@ -78,7 +78,7 @@ export function CartPage({ guest = false }: { readonly guest?: boolean }) {
     if (!view || !online) return;
     const [first] = view.blocked;
     if (first) scrollToSeller(first.seller.id);
-    else router.push('/checkout');
+    else whenCartSent(() => router.push('/checkout'));
   };
   const changed = view?.groups.flatMap((g) => g.lines).find((l) => l.item.addedAt) ?? null;
   const crumbs = <Crumbs trail={[{ label: tc('home'), href: '/' }]} current={t('title')} />;

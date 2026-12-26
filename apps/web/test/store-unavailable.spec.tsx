@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
-import SellersError from '../app/sellers/error.tsx';
+import SellersError from '../app/(shop)/sellers/error.tsx';
 import { loadSeller, loadSellers } from '../src/storefront/source.ts';
 
 // The store read asks in the request's language.

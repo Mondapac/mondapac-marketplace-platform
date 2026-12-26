@@ -112,7 +112,9 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setLeftWith,
     limitLines,
     setStockChanges,
-    clearCart,
+    cartOrdered,
+    cartReady,
+    tabRead,
     noteCodeAnswer,
     setPlacedOrder,
     live,
@@ -307,9 +309,17 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setPaying(busy);
   };
   const blocked = !view || view.blocked.length > 0;
+  // An empty cart counts once it was read: when the server could not, the browser still asks.
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (blocked && !placed.current) router.replace('/cart');
-  }, [blocked, router]);
+    if (cartReady) return;
+    const timer = setTimeout(() => setWaited(true), SESSION_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [cartReady]);
+  const known = tabRead && (cartReady || waited);
+  useEffect(() => {
+    if (blocked && known && !placed.current) router.replace('/cart');
+  }, [blocked, known, router]);
   if (!view || blocked) return null;
 
   const addressLine = saved
@@ -361,7 +371,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       });
       // The credit page and the Rewards page read the new balance.
       if (split !== null) forgetWallet();
-      clearCart();
+      cartOrdered(answer.orderId);
       router.push('/checkout/confirmation');
       return;
     }

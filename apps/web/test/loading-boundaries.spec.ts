@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 // SEO package 5 follow-up. A `loading.tsx` flushes the page shell with HTTP 200 before the page has
 // read anything, so a route that can answer 404 or a redirect must not sit under one; every other
 // route that reads data must have one, or its page stays blank until the whole read is done.
-const app = (path: string) => new URL(`../app/${path}`, import.meta.url);
+// Checkout is a document of its own, so its files are in another route group.
+const app = (path: string) =>
+  new URL(
+    `../app/${path.startsWith('checkout/') ? '(checkout)' : '(shop)'}/${path}`,
+    import.meta.url,
+  );
 
 describe('loading boundaries', () => {
   it.each([

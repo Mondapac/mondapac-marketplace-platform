@@ -257,7 +257,7 @@ the target is 12 KB. `mega-menu-public.spec.ts` holds the target; `MENU_SIZE=1` 
 The bar is for any subject; the side menu, Browse products and its drawer never change with it (john,
 23 Dec 2026). Code: `apps/web/src/shell/mega-menu-bar.tsx`, `use-mega-menu.ts`, `mega-menu.css`.
 
-- **The page's address.** The root layout cannot know its page, so `proxy.ts` puts `menuPathOf(pathname)` in the
+- **The page's address.** A layout cannot know its page, so `proxy.ts` puts `menuPathOf(pathname)` in the
   internal request header `x-mp-menu-path`. It is always set or removed there: a value from the browser never
   arrives. `menuPathOf` (`storefront/mega-menu-path.ts`) passes only addresses of a known form, a product as its
   id and an account page as `/account`; anything else (`/invite/<token>`, the staff page preview) asks as

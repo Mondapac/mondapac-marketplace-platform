@@ -15,6 +15,7 @@ import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { readKeptOrder } from '../shell/tab-state.ts';
 import { CheckoutProgress } from './progress.tsx';
 import { ltr } from '../i18n/bidi.ts';
 
@@ -42,11 +43,12 @@ function PageTitle({
 
 export function PaymentNotCompleted() {
   const t = useTranslations('checkout');
-  const { customer, live, refreshCart } = useStore();
+  const { customer, live, refreshCart, cartNotOrdered } = useStore();
   // Back from the bank check: the cart is the API's again (the order was not paid).
   useEffect(() => {
+    cartNotOrdered();
     if (live) void refreshCart();
-  }, [live, refreshCart]);
+  }, [live, refreshCart, cartNotOrdered]);
   return (
     <div className="cwrap">
       <CheckoutProgress current="pay" signedIn={customer !== null} />
@@ -181,9 +183,40 @@ export function useLateReferences(
 }
 
 export function Confirmation() {
-  const { placedOrder: order, customer } = useStore();
-  if (!order || !customer) return <NoOrder />;
+  const { placedOrder: order, customer, tabRead } = useStore();
+  if (!customer) return <NoOrder />;
+  // Back from the shop, or a reload: this document only knows the id of the order it placed.
+  if (!order) {
+    if (!tabRead) return null;
+    const kept = readKeptOrder();
+    return kept === null ? (
+      <NoOrder />
+    ) : (
+      <KeptConfirmation orderId={kept.orderId} firstName={customer.firstName} />
+    );
+  }
   return <PlacedConfirmation order={order} firstName={customer.firstName} email={customer.email} />;
+}
+
+/** The confirmation of an order this tab placed, read again by its id (nothing else is kept). */
+function KeptConfirmation({
+  orderId,
+  firstName,
+}: {
+  readonly orderId: string;
+  readonly firstName: string;
+}) {
+  const t = useTranslations('checkout');
+  const { state } = useConfirmationState(orderId);
+  const read = useLateReferences(null, orderId, state);
+  if (state === 'not-paid') return <PaymentNotCompleted />;
+  return (
+    <OrderReturned
+      title={state === 'confirmed' ? t('thanks', { name: firstName }) : t('hosted-done-title')}
+      reference={read?.reference ?? null}
+      signedIn
+    />
+  );
 }
 
 function NoOrder() {
@@ -360,24 +393,51 @@ function PlacedConfirmation({
  * the order is confirmed when Stripe's signed event arrives, so the page says the payment is being confirmed and points to the
  * orders. The id comes from the URL and is only shown as the reference; nothing is read with it.
  */
-export function PaymentReturned({ reference }: { readonly reference: string | null }) {
+export function PaymentReturned({
+  reference,
+  orderId = null,
+}: {
+  readonly reference: string | null;
+  /** The order, while the API still waits for its payment event: its lines are still in the cart. */
+  readonly orderId?: string | null;
+}) {
   const t = useTranslations('checkout');
-  const locale = useLocale();
-  const { customer, clearCart } = useStore();
+  const { customer, cartOrdered, tabRead } = useStore();
   // The API empties the cart once Stripe's signed event confirms the order, which can come after
   // this page: reading it now could show the paid items again, so this page only clears its own.
   useEffect(() => {
-    clearCart();
-  }, [clearCart]);
+    if (tabRead) cartOrdered(orderId);
+  }, [tabRead, cartOrdered, orderId]);
+  return (
+    <OrderReturned
+      title={t('hosted-done-title')}
+      reference={reference}
+      signedIn={customer !== null}
+    />
+  );
+}
+
+/** What the page says of an order it knows only by its reference. */
+function OrderReturned({
+  title,
+  reference,
+  signedIn,
+}: {
+  readonly title: string;
+  readonly reference: string | null;
+  readonly signedIn: boolean;
+}) {
+  const t = useTranslations('checkout');
+  const locale = useLocale();
   return (
     <div className="cwrap">
-      <CheckoutProgress current="done" signedIn={customer !== null} />
+      <CheckoutProgress current="done" signedIn={signedIn} />
       <div className="done">
         <div className="okc">
           <span className="tk">
             <Icon name="check" />
           </span>
-          <PageTitle>{t('hosted-done-title')}</PageTitle>
+          <PageTitle>{title}</PageTitle>
           <p>
             {reference === null
               ? t('hosted-done-body-plain')

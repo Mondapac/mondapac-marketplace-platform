@@ -38,7 +38,7 @@ const answer = (status: number, body: unknown) =>
   );
 
 /** The page as a new server process serves it: its configuration is read once. */
-const page = async () => import('../app/account/club/page.tsx');
+const page = async () => import('../app/(shop)/account/club/page.tsx');
 
 beforeEach(() => {
   vi.resetModules();

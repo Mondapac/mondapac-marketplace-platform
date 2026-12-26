@@ -1,0 +1,343 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../messages/en.json';
+import { forgetCsrfToken } from '../src/account/customer-api.ts';
+import { liveCartOf } from '../src/cart/live-cart.ts';
+import { writeDraft } from '../src/checkout/checkout-draft.ts';
+import { Confirmation, PaymentReturned } from '../src/checkout/payment-result.tsx';
+import { CART_WAIT_MS, StoreProvider, useStore } from '../src/shell/store-context.tsx';
+import {
+  ORDERED_LINES_MS,
+  keepOrder,
+  orderedLines,
+  readGuestLists,
+  readKeptOrder,
+  readStockChanges,
+} from '../src/shell/tab-state.ts';
+import { SAMPLE_CART_SOURCE } from '../src/storefront/sample-cart.ts';
+import type { CheckoutCustomer } from '../src/storefront/types.ts';
+
+// Guest sign-up PR 4.1a: checkout is a document of its own, so going there and back starts the store
+// again. A new document here is a new render in the same tab (sessionStorage stays).
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+
+const OFFER = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const VARIANT = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+const KEY = `${OFFER}:${VARIANT}`;
+const SELLER = '886313e1-3b8a-5372-9b90-0c9aee199e5d';
+const LINE = '6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b';
+const ORDER = '16fd2706-8baf-433b-82eb-8c7fada847da';
+const JO: CheckoutCustomer = {
+  firstName: 'Jo',
+  fullName: 'Jo',
+  email: 'jo@example.com',
+  addresses: [],
+};
+
+const cartBody = (quantity: number) => ({
+  groups: [
+    {
+      sellerId: SELLER,
+      sellerName: 'Halal Corner',
+      minimumOrder: { state: 'none', minimum: null },
+      lines: [
+        {
+          lineId: LINE,
+          offerId: OFFER,
+          variantId: VARIANT,
+          quantity,
+          state: 'buyable',
+          unitPrice: { amount: '1250', currency: 'AUD' },
+          availability: { status: 'in-stock', onlyLeft: null },
+          display: { productName: 'Lamb mince' },
+        },
+      ],
+    },
+  ],
+});
+const live = (quantity: number) => liveCartOf(cartBody(quantity), null)!;
+
+type Answer = { status: number; body?: unknown };
+const signedOut: Answer = { status: 401, body: { code: 'access.unauthenticated' } };
+const signedIn: Answer = {
+  status: 200,
+  body: { email: JO.email, displayName: 'Jo', csrfToken: 'csrf-1' },
+};
+let answers: Record<string, Answer | Promise<Answer>>;
+let calls: { readonly call: string; readonly keepalive: boolean | undefined }[];
+const asked = (call: string) => calls.filter((c) => c.call === call).length;
+
+beforeEach(() => {
+  calls = [];
+  answers = {
+    'GET identity/customer/session': signedOut,
+    'GET customers/me/addresses': { status: 200, body: { addresses: [] } },
+    'GET cart': { status: 200, body: cartBody(1) },
+  };
+  forgetCsrfToken();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const call = `${init?.method ?? 'GET'} ${url.replace(/^\/api\//, '')}`;
+      calls.push({ call, keepalive: init?.keepalive });
+      const { status, body } = (await answers[call]) ?? { status: 404, body: {} };
+      return new Response(JSON.stringify(body ?? {}), { status });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+let store: ReturnType<typeof useStore>;
+function Probe() {
+  store = useStore();
+  return null;
+}
+/** A new document of the same tab. */
+async function open(
+  props: Partial<Parameters<typeof StoreProvider>[0]> = {},
+  children: React.ReactNode = null,
+) {
+  cleanup();
+  await act(async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={live(1)} {...props}>
+          <Probe />
+          {children}
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    await Promise.resolve();
+  });
+}
+
+describe('what a tab keeps between the shop and checkout', () => {
+  it("keeps a guest's saved items, and nothing of them once signed in", async () => {
+    await open();
+    await waitFor(() => expect(store.sessionReady).toBe(true));
+    act(() => store.saveForLater(KEY));
+    await waitFor(() => expect(Object.keys(readGuestLists().saved)).toEqual([KEY]));
+
+    await open();
+    expect(store.saved).toEqual([KEY]);
+    expect(store.cartSource.items[KEY]?.name).toBe('Lamb mince');
+
+    answers['GET identity/customer/session'] = signedIn;
+    answers['GET cart/saved'] = { status: 200, body: { items: [] } };
+    await open();
+    await waitFor(() => expect(store.customer).not.toBeNull());
+    expect(readGuestLists().saved).toEqual({});
+  });
+
+  it('keeps what Pay lowered until the cart page has it dismissed', async () => {
+    await open();
+    act(() => store.setStockChanges([{ item: 'Lamb mince', was: 3, now: 1 }]));
+    await open();
+    expect(store.stockChanges).toEqual([{ item: 'Lamb mince', was: 3, now: 1 }]);
+    act(() => store.setStockChanges(null));
+    expect(readStockChanges()).toBeNull();
+  });
+
+  it('keeps the cart of the sample preview, which has no API', async () => {
+    await open({ live: false, initialLiveCart: null, cartSource: SAMPLE_CART_SOURCE });
+    const item = SAMPLE_CART_SOURCE.items.brisket!;
+    act(() => store.add('brisket', item.price, 12));
+    await open({ live: false, initialLiveCart: null, cartSource: SAMPLE_CART_SOURCE });
+    expect(store.cart.brisket).toMatchObject({ quantity: 1, unitPrice: item.price });
+  });
+
+  it('drops entries that are not as written', () => {
+    window.sessionStorage.setItem(
+      'sf-guest-lists',
+      JSON.stringify({ saved: { a: { name: 'x' }, b: null }, units: { c: -1, d: 'x' } }),
+    );
+    expect(readGuestLists()).toEqual({ saved: {}, units: {} });
+    window.sessionStorage.setItem('sf-stock-changes', '{');
+    expect(readStockChanges()).toBeNull();
+    window.sessionStorage.setItem('sf-placed-order', JSON.stringify({ orderId: '../x', at: 1 }));
+    expect(readKeptOrder()).toBeNull();
+  });
+});
+
+describe('a cart change on its way when the buyer goes to checkout', () => {
+  it('waits for the answer, and goes at once when nothing is on its way', async () => {
+    await open();
+    const go = vi.fn();
+    act(() => store.whenCartSent(go));
+    expect(go).toHaveBeenCalledTimes(1);
+
+    let answer!: (a: Answer) => void;
+    answers[`PUT cart/items/${LINE}`] = new Promise((resolve) => (answer = resolve));
+    act(() => store.add(KEY, { amount: 1250, currency: 'AUD' }, 12));
+    act(() => store.whenCartSent(go));
+    await act(async () => Promise.resolve());
+    expect(go).toHaveBeenCalledTimes(1);
+    answers['GET cart'] = { status: 200, body: cartBody(2) };
+    await act(async () => answer({ status: 200, body: {} }));
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(2));
+    expect(calls.find((c) => c.call.startsWith('PUT cart/items/'))?.keepalive).toBe(true);
+    expect(calls.find((c) => c.call === 'GET cart')?.keepalive).toBeUndefined();
+  });
+
+  it('never holds the buyer longer than the limit, and goes once', async () => {
+    await open();
+    vi.useFakeTimers();
+    let answer!: (a: Answer) => void;
+    answers[`PUT cart/items/${LINE}`] = new Promise((resolve) => (answer = resolve));
+    act(() => store.add(KEY, { amount: 1250, currency: 'AUD' }, 12));
+    const go = vi.fn();
+    act(() => store.whenCartSent(go));
+    await act(() => vi.advanceTimersByTimeAsync(CART_WAIT_MS));
+    expect(go).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answer({ status: 200, body: {} });
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the cart again in the next document when a page left before the answer', async () => {
+    await open();
+    answers[`PUT cart/items/${LINE}`] = new Promise(() => undefined);
+    act(() => store.add(KEY, { amount: 1250, currency: 'AUD' }, 12));
+    window.dispatchEvent(new Event('pagehide'));
+    answers['GET cart'] = { status: 200, body: cartBody(2) };
+    calls = [];
+    await open();
+    await waitFor(() => expect(store.cart[KEY]?.quantity).toBe(2));
+    calls = [];
+    await open({ initialLiveCart: live(2) });
+    await waitFor(() => expect(store.sessionReady).toBe(true));
+    expect(asked('GET cart')).toBe(0);
+  });
+});
+
+describe('who is signed in', () => {
+  it('shows the customer the server read, and drops one whose session has ended', async () => {
+    let answer!: (a: Answer) => void;
+    answers['GET identity/customer/session'] = new Promise((resolve) => (answer = resolve));
+    await open({ initialCustomer: JO });
+    expect(store.customer).toEqual(JO);
+    await act(async () => answer(signedOut));
+    await waitFor(() => expect(store.customer).toBeNull());
+  });
+
+  it('keeps that customer when the browser gets no answer', async () => {
+    answers['GET identity/customer/session'] = { status: 503, body: {} };
+    await open({ initialCustomer: JO });
+    await waitFor(() => expect(store.sessionReady).toBe(true));
+    expect(store.customer).toEqual(JO);
+  });
+});
+
+describe('a page the browser shows again as it was left', () => {
+  const shown = (persisted: boolean) =>
+    act(async () => {
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+      await Promise.resolve();
+    });
+
+  it('reads the cart, the log-in and the checkout picks again', async () => {
+    await open();
+    await waitFor(() => expect(store.sessionReady).toBe(true));
+    // Meanwhile, in the checkout document of this tab.
+    answers['GET identity/customer/session'] = signedIn;
+    answers['GET cart'] = { status: 200, body: { groups: [] } };
+    writeDraft({
+      notes: { [SELLER]: 'ring twice' },
+      deliveryWish: {},
+      discount: { code: 'EID10', percentOff: 0 },
+      leftWith: null,
+    });
+    await shown(false);
+    expect(store.cart[KEY]?.quantity).toBe(1);
+    await shown(true);
+    await waitFor(() => expect(store.customer?.email).toBe(JO.email));
+    await waitFor(() => expect(store.cart).toEqual({}));
+    expect(store.notes).toEqual({ [SELLER]: 'ring twice' });
+    expect(store.discount?.code).toBe('EID10');
+  });
+});
+
+describe('the order just placed', () => {
+  it('keeps its lines out of the next document while the API still has them', async () => {
+    await open({ initialCustomer: JO });
+    act(() => store.cartOrdered(ORDER));
+    expect(store.cart).toEqual({});
+    expect(readKeptOrder()).toMatchObject({ orderId: ORDER, lines: { [LINE]: 1 } });
+
+    await open();
+    expect(store.cart).toEqual({});
+    // The buyer put another one in: that line is theirs again.
+    await open({ initialLiveCart: live(2) });
+    expect(store.cart[KEY]?.quantity).toBe(2);
+    // The payment failed after all.
+    act(() => store.cartNotOrdered());
+    await open();
+    expect(store.cart[KEY]?.quantity).toBe(1);
+  });
+
+  it('stops hiding after a while, and forgets the order at log out', async () => {
+    keepOrder(ORDER, { [LINE]: 1 });
+    expect(orderedLines(Date.now() + ORDERED_LINES_MS - 1000)).toEqual({ [LINE]: 1 });
+    expect(orderedLines(Date.now() + ORDERED_LINES_MS + 1000)).toEqual({});
+    answers['POST identity/customer/sign-out'] = { status: 204 };
+    answers['GET identity/customer/session'] = signedIn;
+    await open({ initialCustomer: JO });
+    await waitFor(() => expect(store.sessionReady).toBe(true));
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    await act(async () => {
+      await store.signOut();
+    });
+    expect(store.customer).toBeNull();
+    expect(readKeptOrder()).toBeNull();
+  });
+
+  it('is thanked for again on a return to the confirmation, by its id alone', async () => {
+    keepOrder(ORDER, {});
+    answers['GET identity/customer/session'] = signedIn;
+    answers[`GET orders/${ORDER}`] = {
+      status: 200,
+      body: { status: 'confirmed', reference: 'MP-7K3D-9QXA', parts: [] },
+    };
+    await open({ initialCustomer: JO }, <Confirmation />);
+    expect(screen.queryByText(messages.checkout['no-order'])).toBeNull();
+    expect(
+      await screen.findByText('Thank you, Jo. Your order is placed.', {}, { timeout: 3000 }),
+    ).toBeTruthy();
+  });
+
+  it('says there is no order in a tab that placed none', async () => {
+    await open({ initialCustomer: JO }, <Confirmation />);
+    expect(screen.getByText(messages.checkout['no-order'])).toBeTruthy();
+  });
+
+  it('empties the cart on the return from a bank check, and keeps only an order that waits', async () => {
+    await open({ initialCustomer: JO }, <PaymentReturned reference="MP-7K3D-9QXA" />);
+    expect(store.cart).toEqual({});
+    expect(readKeptOrder()).toBeNull();
+    await open(
+      { initialCustomer: JO },
+      <PaymentReturned reference="MP-7K3D-9QXA" orderId={ORDER} />,
+    );
+    expect(readKeptOrder()).toMatchObject({ orderId: ORDER, lines: { [LINE]: 1 } });
+    // Shown again later: a new cart is not that order's.
+    keepOrder(ORDER, {});
+    await open(
+      { initialCustomer: JO },
+      <PaymentReturned reference="MP-7K3D-9QXA" orderId={ORDER} />,
+    );
+    expect(readKeptOrder()?.lines).toEqual({});
+  });
+});

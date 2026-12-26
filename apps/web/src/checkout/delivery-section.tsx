@@ -574,6 +574,10 @@ function SellerNote({
   const [open, setOpen] = useState(value !== '');
   const area = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  // A note this tab kept is read after the first render: the buyer sees what goes with the order.
+  useEffect(() => {
+    if (value !== '') setOpen(true);
+  }, [value]);
   useEffect(() => {
     // Focus the empty box the link just opened; a note being typed is already focused.
     if (open && value === '') area.current?.focus();

@@ -24,7 +24,7 @@ vi.mock('../src/storefront/info-page-source.ts', async (original) => ({
   },
 }));
 
-const { default: ReviewPolicyPage } = await import('../app/review-policy/page.tsx');
+const { default: ReviewPolicyPage } = await import('../app/(shop)/review-policy/page.tsx');
 
 beforeEach(() => read.mockReset());
 afterEach(cleanup);

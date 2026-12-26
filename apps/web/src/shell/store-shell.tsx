@@ -49,6 +49,7 @@ export function StoreShell({
   analyticsAvailable = false,
   campaignsAvailable = false,
   signIn,
+  customer = null,
   live = false,
   assistant = null,
   megaMenu,
@@ -73,6 +74,8 @@ export function StoreShell({
   readonly campaignsAvailable?: boolean;
   /** The account the sample log-in signs in to, until customer sessions are wired. */
   readonly signIn: CheckoutCustomer;
+  /** The signed-in customer when this page's server read it; null: the browser asks. */
+  readonly customer?: CheckoutCustomer | null;
   /** The storefront talks to the API: sign-in, sign-out and the session are real. */
   readonly live?: boolean;
   /** What the server knows of the buyer assistant; null (off) renders nothing. The browser asks the rest. */
@@ -91,6 +94,7 @@ export function StoreShell({
       departments={departments}
       initialDeliverTo={deliverTo}
       deliverGuess={deliverGuess}
+      initialCustomer={customer}
       live={live}
     >
       <SupportEmailProvider email={content.supportEmail ?? null}>

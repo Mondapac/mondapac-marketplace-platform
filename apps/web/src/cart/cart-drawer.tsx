@@ -25,7 +25,7 @@ export function CartDrawer() {
   const locale = useLocale();
   const router = useRouter();
   const path = usePathname();
-  const { cartOpen: open, setCartOpen, online } = useStore();
+  const { cartOpen: open, setCartOpen, online, whenCartSent } = useStore();
   const [mounted, setMounted] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
@@ -52,7 +52,7 @@ export function CartDrawer() {
   const close = () => setCartOpen(false);
   const go = (href: string) => {
     close();
-    router.push(href);
+    whenCartSent(() => router.push(href));
   };
   const [blocked] = view?.blocked ?? [];
 

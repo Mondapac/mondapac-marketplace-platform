@@ -61,8 +61,8 @@ No step-up: the look changes no money or access. Future ideas are in `docs/futur
 
 ## Buyer site (phase 3, apps/web)
 
-The root layout reads `GET storefront/appearance` once per request (`src/preferences/appearance-source.ts`,
-shared with the shell's logo read) and checks it again in `src/preferences/appearance.ts`: only `#rrggbb`
+The page's document (`src/shell/site-document.tsx`, the shop's and checkout's) reads `GET storefront/appearance`
+once per request (`src/preferences/appearance-source.ts`, shared with the shell's logo read) and checks it again in `src/preferences/appearance.ts`: only `#rrggbb`
 colours, bounded radii and text scale, all four shipped palettes present, else today's look (palette B,
 buyers choose among A to D, Soft corners, Standard text). Nothing but those values reaches a style attribute.
 

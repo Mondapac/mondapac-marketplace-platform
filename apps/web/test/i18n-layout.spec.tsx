@@ -37,8 +37,9 @@ vi.mock('../src/storefront/photo-source.ts', () => ({
   photoBase: () => Promise.resolve(null),
 }));
 
-const { default: RootLayout } = await import('../app/layout.tsx');
-const html = async () => renderToStaticMarkup(await RootLayout({ children: 'page' }));
+// Both root layouts draw this document.
+const { SiteDocument } = await import('../src/shell/site-document.tsx');
+const html = async () => renderToStaticMarkup(await SiteDocument({ children: 'page' }));
 afterEach(() => {
   request.locale = 'en';
 });

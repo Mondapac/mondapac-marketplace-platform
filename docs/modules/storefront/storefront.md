@@ -1972,3 +1972,33 @@ and the rules are in docs/modules/memberships/notes.md, "The buyer's own club ca
 - `/s/<slug>` has an Offers tab when the store has a live offer: its lines, its first 24 products that
   cost less, and a link to `/offers?store=<slug>`. No offer, or a failed read, means no tab.
 - Deploy the API before the site: without the route the page says it could not load.
+
+## Checkout is a document of its own (guest sign-up PR 4.1a, 26 Dec 2026)
+
+A script that a shop page loaded must never run beside the card fields (PCI DSS 6.4.3). So the site has two
+root layouts and no `app/layout.tsx`: `app/(shop)` and `app/(checkout)`. Next.js loads a full page between two
+root layouts, whatever the way: a link, `router.push`, Back, Forward or the assistant. The addresses are the same.
+
+- **Where a page goes.** Every page with card fields, and what follows a payment, is under `app/(checkout)`; all
+  others, the cart too, are under `app/(shop)`. Both draw `src/shell/site-document.tsx`. **Never add
+  `app/layout.tsx`**: it would join the two again (`test/two-documents.spec.ts`). A shared component must not
+  load a script by itself on checkout either: put it in the shop's layout or page.
+- **An unknown address** is answered by `app/global-not-found.tsx` (`experimental.globalNotFound`), because no
+  layout is above both groups. It is a document of its own too.
+- **Analytics.** GA4 still loads on checkout after the buyer's analytics consent, as before (FE-20261226-checkout-analytics-script).
+- **What a page load forgets, and what keeps it.** The API has the cart, the log-in and an account's saved items.
+  In this tab only (`sessionStorage`): `sf-checkout-draft` (delivery, notes, code), `mp.email-code` (a mailed code
+  on its way) and, new in `src/shell/tab-state.ts`, `sf-stock-changes` (what Pay lowered for stock),
+  `sf-guest-lists` (a guest's saved items), `sf-placed-order` (id, time and line units of the last order) and
+  `sf-cart-moving` (a cart change was on its way). Never an address, an email, a token or anything of the card.
+- **A cart change on its way.** Checkout's server reads the cart, so the buttons to checkout wait for the API's
+  answer first (`whenCartSent`, at most 4 seconds). A change still on its way is sent with `keepalive`, and the
+  next page reads the cart again.
+- **After Pay** the API empties the cart when Stripe's event arrives. Until then (10 minutes at most) the site
+  hides the lines of that order, only while their quantity is the one ordered. Back to the confirmation, or a
+  reload of it, shows the order's number and state, not its lines.
+- **Signed-in buyers** see the address step at once: the checkout layout reads the session and the address book
+  on the server (`src/storefront/customer-source.ts`), only when the browser has a session cookie.
+- **Different for the buyer:** a page load on the way in and out, and an open assistant chat closes. The pages
+  look the same.
+- Real browser test: `packages/storefront-e2e/checkout-document.e2e.ts`.

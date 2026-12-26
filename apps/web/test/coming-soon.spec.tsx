@@ -82,7 +82,7 @@ describe('coming soon pages', () => {
   it.each(Object.entries(COMING_SOON))(
     '%s renders its name and is kept out of the index',
     async (route, page) => {
-      const load = PAGES[`../app${route}/page.tsx`];
+      const load = PAGES[`../app/(shop)${route}/page.tsx`];
       expect(load, `app${route}/page.tsx`).toBeDefined();
       const module = await load!();
       const metadata = await module.generateMetadata();

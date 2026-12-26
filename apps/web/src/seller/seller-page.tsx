@@ -1,11 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { arrowInReadingOrder } from '../i18n/locale.ts';
 import type { ListingSettings } from '../catalog/listing-settings.ts';
+import { BackToCheckout } from '../checkout/back-to-checkout.tsx';
 import { useStoreHours } from '../store-hours/use-store-hours.ts';
 import type { SellerShop } from '../storefront/types.ts';
 import { AboutPane, CertificatesPane } from './seller-panes.tsx';
@@ -97,10 +97,7 @@ export function SellerPage({
     <>
       {backToCheckout ? (
         // A fixed target: the query only says that the buyer came from checkout, never where to go.
-        <Link className="bkck" href="/checkout">
-          <Icon name="chevl" />
-          {t('back-to-checkout')}
-        </Link>
+        <BackToCheckout />
       ) : null}
       <div className="shop">
         <SellerHead shop={shop} ratingsShown={ratingsShown} hours={hours} />

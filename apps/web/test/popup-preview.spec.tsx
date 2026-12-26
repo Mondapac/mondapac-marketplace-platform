@@ -43,11 +43,11 @@ vi.mock('../src/shell/store-context.tsx', () => ({
   useStore: () => ({ layers: {}, setDialogOpen: site.setDialogOpen }),
 }));
 // The page behind the popup is drawn by its own route, which has its own tests.
-vi.mock('../app/(home)/page.tsx', () => ({ default: () => <p>home page</p> }));
-vi.mock('../app/c/[slug]/page.tsx', () => ({ default: () => <p>category page</p> }));
-vi.mock('../app/p/[id]/page.tsx', () => ({ default: () => <p>product page</p> }));
+vi.mock('../app/(shop)/(home)/page.tsx', () => ({ default: () => <p>home page</p> }));
+vi.mock('../app/(shop)/c/[slug]/page.tsx', () => ({ default: () => <p>category page</p> }));
+vi.mock('../app/(shop)/p/[id]/page.tsx', () => ({ default: () => <p>product page</p> }));
 
-import PopupPreviewRoute from '../app/popup-preview/page.tsx';
+import PopupPreviewRoute from '../app/(shop)/popup-preview/page.tsx';
 import { PopupPreviewStage } from '../src/popup/popup-preview-stage.tsx';
 import { popupAnswerOf } from '../src/popup/popup-answer.ts';
 import { popupPreviewFrom, popupPreviewToken, previewBackdrop } from '../src/popup/preview-read.ts';

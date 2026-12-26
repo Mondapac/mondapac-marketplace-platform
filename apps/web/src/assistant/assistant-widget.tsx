@@ -268,7 +268,13 @@ export function AssistantWidget({
   const router = useRouter();
   const path = usePathname();
   // Whether the chat is open lives in the store, so a promotion popup never comes over it.
-  const { customer, setLoginOpen, assistantOpen: open, setAssistantOpen: setOpen } = useStore();
+  const {
+    customer,
+    setLoginOpen,
+    assistantOpen: open,
+    setAssistantOpen: setOpen,
+    whenCartSent,
+  } = useStore();
   const sheet = useSheet();
   const [mounted, setMounted] = useState(false);
   const [info, setInfo] = useState(false);
@@ -827,7 +833,7 @@ export function AssistantWidget({
 
   const go = (href: string) => {
     if (sheet) setOpen(false);
-    router.push(href);
+    whenCartSent(() => router.push(href));
   };
 
   const submit = (event: FormEvent) => {

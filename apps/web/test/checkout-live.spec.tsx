@@ -1071,6 +1071,15 @@ describe('live checkout', () => {
     ).toEqual([aud('3490'), aud('3240')]);
   });
 
+  it('shows the note this tab kept, so none goes with the order unseen', async () => {
+    window.sessionStorage.setItem(
+      'sf-checkout-draft',
+      JSON.stringify({ v: 1, notes: { [SELLER]: 'Please slice it' } }),
+    );
+    renderCard();
+    expect(await screen.findByDisplayValue('Please slice it')).toBeTruthy();
+  });
+
   describe('with a discount code', () => {
     const priced = (total: string, off: string, extra: object) => ({
       status: 200,
