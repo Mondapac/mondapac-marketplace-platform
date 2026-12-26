@@ -220,7 +220,8 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 
 - `source`: `written` (the unsaved words in `text`), `saved` (the draft, else what is sent now), `in-force`, `default`. `from` in the answer says
   whose words it shows.
-- Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code.
+- Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code. A view-only mail can be shown and
+  tested with its default words; any other words for it have the problem `mail.view-only`.
 - `language` is one of `languages`: the Published ones for a customer mail, else only the Market's default. The answer's `language` is the one
   the mail is really in: the default when a part has no translation, and for every edited text until 1.3, as in a real send.
 - `html` is a string in JSON, never a page of the API. It is null in a Market without HTML mail. **The panel must show it in a sandboxed frame without scripts.**

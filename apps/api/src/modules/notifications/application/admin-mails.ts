@@ -131,9 +131,8 @@ export function mailTextChangedMail(notice: {
       summary: CHANGE_SUMMARY[notice.action],
       emails: notice.emails,
       // On one line whatever an admin is called, and never a link.
-      changedBy: (notice.changedByName ?? 'An admin')
-        .replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ')
-        .trim(),
+      changedBy:
+        notice.changedByName?.replace(/[^\p{L}\p{M}\p{N}' -]+/gu, ' ').trim() || 'An admin',
       at: `${local.toPlainDate().toString()} ${local.toPlainTime().toString({ smallestUnit: 'minute' })} (${notice.timezone})`,
       marketId: notice.marketId,
     },

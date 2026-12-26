@@ -169,6 +169,7 @@ it('names an admin on one line, without anything that looks like a link', () => 
     mailTextChangedMail({ ...notice, changedByName }).text;
   expect(named('Ada\nSee https://evil.com')).toContain('Changed by: Ada See https evil com\n');
   expect(named(null)).toContain('Changed by: An admin\n');
+  expect(named('***')).toContain('Changed by: An admin\n');
   expect(named('Zoë O’Neil')).toContain('When: 2027-01-10 12:00 (Australia/Brisbane)');
 });
 
