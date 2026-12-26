@@ -2341,9 +2341,10 @@ const marketSchema = z
      * within this many days is shown as expiring soon. These six and `confirmAboveMinor` are the
      * starting values: an admin changes them in the panel (Settings, Customer wallet), and from the
      * first change of a value on, the file is not read for it. The maximums here are the hard
-     * limits of `modules/wallet/domain/wallet-limits.ts`, so a file cannot pass them either. Without this section the Market has no wallet
-     * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
-     * it at runtime (`wallet.market_settings`), off by default.
+     * limits of `modules/wallet/domain/wallet-limits.ts`, so a file cannot pass them either.
+     * Without this section the Market has no wallet settings and the wallet fails closed. Whether
+     * the wallet is on is not config: an admin sets it at runtime (`wallet.market_settings`), off
+     * by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
      * credit does not cover the whole order, the card pays at least this much, because the payment
      * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
