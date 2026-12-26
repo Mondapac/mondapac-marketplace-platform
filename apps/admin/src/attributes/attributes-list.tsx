@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Button, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import type {
@@ -58,6 +58,7 @@ export function AttributesList({
   readonly canRestructure?: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes');
   const tl = useTranslations('attributes.list');
   const [context, setContext] = useState<Pick<Answer, 'locales' | 'units' | 'featureSets'> | null>(
@@ -142,19 +143,18 @@ export function AttributesList({
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2">
                   <a className="font-semibold wrap-anywhere text-fg" href={attributePath(row.id)}>
-                    {localesRef.current === null
-                      ? row.code
-                      : textIn(
-                          row.names,
-                          localesRef.current.default,
-                          localesRef.current.default,
-                          row.code,
-                        )}
+                    {localesRef.current === null ? (
+                      row.code
+                    ) : (
+                      <bdi>{textIn(row.names, pageLocale, row.code)}</bdi>
+                    )}
                   </a>
                   {row.material ? <Badge tone="attention">{t('badge.material')}</Badge> : null}
                   {row.isVariantOption ? <Badge tone="info">{t('badge.variant')}</Badge> : null}
                 </p>
-                <p className="text-sm wrap-anywhere text-fg-muted">{row.code}</p>
+                <p className="text-sm wrap-anywhere text-fg-muted">
+                  <bdi>{row.code}</bdi>
+                </p>
               </div>
             ),
           };
@@ -185,7 +185,11 @@ export function AttributesList({
                   {row.missingLocales.map((locale) => (
                     <Badge key={locale} tone="attention">
                       {t('row.missing', {
-                        languages: languageName(locale, localesRef.current?.supported ?? [locale]),
+                        languages: languageName(
+                          locale,
+                          localesRef.current?.supported ?? [locale],
+                          pageLocale,
+                        ),
                       })}
                     </Badge>
                   ))}
@@ -203,9 +207,7 @@ export function AttributesList({
       endpoint: API_ATTRIBUTES,
       rowId: (row) => row.id,
       rowName: (row) =>
-        localesRef.current === null
-          ? row.code
-          : textIn(row.names, localesRef.current.default, localesRef.current.default, row.code),
+        localesRef.current === null ? row.code : textIn(row.names, pageLocale, row.code),
       tabs: LIST_TABS,
       tabParam: 'status',
       search: { max: 100, param: 'search' },
@@ -266,7 +268,7 @@ export function AttributesList({
               options: other.map((locale) => ({
                 value: locale,
                 label: t('filter.missing-in', {
-                  language: languageName(locale, locales.supported),
+                  language: languageName(locale, locales.supported, pageLocale),
                 }),
               })),
             },

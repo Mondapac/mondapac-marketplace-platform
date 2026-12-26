@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { CategoryTree } from '../catalog/products-types.ts';
@@ -52,6 +53,7 @@ export function useSellerOptions(unnamed: string): {
   readonly options: readonly FilterOption[];
   readonly take: (answer: unknown) => void;
 } {
+  const pageLocale = useLocale();
   const [sellers, setSellers] = useState<ReadonlyMap<string, string | null>>(new Map());
   const take = useCallback((answer: unknown) => {
     const listed = (answer as { sellers?: unknown }).sellers;
@@ -72,8 +74,8 @@ export function useSellerOptions(unnamed: string): {
     () =>
       [...sellers]
         .map(([value, name]) => ({ value, label: name ?? `${unnamed} (${value.slice(0, 8)})` }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [sellers, unnamed],
+        .sort((a, b) => a.label.localeCompare(b.label, pageLocale)),
+    [sellers, unnamed, pageLocale],
   );
   return { options, take };
 }

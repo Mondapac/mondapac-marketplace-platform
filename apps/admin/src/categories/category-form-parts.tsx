@@ -1,8 +1,7 @@
 'use client';
 
 import { Banner, Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
-import { languageName } from '../business-activities/activity-form.ts';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   googlePreview,
   localeOf,
@@ -19,6 +18,7 @@ import {
   SEO_TITLE_MAX,
   SHORT_DESCRIPTION_MAX,
 } from './types.ts';
+import { languageName, partsText } from '../shared/intl.ts';
 
 /** The message of a field problem, or undefined when there is none. */
 export function useFieldMessage(errors: FieldErrors) {
@@ -60,6 +60,7 @@ export function ContentFields({
   readonly active: string;
   readonly onActive: (locale: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.form');
   const message = useFieldMessage(errors);
   const missing = new Set(missingIn(form, supported));
@@ -68,13 +69,14 @@ export function ContentFields({
   const base = `texts.${active}`;
   const options = supported.map((locale) => ({
     value: locale,
-    label: [
-      languageName(locale),
-      required.includes(locale) ? t('required-mark') : null,
-      missing.has(locale) ? t('missing-mark') : null,
-    ]
-      .filter((part) => part !== null)
-      .join(' · '),
+    label: partsText(
+      [
+        languageName(locale, pageLocale),
+        required.includes(locale) ? t('required-mark') : null,
+        missing.has(locale) ? t('missing-mark') : null,
+      ].filter((part) => part !== null),
+      pageLocale,
+    ),
   }));
   const anyError = Object.keys(errors).some(
     (path) => path.startsWith('texts.') && !path.startsWith(`${base}.`),
@@ -94,7 +96,7 @@ export function ContentFields({
       <TextField
         key={`${active}-name`}
         name={`name-${active}`}
-        label={t('name', { language: languageName(active) })}
+        label={t('name', { language: languageName(active, pageLocale) })}
         value={entry.name}
         dir={dir}
         lang={active}

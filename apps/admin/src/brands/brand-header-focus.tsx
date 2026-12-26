@@ -125,7 +125,9 @@ export function BrandHeaderFocus({
               className="relative -mt-4 size-10 shrink-0 rounded-md border border-line bg-surface object-contain p-0.5"
             />
           )}
-          <span className="min-w-0 pt-2 text-sm font-semibold wrap-anywhere text-fg">{name}</span>
+          <span className="min-w-0 pt-2 text-sm font-semibold wrap-anywhere text-fg">
+            <bdi>{name}</bdi>
+          </span>
         </div>
       </div>
       <figcaption className="text-sm text-fg-muted">{t(`preview.${shape}`)}</figcaption>

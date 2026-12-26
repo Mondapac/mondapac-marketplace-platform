@@ -1,10 +1,10 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { useActivityName } from './activity-name.ts';
 import { textIn } from './conditions.ts';
 import type { ActivityOption, DiffEntry, TypeContent } from './types.ts';
+import { languageName, listText } from '../../shared/intl.ts';
 
 type Shown = string | boolean | null;
 
@@ -53,11 +53,11 @@ export function useDiffWords(
   const check = (key: string): string =>
     content?.reviewChecks?.find((entry) => entry.key === key)?.text ?? key;
   const list = (value: Shown, name: (key: string) => string): Shown =>
-    typeof value === 'string' ? value.split(', ').map(name).join(', ') : value;
+    typeof value === 'string' ? listText(value.split(', ').map(name), pageLocale) : value;
 
   const label = (path: string): string | undefined => {
     const [head = '', key = '', part = '', ...rest] = path.split('.');
-    const locale = languageName(path.slice(head.length + 1));
+    const locale = languageName(path.slice(head.length + 1), pageLocale);
     switch (head) {
       case 'names':
         return td('locale-name-in', { locale });
@@ -78,10 +78,13 @@ export function useDiffWords(
           return t('change.requirement-choice', {
             name,
             choice: choice(key, rest[0] ?? ''),
-            locale: languageName(rest[1] ?? ''),
+            locale: languageName(rest[1] ?? '', pageLocale),
           });
         return part === 'title' || part === 'help'
-          ? t(`change.requirement-${part}`, { name, locale: languageName(rest[0] ?? '') })
+          ? t(`change.requirement-${part}`, {
+              name,
+              locale: languageName(rest[0] ?? '', pageLocale),
+            })
           : undefined;
       }
       case 'requirement-order':

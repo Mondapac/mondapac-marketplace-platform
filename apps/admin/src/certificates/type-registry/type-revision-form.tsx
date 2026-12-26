@@ -12,7 +12,6 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { ConditionFields, useConditionErrors } from './condition-fields.tsx';
 import { useActivityName } from './activity-name.ts';
 import {
@@ -50,6 +49,7 @@ import {
   type LocaleDraft,
   type RulesDraft,
 } from './type-fields.tsx';
+import { languageName, listText } from '../../shared/intl.ts';
 
 const ICON_KEY = /^[a-z][a-z0-9-]{0,63}$/;
 
@@ -139,6 +139,7 @@ function changesOf(
   label: (key: string, values?: Record<string, string>) => string,
   yesNo: (value: boolean) => string,
   basis: (value: string) => string,
+  locale: string,
 ): Change[] {
   const out: Change[] = [];
   // Turning a need off eases it; approving without a person eases when it is turned on.
@@ -184,7 +185,7 @@ function changesOf(
     if ((was?.name ?? '') !== text.name.trim())
       out.push({
         key: `name-${code}`,
-        label: label('locale-name-in', { locale: languageName(code) }),
+        label: label('locale-name-in', { locale: languageName(code, locale) }),
         before: was?.name ?? '-',
         after: text.name.trim(),
         waits: false,
@@ -192,7 +193,7 @@ function changesOf(
     if ((was?.customerDescription ?? '') !== text.description.trim())
       out.push({
         key: `description-${code}`,
-        label: label('locale-description-in', { locale: languageName(code) }),
+        label: label('locale-description-in', { locale: languageName(code, locale) }),
         before: was?.customerDescription ?? '-',
         after: text.description.trim(),
         waits: false,
@@ -204,9 +205,9 @@ function changesOf(
     if (added.length > 0 || removed.length > 0)
       out.push({
         key: `terms-${code}`,
-        label: label('locale-terms-in', { locale: languageName(code) }),
-        before: removed.length === 0 ? '-' : removed.join(', '),
-        after: added.length === 0 ? '-' : added.join(', '),
+        label: label('locale-terms-in', { locale: languageName(code, locale) }),
+        before: removed.length === 0 ? '-' : listText(removed, locale),
+        after: added.length === 0 ? '-' : listText(added, locale),
         // A new spelling of the same words is no removal.
         waits: removed.some((term) => !after.some((kept) => sameWords(kept, term))),
       });
@@ -306,6 +307,7 @@ export function TypeRevisionForm({
     (key, values) => td(key as never, values as never),
     yesNo,
     basis,
+    locale,
   );
   const changes: readonly Change[] = [
     ...settings,
@@ -522,9 +524,10 @@ export function TypeRevisionForm({
                 <li key={change.key} className="text-sm wrap-anywhere">
                   <span className="font-medium">{change.label}</span>
                   <br />
-                  <span className="text-fg-muted">{t('confirm.from')}</span> {change.before}
+                  <span className="text-fg-muted">{t('confirm.from')}</span>{' '}
+                  <bdi>{change.before}</bdi>
                   <br />
-                  <span className="text-fg-muted">{t('confirm.to')}</span> {change.after}
+                  <span className="text-fg-muted">{t('confirm.to')}</span> <bdi>{change.after}</bdi>
                   {change.waits && !proposed ? (
                     <span className="mt-1 block">
                       <Badge tone="attention">{t('confirm.waits')}</Badge>

@@ -807,6 +807,27 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
   `/language-preview`. The Market needs `allowedOrigins.admin`, or Preview says that it is not set up.
 - **Rollback**: turn the admin panel's languages off, then the panel, then the API.
 
+## The admin panel in its languages, part 2 (translation plan 1.5)
+
+- **What reads in the language now**: attributes and attribute sets, brands, business activities, categories, products and
+  their form, import, tags, variants, certificates, diet and offer review, photo studio, storefront listing, delivery
+  choice, change requests, and sellers with their page (the GST card too).
+- **Names typed per language** (a category, a tag, an option, a unit): the page's language, else English, else the first
+  one (`localizedEntry`). Before this they followed the Market's default language. Tags fall to that language before any
+  other (`nameIn` in `apps/admin/src/shared/localized.ts`).
+- **What an admin writes per language** (names in a form, a variant label, the product text) still opens in the
+  Market's default language, and "Write with AI" still gets the names in it: it writes that text.
+- **The Food facts card and "Write with AI"** get their words from `catalog.productForm.food` and `.writer`
+  (`product-form/form-copy.ts`); `kit-words.spec.tsx` holds them equal to the English of the kit.
+- **File sizes** come from `apps/admin/src/certificates/file-size.ts` for all of these pages.
+- **Saved filters**: `sales-lists.saved.summary-sort-order` ("Sorted by {field}, {order}") takes the place of a comma in
+  the code, so a language can write its own.
+- **Stays in English**: the column heads of an exported file; a product text shown to a reviewer in the language it was written in; the words made from a code
+  (an action or a field in a seller's Activity, a field in a change request, an allergen code, a certificate type in offer
+  review); the lines about missing details in the preview of an email to sellers, because the email is English
+  (FE-20261226-admin-panel-english-leftovers).
+- **Deploy**: no migration, the panels only.
+
 ## The admin panel in its languages, part 3 (translation plan 1.6)
 
 - **What reads in the language now**: Content (pages, menus, sliders, popups, blog, footer, showcases), Marketing, promotions,

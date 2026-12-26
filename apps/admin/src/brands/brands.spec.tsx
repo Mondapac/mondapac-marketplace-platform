@@ -813,7 +813,7 @@ describe('admin brands', () => {
         }),
       });
       mountDuplicates();
-      expect(await screen.findByText('“Saffron and Co”')).toBeTruthy();
+      expect(await screen.findByText('Saffron and Co', { selector: 'bdi' })).toBeTruthy();
       expect(screen.getByText('11 products')).toBeTruthy();
       // Phase 3: each line has the brand's logo or monogram, a link to its page and its sellers.
       expect(screen.getByRole('link', { name: '“Saffron & Co”' }).getAttribute('href')).toBe(

@@ -11,6 +11,7 @@ import {
   type ActivityRow,
   type CategoryTree,
 } from './types.ts';
+import { partsText } from '../shared/intl.ts';
 
 // The activity form as state, the request body it makes and the checks that run before a request
 // is sent (the API checks the same things and answers `validation.failed` with `details.fields`).
@@ -224,7 +225,10 @@ export function fieldsOf(
  * The category picks: levels 1 and 2 of the public tree (depth first), each with its full path
  * ("Parent > Child") as the second line. Deeper levels are inherited, so they are not offered.
  */
-export function categoryOptions(tree: CategoryTree): readonly SearchSelectOption[] {
+export function categoryOptions(
+  tree: CategoryTree,
+  pageLocale: string,
+): readonly SearchSelectOption[] {
   const trail: string[] = [];
   const out: SearchSelectOption[] = [];
   for (const node of tree.categories) {
@@ -234,17 +238,8 @@ export function categoryOptions(tree: CategoryTree): readonly SearchSelectOption
     out.push({
       value: node.id,
       label: node.name,
-      ...(node.depth === 0 ? {} : { description: trail.join(' > ') }),
+      ...(node.depth === 0 ? {} : { description: partsText(trail, pageLocale, ' > ') }),
     });
   }
   return out;
-}
-
-/** Display name of a language code in English; the code itself when unknown. */
-export function languageName(locale: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
 }

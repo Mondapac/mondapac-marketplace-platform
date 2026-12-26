@@ -9,7 +9,8 @@ import {
   TextField,
   toast,
 } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -45,7 +46,7 @@ export function CutoutPanel({
   readonly zone: string;
 }) {
   const t = useTranslations('photo-cutout.page');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const guarded = useGuardedCall();
   const [state, setState] = useState(initial);
   const [mode, setMode] = useState<CutoutMode>(initial.mode);

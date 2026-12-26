@@ -54,7 +54,6 @@ function Harness({
       <CategoriesField
         categories={FORM_CATEGORIES}
         categoryIds={ids}
-        defaultLocale="en"
         issues={issues}
         onChange={(next) => {
           setIds(next);

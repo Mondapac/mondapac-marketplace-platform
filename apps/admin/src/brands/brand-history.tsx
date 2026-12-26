@@ -16,6 +16,7 @@ import { dayInZone } from '../shared/format.ts';
 import { useReturnableText } from './brand-undo-dialog.tsx';
 import { API_BRANDS, brandPath, type BrandMerge } from './types.ts';
 import { stands } from './use-brand-merges.ts';
+import { partsText } from '../shared/intl.ts';
 
 /** One change of a brand (GET catalog/admin/brands/:id/history). Codes, flags and counts only. */
 export interface BrandHistoryEntry {
@@ -228,7 +229,10 @@ export function BrandHistory({
         return entry.changed.length === 0
           ? t('summary.edited-nothing')
           : t('summary.edited', {
-              parts: entry.changed.map((part) => t(`part.${part}`)).join(' · '),
+              parts: partsText(
+                entry.changed.map((part) => t(`part.${part}`)),
+                locale,
+              ),
             });
       case 'archived':
         return entry.status?.before === 'draft' ? t('summary.turned-down') : t('summary.archived');

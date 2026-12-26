@@ -44,7 +44,7 @@ export async function ProgressView({
       <div className="flex flex-col items-start gap-2">
         <BackToSellers label={t('sellers.review.back')} />
         <div className="flex flex-wrap items-center gap-3">
-          <PageHeader title={progress.storeName ?? t('sellers.list.unnamed')} />
+          <PageHeader title={<bdi>{progress.storeName ?? t('sellers.list.unnamed')}</bdi>} />
           <Badge tone={STATUS_TONE[status] ?? 'neutral'}>
             {t(`sellers.list.status.${status}`)}
           </Badge>
@@ -100,8 +100,12 @@ export async function ProgressView({
                     </span>
                   ) : (
                     <span className="flex flex-col items-start">
-                      <span>{owner.displayName ?? t('sellers.list.owner-unnamed')}</span>
-                      <span className="font-normal text-fg-muted">{owner.email}</span>
+                      <span>
+                        <bdi>{owner.displayName ?? t('sellers.list.owner-unnamed')}</bdi>
+                      </span>
+                      <span className="font-normal text-fg-muted">
+                        <bdi>{owner.email}</bdi>
+                      </span>
                     </span>
                   ),
               },

@@ -76,6 +76,12 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
 - Write an arrow between two values as `→`: the same file turns it round on a right-to-left page.
 - A value on its own needs `<bdi>`, or `50 000 000 120` reads `120 000 000 50`. `DataList`,
   `SuperTable`, the title of `PageHeader` and the label of `CheckboxRow` do it for text values (not for JSX), `EmailText` for an address.
+- Not inside `dir="auto"`: the browser leaves a `<bdi>` out when it works out the direction, so a parent whose
+  only text is in one reads from left to right.
+- A name or code inside a string (an option, a `title`, a filter chip) takes `isolate(...)`; facts joined with a sign,
+  `partsText(['White', '1 kg'], locale)` ("White · 1 kg", or a path with `' › '`), of `apps/admin/src/shared/intl.ts`.
+- A sign on either side of a number in a message ("+{count} more", "{age}+") stays on its side by itself; written in
+  code it needs `ltr(...)`.
 - A field without a `dir` keeps the order of what is typed (`styles.css`); a field for digits reads from left to
   right.
 

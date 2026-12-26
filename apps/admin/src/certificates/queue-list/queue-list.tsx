@@ -19,7 +19,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
-import { numberFormat } from '../../shared/intl.ts';
+import { numberFormat, partsText } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import type { ListPagingMode } from '../../sales/cursor-paging.ts';
 import { SelectionBar } from '../../sales/selection-bar.tsx';
@@ -335,15 +335,18 @@ export function QueueList({
   const canSave = saved !== null && savedId === null && filtered;
   const sortField = t(`sort.field.${query.sort}`);
   const sortOrder = t(`sort.${query.sort}.${query.direction === 'asc' ? 'first' : 'second'}`);
-  const summary = [
-    t(`view.${query.view}`),
-    ...chips
-      .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
-      .map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips
+        .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
+        .map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
+        ? [ts('saved.summary-sort-order', { field: sortField, order: sortOrder })]
+        : []),
+    ],
+    locale,
+  );
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
   const rowActions = useQueueRowActions();

@@ -104,7 +104,6 @@ describe.each(MARKETS)('seller form preview in market $name', ({ locales }) => {
         featureSetId={FS}
         featureSetCode="sauces"
         state={{ names: {}, groups: groups(entries, withCore) }}
-        locales={locales}
       />
     </NextIntlClientProvider>
   );

@@ -4,6 +4,7 @@
 
 import type { ListPaging } from '../orders/orders-query.ts';
 import { startOfDay } from '../sales/day-start.ts';
+import { ltr } from '@mondapac/ui/format';
 
 export type { ListPaging };
 
@@ -405,8 +406,12 @@ export function searchOf(query: Query): string {
 // --- Display rules ---------------------------------------------------------------------------
 
 /** A view count as text: "10,000+" at the cap. */
-export function countText(count: number, format: (value: number) => string): string {
-  return count >= COUNT_CAP ? `${format(COUNT_CAP)}+` : format(count);
+export function countText(
+  count: number,
+  format: (value: number) => string,
+  locale: string,
+): string {
+  return count >= COUNT_CAP ? ltr(`${format(COUNT_CAP)}+`, locale) : format(count);
 }
 
 export const OPTIONAL_COLUMNS = [

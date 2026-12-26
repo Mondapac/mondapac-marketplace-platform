@@ -1,7 +1,7 @@
 'use client';
 
 import { TextAreaField, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { BulkDecideDialog } from '../shared/paged-list/bulk-decide-dialog.tsx';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
@@ -10,6 +10,7 @@ import type { ListPagingMode, PagedListConfig } from '../shared/paged-list/types
 import { When } from '../shared/when.tsx';
 import { RequestDecisionDialog, type Decision } from './request-decision-dialog.tsx';
 import { API_REQUESTS, describeOptions, type RequestItem } from './types.ts';
+import { partsText } from '../shared/intl.ts';
 
 const ACTIONS: readonly Decision[] = ['approve', 'map', 'decline'];
 
@@ -34,6 +35,7 @@ export function RequestsList({
   readonly zone: string;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('variants.requests');
   const tl = useTranslations('variants.requests.list');
   const [open, setOpen] = useState<{ item: RequestItem; decision: Decision } | null>(null);
@@ -68,7 +70,9 @@ export function RequestsList({
             primary: true,
             cell: (row) => (
               <>
-                <span className="font-medium wrap-anywhere">{describeOptions(row.options)}</span>
+                <span className="font-medium wrap-anywhere">
+                  {describeOptions(row.options, pageLocale)}
+                </span>
                 {row.alreadyExists ? (
                   <span className="block text-sm text-fg-muted">{t('already-exists-short')}</span>
                 ) : null}
@@ -87,7 +91,7 @@ export function RequestsList({
                   className="font-mono text-link underline"
                   href={`/catalog/products/${encodeURIComponent(row.productId)}`}
                 >
-                  {row.productCode}
+                  <bdi>{row.productCode}</bdi>
                 </a>
               ),
           };
@@ -114,7 +118,11 @@ export function RequestsList({
                 <span className="text-fg-muted">—</span>
               ) : (
                 <span className="wrap-anywhere">
-                  {row.existing.map((variant) => describeOptions(variant.options)).join('; ')}
+                  {partsText(
+                    row.existing.map((variant) => describeOptions(variant.options, pageLocale)),
+                    pageLocale,
+                    '; ',
+                  )}
                 </span>
               ),
           };
@@ -128,7 +136,7 @@ export function RequestsList({
       ns: 'variants.requests.list',
       endpoint: API_REQUESTS,
       rowId: (row) => row.id,
-      rowName: (row) => describeOptions(row.options),
+      rowName: (row) => describeOptions(row.options, pageLocale),
       tabs: ['open'],
       search: { max: 100 },
       sorts: [

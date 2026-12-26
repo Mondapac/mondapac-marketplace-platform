@@ -1,6 +1,7 @@
 import { Badge, CARD_TABLE, EmptyState } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { READINESS_TONE, readinessOf, typeIssuersPath, type TypeRow } from './types.ts';
+import { localizedEntry } from '../../shared/localized.ts';
 
 /** The certificate types of the Market, one card each below 1024 px. */
 export function TypesTable({
@@ -13,7 +14,6 @@ export function TypesTable({
 }) {
   const t = useTranslations('certificates.types');
   const locale = useLocale();
-  const language = locale.split('-')[0] ?? locale;
   if (rows.length === 0) return <EmptyState icon="shield-check" title={t('empty')} />;
   return (
     <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">
@@ -30,7 +30,7 @@ export function TypesTable({
         </thead>
         <tbody className={CARD_TABLE.body}>
           {rows.map((row) => {
-            const name = row.names[locale] ?? row.names[language] ?? Object.values(row.names)[0];
+            const name = localizedEntry(row.names, locale)?.text;
             const label = name !== undefined && name !== '' ? name : row.code;
             const readiness = readinessOf(row);
             return (
@@ -67,7 +67,7 @@ export function TypesTable({
                   )}
                 </td>
                 <td className={CARD_TABLE.labelled} data-label={t('col.code')}>
-                  {row.code}
+                  <bdi>{row.code}</bdi>
                 </td>
                 <td className={CARD_TABLE.labelled} data-label={t('col.mode')}>
                   {t.has(`mode.${row.verificationMode}` as never)

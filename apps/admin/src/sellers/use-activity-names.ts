@@ -1,9 +1,11 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
-/** One business activity of the Market, named in its default locale. */
+/** One business activity of the Market, named in the page's language. */
 export interface ActivityName {
   readonly id: string;
   readonly name: string;
@@ -15,7 +17,6 @@ interface Page {
     readonly code: string;
     readonly names: Readonly<Record<string, string>>;
   }[];
-  readonly locales?: { readonly default: string };
 }
 
 /**
@@ -24,19 +25,22 @@ interface Page {
  * gets an empty list: the column then shows no name and the filter is not offered.
  */
 export function useActivityNames(): readonly ActivityName[] {
+  const pageLocale = useLocale();
   const [names, setNames] = useState<readonly ActivityName[]>([]);
   useEffect(() => {
     let current = true;
     void callApi<Page>('GET', 'catalog/admin/business-activities?limit=100').then((result) => {
       if (!current || !result.ok || result.body.items === undefined) return;
-      const locale = result.body.locales?.default ?? 'en';
       setNames(
-        result.body.items.map((item) => ({ id: item.id, name: item.names[locale] ?? item.code })),
+        result.body.items.map((item) => ({
+          id: item.id,
+          name: localizedEntry(item.names, pageLocale)?.text ?? item.code,
+        })),
       );
     });
     return () => {
       current = false;
     };
-  }, []);
+  }, [pageLocale]);
   return names;
 }

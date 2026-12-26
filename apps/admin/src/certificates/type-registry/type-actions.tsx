@@ -416,7 +416,7 @@ export function TypeProposalCard({
       {proposal.reason?.state === 'given' && proposal.reason.text !== undefined ? (
         <p className="wrap-anywhere">
           <span className="text-fg-muted">{t('reason')}: </span>
-          {proposal.reason.text}
+          <bdi>{proposal.reason.text}</bdi>
         </p>
       ) : proposal.reason?.state === 'erased' ? (
         <p className="text-fg-muted">{t('reason-erased')}</p>

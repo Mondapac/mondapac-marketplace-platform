@@ -314,9 +314,13 @@ function NewExpertApproval({
       <div role="status" className="text-sm">
         <dl>
           <dt className="text-fg-muted">{t('confirmed-by')}</dt>
-          <dd className="wrap-anywhere">{shown.confirmedBy}</dd>
+          <dd className="wrap-anywhere">
+            <bdi>{shown.confirmedBy}</bdi>
+          </dd>
           <dt className="mt-1 text-fg-muted">{t('reference')}</dt>
-          <dd className="wrap-anywhere">{shown.reference}</dd>
+          <dd className="wrap-anywhere">
+            <bdi>{shown.reference}</bdi>
+          </dd>
         </dl>
         <p className="mt-1 text-fg-muted">{t('audited')}</p>
       </div>
@@ -406,7 +410,7 @@ export function ProposalCard({
       {proposal.reason?.state === 'given' && proposal.reason.text !== undefined ? (
         <p className="wrap-anywhere">
           <span className="text-fg-muted">{t('reason')}: </span>
-          {proposal.reason.text}
+          <bdi>{proposal.reason.text}</bdi>
         </p>
       ) : null}
       <div className="flex flex-col gap-1">

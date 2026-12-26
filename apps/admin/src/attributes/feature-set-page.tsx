@@ -10,7 +10,7 @@ import {
   PageHeader,
   toast,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { FeatureSetEditor } from './feature-set-editor.tsx';
@@ -127,10 +127,10 @@ export function FeatureSetPage({
 }
 
 function ReadOnlySet({ detail }: { readonly detail: FeatureSetDetail }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes');
-  const { locales } = detail;
   const state = fromDetail(detail);
-  const name = textIn(detail.names ?? null, locales.default, locales.default, detail.code);
+  const name = textIn(detail.names ?? null, pageLocale, detail.code);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-start gap-2">
@@ -145,7 +145,7 @@ function ReadOnlySet({ detail }: { readonly detail: FeatureSetDetail }) {
         <PageHeader
           className="min-w-0 flex-1"
           actionsSlot={false}
-          title={name}
+          title={<bdi>{name}</bdi>}
           badges={
             <>
               <Badge tone={detail.status === 'active' ? 'success' : 'neutral'}>
@@ -171,14 +171,14 @@ function ReadOnlySet({ detail }: { readonly detail: FeatureSetDetail }) {
             className="flex min-w-0 flex-col rounded-lg border border-line bg-surface"
           >
             <h2 className="border-b border-line px-3 py-2 text-base font-semibold text-fg">
-              {textIn(group.names, locales.default, locales.default, group.groupCode)}
+              <bdi>{textIn(group.names, pageLocale, group.groupCode)}</bdi>
             </h2>
             <ul className="divide-y divide-line">
               {group.entries.map((entry) => (
                 <FeatureSetRow
                   key={entry.code}
                   entry={entry}
-                  name={textIn(entry.names, locales.default, locales.default, entry.code)}
+                  name={textIn(entry.names, pageLocale, entry.code)}
                   first
                   last
                   readOnly

@@ -1,6 +1,7 @@
 'use client';
 
 import { ActionRow, Badge, Banner, Button, Card, TextField, toast } from '@mondapac/ui';
+import { localizedEntry } from '../shared/localized.ts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
@@ -24,8 +25,7 @@ const ERRORS: Readonly<Record<string, string>> = {
 };
 
 function nameOf(culture: SellerCulture, locale: string): string {
-  const exact = culture.names[locale] ?? culture.names[locale.split('-')[0] ?? ''];
-  return exact ?? Object.values(culture.names)[0] ?? culture.cultureCode;
+  return localizedEntry(culture.names, locale)?.text ?? culture.cultureCode;
 }
 
 /**
@@ -115,7 +115,9 @@ export function CulturesCard({
               return (
                 <li key={culture.cultureId} className="flex flex-col gap-2 py-3 first:pt-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{nameOf(culture, locale)}</span>
+                    <span className="font-medium">
+                      <bdi>{nameOf(culture, locale)}</bdi>
+                    </span>
                     <Badge tone={TONE[status]}>{t(`status.${status}`)}</Badge>
                     {culture.cultureStatus !== 'active' ? (
                       <Badge tone="neutral">{t('culture-not-active')}</Badge>

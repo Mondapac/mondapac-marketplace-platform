@@ -592,7 +592,7 @@ const answered = page({
   },
   documents: [file(1, null), file(2, 'suppliers')],
 });
-const row = (title: string) => screen.getByText(title).parentElement!;
+const row = (title: string) => screen.getByText(title).closest('dt')!.parentElement!;
 
 describe("the seller's answers", () => {
   it('shows each answer under its question, as the API sent them', () => {
@@ -603,7 +603,7 @@ describe("the seller's answers", () => {
     expect(row('We follow the hygiene plan').textContent).toContain('Confirmed');
     expect(row('Last audit').textContent).toContain('2026-05-31');
     expect(row('Supervisor').textContent).toContain("This answer can't be opened any more.");
-    expect(row('Anything else (optional)').textContent).toContain('Not answered');
+    expect(row('Anything else').textContent).toContain('Not answered');
   });
 
   it('lists a file with the answer it belongs to, and the certificate alone under Documents', () => {

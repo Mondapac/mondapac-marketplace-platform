@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, Select, TextAreaField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { BY_CODE } from './request-errors.ts';
@@ -30,6 +30,7 @@ export function RequestDecisionDialog({
   /** The decision was made, or the request turned out stale (`why` names the error key). */
   readonly onSettled: (why?: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('variants.requests');
   const cancel = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
@@ -45,7 +46,7 @@ export function RequestDecisionDialog({
   }, [item?.id, decision]);
 
   if (item === null || decision === null) return null;
-  const asked = describeOptions(item.options);
+  const asked = describeOptions(item.options, pageLocale);
   const ready =
     decision === 'approve' || (decision === 'map' ? variantId !== '' : reason.trim() !== '');
 
@@ -121,7 +122,7 @@ export function RequestDecisionDialog({
             value={variantId}
             options={item.existing.map((variant) => ({
               value: variant.variantId,
-              label: describeOptions(variant.options) || `#${variant.variantNo}`,
+              label: describeOptions(variant.options, pageLocale) || `#${variant.variantNo}`,
             }))}
             onChange={(event) => setVariantId(event.target.value)}
           />

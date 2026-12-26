@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, TextAreaField, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { BulkDecideDialog } from '../../shared/paged-list/bulk-decide-dialog.tsx';
@@ -21,6 +21,7 @@ import {
   type RequestDecision,
   type RequestStatus,
 } from './types.ts';
+import { listText } from '../../shared/intl.ts';
 
 const DECISIONS: readonly RequestDecision[] = ['approve', 'turn-down'];
 const STATUS_TONE: Readonly<
@@ -60,6 +61,7 @@ export function ActivityRequestsList({
   readonly zone: string;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('business-activities.requests');
   const tl = useTranslations('business-activities.requests.list');
   const [open, setOpen] = useState<{
@@ -82,7 +84,11 @@ export function ActivityRequestsList({
     [names, t],
   );
   const listOf = useCallback(
-    (ids: readonly string[]) => ids.map((id) => nameOf(id)).join(', '),
+    (ids: readonly string[]) =>
+      listText(
+        ids.map((id) => nameOf(id)),
+        pageLocale,
+      ),
     [nameOf],
   );
   const storeOf = useCallback(
@@ -138,7 +144,7 @@ export function ActivityRequestsList({
                 className="font-medium text-link underline wrap-anywhere"
                 href={`/sellers/${encodeURIComponent(row.sellerId)}?tab=selling`}
               >
-                {storeOf(row)}
+                <bdi>{storeOf(row)}</bdi>
               </a>
             ),
           };
@@ -169,8 +175,8 @@ export function ActivityRequestsList({
               row.note === '' ? (
                 <span className="text-fg-muted">—</span>
               ) : (
-                <span className="line-clamp-3 wrap-anywhere" dir="auto" title={row.note}>
-                  {row.note}
+                <span className="line-clamp-3 wrap-anywhere" title={row.note}>
+                  <bdi>{row.note}</bdi>
                 </span>
               ),
           };
@@ -215,8 +221,8 @@ export function ActivityRequestsList({
               row.reason === null ? (
                 <span className="text-fg-muted">—</span>
               ) : (
-                <span className="line-clamp-3 wrap-anywhere" dir="auto" title={row.reason}>
-                  {row.reason}
+                <span className="line-clamp-3 wrap-anywhere" title={row.reason}>
+                  <bdi>{row.reason}</bdi>
                 </span>
               ),
           };
@@ -229,7 +235,7 @@ export function ActivityRequestsList({
                 <span className="text-fg-muted">—</span>
               ) : (
                 <span className="wrap-anywhere">
-                  {row.decidedBy.name ?? t(`decider.${row.decidedBy.kind}`)}
+                  <bdi>{row.decidedBy.name ?? t(`decider.${row.decidedBy.kind}`)}</bdi>
                 </span>
               ),
           };

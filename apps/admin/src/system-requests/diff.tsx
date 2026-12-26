@@ -3,7 +3,7 @@
 import { Banner, Button, Card, DataList } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { numberFormat } from '../shared/intl.ts';
+import { listText, numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { useRoleNames } from './role-names.ts';
 
@@ -119,10 +119,14 @@ function Value({
     const name = (id: unknown) =>
       typeof id === 'string' ? (roleNames.get(id) ?? id) : JSON.stringify(id);
     if (typeof value === 'string') {
-      return <span className="break-words">{name(value)}</span>;
+      return (
+        <span className="break-words">
+          <bdi>{name(value)}</bdi>
+        </span>
+      );
     }
     if (Array.isArray(value) && value.length > 0) {
-      return <span className="break-words">{value.map(name).join(', ')}</span>;
+      return <span className="break-words">{listText(value.map(name), locale)}</span>;
     }
   }
   if (value === null || value === undefined) {
@@ -149,7 +153,9 @@ function Value({
     return value === '' ? (
       <span className="text-fg-muted">{t('empty')}</span>
     ) : (
-      <span className="whitespace-pre-wrap break-words">{value}</span>
+      <span className="whitespace-pre-wrap break-words">
+        <bdi>{value}</bdi>
+      </span>
     );
   }
   if (isMoney(value)) {
@@ -167,7 +173,7 @@ function Value({
     if (depth >= 2 || value.some((entry) => typeof entry === 'object' && entry !== null)) {
       return <code className="break-all text-xs">{JSON.stringify(value)}</code>;
     }
-    return <span className="break-words">{value.map(String).join(', ')}</span>;
+    return <span className="break-words">{listText(value.map(String), locale)}</span>;
   }
   if (isRecord(value)) {
     if (depth >= 2) return <code className="break-all text-xs">{JSON.stringify(value)}</code>;
@@ -333,7 +339,9 @@ export function RequestedAction({
   return (
     <RoleNames.Provider value={roleNames}>
       <Card title={history ? t('title-history') : t('title')}>
-        <p className="text-base font-medium text-fg">{name}</p>
+        <p className="text-base font-medium text-fg">
+          <bdi>{name}</bdi>
+        </p>
         {details.length > 0 ? (
           <DataList
             missing={t('none')}

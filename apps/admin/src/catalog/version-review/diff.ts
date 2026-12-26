@@ -9,6 +9,7 @@ import {
   type RevisionText,
   type RevisionVariant,
 } from './types.ts';
+import { listText } from '../../shared/intl.ts';
 
 export type Change = 'same' | 'added' | 'removed' | 'changed';
 
@@ -167,10 +168,16 @@ export function attributeText(value: unknown, locale: string): string {
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     return String(value);
   }
-  if (Array.isArray(value)) return value.map((item) => attributeText(item, locale)).join(', ');
+  if (Array.isArray(value))
+    return listText(
+      value.map((item) => attributeText(item, locale)),
+      locale,
+    );
   if (typeof value === 'object') {
     const map = value as Record<string, unknown>;
-    if (locale in map) return attributeText(map[locale], locale);
+    // A text of the product is seldom written in the panel's language: then its English one.
+    const own = locale in map ? locale : Object.keys(map).find((key) => /^en(-|$)/.test(key));
+    if (own !== undefined) return attributeText(map[own], locale);
     return Object.entries(map)
       .map(([key, item]) => `${key}: ${attributeText(item, locale)}`)
       .join('; ');

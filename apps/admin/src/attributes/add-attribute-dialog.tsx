@@ -9,7 +9,7 @@ import {
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { ReviewNoteField, trimmedNote, useSentForReview } from '../shared/review-note.tsx';
@@ -64,6 +64,7 @@ export function AddAttributeDialog({
   readonly onClose: () => void;
   readonly onCreated: (id: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.add');
   const te = useTranslations('attributes.editor');
   const tt = useTranslations('attributes.type');
@@ -90,7 +91,7 @@ export function AddAttributeDialog({
     if (step === 2) formRef.current?.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
   }, [step]);
   const locale = locales.default;
-  const language = languageName(locale, locales.supported);
+  const language = languageName(locale, locales.supported, pageLocale);
   const choice = CHOICE_TYPES.has(dataType);
   const suggested = suggestCode(name);
   const msg = (path: string) => {
@@ -252,7 +253,6 @@ export function AddAttributeDialog({
             <MeasureSettings
               form={measureForm}
               units={units}
-              defaultLocale={locale}
               savedUnits={[]}
               locked={false}
               errors={errors}

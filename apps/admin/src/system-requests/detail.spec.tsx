@@ -631,7 +631,7 @@ describe('RequestDetail comments', () => {
     // (React mirrors the value into the element's text), so wait for what only the finished
     // post renders: the announcement, set in the same render that clears the box.
     expect(await screen.findByText('Comment added')).toBeTruthy();
-    expect(screen.getByText('Looks fine', { selector: 'li p' })).toBeTruthy();
+    expect(screen.getByText('Looks fine', { selector: 'li p bdi' })).toBeTruthy();
     expect(call).toHaveBeenCalledWith(
       'POST',
       `system-requests/admin/requests/${ID}/comments`,

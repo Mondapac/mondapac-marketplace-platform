@@ -2,10 +2,10 @@
 
 import { IconChoiceGrid, Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { sealArt } from '@mondapac/ui/seal-art';
-import { useTranslations } from 'next-intl';
-import { languageName } from '../../business-activities/activity-form.ts';
+import { useLocale, useTranslations } from 'next-intl';
 import { SealGlyph } from '../../shared/seal-glyph.tsx';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { languageName } from '../../shared/intl.ts';
 
 // The Rules and Wording fieldsets of the certificate type forms (the New type page and the change
 // form share them; design FE-091 N2) and the helpers both forms validate with. Whether a type needs
@@ -165,6 +165,7 @@ export function WordingFields({
   readonly errors: Readonly<Record<string, string | undefined>>;
   readonly limits?: { readonly name: number; readonly description: number };
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('certificates.types.revise');
   const td = useTranslations('certificates.types.detail');
   const tf = useTranslations('certificates.types.fields');
@@ -181,8 +182,8 @@ export function WordingFields({
         >
           <legend className="px-1 text-base font-semibold">
             {isNew
-              ? tf('wording', { locale: languageName(code) })
-              : td('locale', { locale: languageName(code) })}
+              ? tf('wording', { locale: languageName(code, pageLocale) })
+              : td('locale', { locale: languageName(code, pageLocale) })}
           </legend>
           <TextField
             label={isNew ? tf('name') : td('locale-name')}

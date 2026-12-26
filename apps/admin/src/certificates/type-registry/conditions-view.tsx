@@ -1,11 +1,12 @@
 import { Badge } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { useActivityName } from './activity-name.ts';
 import { conditionsOf, fixedRows, titleOf } from './conditions.ts';
 import { SellerPreviewButton, type PreviewOf } from './seller-preview.tsx';
 import type { ActivityOption, TypeContent } from './types.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
+import { isolate } from '@mondapac/ui/format';
 
 function Line({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
@@ -39,29 +40,38 @@ export function ConditionsLines({
   return (
     <dl className="m-0 flex flex-col gap-2 text-sm">
       <Line label={t('who')}>
-        {ids.length === 0 ? t('everyone') : ids.map(activityName).join(', ')}
+        {ids.length === 0 ? t('everyone') : listText(ids.map(activityName), locale)}
       </Line>
       <Line label={t('requirements')}>
         {requirements.length === 0
           ? t('none')
-          : requirements
-              .map(
+          : listText(
+              requirements.map(
                 (requirement) =>
-                  `${titleOf(requirement, locale)} (${t(requirement.required ? 'required' : 'optional-answer')})`,
-              )
-              .join(', ')}
+                  `${isolate(titleOf(requirement, locale), locale)} (${t(requirement.required ? 'required' : 'optional-answer')})`,
+              ),
+              locale,
+            )}
       </Line>
       {content.requiresExpiry === true ? (
         <>
           <Line label={t('max-validity')}>{months ?? t('change.no-limit')}</Line>
           <Line label={t('min-days')}>{days ?? t('change.no-limit')}</Line>
           <Line label={t('reminders')}>
-            {reminders.length === 0 ? t('change.market-days') : reminders.join(', ')}
+            {reminders.length === 0
+              ? t('change.market-days')
+              : listText(reminders.map(String), locale)}
           </Line>
         </>
       ) : null}
       <Line label={t('checks')}>
-        {checks.length === 0 ? t('none') : checks.map((check) => check.text).join('; ')}
+        {checks.length === 0
+          ? t('none')
+          : partsText(
+              checks.map((check) => check.text),
+              locale,
+              '; ',
+            )}
       </Line>
     </dl>
   );
@@ -133,7 +143,9 @@ export function ConditionsView({
   /** Texts of one language in its own direction, under the language's code when there are several. */
   const inLanguage = (locale: string, children: ReactNode) => (
     <div key={locale} className="flex flex-col">
-      {several ? <span className="text-sm text-fg-muted">{languageName(locale)}</span> : null}
+      {several ? (
+        <span className="text-sm text-fg-muted">{languageName(locale, pageLocale)}</span>
+      ) : null}
       <div lang={locale} dir="auto" className="whitespace-pre-line wrap-anywhere">
         {children}
       </div>
@@ -174,7 +186,7 @@ export function ConditionsView({
       >
         <dl className="m-0 flex flex-col gap-3">
           <Line label={t('who')}>
-            {ids.length === 0 ? t('everyone') : ids.map(activityName).join(', ')}
+            {ids.length === 0 ? t('everyone') : listText(ids.map(activityName), pageLocale)}
           </Line>
           <Line label={t('guide')}>
             {guides.length === 0
@@ -182,7 +194,12 @@ export function ConditionsView({
               : guides.map(([locale, guide]) => inLanguage(locale, guide))}
           </Line>
           <Line label={t('always-title')}>
-            {always.length === 0 ? t('none') : always.map((row) => t(`always.${row}`)).join(', ')}
+            {always.length === 0
+              ? t('none')
+              : listText(
+                  always.map((row) => t(`always.${row}`)),
+                  pageLocale,
+                )}
           </Line>
         </dl>
         <h4 className="m-0 text-sm font-medium">{t('requirements')}</h4>
@@ -211,9 +228,11 @@ export function ConditionsView({
                       )}
                       {(requirement.choices ?? []).length === 0 ? null : (
                         <span className="block text-fg-muted">
-                          {requirement
-                            .choices!.map((choice) => choice.labels[locale] ?? '')
-                            .join(' / ')}
+                          {partsText(
+                            requirement.choices!.map((choice) => choice.labels[locale] ?? ''),
+                            pageLocale,
+                            ' / ',
+                          )}
                         </span>
                       )}
                     </>,
@@ -232,7 +251,9 @@ export function ConditionsView({
             </Line>
             <Line label={t('min-days')}>{content.minDaysLeft ?? t('change.no-limit')}</Line>
             <Line label={t('reminders')}>
-              {reminders.length === 0 ? t('change.market-days') : reminders.join(', ')}
+              {reminders.length === 0
+                ? t('change.market-days')
+                : listText(reminders.map(String), pageLocale)}
             </Line>
           </dl>
         </Card>
@@ -242,8 +263,8 @@ export function ConditionsView({
         {checks.length === 0 ? null : (
           <ol className="m-0 flex list-decimal flex-col gap-1 ps-5">
             {checks.map((check) => (
-              <li key={check.key} dir="auto" className="wrap-anywhere">
-                {check.text}
+              <li key={check.key} className="wrap-anywhere">
+                <bdi>{check.text}</bdi>
               </li>
             ))}
           </ol>

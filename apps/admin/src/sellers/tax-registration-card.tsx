@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { dayInZone } from '../shared/format.ts';
+import { partsText } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { TaxEvidenceDownload } from './tax-evidence.tsx';
 import { TaxRegistrationDialog } from './tax-registration-dialog.tsx';
@@ -432,10 +433,14 @@ function History({ view }: { readonly view: TaxRegistration }) {
                 </span>
               )}
               <span className="text-fg-muted">
-                <bdi>{change.changedBy ?? t('unknown-admin')}</bdi>, {instant(change.at)}
+                {partsText(
+                  [change.changedBy ?? t('unknown-admin'), instant(change.at)],
+                  locale,
+                  ', ',
+                )}
               </span>
-              <span dir="auto" className="wrap-anywhere">
-                {change.reason ?? t('reason-erased')}
+              <span className="wrap-anywhere">
+                <bdi>{change.reason ?? t('reason-erased')}</bdi>
               </span>
               {change.kind === 'confirm' ? null : (
                 <span className="text-fg-muted">

@@ -1,10 +1,11 @@
 'use client';
 
 import { Button, Card } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
+import { listText } from '../../shared/intl.ts';
 
 /** One picked product as the API answers it (related products phase 5). */
 export interface RelatedLink {
@@ -44,6 +45,7 @@ export function RelatedProductsCard({
   readonly productId: string;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm.related');
   const [state, setState] = useState<State>({ kind: 'loading' });
   // The list being saved, shown meanwhile.
@@ -155,7 +157,10 @@ export function RelatedProductsCard({
       {hidden.length === 0 ? null : (
         <p className="m-0 text-sm text-fg-muted">
           {t('not-shown', {
-            names: hidden.map((link) => link.name ?? link.productCode).join(', '),
+            names: listText(
+              hidden.map((link) => link.name ?? link.productCode),
+              pageLocale,
+            ),
           })}
         </p>
       )}
@@ -163,7 +168,7 @@ export function RelatedProductsCard({
         className={`m-0 text-sm ${note?.tone === 'error' ? 'text-critical-fg' : 'text-fg-muted'}`}
         aria-live="polite"
       >
-        {saving ? t('saving') : (note?.text ?? '')}
+        {saving ? t('saving') : <bdi>{note?.text ?? ''}</bdi>}
       </p>
     </Card>
   );

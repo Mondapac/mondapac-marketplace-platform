@@ -1,7 +1,8 @@
 'use client';
 
 import { Banner, Button, RadioGroup, SettingsSection, TextField, toast } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { useId, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -140,7 +141,7 @@ export function StudioPanel({
   readonly zone: string;
 }) {
   const t = useTranslations('photo-cutout.studio');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const guarded = useGuardedCall();
   const [state, setState] = useState(initial);
   const [enabled, setEnabled] = useState(initial.enabled);

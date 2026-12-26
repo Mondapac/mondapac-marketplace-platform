@@ -1,4 +1,5 @@
 import type { ApiFailure } from '../api/client.ts';
+import { listText } from '../shared/intl.ts';
 
 /** What a refused category write shows: a message key, field problems and what to do next. */
 export interface CategoryProblem {
@@ -116,7 +117,7 @@ const RESTRUCTURE_RELOAD = new Set([
  * What a refused Move, Merge or Archive shows. A code of the table of categories C4a has its own
  * words; a reason problem is worded for the reason field; any other code is worded as in C3.
  */
-export function restructureProblemOf(failure: ApiFailure): CategoryProblem {
+export function restructureProblemOf(failure: ApiFailure, pageLocale: string): CategoryProblem {
   const reasonProblem =
     failure.code === 'validation.failed' &&
     (failure.details?.fields ?? []).some((field) => field.path === 'reason');
@@ -131,7 +132,7 @@ export function restructureProblemOf(failure: ApiFailure): CategoryProblem {
   if (failure.details?.max !== undefined) values['max'] = failure.details.max;
   if (failure.details?.total !== undefined) values['n'] = failure.details.total;
   if (failure.details?.typeCodes !== undefined)
-    values['types'] = failure.details.typeCodes.join(', ');
+    values['types'] = listText(failure.details.typeCodes, pageLocale);
   return {
     key: `categories.restructure.error.${failure.code.replace(/\./g, '_')}`,
     fields: {},
@@ -182,10 +183,13 @@ export function moveProductsProblemOf(failure: ApiFailure): CategoryProblem {
  * A blocker of the impact answer in words: the message key and its values. A code with no words of
  * its own gets the general line, so a new server rule is never shown as a bare code.
  */
-export function restructureBlockerOf(blocker: {
-  readonly code: string;
-  readonly details?: Readonly<Record<string, unknown>>;
-}): { readonly key: string; readonly values: Readonly<Record<string, string | number>> } {
+export function restructureBlockerOf(
+  blocker: {
+    readonly code: string;
+    readonly details?: Readonly<Record<string, unknown>>;
+  },
+  pageLocale: string,
+): { readonly key: string; readonly values: Readonly<Record<string, string | number>> } {
   if (!RESTRUCTURE_CODES.has(blocker.code)) {
     return { key: 'categories.restructure.blocked-other', values: {} };
   }
@@ -193,7 +197,7 @@ export function restructureBlockerOf(blocker: {
   const { max, total, typeCodes } = blocker.details ?? {};
   if (typeof max === 'number') values['max'] = max;
   if (typeof total === 'number') values['n'] = total;
-  if (Array.isArray(typeCodes)) values['types'] = typeCodes.map(String).join(', ');
+  if (Array.isArray(typeCodes)) values['types'] = listText(typeCodes.map(String), pageLocale);
   return {
     key: `categories.restructure.error.${blocker.code.replace(/\./g, '_')}`,
     values,

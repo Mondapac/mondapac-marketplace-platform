@@ -16,7 +16,7 @@ import {
   useUnsavedChangesGuard,
   type MenuItem,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
@@ -65,6 +65,7 @@ import {
   type FeatureSetDetail,
   type RequirementLevel,
 } from './types.ts';
+import { listText, partsText } from '../shared/intl.ts';
 
 /** The key under `attributes.feature-sets.editor.error` for a refused save. */
 function errorKey(code: string, status: number): string {
@@ -153,6 +154,7 @@ export function FeatureSetEditor({
   readonly csrfToken: string;
   readonly onSaved: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets.editor');
   const ta = useTranslations('attributes');
   const tr = useTranslations();
@@ -199,10 +201,10 @@ export function FeatureSetEditor({
   const tight = tightened(initial, state);
   const material = removedMaterial(initial, state);
   const held = codesOf(state);
-  const language = languageName(locale, locales.supported);
+  const language = languageName(locale, locales.supported, pageLocale);
   const defaultName = state.names[locales.default] ?? '';
   const missingNames = locales.supported.filter((tag) => (state.names[tag] ?? '').trim() === '');
-  const setName = textIn(detail.names ?? null, locales.default, locales.default, detail.code);
+  const setName = textIn(detail.names ?? null, pageLocale, detail.code);
   const pageTitle = t('title', { name: setName });
   const coreCodes = new Set(
     state.groups.filter(isCore).flatMap((group) => group.entries.map((entry) => entry.code)),
@@ -221,7 +223,7 @@ export function FeatureSetEditor({
   );
 
   const nameOf = (code: string, names: Parameters<typeof textIn>[0]) =>
-    textIn(names, locales.default, locales.default, code);
+    textIn(names, pageLocale, code);
   const groupName = (g: number) => {
     const group = state.groups[g];
     return group === undefined ? '' : nameOf(group.groupCode, group.names);
@@ -496,7 +498,9 @@ export function FeatureSetEditor({
       label: nameOf(item.code, item.names),
       description: item.code,
       disabled: inSet,
-      ...(inSet ? { description: `${item.code} · ${inCore ? t('in-core') : t('in-set')}` } : {}),
+      ...(inSet
+        ? { description: partsText([item.code, inCore ? t('in-core') : t('in-set')], pageLocale) }
+        : {}),
     };
   });
 
@@ -565,12 +569,15 @@ export function FeatureSetEditor({
         {listFailed ? <Banner tone="critical">{t('error.attributes-unavailable')}</Banner> : null}
         {tight.length > 0 ? (
           <Banner tone="info" title={t('impact.title')}>
-            {t('impact.body', { count: detail.productCount, attributes: tight.join(', ') })}
+            {t('impact.body', {
+              count: detail.productCount,
+              attributes: listText(tight, pageLocale),
+            })}
           </Banner>
         ) : null}
         {material.length > 0 ? (
           <Banner tone="attention" title={t('material.title')}>
-            {t('material.body', { attributes: material.join(', ') })}
+            {t('material.body', { attributes: listText(material, pageLocale) })}
           </Banner>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -580,7 +587,7 @@ export function FeatureSetEditor({
             onChange={(event) => setLocale(event.target.value)}
             options={locales.supported.map((tag) => ({
               value: tag,
-              label: languageName(tag, locales.supported),
+              label: languageName(tag, locales.supported, pageLocale),
             }))}
           />
           <div className="flex flex-col gap-1">
@@ -598,9 +605,10 @@ export function FeatureSetEditor({
               <span>
                 <Badge tone="attention">
                   {t('missing', {
-                    languages: missingNames
-                      .map((tag) => languageName(tag, locales.supported))
-                      .join(', '),
+                    languages: listText(
+                      missingNames.map((tag) => languageName(tag, locales.supported, pageLocale)),
+                      pageLocale,
+                    ),
                   })}
                 </Badge>
               </span>
@@ -792,7 +800,9 @@ export function FeatureSetEditor({
         <div className="flex flex-wrap items-end gap-2">
           <TextField
             name="new-group"
-            label={t('new-group', { language: languageName(locales.default, locales.supported) })}
+            label={t('new-group', {
+              language: languageName(locales.default, locales.supported, pageLocale),
+            })}
             value={newGroup}
             onChange={(event) => setNewGroup(event.target.value)}
             onKeyDown={(event) => {
@@ -832,7 +842,6 @@ export function FeatureSetEditor({
         featureSetId={detail.id}
         featureSetCode={detail.code}
         state={state}
-        locales={locales}
       />
     </div>
   );

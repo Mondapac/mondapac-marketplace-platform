@@ -1,4 +1,5 @@
-import { dateFormat } from '../../shared/intl.ts';
+import { listFormat } from '@mondapac/ui/format';
+import { dateFormat, languageName, partsText } from '../../shared/intl.ts';
 import { pickLabel } from './draft-content.ts';
 import type { FormField, ProductView } from './types.ts';
 
@@ -213,16 +214,15 @@ export function reasonKey(code: string | null): string {
 
 // ---- Languages ----------------------------------------------------------------------------
 
-/** "Persian and Arabic" from locale codes such as `fa-AU`, `ar-AU`; the language names are English. */
-export function languageNames(locales: readonly string[]): string[] {
-  const names = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'code' });
+/** "Persian and Arabic" from locale codes such as `fa-AU`, `ar-AU`; the names in the language of the page. */
+export function languageNames(locales: readonly string[], pageLocale: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const locale of locales) {
     const base = locale.split('-')[0] ?? locale;
     if (seen.has(base)) continue;
     seen.add(base);
-    out.push(names.of(base) ?? base);
+    out.push(languageName(base, pageLocale));
   }
   return out;
 }
@@ -245,7 +245,11 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  * form may hold unsaved ones). Read from the revision's own content, ordered like the variant
  * table: by the first variant type's option, then the next.
  */
-export function publishedVariants(product: ProductView): PublishedVariant[] {
+export function publishedVariants(
+  product: ProductView,
+  pageLocale: string,
+  numbered: (n: number) => string,
+): PublishedVariant[] {
   const content = product.published?.content;
   const stored = content?.['variants'];
   const entries = Array.isArray(stored) ? stored.filter(isObject) : [];
@@ -261,7 +265,7 @@ export function publishedVariants(product: ProductView): PublishedVariant[] {
       const option = at < 0 ? undefined : axis.options[at];
       return option === undefined
         ? { text: null, at: Number.MAX_SAFE_INTEGER }
-        : { text: pickLabel(option.labels, locale, option.code), at };
+        : { text: pickLabel(option.labels, pageLocale, option.code), at };
     });
     const parts = picked.map((item) => item.text).filter((text): text is string => text !== null);
     const labels = entry['labels'];
@@ -269,7 +273,7 @@ export function publishedVariants(product: ProductView): PublishedVariant[] {
       isObject(labels) && typeof labels[locale] === 'string' && labels[locale] !== ''
         ? labels[locale]
         : null;
-    const label = parts.length > 0 ? parts.join(' · ') : (own ?? `Variant ${index + 1}`);
+    const label = parts.length > 0 ? partsText(parts, pageLocale) : (own ?? numbered(index + 1));
     return [
       {
         id,
@@ -298,12 +302,12 @@ export function publishedTitle(product: ProductView): string {
 }
 
 /** The first category of the published revision (else the working copy), named; null when none. */
-export function categoryNameOf(product: ProductView): string | null {
+export function categoryNameOf(product: ProductView, pageLocale: string): string | null {
   const content = product.published?.content ?? product.workingCopy?.content;
   const ids = content?.['categoryIds'];
   const first = Array.isArray(ids) ? ids.find((id): id is string => typeof id === 'string') : null;
   const category = product.form.categories.find((item) => item.categoryId === first);
-  return category === undefined ? null : pickLabel(category.names, product.locales.default, '');
+  return category === undefined ? null : pickLabel(category.names, pageLocale, '');
 }
 
 /** What a certificate's coverage of this product is, in the words of the table cell. */
@@ -321,12 +325,6 @@ export function coverageCount(
     count: count === 0 ? item.coverage.variantIds.length : count,
     of: variants.length,
   };
-}
-
-/** A file size as a person reads it: "412 KB", "1.2 MB". */
-export function fileSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -353,6 +351,10 @@ export function formatDay(date: string | null, locale: string, year = true): str
 }
 
 /** "Persian and Arabic" / "Persian or Arabic". */
-export function joinWords(words: readonly string[], type: 'conjunction' | 'disjunction'): string {
-  return new Intl.ListFormat('en', { style: 'long', type }).format(words);
+export function joinWords(
+  words: readonly string[],
+  type: 'conjunction' | 'disjunction',
+  pageLocale: string,
+): string {
+  return listFormat(pageLocale, { type }).format(words);
 }

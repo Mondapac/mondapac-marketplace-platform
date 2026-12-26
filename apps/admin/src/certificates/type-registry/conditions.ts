@@ -1,5 +1,6 @@
-import { languageName } from '../../business-activities/activity-form.ts';
 import type { ConditionLimits, TypeContent, TypeRequirement, TypeReviewCheck } from './types.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
+import { localizedEntry } from '../../shared/localized.ts';
 
 // The conditions of a certificate type (certificate structure PR 1.2): who can apply, what a seller
 // provides, how long a certificate runs and what the reviewer checks besides the Market's own
@@ -168,9 +169,9 @@ export function newKey(text: string, taken: readonly string[], prefix: string): 
   }
 }
 
-/** The text of the page's language, else of any language it is written in. */
+/** The text of the page's language, else the English one, else any it is written in. */
 export function textIn<T>(texts: Readonly<Record<string, T>>, locale: string): T | undefined {
-  return texts[locale] ?? texts[locale.split('-')[0] ?? locale] ?? Object.values(texts)[0];
+  return localizedEntry(texts, locale)?.text;
 }
 
 export const titleOf = (
@@ -229,7 +230,7 @@ function requirementChanges(
 ): ConditionChange[] {
   const out: ConditionChange[] = [];
   const summary = (requirement: TypeRequirement) =>
-    `${words.kind(requirement.kind)} · ${words.required(requirement.required)}`;
+    partsText([words.kind(requirement.kind), words.required(requirement.required)], words.locale);
   for (const before of published) {
     if (next.some((entry) => entry.key === before.key)) continue;
     out.push({
@@ -255,7 +256,9 @@ function requirementChanges(
           key: `requirement-${now.key}-${part}${values.locale ?? ''}`,
           label: words.label(part, {
             name,
-            ...(values.locale === undefined ? {} : { locale: languageName(values.locale) }),
+            ...(values.locale === undefined
+              ? {}
+              : { locale: languageName(values.locale, words.locale) }),
           }),
           before: was === '' ? NONE : was,
           after: is === '' ? NONE : is,
@@ -279,7 +282,10 @@ function requirementChanges(
       line('requirement-title', was?.title ?? '', is?.title ?? '', false, { locale });
       line('requirement-help', was?.help ?? '', is?.help ?? '', false, { locale });
       const labels = (requirement: TypeRequirement) =>
-        (requirement.choices ?? []).map((choice) => choice.labels[locale] ?? '').join(', ');
+        listText(
+          (requirement.choices ?? []).map((choice) => choice.labels[locale] ?? ''),
+          words.locale,
+        );
       line('requirement-choices', labels(before), labels(now), false, { locale });
     }
   }
@@ -289,8 +295,14 @@ function requirementChanges(
     out.push({
       key: 'requirement-order',
       label: words.label('requirement-order'),
-      before: was.map((entry) => titleOf(entry, words.locale)).join(', '),
-      after: is.map((entry) => titleOf(entry, words.locale)).join(', '),
+      before: listText(
+        was.map((entry) => titleOf(entry, words.locale)),
+        words.locale,
+      ),
+      after: listText(
+        is.map((entry) => titleOf(entry, words.locale)),
+        words.locale,
+      ),
       waits: false,
     });
   return out;
@@ -313,7 +325,7 @@ export function conditionChanges(
   const is = draft.activityIds;
   if (was.length !== is.length || was.some((id) => !is.includes(id))) {
     const names = (ids: readonly string[]) =>
-      ids.length === 0 ? words.label('everyone') : ids.map(words.activity).join(', ');
+      ids.length === 0 ? words.label('everyone') : listText(ids.map(words.activity), words.locale);
     out.push({
       key: 'activities',
       label: words.label('activities'),
@@ -328,7 +340,7 @@ export function conditionChanges(
     if (before !== after)
       out.push({
         key: `guide-${locale}`,
-        label: words.label('guide', { locale: languageName(locale) }),
+        label: words.label('guide', { locale: languageName(locale, words.locale) }),
         before: before === '' ? NONE : before,
         after: after === '' ? NONE : after,
         waits: false,
@@ -410,8 +422,14 @@ export function conditionChanges(
     out.push({
       key: 'check-order',
       label: words.label('check-order'),
-      before: oldOrder.map((entry) => entry.text).join(', '),
-      after: newOrder.map((entry) => entry.text).join(', '),
+      before: listText(
+        oldOrder.map((entry) => entry.text),
+        words.locale,
+      ),
+      after: listText(
+        newOrder.map((entry) => entry.text),
+        words.locale,
+      ),
       waits: false,
     });
   return out;
