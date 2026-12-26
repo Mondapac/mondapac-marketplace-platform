@@ -67,6 +67,7 @@ import { sampleProduct } from './sample-product.ts';
 import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
 import { cardSetup, storefrontApiConfig, storefrontHostFor } from './config.ts';
+import { LOCAL_HOST } from './hosts.ts';
 import { sellerSignInUrls } from './seller-sign-in.ts';
 import {
   callSellerSignUp,
@@ -1182,8 +1183,10 @@ export async function loadSellerSignInUrl(): Promise<string> {
 }
 
 /**
- * The call's inputs for this request, or null (logged) while API_BASE_URL is empty, without a
- * signing key (the API refuses the storefront without a proved address) or on an unlisted host.
+ * The call's inputs for this request, or null (logged) while API_BASE_URL is empty, on an unlisted
+ * host, or without a signing key: the API refuses the storefront without a proved address. A
+ * `*.localhost` host runs without keys (README.md): there the call goes as the local seller
+ * panel's own sign-up form sends it, so it needs that panel in SELLER_SIGN_IN_URLS.
  */
 async function sellerSignUpCall(): Promise<SellerSignUpCall | null> {
   const off = (reason: string): null => {
@@ -1193,11 +1196,14 @@ async function sellerSignUpCall(): Promise<SellerSignUpCall | null> {
   const config = storefrontApiConfig();
   if (config === null) return off('not-connected');
   const { apiBaseUrl, clientAddressKey } = config;
-  if (clientAddressKey === null) return off('no-key');
   const incoming = await headers();
   const host = storefrontHostFor(config, incoming.get('host'));
   if (host === undefined) return off('unknown-host');
-  return { apiBaseUrl, clientAddressKey, host, incoming };
+  if (clientAddressKey !== null) return { apiBaseUrl, clientAddressKey, host, incoming };
+  if (!LOCAL_HOST.test(host.host)) return off('no-key');
+  const panel = new URL(await loadSellerSignInUrl());
+  if (!LOCAL_HOST.test(panel.host)) return off('no-local-seller-panel');
+  return { apiBaseUrl, clientAddressKey, host, incoming, localPanelOrigin: panel.origin };
 }
 
 /**
@@ -1232,10 +1238,11 @@ export async function submitSupportMessage(input: ContactInput): Promise<Support
   const config = storefrontApiConfig();
   if (config === null) return off('not-connected');
   const { apiBaseUrl, clientAddressKey } = config;
-  if (clientAddressKey === null) return off('no-key');
   const incoming = await headers();
   const host = storefrontHostFor(config, incoming.get('host'));
   if (host === undefined) return off('unknown-host');
+  // A local run has no key: the API takes this customer route without an address there.
+  if (clientAddressKey === null && !LOCAL_HOST.test(host.host)) return off('no-key');
   return callSupportMessage({ apiBaseUrl, clientAddressKey, host, incoming }, input);
 }
 

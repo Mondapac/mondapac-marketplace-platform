@@ -36639,21 +36639,29 @@
       },
       "rows": "{count, plural, one {# row read} other {# rows read}}",
       "result": {
-        "ready": "Every row passed the checks. {count, plural, one {# text is} other {# texts are}} ready to save. Nothing is saved yet.",
-        "some": "{count, plural, one {# text is} other {# texts are}} ready to save. {refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
-        "nothing": "This file has nothing to save.",
-        "saved": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}}",
-        "saved-some": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}} {refused, plural, one {# row was} other {# rows were}} refused and not saved."
+        "ready": "{count, plural, one {# text} other {# texts}} ready to save",
+        "all": "Every row passed the checks. Nothing is saved yet.",
+        "some": "{refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
+        "nothing": "This file has nothing to save",
+        "nothing-new": "It has no new or changed translation.",
+        "nothing-kept": "A person wrote or approved the texts that are there, so the drafts are left out.",
+        "nothing-refused": "{refused, plural, one {# row is} other {# rows are}} refused. The reasons are below.",
+        "saved": "{count, plural, =0 {No texts were saved} one {# text saved} other {# texts saved}}",
+        "saved-some": "{refused, plural, one {# row was} other {# rows were}} refused and not saved.",
+        "saved-drafts": "English is shown for the drafts until someone finishes them in the list.",
+        "saved-ai": "The drafts wait in Needs approval. English is shown until a person approves them."
       },
       "tile": {
-        "done": "Done",
+        "done": "Finished",
         "approval": "Need second approval",
         "approval-note": "Claims, legal and other sensitive texts",
         "drafts": "Drafts",
         "same": "No change",
         "same-note": "{count, plural, one {# row has no translation} other {# rows have no translation}}",
         "refused": "Refused",
-        "ai-drafts": "AI drafts"
+        "ai-drafts": "AI drafts",
+        "doubtful": "With a doubt",
+        "doubtful-note": "Part of the AI drafts. After saving, Translations shows each reason."
       },
       "replaces": "{count, plural, one {# text takes} other {# texts take}} the place of a translation that is saved now.",
       "replaced": "{count, plural, one {# text took} other {# texts took}} the place of an earlier translation.",
@@ -36683,7 +36691,8 @@
         "key": "Key",
         "no-key": "No key",
         "reason": "Reason",
-        "showing": "{shown, number} of {count, plural, one {# refused row} other {# refused rows}}",
+        "showing": "{count, plural, one {# row is} other {# rows are}} left out",
+        "shown-saved": "{count, plural, one {# row was} other {# rows were}} left out",
         "download": "Download refused rows",
         "code": {
           "unknown-key": "This text is not used any more, or the key was changed in the file.",
@@ -36709,6 +36718,7 @@
         "cell": "A cell of the file is too long.",
         "rows": "The file has more than 5,000 rows. Split it and upload the parts one by one.",
         "columns": "These columns are missing or are there twice: {columns}. Use the file you downloaded and keep its header row.",
+        "not-ai": "This is not a file of AI drafts. If a person filled it in, choose “A translator’s work”, then choose the file again.",
         "unreadable": "The file could not be read. Open it, save it again as XLSX and try again.",
         "language": "{language} is no longer in this Market.",
         "busy": "Other files are being checked right now.",
@@ -36729,7 +36739,7 @@
         "ai": "AI drafts",
         "ai-help": "The file of the draft tools. No text is used until a person approves it."
       },
-      "doubtful": "{count, plural, one {# draft has} other {# drafts have}} a doubt. The list shows the reason.",
+      "recognised": "This file holds AI drafts, so it was checked as AI drafts and not as a translator’s work.",
       "kept": "{count, plural, one {# draft is} other {# drafts are}} left out, because a person wrote or approved the text that is there."
     },
     "doubt": {
