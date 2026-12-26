@@ -49,9 +49,10 @@ export type PopupLayout = (typeof POPUP_LAYOUTS)[number];
 
 /**
  * The layouts the buyer site cannot show yet, like {@link UNSERVED_PAGE_SCOPES}: a draft may have
- * one, approving and resuming refuse it. The sign-up form leaves this list with guest sign-up PR 1.3.
+ * one, approving and resuming refuse it. None since guest sign-up PR 1.3; a new layout starts here
+ * until the site can draw it.
  */
-export const UNSERVED_LAYOUTS: readonly PopupLayout[] = ['sign-up'];
+export const UNSERVED_LAYOUTS: readonly PopupLayout[] = [];
 
 /** The lines of a sign-up form that say what an account is good for. */
 export const MAX_BENEFITS = 3;
