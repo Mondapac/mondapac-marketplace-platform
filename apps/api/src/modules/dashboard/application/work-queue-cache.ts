@@ -27,8 +27,8 @@ export interface WorkQueueCacheKey {
 }
 
 /** A kept count and when it was counted (the card shows its age). */
-export interface CachedCount {
-  readonly count: WorkQueueCount;
+export interface CachedCount<T = WorkQueueCount> {
+  readonly count: T;
   readonly countedAt: Temporal.Instant;
 }
 
@@ -47,10 +47,11 @@ const keyOf = (key: WorkQueueCacheKey): string =>
  * The counts of the work queue, in this process, for {@link WORK_QUEUE_CACHE_TTL_MS}. Bounded at
  * {@link WORK_QUEUE_CACHE_MAX_ENTRIES}. Only a count the owner answered in time is kept; a
  * refusal, a failure or a timeout is not, so the next read asks again. A `live` queue is never
- * put here. Time comes from the injected Clock.
+ * put here. Time comes from the injected Clock. `T` is a queue's count, or the answer of one part of
+ * `dashboard/admin/now`, which keeps a cache of its own per part under the same rule.
  */
-export class WorkQueueCache {
-  readonly #entries = new Map<string, CachedCount & { readonly expiresAt: number }>();
+export class WorkQueueCache<T = WorkQueueCount> {
+  readonly #entries = new Map<string, CachedCount<T> & { readonly expiresAt: number }>();
   readonly #inFlight = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -59,7 +60,7 @@ export class WorkQueueCache {
   ) {}
 
   /** The kept count, or undefined when there is none or it has expired. */
-  get(key: WorkQueueCacheKey, now: Temporal.Instant): CachedCount | undefined {
+  get(key: WorkQueueCacheKey, now: Temporal.Instant): CachedCount<T> | undefined {
     const id = keyOf(key);
     const entry = this.#entries.get(id);
     if (entry === undefined) return undefined;
@@ -70,7 +71,7 @@ export class WorkQueueCache {
     return { count: entry.count, countedAt: entry.countedAt };
   }
 
-  set(key: WorkQueueCacheKey, count: WorkQueueCount, now: Temporal.Instant): void {
+  set(key: WorkQueueCacheKey, count: T, now: Temporal.Instant): void {
     const id = keyOf(key);
     this.#entries.delete(id);
     this.#entries.set(id, { count, countedAt: now, expiresAt: now.epochMilliseconds + this.ttlMs });
@@ -85,10 +86,10 @@ export class WorkQueueCache {
    * Single flight: while one read of `key` runs, a second caller with the same key waits for it
    * instead of asking the owner again. The entry is gone once the read settles.
    */
-  shared<T>(key: WorkQueueCacheKey, read: () => Promise<T>): Promise<T> {
+  shared<A>(key: WorkQueueCacheKey, read: () => Promise<A>): Promise<A> {
     const id = keyOf(key);
     const running = this.#inFlight.get(id);
-    if (running !== undefined) return running as Promise<T>;
+    if (running !== undefined) return running as Promise<A>;
     const started = read().finally(() => this.#inFlight.delete(id));
     this.#inFlight.set(id, started);
     return started;

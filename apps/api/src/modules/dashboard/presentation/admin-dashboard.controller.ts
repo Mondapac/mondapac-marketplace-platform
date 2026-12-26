@@ -23,7 +23,9 @@ import {
   parseSectionsQuery,
   ViewAdminKpis,
 } from '../application/use-cases/view-admin-kpis.use-case';
+import { ViewAdminNow } from '../application/use-cases/view-admin-now.use-case';
 import { ViewAdminWorkQueue } from '../application/use-cases/view-admin-work-queue.use-case';
+import { AdminNowBody, adminNowBody } from './admin-now.dto';
 import { AdminKpisBody, adminKpisBody, WorkQueueBody, workQueueBody } from './dashboard.dto';
 
 const ERROR = { type: Object };
@@ -49,6 +51,7 @@ export class AdminDashboardController {
   constructor(
     private readonly workQueue: ViewAdminWorkQueue,
     private readonly kpis: ViewAdminKpis,
+    private readonly now: ViewAdminNow,
   ) {}
 
   @Get('work-queue')
@@ -80,6 +83,41 @@ export class AdminDashboardController {
     });
     if (!result.ok) throw dashboardRefusal(result.error);
     return workQueueBody(result.value);
+  }
+
+  @Get('now')
+  @ApiOperation({
+    summary: 'Today so far, and the orders in progress now',
+    description:
+      'Three parts, each asked only when the admin holds its key, null otherwise: `todaySales` ' +
+      '(goods sold today with GST, before refunds, the amount of the GMV card for today; key ' +
+      '`commission-payouts.settlement.view`), `todayOrders` (seller orders paid today, and the ' +
+      'orders that were a first-time buyer; key `ordering.order.view`) and `ordersInProgress` ' +
+      '(orders at each open stage, each the number on that chip of the Orders list; key ' +
+      "`ordering.order.view`). Today is the Market's day up to `until`, compared with the same " +
+      'weekday last week up to the same local time; a change is `na` below 5 paid seller orders on ' +
+      'either side. Not tied to the period of the KPIs. A part that fails or takes over 1.5 s is ' +
+      '`status: error`, never 0. A part is kept for 60 s per Market and permission set. Only a ' +
+      'platform admin acting as themselves; an acting-as session is access.denied.',
+  })
+  @ApiOkResponse({ type: AdminNowBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async getNow(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AdminNowBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.now.execute(context, {});
+    this.#logger.log({
+      msg: 'dashboard.admin-now',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw dashboardRefusal(result.error);
+    return adminNowBody(result.value);
   }
 
   @Get('kpis')

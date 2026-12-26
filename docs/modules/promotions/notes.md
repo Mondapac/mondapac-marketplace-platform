@@ -781,7 +781,7 @@ subscriber reads the credit again and never applies the event as a delta. Report
 ## Free delivery settings (2026-12-26)
 
 - **One switch per Market** (`free_shipping_modes.enabled`, migration
-  `20261225186798_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
+  `20261225186820_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
   means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
   promotions and coupons and membership delivery do not depend on it.
 - **The tax ruling still comes first**: while `promotions.gstRulingConfirmed` is false no buyer gets a

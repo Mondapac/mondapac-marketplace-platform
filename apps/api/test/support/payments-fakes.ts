@@ -408,6 +408,10 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(ok([]));
   }
 
+  sellerOrdersPlacedIn(): ReturnType<OrderingFacade['sellerOrdersPlacedIn']> {
+    return Promise.resolve(ok(0));
+  }
+
   customerSellerStats(): ReturnType<OrderingFacade['customerSellerStats']> {
     return Promise.resolve(ok([]));
   }

@@ -31,6 +31,8 @@ import type { ViewMarketplaceRunningDiscounts } from '../application/use-cases/v
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
+import type { ViewMarketplaceTodayOrders } from '../application/use-cases/view-marketplace-today-orders.use-case';
+import type { ViewMarketplaceTodaySales } from '../application/use-cases/view-marketplace-today-sales.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
 
 /** The one-figure reads of the "Analytics highlights" (analytics section, PR 1). */
@@ -41,6 +43,12 @@ export interface HighlightReads {
   readonly topCategory: ViewMarketplaceTopCategory;
   readonly deliveryResult: ViewMarketplaceDeliveryResult;
   readonly paidOrders: ViewMarketplacePaidOrders;
+}
+
+/** The two reads of "Today so far" (dashboard v3, PR 2). */
+export interface TodayReads {
+  readonly sales: ViewMarketplaceTodaySales;
+  readonly orders: ViewMarketplaceTodayOrders;
 }
 
 /** The two reads of the net revenue figure (net revenue, PR 3.1). */
@@ -78,6 +86,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly deliveryCosts: ViewMarketplaceDeliveryCosts,
     private readonly highlights: HighlightReads,
     private readonly netRevenueReads: NetRevenueReads,
+    private readonly today: TodayReads,
     private readonly marketing: MarketingSections,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
@@ -189,6 +198,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceDeliveryResult(context: CallContext, input: KpiPeriodInput) {
     return this.highlights.deliveryResult.execute(context, input);
+  }
+
+  marketplaceTodaySales(context: CallContext) {
+    return this.today.sales.execute(context, {});
+  }
+
+  marketplaceTodayOrders(context: CallContext) {
+    return this.today.orders.execute(context, {});
   }
 
   marketplacePaidOrders(context: CallContext, input: KpiPeriodInput) {

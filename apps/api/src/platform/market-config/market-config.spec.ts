@@ -2007,6 +2007,12 @@ describe('loadMarketConfigs', () => {
         /256/,
       ],
       [
+        'tax evidence kept for less than a year',
+        (c: typeof SELLERS) =>
+          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 364),
+        /taxEvidenceRetentionDays/,
+      ],
+      [
         'a zero minimum-order maximum',
         (c: typeof SELLERS) => void ((c as { minimumOrderMax: number }).minimumOrderMax = 0),
         /minimumOrderMax/,
