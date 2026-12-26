@@ -94,6 +94,11 @@ const steps = {
     await page.getByRole('button', { name: 'Email me a code' }).click();
   },
   code: askCode,
+  edited: async (page) => {
+    await askCode(page);
+    await page.getByRole('button', { name: 'Change email' }).click();
+    await email(page).waitFor();
+  },
   resend: async (page) => {
     await askCode(page);
     await page.waitForTimeout(2300);
@@ -134,7 +139,10 @@ const shots = [
   ...[desk, phone, [1024, 768], [744, 1133]].map((at) => ['email', at, 'art=designed&providers']),
   ...[desk, phone].map((at) => ['email', at, 'art=picture-text']),
   ...[desk, phone].map((at) => ['email', at, 'rtl&art=designed']),
-  ['wrong', phone, 'art=designed'],
+  ...['wrong', 'sending', 'edited'].map((step) => [step, phone, 'art=designed']),
+  ['typing', [1024, 768], 'art=designed&keyboard=330'],
+  // What the toolbars of a phone's browser leave.
+  ['email', [390, 664], 'art=designed'],
   ['typing', phone, 'art=designed&keyboard=460'],
   ['code', desk, 'art=designed'],
   ['welcome', phone, 'art=designed'],
@@ -179,7 +187,7 @@ async function shoot([step, [width, height], query]) {
       focus: focus?.tagName + ' ' + (focus?.textContent ?? '').slice(0, 30),
     };
   });
-  const name = `${step}-${query.replaceAll(/[&=]/g, '-')}-${width}`;
+  const name = `${step}-${query.replaceAll(/[&=]/g, '-')}-${width}${height === 664 ? '-toolbars' : ''}`;
   console.log(name, JSON.stringify(facts));
   const room = await page.evaluate(() => globalThis.visualViewport.height);
   const picture = await page.screenshot();

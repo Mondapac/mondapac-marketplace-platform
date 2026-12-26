@@ -1078,7 +1078,8 @@ second person approves it, and it must not be approved before the list at the en
   picture is shown whole and replaces the text and the benefits; its description describes the window.
 - **Panel**: the approval shows the pictures and words of every language, and asks for a second tick when
   a picture was sent without words.
-- **Deploy**: all API nodes, then site and admin. **Rollback**: pause the sign-up forms first; an older API
+- **Deploy**: all API nodes, then site and admin. **Rollback**: pause the sign-up forms first
+  and approve none until rolled forward, as an older API has no switch; it also
   cannot read a form that has `look` or `art`.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)

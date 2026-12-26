@@ -687,13 +687,22 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
 };
 
 /** `content.art.byLanguage.fa.desktop.ref` as the field it was typed in; undefined: no such one. */
-function artFieldOf(path: string): FormField | undefined {
+function artFieldOf(
+  form: PopupFormState,
+  problem: { readonly path: string; readonly code: string },
+): FormField | undefined {
+  const { path } = problem;
   const found =
     /^content\.art(?:\.byLanguage\.([^.]+))?(?:\.(desktop|phone|description))?(?:\.ref)?$/u.exec(
       path,
     );
   if (found === null) return undefined;
   const [, language = '', part = 'desktop'] = found;
+  if (path === 'content.art' && problem.code === 'too-large') {
+    // The descriptions make the size: the first one there is to shorten.
+    const row = form.art.find((each) => !isDecorative(form.look, each));
+    return artField(row?.language ?? '', row === undefined ? 'picture' : 'description');
+  }
   // The list itself, not a language of it.
   if (path === 'content.art.byLanguage') return artField('', 'picture');
   return artField(language, part === 'desktop' ? 'picture' : (part as ArtPart));
@@ -733,7 +742,7 @@ export function mapProblems(
     // One field picks all the areas, so a problem of one of them is the field's.
     const field =
       API_FIELDS[problem.path.replace(/^targeting\.areas\[\d+\]$/u, 'targeting.areas')] ??
-      artFieldOf(problem.path);
+      artFieldOf(form, problem);
     if (field === undefined) other.push(problem);
     else if (fields[field] === undefined) fields[field] = code;
   }

@@ -2,9 +2,9 @@
 
 import { Button, Select, SwitchRow, TextAreaField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
-import { useLanguages } from '../sliders/slide-picture.tsx';
+import { useLanguageRead } from '../sliders/slide-picture.tsx';
 import { CountedHelp, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import { artField, isDecorative, newArtRow, type ArtRow } from './popup-form.ts';
 import { PictureSlot, usePictures, type PopupPictureTools } from './popup-picture.tsx';
@@ -32,6 +32,15 @@ export function PopupArtFields({
   const { slot, status } = usePictures(tools, disabled);
   const removal = useConfirmRemove();
   const { look, art } = form;
+  // The pressed button is gone after a language was added or taken away: the keyboard goes on from
+  // the new language, or from the heading (empty).
+  const languagesRef = useRef<HTMLDivElement>(null);
+  const [goTo, setGoTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (goTo === null) return;
+    languagesRef.current?.querySelector<HTMLElement>(`[data-art-language="${goTo}"]`)?.focus();
+    setGoTo(null);
+  }, [goTo]);
   const patchRow = (language: string, patch: Partial<ArtRow>) => (now: typeof form) => ({
     art: now.art.map((row) => (row.language === language ? { ...row, ...patch } : row)),
   });
@@ -43,11 +52,14 @@ export function PopupArtFields({
     const description = artField(language, 'description');
     const before = baseline.art.find((each) => each.language === language);
     const decorative = isDecorative(look, row);
+    const name = language === '' ? undefined : languageName(language);
+    const named = (text: string) => (name === undefined ? text : `${text}, ${name}`);
     return (
       <>
         <PictureSlot
           {...slot}
           name="art"
+          language={name}
           value={row.pictureRef}
           error={errorOf(picture)}
           onChange={(pictureRef) => change(patchRow(language, { pictureRef }), picture)}
@@ -57,6 +69,7 @@ export function PopupArtFields({
           <PictureSlot
             {...slot}
             name="art-phone"
+            language={name}
             value={row.phoneRef}
             error={errorOf(phone)}
             warning={
@@ -69,7 +82,7 @@ export function PopupArtFields({
         )}
         {look === 'picture-text' ? (
           <SwitchRow
-            label={t('art-decorative')}
+            label={named(t('art-decorative'))}
             help={t('art-decorative-help')}
             checked={row.decorative}
             changed={row.decorative !== (before?.decorative ?? false)}
@@ -80,7 +93,7 @@ export function PopupArtFields({
         ) : null}
         {decorative ? null : (
           <TextAreaField
-            label={t('description')}
+            label={named(t('description'))}
             rows={3}
             value={row.description}
             error={errorOf(description)}
@@ -135,10 +148,20 @@ export function PopupArtFields({
               ))}
             </ul>
           </details>
+          <h3 className="m-0 text-sm font-semibold text-fg">{t('art-main')}</h3>
           {fieldsOf(main)}
-          <div className="flex min-w-0 flex-col gap-4 rounded-md border border-line p-3">
+          <div
+            ref={languagesRef}
+            className="flex min-w-0 flex-col gap-4 rounded-md border border-line p-3"
+          >
             <div className="flex flex-col gap-0.5">
-              <h3 className="m-0 text-sm font-medium text-fg">{t('art-languages')}</h3>
+              <h3
+                tabIndex={-1}
+                data-art-language=""
+                className="m-0 text-sm font-semibold text-fg outline-none"
+              >
+                {t('art-languages')}
+              </h3>
               <p className="m-0 text-sm text-fg-muted">
                 {t(isDecorative(look, main) ? 'art-languages-decorative' : 'art-languages-help')}
               </p>
@@ -146,7 +169,9 @@ export function PopupArtFields({
             {others.map((row) => (
               <fieldset
                 key={row.language}
-                className="m-0 flex min-w-0 flex-col gap-4 border-0 border-t border-solid border-line p-0 pt-3"
+                tabIndex={-1}
+                data-art-language={row.language}
+                className="m-0 flex min-w-0 flex-col gap-4 border-0 border-t border-solid border-line p-0 pt-3 outline-none"
               >
                 <legend className="float-start mb-1 p-0 text-sm font-semibold text-fg">
                   {languageName(row.language)}
@@ -163,10 +188,12 @@ export function PopupArtFields({
                           name: t('art-of-language', { language: languageName(row.language) }),
                         },
                         effect: 'publish',
-                        onConfirm: () =>
+                        onConfirm: () => {
                           change((now) => ({
                             art: now.art.filter(({ language }) => language !== row.language),
-                          })),
+                          }));
+                          setGoTo('');
+                        },
                       })
                     }
                   >
@@ -179,13 +206,14 @@ export function PopupArtFields({
               <AddLanguage
                 taken={others.map(({ language }) => language)}
                 disabled={slot.disabled}
-                onAdd={(language) =>
+                onAdd={(language) => {
                   change((now) => ({
                     art: now.art.some((row) => row.language === language)
                       ? now.art
                       : [...now.art, newArtRow(language)],
-                  }))
-                }
+                  }));
+                  setGoTo(language);
+                }}
               />
             )}
           </div>
@@ -197,7 +225,8 @@ export function PopupArtFields({
   );
 }
 
-/** A language of the Market that has no pictures here yet; nothing when there is none left. */
+/** A language of the Market that has no pictures here yet; nothing when there is none left, and why when
+ * they cannot be read. */
 function AddLanguage({
   taken,
   disabled,
@@ -208,10 +237,13 @@ function AddLanguage({
   readonly onAdd: (language: string) => void;
 }) {
   const t = useTranslations('content.popups.editor');
-  const known = useLanguages();
+  const { languages: known, failed } = useLanguageRead();
   const [picked, setPicked] = useState('');
   const free = (known ?? []).filter(({ code }) => !taken.includes(code));
   const next = free.find(({ code }) => code === picked)?.code ?? free[0]?.code;
+  if (failed) {
+    return <p className="m-0 text-sm text-fg-muted">{t('art-languages-unknown')}</p>;
+  }
   if (next === undefined) return null;
   return (
     <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">

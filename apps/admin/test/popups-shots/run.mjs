@@ -326,16 +326,18 @@ const shots = [
       await p.getByText('Some fields need attention').waitFor();
     },
   ],
-  ...['', '-plain'].map((kind) => [
+  // The languages, and the end of the window with the ticks it asks for.
+  ...[
+    ['', (p) => p.getByRole('heading', { name: 'Persian' })],
+    ['-plain', (p) => p.getByText('Tick both boxes')],
+  ].map(([kind, target]) => [
     `sign-up-art${kind}-review`,
     `#sign-up-art${kind}-review`,
     async (p) => {
       await p.getByRole('dialog').waitFor();
       await p.waitForLoadState('networkidle');
-      // The pictures and what they say, then the end of the window.
-      const end = p.getByRole('checkbox').last();
-      if (kind === '') await p.getByRole('heading', { name: 'Persian' }).scrollIntoViewIfNeeded();
-      else await end.scrollIntoViewIfNeeded();
+      if (kind !== '') await p.getByRole('button', { name: 'Approve', exact: true }).click();
+      await target(p).evaluate((node) => node.scrollIntoView({ block: 'center' }));
     },
   ]),
   ['sign-up-review', '#sign-up-review', (p) => p.getByRole('dialog').waitFor()],

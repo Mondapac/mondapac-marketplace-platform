@@ -16468,7 +16468,7 @@ button.login {
   display: none;
 }
 .pu-side .pu-scroll {
-  align-content: center;
+  align-content: safe center;
 }
 .pu-art {
   background: var(--sf-surface);
@@ -16479,22 +16479,23 @@ button.login {
   height: auto;
 }
 .pu-side .pu-art {
-  display: grid;
-  align-content: center;
+  position: relative;
   min-height: 0;
   overflow: hidden;
 }
+/* The height the picture asks for; it gets less where a keyboard leaves less, and is then smaller. */
+.pu-side .pu-art::before {
+  content: '';
+  display: block;
+  height: 425px;
+}
 .pu-side .pu-art img {
-  aspect-ratio: 4 / 5;
-}
-.pu-side[data-look='picture-text'] .pu-art {
-  position: relative;
-  min-height: 425px;
-}
-.pu-side[data-look='picture-text'] .pu-art img {
   position: absolute;
   inset: 0;
   height: 100%;
+  object-fit: contain;
+}
+.pu-side[data-look='picture-text'] .pu-art img {
   object-fit: cover;
 }
 .pu-top .pu-art {
@@ -16521,6 +16522,10 @@ button.login {
   }
   .pu-top .pu-art {
     margin-block-start: 0;
+  }
+  /* The handle goes while the email is sent; the picture stays where it is. */
+  .pu-sign.pu-top > .pu-x + .pu-scroll:nth-child(2) {
+    padding-block-start: 0;
   }
 }
 /* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most

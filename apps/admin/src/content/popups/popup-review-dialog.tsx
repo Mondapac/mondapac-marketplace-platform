@@ -156,7 +156,13 @@ export function PopupReviewDialog({
               {draft.endsWithOffer ? t('ends-with-offer') : null}
             </p>
             {design === null ? null : <PopupReviewPictures picture={design} marketId={marketId} />}
-            {art === null ? null : <PopupReviewArt art={art} marketId={marketId} />}
+            {art === null ? null : (
+              <PopupReviewArt
+                art={art}
+                marketId={marketId}
+                phones={draft.targeting?.devices !== 'desktop'}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
               <div className="min-w-0 text-sm wrap-anywhere">
                 <p dir="auto" className="font-medium text-fg">
@@ -246,7 +252,16 @@ export function PopupReviewDialog({
  * The pictures of a sign-up form in every language, each with the words a screen reader says: the
  * approver may read only some of the languages, but sees that none was left out.
  */
-function PopupReviewArt({ art, marketId }: { readonly art: SignUpArt; readonly marketId: string }) {
+function PopupReviewArt({
+  art,
+  marketId,
+  phones,
+}: {
+  readonly art: SignUpArt;
+  readonly marketId: string;
+  /** The form shows on phones at all. */
+  readonly phones: boolean;
+}) {
   const t = useTranslations('content.popups.dialog.approve');
   const tr = useTranslations('content.popups.review');
   const id = useId();
@@ -278,7 +293,9 @@ function PopupReviewArt({ art, marketId }: { readonly art: SignUpArt; readonly m
                 </figcaption>
               </figure>
               {phone === null ? (
-                <p className="m-0 flex-[2_1_14rem] text-sm text-fg-muted">{t('art-no-phone')}</p>
+                <p className="m-0 flex-[2_1_14rem] text-sm text-fg-muted">
+                  {t(phones ? 'art-no-phone' : 'art-desktop-only')}
+                </p>
               ) : (
                 <figure className="m-0 min-w-0 flex-[2_1_14rem]">
                   <img

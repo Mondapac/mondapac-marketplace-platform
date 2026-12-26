@@ -210,6 +210,8 @@ describe('the look of a sign-up form in the editor', () => {
     press('Add language');
     const persian = () => screen.queryByRole('group', { name: 'Persian' });
     expect(persian()).not.toBeNull();
+    expect(document.activeElement).toBe(persian());
+    expect(screen.getByRole('button', { name: 'Choose a phone picture, Persian' })).toBeTruthy();
     press('Save to draft');
     expect(within(persian()!).getByText('Choose or upload the picture.')).toBeTruthy();
     expect(content()).toBeUndefined();
@@ -217,8 +219,18 @@ describe('the look of a sign-up form in the editor', () => {
     expect(persian()).not.toBeNull();
     await agree();
     expect(persian()).toBeNull();
+    expect(document.activeElement?.textContent).toBe('Pictures in other languages');
     press('Save to draft');
     await waitFor(() => expect(content()).toMatchObject({ art: { byLanguage: {} } }));
+  });
+});
+
+describe('without a list of languages', () => {
+  it('says why none can be added', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 403, code: 'access.denied' } } as never);
+    mount({ look: 'designed' });
+    expect(await screen.findByText(/^The languages could not be read/u)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add language' })).toBeNull();
   });
 });
 
@@ -307,7 +319,7 @@ describe('the pictures as the API keeps them', () => {
     });
     expect(other).toHaveLength(1);
     const { fields: whole } = mapProblems(formWith(), [{ path: 'content.art', code: 'too-large' }]);
-    expect(whole).toEqual({ 'art.main.picture': 'too-large' });
+    expect(whole).toEqual({ 'art.main.description': 'too-large' });
   });
 });
 
@@ -351,6 +363,15 @@ describe('the pictures in the review', () => {
     expect(dialog.getByText('Persian: غذای تازه')).toBeTruthy();
     expect(dialog.queryByText('Look')).toBeNull();
     expect(dialog.getAllByRole('checkbox')).toHaveLength(1);
+  });
+
+  it('does not speak of phones for a form that is on desktops only', () => {
+    const popup = detail(signUpContent({ look: 'designed', art: { ...art, phone: null } }));
+    const draft = popup.draft!;
+    const targeting = { ...draft.targeting!, devices: 'desktop' as const };
+    const dialog = review({ ...popup, draft: { ...draft, targeting } });
+    expect(dialog.getAllByText('This form is not shown on phones.')).toHaveLength(2);
+    expect(dialog.queryByText('Phones show the text only.')).toBeNull();
   });
 
   it('needs a word from the approver that a picture sent without words has none', () => {

@@ -6994,6 +6994,7 @@
           "art-words": "Check in every language that the words on the pictures match the descriptions, and that no picture promises a discount or an amount: this form has no offer.",
           "art-wordless": "No words on it, so screen readers skip it.",
           "art-no-phone": "Phones show the text only.",
+          "art-desktop-only": "This form is not shown on phones.",
           "confirm-wordless": "I have checked that the pictures without a description have no words on them.",
           "confirm-needed-all": "Tick both boxes to confirm you have reviewed it.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
@@ -7504,6 +7505,8 @@
             "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
             "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
           },
+          "of-language": "the {language} picture",
+          "phone-of-language": "the {language} phone picture",
           "art": {
             "title": "Picture",
             "choose": "Choose a picture",
@@ -7518,7 +7521,7 @@
             "choose-title": "Choose a wide phone picture",
             "upload": "Upload a phone picture",
             "remove": "Remove phone picture",
-            "help": "Above the form on phones. Wide (8:3), at least 960 px wide, with the same words on it.",
+            "help": "Above the form on phones with a tall screen; the others show the text only. Wide (8:3), at least 960 px wide, with the same words on it.",
             "missing": "Without a phone picture, phones show the text only."
           }
         },
@@ -7559,6 +7562,8 @@
         "art-languages-help": "Buyers who read the site in a language without a picture of its own see the text only.",
         "art-languages-decorative": "Buyers of every other language see the picture above, as it has no words. Add one only for a language that needs a different picture.",
         "art-language": "Language",
+        "art-main": "Main language",
+        "art-languages-unknown": "The languages could not be read, or your role cannot see them, so none can be added here.",
         "art-language-add": "Add language",
         "art-language-remove": "Remove {language} pictures",
         "art-of-language": "the {language} pictures",
