@@ -31,6 +31,7 @@ describe.each(TEST_MARKETS)('the purge of seller sign-up requests in market %s',
     const rules = policy.sellerSignUpCodePolicy(market)!;
     if (!withRules) jest.spyOn(policy, 'sellerSignUpCodePolicy').mockReturnValue(null);
     const purge = jest.spyOn(fakes.sellerSignUpRepository, 'purgeExpired');
+    const journeys = jest.spyOn(fakes.sellerSignUpJourneyRepository, 'purgeStartedBefore');
 
     const result = await new PurgeExpired(gate, {
       unitOfWork: fakes.unitOfWork,
@@ -41,6 +42,7 @@ describe.each(TEST_MARKETS)('the purge of seller sign-up requests in market %s',
       challenges: fakes.challengeRepository,
       invitations: fakes.invitationRepository,
       sellerSignUps: fakes.sellerSignUpRepository,
+      sellerSignUpJourneys: fakes.sellerSignUpJourneyRepository,
       policy,
       clock: new FixedClock(NOW),
     }).execute(testCallContext(market, 'system', 'seller-sign-up-purge-1'), {});
@@ -48,5 +50,7 @@ describe.each(TEST_MARKETS)('the purge of seller sign-up requests in market %s',
     expect(result.ok).toBe(true);
     const minutes = withRules ? rules.passwordWindowMinutes : 60;
     expect(purge).toHaveBeenCalledWith(market, NOW.subtract({ minutes }));
+    // What reporting counts from goes 35 days after the start (seller sign-up 4.2).
+    expect(journeys).toHaveBeenCalledWith(market, NOW.subtract({ hours: 35 * 24 }));
   });
 });

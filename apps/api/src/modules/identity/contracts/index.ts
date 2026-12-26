@@ -85,3 +85,12 @@ export {
   type CustomerSignInsRequest,
 } from './identity.facade';
 export { changeActorSourceOf, changeTrailProvider } from './change-actor-source';
+// Seller sign-up 4.2: how far seller sign-ups got, for reporting's funnel.
+export {
+  IDENTITY_SELLER_SIGN_UP_JOURNEYS,
+  SELLER_SIGN_UP_KEPT_DAYS,
+  type SellerSignUpJourneysFacade,
+  type SellerSignUpPage,
+  type SellerSignUpPageStart,
+  type SellerSignUpProgress,
+} from './seller-sign-up-journeys.facade';

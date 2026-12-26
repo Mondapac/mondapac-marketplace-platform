@@ -15,6 +15,25 @@ export interface SellersWithProductsDependencies {
   readonly sellersWithProductsReader: SellersWithProductsReader;
 }
 
+/** The distinct ids of a request for at most 200 sellers, checked whole before any read. */
+export function requestedSellers(
+  sellerIds: readonly string[],
+): Result<readonly Id<'Seller'>[], OfferSellUnitsFailure> {
+  if (!Array.isArray(sellerIds)) {
+    return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'type' }] });
+  }
+  if (sellerIds.length > MAX_FACADE_BATCH) return err({ code: 'batch.too-large' });
+  const requested = new Set<Id<'Seller'>>();
+  for (const value of sellerIds as readonly unknown[]) {
+    const id = typeof value === 'string' ? parseId<'Seller'>(value) : null;
+    if (id === null || !id.ok) {
+      return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'format' }] });
+    }
+    requested.add(id.value);
+  }
+  return ok([...requested]);
+}
+
 /**
  * `sellersWithProducts`: which of at most 200 sellers have a product or an Offer, a draft included.
  * Rule `system`: for the reminder to a newly approved seller (seller sign-up PR 3.4). Ids only. The
@@ -41,23 +60,13 @@ export class SellersWithProductsQuery extends UseCase<
     context: CallContext,
     input: SellersWithProductsInput,
   ): Promise<Result<ReadonlySet<Id<'Seller'>>, OfferSellUnitsFailure>> {
-    if (!Array.isArray(input.sellerIds)) {
-      return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'type' }] });
-    }
-    if (input.sellerIds.length > MAX_FACADE_BATCH) return err({ code: 'batch.too-large' });
-    const requested = new Set<Id<'Seller'>>();
-    for (const value of input.sellerIds as readonly unknown[]) {
-      const id = typeof value === 'string' ? parseId<'Seller'>(value) : null;
-      if (id === null || !id.ok) {
-        return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'format' }] });
-      }
-      requested.add(id.value);
-    }
-    if (requested.size === 0) return ok(new Set());
+    const requested = requestedSellers(input.sellerIds);
+    if (!requested.ok) return requested;
+    if (requested.value.length === 0) return ok(new Set());
     return this.deps.unitOfWork.run<ReadonlySet<Id<'Seller'>>, OfferSellUnitsFailure>(
       context.market,
       async () =>
-        ok(await this.deps.sellersWithProductsReader.read(context.market, [...requested])),
+        ok(await this.deps.sellersWithProductsReader.read(context.market, requested.value)),
       { readOnly: true },
     );
   }

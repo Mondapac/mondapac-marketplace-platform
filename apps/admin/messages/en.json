@@ -578,6 +578,37 @@
       "states": {
         "scope": "Now · {count, plural, one {# seller} other {# sellers}} with a decision",
         "scope-none": "Now"
+      },
+      "sign-ups": {
+        "title": "Seller sign-ups",
+        "definition": "New sellers who asked for a sign-up code in the period, and how far each has got until now. A stage counts the sellers who also finished every stage before it. Each time is a median, measured from the stage before. A share or time is left out when it would rest on fewer than 5 sellers. Invited sellers, and people whose email already had a seller account, are not counted. Updated every hour. Sign-ups from before this report was added are not in it.",
+        "scope": "Started in the period",
+        "scope-now": "as they stand now",
+        "list": "Stages of a seller sign-up",
+        "stage": {
+          "started": "Asked for a code",
+          "emailProven": "Confirmed their email",
+          "business": "Completed “Your business”",
+          "store": "Completed “Your store”",
+          "address": "Completed the address",
+          "submitted": "Sent for review",
+          "approved": "Approved",
+          "firstProduct": "Put a first product on sale",
+          "firstSale": "Made a first sale"
+        },
+        "of-started": "{rate} of all",
+        "of-previous": "{rate} of the stage before",
+        "median": "median {duration}",
+        "start-to-sent": "Median time from asking for a code to sending for review: {duration}.",
+        "few": "Shares and times show when {minimum} or more sellers started in the period.",
+        "none": "No seller started a sign-up in this period",
+        "none-hint": "Sign-ups from before this report was added are not counted.",
+        "duration": {
+          "under-minute": "under a minute",
+          "minutes": "{count, plural, one {# minute} other {# minutes}}",
+          "hours": "{count, plural, one {# hour} other {# hours}}",
+          "days": "{count, plural, one {# day} other {# days}}"
+        }
       }
     },
     "catalogue": {

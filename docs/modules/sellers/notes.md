@@ -493,3 +493,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **Switch:** `MAPBOX_SEARCH_TOKEN` and `MAPBOX_COUNTRIES` of the panel (`SELLER_MAPBOX_*` in production), a token of its
   own; a public token (`pk.`) with the default scopes is enough. **Set the usage alert in the Mapbox account before
   the token.** Empty: no search, and the page is a form to type in. A malformed value stops the panel at start-up.
+
+## When a seller reached each setup step (seller sign-up PR 4.2, 2026-12-26)
+
+`SELLER_SETUP_PROGRESS` (rule `system`, at most 100 ids) answers when a seller completed each setup step, sent the file for
+the first time and was first approved. Only for reporting's sign-up funnel: ids and times, nothing of the file.

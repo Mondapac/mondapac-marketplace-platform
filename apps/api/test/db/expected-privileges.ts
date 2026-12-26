@@ -107,6 +107,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // Seller sign-up 4.2: when a sign-up started is written once.
+    'identity.seller_sign_up_journeys': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['email_proven_at', 'had_account', 'request_id', 'seller_id'],
+    },
     // docs/design/data/identity.md section 7 (slice 5): ordinary tables, except the keys of a
     // role, which are added or removed and never edited.
     'identity.seller_access': {
@@ -1354,6 +1359,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'shipping_amount',
         'shipping_tax_amount',
         'tax_amount',
+        'updated_at',
+      ],
+    },
+    // Seller sign-up 4.2: which sign-up a row is about and when it started stay.
+    'reporting.seller_sign_ups': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'address_at',
+        'approved_at',
+        'business_at',
+        'email_proven_at',
+        'first_product_at',
+        'first_sale_at',
+        'seller_id',
+        'store_at',
+        'submitted_at',
         'updated_at',
       ],
     },

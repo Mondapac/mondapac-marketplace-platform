@@ -38,6 +38,7 @@ import type {
   DeliveryCostsKpis,
   MarketTargetKpis,
   SameDayShare,
+  SellerSignUpsKpis,
 } from '../../src/dashboard/kpi-types.ts';
 import { HIGHLIGHTS, THIN_HIGHLIGHTS } from '../../src/dashboard/highlights.fixture.ts';
 import {
@@ -791,6 +792,48 @@ const cardsAnswer: Partial<AdminKpis> =
                             },
                           }
                         : {};
+/** The seller sign-ups of the period; `few` is below the five the API needs for a share or a time. */
+const signUps = (counts: readonly number[], medians: readonly number[]): SellerSignUpsKpis => {
+  const started = counts[0] ?? 0;
+  const bp = (n: number, of: number) => (of < 5 ? null : Math.round((n / of) * 10_000));
+  return {
+    stages: SIGN_UP_STAGES.map((stage, i) => ({
+      stage,
+      count: counts[i] ?? 0,
+      ofStartedBp: bp(counts[i] ?? 0, started),
+      ofPreviousBp: i === 0 ? null : bp(counts[i] ?? 0, counts[i - 1] ?? 0),
+      medianSeconds: i === 0 || (counts[i] ?? 0) < 5 ? null : (medians[i - 1] ?? null),
+    })),
+    startToSubmittedSeconds: (counts[5] ?? 0) < 5 ? null : 345_600,
+  };
+};
+const SIGN_UP_STAGES = [
+  'started',
+  'emailProven',
+  'business',
+  'store',
+  'address',
+  'submitted',
+  'approved',
+  'firstProduct',
+  'firstSale',
+] as const;
+const SIGN_UP_MEDIANS = [95, 9000, 700, 260, 260_000, 90_000, 400_000, 1_100_000];
+const sellerSignUps: AdminKpis['sellerSignUps'] = !allowedOf(analyticsKeys).sellerSignUps
+  ? null
+  : scenario === 'ops-failed'
+    ? { status: 'error' }
+    : {
+        status: 'ok',
+        kpis: signUps(
+          scenario === 'empty'
+            ? []
+            : scenario === 'sign-ups-few'
+              ? [4, 3, 2, 1, 1, 1, 0, 0, 0]
+              : [1286, 1071, 652, 544, 541, 433, 320, 104, 12],
+          SIGN_UP_MEDIANS,
+        ),
+      };
 const analyticsAnswer =
   analytics === 'finance'
     ? financeAnswer()
@@ -801,7 +844,7 @@ const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
     : kpis.kind === 'ok'
-      ? { ...kpis, value: { ...kpis.value, ...analyticsAnswer } }
+      ? { ...kpis, value: { ...kpis.value, sellerSignUps, ...analyticsAnswer } }
       : kpis;
 
 function PanelShell({ children }: { readonly children: ReactNode }) {

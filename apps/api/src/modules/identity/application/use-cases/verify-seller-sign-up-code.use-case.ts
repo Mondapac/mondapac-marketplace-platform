@@ -21,6 +21,7 @@ import { blockAfterFailure, reservationVerdict } from '../../domain/throttle';
 import { recordEmailCodeAttempt } from '../email-code/email-code-session';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
+import type { SellerSignUpJourneyRepository } from '../ports/seller-sign-up-journey.repository';
 import type { SellerSignUpRequestRepository } from '../ports/seller-sign-up-request.repository';
 import type { SellerSignUpSecrets } from '../ports/seller-sign-up-secrets';
 import type { ThrottleKeys } from '../ports/session-secrets';
@@ -60,6 +61,7 @@ export type VerifySellerSignUpCodeFailure =
 export interface VerifySellerSignUpCodeDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly sellerSignUps: SellerSignUpRequestRepository;
+  readonly sellerSignUpJourneys: SellerSignUpJourneyRepository;
   readonly sellerSignUpSecrets: SellerSignUpSecrets;
   readonly throttles: ThrottleRepository;
   readonly keys: ThrottleKeys;
@@ -154,7 +156,7 @@ export class VerifySellerSignUpCode extends UseCase<
     code: string,
   ): Promise<Decided> {
     const { market } = context;
-    const { sellerSignUps, throttles } = this.deps;
+    const { sellerSignUps, sellerSignUpJourneys, throttles } = this.deps;
     const now = this.deps.clock.now();
     const refuse = async (outcome: string, decided: Decided): Promise<Decided> => {
       await this.record(context, client, null, outcome, now);
@@ -218,9 +220,11 @@ export class VerifySellerSignUpCode extends UseCase<
       // A concurrent check verified it first; this one is refused, that one goes on.
       return refuse('email-code.expired', EXPIRED);
     }
+    await sellerSignUpJourneys.emailProven(market, request.id, now);
     const account = await this.deps.accounts.findByEmail(market, 'seller', request.emailNormalized);
     if (account !== null && !account.canBeClaimed) {
       await sellerSignUps.markCompleted(market, request.id, now);
+      await sellerSignUpJourneys.hadAccount(market, request.id);
       await this.record(context, client, account.state.id, 'email-code.account-exists', now);
       return ok({ code: 'account-exists' });
     }
