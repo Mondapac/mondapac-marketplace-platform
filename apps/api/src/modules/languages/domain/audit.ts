@@ -94,6 +94,23 @@ export const TranslationTakenBack = defineAuditAction({
 });
 
 /**
+ * A release cut one text into several, so the system copied a piece of the translation `from` to this new row,
+ * with its status, author and approver. The history rows of the new row are copies too, with the old times.
+ */
+export const TranslationCarriedOver = defineAuditAction({
+  action: 'languages.translation.carried-over',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: {
+    from: auditField.id(),
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    status: auditField.enumOf(TRANSLATION_STATUSES),
+    author: auditField.enumOf(AUTHOR_KINDS),
+  },
+});
+
+/**
  * A person approved AI drafts of one panel area together, after reading `sample` of them. One row per unit
  * of work; every text has its own `approve` row in the history. The area's name is free text and not here.
  */
@@ -275,6 +292,7 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   TranslationSaved,
   TranslationApproved,
   TranslationTakenBack,
+  TranslationCarriedOver,
   TranslationsApprovedInBulk,
   TranslationsExported,
   TranslationsImported,

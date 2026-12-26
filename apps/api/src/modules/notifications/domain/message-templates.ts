@@ -1,4 +1,6 @@
-// The texts of every message `notifications` sends, kept as data (Phase 6 package 4). A template
+// The texts of the messages of `notifications` that have no typed parts yet, kept as data (Phase 6
+// package 4). The customer's order mails, cart reminders and review requests are typed parts in
+// platform/mail/texts/parts (docs/modules/notifications/mail-texts.md); the others follow. A template
 // is a plain string with `{name}` slots; a value is filled in one pass, so a value that itself
 // holds `{name}` is never expanded again. Texts are written per language; a Market's locale
 // picks the language (exact locale, then its language part, then English), so a new language is
@@ -7,30 +9,11 @@
 // template names its family (TEMPLATE_FAMILY).
 
 export type TemplateId =
-  | 'order-confirmation'
-  | 'order-confirmation-accepted'
-  | 'order-confirmation-awaiting'
-  | 'order-accepted'
-  | 'order-ready'
   | 'seller-new-order'
   | 'seller-order-disputed'
   | 'seller-first-product-live'
   | 'seller-no-product-yet'
-  | 'order-shipped'
-  | 'item-unavailable-refund'
-  | 'order-ready-pickup'
-  | 'order-refunded'
-  | 'part-rejected'
-  | 'part-expired'
-  | 'part-not-ready'
-  | 'part-not-collected'
-  | 'part-cancelled-by-customer'
-  | 'order-cancelled'
   | 'marketing-footer'
-  | 'cart-reminder-first'
-  | 'cart-reminder-second'
-  | 'review-request-first'
-  | 'review-request-second'
   | 'welcome'
   | 'welcome-offer'
   | 'coupon-ending'
@@ -48,30 +31,11 @@ export type TemplateId =
 export type MessageFamily = 'account' | 'security' | 'order' | 'refund' | 'cancelled' | 'marketing';
 
 export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
-  'order-confirmation': 'order',
-  'order-confirmation-accepted': 'order',
-  'order-confirmation-awaiting': 'order',
-  'order-accepted': 'order',
-  'order-ready': 'order',
-  'order-ready-pickup': 'order',
-  'order-shipped': 'order',
   'seller-new-order': 'account',
   'seller-order-disputed': 'account',
   'seller-first-product-live': 'account',
   'seller-no-product-yet': 'account',
-  'item-unavailable-refund': 'refund',
-  'order-refunded': 'refund',
-  'part-rejected': 'refund',
-  'part-expired': 'refund',
-  'part-not-ready': 'refund',
-  'part-not-collected': 'refund',
-  'part-cancelled-by-customer': 'refund',
-  'order-cancelled': 'cancelled',
   'marketing-footer': 'marketing',
-  'cart-reminder-first': 'marketing',
-  'cart-reminder-second': 'marketing',
-  'review-request-first': 'marketing',
-  'review-request-second': 'marketing',
   welcome: 'marketing',
   'welcome-offer': 'marketing',
   'coupon-ending': 'marketing',
@@ -134,107 +98,6 @@ type TemplateSet = Readonly<Record<string, TemplateText>> & { readonly en: Templ
 const lines = (...rows: string[]): string => rows.join('\n');
 
 const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
-  'order-confirmation': {
-    en: {
-      subject: 'Order confirmation',
-      body: lines(
-        'Order confirmation',
-        '',
-        'Thank you. Your payment was received and your order is confirmed.',
-        '',
-        'Order reference: {reference}',
-        '',
-        'Items:',
-        '{items}',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // The Market accepts at payment: one mail confirms the payment and says the seller has the order.
-  'order-confirmation-accepted': {
-    en: {
-      subject: 'Order confirmation',
-      body: lines(
-        'Order confirmation',
-        '',
-        'Thank you. Your payment was received and your order is confirmed. The seller has accepted it and will start preparing it now.',
-        '',
-        'Order reference: {reference}',
-        '',
-        'Items:',
-        '{items}',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // The Market needs each seller to accept: the buyer is told what happens next, and that the
-  // money comes back in full if the seller does not.
-  'order-confirmation-awaiting': {
-    en: {
-      subject: 'Order confirmation',
-      body: lines(
-        'Order confirmation',
-        '',
-        'Thank you. Your payment was received. Each seller now has to accept its part of your order, and we will email you when it does.',
-        'If a seller cannot or does not accept in time, that part is cancelled and you are refunded in full. Until a seller marks its part ready, you can also cancel that part yourself from your order page.',
-        '',
-        'Order reference: {reference}',
-        '',
-        'Items:',
-        '{items}',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // A seller accepted its part (the seller was asked to). Not sent when the order was accepted at
-  // payment: the confirmation says so.
-  'order-accepted': {
-    en: {
-      subject: 'A seller accepted your order',
-      body: lines(
-        'A seller accepted your order',
-        '',
-        'Good news: a seller has accepted its part of your order and is preparing it now. We will email you when it is ready.',
-        '',
-        'Order reference: {reference}',
-        '',
-        'Until the seller marks it ready you can still cancel that part from your order page.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // The seller said a delivered order (instant, same day or scheduled) is ready; the courier takes
-  // it from here and the Shipped mail follows. Pickup has its own text.
-  'order-ready': {
-    en: {
-      subject: 'Your order is ready',
-      body: lines(
-        'Your order is ready',
-        '',
-        'Good news: a seller has prepared part of your order. It is ready for the delivery partner to collect for your delivery. We will email you again when it is on its way.',
-        '',
-        'Order reference: {reference}',
-        '',
-        'From now on this part can no longer be cancelled on the site. If you need help, use "Get help with this order".',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
   'seller-new-order': {
     en: {
       subject: 'New order',
@@ -308,204 +171,6 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
       ),
     },
   },
-  'order-shipped': {
-    en: {
-      subject: 'Shipped',
-      body: lines(
-        'Shipped',
-        '',
-        'Good news: a seller has shipped part of your order.',
-        '',
-        'Order reference: {reference}',
-        'Carrier: {carrier}{tracking}',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // Order detail decision 6: the seller marked units unavailable before the order was ready and
-  // they were refunded at once. The amount and unit count only: no product, seller or card data.
-  'item-unavailable-refund': {
-    en: {
-      subject: 'Part of your order is unavailable',
-      body: lines(
-        'Part of your order is unavailable',
-        '',
-        'Sorry: a seller could not supply part of your order, so we have refunded it.',
-        '',
-        'Order reference: {reference}',
-        'Items not supplied: {units}',
-        'Refunded: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // The seller said a pickup order is ready. The 4-digit pickup code is NOT in the mail: only the
-  // signed-in buyer reads it, on the order page (pickup-code.ts), so a forwarded or read mail
-  // cannot hand the goods to someone else. The shop's address is not in it either (it may be a
-  // home): the mail says where to find both.
-  'order-ready-pickup': {
-    en: {
-      subject: 'Your order is ready for pickup',
-      body: lines(
-        'Your order is ready for pickup',
-        '',
-        'Good news: a seller has prepared part of your order and it is waiting for you.',
-        '',
-        'Order reference: {reference}',
-        '',
-        'Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.',
-        '',
-        'View your order, pickup code and address (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // Seller accept flow, phase 4: one seller's part was cancelled and refunded in full. The amount
-  // only: no reason text the seller typed, no card or seller data.
-  'part-rejected': {
-    en: {
-      subject: 'A seller could not take part of your order',
-      body: lines(
-        'A seller could not take part of your order',
-        '',
-        'Sorry: a seller could not fill part of your order, so that part was cancelled.',
-        '',
-        'Order reference: {reference}',
-        'Refunded in full: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  'part-expired': {
-    en: {
-      subject: 'Part of your order was cancelled',
-      body: lines(
-        'Part of your order was cancelled',
-        '',
-        'Sorry: a seller did not answer in time, so its part of your order was cancelled.',
-        '',
-        'Order reference: {reference}',
-        'Refunded in full: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  'part-not-ready': {
-    en: {
-      subject: 'Part of your order was cancelled',
-      body: lines(
-        'Part of your order was cancelled',
-        '',
-        'Sorry: a seller did not get its part of your order ready in time, so that part was cancelled.',
-        '',
-        'Order reference: {reference}',
-        'Refunded in full: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  'part-not-collected': {
-    en: {
-      subject: 'Part of your order was cancelled',
-      body: lines(
-        'Part of your order was cancelled',
-        '',
-        'Your pickup order was not collected from the shop in time, so that part was cancelled.',
-        '',
-        'Order reference: {reference}',
-        'Refunded in full: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  'part-cancelled-by-customer': {
-    en: {
-      subject: 'You cancelled part of your order',
-      body: lines(
-        'You cancelled part of your order',
-        '',
-        'As you asked, that part of your order was cancelled.',
-        '',
-        'Order reference: {reference}',
-        'Refunded in full: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days. If your order has other sellers, their parts go on as before.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // An admin refunded part of an order. The amount and the reason's plain words only.
-  'order-refunded': {
-    en: {
-      subject: 'Your refund',
-      body: lines(
-        'Your refund',
-        '',
-        'We have refunded part of your order. Reason: {reason}.',
-        '',
-        'Order reference: {reference}',
-        'Refunded: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
-  // An admin cancelled the order and refunded all of it.
-  'order-cancelled': {
-    en: {
-      subject: 'Your order was cancelled',
-      body: lines(
-        'Your order was cancelled',
-        '',
-        'Your order has been cancelled and refunded in full.',
-        '',
-        'Order reference: {reference}',
-        'Refunded: {amount}',
-        '',
-        'The refund goes back the way you paid: to your card, your store credit, or both. Your bank may take a few days.',
-        '',
-        'View your order (you will be asked to sign in):',
-        '{orderUrl}',
-        '',
-      ),
-    },
-  },
   // Below every marketing mail (Spam Act 2003): who sends it, how to reach them, and a working
   // unsubscribe link. No subject: it is appended to the mail's own text.
   'marketing-footer': {
@@ -516,70 +181,6 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'You receive this email because you agreed to marketing email from {senderName}.',
         'Unsubscribe at any time: {unsubscribeUrl}',
         'Contact us: {contactEmail}',
-      ),
-    },
-  },
-  // The abandoned-cart email (personalization 1c), a marketing mail: the marketing footer is
-  // appended. Only a count and the cart page link: no product, price or name.
-  'cart-reminder-first': {
-    en: {
-      subject: 'You left something in your cart',
-      body: lines(
-        'Your cart is waiting',
-        '',
-        'Items in your cart: {lineCount}',
-        'They are not reserved, and prices and stock may change.',
-        '',
-        'View your cart (you will be asked to sign in):',
-        '{cartUrl}',
-        '',
-      ),
-    },
-  },
-  'cart-reminder-second': {
-    en: {
-      subject: 'Your cart is still waiting',
-      body: lines(
-        'Still thinking it over?',
-        '',
-        'Items in your cart: {lineCount}',
-        'This is our last reminder about this cart.',
-        '',
-        'View your cart (you will be asked to sign in):',
-        '{cartUrl}',
-        '',
-      ),
-    },
-  },
-  // The "How was your order?" email (reviews v2 phase 5), a marketing mail: the marketing footer is
-  // appended. Only the link to the buyer's reviews page: no product, seller, price or name.
-  'review-request-first': {
-    en: {
-      subject: 'How was your order?',
-      body: lines(
-        'Tell us how it went',
-        '',
-        'Your order was delivered a couple of days ago. We hope everything arrived well.',
-        'Rate the seller and review what you bought. It takes a minute and helps other shoppers choose.',
-        '',
-        'Review your order (you will be asked to sign in):',
-        '{reviewsUrl}',
-        '',
-      ),
-    },
-  },
-  'review-request-second': {
-    en: {
-      subject: 'A quick review of your order?',
-      body: lines(
-        'Still time to review your order',
-        '',
-        'Your order was delivered last week. Your rating and review help other shoppers and the seller.',
-        'This is our last reminder about this order.',
-        '',
-        'Review your order (you will be asked to sign in):',
-        '{reviewsUrl}',
-        '',
       ),
     },
   },

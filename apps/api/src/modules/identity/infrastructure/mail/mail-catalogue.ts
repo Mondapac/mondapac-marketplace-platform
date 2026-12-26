@@ -1,5 +1,6 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
+import { registeredMailId } from '../../../../platform/mail/texts/mail-registry';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../../platform/market-config/market-config';
 import {
@@ -234,6 +235,8 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       }
       return name as MailKey;
     };
+    const id = registeredMailId(prefix);
+    if (id === null) throw new Error(`${prefix} is not in the registry of mails`);
     const values: Record<string, string> = {};
     if (mail.template === 'sign-in-code' || mail.template === 'credit-confirmation-code') {
       return this.composeCode(market, locale, mail);
@@ -340,7 +343,12 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     ].join('\n\n');
     // Subjects carry no personal data and no reason text (`ux.md` 3.4): the constructor refused
     // a catalogue that puts the reason in a subject (ReasonInSubjectError).
-    return { subject: line(key('subject')), text: `${text}\n`, family: identityMailFamily(mail) };
+    return {
+      mail: id,
+      subject: line(key('subject')),
+      text: `${text}\n`,
+      family: identityMailFamily(mail),
+    };
   }
 
   /**
@@ -384,7 +392,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       ),
       line('identity.mail.common.footer'),
     ].join('\n\n');
-    return { subject, text: `${text}\n`, family: identityMailFamily(mail) };
+    return { mail: own, subject, text: `${text}\n`, family: identityMailFamily(mail) };
   }
 
   /** How long a change of the sign-in details locks store credit; null where none can be spent. */

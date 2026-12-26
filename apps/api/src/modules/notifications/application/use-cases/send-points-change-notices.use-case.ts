@@ -182,6 +182,7 @@ export class SendPointsChangeNotices extends UseCase<
         translated: await buyerTexts(this.deps, context, accountId),
       });
       await transport.send({
+        mail: 'notifications.points-change',
         to: to.value,
         from: policy.mailSender(context.market),
         subject,

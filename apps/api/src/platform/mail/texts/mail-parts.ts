@@ -1,0 +1,79 @@
+// What a mail is made of (email texts plan PR 0.1). Types only, so that every reader can load the
+// data beside it: `identity` and `notifications` compose from it, `languages` moves translations with
+// it, and the manifest generator (packages/translation-kit) reads the files of `parts/` through Node's
+// type stripping. Those files therefore import types only.
+import type { MailFamily } from '../layout/email-tokens';
+
+/**
+ * What a part is, and so how the layout shows it (email standard section 4). Nothing about the look
+ * is worked out from the words. The first group is a text; the second is a label beside a value that
+ * the platform fills in; the third belongs to the part before it.
+ */
+export const TEXT_PART_TYPES = [
+  'subject',
+  'heading',
+  'paragraph',
+  'info',
+  'security',
+  'detail',
+  'small-print',
+  'footer-line',
+] as const;
+export const VALUE_PART_TYPES = ['fact', 'items', 'amount', 'count', 'code', 'button'] as const;
+export const NOTE_PART_TYPES = ['amount-note', 'count-note', 'button-note'] as const;
+
+export type TextPartType = (typeof TEXT_PART_TYPES)[number];
+export type ValuePartType = (typeof VALUE_PART_TYPES)[number];
+export type NotePartType = (typeof NOTE_PART_TYPES)[number];
+export type MailPartType = TextPartType | ValuePartType | NotePartType;
+
+/**
+ * Why nobody may edit a part: `data` is the label of a value of the platform, `safety` a sentence
+ * that protects the reader, `shared` a sentence that several mails say in the same words, `condition` a
+ * promise or a limit that the buyer may hold us to.
+ */
+export type MailPartLock = 'data' | 'safety' | 'shared' | 'condition';
+
+interface PartBase {
+  /** Unique in the mail; the last piece of its translation key. */
+  readonly id: string;
+  /** What the panel calls the part. */
+  readonly name: string;
+  /** The English text. In a value part it is the label; the value never stands in it. */
+  readonly text: string;
+  /** Null: the text may be edited. */
+  readonly lock: MailPartLock | null;
+  /**
+   * Where the part starts in the plain text: a new paragraph (the default), a new line of the same
+   * paragraph, or the same line after a space. A button's note always stands beside its label.
+   */
+  readonly gap?: 'line' | 'space';
+  /** The slots the text may hold, and those it must hold. Absent: none. */
+  readonly slots?: { readonly allowed: readonly string[]; readonly required: readonly string[] };
+}
+
+export interface TextPart extends PartBase {
+  readonly type: TextPartType | NotePartType;
+  /** The text opens with a greeting before a colon ("Good news: …"), which the preview line leaves out. */
+  readonly greeting?: true;
+}
+
+export interface ValuePart extends PartBase {
+  readonly type: ValuePartType;
+  /** The slot that holds the value: always locked. */
+  readonly value: string;
+  /** Left out of the mail when the slot has no value. */
+  readonly optional?: true;
+  /** A button on one line of the plain text ("Label: link") instead of the link on its own line. */
+  readonly inline?: true;
+}
+
+export type MailPart = TextPart | ValuePart;
+
+/** The texts of one mail: what the composer needs. */
+export interface MailTexts {
+  readonly family: MailFamily;
+  readonly parts: readonly MailPart[];
+  /** An example of every slot, for a preview. Never a real person's data. */
+  readonly samples: Readonly<Record<string, string>>;
+}

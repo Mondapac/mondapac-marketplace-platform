@@ -151,6 +151,7 @@ export class SendInvitationMail extends UseCase<
         : { template: 'invitation', population, url: url.toString(), lifetimeMinutes },
     );
     await this.deps.transport.send({
+      mail: composed.mail,
       to: email.typed,
       from: policy.mailSender(market),
       subject: composed.subject,

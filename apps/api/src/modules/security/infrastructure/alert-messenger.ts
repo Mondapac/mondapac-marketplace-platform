@@ -31,6 +31,7 @@ export class MailAlertMessenger implements AlertMessenger {
     const { fromAddress, fromName } = this.markets.get(market.marketId).identity.mail;
     try {
       await this.mail.send({
+        mail: 'security.alert',
         to: member.email,
         from: { address: fromAddress, name: fromName },
         subject: message.subject,

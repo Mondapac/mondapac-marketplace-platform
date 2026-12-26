@@ -310,6 +310,7 @@ export async function sendAutomaticMail(
       accountId,
       kind: 'offers',
       topic: 'offers',
+      mail: `notifications.${moment.template}`,
       translated,
       subject: mail.subject,
       text: mail.text,

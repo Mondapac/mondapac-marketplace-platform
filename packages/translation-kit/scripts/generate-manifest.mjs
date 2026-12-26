@@ -3,12 +3,13 @@
 // manifest is built from the same commit as the code that is released.
 //
 // Sources: the buyer site's English (apps/web/messages/en.json), the buyer mails of the identity
-// catalogue (config/locales/en/identity.json) and the buyer-facing order and cart mail templates
-// (apps/api/src/modules/notifications/domain/message-templates.ts, read as TypeScript by Node's
-// own type stripping: that file imports nothing), and the English of the two panels
+// catalogue (config/locales/en/identity.json), the mails with typed parts (every file of
+// apps/api/src/platform/mail/texts/parts: one key per part, `<mail id>.<part id>`), the other buyer
+// mail templates (apps/api/src/modules/notifications/domain/message-templates.ts), both read as
+// TypeScript by Node's own type stripping (they import types only), and the English of the two panels
 // (apps/admin/messages/en.json, apps/seller/messages/en.json).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -31,6 +32,13 @@ for (const [id, family] of Object.entries(templates.TEMPLATE_FAMILY)) {
   if (typeof text.subject === 'string')
     notifications.set(`notifications.${id}.subject`, text.subject);
   notifications.set(`notifications.${id}.body`, text.body);
+}
+const partsDir = path.join(root, 'apps/api/src/platform/mail/texts/parts');
+for (const file of readdirSync(partsDir).filter((name) => name.endsWith('.ts'))) {
+  const { MAIL_PARTS } = await import(pathToFileURL(path.join(partsDir, file)).href);
+  for (const [mail, { parts }] of Object.entries(MAIL_PARTS)) {
+    for (const part of parts) notifications.set(`${mail}.${part.id}`, part.text);
+  }
 }
 for (const [row, english] of Object.entries(templates.POINTS_CHANGE_ROWS)) {
   notifications.set(`notifications.points-change.${row}`, english);

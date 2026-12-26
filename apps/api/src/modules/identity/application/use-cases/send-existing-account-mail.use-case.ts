@@ -120,6 +120,7 @@ export class SendExistingAccountMail extends UseCase<
         url: target,
       });
       await this.deps.transport.send({
+        mail: composed.mail,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
         subject: composed.subject,
