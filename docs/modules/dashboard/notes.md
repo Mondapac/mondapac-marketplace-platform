@@ -941,7 +941,7 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
   made here (`domain/seller-map-*.ts`), so one seller's place or sales leaves the API only with the key for it.
 - **Sums.** `total` = `rows` + `notOnMap`. `withoutCircle` is a figure of its own, not a term.
   Opening a group never moves anyone: its total is its row one level up (tested with 5,000 sellers).
-- **No council known** (Australia until its boundaries are in): `settings.councilLabel` and `rowKind` are null and an
+- **No council known** (a Market without a council file; Australia has its own since 2026-12-26): `settings.councilLabel` and `rowKind` are null and an
   area has no rows. Its total, circles and remainder are complete without them.
 - **`selling`** says why Selling is null: `before-first-order`, `error` or `hidden`. Then show "Approved", never "Not selling".
 - **Money.** `shown`, `merged` (in `otherAreas`) or `withheld`; never a zero in place of the last two. It is of
@@ -980,7 +980,7 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
   key of a postcode. The Sellers list shows each seller's area anyway.
 - **For the map page (PR 5):** "Not on the map" links the figure `withoutCircle`, not the remainder `notOnMap`. Before it calls
   `keepPostcode`, a postcode that no list took must also be cleared when another panel page opens and at sign-out.
-- **Not here:** a filter by council, until its file is in (`FE-20261225-seller-map-council-boundaries`).
+- **Not here:** a filter by council (`FE-20261226-sellers-list-council-filter`).
 
 ## Seller map: the page and the Activity view (seller map PR 5, 2026-12-26)
 
@@ -1006,7 +1006,7 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **The postcode request** takes `postcode` or `sellerId`, so that a store is found by its name without its postcode reaching the
   browser first. A store without a postcode on the map: 400 `not-on-map`.
 - **A service area without councils** shows its ten postcodes with the most sellers in the table's place, with the key of
-  postcodes only. The council table takes over once the file is in.
+  postcodes only. With councils (Australia since 2026-12-26) the council table takes its place.
 - **Selling unknown** (no order yet, orders failed, no key): cards, legend and tables say Approved and Waiting, never Not selling.
 - **A kept postcode** is dropped when any page but the Sellers list opens (sign-in pages too), when such a page
   comes back from the browser's memory, and at sign-out. After a minute no list takes it.
@@ -1041,7 +1041,7 @@ and the API refuses it.
 - **Worth a look** (`worth.ts`) is worked out in the panel from what the API already answered, by fixed rules, never by a model:
   the place with the most approved sellers without an order (three at least, not for a single day), the postcodes with nobody within the far
   distance, and the sellers who wait for approval. At most these three; no line, no card.
-- **The council** column and filter of the tables come with the council file (`FE-20261225-seller-map-council-boundaries`).
+- **The council** column and filter of the tables show where the Market has a council file.
 - **Not checked yet:** the Coverage colours over the real street map; the owner's word on them is needed before the merge.
 
 ## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)

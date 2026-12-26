@@ -57,7 +57,13 @@ const base = {
   postcodesInScope: 7,
   whyNotSelling: WHY,
 } as const;
-const row = (kind: 'region' | 'area', code: string, name: string, of: Counts, lng = 20) => ({
+const row = (
+  kind: 'region' | 'area' | 'council',
+  code: string,
+  name: string,
+  of: Counts,
+  lng = 20,
+) => ({
   kind,
   code,
   name,
@@ -277,6 +283,30 @@ describe('the levels of the seller map', () => {
     expect(within(table).getByRole('row', { name: /South/ }).textContent).toBe('South0None');
     fireEvent.click(within(table).getByRole('link', { name: 'South' }));
     expect(window.location.search).toBe('?period=30d&region=ZS');
+  });
+
+  it('stays in the service area when the circle of a council is pressed', async () => {
+    at(AREA_ADDRESS);
+    serve({
+      totals: () => ({
+        ...AREA,
+        rowKind: 'council',
+        rows: [
+          row('council', 'z-1', 'West Zed', counts(), 19.9),
+          row('council', 'z-2', 'East Zed', counts(), 20.1),
+        ],
+        // A viewer who may not see a postcode gets the councils on the map.
+        postcodes: null,
+      }),
+    });
+    render(page({ id: '30d' }, false));
+    fireEvent.click(await circle(/^West Zed: 5 sellers/));
+    // The map moves; the level, its answer and the address stay.
+    await waitFor(() =>
+      expect((document.activeElement as HTMLElement).dataset['circle']).toBeUndefined(),
+    );
+    expect(asked('/totals')).toEqual([{ period: '30d', region: 'ZR', area: 'zed-city' }]);
+    expect(window.location.pathname + window.location.search).toBe(AREA_ADDRESS);
   });
 
   it('shows the country for a link to a place that is gone', async () => {

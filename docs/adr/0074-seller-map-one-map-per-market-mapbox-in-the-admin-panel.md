@@ -84,14 +84,13 @@ would get a box around the whole globe. The script refuses such a region with a 
 
 ### 5. Councils
 1. Council shapes come from an official open source, committed under `config/council-areas/<MARKET>/` with a
-   NOTICE, as the postal areas are. They are the statistics office's approximation of the legal borders: right for
-   grouping counts, never for a legal question.
-2. A postcode belongs to the council that covers **the largest part of its area**. The one table that says so is
-   in the index file; nobody works it out again.
-3. **Australia's file is not in yet.** Source: Australian Bureau of Statistics, ASGS Edition 3, Local Government
-   Areas, CC BY 4.0, checked on 2026-12-25 and fit for our use. The bureau's site and data.gov.au are closed until
-   4 January 2027, and no unofficial copy was taken. Until the file is in, no council is known, the city view has no
-   council table, and "totals down to council" means down to the service area.
+   NOTICE, as the postal areas are. They are simplified: right for grouping counts, never for a legal question.
+2. A postcode belongs to the council that covers **the largest part of its area**, and to none when at least half of it
+   is in no council. The one table that says so is in the index file; nobody works it out again.
+3. **Australia:** Local Government Areas of Geoscape's Administrative Boundaries, given to the public by Geoscience
+   Australia (Digital Atlas of Australia) under CC BY 4.0, edition of May 2025, read on 2026-12-26. The first choice,
+   the statistics bureau's edition, could not be fetched: its site was closed until 4 January 2027. Areas without a
+   council of their own ("Unincorporated") are in the source and keep its name; Canberra and Norfolk Island have none.
 
 ### 6. Where the figures come together
 `dashboard` joins (ADR-0050). `sellers` gives id, postcode, status and activity in bulk; `reporting` gives totals

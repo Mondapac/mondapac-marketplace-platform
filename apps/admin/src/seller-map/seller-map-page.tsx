@@ -155,7 +155,12 @@ export function SellerMapPage({
   const pick = (spot: Pick<Spot, 'kind' | 'code'>) => {
     if (spot.kind === 'postcode') void openAt({ postcode: spot.code });
     else if (spot.kind === 'region') map.go({ region: spot.code, area: null });
-    else map.go({ region: at.region, area: spot.code });
+    else if (spot.kind === 'area') map.go({ region: at.region, area: spot.code });
+    else {
+      // A council has no level below it: the map only goes closer.
+      const centre = totals?.rows.find(({ code }) => code === spot.code)?.centre;
+      if (centre != null) canvas.current?.show(centre);
+    }
   };
   const close = () => {
     const code = opened?.postcode ?? null;
