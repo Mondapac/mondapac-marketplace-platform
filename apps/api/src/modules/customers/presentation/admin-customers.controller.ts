@@ -99,7 +99,7 @@ export class AdminCustomersController {
       'in the wallet, points: true or false for usable points), `sort` (joined, name, ' +
       'email, last-order, orders, spent) and `direction`. With `page` (and `pageSize`, at most 100) ' +
       'the answer carries `paging.total` (the page-number mode of the List paging setting, at most ' +
-      '10,000 rows deep); without it `cursor` and `limit` read the next page without a total. ' +
+      '1,000,000 rows deep); without it `cursor` and `limit` read the next page without a total. ' +
       'Each row carries `clubs` (the club level per program), `creditMinor` (the wallet balance) ' +
       'and `points` (available and pending); null means it cannot be shown, never zero, and `club.state` (shown, hidden, none, ' +
       'unavailable), `credit.state` and `points.state` (shown, hidden, off, unavailable) say why. They need ' +

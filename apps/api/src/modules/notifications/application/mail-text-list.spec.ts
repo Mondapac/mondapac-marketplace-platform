@@ -134,7 +134,18 @@ describe.each(['AU', 'ZZ'] as const)('the list of the emails in market %s', (cod
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.value;
   };
-  const ids = async (query: Query) => (await list(query)).items.map((row) => row.id);
+  /** The rows of every page: there are more emails than fit on the longest one. */
+  const rowsOf = async (query: Query) => {
+    const first = await list(query);
+    const rows = [...first.items];
+    for (let page = 2; rows.length < first.total!; page += 1) {
+      const { items } = await list({ ...query, page: String(page) });
+      if (items.length === 0) break;
+      rows.push(...items);
+    }
+    return rows;
+  };
+  const ids = async (query: Query) => (await rowsOf(query)).map((row) => row.id);
   const counts = async (query: Query = {}) => {
     const result = await new CountMailTexts(gate, deps).execute(admin, query);
     if (!result.ok) throw new Error(JSON.stringify(result.error));
@@ -152,7 +163,8 @@ describe.each(['AU', 'ZZ'] as const)('the list of the emails in market %s', (cod
     const all = await ids({});
     expect(new Set(all).size).toBe(all.length);
     expect(all.length).toBeGreaterThanOrEqual(Object.keys(MAILS).length);
-    const { items, isEditingOn, editors } = await list();
+    const { isEditingOn, editors } = await list();
+    const items = await rowsOf({});
     expect(isEditingOn).toBe(false);
     // Whoever cannot be named any more is no choice of the filter.
     expect(editors).toEqual([

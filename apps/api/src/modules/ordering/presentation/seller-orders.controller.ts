@@ -162,7 +162,7 @@ export class SellerOrdersController {
     description:
       'The Market’s List paging setting, only with `page` (else 422 `needs-page`): `pages` answers ' +
       'the total, `prev-next` answers `hasNext` and no total. Default `pages`. Both stop at row ' +
-      '10,000 (`too-deep`); `hasNext` is false on the last reachable page.',
+      '1,000,000 (`too-deep`); `hasNext` is false on the last reachable page.',
   })
   @ApiQuery({
     name: 'q',

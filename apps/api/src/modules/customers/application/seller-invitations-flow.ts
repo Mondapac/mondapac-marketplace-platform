@@ -1,3 +1,4 @@
+import { MAX_PAGED_ROWS } from '../../../platform/list-query';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -5,7 +6,6 @@ import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { SellerAttributionDecided, SellerInviteLinkDrawn } from '../domain/audit';
-import { CUSTOMER_MAX_PAGED_ROWS } from '../domain/customer-list';
 import { isLocalDay } from '../domain/local-day';
 import { SellerAttributionChangedEvent } from '../domain/events';
 import {
@@ -595,7 +595,7 @@ export function parseAttributionPage(
         ? ATTRIBUTION_DEFAULT_PAGE_SIZE
         : wholeNumber(input['pageSize'], 1, ATTRIBUTION_MAX_PAGE_SIZE);
     if (size === null) return invalid('pageSize', 'range');
-    if ((page - 1) * size >= CUSTOMER_MAX_PAGED_ROWS) return invalid('page', 'range');
+    if ((page - 1) * size >= MAX_PAGED_ROWS) return invalid('page', 'range');
     return ok({
       selector: selector.value,
       direction,
@@ -615,7 +615,7 @@ export function parseAttributionPage(
     const match = typeof input['cursor'] === 'string' ? CURSOR.exec(input['cursor']) : null;
     if (match === null) return invalid('cursor', 'format');
     offset = Number(match[1]);
-    if (offset >= CUSTOMER_MAX_PAGED_ROWS) return invalid('cursor', 'range');
+    if (offset >= MAX_PAGED_ROWS) return invalid('cursor', 'range');
   }
   return ok({ selector: selector.value, direction, page: null, offset, limit });
 }
@@ -693,8 +693,8 @@ export async function listAttributions(
     paging:
       request.page === null || total === null
         ? null
-        : { total, page: request.page, pageSize: request.limit, maxRows: CUSTOMER_MAX_PAGED_ROWS },
-    nextCursor: more && nextOffset < CUSTOMER_MAX_PAGED_ROWS ? `o${nextOffset}` : null,
+        : { total, page: request.page, pageSize: request.limit, maxRows: MAX_PAGED_ROWS },
+    nextCursor: more && nextOffset < MAX_PAGED_ROWS ? `o${nextOffset}` : null,
   });
 }
 

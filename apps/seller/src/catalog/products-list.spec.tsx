@@ -661,21 +661,30 @@ describe('seller product list', () => {
   });
 
   it.each(['pages', 'prev-next'] as const)(
-    'stops at row 10,000 with "Narrow the list to see more." (%s)',
+    'stops at row 1,000,000 with "Narrow the list to see more." (%s)',
     async (paging) => {
-      open('page=400');
-      serve(() => page([row()], { page: 400, total: 12408 }));
+      open('page=40000');
+      serve(() => page([row()], { page: 40_000, total: 1_234_567 }));
       mount({ paging });
       await screen.findByText('Olive oil 1L');
       expect(screen.getByText('Narrow the list to see more.')).toBeTruthy();
-      expect(screen.getByText('9,976–9,976 of 12,408 products')).toBeTruthy();
+      expect(screen.getByText('999,976–999,976 of 1,234,567 products')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(true);
       if (paging === 'pages') {
-        expect(screen.queryByRole('button', { name: 'Page 401' })).toBeNull();
-        expect(screen.getByRole('button', { name: 'Page 400' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Page 40001' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Page 40000' })).toBeTruthy();
       }
     },
   );
+
+  it('pages to the last row of a list longer than 10,000 rows', async () => {
+    open('page=497');
+    serve(() => page([row()], { page: 497, total: 12408 }));
+    mount();
+    expect(await screen.findByText('12,401–12,401 of 12,408 products')).toBeTruthy();
+    expect(screen.queryByText('Narrow the list to see more.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Page 497' })).toBeTruthy();
+  });
 
   it('does not say it before the last reachable page', async () => {
     serve(() => page([row()], { total: 12408 }));
@@ -685,9 +694,9 @@ describe('seller product list', () => {
     expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(false);
   });
 
-  it('opens page 1 when the API refuses a page past row 10,000', async () => {
-    open('page=401&view=live');
-    serve((url) => (url.includes('page=401') ? 'range' : page([row()])));
+  it('opens page 1 when the API refuses a page past row 1,000,000', async () => {
+    open('page=40001&view=live');
+    serve((url) => (url.includes('page=40001') ? 'range' : page([row()])));
     mount();
     await waitFor(() => expect(address()).toBe('view=live'));
     expect(await screen.findByText('Olive oil 1L')).toBeTruthy();

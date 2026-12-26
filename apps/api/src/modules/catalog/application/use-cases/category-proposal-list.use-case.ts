@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   listPage,
   pageWindow,
   parseNamedInstantRange,
@@ -26,7 +27,6 @@ import {
 export const PROPOSAL_SORTS = ['created'] as const;
 export const PROPOSAL_PAGE_DEFAULT = 25;
 export const PROPOSAL_PAGE_MAX = 50;
-export const PROPOSAL_MAX_PAGE = 100;
 
 /**
  * The row actions of the Actions menu (the plan's table, row 12): `approve` and `reject` decide
@@ -118,7 +118,7 @@ export class CategoryProposalList extends UseCase<unknown, CategoryProposalListA
       defaultDirection: () => 'asc',
       pageDefault: PROPOSAL_PAGE_DEFAULT,
       pageMax: PROPOSAL_PAGE_MAX,
-      maxPage: PROPOSAL_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
       cursorIdOf: (value) =>
         typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value) ? value : null,
     });

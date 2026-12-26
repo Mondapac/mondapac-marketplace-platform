@@ -2990,6 +2990,33 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['end_kind', 'ended_at', 'ended_by'],
     },
+    // Tax section 1.6: what a correction says is written once; only its progress moves.
+    // DELETE reaches drafts only: triggers refuse the rest.
+    'catalog.product_tax_corrections': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'confirmed_at',
+        'finished_at',
+        'lease_expires_at',
+        'lease_holder',
+        'state',
+        'version',
+      ],
+    },
+    'catalog.product_tax_correction_items': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'handled_at',
+        'notice_attempts',
+        'notice_failed_at',
+        'notice_next_attempt_at',
+        'revision_id',
+        'seller_notified_at',
+        'skip_code',
+        'state',
+      ],
+    },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],

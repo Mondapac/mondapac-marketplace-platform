@@ -23,10 +23,10 @@ export const BASE = 'system-requests/admin';
 export const PROFILE_PATH = '/account/profile';
 export const QUEUE_PATH = '/system-requests';
 
-/** A page or a view count that is at the API's cap reads "10,000+". */
+/** A view count that is at the API's cap reads "10,000+"; the total of an open list is exact. */
 export const COUNT_CAP = 10_000;
-/** Page numbers stop at this row (the API's cap); the same number caps every view count. */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 
 export const VIEWS = [
   'needs-my-review',

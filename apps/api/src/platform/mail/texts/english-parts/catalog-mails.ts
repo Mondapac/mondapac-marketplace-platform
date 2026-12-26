@@ -197,6 +197,47 @@ export const MAIL_PARTS = {
     ],
     { product: 'P-7K3D9Q', fromCategory: 'Tea', toCategory: 'Black tea' },
   ),
+  // `yourProducts` is an English phrase ("3 of your products").
+  'catalog.tax-correction': account(
+    [
+      subject('We corrected the tax category of {yourProducts}', kept('yourProducts')),
+      {
+        ...opening('Our team corrected the tax category of {yourProducts}:', kept('yourProducts')),
+        holdsNext: true,
+      },
+      {
+        id: 'products',
+        type: 'paragraph',
+        name: 'Products and their tax categories',
+        text: '{products}',
+        lock: 'data',
+        slots: kept('products'),
+      },
+      condition(
+        paragraph(
+          'effect',
+          'What changes and what does not',
+          'The new tax category counts for orders placed from now on. Orders already placed, your prices and what you have on sale do not change.',
+        ),
+      ),
+      lockedNextStep(
+        'To see why, open the product in the seller panel and look at its history. If a change to one of these products is waiting for our review, open the product and submit it for review again.',
+      ),
+      {
+        // Locked: the footer says that replies are read because the body has these words (render-mail.ts).
+        id: 'questions',
+        type: 'paragraph',
+        name: 'Where to ask',
+        text: 'Do you think this is a mistake? Reply to this email or contact seller support from your panel.',
+        lock: 'shared',
+      },
+    ],
+    {
+      yourProducts: '2 of your products',
+      products:
+        '- Loose black tea, 500 g (P-7K3D9Q): from Taxable to GST-free\n- Mint tea, 20 bags (P-4M8T2X): from Taxable to GST-free',
+    },
+  ),
   // `offersShow` is an English phrase ("3 of your offers show"), because the verb goes with the number.
   'catalog.certificate-expiry': account(
     [

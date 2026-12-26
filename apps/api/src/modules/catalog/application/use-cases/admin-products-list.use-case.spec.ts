@@ -522,7 +522,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
       [{ q: ['a', 'b'] }, 'q', 'length'],
       [{ q: 'a\u0000b' }, 'q', 'format'],
       [{ page: 0 }, 'page', 'range'],
-      [{ page: 1001 }, 'page', 'range'],
+      [{ page: 40_001 }, 'page', 'range'],
       [{ page: -1 }, 'page', 'range'],
       [{ pageSize: 101 }, 'pageSize', 'range'],
       [{ pageSize: 1.5 }, 'pageSize', 'range'],

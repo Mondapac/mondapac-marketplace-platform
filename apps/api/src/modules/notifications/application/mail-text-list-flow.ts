@@ -10,6 +10,7 @@ import {
   type SheetWriter,
 } from '../../../platform/list-export';
 import {
+  MAX_LIST_PAGE,
   listPage,
   pageWindow,
   parseListQuery,
@@ -97,7 +98,7 @@ const LIST_SPEC: ListQuerySpec<MailTextSort> = {
   defaultDirection: (sort) => (sort === 'changed' ? 'desc' : 'asc'),
   defaultPageSize: 25,
   maxPageSize: 100,
-  maxPage: 100,
+  maxPage: MAX_LIST_PAGE,
 };
 
 export interface MailTextListDependencies extends MailTextDependencies {

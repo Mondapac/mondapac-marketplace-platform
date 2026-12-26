@@ -1717,7 +1717,7 @@ refuses, the seller `reviewer-notice` reservation is released (the Market one st
   revisions (no index in that order; the pending set is
   small); `name` = `(store_name_key, seller_id)` on `seller_files_market_id_store_name_key_idx`
   (NULLS LAST ascending, first descending, so the index can be read either way; the `seller_id`
-  tie needs an incremental sort). OFFSET is bounded to 10,000 rows. Revisit trigger: the p95 of
+  tie needs an incremental sort). OFFSET is bounded to 1,000,000 rows (a last page at 400,000 rows costs about as much as the count beside it). Revisit trigger: the p95 of
   `sellers.seller-list-query` above 200 ms, or a Market above 50,000 sellers; then a keyset per
   sort, or an index `(market_id, store_name_key, seller_id)`. Awaiting review sorted by `name` joins
   `seller_files` (same schema) and sorts the pending set: no index. The export reads 100-row OFFSET

@@ -51,7 +51,7 @@ const OPEN_ENDED = Number.MAX_SAFE_INTEGER;
 type Failure = 'refused' | 'unavailable';
 
 function failureOf(status: number, code: string): Failure {
-  // The API refused the query itself (a page past row 10,000, a closed value): asking again
+  // The API refused the query itself (a page past row 1,000,000, a closed value): asking again
   // can never work.
   return status === 400 && code === 'validation.failed' ? 'refused' : 'unavailable';
 }
@@ -538,7 +538,7 @@ export function OffersList({
               page,
               pageSize,
               pageSizes: PAGE_SIZES,
-              // The footer is never offered a page past row 10,000: a total above it is cut here
+              // The footer is never offered a page past row 1,000,000: a total above it is cut here
               // (the note above the rows says why).
               total:
                 mode === 'pages'

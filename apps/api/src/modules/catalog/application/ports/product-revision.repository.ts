@@ -56,9 +56,14 @@ export interface ProductRevisionRepository extends ProductRevisionDecisions {
 export interface ReviewDecision {
   readonly revisionId: Id<'ProductRevision'>;
   readonly outcome: 'published' | 'changes-requested';
+  /** How it was published: `reviewed` when left out, or by an admin's own correction. */
+  readonly publishKind?: 'reviewed' | 'admin-authored';
   /** The reason code of a changes request; null for an approval. */
   readonly reasonCode: string | null;
-  /** Why the reviewer published a tax category other than the category's; approvals only. */
+  /**
+   * Why the reviewer published a tax category other than the category's (approvals only), or why an
+   * admin corrected the tax category.
+   */
   readonly taxReason?: string | null;
   /** The checks the server derived for the revision (design 8.3a). */
   readonly requiredChecks: readonly string[];
@@ -106,8 +111,8 @@ export interface RevisionHistoryEntry {
 
 export interface ProductRevisionDecisions {
   /**
-   * Stores the decision of a reviewer (`published`/`reviewed` or `changes-requested`) in the open
-   * unit. One outcome per revision: a second decision on the same revision fails on the key.
+   * Stores the decision of an admin (`published`/`reviewed`, `published`/`admin-authored` or
+   * `changes-requested`) in the open unit. One outcome per revision: a second decision on the same revision fails on the key.
    */
   recordDecision(market: MarketContext, decision: ReviewDecision): Promise<void>;
 

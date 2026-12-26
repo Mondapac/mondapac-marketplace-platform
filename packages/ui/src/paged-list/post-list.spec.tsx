@@ -226,3 +226,44 @@ it.each([
   await waitFor(() => expect(reads()).toHaveLength(2));
   expect(reads()[1]).toContain(part);
 });
+
+it('pages to the last row of a list longer than 100 pages', async () => {
+  callApi.mockImplementation((_method: string, path: string, body?: { page?: number }) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      body: path.startsWith('lists/')
+        ? { items: [], canShare: false }
+        : {
+            items: [{ id: `row of page ${body?.page ?? 1}` }],
+            total: 27_306,
+            page: body?.page ?? 1,
+            pageSize: 25,
+            paging: 'pages',
+            hasNext: (body?.page ?? 1) < 1093,
+          },
+    }),
+  );
+  // Every button name carries its numbers, so the last page can be found.
+  const numbered = Object.assign(
+    (key: string, values?: Record<string, unknown>) =>
+      values === undefined ? key : `${key} ${Object.values(values).join(' ')}`,
+    { has: () => true },
+  );
+  render(
+    <PagedSuperList
+      config={config}
+      paging="pages"
+      accountId="a"
+      marketId="ZZ"
+      csrfToken="t"
+      runtime={{ ...runtime, useTranslations: () => numbered }}
+    />,
+  );
+  await screen.findByText('row of page 1');
+  fireEvent.click(screen.getByText('1093'));
+  await screen.findByText('row of page 1093');
+  expect(asked().at(-1)![2]).toMatchObject({ page: 1093, pageSize: 25 });
+  expect(screen.queryByText(/too-many/)).toBeNull();
+  expect(screen.queryByText('1094')).toBeNull();
+});

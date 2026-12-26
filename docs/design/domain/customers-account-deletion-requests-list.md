@@ -20,7 +20,7 @@ admin only and are refused to a seller, a buyer and an acting-as session.
   time (`to` excluded), `scheduledBefore` on the deletion date.
 - **Sort:** scheduled (default, earliest first), requested, cancelled, completed (newest first by
   default); a request not cancelled or not completed sorts last either way; the id breaks ties.
-- **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 10,000) or
+- **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 1,000,000) or
   Previous/Next with `cursor` and `limit`, earliest deletion first only (`page`, `pageSize`, `sort`
   and `direction` are refused with it). A total of a filter that is only a view comes from the
   counts.

@@ -220,7 +220,7 @@ export class AdminCommissionController {
       'Needs commission-payouts.settlement.view. The compact super list of the seller page ' +
       '(list 27). Filters: kind, side (credit or debit), q (an order or seller order id, exact), ' +
       'from and to (ISO instants on the recorded time), minAmount and maxAmount (minor units). ' +
-      'Page numbers: page, pageSize (default 25, at most 100; page x pageSize at most 10,000), ' +
+      'Page numbers: page, pageSize (default 25, at most 100; page x pageSize at most 1,000,000), ' +
       'sort (recorded, occurred, amount) and direction. Previous/Next: limit (default 50) and ' +
       'cursor, newest recorded first, with no page, pageSize, sort or direction. The totals ' +
       'cover every row of the seller, whatever the filter.',

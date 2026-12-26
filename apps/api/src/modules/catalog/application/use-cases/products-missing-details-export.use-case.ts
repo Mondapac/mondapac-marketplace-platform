@@ -1,3 +1,4 @@
+import { MAX_LIST_PAGE } from '../../../../platform/list-query';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -7,7 +8,6 @@ import { closedInput, invalid, type ValidationFailure } from '../brands/brand-vi
 import { readCatalogListInput } from '../lists/catalog-list-input';
 import { CSV_BOM, csvLine } from '../products/products-csv';
 import {
-  GAP_MAX_PAGE,
   GAP_PAGE_DEFAULT,
   GAP_PAGE_MAX,
   GAP_PAGE_SCAN_MAX,
@@ -128,7 +128,7 @@ export class ProductsMissingDetailsExport extends UseCase<
       defaultDirection: (sort) => (sort === 'missing' ? 'desc' : 'asc'),
       pageDefault: GAP_PAGE_DEFAULT,
       pageMax: GAP_PAGE_MAX,
-      maxPage: GAP_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
       cursorIdOf: () => null,
     });
     if (!read.ok) return read;

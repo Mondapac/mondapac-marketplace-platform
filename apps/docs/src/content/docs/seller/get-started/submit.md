@@ -8,7 +8,10 @@ sources:
   - apps/seller/messages/en.json#sellers.submit
   - apps/seller/messages/en.json#sellers.account
   - apps/seller/messages/en.json#sellers.asked
+  - apps/seller/messages/en.json#sellers.waiting
   - apps/seller/src/setup/submit-form.tsx
+  - apps/seller/src/setup/waiting-cards.tsx
+  - apps/seller/src/setup/prepare-steps.ts
 ---
 
 When the first three steps are done, you send your details to Mondapac. A person reads them. After you are approved, you can send your first products and offers. We check those too before customers can buy them.
@@ -33,7 +36,7 @@ You do not need a certificate to send your application. You can add one now or l
 | -------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------- |
 | <i class="i-pencil"></i> **Details needed**              | Something is missing                      | Finish the steps                                                                   |
 | <i class="i-check"></i> **Ready to send**                | Everything is filled in                   | Open **Check and send**                                                            |
-| <i class="i-clock"></i> **Awaiting review**              | We are reading it                         | Wait. We email you when there is a decision. Get your photos and product texts ready |
+| <i class="i-clock"></i> **Awaiting review**              | We are reading it                         | Wait. We email you when there is a decision. [Get ready while you wait](#get-ready-while-you-wait) |
 | <i class="i-alert-triangle"></i> **Changes needed**      | We ask you to correct something           | See below                                                                          |
 | <i class="i-map-pin"></i> **Not in your area yet**       | We have not opened in your area           | Your details are saved. Send them when we open there                               |
 | <i class="i-ban"></i> **Not approved**                   | We cannot approve it as it is             | Read the reason. If the page lets you, correct your details and send them again    |
@@ -47,6 +50,22 @@ You do not need a certificate to send your application. You can add one now or l
 - <i class="i-alert-triangle"></i> If we are late, the page says "This is taking longer than we said." You do not need to do anything, and it says nothing about our decision.
 
 Sometimes we cannot name a day. Then the page shows none, and we email you when we have an answer.
+
+### Get ready while you wait
+
+**Your seller account** lists what you can already do. Customers cannot see your store while you wait. After we approve your store, each product still needs our review before customers can see it.
+
+- <i class="i-shield-check"></i> **Turn on two-step sign-in.** You need it later to connect your bank account. See [Your profile, security and sessions](/seller/settings/profile-and-security/).
+
+:::note[Off by default]
+The three steps below are built but switched off. Until we switch them on, the page and the menu do not show them.
+:::
+
+- <i class="i-package"></i> **Prepare your first products,** up to 20. You send them for review after we approve your store. See [Add a product](/seller/catalogue/add-a-product/).
+- <i class="i-clock"></i> **Set your opening hours.** See [Store hours](/seller/settings/store-hours/).
+- <i class="i-store"></i> **Add your logo and a short text** for your store page. See [Store profile](/seller/settings/store-profile/).
+
+A step that is done has a tick. The same pages are in the menu: **Products**, **Opening hours** and **Store profile**. The rest of the menu comes when you are approved.
 
 ### When you are approved
 
@@ -65,7 +84,9 @@ Everything that is not on the list stays as you sent it.
 
 ## Change something while you wait
 
-If you change a detail while we are reading, your application is **withdrawn**, and you must send it again. The page asks you before it does this. You can also select **Withdraw application** yourself. Your details stay saved.
+**What you sent us** on **Your seller account** shows your store name, business name and ABN. Select **See what you sent** to read every detail, and **Change** beside the one that is wrong.
+
+If you change a detail while we are reading, your application is **withdrawn**, and you must send it again. The page asks you before it does this. You can also select **Withdraw application** yourself. Your details stay saved. For a question, select **Contact us**.
 
 ## Example: one thing to fix
 
