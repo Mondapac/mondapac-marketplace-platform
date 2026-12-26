@@ -162,6 +162,9 @@ describe('what a draft changes', () => {
   const words: ChangeWords = {
     image: (ref) => ref,
     decorative: 'decoration',
+    look: (look) => look,
+    artPictures: (language, { desktop }) => `${language}: ${desktop.ref}`,
+    artDescription: (language, text) => `${language}: ${text}`,
     alignment: (alignment) => alignment,
     offer: (ref) => ref.kind,
     holdout: (percent) => `${percent}%`,

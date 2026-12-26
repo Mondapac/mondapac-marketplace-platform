@@ -47,7 +47,7 @@ export function useUpload(tools: Pick<SliderTools, 'csrfToken' | 'remember' | 'u
     setFailure(null);
     tools.uploading(1);
     try {
-      const sent = await (shape === 'popup' || shape === 'popup-phone'
+      const sent = await (shape === 'popup' || shape === 'popup-phone' || shape === 'side'
         ? uploadPopupPicture(file, shape === 'popup' ? 'popup' : 'mobile', tools.csrfToken, crop)
         : uploadLibraryPicture(file, shape === 'tall' ? 'same' : null, tools.csrfToken, crop));
       if (sent.kind === 'signed-out') window.location.assign('/session-ended');
@@ -332,7 +332,7 @@ function ReadyPictureDialog({
 }
 
 /** The languages the Market writes in, read once; null while (or because) they are not known. */
-function useLanguages(): readonly TranslationLanguage[] | null {
+export function useLanguages(): readonly TranslationLanguage[] | null {
   const [languages, setLanguages] = useState<readonly TranslationLanguage[] | null>(null);
   useEffect(() => {
     let live = true;

@@ -32,6 +32,8 @@ import {
   type PopupOfferView,
   type PopupPageScope,
   type PopupTrigger,
+  type SignUpLook,
+  type SignUpPictures,
 } from './popup-types.ts';
 
 // The popup editor as form state, the request body it makes and the checks that run before a
@@ -46,6 +48,24 @@ export interface PageRow {
   readonly includeSubcategories: boolean;
 }
 
+/** The pictures of a sign-up form in one language; the empty code: the Market's default language. */
+export interface ArtRow {
+  readonly language: string;
+  /** Empty: none yet. */
+  readonly pictureRef: string;
+  readonly phoneRef: string;
+  readonly description: string;
+  /** There are no words on it; it counts only beside text ({@link isDecorative}). */
+  readonly decorative: boolean;
+}
+export const newArtRow = (language = ''): ArtRow => ({
+  language,
+  pictureRef: '',
+  phoneRef: '',
+  description: '',
+  decorative: false,
+});
+
 export interface PopupFormState {
   readonly format: PopupFormat;
   /** Chosen with the template when the popup was started; all but `card` are for a window only. */
@@ -56,6 +76,10 @@ export interface PopupFormState {
   readonly body: string;
   /** The lines of a sign-up form, always {@link MAX_BENEFITS}; an empty one is not sent. */
   readonly benefits: readonly string[];
+  /** Of a sign-up form. */
+  readonly look: SignUpLook;
+  /** Its pictures, the default language first and always there; kept while the look is `text`. */
+  readonly art: readonly ArtRow[];
   readonly ctaLabel: string;
   readonly ctaPath: string;
   readonly dismissLabel: string;
@@ -101,6 +125,18 @@ export interface PopupFormState {
 const benefitRows = (lines: readonly string[]): string[] =>
   Array.from({ length: MAX_BENEFITS }, (_, index) => lines[index] ?? '');
 
+const artRowOf = (language: string, pictures: SignUpPictures): ArtRow => ({
+  language,
+  pictureRef: pictures.desktop.ref,
+  phoneRef: pictures.phone?.ref ?? '',
+  description: pictures.description ?? '',
+  decorative: pictures.description === null,
+});
+
+/** Whether a picture says nothing: a designed one always does. */
+export const isDecorative = (look: SignUpLook, row: ArtRow): boolean =>
+  look === 'picture-text' && row.decorative;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 let rowCounter = 0;
@@ -125,6 +161,8 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     headline: '',
     body: '',
     benefits: benefitRows([]),
+    look: 'text',
+    art: [newArtRow()],
     ctaLabel: '',
     ctaPath: '/offers',
     dismissLabel: '',
@@ -163,6 +201,7 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
   const targeting = version?.targeting ?? null;
   const timing = version?.timing ?? null;
   const picture = content?.picture ?? null;
+  const art = content?.art ?? null;
   const { startsAt, endsAt, noEnd = false } = version ?? popup;
   return {
     format: popup.format,
@@ -172,6 +211,14 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     headline: content?.headline ?? '',
     body: content?.body ?? '',
     benefits: benefitRows(content?.benefits ?? []),
+    look: content?.look ?? 'text',
+    art:
+      art === null
+        ? [newArtRow()]
+        : [
+            artRowOf('', art),
+            ...Object.entries(art.byLanguage).map(([language, own]) => artRowOf(language, own)),
+          ],
     ctaLabel: content?.ctaLabel ?? '',
     ctaPath: content?.ctaPath ?? '/offers',
     dismissLabel: content?.dismissLabel ?? '',
@@ -253,7 +300,14 @@ export const countOf = (value: string): number => Array.from(value.trim()).lengt
 /** The field of each line of a sign-up form. */
 export const BENEFIT_FIELDS = ['benefit1', 'benefit2', 'benefit3'] as const;
 
+/** The fields of one language's pictures: `art.fa.phone`, `art.main.picture`. */
+export type ArtPart = 'picture' | 'phone' | 'description';
+export type ArtField = `art.${string}.${ArtPart}`;
+export const artField = (language: string, part: ArtPart): ArtField =>
+  `art.${language === '' ? 'main' : language}.${part}`;
+
 export type FormField =
+  | ArtField
   | (typeof BENEFIT_FIELDS)[number]
   | 'internalName'
   | 'eyebrow'
@@ -297,6 +351,7 @@ export type FieldCode =
   | 'not-allowed'
   | 'gone'
   | 'shape'
+  | 'too-large'
   | 'invalid';
 
 export type FieldErrors = { readonly [K in FormField]?: FieldCode };
@@ -381,6 +436,13 @@ export function validate(form: PopupFormState, zone: string): Checked {
       const again = line !== '' && lines.indexOf(line) < index;
       set(field, again ? 'duplicate' : textProblem(line, BENEFIT_MAX, true));
     });
+    for (const row of form.look === 'text' ? [] : form.art) {
+      const at = (part: ArtPart) => artField(row.language, part);
+      set(at('picture'), row.pictureRef === '' ? 'required' : undefined);
+      if (!isDecorative(form.look, row)) {
+        set(at('description'), textProblem(row.description, DESCRIPTION_MAX, false));
+      }
+    }
     set('holdoutPercent', rangeProblem(form.holdoutPercent, 0, HOLDOUT_MAX));
     set('pageNumber', rangeProblem(form.pageNumber, PAGE_NUMBER_MIN, PAGE_NUMBER_MAX));
   } else {
@@ -451,6 +513,24 @@ const clean = (value: string): string | null => {
 
 const refOf = (ref: string): { readonly ref: string } | null => (ref === '' ? null : { ref });
 
+/** One line for a screen reader; the API refuses a line break. */
+const oneLine = (value: string): string => value.trim().replace(/\s+/gu, ' ');
+
+/** The pictures of a sign-up form as the API takes them; null for a form of text alone. */
+function artOf({ look, art }: PopupFormState): Record<string, unknown> | null {
+  if (look === 'text') return null;
+  const picturesOf = (row: ArtRow) => ({
+    desktop: refOf(row.pictureRef),
+    phone: refOf(row.phoneRef),
+    description: isDecorative(look, row) ? null : oneLine(row.description),
+  });
+  const [main = newArtRow(), ...others] = art;
+  return {
+    ...picturesOf(main),
+    byLanguage: Object.fromEntries(others.map((row) => [row.language, picturesOf(row)])),
+  };
+}
+
 /** What buyers see: the fields of the popup's own layout only, as the API refuses the others. */
 function contentOf(form: PopupFormState): Record<string, unknown> {
   const dismissLabel = clean(form.dismissLabel);
@@ -460,8 +540,7 @@ function contentOf(form: PopupFormState): Record<string, unknown> {
       picture: {
         desktop: refOf(form.pictureRef),
         phone: refOf(form.picturePhoneRef),
-        // One line for a screen reader; the API refuses a line break.
-        description: form.description.trim().replace(/\s+/gu, ' '),
+        description: oneLine(form.description),
         linkPath: form.linked ? form.linkPath.trim() : null,
       },
       dismissLabel,
@@ -474,6 +553,8 @@ function contentOf(form: PopupFormState): Record<string, unknown> {
       headline: form.headline.trim(),
       body: clean(form.body),
       benefits: form.benefits.flatMap((line) => clean(line) ?? []),
+      look: form.look,
+      art: artOf(form),
       dismissLabel,
       offer: null,
     };
@@ -602,7 +683,21 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   'not-found': 'gone',
   // It is there, but was not uploaded in the shape this place needs.
   shape: 'shape',
+  'too-large': 'too-large',
 };
+
+/** `content.art.byLanguage.fa.desktop.ref` as the field it was typed in; undefined: no such one. */
+function artFieldOf(path: string): FormField | undefined {
+  const found =
+    /^content\.art(?:\.byLanguage\.([^.]+))?(?:\.(desktop|phone|description))?(?:\.ref)?$/u.exec(
+      path,
+    );
+  if (found === null) return undefined;
+  const [, language = '', part = 'desktop'] = found;
+  // The list itself, not a language of it.
+  if (path === 'content.art.byLanguage') return artField('', 'picture');
+  return artField(language, part === 'desktop' ? 'picture' : (part as ArtPart));
+}
 
 export interface MappedProblems {
   readonly fields: FieldErrors;
@@ -636,7 +731,9 @@ export function mapProblems(
       continue;
     }
     // One field picks all the areas, so a problem of one of them is the field's.
-    const field = API_FIELDS[problem.path.replace(/^targeting\.areas\[\d+\]$/u, 'targeting.areas')];
+    const field =
+      API_FIELDS[problem.path.replace(/^targeting\.areas\[\d+\]$/u, 'targeting.areas')] ??
+      artFieldOf(problem.path);
     if (field === undefined) other.push(problem);
     else if (fields[field] === undefined) fields[field] = code;
   }

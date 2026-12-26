@@ -4640,6 +4640,7 @@
         "dismissLabel": "Dismiss text",
         "image-alt": "Image description",
         "picture-description": "What the picture says",
+        "art-description": "What a picture of the form says",
         "benefits": "A benefit"
       }
     },
@@ -6990,6 +6991,11 @@
           "picture-phone": "On phones",
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
+          "art-words": "Check in every language that the words on the pictures match the descriptions, and that no picture promises a discount or an amount: this form has no offer.",
+          "art-wordless": "No words on it, so screen readers skip it.",
+          "art-no-phone": "Phones show the text only.",
+          "confirm-wordless": "I have checked that the pictures without a description have no words on them.",
+          "confirm-needed-all": "Tick both boxes to confirm you have reviewed it.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
           "sign-up-first-title": "Guests see this form as soon as it starts",
           "sign-up-first-body": "Check that bot protection is on, that the hourly limit of code emails fits your traffic, and that the Privacy and Cookie policies describe the form and its comparison group.",
@@ -7061,6 +7067,9 @@
           "ctaLabel": "Button label",
           "ctaPath": "Button opens",
           "dismissLabel": "“No thanks” text",
+          "look": "Look",
+          "artPictures": "Pictures",
+          "artDescriptions": "What the pictures say",
           "image": "Picture",
           "alt": "Picture description",
           "phoneImage": "Phone picture",
@@ -7082,6 +7091,9 @@
           "holdout": "Comparison group"
         },
         "holdout": "{percent}% of guests never see it",
+        "main-language": "Main language",
+        "art-pictures": "{language}: picture …{picture}{phone, select, none {, no phone picture} other {, phone picture …{phonePicture}}}",
+        "art-description": "{language}: {text}",
         "from-page": "From page {page} of the visit, {seconds, plural, =0 {at once} one {after # second} other {after # seconds}}"
       },
       "actions": {
@@ -7312,6 +7324,8 @@
           "shape": "This picture does not have the shape needed here. Upload it here, or choose another one.",
           "picture-required": "Choose or upload the picture.",
           "description-required": "Type what the picture says. Without it, some buyers cannot know what the popup is about.",
+          "art-description-required": "Type the words on the picture, or turn on “There are no words on this picture”.",
+          "art-too-large": "The picture descriptions are too long together. Shorten some of them.",
           "link-path": "Choose what the picture opens: a page of this site, such as /offers. Or turn the link off."
         },
         "preview": "Preview",
@@ -7489,6 +7503,23 @@
             "remove": "Remove phone picture",
             "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
             "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
+          },
+          "art": {
+            "title": "Picture",
+            "choose": "Choose a picture",
+            "choose-title": "Choose a tall picture",
+            "upload": "Upload a picture",
+            "remove": "Remove picture",
+            "help": "Beside the form on desktops and large tablets. Tall (4:5), at least 640 px wide; you choose the part to use before it is sent."
+          },
+          "art-phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a wide phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Above the form on phones. Wide (8:3), at least 960 px wide, with the same words on it.",
+            "missing": "Without a phone picture, phones show the text only."
           }
         },
         "format-sign-up": "Popup window, sign-up form",
@@ -7500,6 +7531,37 @@
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
         "sign-up-no-offer": "A sign-up form has no offer.",
+        "look": "Look",
+        "look-option": {
+          "text": "Text only",
+          "picture-text": "Picture and text",
+          "designed": "Designed picture"
+        },
+        "look-help": {
+          "text": "The headline, the text and the benefits above the form.",
+          "picture-text": "A picture next to the headline, the text and the benefits.",
+          "designed": "A picture with your message on it. The headline stays above the form. The text and the benefits show only where the picture has no room or does not load."
+        },
+        "art-guide": {
+          "title": "What to tell the designer",
+          "sizes": "Picture beside the form: 1200 × 1500 px (4:5), at least 640 × 800. Phone picture: 1920 × 720 px (8:3), at least 960 × 360.",
+          "text": "Smallest text: 60 px high on the 1200 px picture and 96 px high on the phone picture. Contrast at least 4.5 to 1.",
+          "edges": "Keep a tenth of the picture free of words along every edge.",
+          "phone": "On the phone picture keep both top corners empty, 340 × 340 px each: the ✕ stands there, on the right or, in Persian and Arabic, on the left.",
+          "file": "JPEG, PNG or WebP, up to 4 MB.",
+          "never": "Leave out buttons, email fields, small print, countdowns, amounts or discounts, and claims such as Halal or Organic. The site’s own form follows the picture."
+        },
+        "art-decorative": "There are no words on this picture",
+        "art-decorative-help": "Screen readers skip it. The person who approves the form confirms this.",
+        "art-description-help": "Type the words on the picture, for people who cannot see it. If it has none, turn on the switch above.",
+        "art-description-designed": "Type the words on the picture. People who cannot see it hear this after the headline.",
+        "art-languages": "Pictures in other languages",
+        "art-languages-help": "Buyers who read the site in a language without a picture of its own see the text only.",
+        "art-languages-decorative": "Buyers of every other language see the picture above, as it has no words. Add one only for a language that needs a different picture.",
+        "art-language": "Language",
+        "art-language-add": "Add language",
+        "art-language-remove": "Remove {language} pictures",
+        "art-of-language": "the {language} pictures",
         "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",

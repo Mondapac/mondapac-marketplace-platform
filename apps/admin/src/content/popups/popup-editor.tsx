@@ -14,7 +14,7 @@ import {
   useCampaignsOf,
   useContentCampaigns,
 } from '../campaign-dates/campaign-notes.tsx';
-import { EditorCard } from './popup-fields.tsx';
+import { EditorCard, type PopupSectionProps } from './popup-fields.tsx';
 import {
   emptyForm,
   formOf,
@@ -168,8 +168,11 @@ export function PopupEditor({
     formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [focusRequest]);
 
-  function change(patch: Partial<PopupFormState>, ...fields: FormField[]) {
-    setForm((previous) => ({ ...previous, ...patch }));
+  const change: PopupSectionProps['change'] = (patch, ...fields) => {
+    setForm((previous) => ({
+      ...previous,
+      ...(typeof patch === 'function' ? patch(previous) : patch),
+    }));
     if (fields.length > 0) {
       setErrors((previous) => {
         const next = { ...previous };
@@ -177,7 +180,7 @@ export function PopupEditor({
         return next;
       });
     }
-  }
+  };
   function changePages(pages: readonly PageRow[]) {
     change({ pages }, 'pages');
     // The problems of the rows that stand as they were stay marked.
@@ -189,6 +192,22 @@ export function PopupEditor({
 
   function messageFor(field: FormField, code: FieldCode): string {
     if (field === 'alt' && code === 'required') return t('error.alt-required');
+    if (field.startsWith('art.')) {
+      const description = field.endsWith('.description');
+      if (code === 'required') {
+        const beside = description && form.look === 'picture-text';
+        return t(
+          beside
+            ? 'error.art-description-required'
+            : description
+              ? 'error.description-required'
+              : 'error.picture-required',
+        );
+      }
+      // Of the whole: too many languages, or all the descriptions together.
+      if (code === 'too-large') return t('error.art-too-large');
+      return t(`error.${code}`, { max: DESCRIPTION_MAX });
+    }
     if (field === 'pictureRef' && code === 'required') return t('error.picture-required');
     if (field === 'description' && code === 'required') return t('error.description-required');
     if (field === 'linkPath' && code === 'path') return t('error.link-path');

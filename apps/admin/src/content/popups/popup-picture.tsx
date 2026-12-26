@@ -156,6 +156,9 @@ const SLOTS = {
     size: 'mobile-small',
     box: 'h-36 w-28',
   },
+  // Of a sign-up form: a tall one beside it, and a wide one above it on a phone.
+  art: { crop: 'side', library: 'mobile', size: 'mobile-small', box: 'h-36 w-28' },
+  'art-phone': { crop: 'wide', library: 'wide', size: 'desktop-small', box: 'h-20 w-52' },
 } as const satisfies Record<
   string,
   {
@@ -173,10 +176,12 @@ const REMOVED = {
   phone: 'phone-picture',
   design: 'designed-picture',
   'design-phone': 'phone-picture',
+  art: 'picture',
+  'art-phone': 'phone-picture',
 } as const satisfies Record<SlotName, RemovedThing>;
 
 /** One upload at a time for the pictures of a popup, and how it stands. */
-function usePictures(tools: PopupPictureTools, disabled: boolean) {
+export function usePictures(tools: PopupPictureTools, disabled: boolean) {
   // The pictures sent from this page, shown from here instead of read again.
   const [uploaded, setUploaded] = useState<ReadonlyMap<string, string>>(new Map());
   const upload = useUpload({
@@ -210,7 +215,7 @@ function usePictures(tools: PopupPictureTools, disabled: boolean) {
   return { slot, status };
 }
 
-function PictureSlot({
+export function PictureSlot({
   name,
   value,
   error,
@@ -248,7 +253,7 @@ function PictureSlot({
       {removal.dialog}
       <legend className="mb-1 p-0 text-sm font-medium text-fg">
         {t(`${name}.title`)}
-        {name === 'design' ? null : (
+        {name === 'design' || name === 'art' ? null : (
           <span className="font-normal text-fg-muted"> {t('optional')}</span>
         )}
       </legend>
