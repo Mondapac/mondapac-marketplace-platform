@@ -355,7 +355,7 @@ const REASON_LABELS: Readonly<Record<ReferralFinding | ReferralRejectReason, str
   PHONE_UNKNOWN: 'Phone numbers could not be compared',
   CARD_UNKNOWN: 'Cards could not be compared',
   BUDGET_USED: 'Monthly budget used',
-  REWARD_UNAVAILABLE: 'Coupon cannot be given',
+  REWARD_UNAVAILABLE: 'Reward cannot be given',
   FRIENDS_SAME_ADDRESS: 'Same address as another friend',
   FRIENDS_SAME_PHONE: 'Same phone number as another friend',
   FRIENDS_SAME_CARD: 'Same card as another friend',

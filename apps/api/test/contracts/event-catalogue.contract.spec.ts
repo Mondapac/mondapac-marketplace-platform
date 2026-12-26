@@ -194,6 +194,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'inventory.retire-on-variant-removed',
       // Marketing PR 6.1: the points of a purchase, off in AU.
       'loyalty.earn-on-order-paid',
+      'loyalty.give-points-for-invite',
       // Marketing PR 6.3: the reward of points a buyer turned in, off in AU.
       'loyalty.make-reward-on-request',
       'loyalty.settle-on-dispute-decided',

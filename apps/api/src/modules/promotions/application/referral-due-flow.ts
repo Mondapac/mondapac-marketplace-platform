@@ -117,13 +117,15 @@ async function decideOne(
     );
     return 'returned';
   }
-  if (payFor(program.value, settings, order, now)?.mode !== 'REAL') return muchLater('not-payable');
+  if (payFor(program.value, settings, order, now, null)?.mode !== 'REAL')
+    return muchLater('not-payable');
 
   const erased = await erasedOf(deps, context, referral);
   if (erased === null) return soon('accounts-unknown');
   const check = await compareAccounts(deps, context, referral, orderId);
+  const points = await deps.invitePoints.now(context);
   const decided = await deps.unitOfWork.run(market, () =>
-    qualifyInUnit(deps, context, settings, referral, 'WAITING', order, check, erased),
+    qualifyInUnit(deps, context, settings, referral, 'WAITING', order, check, erased, points),
   );
   if (!decided.ok) return soon('busy');
   if (decided.value.kind === 'nothing') return soon('changed');

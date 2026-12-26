@@ -21,6 +21,7 @@ import { optionsOf, type CouponOptions } from './apology-flow';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
+import { priceOf, type InvitePointsNow } from './ports/invite-points';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { couponsOf, rewardCouponRefusal } from './referral-reward';
@@ -184,6 +185,21 @@ export async function viewReferralOptions(
   );
 }
 
+/** A real program promises points only while buyers can earn and use them. */
+const pointsIssues = (draft: ReferralTermsDraft, points: InvitePointsNow): readonly FieldIssue[] =>
+  draft.testMode || (points.known && points.open)
+    ? []
+    : REFERRAL_SIDES.flatMap((side) =>
+        draft[side].points === null ? [] : [{ path: `${side}.points`, code: 'not-open' }],
+      );
+
+/** Whether the request asks for points: only then loyalty must answer. */
+const asksForPoints = (input: unknown): boolean =>
+  REFERRAL_SIDES.some((side) => {
+    const reward = (input as Partial<Record<ReferralSide, unknown>> | null)?.[side];
+    return ((reward as { readonly points?: unknown } | null)?.points ?? null) !== null;
+  });
+
 /** What is wrong with the coupons of a draft, and what an admin should know. Inside a unit. */
 async function checkCoupons(
   deps: PromotionsDependencies,
@@ -270,7 +286,9 @@ export async function previewReferralProgram(
   const open = await opened(deps, context);
   if (!open.ok) return open;
   const { settings, limits } = open.value;
-  const read = readReferralTerms(input, limits);
+  const points = await deps.invitePoints.now(context);
+  if (!points.known && asksForPoints(input)) return err({ code: 'promotions.unavailable' });
+  const read = readReferralTerms(input, limits, priceOf(points));
   const { market } = context;
   return deps.unitOfWork.run<ReferralPreview, PromotionsFailure>(
     market,
@@ -297,7 +315,7 @@ export async function previewReferralProgram(
       const coupons = await checkCoupons(deps, context, settings, draft);
       const firstOrder = (await effectiveFirstOrder(deps, context, settings)).settings;
       return ok({
-        fields: coupons.fields,
+        fields: [...pointsIssues(draft, points), ...coupons.fields],
         taxRulingPending: needsRuling(draft, settings),
         cost: referralCost(
           draft,
@@ -319,8 +337,15 @@ const sameTerms = (a: ReferralTermsDraft, b: ReferralTermsDraft): boolean => {
       REFERRAL_DRAFT_FIELDS.map((field) => {
         const value = terms[field];
         if (typeof value !== 'object') return value;
-        const { creditMinor, coupon } = value;
-        return [creditMinor, coupon?.promotionId, coupon?.amountMinor, coupon?.days];
+        const { creditMinor, coupon, points } = value;
+        return [
+          creditMinor,
+          coupon?.promotionId,
+          coupon?.amountMinor,
+          coupon?.days,
+          points?.count,
+          points?.worthMinor,
+        ];
       }),
       (_, value: unknown) => (typeof value === 'bigint' ? value.toString() : value),
     );
@@ -387,10 +412,14 @@ function auditOf(record: ReferralTermsRecord, proof: ConsumedStepUp | null) {
     referrerCoupon: amount(referrer.coupon?.amountMinor ?? null),
     referrerCouponPromotionId: referrer.coupon?.promotionId ?? null,
     referrerCouponDays: referrer.coupon?.days ?? null,
+    referrerPoints: referrer.points?.count ?? null,
+    referrerPointsWorth: amount(referrer.points?.worthMinor ?? null),
     refereeCredit: amount(referee.creditMinor),
     refereeCoupon: amount(referee.coupon?.amountMinor ?? null),
     refereeCouponPromotionId: referee.coupon?.promotionId ?? null,
     refereeCouponDays: referee.coupon?.days ?? null,
+    refereePoints: referee.points?.count ?? null,
+    refereePointsWorth: amount(referee.points?.worthMinor ?? null),
     stepUpSessionId: proof?.sessionId ?? null,
     stepUpVerifiedAt: proof?.verifiedAt ?? null,
   };
@@ -470,7 +499,9 @@ export async function publishReferralProgram(
   if (!open.ok) return open;
   const { settings, limits } = open.value;
   const expected = (input as { readonly expectedVersion?: unknown } | null)?.expectedVersion;
-  const read = readReferralTerms(input, limits);
+  const points = await deps.invitePoints.now(context);
+  if (!points.known && asksForPoints(input)) return err({ code: 'promotions.unavailable' });
+  const read = readReferralTerms(input, limits, priceOf(points));
   const fields: FieldIssue[] = read.ok ? [] : [...read.fields];
   if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0) {
     fields.push({ path: 'expectedVersion', code: 'value' });
@@ -490,9 +521,8 @@ export async function publishReferralProgram(
     }
     if (needsRuling(draft, settings)) return err({ code: 'promotions.tax-ruling-pending' });
     const coupons = await checkCoupons(deps, context, settings, draft);
-    if (coupons.fields.length > 0) {
-      return err({ code: 'validation.failed', fields: coupons.fields });
-    }
+    const wrong = [...pointsIssues(draft, points), ...coupons.fields];
+    if (wrong.length > 0) return err({ code: 'validation.failed', fields: wrong });
     const spent = await spendPlatformFundingProof(deps, context);
     if (!spent.ok) return spent;
     return writeVersion(deps, context, settings, adminId, draft, newest.value, spent.value);

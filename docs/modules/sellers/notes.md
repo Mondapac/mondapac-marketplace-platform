@@ -492,6 +492,12 @@ Panel only: no API change, no migration.
 
 - **Screens:** `ux.md` 3.1b. The panel's steps are in `apps/seller/src/setup/steps.ts`; the API knows only the three
   that hold draft parts (`domain/setup-steps.ts`). A new draft part does not compile without a step in both.
+- **The full page (2026-12-26):** `src/server/setup-frame.tsx` is the frame of the step pages, `src/setup/step-layout.tsx` the
+  columns and the bar at the bottom, `step-states.ts` the one place that says what state a step is in (list of steps, phone
+  bar and account page). The bar sets `--mp-savebar-offset` through `data-step-bar` (`packages/ui/src/styles.css`), so a
+  focused field is never behind it. Pictures of every state: `apps/seller/test/asked-changes-shots`.
+  After "Stay" in the leave question the progress bar at the top runs on for up to 15 seconds, as on every panel page
+  (`FE-20261226-panel-progress-bar-after-stay`).
 - **The version of the page.** `PUT my-file/general`, `/address`, `/slug`, `/identifier` and `/activities` take an optional
   `expectedVersion`; another version answers 409 `conflict.stale` and writes nothing. For the number it is checked
   before the register is asked. Without the field nothing is checked, so the data loaders and older pages keep working.

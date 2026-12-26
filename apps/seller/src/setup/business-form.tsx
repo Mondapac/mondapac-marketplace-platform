@@ -2,7 +2,7 @@
 
 import { Card, FieldStatus, RadioGroup, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import {
   InviteCodeCard,
@@ -15,6 +15,7 @@ import { askedOf, type AskedPart } from './asked-changes.ts';
 import { AskedField, useFocusAsked } from './asked-field.tsx';
 import { ProblemBanner } from './problem-banner.tsx';
 import { StepActions } from './step-actions.tsx';
+import { Pair, STEP_FORM, StepBody } from './step-layout.tsx';
 import { SETUP_ROOT } from './steps.ts';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
@@ -73,6 +74,7 @@ export function BusinessForm({
 }) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
+  const taxNoteId = useId();
   const { labelKey, required, maxLength, scheme } = descriptors.identifier;
   // The Market configuration names the text.
   // messages: sellers.business-identifier
@@ -206,110 +208,166 @@ export function BusinessForm({
       </FieldStatus>
     ) : undefined;
 
+  const contactShown =
+    file.general.contactEmail !== null || asked.some(({ part }) => part === 'contact-email');
+  const phoneField = (
+    <AskedField part="phone" asked={asked}>
+      <TextField
+        name="phone"
+        type="tel"
+        label={t('sellers.business.label.phone')}
+        help={t('sellers.business.help.phone')}
+        error={fieldError('phone')}
+        value={values.phone}
+        onChange={set('phone')}
+        maxLength={descriptors.phone.maxLength}
+        autoComplete="tel"
+        dir="ltr"
+      />
+    </AskedField>
+  );
+  const contact = (
+    <Card title={t('sellers.business.cards.contact')}>
+      {/* Half a card is wide enough for a number; beside the invite card the card itself is. */}
+      {invite.shown && !contactShown ? (
+        phoneField
+      ) : (
+        <Pair>
+          {phoneField}
+          {/* The sign-in address is the contact address. Only a seller who saved another
+              one, or was asked for one, sees it. */}
+          {contactShown ? (
+            <AskedField part="contact-email" asked={asked}>
+              <TextField
+                name="contactEmail"
+                type="email"
+                label={t('sellers.business.label.contact-email')}
+                optionalLabel={t('sellers.optional')}
+                help={t('sellers.business.help.contact-email', { signInEmail })}
+                error={fieldError('contactEmail')}
+                value={values.contactEmail}
+                onChange={set('contactEmail')}
+                autoComplete="email"
+                dir="ltr"
+              />
+            </AskedField>
+          ) : null}
+        </Pair>
+      )}
+    </Card>
+  );
+
   return (
-    <form method="post" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
-      {guard.banner}
+    <form method="post" ref={formRef} onSubmit={submit} noValidate className={STEP_FORM}>
       {guard.dialog}
       {leaveDialog}
-      {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
-      <Card>
-        <AskedField part="identifier" asked={asked} name={identifierLabel}>
-          <TextField
-            name="identifier"
-            label={identifierLabel}
-            optionalLabel={required ? undefined : t('sellers.optional')}
-            help={t.has(helpKey) ? t(helpKey) : undefined}
-            error={identifierError}
-            status={status}
-            value={identifier}
-            onChange={(event) => {
-              setIdentifier(event.target.value);
-              clear('identifier');
-            }}
-            maxLength={maxLength}
-            inputMode={scheme === 'abn' ? 'numeric' : 'text'}
-            autoComplete="off"
-            dir="ltr"
-          />
-        </AskedField>
-        <AskedField part="tax-registration" asked={asked}>
-          <RadioGroup
-            name="taxRegistered"
-            legend={t('sellers.business.tax.question')}
-            value={tax.answer}
-            options={[
-              { value: 'yes', label: t('sellers.business.tax.yes') },
-              { value: 'no', label: t('sellers.business.tax.no') },
-            ]}
-            onChange={(answer) => {
-              setTax((current) => ({ ...current, answer: answer === 'yes' ? 'yes' : 'no' }));
-              clear('registered', 'effectiveFrom');
-            }}
-            note={t('sellers.business.tax.note')}
-            error={fieldError('registered')}
-          />
-          {tax.answer === 'yes' ? (
-            <TextField
-              name="effectiveFrom"
-              type="date"
-              label={t('sellers.business.tax.effective-from')}
-              help={t('sellers.business.tax.effective-from-help')}
-              error={fieldError('effectiveFrom')}
-              value={tax.effectiveFrom}
-              onChange={(event) => {
-                const effectiveFrom = event.target.value;
-                setTax((current) => ({ ...current, effectiveFrom }));
-                clear('effectiveFrom');
-              }}
-            />
-          ) : null}
-        </AskedField>
-        <AskedField part="business-name" asked={asked}>
-          <TextField
-            name="businessName"
-            label={t('sellers.business.label.business-name')}
-            help={t('sellers.business.help.business-name')}
-            error={fieldError('businessName')}
-            value={values.businessName}
-            onChange={set('businessName')}
-            autoComplete="organization"
-          />
-        </AskedField>
-        <AskedField part="phone" asked={asked}>
-          <TextField
-            name="phone"
-            type="tel"
-            label={t('sellers.business.label.phone')}
-            help={t('sellers.business.help.phone')}
-            error={fieldError('phone')}
-            value={values.phone}
-            onChange={set('phone')}
-            maxLength={descriptors.phone.maxLength}
-            autoComplete="tel"
-            dir="ltr"
-          />
-        </AskedField>
-        {/* The sign-in address is the contact address. Only a seller who saved another
-            one, or was asked for one, sees it. */}
-        {file.general.contactEmail === null &&
-        !asked.some(({ part }) => part === 'contact-email') ? null : (
-          <AskedField part="contact-email" asked={asked}>
-            <TextField
-              name="contactEmail"
-              type="email"
-              label={t('sellers.business.label.contact-email')}
-              optionalLabel={t('sellers.optional')}
-              help={t('sellers.business.help.contact-email', { signInEmail })}
-              error={fieldError('contactEmail')}
-              value={values.contactEmail}
-              onChange={set('contactEmail')}
-              autoComplete="email"
-              dir="ltr"
-            />
+      <StepBody
+        top={
+          <>
+            {guard.banner}
+            {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
+          </>
+        }
+        foldedAs={t('sellers.business.ready.folded')}
+        aside={
+          <>
+            <Card title={t('sellers.business.ready.title')}>
+              <ul className="flex list-disc flex-col gap-2 ps-5 text-sm text-fg">
+                <li>{t('sellers.business.ready.number', { identifierLabel })}</li>
+                <li>{t('sellers.business.ready.tax')}</li>
+                <li>{t('sellers.business.ready.phone')}</li>
+              </ul>
+            </Card>
+            <Card title={t('sellers.business.next.title')}>
+              <p className="text-sm text-fg-muted">{t('sellers.business.next.body')}</p>
+            </Card>
+          </>
+        }
+      >
+        <Card title={t('sellers.business.cards.details')}>
+          <Pair>
+            <AskedField part="identifier" asked={asked} name={identifierLabel}>
+              <TextField
+                name="identifier"
+                label={identifierLabel}
+                optionalLabel={required ? undefined : t('sellers.optional')}
+                help={t.has(helpKey) ? t(helpKey) : undefined}
+                error={identifierError}
+                status={status}
+                value={identifier}
+                onChange={(event) => {
+                  setIdentifier(event.target.value);
+                  clear('identifier');
+                }}
+                maxLength={maxLength}
+                inputMode={scheme === 'abn' ? 'numeric' : 'text'}
+                autoComplete="off"
+                dir="ltr"
+              />
+            </AskedField>
+            <AskedField part="business-name" asked={asked}>
+              <TextField
+                name="businessName"
+                label={t('sellers.business.label.business-name')}
+                help={t('sellers.business.help.business-name')}
+                error={fieldError('businessName')}
+                value={values.businessName}
+                onChange={set('businessName')}
+                autoComplete="organization"
+              />
+            </AskedField>
+          </Pair>
+        </Card>
+        <Card title={t('sellers.submit.label.tax')}>
+          <AskedField part="tax-registration" asked={asked}>
+            <Pair>
+              <RadioGroup
+                name="taxRegistered"
+                legend={t('sellers.business.tax.question')}
+                value={tax.answer}
+                options={[
+                  { value: 'yes', label: t('sellers.business.tax.yes') },
+                  { value: 'no', label: t('sellers.business.tax.no') },
+                ]}
+                onChange={(answer) => {
+                  setTax((current) => ({ ...current, answer: answer === 'yes' ? 'yes' : 'no' }));
+                  clear('registered', 'effectiveFrom');
+                }}
+                boxed
+                describedBy={taxNoteId}
+                error={fieldError('registered')}
+              />
+              {tax.answer === 'yes' ? (
+                <TextField
+                  name="effectiveFrom"
+                  type="date"
+                  label={t('sellers.business.tax.effective-from')}
+                  help={t('sellers.business.tax.effective-from-help')}
+                  error={fieldError('effectiveFrom')}
+                  value={tax.effectiveFrom}
+                  onChange={(event) => {
+                    const effectiveFrom = event.target.value;
+                    setTax((current) => ({ ...current, effectiveFrom }));
+                    clear('effectiveFrom');
+                  }}
+                />
+              ) : null}
+            </Pair>
+            <p id={taxNoteId} className="text-sm text-fg-muted">
+              {t('sellers.business.tax.note')}
+            </p>
           </AskedField>
+        </Card>
+        {invite.shown ? (
+          // Beside each other; on a very wide screen each takes its own place in the grid.
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 min-[125rem]:contents">
+            {contact}
+            <InviteCodeCard invite={invite} pending={pending} />
+          </div>
+        ) : (
+          contact
         )}
-      </Card>
-      <InviteCodeCard invite={invite} pending={pending} />
+      </StepBody>
       <StepActions step="business" pending={pending} fixing={fixing} />
     </form>
   );

@@ -9,6 +9,11 @@ export {
   type ProgramNotice,
 } from './loyalty-notice.facade';
 export {
+  LOYALTY_INVITES_FACADE,
+  type InvitePointsProgram,
+  type LoyaltyInvitesFacade,
+} from './loyalty-invites.facade';
+export {
   LOYALTY_ENDING_FACADE,
   type EndingPoints,
   type EndingPointsPage,

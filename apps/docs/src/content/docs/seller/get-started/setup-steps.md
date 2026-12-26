@@ -28,15 +28,19 @@ After you create your account, you see **Your seller account** with four steps. 
 - <i class="i-map-pin"></i> The address where couriers pick up your orders.
 - <i class="i-store"></i> A name for your store.
 
+## Find your way
+
+Each step opens on a page of its own. On a computer the list of the four steps is at the side, and it says for each step whether it is done or how many fields are left. Select a step to go to it. On a phone you see "Step 1 of 4" at the top. Select **All steps** to go back to **Your seller account**.
+
 You can do the steps in more than one sitting. **Save and continue** keeps your details, and **Continue** takes you back to the first step that is not finished.
 
 ## Step 1: Your business
 
-![The step Your business. Fields for the ABN, the GST question, the business name and the phone number](../../../../assets/seller/setup-business.webp)
+![The step Your business. The list of the four steps at the side, and fields for the ABN, the business name, the GST question and the phone number](../../../../assets/seller/setup-business.webp)
 
 1. Type your **ABN**. We check it with the Australian Business Register before we approve your store.
-2. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you. See [Your GST status and buying](/seller/accounting/gst-status/).
-3. Type the **Business name**: the legal name, as on the register.
+2. Type the **Business name**: the legal name, as on the register.
+3. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you. See [Your GST status and buying](/seller/accounting/gst-status/).
 4. Type the **Phone** number on which we can reach you. Couriers may also call it about a pickup.
 
 ### Who told you about us?
@@ -54,7 +58,7 @@ See [Refer a seller](/seller/marketing/refer-a-seller/) for how the program work
 ## Step 2: Your store
 
 1. Type the **Store name**. Customers see it. Do not copy another brand, and do not use words that claim a certificate, such as "halal".
-2. Check **Your store address**, the last part of the web address of your shop. We suggest one from the name. Choose with care: later you can change it only by asking Mondapac.
+2. Check **Your store address**, the last part of the web address of your shop. We suggest one from the name. Choose with care: later you can change it only by asking Mondapac. **How customers see it** shows the name and the address while you type.
 3. Under **What do you mainly sell?**, choose one activity. It opens the right product categories for you.
 4. Add others under **Anything else?** if you need them.
 

@@ -161,7 +161,7 @@ export function SubmitForm({
           </div>
           <div className="flex flex-col gap-2">
             <div>
-              <Button type="submit" loading={pending} aria-describedby={hintId}>
+              <Button type="submit" block loading={pending} aria-describedby={hintId}>
                 {t(again ? 'sellers.submit.action.again' : 'sellers.submit.action.submit')}
               </Button>
             </div>
