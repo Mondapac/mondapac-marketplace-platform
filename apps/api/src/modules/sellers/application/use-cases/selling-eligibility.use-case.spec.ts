@@ -427,6 +427,26 @@ describe.each([
       });
     });
 
+    it('closes only unregistered sellers while the adviser`s topic cannot be read; the system retries', async () => {
+      const registered = approvedSeller();
+      const notRegistered = approvedSeller();
+      buyingGate.set(market(), registered, facts());
+      buyingGate.set(market(), notRegistered, facts({ registered: false }));
+      buyingGate.topicFails = true;
+      expect(await both(request, [registered, notRegistered])).toEqual(
+        ok(
+          new Map([
+            [registered, { eligible: true, approved: true }],
+            [notRegistered, { eligible: false, approved: true }],
+          ]),
+        ),
+      );
+      expect(await both(jobs, [registered])).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
+    });
+
     it('reads nothing while the Market`s switch is off', async () => {
       buyingGate.on = false;
       const seller = approvedSeller();

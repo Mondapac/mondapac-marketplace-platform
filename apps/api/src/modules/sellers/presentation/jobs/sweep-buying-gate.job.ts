@@ -17,6 +17,9 @@ export function sweepBuyingGateJob(sweep: SweepBuyingGate): JobDefinition {
   return {
     name: SWEEP_BUYING_GATE_JOB,
     every: Temporal.Duration.from({ minutes: 5 }),
+    // The run after the switch goes on may close thousands of sellers, one write each. More than two
+    // minutes would put the job in the scheduler's lane of long jobs, where it waits behind imports.
+    maxRunMs: 120_000,
     async run(context: JobContext): Promise<void> {
       const result = await sweep.execute(context);
       if (!result.ok) throw new Error(`${SWEEP_BUYING_GATE_JOB} refused`);

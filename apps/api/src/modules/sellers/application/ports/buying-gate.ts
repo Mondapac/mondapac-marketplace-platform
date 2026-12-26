@@ -26,7 +26,8 @@ export interface BuyingGatePolicy {
  * Whether the tax adviser confirmed how sellers who are not registered may sell (topic
  * `unregistered-sellers`, ADR-0073 decision 4). `tax` owns the answer and imports `sellers`, so
  * `sellers` declares the port and never imports `tax` (decision 3.5). Asked outside any unit. No
- * answer is `false`; a fault throws.
+ * answer is `false`; a fault throws. `sellingEligibility` then takes it as "not open" for a request,
+ * and jobs retry, so a fault never closes a registered seller and is never announced.
  */
 export interface UnregisteredSellersTopic {
   isOpen(context: CallContext): Promise<boolean>;

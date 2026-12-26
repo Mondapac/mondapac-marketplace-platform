@@ -35,6 +35,7 @@ describe('the notice of a store closed for buying (tax section PR 0.6)', () => {
     show({ state: 'closing', closesAt });
     expect(screen.getByRole('status').textContent).toMatch(/by 9 Jan 2027/);
     expect(screen.getByRole('status').textContent).toContain(copy.todo.closing);
+    expect(screen.getByRole('status').textContent).not.toContain(copy.still);
     cleanup();
     show({ state: 'closing', closesAt }, 'Pacific/Pago_Pago', '');
     expect(screen.getByRole('status').textContent).toMatch(/by 8 Jan 2027/);

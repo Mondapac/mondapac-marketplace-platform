@@ -292,6 +292,22 @@ describe.each([
     });
   });
 
+  it('hides a store that its tax registration closes for buying, everywhere (tax section PR 0.6)', async () => {
+    const open = addStore('open-shop', 'Open Shop', '2026-01-10T00:00:00Z');
+    const closed = addStore('closed-shop', 'Closed Shop', '2026-01-11T00:00:00Z');
+    const settled = { by: 'register', at: clock.now() } as const;
+    buyingGate.on = true;
+    for (const sellerId of [open, closed]) {
+      buyingGate.set(market(), sellerId, {
+        registered: true,
+        standing: sellerId === open ? { settled, difference: null } : null,
+      });
+    }
+    expect((await page()).items.map(({ slug }) => slug)).toEqual(['open-shop']);
+    expect(await read.execute(anonymous(), { slug: 'closed-shop' })).toMatchObject({ ok: false });
+    expect(await read.execute(anonymous(), { slug: 'open-shop' })).toMatchObject({ ok: true });
+  });
+
   it('sorts newest first and pages with a stable order', async () => {
     addStore('b-store', 'B', '2026-05-01T00:00:00Z');
     addStore('a-store', 'A', '2026-05-01T00:00:00Z');

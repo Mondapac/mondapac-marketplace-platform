@@ -14,7 +14,7 @@ const notices: readonly BuyingNoticeView[] = [
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <div className="flex flex-col gap-6 p-4">
-      <h1 className="m-0 text-xl font-semibold text-fg">Home</h1>
+      <h1 className="m-0 text-xl font-semibold text-fg">Dashboard</h1>
       {notices.map((notice) => (
         <BuyingNoticeBanner
           key={notice.state === 'closed' ? notice.reason : 'closing'}

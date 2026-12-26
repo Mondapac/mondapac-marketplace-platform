@@ -1,8 +1,10 @@
+import { Logger } from '@nestjs/common';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { err, ok } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { AccessState } from '../../domain/seller-status';
 import { readBuyingGate, type BuyingGateDependencies } from '../buying-gate/read-buying-gate';
+import type { UnregisteredSellersTopic } from '../ports/buying-gate';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 import type {
@@ -58,6 +60,36 @@ export function mayAnswerYes(
   return !facts.openClaimConflict;
 }
 
+const logger = new Logger('SellingEligibility');
+
+/** Names the fault and the Market, never a seller or a reason. */
+function logGateFault(
+  context: CallContext,
+  what: 'read-failed' | 'topic-failed',
+  error: unknown,
+): void {
+  logger.error({
+    msg: `sellers.buying-gate.${what}`,
+    error: error instanceof Error ? error.name : 'unknown',
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+}
+
+/** The adviser's topic, "not open" when it cannot be read (ADR-0073 decision 4.3). */
+const topicOrClosed = (
+  deps: Pick<SellingEligibilityDependencies, 'unregisteredTopic'>,
+): UnregisteredSellersTopic => ({
+  isOpen: async (context) => {
+    try {
+      return await deps.unregisteredTopic.isOpen(context);
+    } catch (error) {
+      logGateFault(context, 'topic-failed', error);
+      return false;
+    }
+  },
+});
+
 /**
  * The may-sell contract (sellers design 7.2), the one query function behind both use cases of the
  * pair. The actor is not a parameter, so the answer is the same for every caller. Order (row 3):
@@ -71,7 +103,9 @@ export function mayAnswerYes(
  *
  * All of that is `approved`. `eligible` also needs the buying gate to be open (ADR-0073 decision 3),
  * in a Market that enforces it: read last, in a unit of its own, for approved sellers only. When that
- * read fails a request actor gets `eligible: false` and keeps `approved`.
+ * read fails a request actor gets `eligible: false` and keeps `approved`. When only the adviser's
+ * topic cannot be read, a request actor gets "not open", so registered sellers go on selling (decision
+ * 4.3). Both are logged: they would otherwise look like shops that closed.
  */
 export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
@@ -151,10 +185,15 @@ export async function sellingEligibilityFor(
   );
   try {
     if (!deps.buyingGatePolicy.enforced(market)) return ok(answer(new Set(approved)));
-    const gate = await readBuyingGate(deps, context, approved);
+    const gate = await readBuyingGate(
+      options === undefined ? { ...deps, unregisteredTopic: topicOrClosed(deps) } : deps,
+      context,
+      approved,
+    );
     const open = approved.filter((sellerId) => gate.get(sellerId)?.reason === null);
     return ok(answer(new Set(approved), new Set(open)));
-  } catch {
+  } catch (error) {
+    logGateFault(context, 'read-failed', error);
     return options === undefined
       ? ok(answer(new Set(approved), new Set()))
       : err({ code: 'sellers.unavailable' });

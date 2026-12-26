@@ -60,6 +60,7 @@ const cases = {
   application: ['?v=application', async () => {}],
   'no-lookup': ['?v=no-lookup', async () => {}],
   closed: ['?v=closed', async () => {}],
+  'closed-differs': ['?v=closed-differs', async () => {}],
   'closed-off': ['?v=closed-off', async () => {}],
   closing: ['?v=closing', async () => {}],
   failed: ['?v=failed', async () => {}],

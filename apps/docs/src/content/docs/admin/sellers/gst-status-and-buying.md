@@ -13,13 +13,14 @@ offByDefault:
   where: sellers.taxRegistrationGate.enforced in config/markets/AU.json. A Market file without this line has the rule on.
   before:
     - The tax adviser has confirmed how sellers who are not registered for GST may sell (topic unregistered-sellers)
-    - "Settings, Tax settings: the row Sellers closed for buying names only sellers you want to close"
+    - "Settings, Tax settings: you have checked the sellers counted in the row Sellers closed for buying"
+    - The market has a register lookup. Without it, an admin confirms every seller with evidence
     - The words of the seller's notice are approved, and sellers also get it by email
 ---
 
 The tax on an order follows the GST status of its seller. When nobody has checked that status, the tax may be wrong. This rule therefore keeps buyers from buying until the status is **settled**: the business register shows the same answer, or an admin has confirmed it with evidence. The seller stays approved.
 
-- <i class="i-layout"></i> **Where:** open **Sellers**, select a seller, open **Business** and go to **GST**. The number of all sellers is in **Settings**, **Tax settings**, under **Before real sales**.
+- <i class="i-layout"></i> **Where:** open **Sellers**, select a seller, open **Business details** and go to **GST**. The number of all sellers is in **Settings**, **Tax settings**, under **Before real sales**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. Changing a GST status also needs a two-step code.
 
 ![The GST part of a seller's page. The seller is not registered, so buyers cannot buy from it](../../../../assets/admin/gst-closed-for-buying.webp)
@@ -29,28 +30,28 @@ The tax on an order follows the GST status of its seller. When nobody has checke
 | Reason on the page | What opens the store |
 | --- | --- |
 | "There is no GST answer yet." | Select **Record status**, with evidence from the seller |
-| "The GST answer was never matched with the register or confirmed with evidence." | **Check ABN now**, or **Confirm with evidence** |
-| "The register gives a different answer, and the time to settle it has passed." | **Change status**, **Fix** or **Confirm with evidence** |
+| "The GST answer was never matched with the register or confirmed with evidence." | **Check ABN now**, or **Confirm with evidence**. Only if the seller is registered for GST |
+| "The register gives a different answer, and the time to settle it has passed." | **Change status**, **Fix** or **Confirm with evidence**. Only if the seller is registered for GST |
 | "The seller is not registered for GST, and the tax adviser has not confirmed yet how such sellers may sell." | The adviser's answer, for all such sellers at once |
 
-A new difference does not close a store at once. The page then says until when buyers can buy. The number of days is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
+A new difference does not close a store at once when its status was settled before. The page then says until when buyers can buy. The number of days is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
 
 ## What the rule stops
 
 - <i class="i-store"></i> **Stops:** finding the seller's products, adding them to a cart, and checkout.
 - <i class="i-clipboard"></i> **Goes on:** the orders the seller has, its payouts, its new products and their review.
 
-Checkout follows a change at once. The lists on the site follow within about five minutes.
+Checkout follows a change at once. The lists on the site follow within about five minutes. A store that closes and opens again within those minutes can stay out of the lists for up to six hours.
 
 Buyers never see the reason. The seller sees it on its **Dashboard**, with what to send. See [Your GST status and buying](/seller/accounting/gst-status/).
 
 ## While the rule is off
 
-Nothing closes, and sellers see no notice. The page of a seller says "The rule that closes a store for buying is off in this market" and what the rule would do. In **Tax settings**, the row **Sellers closed for buying** says how many stores would close. It stays open, also when the number is 0, because real sales need the rule. A release turns the rule on; no button does.
+Nothing closes, and sellers see no notice. The page of a seller that would close says "The rule that closes a store for buying is off in this market" and what the rule would do. In **Tax settings**, the row **Sellers closed for buying** says how many stores would close. It is a number: open a seller to see its reason. It stays open, also when the number is 0, because real sales need the rule. A release turns the rule on; no button does.
 
 ## Example
 
-Mina's store is approved, and she is registered for GST. The register could not be reached on the day she applied, so nobody has checked her answer. With the rule on, buyers cannot buy from her.
+Mina's store is approved, and she is registered for GST. The register could not be reached on the day she applied, so nobody has checked her answer. With the rule on, buyers cannot buy from her. This market has a register lookup.
 
 1. You open her page and go to **GST**. It says "Buyers can't buy from this seller".
 2. You select **Check ABN now**. The register shows "Registered for GST".
@@ -60,6 +61,6 @@ Mina's store is approved, and she is registered for GST. The register could not 
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| **Check ABN now** is not there | This market has no register lookup | Select **Confirm with evidence** |
+| **Check ABN now** is not there | This market has no register lookup, or the seller has no GST answer | Select **Confirm with evidence**, or **Record status** when there is no answer |
 | "The register couldn't be reached." | The register does not answer now | Try later, or confirm with evidence |
 | You confirmed the status and buyers still cannot buy | The store may be closed for another reason, such as a suspension | Look at the state of the seller at the top of its page |

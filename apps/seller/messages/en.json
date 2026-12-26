@@ -517,18 +517,18 @@
       "no-answer": "We don't have your GST status yet.",
       "not-settled": "Your GST status is not confirmed yet.",
       "difference-overdue": "The business register shows a different GST status from the one you gave us, and the time to settle it has passed.",
-      "not-registered": "You told us that you are not registered for GST. Buying from stores that are not registered has not started on Mondapac yet. It opens by itself when it does."
+      "not-registered": "You told us that you are not registered for GST. Buyers can't buy from stores without GST registration yet. You don't need to do anything now."
     },
     "closing": {
       "title": "Settle your GST status by {date}",
-      "body": "The business register shows a different GST status from the one you gave us. If this is not settled by {date}, buyers can't buy from your store until it is."
+      "body": "The business register shows a different GST status from the one you gave us. After this date, buyers can't buy from your store until it is settled."
     },
     "todo": {
-      "closed": "Email us your GST status with a document that shows it, for example a page of the business register or a letter from the tax office. Buying opens again when we have confirmed it.",
+      "closed": "Email us your GST status with a document that shows it, for example a page of the business register or a letter from the tax office. We check it and update this notice.",
       "closing": "Email us your GST status with a document that shows it, for example a page of the business register or a letter from the tax office.",
-      "registered": "If you have registered for GST since, email us a document that shows it."
+      "registered": "If you are registered for GST now, email us a document that shows it."
     },
-    "still": "You can still prepare products, send the orders you have and get paid.",
+    "still": "Your store stays approved. You can still prepare products, send the orders you have and get paid.",
     "contact": "Email {email}",
     "subject": "GST status of my store"
   },

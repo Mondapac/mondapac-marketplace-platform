@@ -22,6 +22,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { BuyingGateFacts } from '../../domain/buying-gate';
+import { sweepBuyingGateJob } from '../../presentation/jobs/sweep-buying-gate.job';
 import { OwnBuyingStatus } from './own-buying-status.use-case';
 import { BUYING_GATE_SWEEP_BATCH, SweepBuyingGate } from './sweep-buying-gate.use-case';
 import { TaxReadinessRead } from './tax-readiness.use-case';
@@ -148,6 +149,17 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
       states.raced.clear();
       await sweep();
       expect(told()).toEqual([all[1], all[2]]);
+    });
+
+    it('logs a job run as failed when one seller failed, and as done when none did', async () => {
+      jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const seller = approve();
+      const job = sweepBuyingGateJob({ execute: sweep } as unknown as SweepBuyingGate);
+      states.failing.add(seller);
+      await expect(job.run(system as never)).rejects.toThrow('1 sellers failed');
+      states.failing.clear();
+      await expect(job.run(system as never)).resolves.toBeUndefined();
+      expect(told()).toEqual([seller]);
     });
 
     it('fails the run, and tells nobody, when the gate cannot be read', async () => {

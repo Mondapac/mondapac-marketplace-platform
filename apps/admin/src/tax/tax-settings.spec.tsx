@@ -204,9 +204,7 @@ describe('the row of sellers closed for buying (tax section PR 0.6)', () => {
 
   it('says how many are closed while the rule is on', () => {
     const row = rowOf(buying!.countOf({ ...body, enforced: true }));
-    expect(
-      row.getByText('2 of 3 approved sellers, until their GST status is settled.'),
-    ).toBeTruthy();
+    expect(row.getByText('2 of 3 approved sellers. Open a seller to see why.')).toBeTruthy();
     expect(row.getByText('Needs you')).toBeTruthy();
   });
 

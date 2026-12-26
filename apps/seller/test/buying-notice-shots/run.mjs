@@ -36,7 +36,7 @@ for (const width of [1280, 375]) {
       (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
       scheme,
     );
-    await page.getByRole('heading', { name: 'Home' }).waitFor();
+    await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
     const over = await page.evaluate(
       () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
     );

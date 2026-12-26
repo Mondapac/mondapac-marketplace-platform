@@ -298,12 +298,20 @@ describe('GST card', () => {
   it('says until when buyers can buy, and nothing for a seller the rule leaves open', () => {
     const open = { enforced: true, reason: null, closesAt: '2027-01-08T03:00:00Z' } as const;
     mount(view({ buying: open }));
-    expect(screen.getByText(/can't buy from this seller after 8 Jan 2027/)).toBeTruthy();
+    expect(screen.getByText(/confirm it with evidence by 8 Jan 2027/)).toBeTruthy();
+    expect(screen.getByText("After that, buyers can't buy from this seller.")).toBeTruthy();
     for (const buying of [{ ...open, closesAt: null }, { ...open, enforced: false }, null]) {
       cleanup();
       mount(view({ buying }));
       expect(screen.queryByText(/buy from this seller/)).toBeNull();
     }
+  });
+
+  it('gives a closed seller no date: no time is left', () => {
+    const closesAt = '2027-01-08T03:00:00Z';
+    mount(view({ buying: { enforced: true, reason: 'difference-overdue', closesAt } }));
+    expect(screen.getByText("Fix the seller's answer or confirm it with evidence.")).toBeTruthy();
+    expect(screen.queryByText(/by 8 Jan 2027|After that/)).toBeNull();
   });
 
   it('asks the register once and reads the page again', async () => {

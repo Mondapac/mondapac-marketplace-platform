@@ -25,8 +25,15 @@ const callers = sources(SRC)
       !file.startsWith('modules/sellers/') &&
       /\.sellingEligibility\(|\bSellingEligibilityMap\b/.test(text),
   );
-const readsApproved = ({ text }: { readonly text: string }) =>
-  /\bapproved\b\s*(?:===|!==)|\{[^}]*\bapproved\b[^}]*\}\s*=/.test(text);
+/** The code without its comments and quoted words (`status: 'approved'` is not the field). */
+const codeOf = (text: string) =>
+  text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+    .replace(/\[\s*(['"])approved\1\s*\]/g, '.approved')
+    .replace(/'[^'\n]*'/g, "''");
+/** Any use of the word in code: a caller that needs another `approved` names it differently. */
+const readsApproved = ({ text }: { readonly text: string }) => /\bapproved\b/.test(codeOf(text));
 const namesOf = (rows: typeof callers) => rows.map(({ file }) => file).sort();
 
 describe('who reads `approved` of the may-sell contract (ADR-0073 decision 3.2)', () => {
@@ -35,6 +42,17 @@ describe('who reads `approved` of the may-sell contract (ADR-0073 decision 3.2)'
       'modules/catalog/infrastructure/sellers-seller-eligibility.reader.ts',
       'modules/commission-payouts/infrastructure/sellers-seller-payout-access.ts',
     ]);
+  });
+
+  it.each([
+    'value.approved === true',
+    'return answer.get(id)?.approved;',
+    'for (const [id, { approved }] of answer.value) keep(id);',
+    'const { approved: sells } = found;',
+    "const sells = found['approved'];",
+  ])('sees the field however it is read: %s', (text) => {
+    expect(readsApproved({ text })).toBe(true);
+    expect(readsApproved({ text: `// ${text}\nconst state = 'approved';` })).toBe(false);
   });
 
   it('leaves everything a buyer meets on `eligible`', () => {

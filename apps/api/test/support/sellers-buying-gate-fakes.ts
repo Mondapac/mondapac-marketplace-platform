@@ -19,6 +19,7 @@ export class InMemoryBuyingGate
   readonly reads: Id<'Seller'>[][] = [];
   on: boolean;
   topicOpen = false;
+  topicFails = false;
   fail = false;
 
   constructor(options: { readonly enforced: boolean }) {
@@ -50,7 +51,9 @@ export class InMemoryBuyingGate
   }
 
   isOpen(): Promise<boolean> {
-    return Promise.resolve(this.topicOpen);
+    return this.topicFails
+      ? Promise.reject(new Error('topic failed'))
+      : Promise.resolve(this.topicOpen);
   }
 
   /** The three ports under the names the use cases take them by. */

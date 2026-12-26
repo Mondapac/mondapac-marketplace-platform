@@ -35,11 +35,11 @@ export function BuyingNoticeBanner({
           {notice.state === 'closed' ? t(`closed.${notice.reason}`) : t('closing.body', { date })}
         </p>
         <p className="m-0">{t(`todo.${todo}`)}</p>
-        <p className="m-0">{t('still')}</p>
+        {notice.state === 'closed' ? <p className="m-0">{t('still')}</p> : null}
         {supportEmail === '' ? null : (
           <p className="m-0">
             <a
-              className="inline-flex min-h-11 items-center font-medium text-link underline"
+              className="inline-flex min-h-11 max-w-full items-center wrap-anywhere font-medium text-link underline"
               href={`mailto:${supportEmail}?subject=${encodeURIComponent(t('subject'))}`}
             >
               {t('contact', { email: supportEmail })}
