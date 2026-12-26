@@ -250,7 +250,7 @@ Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
 - The merge preview (`merge-impact`) counts the products without a brand that a proposal's merge
   links (`productsLinked`); «What happens» says how many.
 - Turn down, single and bulk, has three ready reasons (`turn-down-reason.tsx`). The reason goes to
-  the seller word for word, in the decision mail (`domain/brand-proposal-mail.ts`) and beside the
+  the seller word for word, in the decision mail (`application/seller-mails.ts`) and beside the
   proposal in the seller panel, so the ready texts are written to the seller.
 - The list has the column Similar on the Proposed view only. `columnTabs` of the shared paged list
   (`packages/ui`) ties a column to views; the column picker offers it only there and keeps the

@@ -3,9 +3,10 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { TopicSuggestion } from '../../domain/topic-suggestion';
-import { topicSuggestionNoticeMail } from '../../domain/topic-suggestion-notice';
+import { topicSuggestionMail } from '../seller-mails';
 import type { TopicReader } from '../ports/topic.reader';
 import type { TopicSuggestionStore } from '../ports/topic-suggestion.store';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
@@ -34,6 +35,7 @@ export interface SendTopicSuggestionNoticesDependencies {
   readonly topicReader: TopicReader;
   readonly ownerContacts: OfferOwnerContact;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailSettings: OfferOwnerMailSettings;
   readonly policy: CatalogMarketPolicy;
   readonly clock: Clock;
@@ -165,19 +167,20 @@ export class SendTopicSuggestionNotices extends UseCase<
       }
       const status = suggestion.state.status;
       if (status === 'open') throw new Error('topic-suggestion-notices: an open suggestion');
-      const mail = topicSuggestionNoticeMail({
-        status,
-        label: suggestion.state.label,
-        topicName: notice.topicName,
-        reason: suggestion.state.rejectReason,
-      });
+      const edited = await deps.mailTexts.inForce(market);
+      const mail = topicSuggestionMail(
+        {
+          status,
+          label: suggestion.state.label,
+          topicName: notice.topicName,
+          reason: suggestion.state.rejectReason,
+        },
+        edited,
+      );
       await deps.mailTransport.send({
-        mail: `catalog.topic-suggestion.${status}`,
+        ...mail,
         to,
         from: deps.mailSettings.sender(market),
-        subject: mail.subject,
-        text: mail.text,
-        family: 'account',
         marketId: market.marketId,
       });
     } catch {

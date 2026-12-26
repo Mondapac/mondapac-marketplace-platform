@@ -499,6 +499,7 @@ import {
   type IdentityFacade,
 } from '../identity';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { MissingDetailsEmailSellers } from './application/use-cases/missing-details-email-sellers.use-case';
 import { SendMissingDetailsEmails } from './application/use-cases/send-missing-details-emails.use-case';
 import { sendMissingDetailsEmailsJob } from './presentation/jobs/send-missing-details-emails.job';
@@ -1082,6 +1083,7 @@ const PORT = {
   publishedImagesReader: PUBLISHED_IMAGES_READER,
   ownerContacts: OFFER_OWNER_CONTACT,
   mailTransport: MAIL_TRANSPORT,
+  mailTexts: MAIL_TEXTS,
   mailSettings: OFFER_OWNER_MAIL_SETTINGS,
   notices: OFFER_OWNER_NOTICES,
   audit: AUDIT_WRITER,
@@ -2446,6 +2448,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brands: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
     }),
     useCaseProvider(SendAttributeSuggestionNotices, {
@@ -2454,6 +2457,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2535,6 +2539,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2584,6 +2589,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       topicReader: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -3899,6 +3905,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ownerContacts: true,
       mailSettings: true,
       mailTransport: true,
+      mailTexts: true,
       sellerCategories: true,
     }),
     useCaseProvider(PlatformImportRowSave, { saveDraft: true }),
@@ -4796,6 +4803,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       emailStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       missingDetailsMailSettings: true,
       clock: true,
     }),
@@ -4812,6 +4820,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       notices: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       clock: true,
     }),

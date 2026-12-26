@@ -32,7 +32,7 @@ import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transp
 import { MAIL_KEY_MOVES } from '../src/platform/mail/texts/body-carry-over';
 import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
 import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
-import { TYPED_MAILS } from '../src/platform/mail/texts/mail-registry';
+import { TRANSLATED_MAILS } from '../src/platform/mail/texts/mail-registry';
 
 const fixture = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'buyer-mail-bodies-fa.json'), 'utf8'),
@@ -190,8 +190,10 @@ const pinned = async (message: MailMessage) => {
   };
 };
 
-it('covers every mail with typed parts', () => {
-  expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(new Set(Object.keys(TYPED_MAILS)));
+it('covers every translated mail with typed parts', () => {
+  expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(
+    new Set(Object.keys(TRANSLATED_MAILS)),
+  );
 });
 
 describe.each(ENGLISH)('%s in English', (_name, mail) => {

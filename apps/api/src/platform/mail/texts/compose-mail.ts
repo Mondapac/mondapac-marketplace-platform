@@ -35,6 +35,11 @@ const fillSlots = (part: MailPart, text: string, values: Readonly<Record<string,
       : slot,
   );
 
+/** An optional text without the value it is about; a value that was forgotten in any other stays visible. */
+const isLeftOut = (part: TextPart, values: Readonly<Record<string, string>>): boolean =>
+  part.optional === true &&
+  (part.slots?.required ?? []).some((name) => !Object.hasOwn(values, name) || values[name] === '');
+
 /** Whether an edited or translated text has only slots its part may use, and each one it must have. */
 export function keepsSlots({ slots }: MailPart, text: string): boolean {
   const used = [...text.matchAll(SLOT)].map(([, name]) => name!);
@@ -122,7 +127,7 @@ function asSentence(text: string): string {
 /** The hidden preview line: the first sentence of the first paragraph, without its greeting. */
 function previewOf(lead: Filled | undefined, heading: string): string {
   if (lead === undefined) return heading;
-  const first = lead.text.split(/(?<=[.!?؟।])\s+(?!\p{Ll})|(?<=[。！？])/u)[0]!;
+  const first = lead.text.split(/(?<=[.!?؟।])\s+(?=[\p{Lu}\p{Lo}"'(«“])|(?<=[。！？])/u)[0]!;
   const greeting = 'greeting' in lead.part && lead.part.greeting === true;
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
 }
@@ -139,7 +144,8 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
       const { text } = entry;
       switch (entry.part.type) {
         case 'paragraph':
-          blocks.push({ kind: 'paragraph', text });
+          // A value with several lines (a list of products) is a paragraph for each.
+          for (const line of text.split('\n')) blocks.push({ kind: 'paragraph', text: line });
           break;
         case 'info':
         case 'security':
@@ -213,7 +219,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
 
 /**
  * Composes a mail. `values` fills the slots of the texts and of the value parts; an optional part
- * whose slot has no value is left out. `translated` is used only when it has every part.
+ * without its value is left out. `translated` is used only when it has every part.
  */
 export function composeMail(
   mailId: string,
@@ -224,7 +230,7 @@ export function composeMail(
   const own = translatedTexts(mailId, texts.parts, translated);
   const entries = texts.parts.flatMap((part, index): Filled[] => {
     const text = fillSlots(part, own?.[index] ?? part.text, values);
-    if (!isValuePart(part)) return [{ part, text }];
+    if (!isValuePart(part)) return isLeftOut(part, values) ? [] : [{ part, text }];
     const value = Object.hasOwn(values, part.value) ? values[part.value]! : '';
     if (value === '' && part.optional === true) return [];
     // A value that was forgotten stays visible, so a test catches it.

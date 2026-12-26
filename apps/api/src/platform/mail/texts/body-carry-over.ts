@@ -1,7 +1,7 @@
 import { fingerprintOf } from '@mondapac/translation-kit';
 import type { MailPart, MailTexts } from './mail-parts';
 import { isValuePart, partKey } from './compose-mail';
-import { TYPED_MAILS } from './mail-registry';
+import { TRANSLATED_MAILS } from './mail-registry';
 
 // The one move of the translations of a mail from its old key to the keys of its parts (email texts
 // plan PR 0.1). Until then a mail had one text, `<mail id>.body`; now it has one per part. The old
@@ -143,7 +143,7 @@ function moveOf(mailId: string, texts: MailTexts): KeyMove {
   };
 }
 
-/** The moves of every mail that got typed parts. */
-export const MAIL_KEY_MOVES: readonly KeyMove[] = Object.entries(TYPED_MAILS).map(([id, texts]) =>
-  moveOf(id, texts),
+/** The moves of every translated mail that got typed parts. */
+export const MAIL_KEY_MOVES: readonly KeyMove[] = Object.entries(TRANSLATED_MAILS).map(
+  ([id, texts]) => moveOf(id, texts),
 );

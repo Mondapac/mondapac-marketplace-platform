@@ -31,13 +31,15 @@ import {
 } from '../src/modules/notifications/domain/automatic-mail';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
-import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
-import { brandProposalMail } from '../src/modules/catalog/domain/brand-proposal-mail';
-import { categoryMoveNoticeMail } from '../src/modules/catalog/domain/category-move-notice';
-import { certificateExpiryNoticeMail } from '../src/modules/catalog/domain/certificate-expiry-notice';
-import { missingDetailsEmail } from '../src/modules/catalog/domain/missing-details-email';
-import { topicSuggestionNoticeMail } from '../src/modules/catalog/domain/topic-suggestion-notice';
-import { variantRequestNoticeMail } from '../src/modules/catalog/domain/variant-request-notice';
+import {
+  attributeSuggestionMail,
+  brandProposalMail,
+  categoryMoveMail,
+  certificateExpiryMail,
+  missingDetailsMail,
+  topicSuggestionMail,
+  variantRequestMail,
+} from '../src/modules/catalog/application/seller-mails';
 import type { IdentityMail } from '../src/modules/identity/application/ports/identity-mails';
 import {
   CatalogueMailComposer,
@@ -71,7 +73,7 @@ import {
   MAILS,
   OUTSIDE_MAILS,
   SHARED_MAIL_TEXTS,
-  TYPED_MAILS,
+  TRANSLATED_MAILS,
   type MailId,
   type RegisteredMailId,
   type TypedMailId,
@@ -158,10 +160,10 @@ function notificationSamples(): Sample[] {
     });
 }
 
-/** The mails with typed parts, every optional part shown. */
+/** The customer mails with typed parts, every optional part shown. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  return (Object.keys(TYPED_MAILS) as TypedMailId[]).map((id) => {
+  return (Object.keys(TRANSLATED_MAILS) as TypedMailId[]).map((id) => {
     const mail = renderMail(id, NOTIFICATION_VALUES, undefined, NO_EDITED_TEXTS);
     const marketing = mail.family === 'marketing';
     return {
@@ -304,7 +306,7 @@ function sellerNoticeSamples(): Sample[] {
   const account = (
     name: string,
     id: MailId,
-    mail: { subject: string; text: string },
+    mail: { subject: string; text: string; document?: MailDocument },
     state?: string,
   ): Sample => ({
     mail: id,
@@ -313,6 +315,7 @@ function sellerNoticeSamples(): Sample[] {
     family: 'account',
     subject: mail.subject,
     text: mail.text,
+    ...(mail.document === undefined ? {} : { document: mail.document }),
   });
   const samples: Sample[] = [];
   for (const outcome of ['approved', 'turned-down', 'merged'] as const) {
@@ -320,12 +323,15 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `catalog-brand-proposal-${outcome}`,
         `catalog.brand-proposal.${outcome}`,
-        brandProposalMail({
-          outcome,
-          name: 'Sunrise Dates',
-          mergedInto: 'Sunrise',
-          reason: 'This is a product name, not a brand.',
-        }),
+        brandProposalMail(
+          {
+            outcome,
+            name: 'Sunrise Dates',
+            mergedInto: 'Sunrise',
+            reason: 'This is a product name, not a brand.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
     );
   }
@@ -334,23 +340,29 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `catalog-attribute-suggestion-${status}`,
         `catalog.attribute-suggestion.${status}`,
-        suggestionNoticeMail({
-          status,
-          attributeName: 'Origin',
-          label: 'Kashmir',
-          optionLabel: 'Kashmir (India)',
-          reason: 'Already covered by another value.',
-        }),
+        attributeSuggestionMail(
+          {
+            status,
+            attributeName: 'Origin',
+            label: 'Kashmir',
+            optionLabel: 'Kashmir (India)',
+            reason: 'Already covered by another value.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
       account(
         `catalog-topic-suggestion-${status}`,
         `catalog.topic-suggestion.${status}`,
-        topicSuggestionNoticeMail({
-          status,
-          label: 'Ramadan',
-          topicName: 'Ramadan specials',
-          reason: 'Too close to another tag.',
-        }),
+        topicSuggestionMail(
+          {
+            status,
+            label: 'Ramadan',
+            topicName: 'Ramadan specials',
+            reason: 'Too close to another tag.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
     );
   }
@@ -359,12 +371,15 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `catalog-variant-request-${status}`,
         `catalog.variant-request.${status}`,
-        variantRequestNoticeMail({
-          status,
-          productCode: 'P-7K3D9Q',
-          described: 'Size: 1 kg',
-          reason: 'The product is sold by weight only.',
-        }),
+        variantRequestMail(
+          {
+            status,
+            productCode: 'P-7K3D9Q',
+            described: 'Size: 1 kg',
+            reason: 'The product is sold by weight only.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
     );
   }
@@ -372,28 +387,37 @@ function sellerNoticeSamples(): Sample[] {
     account(
       'catalog-category-move',
       'catalog.category-move',
-      categoryMoveNoticeMail({ productCode: 'P-7K3D9Q', fromName: 'Tea', toName: 'Black tea' }),
+      categoryMoveMail(
+        { productCode: 'P-7K3D9Q', fromName: 'Tea', toName: 'Black tea' },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'catalog-certificate-expiry',
       'catalog.certificate-expiry',
-      certificateExpiryNoticeMail({
-        typeCode: 'halal',
-        offers: 3,
-        lastDay: Temporal.PlainDate.from('2026-12-31'),
-        zone: 'Australia/Brisbane',
-      }),
+      certificateExpiryMail(
+        {
+          typeCode: 'halal',
+          offers: 3,
+          lastDay: Temporal.PlainDate.from('2026-12-31'),
+          zone: 'Australia/Brisbane',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'catalog-missing-details',
       'catalog.missing-details',
-      missingDetailsEmail({
-        sellerName: 'Sam',
-        products: [
-          { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] },
-        ],
-        productsPage: 'https://seller.au.mondapac.test/products',
-      }),
+      missingDetailsMail(
+        {
+          sellerName: 'Sam',
+          products: [
+            { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] },
+          ],
+          productsPage: 'https://seller.au.mondapac.test/products',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     ...[false, true].map((resubmission) =>
       account(

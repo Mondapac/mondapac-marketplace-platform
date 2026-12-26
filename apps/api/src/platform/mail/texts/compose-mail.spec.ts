@@ -231,6 +231,47 @@ describe('a mail made of typed parts', () => {
   });
 });
 
+describe('an optional text and a value of several lines', () => {
+  const texts: MailTexts = {
+    family: 'account',
+    parts: [
+      part('subject', 'subject', 'S'),
+      part('why', 'paragraph', 'Reason: {why}', {
+        slots: { allowed: ['why'], required: ['why'] },
+        optional: true,
+      }),
+      part('list', 'paragraph', '{list}', { slots: { allowed: ['list'], required: ['list'] } }),
+    ],
+    samples: {},
+  };
+  const compose = (values: Record<string, string>) => composeMail(ID, texts, values);
+
+  it('leaves the text out without its value, missing or empty', () => {
+    expect(compose({ list: 'a' }).text).toBe('a\n');
+    expect(compose({ why: '', list: 'a' }).text).toBe('a\n');
+    expect(compose({ why: 'b', list: 'a' }).text).toBe('Reason: b\n\na\n');
+  });
+
+  it('keeps the forgotten value of any other text visible', () => {
+    expect(compose({}).text).toBe('{list}\n');
+  });
+
+  it('shows every line as a paragraph of its own', () => {
+    const mail = compose({ list: 'a\nb' });
+    expect(mail.text).toBe('a\nb\n');
+    expect(mail.document.blocks).toEqual([
+      { kind: 'paragraph', text: 'a' },
+      { kind: 'paragraph', text: 'b' },
+    ]);
+  });
+
+  it('does not end the preview line at a number or a symbol of a name', () => {
+    expect(compose({ list: 'The brand "No. 5" is listed. Open it.' }).document.preheader).toBe(
+      'The brand "No. 5" is listed.',
+    );
+  });
+});
+
 const slotsOf = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/gu)].map(([, name]) => name!);
 

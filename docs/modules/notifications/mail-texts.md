@@ -1,6 +1,6 @@
 # Mail registry and typed parts
 
-Email texts plan PR 0.1 (25 December 2026). Every mail the platform sends is in one registry, and the
+Email texts plan PR 0.1 (25 December 2026); PR 2.3 did the same for the 15 mails of `catalog` to sellers. Every mail the platform sends is in one registry, and the
 19 customer mails about orders, cart reminders and review requests are cut into typed parts. No text
 of a mail changed. PR 0.2 added the store of edited texts and the port that reads it (ADR-0075). There is no page or
 API for the texts yet, so nothing is stored: later PRs of the plan build them.
@@ -29,7 +29,7 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 | `lock`     | Why nobody may edit it: `data` (labels of values), `safety`, `shared`, `condition` (a promise or limit); `null` = editable                                         |
 | `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
-| `optional` | Left out when its value is empty (tracking number)                                                                                                                 |
+| `optional` | Left out when its value is empty (tracking number); a text, when a slot it must keep has no value (the reason of an admin)                                         |
 | `keep`     | May be reworded but not left out, because a locked part speaks of it                                                                                               |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
 
@@ -39,6 +39,20 @@ the English one. `LaidOutMailTransport` uses `MailMessage.document` when it is t
 mails without parts and for campaign emails.
 
 `parts/*.ts` may only `import type`: the translation kit reads these files without a build.
+
+**English mails.** Mails to sellers, admins and agents are in English in every Market, so their parts are in
+`english-parts/`, which the translation kit does not read: they get no translation key. `TRANSLATED_MAILS` holds the
+mails of `parts/` (the carry-over reads it), `TYPED_MAILS` all of them.
+
+The 15 mails of `catalog` (PR 2.3) are composed in `catalog/application/seller-mails.ts`:
+
+- The reason an admin wrote stands in one locked line, `Reason: {reason}`, and no other part may use the slot, so it never
+  gets into a subject.
+- A text with several lines in a slot (`{products}` of `missing-details`) is a paragraph per line in the layout.
+- `{offersShow}` ("3 of your offers show") and `{productsNeed}` ("2 of your products need") are English phrases, because
+  the verb goes with the number. The editor shows them with their sample.
+- In `certificate-expiry` the two sentences about what the certificate counts for and what happens to the badge are locked
+  (`condition`): their words follow the claim rules (ADR-0019).
 
 ## Edited texts (ADR-0075)
 
@@ -112,6 +126,9 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
   account, invitations), and lock their safety lines.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
   `version` too, so accept a version greater than the last one, not the next one.
+- **1.1, claim words.** The editable parts of `certificate-expiry` (subject, heading, last line) and of the other `catalog`
+  mails take any words until the content rules check them; the subject and the heading keep `{type}` and `{lastDay}`.
+- **2.1, 2.2, 2.4.** Put the parts in `english-parts/` and make them `sellerTyped` (or `typed` with a recipient) in the registry.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
 
 ## Add or change a mail
@@ -119,7 +136,8 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
 1. Add it to `MAILS` and pass its id as `mail` when it is sent. The type check asks for both.
 2. Add a sample to `email-standard.spec.ts` (one per state).
 3. A new customer mail gets typed parts: a file entry in `parts/`, composed with `renderMail` (`notifications`), which
-   asks for the edited texts in force.
+   asks for the edited texts in force. A mail to a seller, an admin or an agent has its file in
+   `english-parts/` and is composed with `composeInForce` in its own module.
 4. Renaming a part, changing its slots or adding an editable part makes an existing edit of that mail misfit: the
    default is sent until an admin has looked. Say so in the release notes.
 5. A changed text changes the snapshot of `test/buyer-mail-parts.spec.ts`. Buyer texts need the owner's OK.
