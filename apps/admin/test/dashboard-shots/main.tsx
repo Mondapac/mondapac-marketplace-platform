@@ -416,7 +416,7 @@ const lastRow: Partial<AdminKpis> = {
         accounts: 312,
         accountRateBp: 250,
         ordered: 41,
-        orderRateBp: 1314,
+        orderRateBp: 33,
       },
       withoutForm: {
         guests: 12_395,

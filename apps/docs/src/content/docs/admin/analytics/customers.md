@@ -28,27 +28,27 @@ The **Customers** page under **Analytics** shows what shoppers do before they bu
 | **Reviews** | New reviews, the average rating, and the share of 1 or 2 stars | Always the last 30 days |
 | **Guest sign-up form** | Guests who may see the form beside guests who never do | Always 12 full weeks that end about a month ago |
 
-Select the **i** beside a card's title to read what each number counts. When there is too little data, a card says so and shows no zero.
+Select the **?** beside a card's title to read what each number counts. When there is too little data, a card says so and shows no zero.
 
 ## Read the guest sign-up card
 
 :::note[Off by default]
-The guest sign-up form is built but switched off, so this card says **No results yet**. Results appear about a month after a form goes live.
+The guest sign-up form is built but switched off, so this card says **No results yet**. Results appear about 5 weeks after a form goes live.
 :::
 
 While a form runs, each guest's browser is put in one of two groups at random. One group may see the form. The other never does. An account counts for its group wherever on the site it was made, so you see what the form adds, not only who used it.
 
 1. Look at **Guests**. Under about 10,000 in each group, the card says **Not clear yet**. Wait.
 2. Compare **Made an account** in the two rows. Compare the percentages, because the groups can have different sizes.
-3. Compare **First order in 30 days** in the same way.
+3. Read **First order in 30 days** with more care. Its percentage is of guests too, but the numbers are small.
 4. Decide yourself. The card never names a winner, and nothing on the site changes because of it.
 
-For example, 2.5% of the guests who may see the form made an account, and 1.9% of the guests who never see it. The form adds about 6 accounts for every 1,000 guests.
+For example, 2.5% of the guests who may see the form made an account, and 1.9% of the guests who never see it. That is about 6 more accounts for every 1,000 guests. A small difference can still be chance.
 
 ## Why a number is missing
 
 | What you see | Why |
 | --- | --- |
-| **Hidden** | Under 5 accounts, under 5 first orders, or under 5 accounts without one. It protects the people behind the number |
+| **Hidden: small group** | Fewer than 5 people made an account, ordered, or did not order. Hiding it protects them |
 | The last month is not there | Each account gets 30 days for its first order before it is counted |
 | The numbers are lower than all new accounts | Guests who logged in here before, or whose browser asks not to be tracked, are in neither group |

@@ -195,7 +195,7 @@ const guestSignUps = {
   generatedAt: NOW,
   result: {
     status: 'available',
-    withForm: { guests: 12_000, accounts: 312, accountRateBp: 260, ordered: 40, orderRateBp: 1282 },
+    withForm: { guests: 12_000, accounts: 312, accountRateBp: 260, ordered: 40, orderRateBp: 33 },
     withoutForm: {
       guests: 11_900,
       accounts: 238,

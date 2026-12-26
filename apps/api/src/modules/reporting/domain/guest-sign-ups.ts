@@ -69,7 +69,7 @@ export type SignUpGroupTotals = Pick<GuestSignUpGroup, 'accounts' | 'ordered'>;
 export const SIGN_UP_RESULT_WEEKS = 12;
 
 /**
- * Guests each group needs before the comparison says something: enough to tell a rise from 2% to
+ * Guests each group needs before the comparison of accounts says something: enough to tell a rise from 2% to
  * 2.6% from chance (design v4, section 8).
  */
 export const MIN_GUESTS_TO_COMPARE = 10_000;
@@ -83,7 +83,10 @@ export interface SignUpResultGroup {
   readonly accountRateBp: number | null;
   /** Of the accounts, whose first order was paid within 30 days. */
   readonly ordered: number | null;
-  /** Ordered ÷ accounts, basis points. */
+  /**
+   * Ordered ÷ guests, basis points. Not of the accounts: the form changes who makes one, so only the
+   * guests of the two groups are alike.
+   */
   readonly orderRateBp: number | null;
 }
 
@@ -94,7 +97,7 @@ export type GuestSignUpResult =
       readonly status: 'available';
       readonly withForm: SignUpResultGroup;
       readonly withoutForm: SignUpResultGroup;
-      /** Whether both groups are big enough to compare. It never names a winner: a person decides. */
+      /** Whether both groups are big enough to compare their accounts. Never a winner: a person decides. */
       readonly enoughGuests: boolean;
       readonly minimumGuests: number;
     };
@@ -112,7 +115,7 @@ function resultGroup(guests: number, { accounts, ordered }: SignUpGroupTotals): 
     accounts: tooFew ? null : accounts,
     accountRateBp: tooFew ? null : rate(accounts, guests),
     ordered: hideOrders ? null : ordered,
-    orderRateBp: hideOrders ? null : rate(ordered, accounts),
+    orderRateBp: hideOrders ? null : rate(ordered, guests),
   };
 }
 

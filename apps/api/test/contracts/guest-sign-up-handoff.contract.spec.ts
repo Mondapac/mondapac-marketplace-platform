@@ -49,4 +49,12 @@ describe('where an account was created has one reader', () => {
       'modules/identity/infrastructure/sign-up-sources/prisma-sign-up-source.repository.ts',
     ]);
   });
+
+  it('reads the totals of the test only for the result card, which hides small groups', () => {
+    const CARD =
+      'modules/reporting/application/use-cases/view-marketplace-guest-sign-ups.use-case.ts';
+    expect(filesWith(/\.totalsByGroup\s*\(/)).toEqual([CARD]);
+    expect(filesWith(/\.guestsByGroup\s*\(/)).toEqual([CARD]);
+    expect(filesWith(/\.signUpGuests\s*\(/)).toEqual([ADAPTER]);
+  });
 });

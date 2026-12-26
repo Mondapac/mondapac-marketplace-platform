@@ -1105,7 +1105,7 @@ export class GuestSignUpGroupBody {
   @ApiProperty({
     type: Number,
     nullable: true,
-    description: 'Ordered ÷ accounts, in basis points.',
+    description: 'Ordered ÷ guests, in basis points: only the guests of the two groups are alike.',
   })
   orderRateBp!: number | null;
 }
@@ -1132,7 +1132,7 @@ export class GuestSignUpsKpiBody {
     required: false,
     type: Boolean,
     description:
-      'Whether both groups have `minimumGuests`. It is no verdict: a person compares the groups.',
+      'Whether both groups have `minimumGuests`, sized for the accounts. It is no verdict: a person compares the groups.',
   })
   enoughGuests?: boolean;
   @ApiProperty({ required: false, type: Number })

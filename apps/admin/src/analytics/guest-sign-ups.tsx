@@ -39,8 +39,8 @@ function GroupRow({
 }) {
   const t = useTranslations('dashboard.kpis.guest-sign-ups');
   const locale = useLocale();
-  const share = (key: 'of-guests' | 'of-accounts', bp: number | null) =>
-    bp === null ? null : t(key, { rate: kpiRate(bp, locale) });
+  const share = (bp: number | null) =>
+    bp === null ? null : t('of-guests', { rate: kpiRate(bp, locale) });
   return (
     <tr>
       <th scope="row" className={`${CELL} text-start text-sm font-medium text-fg`}>
@@ -50,10 +50,10 @@ function GroupRow({
         <Figure count={group.guests} share={null} />
       </td>
       <td className={CELL}>
-        <Figure count={group.accounts} share={share('of-guests', group.accountRateBp)} />
+        <Figure count={group.accounts} share={share(group.accountRateBp)} />
       </td>
       <td className={`${CELL} pe-0`}>
-        <Figure count={group.ordered} share={share('of-accounts', group.orderRateBp)} />
+        <Figure count={group.ordered} share={share(group.orderRateBp)} />
       </td>
     </tr>
   );
@@ -101,6 +101,7 @@ export function GuestSignUpsCard({ source, allowed }: CardProps) {
                   tabIndex={0}
                 >
                   <table className="w-full border-collapse">
+                    <caption className="sr-only">{t('guest-sign-ups.table')}</caption>
                     <thead>
                       <tr>
                         <th scope="col" className={HEAD}>

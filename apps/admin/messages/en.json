@@ -1566,21 +1566,20 @@
       "guest-sign-ups": {
         "title": "Guest sign-up form",
         "scope": "With and without the form",
-        "action": "Popups",
+        "action": "View popups",
         "group": "Group",
         "guests": "Guests",
         "accounts": "Made an account",
         "ordered": "First order in 30 days",
-        "table": "The two groups",
+        "table": "Guests, accounts and first orders of the two groups",
         "with-form": "May see the form",
         "without-form": "Never sees the form",
         "of-guests": "{rate} of guests",
-        "of-accounts": "{rate} of accounts",
-        "hidden": "Hidden",
+        "hidden": "Hidden: small group",
         "none": "No results yet",
-        "none-hint": "Results appear about a month after a sign-up form goes live.",
+        "none-hint": "Results appear about 5 weeks after a sign-up form goes live.",
         "not-clear": "Not clear yet. Each group needs about {minimum} guests before a difference is likely to be more than chance.",
-        "enough": "Both groups have enough guests to compare. A small difference can still be chance."
+        "enough": "Both groups have enough guests to compare accounts. A small difference can still be chance. First orders are fewer, so read them with more care."
       },
       "reviews": {
         "title": "Reviews",

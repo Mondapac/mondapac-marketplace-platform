@@ -95,7 +95,7 @@ const kpis: AdminKpis = {
         accounts: 312,
         accountRateBp: 260,
         ordered: 40,
-        orderRateBp: 1282,
+        orderRateBp: 33,
       },
       withoutForm: {
         guests: 11900,
@@ -255,17 +255,15 @@ describe('Analytics > Customers', () => {
     it('sets the two groups side by side, over its own weeks, and hides a small one', () => {
       page(answer());
       expect(card(SIGN_UPS).getByText(/27 July? - 18 Oct/)).toBeTruthy();
-      expect(row('May see the form')).toEqual([
-        '12,000',
-        '3122.6% of guests',
-        '4012.8% of accounts',
+      expect(row('May see the form')).toEqual(['12,000', '3122.6% of guests', '400.3% of guests']);
+      expect(row('Never sees the form')).toEqual([
+        '11,900',
+        '2382% of guests',
+        'Hidden: small group',
       ]);
-      expect(row('Never sees the form')).toEqual(['11,900', '2382% of guests', 'Hidden']);
-      expect(
-        card(SIGN_UPS)
-          .getByRole('link', { name: /Popups/ })
-          .getAttribute('href'),
-      ).toBe('/content/popups');
+      expect(card(SIGN_UPS).getByRole('link', { name: 'View popups' }).getAttribute('href')).toBe(
+        '/content/popups',
+      );
       expect(place(SIGN_UPS)).toContain('lg:col-span-12');
     });
 

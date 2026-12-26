@@ -43,6 +43,7 @@ describe.each([['AU'], ['ZZ']] as const)('the guest sign-up test in market %s', 
   );
 
   beforeEach(() => {
+    clock.set(Temporal.Instant.from('2026-12-26T02:00:00Z'));
     guests = { A: 12_000, B: 11_900 };
     rows = [];
     read = [];
@@ -94,6 +95,16 @@ describe.each([['AU'], ['ZZ']] as const)('the guest sign-up test in market %s', 
     expect(read).toEqual([{ market: code, from: '2026-08-31', to: '2026-11-22' }]);
   });
 
+  it.each([
+    // Day 31 before is a Saturday, a Sunday (whose week is full) and a Monday.
+    ['2026-12-29T23:59:59Z', '2026-11-22'],
+    ['2026-12-30T00:00:00Z', '2026-11-29'],
+    ['2026-12-31T00:00:00Z', '2026-11-29'],
+  ])('at %s ends its weeks on %s', async (now, to) => {
+    clock.set(Temporal.Instant.from(now));
+    expect((await answer()).to.toString()).toBe(to);
+  });
+
   it('adds the days up first: many days of one account are a group that shows', async () => {
     rows = [...days('A', 312, 1, 0), ...days('A', 40, 0, 1), ...days('B', 238, 1, 0)];
     expect((await answer()).result).toEqual({
@@ -103,7 +114,7 @@ describe.each([['AU'], ['ZZ']] as const)('the guest sign-up test in market %s', 
         accounts: 312,
         accountRateBp: 260,
         ordered: 40,
-        orderRateBp: 1282,
+        orderRateBp: 33,
       },
       withoutForm: {
         guests: 11_900,
