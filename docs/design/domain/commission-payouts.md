@@ -369,7 +369,7 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
 | `commission-payouts.earnings.view` | seller | no | Own commission per order (COM-06), balance buckets, transactions (PAY-08), statements, own terms read-only, blocking reasons |
 | `commission-payouts.settlement.view` | platform | no | Settlement page, ledger per seller, payouts, holds, statements; every read of a seller's financial history is audited (VER-14) |
 | `commission-payouts.commission-rate.edit` | platform | **yes** (proposal; money impact, 15 Q-S1) | Set the Market rate; set or end a seller rate |
-| `commission-payouts.market-commission.view` | platform | no | Read the Market's commission, its history and the safety limits (4.14) |
+| `commission-payouts.market-commission.view` | platform | no | Read the Market's commission, its history and the safety limits (4.14); not in the Viewer role, finance data |
 | `commission-payouts.market-commission.manage` | platform | **yes** | Preview, schedule and cancel a change of it (4.14) |
 | `commission-payouts.payout-terms.edit` | platform | **yes** (brief s5) | Set the Market default and set or end seller terms |
 | `commission-payouts.payout-hold.place` | platform | **yes** | Place a hold with a reason code |
