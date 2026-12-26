@@ -2693,9 +2693,9 @@
     "how": "How it works",
     "steps": {
       "account-title": "Create your account",
-      "account-body": "Your name, email and a password.",
+      "account-body": "Your name and email.",
       "confirm-title": "Confirm your email",
-      "confirm-body": "Open the link we send you.",
+      "confirm-body": "Enter the 6-digit code we email you, then choose a password.",
       "details-title": "Add your business details",
       "details-body": "Your {identifier}, business name, address and any certificates you hold.",
       "review-title": "We review, then you sell",
@@ -2706,41 +2706,22 @@
       "sub": "Applying takes about 10 minutes in all. You can stop and come back. You add your business details after you confirm your email.",
       "name": "Your name",
       "email": "Email",
-      "email-hint": "We send a link to confirm it.",
-      "password": "Password",
-      "password-hint": "{min} to {max} characters.",
+      "email-hint": "We email you a 6-digit code to confirm it.",
       "privacy-notice": "We collect these details to create and protect your account. Read how we handle them in our <privacy>privacy policy</privacy>.",
       "terms-later": "You agree to the <terms>Seller terms</terms> later, when you submit your details for review. Read the <guidelines>Seller guidelines</guidelines> before you list products.",
-      "submit": "Create account",
-      "sending": "Creating your account…",
+      "submit": "Create my seller account",
+      "sending": "Sending your code…",
       "have-account": "Already have a seller account? <link>Sign in</link>",
       "separate": "Seller and customer accounts are separate. Each has its own password.",
       "throttled": "Too many attempts. Please wait {minutes, plural, one {# minute} other {# minutes}} and try again.",
-      "failed": "We could not create your account just now. Nothing was saved. Please try again."
+      "failed": "We could not start your account just now. Nothing was saved. Please try again."
     },
     "errors": {
       "name-required": "Enter your name.",
       "name-length": "Use at most 100 characters.",
       "name-characters": "Your name cannot contain a web address or hidden formatting characters.",
       "email-required": "Enter your email.",
-      "email-format": "Enter an email address like name@example.com.",
-      "password-required": "Enter a password.",
-      "password-short": "Use at least {min} characters. A few short words in a row work well.",
-      "password-long": "Use at most {max} characters.",
-      "password-common": "That password is too easy to guess. Choose a different one.",
-      "password-identity": "Do not use your email or name in your password."
-    },
-    "mail": {
-      "title": "Check your email",
-      "body": "We have sent an email to <b>{email}</b>. Open it and follow the link to confirm your address.",
-      "wait": "It can take a few minutes. Look in your spam folder if you cannot see it.",
-      "again": "Send it again",
-      "sending": "Sending…",
-      "sent-again": "We sent it again.",
-      "again-throttled": "Too many attempts. Please wait {minutes, plural, one {# minute} other {# minutes}} and try again.",
-      "again-failed": "We could not send it just now. Please try again.",
-      "wrong": "Wrong address? Sign up again",
-      "back": "Back to sign in"
+      "email-format": "Enter an email address like name@example.com."
     }
   },
   "assistant": {

@@ -12,10 +12,10 @@ import {
   type ReactNode,
 } from 'react';
 import { EnglishOnlyLinks } from '../info/english-only.tsx';
-import { AcField, PasswordField } from '../account/fields.tsx';
+import { AcField } from '../account/fields.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerSignUpAnswer, SellerSignUpField } from '../storefront/types.ts';
-import { resendSellerEmail, signUpSeller } from './actions.ts';
+import { signUpSeller } from './actions.ts';
 import { SellerSignUpClosed } from './seller-sign-up-closed.tsx';
 import {
   SIGN_UP_FIELDS,
@@ -28,9 +28,6 @@ import { SELL_FORM_ID } from './seller-area-check.tsx';
 
 type Banner =
   { readonly kind: 'throttled'; readonly minutes: number } | { readonly kind: 'failed' };
-type Resend =
-  | { readonly kind: 'idle' | 'sending' | 'sent' | 'failed' }
-  | { readonly kind: 'throttled'; readonly minutes: number };
 
 const privacyLink = (chunks: ReactNode) => <Link href="/privacy">{chunks}</Link>;
 const termsLinks = {
@@ -39,21 +36,17 @@ const termsLinks = {
 };
 
 /**
- * The sell page's form card (identity `ux.md` A2, then A3 "Check your email"). Name, email and
- * password only. Every accepted sign-up shows the same "Check your email", so the page never says
- * whether an address already has an account. Too many attempts disables the button for the wait
- * the API gives.
+ * The sell page's form card (identity `ux.md` A2): name and email only. Every accepted sign-up
+ * goes to the seller panel's code page, where the emailed code and then the password are entered
+ * (ADR-0071 decision 6), so this page never says whether an address already has an account. Too
+ * many attempts disables the button for the wait the API gives.
  */
 export function SellerSignUpCard({
-  passwordMin,
-  passwordMax,
   signInUrl,
   sellerTermsLive = false,
   submit = signUpSeller,
-  resend = resendSellerEmail,
+  leave = (next) => window.location.assign(next),
 }: {
-  readonly passwordMin: number;
-  readonly passwordMax: number;
   readonly signInUrl: string;
   /**
    * Whether the Seller terms page is published. The "you agree to the Seller terms" line shows
@@ -61,27 +54,28 @@ export function SellerSignUpCard({
    */
   readonly sellerTermsLive?: boolean;
   readonly submit?: (input: SellerSignUpInput) => Promise<SellerSignUpAnswer>;
-  readonly resend?: (email: string) => Promise<SellerSignUpAnswer>;
+  /** Goes to the code page on the seller panel's host. */
+  readonly leave?: (next: string) => void;
 }) {
   const t = useTranslations('sell');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<SellerSignUpErrors>({});
   const [banner, setBanner] = useState<Banner | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [closed, setClosed] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [resent, setResent] = useState<Resend>({ kind: 'idle' });
+  // On the way to the code page: the button stays busy, so a second press starts no second sign-up.
+  const [leaving, setLeaving] = useState(false);
   const [pending, startTransition] = useTransition();
+  const busy = pending || leaving;
   const card = useRef<HTMLDivElement>(null);
-  // What to focus once the next render is on screen: the first bad field, or a new step's title.
+  // What to focus once the next render is on screen: the first bad field, or the closed title.
   const focusNext = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     const selector = focusNext.current;
     if (selector === null) return;
-    // The step may not be on screen yet in this commit; then the next one takes the focus.
+    // The title may not be on screen yet in this commit; then the next one takes the focus.
     const target = card.current?.querySelector<HTMLElement>(selector);
     if (!target) return;
     focusNext.current = null;
@@ -102,18 +96,20 @@ export function SellerSignUpCard({
     return () => clearTimeout(timer);
   }, [banner]);
 
-  // "Send it again" stays off for the wait the API gave.
+  // Back from the code page to a page the browser kept: the form works again.
   useEffect(() => {
-    if (resent.kind !== 'throttled') return;
-    const timer = setTimeout(() => setResent({ kind: 'idle' }), resent.minutes * 60 * 1000);
-    return () => clearTimeout(timer);
-  }, [resent]);
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setLeaving(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   const message = (field: SellerSignUpField): string | undefined => {
     const code = errors[field];
     if (code === undefined) return undefined;
     if (code === 'required') return t(`errors.${field}-required`);
-    return t(`errors.${code}`, { min: passwordMin, max: passwordMax });
+    return t(`errors.${code}`);
   };
 
   const showErrors = (found: SellerSignUpErrors) => {
@@ -124,9 +120,9 @@ export function SellerSignUpCard({
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || blocked) return;
-    const input = { name, email, password };
-    const found = checkSignUp(input, { min: passwordMin, max: passwordMax });
+    if (busy || blocked) return;
+    const input = { name, email };
+    const found = checkSignUp(input);
     setBanner(null);
     if (Object.keys(found).length > 0) {
       showErrors(found);
@@ -142,10 +138,8 @@ export function SellerSignUpCard({
       }
       switch (answer.kind) {
         case 'accepted':
-          setSentTo(email.trim());
-          setPassword('');
-          setResent({ kind: 'idle' });
-          focusNext.current = '.sg-mail h2';
+          setLeaving(true);
+          leave(answer.next);
           return;
         case 'invalid':
           showErrors(answer.fields);
@@ -156,37 +150,12 @@ export function SellerSignUpCard({
         case 'closed':
           // Sign-up closed while the form was open: the closed message takes its place.
           setClosed(true);
-          setPassword('');
           focusNext.current = '.sg-mail h2';
           return;
         default:
           setBanner({ kind: 'failed' });
       }
     });
-  };
-
-  const onResend = () => {
-    if (sentTo === null || resent.kind === 'sending' || resent.kind === 'throttled') return;
-    setResent({ kind: 'sending' });
-    void (async () => {
-      let answer: SellerSignUpAnswer;
-      try {
-        answer = await resend(sentTo);
-      } catch {
-        answer = { kind: 'failed' };
-      }
-      if (answer.kind === 'accepted') setResent({ kind: 'sent' });
-      else if (answer.kind === 'throttled')
-        setResent({ kind: 'throttled', minutes: minutesOf(answer.retryAfterSeconds) });
-      else setResent({ kind: 'failed' });
-    })();
-  };
-
-  const onWrongAddress = () => {
-    setSentTo(null);
-    setErrors({});
-    setBanner(null);
-    focusNext.current = '[name="email"]';
   };
 
   if (closed)
@@ -196,51 +165,16 @@ export function SellerSignUpCard({
       </div>
     );
 
-  if (sentTo !== null)
-    return (
-      <div className="sg-card" id={SELL_FORM_ID} ref={card}>
-        <div className="sg-mail">
-          <span className="big" aria-hidden="true">
-            <Icon name="mail" />
-          </span>
-          <h2 tabIndex={-1}>{t('mail.title')}</h2>
-          <p className="sub">
-            {t.rich('mail.body', { email: sentTo, b: (chunks) => <b>{chunks}</b> })}
-          </p>
-          <p className="sg-note">{t('mail.wait')}</p>
-          <div className="sg-row">
-            <button
-              className="sg-lk"
-              type="button"
-              onClick={onResend}
-              disabled={resent.kind === 'sending' || resent.kind === 'throttled'}
-            >
-              {resent.kind === 'sending' ? t('mail.sending') : t('mail.again')}
-            </button>
-            <button className="sg-lk" type="button" onClick={onWrongAddress}>
-              {t('mail.wrong')}
-            </button>
-          </div>
-          <div className="sg-st" role="status" aria-live="polite">
-            {resent.kind === 'sent'
-              ? t('mail.sent-again')
-              : resent.kind === 'throttled'
-                ? t('mail.again-throttled', { minutes: resent.minutes })
-                : resent.kind === 'failed'
-                  ? t('mail.again-failed')
-                  : null}
-          </div>
-        </div>
-        <hr className="sg-sep" />
-        <p className="sg-note sg-center">
-          <a href={signInUrl}>{t('mail.back')}</a>
-        </p>
-      </div>
-    );
-
   return (
     <div className="sg-card" id={SELL_FORM_ID} ref={card}>
-      <form className="sg-form" noValidate onSubmit={onSubmit} aria-labelledby="sg-form-title">
+      {/* `post`: sent before the page's script runs, the name and email must not land in the URL. */}
+      <form
+        method="post"
+        className="sg-form"
+        noValidate
+        onSubmit={onSubmit}
+        aria-labelledby="sg-form-title"
+      >
         <h2 id="sg-form-title">{t('form.title')}</h2>
         <p className="sub">{t('form.sub')}</p>
         {banner === null ? null : (
@@ -283,18 +217,6 @@ export function SellerSignUpCard({
           hint={t('form.email-hint')}
           error={message('email')}
         />
-        <PasswordField
-          label={t('form.password')}
-          name="password"
-          autoComplete="new-password"
-          value={password}
-          onText={(value) => {
-            setPassword(value);
-            if (errors.password) setErrors({ ...errors, password: undefined });
-          }}
-          hint={t('form.password-hint', { min: passwordMin, max: passwordMax })}
-          error={message('password')}
-        />
         <p className="sg-note">
           {t.rich('form.privacy-notice', { privacy: privacyLink })}
           {/* Once, after the last sentence that links to a legal page. */}
@@ -306,8 +228,8 @@ export function SellerSignUpCard({
             <EnglishOnlyLinks />
           </p>
         ) : null}
-        <button className="btn" type="submit" disabled={pending || blocked} aria-busy={pending}>
-          {pending ? t('form.sending') : t('form.submit')}
+        <button className="btn" type="submit" disabled={busy || blocked} aria-busy={busy}>
+          {busy ? t('form.sending') : t('form.submit')}
         </button>
       </form>
       <hr className="sg-sep" />

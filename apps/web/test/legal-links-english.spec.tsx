@@ -75,9 +75,7 @@ function SignedIn() {
 
 const title = (text: string) => <h1>{text}</h1>;
 const nothing = () => undefined;
-const seller = (live: boolean) => (
-  <SellerSignUpCard passwordMin={15} passwordMax={128} signInUrl="/x" sellerTermsLive={live} />
-);
+const seller = (live: boolean) => <SellerSignUpCard signInUrl="/x" sellerTermsLive={live} />;
 
 const popup = (step: CodeStep) => (
   <SignUpFrame

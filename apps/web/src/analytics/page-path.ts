@@ -3,7 +3,7 @@ import { PENDING_LINK_PARAM } from '../campaign-link/campaign-link.ts';
 // The path a page view reports. The query string is dropped where it can carry personal data
 // (search words, account and checkout state, the token of a mail's link), so none of it reaches Google.
 
-const NO_QUERY = ['/search', '/cart', '/account', '/checkout', '/email'] as const;
+const NO_QUERY = ['/search', '/cart', '/account', '/checkout', '/email', '/sell'] as const;
 
 /** Routes whose URL query and page title may carry personal data (search words, names, orders). */
 export const isPrivateRoute = (pathname: string): boolean =>

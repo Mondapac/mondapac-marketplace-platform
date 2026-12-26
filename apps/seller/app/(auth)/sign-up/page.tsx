@@ -12,7 +12,7 @@ export default async function SignUpPage() {
   const [t, rules] = await Promise.all([getTranslations('identity.sign-up'), openSellerSignUp()]);
   return (
     <AuthFrame title={rules === null ? t('closed.title') : t('title')}>
-      <SignUpForm rules={rules} />
+      <SignUpForm open={rules !== null} />
     </AuthFrame>
   );
 }
