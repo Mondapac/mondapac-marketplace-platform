@@ -49,7 +49,7 @@ Mondapac switches the types on one by one. If a type says that it is not switche
 2. Type a **Name** for you and your team, for example "Ramadan dates". Customers see the discount, not this name.
 3. Fill in the discount, for example 15 percent, and choose the products. **Sale**, **Flash sale**, **Near-expiry sale**, **Buy X get Y** and **Multi-buy** need at least one product, and a **Bundle** needs at least two. For the other types you can leave the products empty: then the discount covers all your products.
 4. Set the **Limits**. A **Total budget** is the most the discount may cost you. The discount stops by itself when the budget is used up.
-5. Set the **Schedule**. A **Flash sale** and a **Near-expiry sale** need an end. You can also limit it to certain days or hours, for example every Tuesday.
+5. Set the **Schedule**. A **Flash sale** and a **Near-expiry sale** need an end. You can limit the other types to certain days or hours, for example every Tuesday.
 6. Decide on **Combine with other discounts**. When it is off, a customer gets either this discount or the others, whichever is better for them.
 7. Under **You receive**, type a price and select **Show what I receive**. Check that you still earn enough.
 8. Read the **Summary** in plain words, then select **Create discount**.
