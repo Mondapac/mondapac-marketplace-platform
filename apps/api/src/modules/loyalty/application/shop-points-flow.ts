@@ -2,7 +2,12 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import { ShopPointsPriced, ShopPointsSet } from '../domain/audit';
 import { moneyOfPoints } from '../domain/program-cost';
-import { readShopTerms, type ShopPointsTerms, type ShopTermsInput } from '../domain/shop-points';
+import {
+  highestPriceFor,
+  readShopTerms,
+  type ShopPointsTerms,
+  type ShopTermsInput,
+} from '../domain/shop-points';
 import { adminOf, shopOf } from './caller';
 import type { ShopPointsSettings } from './ports/loyalty-policy';
 import type { ShopPointsPrice } from './ports/shop-points.repository';
@@ -12,9 +17,6 @@ import type { ShopPointsDependencies, ShopPointsFailure } from './shop-points-de
 
 // What an admin and a shop set of the extra points shops pay for (marketing PR 6.8): the price of the
 // points, and what each shop gives. Both are kept as versions that never change.
-
-/** The highest price of 100 points an admin can set, in minor units: a mistyped one costs shops money. */
-const MAX_PRICE_PER_100 = 10_000;
 
 export interface PriceNow {
   /** 0: the Market's start price, before an admin set one. */
@@ -38,6 +40,8 @@ const wholeNumber = (raw: unknown): raw is number =>
 export interface ShopPointsPriceView extends PriceNow {
   /** Whether shops can give extra points now. */
   readonly open: boolean;
+  /** The highest price an admin can set: the most points a shop can give have to fit in its sale. */
+  readonly maxPricePer100: bigint;
   /**
    * What 100 points give a buyer at most, by the best money reward that is on; null: no reward gives
    * money. Above the price, Mondapac pays the difference.
@@ -68,6 +72,7 @@ export async function viewShopPointsPrice(
       ok({
         ...priceNow(await deps.shopPoints.price(market), settings),
         open,
+        maxPricePer100: highestPriceFor(settings.maxPerMajor, settings.currency),
         worthPer100: await worthNow(deps, market, settings.currency),
       }),
     { readOnly: true },
@@ -87,12 +92,13 @@ export async function setShopPointsPrice(
   if (accountId === null) return err({ code: 'access.denied' });
   const { pricePer100Minor: price, expectedVersion } = input;
   if (!wholeNumber(expectedVersion)) return invalid([{ path: 'expectedVersion', code: 'value' }]);
-  if (!wholeNumber(price) || price < 1 || price > MAX_PRICE_PER_100) {
-    return invalid([{ path: 'pricePer100Minor', code: 'range' }]);
-  }
   const { market } = context;
   const settings = deps.policy.shopPoints(market);
   if (settings === null) return err({ code: 'loyalty.unavailable' });
+  const highest = highestPriceFor(settings.maxPerMajor, settings.currency);
+  if (!wholeNumber(price) || price < 1 || BigInt(price) > highest) {
+    return invalid([{ path: 'pricePer100Minor', code: 'range' }]);
+  }
   return deps.unitOfWork.run<PriceNow, ShopPointsFailure>(market, async () => {
     const before = priceNow(await deps.shopPoints.price(market), settings);
     if (before.version !== expectedVersion) return err({ code: 'loyalty.shop-points-changed' });
@@ -196,6 +202,11 @@ export async function setOwnShopPoints(
     }
     const price = priceNow(await deps.shopPoints.price(market), settings);
     if (price.pricePer100 !== BigInt(agreed)) return err({ code: 'loyalty.shop-points-changed' });
+    // The Market's most points can have gone up since the price was set.
+    const { perMajor } = read.value;
+    if (perMajor > 0 && price.pricePer100 > highestPriceFor(perMajor, price.currency)) {
+      return invalid([{ path: 'perMajor', code: 'range' }]);
+    }
     const wanted = { ...read.value, pricePer100: price.pricePer100 };
     if (before !== null && before.currency === price.currency && sameTerms(before, wanted)) {
       return ok(before);

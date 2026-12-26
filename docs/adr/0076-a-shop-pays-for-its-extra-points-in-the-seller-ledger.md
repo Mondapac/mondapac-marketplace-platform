@@ -18,7 +18,10 @@ architecture, not tax advice.
 ## Decision
 1. **`loyalty` owns what is given and what it costs.** A shop's terms and the price are append-only versions. The
    shop agrees to the price it sees when it saves, and keeps it until it saves again. An order takes the terms in
-   force when it was placed, and freezes price and tax rate with its points.
+   force when it was placed, and keeps that price and the tax rate with its points. The rate is the one in force when the
+   points are given, right after the payment; which day decides for the tax is one more question for the adviser. The
+   most points a shop can give, at the highest price an admin can set, cost at most half of the goods before tax: the
+   ledger would never accept a charge above the sale.
 2. **`commission-payouts` owns the money.** One facade method, `recordSellerPoints`, writes the charge or a return
    with its tax. Four new kinds: `seller-points` and `seller-points-tax` (debits), `refund-seller-points` and
    `refund-seller-points-tax` (credits). The tax is a row of its own, as for the commission. The source of all four
@@ -31,7 +34,11 @@ architecture, not tax advice.
    not taken back, rounded half up once. The database checks that at commit. The tax of a return is what is left of
    the tax, so a full return ends at exactly zero.
 5. **It opens only behind a gate.** `ShopPointsGate` answers the tax rate, or null: closed. It is the one place the
-   tax on the charge is read. Today it always answers null and no setting opens it. Points, `loyalty.enabled`, the
+   tax on the charge is read. Today it always answers null and no setting opens it. It is to take
+   the rate from the dated rates of the `tax` module (ADR-0073 decision 1), never from a number in `loyalty`, and needs
+   the topics `gifts-and-credit`, `own-registration` and a new one, `seller-points`. **Amends ADR-0073:**
+   `seller-points` joins the list of decision 4.1 and is left out of "every topic" in decision 4.5, so that an optional
+   feature never holds back real payments. Points, `loyalty.enabled`, the
    tax confirmation and `loyalty.shopPoints.enabled` of the Market must be on as well.
 
 ## Alternatives

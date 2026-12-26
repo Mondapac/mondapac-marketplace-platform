@@ -44,8 +44,9 @@ model CommissionPayoutsLedgerEntry {
   /// Null for `shipping`, `refund-shipping`, the dispute kinds, the two cashback kinds and the four points kinds only (CHECK).
   orderLineId   String?  @map("order_line_id") @db.Uuid
   /// sale, shipping, commission, refund-sale, refund-shipping, refund-commission, dispute-debit,
-  /// dispute-reinstate, cashback-seller, refund-cashback-seller, commission-tax or
-  /// refund-commission-tax (CHECK).
+  /// dispute-reinstate, cashback-seller, refund-cashback-seller, commission-tax,
+  /// refund-commission-tax, seller-points, seller-points-tax, refund-seller-points or
+  /// refund-seller-points-tax (CHECK).
   kind          String
   /// Minor units of `currency`, never negative (CHECK); the kind gives the direction.
   amount        BigInt

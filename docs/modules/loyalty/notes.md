@@ -435,6 +435,9 @@ no, and `loyalty.shopPoints.enabled` is off in Australia.
   Rounded down per part. No points for what store credit paid, nor in the buyer's own shop.
 - **They follow their part** (`loyalty.shop_points`): final with it, gone with it. A refund takes back the share of the
   goods they were for: with chosen products, only a refund of those. Entries have the source `SHOP`.
+- **The highest price**: at the most points a shop can give, they cost at most half of the goods, before tax
+  (`highestPriceFor`; A$10 for 100 points in AU). Above the sale the seller ledger would refuse the charge for good. The
+  Market file is refused as well when its start price is higher.
 - **The charge** (`loyalty.shop_charges`): written when the points become final, returned in part when a later refund
   takes some back. Posted to the seller ledger after the unit, and again by the job every 15 minutes while `posted_at`
   is empty. Rows that stay empty for hours mean the seller ledger refuses them: see the log of
@@ -446,7 +449,8 @@ no, and `loyalty.shopPoints.enabled` is off in Australia.
 
 **Before the gate opens:** the document a shop gets for the charge, the adviser's other two answers, the topic
 `seller-points` of the tax module in place of `ClosedShopPointsGate`, FE-20261226-shop-points-in-reports and
-FE-20261226-shop-points-worth-above-price.
+FE-20261226-shop-points-worth-above-price, and `mine/earning` names only products that are published and that the shop
+sells (today a shop can name any product id, which gives nothing).
 
 ## An erased buyer (R22)
 

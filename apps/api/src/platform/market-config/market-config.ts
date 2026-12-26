@@ -4,6 +4,7 @@ import {
   intlLocale,
   isLanguageCode,
   MEASURE_BASE_UNITS,
+  minorUnitExponent,
   MEASURE_UNITS,
   measureUnit,
   parseMarketId,
@@ -3064,6 +3065,20 @@ const marketSchema = z
         code: 'custom',
         message: `tax.categoryRatesBps names ${code}, which is not in catalog.taxCategories`,
         path: ['tax', 'categoryRatesBps', code],
+      });
+    }
+  })
+  .superRefine((market, context) => {
+    // The most points a shop can give cost it at most half of the goods (loyalty `highestPriceFor`).
+    const shops = market.loyalty?.shopPoints;
+    if (shops === undefined) return;
+    const half = (50 * 10 ** minorUnitExponent(market.defaultCurrency)) / shops.maxPerMajor;
+    if (shops.startPricePer100Minor > half) {
+      context.addIssue({
+        code: 'custom',
+        message:
+          'loyalty.shopPoints.startPricePer100Minor costs a shop more than half of its goods',
+        path: ['loyalty', 'shopPoints', 'startPricePer100Minor'],
       });
     }
   })

@@ -20,6 +20,8 @@ export class ShopPointsPriceBody {
 
 export class ShopPointsPriceViewBody extends ShopPointsPriceBody {
   @ApiProperty({ description: 'Whether shops can give extra points now.' }) open!: boolean;
+  @ApiProperty({ description: 'The highest `pricePer100Minor` an admin can set. Digits only.' })
+  maxPricePer100Minor!: string;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -31,7 +33,8 @@ export class ShopPointsPriceViewBody extends ShopPointsPriceBody {
 }
 
 export class SetShopPointsPriceRequest {
-  @ApiProperty({ minimum: 1, maximum: 10_000 }) pricePer100Minor!: number;
+  @ApiProperty({ minimum: 1, description: 'At most `maxPricePer100Minor`.' })
+  pricePer100Minor!: number;
   @ApiProperty() expectedVersion!: number;
 }
 
@@ -89,6 +92,7 @@ export const shopPointsPriceBody = (price: PriceNow): ShopPointsPriceBody => ({
 export const shopPointsPriceViewBody = (view: ShopPointsPriceView): ShopPointsPriceViewBody => ({
   ...shopPointsPriceBody(view),
   open: view.open,
+  maxPricePer100Minor: String(view.maxPricePer100),
   worthPer100Minor: view.worthPer100 === null ? null : String(view.worthPer100),
 });
 

@@ -98,17 +98,16 @@ export class PrismaShopPointsRepository implements ShopPointsRepository {
   }
 
   async termsAt(market: MarketContext, sellerIds: readonly Id<'Seller'>[], at: Temporal.Instant) {
-    if (sellerIds.length === 0) return [];
-    const rows = await this.prisma.tx(market).loyaltyShopTerms.findMany({
-      where: {
-        marketId: market.marketId,
-        sellerId: { in: [...sellerIds] },
-        setAt: { lte: toDate(at) },
-      },
-      orderBy: [{ sellerId: 'asc' }, { version: 'desc' }],
-      distinct: ['sellerId'],
-    });
-    return rows.map(termsOf);
+    const found: ShopPointsTerms[] = [];
+    // One short read by the primary key for each shop: `distinct` would load every version of all.
+    for (const sellerId of new Set(sellerIds)) {
+      const row = await this.prisma.tx(market).loyaltyShopTerms.findFirst({
+        where: { marketId: market.marketId, sellerId, setAt: { lte: toDate(at) } },
+        orderBy: { version: 'desc' },
+      });
+      if (row !== null) found.push(termsOf(row));
+    }
+    return found;
   }
 
   async addTerms(market: MarketContext, terms: ShopPointsTerms) {

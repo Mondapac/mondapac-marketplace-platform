@@ -3054,7 +3054,12 @@ describe('loyalty.lossNoticeOn (marketing PR 6.2)', () => {
     const withShops = (over: object) =>
       load({ loyalty: { ...LOYALTY, shopPoints: { ...shopPoints, ...over } }, notifications });
     expect(withShops({}).loyalty!.shopPoints).toEqual(shopPoints);
-    for (const wrong of [{ maxPerMajor: 0 }, { startPricePer100Minor: 0 }, { other: 1 }]) {
+    for (const wrong of [
+      { maxPerMajor: 0 },
+      { startPricePer100Minor: 0 },
+      { maxPerMajor: 50, startPricePer100Minor: 101 },
+      { other: 1 },
+    ]) {
       expect(() => withShops(wrong)).toThrow(InvalidMarketConfigError);
     }
   });

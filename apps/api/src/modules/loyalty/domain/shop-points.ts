@@ -1,4 +1,4 @@
-import { parseId } from '@mondapac/shared-kernel';
+import { minorUnitExponent, parseId } from '@mondapac/shared-kernel';
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { FieldIssue } from './rewards';
 import { earningOf, type OrderPointsState, type PaidPart } from './order-points';
@@ -6,6 +6,8 @@ import { earningOf, type OrderPointsState, type PaidPart } from './order-points'
 // Extra points a shop gives on its own goods and pays for (marketing plan section 10, PR 6.8; ADR-0076).
 // They come beside the points of a part of an order and follow them: waiting with them, final with them,
 // taken back with a refund of the goods they were for. The shop pays for the ones that become final.
+
+const minorUnitsOf = (currency: string): bigint => 10n ** BigInt(minorUnitExponent(currency));
 
 /** The most products one arrangement names. */
 export const MAX_SHOP_PRODUCTS = 50;
@@ -67,6 +69,16 @@ export function shopPointsOf(
 ): bigint {
   return (earningOf({ ...part, goods }) * BigInt(perMajor)) / minorUnitsPerMajor;
 }
+
+/** What a shop pays for its extra points is at most this share of the goods, tax not included. */
+const HIGHEST_COST_PERCENT = 50n;
+
+/**
+ * The highest price of 100 points at which `perMajor` points never cost more than that share, so that
+ * the charge always fits in what the part of the order brings the shop.
+ */
+export const highestPriceFor = (perMajor: number, currency: string): bigint =>
+  (HIGHEST_COST_PERCENT * minorUnitsOf(currency)) / BigInt(Math.max(1, perMajor));
 
 /** What a number of points costs the shop, rounded half up; without tax. */
 export const priceOf = (points: bigint, pricePer100: bigint): bigint =>

@@ -38,6 +38,9 @@ it('ships with a gate that no setting opens', async () => {
 describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const { defaultCurrency: currency } = markets.get(market.marketId);
+  // 5 points for a dollar or 3 for a yen, each at one hundredth or one tenth of it.
+  const [most, start, dearer, highest] =
+    code === 'AU' ? ([5, 100, 150, 1000] as const) : ([3, 10, 15, 16] as const);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const actor = (population: 'admin' | 'customer' | 'seller', sellerId: Id<'Seller'> | null) =>
     testCallContext(
@@ -66,7 +69,7 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
     stepUp = new FakeStepUp(() => clock.now());
     shopPoints = new InMemoryShopPoints();
     audited = [];
-    settings = { enabled: true, maxPerMajor: 5, startPricePer100: 100n, currency };
+    settings = { enabled: true, maxPerMajor: most, startPricePer100: BigInt(start), currency };
     answers = { taxRateBps: 1000 };
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -102,7 +105,7 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
     new SetOwnShopPoints(gate, deps).execute(context, {
       perMajor: 2,
       productIds: null,
-      pricePer100Minor: 100,
+      pricePer100Minor: start,
       expectedVersion: shopPoints.allTerms.length,
       ...over,
     });
@@ -111,21 +114,28 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
   it('starts at the price of the Market; an admin sets another one with a fresh code', async () => {
     const view = () => new ViewShopPointsPrice(gate, deps).execute(admin, undefined);
     expect(await view()).toEqual(
-      ok({ version: 0, pricePer100: 100n, currency, open: true, worthPer100: null }),
+      ok({
+        version: 0,
+        pricePer100: BigInt(start),
+        currency,
+        open: true,
+        maxPricePer100: BigInt(highest),
+        worthPer100: null,
+      }),
     );
-    expect(await price(150)).toEqual(ok({ version: 1, pricePer100: 150n, currency }));
-    expect(await view()).toMatchObject({ value: { version: 1, pricePer100: 150n } });
-    expect(await price(160, { expectedVersion: 0 })).toEqual(
+    expect(await price(dearer)).toEqual(ok({ version: 1, pricePer100: BigInt(dearer), currency }));
+    expect(await view()).toMatchObject({ value: { version: 1, pricePer100: BigInt(dearer) } });
+    expect(await price(start, { expectedVersion: 0 })).toEqual(
       refused('loyalty.shop-points-changed'),
     );
     stepUp.fresh = false;
     expect(
       await new SetShopPointsPrice(gate, deps).execute(admin, {
-        pricePer100Minor: 160,
+        pricePer100Minor: start,
         expectedVersion: 1,
       }),
     ).toMatchObject({ ok: false });
-    for (const wrong of [0, 1.5, 10_001, '100', null]) {
+    for (const wrong of [0, 1.5, highest + 1, '100', null]) {
       expect(await price(wrong)).toMatchObject(refused('validation.failed'));
     }
     expect([shopPoints.prices.length, audited.length]).toEqual([1, 1]);
@@ -133,17 +143,25 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
 
   it('keeps for a shop the price it agreed to, until it saves again', async () => {
     expect(await own()).toMatchObject({
-      value: { open: true, maxPerMajor: 5, taxRateBps: 1000, terms: null, price: { version: 0 } },
+      value: {
+        open: true,
+        maxPerMajor: most,
+        taxRateBps: 1000,
+        terms: null,
+        price: { version: 0 },
+      },
     });
-    expect(await set()).toMatchObject({ value: { version: 1, perMajor: 2, pricePer100: 100n } });
-    await price(150);
+    expect(await set()).toMatchObject({
+      value: { version: 1, perMajor: 2, pricePer100: BigInt(start) },
+    });
+    await price(dearer);
     expect(await own()).toMatchObject({
-      value: { price: { pricePer100: 150n }, terms: { pricePer100: 100n } },
+      value: { price: { pricePer100: BigInt(dearer) }, terms: { pricePer100: BigInt(start) } },
     });
     // The price it still has on its screen is not the one of now.
     expect(await set({ perMajor: 3 })).toEqual(refused('loyalty.shop-points-changed'));
-    expect(await set({ perMajor: 3, pricePer100Minor: 150 })).toMatchObject({
-      value: { version: 2, pricePer100: 150n },
+    expect(await set({ perMajor: 3, pricePer100Minor: dearer })).toMatchObject({
+      value: { version: 2, pricePer100: BigInt(dearer) },
     });
     expect(await own(otherShop)).toMatchObject({ value: { terms: null } });
   });
@@ -156,6 +174,15 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
     expect(await set({ perMajor: 1, expectedVersion: 0 })).toEqual(
       refused('loyalty.shop-points-changed'),
     );
+  });
+
+  it('never costs a shop more than half of its goods, also after its Market raised the most', async () => {
+    expect(await price(highest)).toMatchObject({ ok: true });
+    settings = { ...settings!, maxPerMajor: 10 };
+    expect(await set({ perMajor: 10, pricePer100Minor: highest })).toMatchObject(
+      refused('validation.failed'),
+    );
+    expect(await set({ perMajor: most, pricePer100Minor: highest })).toMatchObject({ ok: true });
   });
 
   it.each([
@@ -196,7 +223,7 @@ describe.each(['AU', 'ZZ'])('the extra points of shops in market %s', (code) => 
   it('is off in the Market config of AU and on in the fixture', () => {
     expect(new ConfigLoyaltyPolicy(markets).shopPoints(market)).toMatchObject({
       enabled: code === 'ZZ',
-      startPricePer100: 100n,
+      startPricePer100: BigInt(start),
       currency,
     });
   });
