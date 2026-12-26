@@ -544,7 +544,9 @@ function Row({
         {row.line}
       </td>
       <td className="block py-0.5 md:table-cell md:py-2 md:pe-3">
-        <div>{name}</div>
+        <div>
+          <bdi>{name}</bdi>
+        </div>
         <div className="text-xs text-fg-muted">
           {[row.size, row.barcode, row.sku]
             .filter((part) => part !== null && part !== '')

@@ -3,7 +3,11 @@
 // and sets `x-mp-client-address` from the socket peer or, behind a trusted edge, from the one
 // header the edge is configured to set. Node 24 strips the types of the workspace TypeScript.
 import next from 'next';
-import { createPanelServer, parseClientAddressSource } from '@mondapac/panel-server/wrapper';
+import {
+  clearDevCache,
+  createPanelServer,
+  parseClientAddressSource,
+} from '@mondapac/panel-server/wrapper';
 
 const dev = process.argv.includes('--dev');
 const port = Number(process.env.PORT ?? 3001);
@@ -20,6 +24,8 @@ for (const file of ['.env.local', '.env']) {
 const source = parseClientAddressSource(process.env);
 // `next dev` sets TURBOPACK for its server process; the programmatic API needs to be told.
 if (dev) process.env.TURBOPACK = '1';
+// An old cache can make every open page reload in a loop (packages/panel-server/src/dev-cache.ts).
+if (dev) clearDevCache(import.meta.dirname);
 const app = next({ dir: import.meta.dirname, dev, port, hostname: dev ? 'localhost' : undefined });
 await app.prepare();
 

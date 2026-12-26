@@ -115,7 +115,7 @@ async function addCode(
       usage: usage.get(promotion.id),
       customerUses: customerUses.get(promotion.id) ?? 0,
       // No cart: whether the code saves anything on one is said when it is used.
-      request: { lines: [] },
+      request: { lines: [], shipping: [] },
       covers: () => false,
       withoutMinimum: () => null,
     });

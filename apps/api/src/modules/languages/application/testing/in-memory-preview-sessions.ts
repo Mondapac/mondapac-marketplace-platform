@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { PreviewSurface } from '../../domain/preview';
 import type {
   PreviewSessionRecord,
   PreviewSessionRepository,
@@ -31,6 +32,7 @@ export class InMemoryPreviewSessions implements PreviewSessionRepository {
 
   redeem(
     market: MarketContext,
+    surface: PreviewSurface,
     tokenHash: Uint8Array,
     cookieHash: Uint8Array,
     at: Temporal.Instant,
@@ -38,6 +40,7 @@ export class InMemoryPreviewSessions implements PreviewSessionRepository {
     const row = this.rows.find(
       (r) =>
         r.marketId === market.marketId &&
+        r.record.surface === surface &&
         r.tokenHash === hex(tokenHash) &&
         r.record.redeemedAt === null &&
         r.record.endedAt === null &&
@@ -51,12 +54,14 @@ export class InMemoryPreviewSessions implements PreviewSessionRepository {
 
   findLive(
     market: MarketContext,
+    surface: PreviewSurface,
     cookieHash: Uint8Array,
     at: Temporal.Instant,
   ): Promise<PreviewSessionRecord | null> {
     const row = this.rows.find(
       (r) =>
         r.marketId === market.marketId &&
+        r.record.surface === surface &&
         r.cookieHash === hex(cookieHash) &&
         r.record.redeemedAt !== null &&
         r.record.endedAt === null &&
@@ -65,10 +70,16 @@ export class InMemoryPreviewSessions implements PreviewSessionRepository {
     return Promise.resolve(row?.record ?? null);
   }
 
-  end(market: MarketContext, cookieHash: Uint8Array, at: Temporal.Instant): Promise<boolean> {
+  end(
+    market: MarketContext,
+    surface: PreviewSurface,
+    cookieHash: Uint8Array,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
     const row = this.rows.find(
       (r) =>
         r.marketId === market.marketId &&
+        r.record.surface === surface &&
         r.cookieHash === hex(cookieHash) &&
         r.record.endedAt === null,
     );

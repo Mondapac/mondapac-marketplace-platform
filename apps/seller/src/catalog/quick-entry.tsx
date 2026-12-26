@@ -784,7 +784,7 @@ function ProductCell({ group }: { readonly group: QuickGroup }) {
           className="block break-words font-medium text-link underline"
           href={`/offers/${group.offerId}`}
         >
-          {group.name}
+          <bdi>{group.name}</bdi>
         </a>
         {group.productCode === null ? null : (
           <span className="block font-mono text-xs text-fg-muted" dir="ltr">

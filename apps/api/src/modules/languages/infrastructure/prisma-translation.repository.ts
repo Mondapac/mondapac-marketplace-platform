@@ -1046,13 +1046,14 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async previewTexts(
     market: MarketContext,
     language: string,
+    kinds: readonly KeyKind[],
   ): Promise<ReadonlyMap<string, string>> {
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
       where: {
         marketId: market.marketId,
         language,
         status: { not: 'obsolete' },
-        translationKey: { kind: { in: [...CATALOGUE_KINDS] } },
+        translationKey: { kind: { in: [...kinds] } },
       },
       select: { key: true, text: true },
       orderBy: { key: 'asc' },

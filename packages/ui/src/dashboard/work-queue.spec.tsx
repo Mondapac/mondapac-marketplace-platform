@@ -177,6 +177,18 @@ describe('status', () => {
     });
   });
 
+  it('stays neutral while a scheduled date is further ahead than the queue calls near', () => {
+    const row = (minutes: number): WorkQueueRow => ({
+      ...one(ok('disputes.due', 'review', 1, 0, ago(-minutes))),
+      calmBeyondMinutes: 48 * 60,
+    });
+    const status = (minutes: number) => workQueueStatus(row(minutes), NOW);
+    expect(status(5 * 24 * 60)).toEqual({ kind: 'due-in', minutes: 5 * 24 * 60, calm: true });
+    expect(workQueueTone(status(5 * 24 * 60))).toBe('neutral');
+    expect(workQueueTone(status(48 * 60))).toBe('attention');
+    expect(workQueueTone(status(-10))).toBe('critical');
+  });
+
   it('gives a neutral tone to a queue in its normal state', () => {
     expect(workQueueTone({ kind: 'oldest', minutes: 5 })).toBe('neutral');
     expect(workQueueTone({ kind: 'due-in', minutes: 5 })).toBe('attention');

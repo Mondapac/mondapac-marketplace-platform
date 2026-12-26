@@ -121,6 +121,8 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
         shippingTaxRateBps: null,
         shippingTax: null,
         shippingTaxInclusive: null,
+        sellerRegistered: null,
+        registrationPeriodId: null,
         total: 1000n,
         fulfilment: 'to-ship',
         carrier: null,

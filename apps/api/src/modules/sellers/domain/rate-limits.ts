@@ -60,6 +60,13 @@ export const SUBMIT_LIMITS: readonly RateLimit[] = Object.freeze([
   { kind: 'submit.file', limit: 5, windowMinutes: DAY },
 ]);
 
+/**
+ * {@link SUBMIT_LIMITS} with one more submission for each changes request that counts in the current
+ * window (ADR-0071 decision 1.6). A withdrawal earns nothing.
+ */
+export const submitLimitsWith = (extraSubmissions: number): readonly RateLimit[] =>
+  SUBMIT_LIMITS.map((limit) => ({ ...limit, limit: limit.limit + extraSubmissions }));
+
 /** Withdrawals and cancellations per seller file (design 6.5; data design 3.11, Q-M22). */
 export const WITHDRAW_LIMITS: readonly RateLimit[] = Object.freeze([
   { kind: 'withdraw.file', limit: 10, windowMinutes: DAY },

@@ -333,7 +333,7 @@ describe('the points program', () => {
     expect(dialog().getByText('This costs too few points. Ask at least 300.')).toBeTruthy();
     fireEvent.change(dialog().getByLabelText('Price in points'), { target: { value: '1200' } });
     fireEvent.click(dialog().getByRole('button', { name: 'Add reward' }));
-    expect(screen.getByRole('rowheader', { name: 'Free delivery' })).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Free delivery from one store' })).toBeTruthy();
     expect(screen.getByText('1,200')).toBeTruthy();
     expect(commands()).toEqual([]);
   });

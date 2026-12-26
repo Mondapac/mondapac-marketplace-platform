@@ -6,10 +6,10 @@
 // "JavaScript heap out of memory" (exit 134). Each shard is its own process, so its memory is
 // freed before the next one starts, and the heap cap can stay modest.
 //
-// Nothing is skipped: the shards partition apps/api/src/modules by module directory, and the
-// last shard lints everything that no earlier shard names (`--ignore-pattern`), so a new
-// directory or file is linted without editing this script. The rules are unchanged: every
-// shard reads the same eslint.config.mjs.
+// Nothing is skipped: the shards partition apps/api/src/modules by module directory, apps/api/test
+// is split into its database tests and the others, and the last shard lints everything that no
+// earlier shard names (`--ignore-pattern`), so a new directory or file is linted without editing
+// this script. The rules are unchanged: every shard reads the same eslint.config.mjs.
 //
 // Usage: node scripts/lint.mjs [extra eslint args, e.g. --fix]. Through pnpm, extra args reach
 // the whole `pnpm lint` line (and so prettier), so pass ESLint flags by calling this script
@@ -81,6 +81,11 @@ const shards = [
   { name: 'apps/agent', paths: ['apps/agent'] },
   { name: 'apps/web', paths: ['apps/web'] },
   { name: 'packages', paths: ['packages'] },
+  // The API tests in two halves: in one shard with the rest of the repository they passed the heap
+  // cap. Each half still loads the API's whole program, so a further split would save little
+  // (FE-20261226-api-test-lint-smaller-program).
+  { name: 'api database tests', paths: ['apps/api/test/db'] },
+  { name: 'api tests', paths: ['apps/api/test'], ignore: ['apps/api/test/db'] },
 ];
 const named = shards.flatMap((shard) => shard.paths);
 // Last shard: the rest of apps/api, and any other file of the repository.

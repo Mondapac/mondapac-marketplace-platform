@@ -22,10 +22,11 @@ import {
   couponEndsAt,
   couponStateOf,
   type CouponRecord,
+  type CouponReward,
   type CouponSource,
   type CouponState,
 } from '../domain/coupon';
-import type { FieldIssue, PromotionRecord } from '../domain/promotion';
+import type { FieldIssue } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
@@ -140,7 +141,7 @@ export interface CouponListRow {
   readonly code: string | null;
   readonly status: CouponListStatus;
   readonly testMode: boolean;
-  readonly reward: PromotionRecord['reward'];
+  readonly reward: CouponReward;
   readonly currency: string;
   readonly uses: number;
   /** Null: no limit. */
@@ -236,13 +237,18 @@ async function readCodes(deps: CouponListDependencies, context: CallContext): Pr
   const promotions = await deps.couponList.codePromotions(context.market);
   const generated = await deps.couponList.generatedCodes(
     context.market,
-    promotions.filter((one) => one.record.type === 'BATCH_CODE').map((one) => one.record.id),
+    promotions
+      .filter(({ record }) => record.type === 'BATCH_CODE' && record.systemPurpose == null)
+      .map((one) => one.record.id),
   );
   const statusOf = new Map(promotions.map((one) => [one.record.id, promotionStatusOf(one, now)]));
   return {
     now,
-    rows: promotions.map((one) =>
-      promotionRowOf(one, statusOf.get(one.record.id)!, generated.get(one.record.id)),
+    // One the platform keeps for itself has no codes: only its personal coupons are listed.
+    rows: promotions.flatMap((one) =>
+      one.record.systemPurpose == null
+        ? [promotionRowOf(one, statusOf.get(one.record.id)!, generated.get(one.record.id))]
+        : [],
     ),
     byId: new Map(promotions.map((one) => [one.record.id, one])),
     statusOf,
@@ -435,8 +441,11 @@ async function rowsOf(
         code: null,
         status: statusOfCoupon(state, codes.statusOf.get(record.id)!),
         testMode: grant.testMode,
-        reward:
-          grant.amountMinor === null ? record.reward : { kind: 'FIXED', amount: grant.amountMinor },
+        reward: grant.freeDelivery
+          ? { kind: 'FREE_DELIVERY' }
+          : grant.amountMinor === null
+            ? record.reward
+            : { kind: 'FIXED', amount: grant.amountMinor },
         currency: record.currency,
         uses: grant.uses,
         maxUses: grant.maxUses,

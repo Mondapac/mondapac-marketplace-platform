@@ -1,4 +1,5 @@
 import type { ApiFailure, ApiResult } from '../api/client.ts';
+import { listFormat, numberFormat } from '@mondapac/ui/format';
 
 // A certificate file goes to the panel's own relay as base64 in a JSON body (the API's upload
 // contract), on XMLHttpRequest rather than fetch so the page can show how far the upload is.
@@ -71,13 +72,13 @@ export function postWithProgress<T>(
 export function sizeText(bytes: number, locale: string): string {
   const mb = bytes / (1024 * 1024);
   if (mb < 0.1) {
-    return new Intl.NumberFormat(locale, {
+    return numberFormat(locale, {
       style: 'unit',
       unit: 'kilobyte',
       maximumFractionDigits: 0,
     }).format(Math.max(1, Math.round(bytes / 1024)));
   }
-  return new Intl.NumberFormat(locale, {
+  return numberFormat(locale, {
     style: 'unit',
     unit: 'megabyte',
     maximumFractionDigits: 1,
@@ -101,5 +102,5 @@ export function mediaLabel(mediaType: string): string {
 /** The kinds a limits list names, joined in the page's language ("JPEG, PNG or PDF"). */
 export function mediaList(mediaTypes: readonly string[], locale: string): string {
   const labels = [...new Set(mediaTypes.map(mediaLabel))];
-  return new Intl.ListFormat(locale, { type: 'disjunction' }).format(labels);
+  return listFormat(locale, { type: 'disjunction' }).format(labels);
 }

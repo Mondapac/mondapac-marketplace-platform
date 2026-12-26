@@ -50,6 +50,7 @@ const views = [
   ['dashboard-no-card', 'no-card', [1440]],
   ['dashboard-net-partial', 'partial', [1440]],
   ['dashboard-queue-busy', 'na-busy', [1440, 390]],
+  ['dashboard-queue-added', 'na-added', [1440, 390]],
   ['dashboard-queue-clear', 'na-clear', [1440]],
   ['dashboard-custom', 'custom', [1440, 390]],
   ['dashboard-custom-refused', 'custom-bad', [1440, 390]],

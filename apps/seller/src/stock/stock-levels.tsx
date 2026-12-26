@@ -303,7 +303,9 @@ export function StockLevels({
                   const key = keyOf(variant.variantId, source.id);
                   return (
                     <li key={source.id} className="flex flex-col gap-2">
-                      <h3 className="break-words font-medium text-fg">{source.name}</h3>
+                      <h3 className="break-words font-medium text-fg">
+                        <bdi>{source.name}</bdi>
+                      </h3>
                       <Cell
                         variantId={variant.variantId}
                         source={source}
