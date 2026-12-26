@@ -5,11 +5,11 @@ import { formatDate, formatNumber } from '@mondapac/ui/format';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useInstant } from '../shared/panel-zone.tsx';
 import {
   legalSignOffFilePath,
   translationsHref,
   type LanguageGate,
-  type LegalPage,
   type LegalPageStatus,
 } from './types.ts';
 
@@ -25,7 +25,7 @@ function nameOf(disposition: string | null, fallback: string): string {
 }
 
 /** Download of one sign-off's approval file through the panel's relay (an audited read). */
-function SignOffFile({ language, id, page }: { language: string; id: string; page: LegalPage }) {
+function SignOffFile({ id }: { id: string }) {
   const t = useTranslations('languages.gate');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -33,7 +33,7 @@ function SignOffFile({ language, id, page }: { language: string; id: string; pag
     setBusy(true);
     setFailed(false);
     try {
-      const response = await fetch(`/api/${legalSignOffFilePath(language, id)}`, {
+      const response = await fetch(`/api/${legalSignOffFilePath(id)}`, {
         credentials: 'same-origin',
         cache: 'no-store',
       });
@@ -43,10 +43,9 @@ function SignOffFile({ language, id, page }: { language: string; id: string; pag
         else setFailed(true);
         return;
       }
-      const fallback = `legal-sign-off-${language}-${page}.pdf`;
       saveFile(
         new Blob([await response.arrayBuffer()], { type: 'application/pdf' }),
-        nameOf(response.headers.get('content-disposition'), fallback),
+        nameOf(response.headers.get('content-disposition'), 'legal-pages-sign-off.pdf'),
       );
     } catch {
       setFailed(true);
@@ -71,13 +70,14 @@ const LEGAL_TONE: Record<LegalPageStatus, 'success' | 'neutral' | 'attention'> =
   'not-signed': 'neutral',
   'english-missing': 'neutral',
   'english-changed': 'attention',
-  'translation-changed': 'attention',
+  unavailable: 'attention',
 };
 
 /**
  * The "Ready to publish?" table of one language (design 5.2): each of the six checks with its
  * progress, a status label, and the work in its own column. The legal pages are listed under their
- * check, each with its status, its newest sign-off and "Add sign-off". The server asks the same
+ * check, each with its status, then the lawyer's one sign-off of them, which counts for every
+ * language. The server asks the same
  * gate again at publish, so this table only explains; it never decides.
  */
 export function GateChecklist({
@@ -90,11 +90,14 @@ export function GateChecklist({
   readonly gate: LanguageGate;
   readonly canManage: boolean;
   readonly canSignNative: boolean;
-  readonly onAddSignOff: (page: LegalPage) => void;
+  /** `legalVersion`: the English the admin sees now, which the sign-off is for. */
+  readonly onAddSignOff: (legalVersion: string) => void;
   readonly onSignNative: () => void;
 }) {
   const t = useTranslations('languages');
   const locale = useLocale();
+  // In the admin's zone on the server and in the browser alike.
+  const instant = useInstant();
   const number = (value: number) => formatNumber(value, locale);
 
   const progressOf = (check: Check): string => {
@@ -125,12 +128,23 @@ export function GateChecklist({
             {t('gate.open-translations')}
           </Link>
         );
+      case 'legal-pages': {
+        const version = gate.legalVersion;
+        if (check.done || !canManage || check.progress === null) return null;
+        return version === null ? (
+          <span className="text-sm text-fg-muted">{t('gate.legal-publish-first')}</span>
+        ) : (
+          <Button variant="secondary" onClick={() => onAddSignOff(version)}>
+            {t('gate.add-sign-off')}
+          </Button>
+        );
+      }
       case 'native-review':
         if (gate.nativeReview !== null) {
           return (
             <span className="text-sm text-fg-muted">
               {t(gate.nativeReview.byYou ? 'gate.native-by-you' : 'gate.native-signed', {
-                date: formatDate(gate.nativeReview.signedAt, locale),
+                date: instant(gate.nativeReview.signedAt),
               })}
             </span>
           );
@@ -180,35 +194,26 @@ export function GateChecklist({
                         <Badge tone={LEGAL_TONE[entry.status]}>
                           {t(`gate.legal.${entry.status}`)}
                         </Badge>
-                        {entry.signOff === null ? null : (
+                        {entry.versionNo === null || entry.publishedAt === null ? null : (
                           <span className="text-fg-muted">
-                            {t('gate.signed-by', {
-                              name: entry.signOff.lawyerName,
-                              date: formatDate(
-                                `${entry.signOff.signedOn}T00:00:00Z`,
-                                locale,
-                                'UTC',
-                              ),
+                            {t('gate.legal-version', {
+                              version: String(entry.versionNo),
+                              date: instant(entry.publishedAt),
                             })}
                           </span>
                         )}
-                        {entry.signOff === null ? null : (
-                          <SignOffFile
-                            language={gate.language}
-                            id={entry.signOff.id}
-                            page={entry.page}
-                          />
-                        )}
-                        {canManage &&
-                        entry.status !== 'signed' &&
-                        entry.status !== 'english-missing' ? (
-                          <Button variant="secondary" onClick={() => onAddSignOff(entry.page)}>
-                            {t('gate.add-sign-off')}
-                          </Button>
-                        ) : null}
                       </li>
                     ))}
                   </ul>
+                ) : null}
+                {check.id === 'legal-pages' && gate.legalSignOff !== null ? (
+                  <p className="mt-2 flex flex-wrap items-center gap-2 text-fg-muted">
+                    {t('gate.signed-by', {
+                      name: gate.legalSignOff.lawyerName,
+                      date: formatDate(`${gate.legalSignOff.signedOn}T00:00:00Z`, locale, 'UTC'),
+                    })}
+                    <SignOffFile id={gate.legalSignOff.id} />
+                  </p>
                 ) : null}
               </td>
               <td className="px-3 py-3 align-top text-fg-muted max-sm:block max-sm:p-0">

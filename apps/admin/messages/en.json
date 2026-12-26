@@ -25014,7 +25014,7 @@
         "buyer-emails": "Buyer emails reviewed",
         "fixed-lists": "Fixed lists (categories, attributes and their values, tags, certificates)",
         "claim-words": "Claim words for this language (halal, gluten free…)",
-        "legal-pages": "Legal pages: lawyer sign-off",
+        "legal-pages": "Legal pages, in English only: lawyer sign-off",
         "native-review": "Native reviewer sign-off"
       },
       "preview": "Preview on site",
@@ -25046,8 +25046,8 @@
       "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
       "scope-not-found": "This person has no limit any more. Reload the page.",
       "scope-conflict": "Someone changed this just now. Close this window and check the list.",
-      "legal-english-missing": "This page has no English text yet, so it cannot be signed off.",
-      "legal-translation-incomplete": "Every text of this page must be reviewed before the lawyer signs off.",
+      "legal-english-missing": "Publish every legal page first, then add the sign-off.",
+      "legal-english-changed": "The English of a legal page has changed. Close this window and check the pages again.",
       "file-type": "The file must be a PDF.",
       "file-too-large": "The file is larger than 5 MB.",
       "file-infected": "The file was refused by the virus scan.",
@@ -25056,7 +25056,8 @@
     "legal-page": {
       "terms": "Terms of service",
       "privacy": "Privacy policy",
-      "cookies": "Cookie policy"
+      "cookies": "Cookie policy",
+      "seller-terms": "Seller terms"
     },
     "gate": {
       "action": "Action",
@@ -25068,7 +25069,9 @@
       "lists-empty": "Nothing to translate",
       "open-translations": "Open in Translations",
       "add-sign-off": "Add sign-off",
-      "signed-by": "{name}, {date}",
+      "legal-version": "Version {version}, {date}",
+      "legal-publish-first": "Publish every legal page first",
+      "signed-by": "Signed by {name}, {date}",
       "download": "Download approval",
       "download-failed": "The file could not be downloaded.",
       "sign-native": "Sign off",
@@ -25080,7 +25083,7 @@
         "not-signed": "Not signed",
         "english-missing": "No English yet",
         "english-changed": "English changed",
-        "translation-changed": "Translation changed"
+        "unavailable": "Could not be read"
       },
       "retry": "Try again"
     },
@@ -25114,8 +25117,8 @@
       "done": "Native review signed."
     },
     "sign-off": {
-      "title": "Add lawyer sign-off: {page}",
-      "body": "Record the lawyer's approval of this page's translation. It stays valid until the English or the translation of the page changes.",
+      "title": "Add lawyer sign-off",
+      "body": "The lawyer agrees to the English text of all four legal pages, in the versions listed on this page, and to showing them in English only. One sign-off counts for every language. When the English of one page changes, a new sign-off is needed.",
       "name": "Lawyer's name",
       "name-error": "Enter the lawyer’s name (up to 120 characters).",
       "date": "Date on the approval",
@@ -34189,7 +34192,7 @@
         "name": {
           "area": "Area",
           "status": "Status",
-          "claim": "Has a claim word or legal text",
+          "claim": "Has a claim word",
           "placeholders": "Has a placeholder, plural or tag",
           "kind": "Where",
           "doubt": "AI draft with a doubt"

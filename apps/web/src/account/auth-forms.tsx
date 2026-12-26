@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { InviteSignUpLine } from '../invite/invite-ui.tsx';
 import type { SignInOutcome } from '../shell/store-context.tsx';
@@ -542,7 +543,10 @@ export function AuthForms({
               ) : null}
             </>
           ) : (
-            <p className="legal">{t.rich('agree', legalLinks)}</p>
+            <p className="legal">
+              {t.rich('agree', legalLinks)}
+              <EnglishOnlyLinks />
+            </p>
           )}
           <div className="ac-note">
             <Icon name="info" />

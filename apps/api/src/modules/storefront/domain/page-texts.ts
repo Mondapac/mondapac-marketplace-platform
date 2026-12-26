@@ -7,10 +7,8 @@ import type { ServedSlot } from './placements';
 // The words of a published page as translatable texts (information pages: footer pages phase 0,
 // PR 3; the home page, landing pages and section titles: page editor PR 5.1).
 // Each heading, paragraph, list item, FAQ question and answer, image-text heading, body and button
-// label is one text, keyed `<prefix><placement id>.<path>`; the prefix is `page.<page>.`, or
-// `legal.<page>.` for a legal page, whose every translation a second person approves (languages'
-// legal key rule). A paragraph keeps its links as numbered tags (`<l0>returns policy</l0>`) so a
-// translator can move them inside the sentence but cannot add, drop or re-point one: the address
+// label is one text, keyed `<prefix><placement id>.<path>`; the prefix is `page.<page>.`.
+// A paragraph keeps its links as numbered tags (`<l0>returns policy</l0>`) so a translator can move them inside the sentence but cannot add, drop or re-point one: the address
 // stays the English one. The English is written in the ICU message syntax the translation checks
 // read, with `'`, `{`, `}`, `<` and `>` quoted, so any admin text is a valid message. Pure.
 
@@ -27,8 +25,7 @@ export interface PageText {
 }
 
 /** The key prefix of a page's texts. */
-export const pageTextPrefix = (pageKey: string, legal: boolean): string =>
-  `${legal ? 'legal' : 'page'}.${pageKey}.`;
+export const pageTextPrefix = (pageKey: string): string => `page.${pageKey}.`;
 
 /**
  * The key prefix of a landing page's texts. A landing page has no system key, so its id names it;

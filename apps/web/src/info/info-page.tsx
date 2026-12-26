@@ -1,12 +1,15 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Fragment, useId, type ReactNode } from 'react';
+import { languageTag } from '../i18n/locale.ts';
+import { languageCodeOf } from '../storefront/language-query.ts';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
 import { Picture } from '../storefront/picture.tsx';
 import { LayoutSections } from '../home/layout-sections.tsx';
 import type { LayoutSection } from '../storefront/page-layout.ts';
 import type { HomeSection } from '../storefront/types.ts';
+import { EnglishOnlyPage } from './english-only.tsx';
 import type {
   InfoBlock,
   InfoFaq,
@@ -17,8 +20,10 @@ import type {
 
 // One information page as the admin published it (footer pages design v3): its name, "Last
 // updated" (and the version on a legal page), the body sections in order, then the questions as
-// native details elements, which open and close without JavaScript. The text is the admin's
-// English until page translations land; `dir="auto"` keeps each line reading the right way round.
+// native details elements, which open and close without JavaScript. The text is the admin's,
+// in the buyer's language where a Reviewed translation exists; `dir="auto"` keeps each line reading the
+// right way round. A legal page is English in every language (ADR-0068 decision 7): its text is marked
+// so, under one line that says it in the buyer's language.
 
 /** A span is text, or a link when it has a safe href (checked in info-page-source.ts). */
 /** Punctuation that sits against the word before it. */
@@ -125,7 +130,7 @@ export function InfoFaqSection({
   faqLabel,
 }: {
   readonly faq: InfoFaq;
-  readonly faqLabel: string;
+  readonly faqLabel: ReactNode;
 }) {
   // One id per list: a page may hold several question modules.
   const titleId = useId();
@@ -160,7 +165,7 @@ export function InfoBody({
   readonly sections: readonly InfoSection[];
   readonly faq: InfoFaq | null;
   /** The heading of the questions when the page names none. */
-  readonly faqLabel: string;
+  readonly faqLabel: ReactNode;
 }) {
   return (
     <>
@@ -180,7 +185,7 @@ function InfoLayoutBody({
 }: {
   readonly content: InfoPageContent;
   readonly layout: readonly LayoutSection[];
-  readonly faqLabel: string;
+  readonly faqLabel: ReactNode;
 }) {
   const placed: HomeSection[] = content.sections.map((section) => ({
     kind: 'text',
@@ -218,7 +223,7 @@ export async function InfoPage({
   /** The page's name in the buyer's language (the footer's own label). */
   readonly name: string;
   readonly content: InfoPageContent;
-  /** A legal page shows its version beside "Last updated". */
+  /** A legal page shows its version beside "Last updated", and its text in English only. */
   readonly legal: boolean;
   /** "Still need help?" at the end; not on the Help centre itself or the contact page. */
   readonly showHelp: boolean;
@@ -235,6 +240,21 @@ export async function InfoPage({
   const meta = [legal ? t('version', { version: String(content.versionNo) }) : null, updated]
     .filter((part) => part !== null)
     .join(' · ');
+  const english = legal && languageCodeOf(locale) !== null;
+  // The one built-in text among the admin's: it stays in the buyer's language.
+  const faqLabel = english ? (
+    <span lang={languageTag(locale)} dir="auto">
+      {t('faq')}
+    </span>
+  ) : (
+    t('faq')
+  );
+  const body =
+    content.layout === undefined ? (
+      <InfoBody sections={content.sections} faq={content.faq} faqLabel={faqLabel} />
+    ) : (
+      <InfoLayoutBody content={content} layout={content.layout} faqLabel={faqLabel} />
+    );
   return (
     <article className="state policy info-page">
       <h1>{name}</h1>
@@ -244,10 +264,15 @@ export async function InfoPage({
         </p>
       )}
       {top}
-      {content.layout === undefined ? (
-        <InfoBody sections={content.sections} faq={content.faq} faqLabel={t('faq')} />
+      {english ? (
+        <>
+          <EnglishOnlyPage />
+          <div className="info-english" lang="en" dir="ltr">
+            {body}
+          </div>
+        </>
       ) : (
-        <InfoLayoutBody content={content} layout={content.layout} faqLabel={t('faq')} />
+        body
       )}
       {bottom}
       {showHelp ? (

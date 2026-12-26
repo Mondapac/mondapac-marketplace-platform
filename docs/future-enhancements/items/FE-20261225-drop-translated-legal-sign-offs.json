@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-drop-translated-legal-sign-offs",
+  "area": "content",
+  "title": "Remove the sign-offs and texts of translated legal pages",
+  "desc": "Legal pages are English only since translation plan 3.3 (ADR-0068 decision 7). The table languages.legal_sign_offs, its approval files and the translations saved under legal. are kept and read by nobody. Remove the Prisma model, the table, the translation rows with their revisions, and the audit action once no environment needs them as evidence.",
+  "src": "Translation plan 3.3",
+  "date": "2026-12-25",
+  "trig": "after the lawyer's first site sign-off, when the owner agrees that the old records may go",
+  "prio": "پایین",
+  "status": "موکول"
+}
