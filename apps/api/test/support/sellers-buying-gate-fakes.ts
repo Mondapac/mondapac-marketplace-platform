@@ -50,6 +50,9 @@ export class InMemoryBuyingGate
     return this.on;
   }
 
+  /** `SellerTaxTopicsModule` binds the real reader at start; the fake keeps its own answer. */
+  bind(): void {}
+
   isOpen(): Promise<boolean> {
     return this.topicFails
       ? Promise.reject(new Error('topic failed'))
