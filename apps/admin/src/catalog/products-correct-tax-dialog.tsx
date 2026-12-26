@@ -140,7 +140,8 @@ export function ProductsCorrectTaxDialog({
   }, [loadOptions]);
 
   // Each step takes the focus: the button that had it is gone with the step before. The first form
-  // takes it only from Cancel, where the dialog put it while the tax categories were loading.
+  // takes it only from Cancel, where the dialog put it while the tax categories were loading, or from
+  // nowhere, after "Try again".
   const step = progress !== null ? 'progress' : prepared !== null ? 'summary' : 'form';
   const loaded = Array.isArray(offered);
   const lastStep = useRef('form');
@@ -149,7 +150,12 @@ export function ProductsCorrectTaxDialog({
     lastStep.current = step;
     if (step === 'progress') progressClose.current?.focus();
     else if (step === 'summary') summary.current?.focus();
-    else if (loaded && (from !== 'form' || document.activeElement === cancel.current)) {
+    else if (
+      loaded &&
+      (from !== 'form' ||
+        document.activeElement === cancel.current ||
+        document.activeElement === document.body)
+    ) {
       form.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
     }
   }, [step, loaded]);

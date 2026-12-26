@@ -273,5 +273,7 @@ describe('Correct tax', () => {
     expect(await screen.findByText('Tax categories could not be loaded.')).toBeTruthy();
     fireEvent.click(button('Try again'));
     expect(await screen.findByLabelText('Taxable')).toBeTruthy();
+    const checked = screen.getByLabelText('Same as the product’s category');
+    await vi.waitFor(() => expect(document.activeElement).toBe(checked));
   });
 });
