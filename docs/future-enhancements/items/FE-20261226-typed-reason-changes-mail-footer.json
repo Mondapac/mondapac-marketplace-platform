@@ -6,6 +6,6 @@
   "src": "apps/api/src/platform/mail/texts/english-parts/catalog-mails.ts؛ store-mails.ts؛ common.ts (footerLine)",
   "date": "2026-12-26",
   "trig": "تغییر بعدی در بخش‌های ایمیل catalog یا sellers",
-  "prio": "کم",
+  "prio": "پایین",
   "status": "موکول"
 }
