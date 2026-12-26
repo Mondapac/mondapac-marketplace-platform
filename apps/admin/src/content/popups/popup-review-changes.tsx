@@ -19,6 +19,7 @@ import {
   type ChangeValue,
   type ChangeWords,
 } from './popup-changes.ts';
+import { languageName } from './popup-preview-window.tsx';
 import { popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.ts';
 
 /**
@@ -93,9 +94,24 @@ export function PopupReviewChanges({
     });
     return page.includeSubcategories ? t('with-subcategories', { page: named }) : named;
   };
+  const artLanguage = (code: string | null) =>
+    code === null ? t('main-language') : languageName(code);
   const words: ChangeWords = {
     image: (ref) => (isReadyPicture(ref) ? tready(ref) : t('image', { id: shortId(ref) })),
     decorative: te('decorative'),
+    look: (look) => te(`look-option.${look}`),
+    artPictures: (language, { desktop, phone }) =>
+      t('art-pictures', {
+        language: artLanguage(language),
+        picture: shortId(desktop.ref),
+        phone: phone === null ? 'none' : 'some',
+        phonePicture: phone === null ? '' : shortId(phone.ref),
+      }),
+    artDescription: (language, description) =>
+      t('art-description', {
+        language: artLanguage(language),
+        text: description ?? te('art-decorative'),
+      }),
     alignment: (alignment) => te(`alignment-option.${alignment}`),
     offer: (ref) => {
       const kind = toffer(`kinds.${ref.kind}`);

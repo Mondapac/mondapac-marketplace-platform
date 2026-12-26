@@ -186,6 +186,7 @@ describe.each([
       searchStoreNames: undefined as never,
       sellerMapSellers: undefined as never,
       openSellerMapPostcode: undefined as never,
+      approvedStoreNames: undefined as never,
       adminSellerNames: undefined as never,
       publishedStoreSlugs: undefined as never,
       publishedStoreSlugsSystem: undefined as never,

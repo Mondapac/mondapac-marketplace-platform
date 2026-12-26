@@ -19,7 +19,7 @@ import { SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import { SELLERS_SERVICE_AREA_SWITCH_STEP_UP } from '../../contracts/step-up';
 import { ServiceAreaSwitched } from '../../domain/audit';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
-import { areaTargetId } from '../service-areas/area-target-id';
+import { areaTargetId } from '../../../../platform/market-config/area-target-id';
 
 /** The area from the path and the body as it came: `{ switch, on, expectedVersion }`. */
 export interface ServiceAreaSwitchInput {

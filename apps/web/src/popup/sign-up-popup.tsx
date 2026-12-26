@@ -78,9 +78,9 @@ export function SignUpPopup({
   });
   const providers = useSignInProviders(SOCIAL_SIGN_IN_SHOWN);
 
-  // The admin's text is written for somebody new.
+  // The admin's text, and what a picture says, is written for somebody new.
   const words: PopupSignUp = known
-    ? { ...view, headline: t('known-title'), body: undefined }
+    ? { ...view, headline: t('known-title'), body: undefined, art: undefined }
     : view;
 
   return (

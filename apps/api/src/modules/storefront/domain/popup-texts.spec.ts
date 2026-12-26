@@ -8,6 +8,8 @@ const content = (over: Partial<PopupContent> = {}): PopupContent => ({
   eyebrow: 'New',
   headline: "It's here",
   body: null,
+  look: null,
+  art: null,
   benefits: [],
   ctaLabel: 'Shop now',
   ctaPath: '/offers',

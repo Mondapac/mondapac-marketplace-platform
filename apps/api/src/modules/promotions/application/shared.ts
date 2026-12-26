@@ -1,7 +1,11 @@
 import { money } from '@mondapac/shared-kernel';
 import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpRefusal } from '../../../platform/authz';
-import { PROMOTIONS_PLATFORM_FUNDING_STEP_UP } from '../contracts/step-up';
+import {
+  freeDeliverySubject,
+  PROMOTIONS_FREE_DELIVERY_STEP_UP,
+  PROMOTIONS_PLATFORM_FUNDING_STEP_UP,
+} from '../contracts/step-up';
 import { auditCode } from '../domain/audit';
 import { goodsKindsOf } from '../domain/goods-target';
 import { endOfPackDate } from '../domain/pack-date';
@@ -31,6 +35,21 @@ export async function spendPlatformFundingProof(
   context: CallContext,
 ): Promise<Result<ConsumedStepUp, PromotionsFailure>> {
   const spent = await deps.stepUp.consume(context, PROMOTIONS_PLATFORM_FUNDING_STEP_UP);
+  if (!spent.ok) return { ok: false, error: stepUpFailure(spent.error) };
+  return { ok: true, value: spent.value };
+}
+
+/** As {@link spendPlatformFundingProof}, for the free-delivery settings at the version read. */
+export async function spendFreeDeliveryProof(
+  deps: Pick<PromotionsDependencies, 'stepUp'>,
+  context: CallContext,
+  version: number,
+): Promise<Result<ConsumedStepUp, PromotionsFailure>> {
+  const spent = await deps.stepUp.consume(
+    context,
+    PROMOTIONS_FREE_DELIVERY_STEP_UP,
+    freeDeliverySubject(version),
+  );
   if (!spent.ok) return { ok: false, error: stepUpFailure(spent.error) };
   return { ok: true, value: spent.value };
 }

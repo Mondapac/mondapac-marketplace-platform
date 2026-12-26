@@ -49,6 +49,12 @@ export interface StoreProfileRepository {
     limit: number,
   ): Promise<readonly Id<'Seller'>[]>;
 
+  /** The approved public store name of the Market's sellers that have one, at most `limit`, in id order. */
+  listApprovedStoreNames(
+    market: MarketContext,
+    limit: number,
+  ): Promise<ReadonlyMap<Id<'Seller'>, string>>;
+
   /**
    * The allergens handled on site of each of the ids that has a store profile and an approved
    * revision in the Market (decision P2). A seller without an approved revision, an unknown id and

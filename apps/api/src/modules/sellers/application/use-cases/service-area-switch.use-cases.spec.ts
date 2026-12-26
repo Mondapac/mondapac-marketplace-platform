@@ -23,7 +23,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { areaTargetId } from '../service-areas/area-target-id';
+import { areaTargetId } from '../../../../platform/market-config/area-target-id';
 import { ServiceAreaHistory } from './service-area-history.use-case';
 import { ServiceAreaManageProbe } from './service-area-manage-probe.use-case';
 import { ServiceAreaSwitchUseCase } from './service-area-switch.use-case';
