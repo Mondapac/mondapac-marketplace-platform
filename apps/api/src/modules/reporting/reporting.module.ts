@@ -22,6 +22,22 @@ import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../e
 import { ENGAGEMENT_SOURCES, type EngagementSources } from './application/ports/engagement-sources';
 import { ENGAGEMENT_STORE, type EngagementStore } from './application/ports/engagement-store';
 import { SnapshotDailyEngagement } from './application/use-cases/snapshot-daily-engagement.use-case';
+import {
+  GUEST_SIGN_UP_SOURCES,
+  type GuestSignUpSources,
+} from './application/ports/guest-sign-up-sources';
+import {
+  GUEST_SIGN_UP_STORE,
+  type GuestSignUpStore,
+} from './application/ports/guest-sign-up-store';
+import { RollUpGuestSignUps } from './application/use-cases/roll-up-guest-sign-ups.use-case';
+import { FacadeGuestSignUpSources } from './infrastructure/facade-guest-sign-up-sources';
+import { rollUpGuestSignUpsJob } from './presentation/jobs/roll-up-guest-sign-ups.job';
+import { IdentityModule } from '../identity';
+import {
+  IDENTITY_SIGN_UP_SOURCES,
+  type SignUpSourcesFacade,
+} from '../identity/contracts/sign-up-sources.facade';
 import { REVIEW_SOURCES, type ReviewSources } from './application/ports/review-sources';
 import { ViewMarketplaceReviews } from './application/use-cases/view-marketplace-reviews.use-case';
 import { FacadeReviewSources } from './infrastructure/facade-review-sources';
@@ -324,6 +340,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     CartModule,
     SellersModule,
     MarketingModule,
+    IdentityModule,
   ],
   controllers: [
     SellerKpisController,
@@ -886,6 +903,26 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ) => new type(gate, { unitOfWork, store, zone, clock }),
     })),
+    // Guest sign-up PR 1.2: the daily roll-up of where accounts were created.
+    {
+      provide: GUEST_SIGN_UP_SOURCES,
+      inject: [IDENTITY_SIGN_UP_SOURCES, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        identity: SignUpSourcesFacade,
+        ordering: OrderingReportingFacade,
+      ): GuestSignUpSources => new FacadeGuestSignUpSources(identity, ordering),
+    },
+    {
+      provide: RollUpGuestSignUps,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, GUEST_SIGN_UP_STORE, GUEST_SIGN_UP_SOURCES, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        store: GuestSignUpStore,
+        sources: GuestSignUpSources,
+        clock: Clock,
+      ) => new RollUpGuestSignUps(gate, { unitOfWork, store, sources, clock }),
+    },
     // Zero-result searches (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: SEARCH_SOURCES,
@@ -1342,6 +1379,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         backfillNetRevenueJob(backfillNet),
       ],
     ),
+    registerJobsFrom('reporting', [RollUpGuestSignUps], (rollUp: RollUpGuestSignUps) => [
+      rollUpGuestSignUpsJob(rollUp),
+    ]),
   ],
   exports: [REPORTING_KPI_FACADE],
 })

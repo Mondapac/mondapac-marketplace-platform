@@ -385,6 +385,7 @@ const taxLinesOf = (groups: readonly Group[]): CartTaxLine[] =>
   groups.flatMap((group) =>
     group.buyable.map((line) => ({
       offerId: line.offerId,
+      sellerId: group.sellerId,
       amount: money(line.unitPrice.amount * BigInt(line.quantity), line.unitPrice.currency),
       taxInclusive: line.taxInclusive,
     })),

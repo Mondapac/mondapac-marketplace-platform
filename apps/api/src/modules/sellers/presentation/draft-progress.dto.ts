@@ -13,6 +13,12 @@ class DraftProgressOwnerBody {
 export class DraftProgressBody {
   @ApiProperty({ description: 'The seller id (UUID).' }) sellerId!: string;
   @ApiProperty({ enum: SELLER_STATUSES }) status!: string;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'Whether a rejected seller may apply again; null for any other seller.',
+  })
+  mayApplyAgain!: boolean | null;
   @ApiProperty({ type: String, nullable: true }) storeName!: string | null;
   @ApiProperty({ type: String, nullable: true }) slug!: string | null;
   @ApiProperty({ enum: SELLER_FILE_ORIGINS }) origin!: string;

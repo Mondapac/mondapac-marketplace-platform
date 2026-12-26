@@ -11,6 +11,7 @@ import type {
   PasswordVerification,
 } from '../../src/modules/identity/application/ports/password-hasher';
 import { PurgeExpired } from '../../src/modules/identity/application/use-cases/purge-expired.use-case';
+import { PrismaSignUpSourceRepository } from '../../src/modules/identity/infrastructure/sign-up-sources/prisma-sign-up-source.repository';
 import { RegisterCustomer } from '../../src/modules/identity/application/use-cases/register-customer.use-case';
 import { SignInCustomer } from '../../src/modules/identity/application/use-cases/sign-in-customer.use-case';
 import { SignOut } from '../../src/modules/identity/application/use-cases/sign-out.use-case';
@@ -143,6 +144,7 @@ describe('customer sign-in (database integration)', () => {
       policy,
       clock,
       ids,
+      signUpSources: new PrismaSignUpSourceRepository(db.service),
     });
     signIn = new SignInCustomer(gate, {
       unitOfWork: db.unitOfWork,

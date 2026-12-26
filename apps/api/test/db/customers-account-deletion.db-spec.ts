@@ -56,7 +56,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { accountDeletionTestDatabaseUrl } from './test-database';
 
 // The account deletion setting history as the application role, in both Market fixtures: the
 // real use cases on the real unit of work store every field and the reason and read them back,
@@ -88,7 +88,7 @@ describe.each(TEST_MARKETS)('account deletion setting store in market %s (databa
   let sql: Client;
 
   beforeAll(async () => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: accountDeletionTestDatabaseUrl() });
     settings = new PrismaAccountDeletionSettingsRepository(db.service);
     const auditCatalogue = new AuditActionCatalogue();
     auditCatalogue.register('customers', CUSTOMERS_AUDIT_ACTIONS);
@@ -109,7 +109,7 @@ describe.each(TEST_MARKETS)('account deletion setting store in market %s (databa
       ids,
       NO_PERMISSION_KEYS,
     ).forModule('customers');
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    sql = new Client({ connectionString: accountDeletionTestDatabaseUrl() });
     await sql.connect();
   });
   afterAll(async () => {
@@ -331,7 +331,7 @@ describe.each(TEST_MARKETS)(
     let OTHER_BUYER: Id<'Account'>;
 
     beforeAll(async () => {
-      db = createPersistence();
+      db = createPersistence({ databaseUrl: accountDeletionTestDatabaseUrl() });
       addresses = new PrismaAddressRepository(db.service);
       const auditCatalogue = new AuditActionCatalogue();
       auditCatalogue.register('customers', CUSTOMERS_AUDIT_ACTIONS);
@@ -352,7 +352,7 @@ describe.each(TEST_MARKETS)(
         ids,
         NO_PERMISSION_KEYS,
       ).forModule('customers');
-      sql = new Client({ connectionString: testDatabaseUrl() });
+      sql = new Client({ connectionString: accountDeletionTestDatabaseUrl() });
       await sql.connect();
     });
     afterAll(async () => {
@@ -615,8 +615,7 @@ describe.each(TEST_MARKETS)(
         if ((await rows(BUYER))[0]?.status === 'completed') break;
       }
       await executor.execute(system(), {});
-      // Other spec files write addresses in this Market of the shared database at the same time:
-      // read the rows of this test's two accounts only.
+      // Read the rows of this test's two accounts only.
       const left = await sql.query<{ account_id: string }>(
         `SELECT account_id FROM customers.addresses
           WHERE market_id = $1 AND account_id = ANY($2::uuid[])`,

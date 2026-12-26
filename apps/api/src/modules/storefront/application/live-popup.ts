@@ -1,7 +1,7 @@
 import { ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { LivePopup } from '../contracts/storefront.facade';
-import { popupStatusOf } from '../domain/popups';
+import { isStoredSignUp, popupStatusOf } from '../domain/popups';
 import { campaignShowings, popupRef } from './campaign-display';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -30,7 +30,15 @@ export async function livePopup(
       if (popup === null || popup.liveVersionId === null) return ok(null);
       if (popupStatusOf(popup, now) !== 'live') return ok(null);
       const [version] = await deps.popups.versionsByIds(market, [popup.liveVersionId]);
-      return ok(version === undefined ? null : { id: popup.id, versionNo: version.versionNo });
+      return ok(
+        version === undefined
+          ? null
+          : {
+              id: popup.id,
+              versionNo: version.versionNo,
+              signUpForm: isStoredSignUp(version.content),
+            },
+      );
     },
     { readOnly: true },
   );

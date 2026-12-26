@@ -19,6 +19,7 @@ import { languageProblemOf } from './errors.ts';
 import { GateChecklist } from './gate-checklist.tsx';
 import { HistoryList } from './history-list.tsx';
 import { LegalSignOffDialog } from './legal-sign-off-dialog.tsx';
+import { openPreview } from './open-preview.ts';
 import { LanguageStateBadge } from './state-badge.tsx';
 import { SurfaceTabs } from './surface-tabs.tsx';
 import {
@@ -29,8 +30,6 @@ import {
   nativeReviewPath,
   turnOffImpactPath,
   type LanguageGate,
-  PREVIEW_PATH,
-  type StartedPreview,
   languagePath,
   languageTitle,
   type LanguageChange,
@@ -201,37 +200,20 @@ export function LanguagePanel({
     }
   }
 
-  /**
-   * "Preview on site" (ADR-0057 decision 10; design 5.4): the API answers a one-time buyer-site
-   * address. The tab is opened at once, inside the click, so no pop-up blocker stops it, and is sent
-   * to the address when it arrives; it is closed again if the API refuses. The new tab gets no
-   * opener, and the address is never kept on this page.
-   */
+  /** "Preview on site": the buyer site in this language, in a new tab. */
   async function preview() {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     setProblem(null);
-    const tab = window.open('', '_blank');
-    if (tab !== null) tab.opener = null;
     try {
-      const result = await callApi<StartedPreview>(
-        'POST',
-        PREVIEW_PATH,
-        { language: language.code },
-        csrfToken,
-      );
-      if (result.ok && /^https?:\/\//u.test(result.body.url)) {
-        if (tab === null) window.open(result.body.url, '_blank', 'noopener,noreferrer');
-        else tab.location.replace(result.body.url);
-        return;
-      }
-      tab?.close();
-      if (!result.ok && result.failure.status === 401) {
+      const opened = await openPreview(language.code, csrfToken);
+      if (opened.ok) return;
+      if (opened.failure?.status === 401) {
         window.location.assign('/session-ended');
         return;
       }
-      setProblem(errors(result.ok ? 'unknown' : languageProblemOf(result.failure)));
+      setProblem(errors(opened.failure === null ? 'unknown' : languageProblemOf(opened.failure)));
     } finally {
       inFlight.current = false;
       setPending(false);

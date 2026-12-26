@@ -47,6 +47,7 @@ import {
 import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
+import { PrismaOccasionRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion.repository';
 import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
 import { StorefrontCampaignTimes } from '../../src/modules/marketing/presentation/storefront-campaign-times';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -168,6 +169,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     deps = {
       unitOfWork: db.unitOfWork,
       campaigns: new PrismaCampaignRepository(db.service),
+      occasions: new PrismaOccasionRepository(db.service),
       occasionDates: new PrismaOccasionDatesRepository(db.service),
       offers,
       content,
@@ -224,6 +226,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       code: null,
       funding: 'PLATFORM',
       platformOwned: true,
+      platformKept: false,
       status: 'SCHEDULED',
       startsAt: Temporal.Instant.from('2027-02-01T00:00:00Z'),
       endsAt: null,
@@ -468,9 +471,11 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
     const campaign = await created();
     const link = (to: CampaignRecord, promotionIds: readonly unknown[]) =>
       make(SetCampaignPromotions).execute(admin, { ...target(to), promotionIds });
-    expect(await link(campaign, [referral])).toMatchObject({
-      error: { fields: [{ path: 'promotionIds.0', code: 'not-allowed' }] },
-    });
+    for (const own of [referral, offer({ type: 'BATCH_CODE', platformKept: true })]) {
+      expect(await link(campaign, [own])).toMatchObject({
+        error: { fields: [{ path: 'promotionIds.0', code: 'not-allowed' }] },
+      });
+    }
     expect(await link(campaign, [ready, sellers, ids.next()])).toMatchObject({
       error: {
         fields: [
@@ -1097,7 +1102,7 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       policy: {
         settings: (context: Parameters<typeof deps.policy.settings>[0]) => ({
           ...deps.policy.settings(context)!,
-          occasions: [],
+          startingOccasions: [],
         }),
       },
     };

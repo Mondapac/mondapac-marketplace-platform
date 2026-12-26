@@ -453,7 +453,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
   });
 
   describe('PurgeExpired (identity.purge-expired)', () => {
-    function purge(unitOfWork: UnitOfWork = fakes.unitOfWork) {
+    function purge(unitOfWork: UnitOfWork = fakes.unitOfWork, countsSignUps = false) {
       return new PurgeExpired(gate, {
         unitOfWork,
         sessions: fakes.sessionRepository,
@@ -464,6 +464,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         invitations: fakes.invitationRepository,
         policy,
         clock,
+        ...(countsSignUps ? { signUpSources: fakes.signUpSourceRepository } : {}),
       });
     }
 
@@ -476,6 +477,28 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         ok: false,
         error: { code: 'access.denied' },
       });
+    });
+
+    it('deletes where an account was created 34 days after that day (guest sign-up PR 1.2)', async () => {
+      const today = clock.now().toZonedDateTimeISO('UTC').toPlainDate();
+      const dayOf = (days: number) => today.subtract({ days }).toString();
+      for (const days of [33, 34, 50]) {
+        fakes.signUpSources.set(`${code}|${days}`, { source: 'popup', arm: 'A', day: dayOf(days) });
+      }
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const purged = await purge(fakes.unitOfWork, true).execute(
+        testCallContext(market, 'system'),
+        {},
+      );
+      expect(purged).toMatchObject({ ok: true, value: { signUpSources: 2 } });
+      expect([...fakes.signUpSources.values()].map((row) => row.day)).toEqual([dayOf(33)]);
+      await purge(fakes.unitOfWork, true).execute(testCallContext(market, 'system'), {});
+      // Only the run that found rows says so.
+      const said = warn.mock.calls.map(([line]) => line as object);
+      warn.mockRestore();
+      expect(said).toEqual([
+        expect.objectContaining({ msg: 'identity.sign-up-sources-lost', rows: 2 }),
+      ]);
     });
 
     it("deletes by the cut-offs of data design 9 and the Market's retention, one day per unit", async () => {

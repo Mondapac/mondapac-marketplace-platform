@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Logger, Param, Query, Req, Res } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiFoundResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -32,12 +33,22 @@ import {
 } from '../application/use-cases/start-social-sign-in.use-case';
 import { fail } from './customer-sign-up.controller';
 import { ApiErrorBody } from './customer-sign-up.dto';
+import {
+  refusesTracking,
+  signUpSourceCookiePart,
+  signUpSourceOfCookiePart,
+} from './sign-up-source.request';
+import { readSignUpSource, SIGN_UP_ARMS } from '../domain/sign-up-source';
+import { EMAIL_CODE_SOURCES } from '../domain/email-sign-in-code';
 import { SignInProvidersAnswer } from './customer-social-sign-in.dto';
 
 /** How long a started flow may take before its cookie is gone (the provider's consent page). */
 const FLOW_COOKIE_SECONDS = 10 * 60;
-/** The flow cookie's value: the intent's letter, then the 43-character flow secret. */
-const FLOW_COOKIE_VALUE = /^([sl])([A-Za-z0-9_-]{43})$/;
+/**
+ * The flow cookie's value: the intent's letter, the 43-character flow secret, then optionally where
+ * on the site a sign-up started (`signUpSourceCookiePart`).
+ */
+const FLOW_COOKIE_VALUE = /^([sl])([A-Za-z0-9_-]{43})(-[A-Za-z-]{1,16})?$/;
 const INTENT_LETTER: Readonly<Record<SignInProviderIntent, 's' | 'l'>> = Object.freeze({
   'sign-in': 's',
   link: 'l',
@@ -146,16 +157,24 @@ export class CustomerSocialSignInController {
     summary: 'Start signing in with a provider',
     description:
       'Sets the flow cookie and redirects to the provider. intent=link connects the provider to ' +
-      'the signed-in account at the callback (after a link-required answer).',
+      'the signed-in account at the callback (after a link-required answer). The optional source ' +
+      'and arm travel in the flow cookie and are counted only when the callback creates the ' +
+      'account; never with Sec-GPC: 1.',
   })
   @ApiParam({ name: 'provider', enum: SIGN_IN_PROVIDERS })
   @ApiQuery({ name: 'intent', enum: SIGN_IN_PROVIDER_INTENTS, required: false })
+  @ApiQuery({ name: 'source', enum: EMAIL_CODE_SOURCES, required: false })
+  @ApiQuery({ name: 'arm', enum: SIGN_UP_ARMS, required: false })
   @ApiFoundResponse({ description: 'To the provider’s consent page' })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (source or arm)' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'sign-in-provider.not-configured' })
   async start(
     @Call() context: CallContext,
     @Param('provider') provider: string,
     @Query('intent') intentParam: unknown,
+    @Query('source') sourceParam: unknown,
+    @Query('arm') armParam: unknown,
+    @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
     const intent = intentParam === undefined ? 'sign-in' : queryString(intentParam);
@@ -163,6 +182,13 @@ export class CustomerSocialSignInController {
       this.log('identity.customer-social-start', context, 'sign-in-provider.not-configured');
       throw fail(404, 'sign-in-provider.not-configured');
     }
+    const said = readSignUpSource(sourceParam, armParam);
+    if (!said.ok) {
+      this.log('identity.customer-social-start', context, 'validation.failed');
+      throw fail(400, 'validation.failed', { fields: said.fields });
+    }
+    // Only a sign-in can create an account; with Global Privacy Control nothing is carried.
+    const signUpSource = intent === 'sign-in' && !refusesTracking(request) ? said.value : null;
     const started = await this.startSocialSignIn.execute(context, { provider, intent });
     const code = started.ok ? 'started' : started.error.code;
     this.log('identity.customer-social-start', context, code);
@@ -176,7 +202,7 @@ export class CustomerSocialSignInController {
       'Set-Cookie',
       flowCookie(
         marketId,
-        `${INTENT_LETTER[intent]}${started.value.flowSecret}`,
+        `${INTENT_LETTER[intent]}${started.value.flowSecret}${signUpSourceCookiePart(signUpSource)}`,
         FLOW_COOKIE_SECONDS,
       ),
     );
@@ -246,6 +272,7 @@ export class CustomerSocialSignInController {
     const signedIn = await this.signInWithProvider.execute(context, {
       ...input,
       client: { origin, address, device: deviceOf(request.get('user-agent')) },
+      signUpSource: refusesTracking(request) ? null : signUpSourceOfCookiePart(flowMatch[3]),
     });
     if (!signedIn.ok) {
       return finish(OUTCOME_OF[signedIn.error.code] ?? 'failed', signedIn.error.code);

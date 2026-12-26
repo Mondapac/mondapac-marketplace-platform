@@ -12,6 +12,11 @@ export const APOLOGY_APPROVE = 'promotions.apology-coupon.approve';
 /** Approves or declines another admin's gift above a limit (protected). */
 export const GIFT_APPROVE = 'promotions.gift-coupon.approve';
 
+/** What a coupon gives; a free delivery takes one delivery charge of an order off. */
+export interface CouponReward extends Omit<Reward, 'kind'> {
+  readonly kind: Reward['kind'] | 'FREE_DELIVERY';
+}
+
 export type GiveKind = 'gift' | 'apology';
 /** What an admin may give to a customer; an apology also reads that customer's orders. */
 export const givesOf = (keys: { has(key: string): boolean }): readonly GiveKind[] => [
@@ -59,7 +64,7 @@ export interface CouponRow {
   readonly code: string | null;
   readonly status: CouponStatus;
   readonly testMode: boolean;
-  readonly reward: Reward;
+  readonly reward: CouponReward;
   readonly currency: string;
   readonly uses: number;
   /** Null: no limit. */
@@ -111,7 +116,7 @@ export const COUPON_USES_MAX = 1000;
 export interface CouponPromotion {
   readonly id: string;
   readonly name: string;
-  readonly reward: Reward;
+  readonly reward: CouponReward;
   /** The most one use can take off; null when nothing bounds it. */
   readonly perUseMinor: string | null;
   readonly currency: string;
@@ -146,7 +151,7 @@ export interface Coupon {
   readonly promotionName: string;
   readonly source: CouponSource;
   readonly state: CouponState;
-  readonly reward: Reward;
+  readonly reward: CouponReward;
   readonly currency: string;
   readonly maxUses: number;
   readonly uses: number;

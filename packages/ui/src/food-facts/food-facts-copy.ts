@@ -1,8 +1,43 @@
-// The words of the Food facts card (diet and allergen plan, DA3). The panels are English only
-// (CLAUDE.md), so the copy lives here, once, for the seller and admin product forms. Allergen,
-// diet and nutrient names are Market data: they come from the attribute options and names.
+// The words of the Food facts card (diet and allergen plan, DA3). English is the default; a panel
+// with languages passes its own words as `copy` (docs/design/panel-languages.md). Allergen, diet and
+// nutrient names are Market data: they come from the attribute options and names.
 
-export const FOOD_FACTS_COPY = {
+export interface FoodFactsCopy {
+  readonly title: string;
+  readonly intro: string;
+  readonly diet: string;
+  readonly dietHelp: string;
+  readonly legalClaim: string;
+  readonly allergens: string;
+  readonly allergensHelp: string;
+  readonly marks: Readonly<Record<'contains' | 'may-contain' | 'none', string>>;
+  readonly markLabel: (allergen: string) => string;
+  readonly noneOfThese: string;
+  readonly noneOfTheseHelp: string;
+  readonly noneKeptOnlyComplete: string;
+  readonly notOffered: string;
+  readonly remove: (allergen: string) => string;
+  readonly removeShort: string;
+  readonly progress: (marked: number, total: number) => string;
+  readonly complete: string;
+  readonly completeHelp: string;
+  readonly allMarked: string;
+  readonly completeOn: string;
+  readonly ingredients: string;
+  readonly nutrition: string;
+  readonly nutritionHelp: string;
+  readonly basisPlaceholder: string;
+  readonly servings: (count: number) => string;
+  readonly optional: string;
+  /** By refusal code of the API. */
+  readonly issues: Readonly<Record<string, string>>;
+  readonly fromLabel: string;
+  readonly fromLabelNote: string;
+  readonly refused: string;
+  readonly issueFallback: string;
+}
+
+export const FOOD_FACTS_COPY: FoodFactsCopy = {
   title: 'Food facts',
   intro: 'Copy these from the pack label.',
   diet: 'Diet',
@@ -41,9 +76,9 @@ export const FOOD_FACTS_COPY = {
     'food-facts.sugars-over-carbohydrate': 'Sugars cannot be more than carbohydrate.',
     'food-facts.saturated-over-total-fat': 'Saturated fat cannot be more than total fat.',
     'food-facts.macros-over-100': 'Protein, fat and carbohydrate add up to more than 100 g.',
-  } as Readonly<Record<string, string>>,
+  },
   fromLabel: 'Read from label',
   fromLabelNote: 'Read from the label photo. Check it against the pack.',
   refused: 'Check this value.',
   issueFallback: 'Check the food facts: one value does not fit the others.',
-} as const;
+};

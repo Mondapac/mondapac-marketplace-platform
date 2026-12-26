@@ -70,7 +70,7 @@ describe.each([
   });
   const mount = (p: ProductView = product()) =>
     render(
-      <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <NextIntlClientProvider locale={locale} messages={messages}>
         <EditForm
           product={p}
           photos={[]}

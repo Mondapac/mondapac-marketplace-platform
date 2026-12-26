@@ -148,7 +148,7 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 ### F15. Rejection and submitting again (brief 4-B step 4; AC 11)
 | # | Step | Branch |
 |---|---|---|
-| 1 | After a reject, the next sign-in lands on S1 "Changes needed" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
+| 1 | After a reject, the next sign-in lands on S1 "Not approved" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
 | 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). Fields that changed since the last submission are not marked for the seller | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
 | 3 | After submit again: S1 "Awaiting review". The previous reason stays readable on S1 until the new decision | |
 
@@ -346,8 +346,9 @@ wording (L).
 | `ready-to-submit` | Ready to submit | (part of اطلاعات ناقص) | Info, `send` | "Your details are ready"; "Submit them for review when you're ready." |
 | `outside-service-area` | Not in your area yet | بیرون از محدودهٔ فعال | Attention, `map-pin` | "We're not in your area yet"; "Your details are saved. You can submit once we open there." |
 | `awaiting-review` | Awaiting review | ارسال‌شده، در انتظار بازبینی | Info, `clock` | "We're reviewing your application"; "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your submission." |
-| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Read the reason, update your details and submit again." |
-| `not-approved` | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application wasn't approved"; "You've reached the limit for new applications. Contact us if you have questions." |
+| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Update your details and submit again." (a reviewer asked for changes; the marks come with PR 2.5) |
+| `not-approved`, may apply again | Not approved | رد شده، ارسال دوباره ممکن است | Critical, `x` | "Your application was not approved"; "Update your details and submit again." With the reason |
+| `not-approved`, no application left | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application was not approved"; "You've used all your new applications, so you can't submit again. Contact us if you have questions." |
 | `approved` | Approved | تأییدشده | Success, `check` | Not shown on S1 (Home) |
 | `suspended` | Suspended | معلق | Critical, `ban` | No session; ID-UX A10 |
 
@@ -356,11 +357,10 @@ Seller states use `StatusBadge` (icon, tone and word as in the table); `Badge` s
 It is **never** shown as, or beside, a certificate status without the separate `CertChip` and a different
 word; where both appear, the seller badge reads "Seller approved". `not-approved` and `suspended` share
 the Critical tone and differ by icon and word (ID-UX 6). "Rejected" is never shown to a seller. The
-admin sees the same words; the P1 tabs use "Changes needed" and "Not approved" for the two cases.
+admin sees the same words; "Changes needed" and "Not approved" are two tabs.
 No review time is promised (Open 1). *ADR-0071, 2026-12-25: an answer within two business days is promised
-(decision 5). `changes-needed` will mean only that the reviewer asked for changes, and every rejected
-seller reads `not-approved`, with a separate field for whether they may apply again (decision 1.8). The
-table above and its texts change with the pull requests that build this.*
+(decision 5). `changes-needed` means only that a reviewer asked for changes, and every rejected seller
+reads `not-approved`; `mayApplyAgain` says whether they may apply again (decision 1.8, built in PR 2.3).*
 
 **Proposed S1 states, missing from the table above (finding 7b; pending Jafar/owner approval).** The 1.9.0
 frames show a time zone that cannot be resolved (S3, S6 Blocked) and a negative register result (S4, S6
@@ -408,7 +408,7 @@ Cancel; sheet layout below 480 px; focus trap and return; no outside-click close
 |---|---|---|---|---|
 | S1 steps | n/a | 4 skeleton cards | "We couldn't load your account. Try again." | Steps after a blocked one show Waiting |
 | S2 to S5 | A new file shows empty fields | Skeleton fields | Load error with "Try again"; save error keeps the text | `file.decision-in-progress`, view-only |
-| S6 | "Nothing saved yet. Start with your business details." with a link | Skeleton rows | As above | No submit button in `awaiting-review` and `not-approved` |
+| S6 | "Nothing saved yet. Start with your business details." with a link | Skeleton rows | As above | No submit button in `awaiting-review`, nor in `not-approved` when `mayApplyAgain` is false |
 | S7 | Description and similar: "Nothing here yet." in the text area helper | Skeleton cards | Section-level "Try again" | Staff or no edit; identity cards for non-owners |
 | P1 | Awaiting review: "No sellers are waiting. You're up to date." Incomplete: "No incomplete applications." Changes needed, Not approved, Suspended, Invited: "No sellers here." Outside-area filter: "No sellers are outside the service area." | 8 skeleton rows | Card-level error with "Try again" | View-only: disabled actions with reasons |
 | P3 | Other sellers: "None found." History: "No earlier submissions." | Skeleton cards | "We couldn't load this submission." | Withdrawn, decided, or decision under way: read-only |

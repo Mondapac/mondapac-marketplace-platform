@@ -24,6 +24,6 @@ export class ViewCampaignFormOptions extends UseCase<Input, CampaignFormOptions,
   }
 
   protected handle(context: CallContext): Promise<Result<CampaignFormOptions, MarketingFailure>> {
-    return Promise.resolve(campaignFormOptions(this.deps, context));
+    return campaignFormOptions(this.deps, context);
   }
 }

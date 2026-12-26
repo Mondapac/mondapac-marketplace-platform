@@ -83,6 +83,12 @@ export {
   useSetNavBadge,
   type NavBadgeValue,
 } from './shell/nav-badges.tsx';
+export {
+  LanguageSelect,
+  rememberLanguage,
+  type LanguageSelectProps,
+} from './languages/language-select.tsx';
+export { LanguagePreviewBar, type LanguagePreviewBarProps } from './languages/preview-bar.tsx';
 export { AuthLayout, type AuthLayoutProps, type AuthShowcaseCard } from './auth/auth-layout.tsx';
 export {
   StepUpCodeDialog,
@@ -737,6 +743,7 @@ export {
   clampTitle,
   leftOutLine,
   type LeftOut,
+  type WriterCopy,
   type WriterDetail,
 } from './writer/writer-copy.ts';
 
@@ -770,15 +777,20 @@ export {
   NUTRIENT_CODES,
   isFoodFactsField,
 } from './food-facts/food-facts-codes.ts';
-export { FOOD_FACTS_COPY } from './food-facts/food-facts-copy.ts';
+export { FOOD_FACTS_COPY, type FoodFactsCopy } from './food-facts/food-facts-copy.ts';
 export {
   type FoodChange,
   type FoodValue,
   type FoodValues,
   type NetQuantityInput,
 } from './food-facts/food-facts-logic.ts';
-export { WEEKLY_HOURS_COPY, WeeklyHoursFields } from './weekly-hours/weekly-hours-fields.tsx';
 export {
+  WEEKLY_HOURS_COPY,
+  WeeklyHoursFields,
+  type WeeklyHoursCopy,
+} from './weekly-hours/weekly-hours-fields.tsx';
+export {
+  ENGLISH_WEEKLY_HOURS_WORDS,
   ISO_WEEKDAYS,
   NO_WEEKLY_HOURS,
   weeklyHoursBody,
@@ -789,4 +801,11 @@ export {
   type WeeklyHours,
   type WeeklyHoursForm,
   type WeeklyHoursProblem,
+  type WeeklyHoursWords,
 } from './weekly-hours/weekly-hours.ts';
+export {
+  ENGLISH_KIT_WORDS,
+  KitWordsProvider,
+  useKitWords,
+  type KitWords,
+} from './words/kit-words.tsx';

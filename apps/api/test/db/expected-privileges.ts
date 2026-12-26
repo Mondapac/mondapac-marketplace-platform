@@ -163,6 +163,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['account_id', 'expires_at'],
     },
+    // Guest sign-up 1.2: replaced when an unconfirmed account is claimed, purged by day 34; the totals
+    // of a day are written once; the counts are added to by the upsert.
+    'identity.sign_up_sources': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['arm', 'created_day', 'source'],
+    },
+    'reporting.guest_sign_up_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'engagement.sign_up_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'account_created',
+        'closed',
+        'code_confirmed',
+        'code_requested',
+        'reached',
+        'shown',
+        'updated_at',
+      ],
+    },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
     // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).
@@ -548,6 +567,13 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // recorded again in place; a claim is inserted or released, never changed; a flag is raised
     // and later cleared, its other columns fixed.
     'sellers.review_checks': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
+    // ADR-0071 decision 1: a changes request and its marks never change; only the submission window
+    // that got the request's one extra submission is written later.
+    'sellers.change_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['extra_submission_window_at'],
+    },
+    'sellers.change_request_marks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.identifier_claims': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.admin_flags': {
       table: ['INSERT', 'SELECT'],
@@ -2168,6 +2194,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // A removed occasion keeps its row, so nothing deletes one.
+    'marketing.occasions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'categories',
+        'lead_weeks',
+        'name',
+        'over_by',
+        'removed_at',
+        'shown',
+        'suggested_text',
+        'updated_at',
+        'usually',
+        'version',
+      ],
+    },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],

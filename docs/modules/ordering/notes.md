@@ -3,6 +3,14 @@
 Short notes on behaviour that the brief and the design do not hold. The approved scope is in `brief.md`,
 the domain design in `docs/design/domain/ordering.md`.
 
+## The seller's tax registration on a seller order (tax section PR 0.4, ADR-0073 decision 2, 2026-12-25)
+
+`seller_orders.seller_registered` and `registration_period_id` hold what `tax` answered at placement:
+both null means unknown (no period, or an order older than the columns), never "not registered". They
+are written by the insert only. Checkout asks `tax` twice for the same lines, deliveries included, and
+places no order when anything but the amounts differs. How the tax follows the registration:
+docs/modules/tax/notes.md.
+
 ## Checkout by the store's own hours (ADR-0064; seller panel upgrade PR 1.2, 2026-12-24)
 
 - **Switch.** The setting `order-acceptance-store-hours` of the Market, off by default, on the admin
@@ -110,6 +118,12 @@ stored and its discounts are redeemed, checkout holds what that quote counted, l
 A hold that is refused, short or slow (1 s for a lock) is a warning in the log and nothing else: the buyer
 pays the same and the seller the full commission. `settle-stale-redemptions` has a third pass that settles
 the rewards of orders that were cancelled without their event.
+
+## First orders of a list of accounts (guest sign-up PR 1.2, 2026-12-25)
+
+`OrderingReportingFacade.firstOrdersPaidBefore` (use case `ordering.first-orders-paid-before`, rule `system`): of at most
+1,000 account ids, which have a paid order before a moment. It answers the ids back and nothing about the orders. Only
+reporting's guest sign-up roll-up may call it (`test/contracts/guest-sign-up-handoff.contract.spec.ts`).
 
 ## Orders in progress for the dashboard (dashboard v3 PR 2, 2026-12-26)
 

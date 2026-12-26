@@ -12,12 +12,16 @@ import type { Widget } from './types.ts';
 /** The counts of the sellers list, without its rows. */
 export type SellerCounts = Pick<SellerListPage, 'counts' | 'stateCounts'>;
 
-/** The sellers with a decision, by its state; null when the admin may not see identity's state. */
+/**
+ * The sellers with a decision, by its state; null when the admin may not see identity's state. A
+ * seller asked for changes has no decision yet: `changesNeeded` is here only from an older API, which
+ * counts rejected sellers in it.
+ */
 export const decidedSellers = ({ stateCounts }: SellerCounts): number | null =>
   stateCounts === null
     ? null
     : stateCounts.approved +
-      stateCounts.changesNeeded +
+      (stateCounts.changesNeeded ?? 0) +
       stateCounts.notApproved +
       stateCounts.suspended;
 
@@ -73,7 +77,7 @@ export function SellerStates({
         if (counts === null) return null;
         const value = {
           approved: counts.approved,
-          'changes-needed': counts.changesNeeded,
+          'changes-needed': counts.changesNeeded ?? 0,
           'not-approved': counts.notApproved,
           suspended: counts.suspended,
         };
@@ -81,7 +85,11 @@ export function SellerStates({
           <DashboardCard {...frame} scope={scopeOf?.(widget.value) ?? frame.scope}>
             <DistributionBar
               emptyLabel={t('states.empty')}
-              parts={parts.map((part) => ({ ...part, value: value[part.id] }))}
+              parts={parts
+                .filter(
+                  (part) => part.id !== 'changes-needed' || counts.changesNeeded !== undefined,
+                )
+                .map((part) => ({ ...part, value: value[part.id] }))}
             />
           </DashboardCard>
         );

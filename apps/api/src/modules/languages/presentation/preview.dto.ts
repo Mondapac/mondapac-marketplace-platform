@@ -2,16 +2,27 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { PreviewCatalogue } from '../application/use-cases/read-language-preview.use-case';
 import type { RedeemedPreview } from '../application/use-cases/redeem-language-preview.use-case';
 import type { StartedPreview } from '../application/use-cases/start-language-preview.use-case';
+import { PREVIEW_SURFACES, type PreviewSurface } from '../domain/preview';
 
 export class StartPreviewRequest {
-  @ApiProperty({ example: 'fa', description: 'An added Draft or Published language of the Market' })
+  @ApiProperty({
+    example: 'fa',
+    description: 'An added language of the Market; on the site a Draft or Published one',
+  })
   language!: string;
+  @ApiProperty({
+    required: false,
+    enum: PREVIEW_SURFACES,
+    default: 'site',
+    description: 'Where to preview: the buyer site (also when left out) or the seller panel',
+  })
+  surface?: PreviewSurface;
 }
 
 export class StartedPreviewBody {
   @ApiProperty({
     description:
-      'The buyer-site address to open in a new tab; it carries the one-time link token. Shown once, never stored.',
+      'The address on the surface to open in a new tab; it carries the one-time link token. Shown once, never stored.',
   })
   url!: string;
   @ApiProperty({ description: 'One hour after the start (UTC)' }) expiresAt!: string;
@@ -22,7 +33,7 @@ export class RedeemPreviewRequest {
 }
 
 export class RedeemedPreviewBody {
-  @ApiProperty({ description: 'The preview cookie value; the site sets it HttpOnly' })
+  @ApiProperty({ description: "The preview cookie value; the surface's server sets it HttpOnly" })
   cookie!: string;
   @ApiProperty() language!: string;
   @ApiProperty({ description: 'When the preview ends (UTC)' }) expiresAt!: string;

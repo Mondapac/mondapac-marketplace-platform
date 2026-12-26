@@ -84,6 +84,7 @@ const record = (read: Read) => {
 const admin = () => Promise.reject(new Error('not a seller count'));
 const counts: CommissionPayoutsWorkQueueCountReader = {
   failedPayouts: admin,
+  payoutsToApprove: () => Promise.reject(new Error('not a seller count')),
   payoutHolds: admin,
   disputesDue: admin,
   disputesOpened: admin,

@@ -13,6 +13,8 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const MEAT = id<'Offer'>(1);
 const SPICE = id<'Offer'>(2);
+const SELLER = id<'Seller'>(0x51);
+const OTHER_SELLER = id<'Seller'>(0x52);
 
 describe.each([
   ['AU', 'AUD'],
@@ -21,6 +23,7 @@ describe.each([
   const context = testCallContext(testMarketContext(code, 'default'), 'anonymous');
   const line = (offerId: Id<'Offer'>, amount: bigint, extra: Partial<CartTaxLine> = {}) => ({
     offerId,
+    sellerId: offerId === MEAT ? OTHER_SELLER : SELLER,
     amount: money(amount, currency),
     taxInclusive: true,
     ...extra,
@@ -64,9 +67,9 @@ describe.each([
     expect(asked.ids).toEqual([[MEAT, SPICE]]);
     expect(asked.lines).toEqual([
       [
-        { amount: 5000n, categoryCode: 'free' },
-        { amount: 1000n, categoryCode: 'standard' },
-        { amount: 2000n, categoryCode: 'standard' },
+        { amount: 5000n, categoryCode: 'free', sellerId: OTHER_SELLER },
+        { amount: 1000n, categoryCode: 'standard', sellerId: SELLER },
+        { amount: 2000n, categoryCode: 'standard', sellerId: SELLER },
       ],
     ]);
   });
@@ -91,6 +94,13 @@ describe.each([
     expect(asked.lines).toEqual([]);
   });
 
+  it('gives none for the whole cart when the seller of a line is not known', async () => {
+    await expect(
+      includedTax([line(SPICE, 1000n), line(MEAT, 1000n, { sellerId: null })]),
+    ).resolves.toBeNull();
+    expect(asked.lines).toEqual([]);
+  });
+
   it.each<[string, () => void]>([
     [
       'catalog refuses',
@@ -100,6 +110,10 @@ describe.each([
     [
       'tax is unavailable',
       () => (preview = () => Promise.resolve(err({ code: 'tax.unavailable' }))),
+    ],
+    [
+      'a registration cannot be read',
+      () => (preview = () => Promise.resolve(err({ code: 'tax.seller-registration-unavailable' }))),
     ],
     ['tax throws', () => (preview = () => Promise.reject(new Error('down')))],
   ])('gives none when %s', async (_name, arrange) => {

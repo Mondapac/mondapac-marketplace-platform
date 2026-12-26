@@ -12,7 +12,14 @@ import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.t
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
 const KINDS = ['onboarding', 'identity-change'];
-const REVISION_STATUSES = ['pending', 'approved', 'rejected', 'superseded', 'withdrawn'];
+const REVISION_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'superseded',
+  'withdrawn',
+  'changes-requested',
+];
 const REGISTER_STATES = ['not-performed', 'active', 'negative', 'unavailable', 'stale'];
 const SNAPSHOT_OUTCOMES = ['not-performed', 'active', 'not-found', 'cancelled', 'unavailable'];
 const MISMATCHES = ['business-name', 'indirect-tax-registration', 'postcode'];

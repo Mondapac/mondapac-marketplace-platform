@@ -1,5 +1,5 @@
 import { BackLink, EmptyState, LinkButton, PageHeader } from '@mondapac/ui';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { catalogStateFor } from '../../../../src/catalog/catalog-states.tsx';
 import {
   productDraftName,
@@ -16,6 +16,7 @@ import {
 } from '../../../../src/catalog/types.ts';
 import { isUuid, loadCatalogPage } from '../../../../src/server/catalog-page.ts';
 import { SellerShell } from '../../../../src/server/seller-shell.tsx';
+import { languageName } from '../../../../src/shared/intl.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -23,15 +24,6 @@ export async function generateMetadata() {
 }
 
 const ACTIVE = 's_tag_suggestions';
-
-/** The language of a locale tag in words ("Australian English"); the tag itself when unknown. */
-function languageName(locale: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
-}
 
 export default async function NewTagSuggestionPage({
   searchParams,
@@ -103,7 +95,7 @@ export default async function NewTagSuggestionPage({
               products={choices}
               initialProduct={productId}
               initialLabel={label}
-              language={languageName(list.body.locales.default)}
+              language={languageName(list.body.locales.default, await getLocale())}
               openCount={list.body.openCount}
               maxOpen={list.body.maxOpen}
               csrfToken={products.session.csrfToken}

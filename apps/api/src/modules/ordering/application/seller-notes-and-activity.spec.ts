@@ -341,6 +341,8 @@ describe.each([['AU'], ['ZZ']] as const)('seller notes and order activity in mar
       shippingTaxRateBps: null,
       shippingTax: null,
       shippingTaxInclusive: null,
+      sellerRegistered: null,
+      registrationPeriodId: null,
       total: 3500n,
       fulfilment: 'to-ship',
       carrier: null,

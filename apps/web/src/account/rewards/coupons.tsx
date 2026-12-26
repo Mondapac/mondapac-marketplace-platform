@@ -71,10 +71,12 @@ function Ticket({
   return (
     <li className={['rw-tk', isPast ? 'past' : '', className ?? ''].join(' ').trim()}>
       <p className={value.length > LONG ? 'rw-val long' : 'rw-val'}>
-        {t.rich('value', {
-          value,
-          small: (text) => <small>{text}</small>,
-        })}
+        {coupon.reward.kind === 'free-delivery'
+          ? value
+          : t.rich('value', {
+              value,
+              small: (text) => <small>{text}</small>,
+            })}
       </p>
       <div className="rw-tb">
         <div id={id}>

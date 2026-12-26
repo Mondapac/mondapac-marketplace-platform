@@ -140,11 +140,17 @@ model SellersSellerFile {
   decisionRevisionId             String?                               @map("decision_revision_id") @db.Uuid
   /// Slice 7a-decide. When the intent was set; the reconciliation job reads intents older than 5 minutes.
   decisionIntentSince            DateTime?                             @map("decision_intent_since") @db.Timestamptz(6)
+  /// ADR-0071 decision 1. The changes request that is open: the revision that ended
+  /// `changes-requested` and is the newest one that was not withdrawn. Set with the request, cleared
+  /// when a later revision is decided; NULL while the file is approved (CHECK). The partial index on
+  /// (market_id, seller_id) for the "Changes needed" tab is hand-written.
+  changesRevisionId              String?                               @map("changes_revision_id") @db.Uuid
   /// Optimistic version of the aggregate (P 10); 1 at insert.
   version                        Int
   createdAt                      DateTime                              @map("created_at") @db.Timestamptz(6)
   approvedRevision               SellersBusinessFileRevision?          @relation("SellerFileApprovedRevision", fields: [marketId, sellerId, approvedRevisionId], references: [marketId, sellerId, id], onDelete: Restrict, onUpdate: Restrict)
   decisionRevision               SellersBusinessFileRevision?          @relation("SellerFileDecisionRevision", fields: [marketId, sellerId, decisionRevisionId], references: [marketId, sellerId, id], onDelete: Restrict, onUpdate: Restrict)
+  changesRevision                SellersBusinessFileRevision?          @relation("SellerFileChangesRevision", fields: [marketId, sellerId, changesRevisionId], references: [marketId, sellerId, id], onDelete: Restrict, onUpdate: Restrict)
   revisions                      SellersBusinessFileRevision[]         @relation("SellerFileRevisions")
   adminSettings                  SellersSellerAdminSettings?
   taxProfile                     SellersSellerTaxProfile?
@@ -490,7 +496,8 @@ model SellersBusinessFileRevision {
   kind                 String
   /// 1, 2, ... per seller (CHECK >= 1); unique per seller.
   revisionNo           Int                      @map("revision_no")
-  /// pending | approved | rejected | withdrawn | superseded (CHECK).
+  /// pending | approved | rejected | withdrawn | superseded | changes-requested, the last for
+  /// kind onboarding only (CHECK).
   status               String
   /// seller | admin (CHECK).
   authorKind           String                   @map("author_kind")
@@ -545,6 +552,8 @@ model SellersBusinessFileRevision {
   sellerFile           SellersSellerFile        @relation("SellerFileRevisions", fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   approvedFor          SellersSellerFile[]      @relation("SellerFileApprovedRevision")
   decisionFor          SellersSellerFile[]      @relation("SellerFileDecisionRevision")
+  changesFor                   SellersSellerFile[]      @relation("SellerFileChangesRevision")
+  changeRequest                SellersChangeRequest?
   reviewChecks         SellersReviewCheck[]
   identifierClaims     SellersIdentifierClaim[]
 
@@ -582,6 +591,48 @@ model SellersReviewCheck {
 
   @@id([marketId, revisionId, checkCode])
   @@map("review_checks")
+  @@schema("sellers")
+}
+
+/// A reviewer asked for changes on a submitted application (ADR-0071 decision 1): one per revision,
+/// written in the unit that ends the revision `changes-requested`. Insert-only but for
+/// `extra_submission_window_at`. CHECKs and grants are hand-written in the migration.
+model SellersChangeRequest {
+  marketId                String                      @map("market_id") @db.VarChar(8)
+  tenantId                String                      @map("tenant_id")
+  sellerId                String                      @map("seller_id") @db.Uuid
+  revisionId              String                      @map("revision_id") @db.Uuid
+  /// A plain id (C4): the reviewer.
+  requestedByAccountId    String                      @map("requested_by_account_id") @db.Uuid
+  requestedAt             DateTime                    @map("requested_at") @db.Timestamptz(6)
+  /// The start of the `submit.file` window that got this request's one extra submission; NULL until
+  /// the seller next submits.
+  extraSubmissionWindowAt DateTime?                   @map("extra_submission_window_at") @db.Timestamptz(6)
+  revision                SellersBusinessFileRevision @relation(fields: [marketId, sellerId, revisionId], references: [marketId, sellerId, id], onDelete: Cascade, onUpdate: Restrict)
+  marks                   SellersChangeRequestMark[]
+
+  @@id([marketId, revisionId])
+  /// The target of the marks' foreign key, and a seller's requests.
+  @@unique([marketId, sellerId, revisionId])
+  @@map("change_requests")
+  @@schema("sellers")
+}
+
+/// One part of the application the reviewer marked, with a prepared reason and, if wanted, a text.
+/// The codes are closed lists of the application (S8 pattern CHECK here). Insert-only.
+model SellersChangeRequestMark {
+  marketId       String               @map("market_id") @db.VarChar(8)
+  tenantId       String               @map("tenant_id")
+  sellerId       String               @map("seller_id") @db.Uuid
+  revisionId     String               @map("revision_id") @db.Uuid
+  partCode       String               @map("part_code")
+  reasonCode     String               @map("reason_code")
+  /// Personal, Enc, label sellers.change-request.note: the reviewer's text under the seller's key.
+  noteCiphertext String?              @map("note_ciphertext")
+  request        SellersChangeRequest @relation(fields: [marketId, sellerId, revisionId], references: [marketId, sellerId, revisionId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, revisionId, partCode])
+  @@map("change_request_marks")
   @@schema("sellers")
 }
 

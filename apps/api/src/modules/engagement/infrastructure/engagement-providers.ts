@@ -22,6 +22,10 @@ import {
   type PopupCountRepository,
 } from '../application/ports/popup-count.repository';
 import {
+  SIGN_UP_COUNT_REPOSITORY,
+  type SignUpCountRepository,
+} from '../application/ports/sign-up-count.repository';
+import {
   SLIDER_COUNT_REPOSITORY,
   type SliderCountRepository,
 } from '../application/ports/slider-count.repository';
@@ -45,6 +49,7 @@ import { FacadeLiveShowcases } from './facade-live-showcases';
 import { FacadeLivePopup } from './facade-live-popup';
 import { FacadeLiveSlides } from './facade-live-slides';
 import { PrismaPopupCountRepository } from './prisma-popup-count.repository';
+import { PrismaSignUpCountRepository } from './prisma-sign-up-count.repository';
 import { PrismaSliderCountRepository } from './prisma-slider-count.repository';
 import { PrismaShowcaseCountRepository } from './prisma-showcase-count.repository';
 import { PrismaBehaviourEventRepository } from './prisma-behaviour-event.repository';
@@ -104,6 +109,12 @@ export const engagementProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PopupCountRepository =>
       new PrismaPopupCountRepository(prisma),
+  },
+  {
+    provide: SIGN_UP_COUNT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SignUpCountRepository =>
+      new PrismaSignUpCountRepository(prisma),
   },
   {
     provide: LIVE_POPUP_VERSION,

@@ -29,6 +29,9 @@ import { CountPendingRevisions } from './use-cases/count-pending-revisions.use-c
 import { CountBrandMerges } from './use-cases/count-brand-merges.use-case';
 import { CountClaimsWithoutCertificate } from './use-cases/count-claims-without-certificate.use-case';
 import { CountCategoryProposals } from './use-cases/count-category-proposals.use-case';
+import { CountOfferChanges } from './use-cases/count-offer-changes.use-case';
+import { CountOfferPostReviews } from './use-cases/count-offer-post-reviews.use-case';
+import { CountDietReviews } from './use-cases/count-diet-reviews.use-case';
 import { CountPhotosNeedAttention } from './use-cases/count-photos-need-attention.use-case';
 
 // The catalog counts of the dashboard's work queue (dashboards upgrade, phase 1), on both Market
@@ -85,6 +88,18 @@ const counts: CatalogWorkQueueCountReader = {
     reads.push({ method: 'categoryProposals', market: m, times: [now, staleBefore] });
     return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
   },
+  offerChanges: (m, now, staleBefore) => {
+    reads.push({ method: 'offerChanges', market: m, times: [now, staleBefore] });
+    return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+  },
+  offerPostReviews: (m, now, staleBefore) => {
+    reads.push({ method: 'offerPostReviews', market: m, times: [now, staleBefore] });
+    return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+  },
+  dietReviews: (m, now, staleBefore) => {
+    reads.push({ method: 'dietReviews', market: m, times: [now, staleBefore] });
+    return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+  },
   photosNeedAttention: (m, now, staleBefore) => {
     reads.push({ method: 'photosNeedAttention', market: m, times: [now, staleBefore] });
     return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
@@ -115,6 +130,21 @@ const USE_CASES = [
     method: 'categoryProposals',
     make: (deps: Deps) => new CountCategoryProposals(gate, deps),
     key: CATALOG_CATEGORY_PROPOSAL_DECIDE.key,
+  },
+  {
+    method: 'offerChanges',
+    make: (deps: Deps) => new CountOfferChanges(gate, deps),
+    key: CATALOG_PRODUCT_VIEW.key,
+  },
+  {
+    method: 'offerPostReviews',
+    make: (deps: Deps) => new CountOfferPostReviews(gate, deps),
+    key: CATALOG_PRODUCT_VIEW.key,
+  },
+  {
+    method: 'dietReviews',
+    make: (deps: Deps) => new CountDietReviews(gate, deps),
+    key: CATALOG_PRODUCT_VIEW.key,
   },
   {
     method: 'photosNeedAttention',

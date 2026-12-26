@@ -1273,6 +1273,7 @@ const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'too-many-attempts',
 ]);
 
@@ -1287,7 +1288,8 @@ function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
   return {
     status: 'refused',
     reason: CODE_REFUSALS.has(value.reason)
-      ? (value.reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts')
+      ? (value.reason as
+          'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'too-many-attempts')
       : 'not-usable',
   };
 }
@@ -1296,6 +1298,7 @@ const COUPON_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'held',
 ]);
 
@@ -1305,6 +1308,7 @@ function couponRewardOf(value: unknown): CartCoupon['reward'] | null {
     const amount = moneyOf(value.amount);
     return amount ? { kind: 'fixed', amount } : null;
   }
+  if (value.kind === 'free-delivery') return { kind: 'free-delivery' };
   const { bps } = value;
   return value.kind === 'percent' && typeof bps === 'number' && bps > 0 && bps <= 10_000
     ? { kind: 'percent', percent: bps / 100 }
@@ -1337,7 +1341,8 @@ function couponsOf(value: unknown): readonly CartCoupon[] {
             : {
                 status: 'refused',
                 reason: COUPON_REFUSALS.has(reason)
-                  ? (reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'held')
+                  ? (reason as
+                      'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'held')
                   : 'not-usable',
               },
       },

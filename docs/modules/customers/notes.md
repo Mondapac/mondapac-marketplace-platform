@@ -1159,3 +1159,9 @@ group is described in docs/modules/promotions/notes.md.
   `system`) narrows at most 500 given customers to the members, with the group's version. marketing
   pages the customers who agreed to an email and asks this for each page, so no list of a group's
   members is needed.
+
+## Account deletions in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`customers.count-deletion-requests` (`customers.account-deletion-requests.view`, platform admins
+only) counts the pending deletions through the new `CustomersWorkQueueFacade`. `oldestAt` is the
+nearest scheduled date, not the request date. No account id, ticket or reason is read.
