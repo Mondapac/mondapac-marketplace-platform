@@ -162,6 +162,11 @@ the goals (no backfill brings them back).
   elapsed is exact: early in a day it reads slightly low (L4).
 - Growth: about one row per seller per month a goal is set; past months are never deleted (L5).
 
+`guest_sign_up_days` (migration `20261225186750_guest_sign_up_measurement`, guest sign-up PR 1.2): primary
+key `(market_id, created_day, source, arm)`, `signed_up` (above zero), `ordered` (0 to `signed_up`), `recorded_at`. At most
+15 rows a day. Written once per day by the roll-up; the application role has SELECT, INSERT and DELETE, no UPDATE.
+Read by ranges of the primary key.
+
 All rows are small (under 200 bytes), so even 10x this volume stays under a few GB with indexes.
 
 ## Access paths
@@ -224,6 +229,8 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
 - `daily_abandoned_carts` is NOT rebuildable either: a cart's state at a past day's end cannot be
   read again (carts change and are purged: guests after 7 days, signed-in after 90). Aggregate only,
   kept as long as the dashboards show history; a down migration loses all past days.
+- `guest_sign_up_days` is NOT rebuildable: identity deletes the rows behind a day once it is counted. Kept 13
+  months, purged by the same job; a down migration loses all of it.
 - `inbox` rows have no purge yet, the same as the other modules' inboxes; the shared inbox
   retention, when it is added, covers this one too.
 - Revisit partitioning `sales_entries` and the rollups by `market_day` when a table passes about

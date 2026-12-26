@@ -163,6 +163,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['account_id', 'expires_at'],
     },
+    // Guest sign-up 1.2: replaced when an unconfirmed account is claimed, purged by day 34; the totals
+    // of a day are written once; the counts are added to by the upsert.
+    'identity.sign_up_sources': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['arm', 'created_day', 'source'],
+    },
+    'reporting.guest_sign_up_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'engagement.sign_up_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'account_created',
+        'closed',
+        'code_confirmed',
+        'code_requested',
+        'reached',
+        'shown',
+        'updated_at',
+      ],
+    },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
     // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).
@@ -2175,6 +2194,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // A removed occasion keeps its row, so nothing deletes one.
+    'marketing.occasions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'categories',
+        'lead_weeks',
+        'name',
+        'over_by',
+        'removed_at',
+        'shown',
+        'suggested_text',
+        'updated_at',
+        'usually',
+        'version',
+      ],
+    },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],

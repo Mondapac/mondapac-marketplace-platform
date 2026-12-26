@@ -43,14 +43,16 @@ export default async function CampaignsPage() {
   if (!permissionKeys.includes(CAMPAIGNS_VIEW)) return shell(denied);
   const [mode, options] = await Promise.all([
     serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
-    // The occasions of the filter.
+    // The occasions of the filter, the hidden ones older campaigns have with them.
     serverGet<CampaignOptions>(CAMPAIGN_OPTIONS_PATH),
   ]);
   if (options.kind === 'signed-out') redirect('/session-ended');
   return shell(
     <CampaignsView
       manager={manager}
-      occasions={options.kind === 'ok' ? options.body.occasions : []}
+      occasions={
+        options.kind === 'ok' ? [...options.body.occasions, ...options.body.earlierOccasions] : []
+      }
       csrfToken={csrfToken}
       paging={mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
       accountId={accountId}

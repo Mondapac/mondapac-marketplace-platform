@@ -86,6 +86,11 @@ import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
 import { PrismaNetRevenueKpiReader } from './prisma-net-revenue-kpi-reader';
 import { ENGAGEMENT_STORE, type EngagementStore } from '../application/ports/engagement-store';
 import { PrismaEngagementStore } from './prisma-engagement-store';
+import {
+  GUEST_SIGN_UP_STORE,
+  type GuestSignUpStore,
+} from '../application/ports/guest-sign-up-store';
+import { PrismaGuestSignUpStore } from './prisma-guest-sign-up-store';
 import { SEARCH_STORE, type SearchStore } from '../application/ports/search-store';
 import { PrismaSearchStore } from './prisma-search-store';
 import {
@@ -245,6 +250,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: ENGAGEMENT_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): EngagementStore => new PrismaEngagementStore(prisma),
+  },
+  {
+    provide: GUEST_SIGN_UP_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): GuestSignUpStore => new PrismaGuestSignUpStore(prisma),
   },
   {
     provide: SEARCH_STORE,

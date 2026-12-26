@@ -31,6 +31,7 @@ import {
   campaignHref,
   occasionCampaignHref,
   occasionPath,
+  occasionsHref,
   type CalendarOccasion,
   type MarketingCalendar,
 } from './types.ts';
@@ -169,6 +170,9 @@ export function CampaignCalendar({
                 {String(year + 1)}
               </LinkButton>
             ) : null}
+            <LinkButton variant="secondary" href={occasionsHref(year)}>
+              {tc('occasions')}
+            </LinkButton>
             {manager ? <LinkButton href={NEW_CAMPAIGN_HREF}>{t('new')}</LinkButton> : null}
           </>
         }
