@@ -15,6 +15,7 @@ import { commentOfKey } from '../scripts/lib/repo-pages.mjs';
 import { REPO } from '../scripts/lib/repo.mjs';
 import { touchedSources } from '../scripts/lib/sources.mjs';
 import { routeOf } from '../scripts/lib/subjects.mjs';
+import { labelTables } from '../scripts/lib/tables.mjs';
 import { outOfDate } from '../scripts/touched.mjs';
 
 const change = (files, before = {}, after = {}) => ({
@@ -222,7 +223,7 @@ test('the API reference: one page for each module and caller, with fields and er
     ['api/reference/wallet/admin.md', 'api/reference/wallet/site.md'],
   );
   assert.match(pages[0].text, /### Issue credit\n\n`POST \/wallet\/admin\/credits`/);
-  assert.match(pages[0].text, /\| `amount` \| integer \| yes \|/);
+  assert.match(pages[0].text, /\| <code>amount<\/code> \| integer \| yes \|/);
   assert.match(pages[0].text, /\| 403 \| access\.denied \|/);
   assert.doesNotMatch(pages[0].text, /x-market-id/);
   assert.equal(typeOf({ type: 'array', items: { type: 'string' } }), 'list of string');
@@ -233,4 +234,30 @@ test('the switches of the picture stack still exist in the Market file, and only
   const on = withSwitchesOn(config);
   assert.equal(on.loyalty.enabled, true);
   assert.throws(() => withSwitchesOn(config, ['loyalty.gone']), /not a switch/);
+});
+
+test('a table knows its kind, and each cell the name of its column', () => {
+  const tableOf = (heads, cells) =>
+    `<table><thead><tr>${heads.map((one) => `<th>${one}</th>`).join('')}</tr></thead>` +
+    `<tbody><tr>${cells.map((one) => `<td>${one}</td>`).join('')}</tr></tbody></table>`;
+
+  const wide = labelTables(
+    tableOf(['Module', 'Tables', 'Uses <b>"it"</b>'], ['<code>cart</code>', '4', 'tax']),
+  );
+  assert.match(wide, /class="mp-table-wide" style="--mp-name:4"/);
+  assert.match(wide, /<td role="cell" data-label="Tables">4<\/td>/);
+  assert.match(wide, /data-label="Uses &quot;it&quot;">tax/);
+  assert.match(wide, /<thead role="rowgroup"><tr role="row"><th role="columnheader">Module/);
+
+  assert.match(
+    labelTables(tableOf(['Name', 'Meaning'], ['<code>A</code>', 'b'])),
+    /mp-table-names"/,
+  );
+  assert.match(labelTables(tableOf(['Status', 'When'], ['200', 'Done'])), /mp-table-plain"/);
+  assert.equal(labelTables('<p>No table</p>'), '<p>No table</p>');
+});
+
+test('a long name may go to a new line only where a word of it starts', () => {
+  assert.equal(cellName('priceBeforeTax'), '<code>price<wbr>Before<wbr>Tax</code>');
+  assert.equal(cellName('a<wbr>'), '<code>a&lt;wbr></code>');
 });

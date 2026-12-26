@@ -2,19 +2,32 @@ import type { Logger } from '@nestjs/common';
 import { ok, type CallContext, type MarketContext } from '@mondapac/shared-kernel';
 import type { SellerSignUpSwitch } from '../../../platform/market-config/seller-sign-up-switch';
 import { NestedUnitOfWorkError } from '../../../platform/unit-of-work/errors';
-import { acceptedValue, findDefinition, SELLER_SIGN_UP_CODE } from '../domain/definitions';
+import {
+  acceptedValue,
+  findDefinition,
+  SELLER_ANSWER_DAYS_CODE,
+  SELLER_SIGN_UP_CODE,
+} from '../domain/definitions';
 import type { SettingsDependencies } from './settings-dependencies';
 import type { DefaultOf } from './settings-flow';
 
 /** Whether the Market's own config starts with sign-up open (`identity.sellerSignUp.open`). */
 export type SignUpOpenAtStart = (market: MarketContext) => boolean;
 
-/** The value of the switch while the Market has no row: its config value, else off. */
+/** The Market's own `sellers.reviewAnswer.days`; undefined for a Market without sellers. */
+export type AnswerDaysAtStart = (market: MarketContext) => number | undefined;
+
+/** The value of each setting of the page while the Market has no row: its config value. */
 export const sellerSignUpDefaultOf =
-  (openAtStart: SignUpOpenAtStart): ((context: CallContext) => DefaultOf) =>
+  (
+    openAtStart: SignUpOpenAtStart,
+    answerDaysAtStart: AnswerDaysAtStart,
+  ): ((context: CallContext) => DefaultOf) =>
   ({ market }) =>
-  (code) =>
-    code === SELLER_SIGN_UP_CODE ? (openAtStart(market) ? 'on' : 'off') : undefined;
+  (code) => {
+    if (code === SELLER_SIGN_UP_CODE) return openAtStart(market) ? 'on' : 'off';
+    return code === SELLER_ANSWER_DAYS_CODE ? answerDaysAtStart(market)?.toString() : undefined;
+  };
 
 /**
  * settings' implementation of the platform port `identity` asks before it makes a seller account

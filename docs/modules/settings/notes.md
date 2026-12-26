@@ -445,7 +445,10 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 
 ## Seller sign-up (seller sign-up journey PR 0.4)
 
-- One setting, `seller-sign-up` (`on` or `off`; default and safe value `off`): whether people can create a
+- Since PR 2.4a the page also holds `seller-application-answer-days` (1 to 10, starts from the Market's
+  `sellers.reviewAnswer.days`): within how many business days an application is answered. A stored value outside the bounds
+  is never used: then no time is promised. See `docs/modules/sellers/notes.md`.
+- The switch, `seller-sign-up` (`on` or `off`; default and safe value `off`): whether people can create a
   seller account themselves. A Market with no row uses its config (`identity.sellerSignUp.open`; AU closed,
   the local copy of `scripts/dev-panels-market.mjs` open). No migration.
 - Page Settings, Sellers, Seller sign-up. `GET` and `PUT settings/admin/seller-sign-up`; keys

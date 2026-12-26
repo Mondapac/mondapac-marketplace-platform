@@ -229,6 +229,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
       agreement: TEST_AGREEMENT,
+      reviewDueAt: T0.add({ hours: 48 }),
       now: T0,
       ...overrides,
     });
@@ -370,6 +371,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
           { ...AGREEMENT_ROW, details_statement_version_no: 0 },
           { ...AGREEMENT_ROW, licence_statement_acceptance_id: ACCEPTANCES[0] },
         ].map((row): [Row, string] => [row, c('agreement')]),
+        [{ review_due_at: T0.toString() }, c('review_due')],
         [{ withdraw_cause: 'edited' }, c('withdrawn')],
         [
           { withdraw_cause: 'edited', withdrawn_by_kind: 'seller', withdrawn_at: T0.toString() },
@@ -669,6 +671,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         'operating_timezone',
         'service_area_code',
         'address_timezone',
+        'review_due_at',
         'register_outcome',
         'register_mismatches',
         'register_checked_at',

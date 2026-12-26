@@ -69,6 +69,7 @@ interface PendingRow {
   readonly kind: string;
   readonly revisionNo: number;
   readonly createdAt: Date;
+  readonly reviewDueAt: Date | null;
 }
 
 function kindOf(value: string): ListKind {
@@ -120,8 +121,19 @@ export class PrismaSellerListRepository implements SellerListRepository {
         ? [{ createdAt: 'asc' }, { id: 'asc' }]
         : order.key === 'name'
           ? [{ sellerFile: { storeNameKey: order.direction } }, { sellerId: order.direction }]
-          : // One pending submission per seller (a partial unique index): the seller id breaks a tie.
-            [{ createdAt: order.direction }, { sellerId: order.direction }];
+          : // One without a due time (older than the column, or none was promised) is never left
+            // behind the others. One pending submission per seller (a partial unique index): the
+            // seller id breaks a tie.
+            [
+              {
+                reviewDueAt: {
+                  sort: order.direction,
+                  nulls: order.direction === 'asc' ? 'first' : 'last',
+                },
+              },
+              { createdAt: order.direction },
+              { sellerId: order.direction },
+            ];
     const revisions = await tx.sellersBusinessFileRevision.findMany({
       where,
       orderBy,
@@ -133,6 +145,7 @@ export class PrismaSellerListRepository implements SellerListRepository {
         kind: true,
         revisionNo: true,
         createdAt: true,
+        reviewDueAt: true,
         sellerFile: { select: FILE_SELECT },
       },
     });
@@ -445,7 +458,14 @@ export class PrismaSellerListRepository implements SellerListRepository {
     if (sellerIds.length === 0) return new Map();
     const rows = await this.prisma.tx(market).sellersBusinessFileRevision.findMany({
       where: { marketId: market.marketId, sellerId: { in: [...sellerIds] }, status: 'pending' },
-      select: { id: true, sellerId: true, kind: true, revisionNo: true, createdAt: true },
+      select: {
+        id: true,
+        sellerId: true,
+        kind: true,
+        revisionNo: true,
+        createdAt: true,
+        reviewDueAt: true,
+      },
     });
     return new Map(rows.map((row) => [row.sellerId, row]));
   }
@@ -485,6 +505,8 @@ function listed(
             kind: kindOf(extra.pending.kind),
             revisionNo: extra.pending.revisionNo,
             submittedAt: toInstant(extra.pending.createdAt),
+            reviewDueAt:
+              extra.pending.reviewDueAt === null ? null : toInstant(extra.pending.reviewDueAt),
           },
   };
 }

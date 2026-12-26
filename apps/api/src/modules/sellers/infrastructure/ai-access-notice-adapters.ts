@@ -37,8 +37,7 @@ export class ConfigSellerMailPolicy implements SellerMailPolicy {
 
   /** "25 December 2026 at 11:00 am AEST": the Market's own English, else plain English. */
   dateTime(market: MarketContext, instant: Temporal.Instant, timeZone: string): string {
-    const locale = new Intl.Locale(marketIntlLocale(this.markets.get(market.marketId)));
-    return new Intl.DateTimeFormat(locale.language === 'en' ? locale : 'en', {
+    return new Intl.DateTimeFormat(this.#english(market), {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
@@ -47,5 +46,26 @@ export class ConfigSellerMailPolicy implements SellerMailPolicy {
       timeZoneName: 'short',
       timeZone,
     }).format(new Date(instant.epochMilliseconds));
+  }
+
+  /** "Tuesday 29 December (AEST)". */
+  day(market: MarketContext, instant: Temporal.Instant, timeZone: string): string {
+    const locale = this.#english(market);
+    const at = new Date(instant.epochMilliseconds);
+    const day = new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      timeZone,
+    }).format(at);
+    const zone = new Intl.DateTimeFormat(locale, { timeZoneName: 'short', timeZone })
+      .formatToParts(at)
+      .find(({ type }) => type === 'timeZoneName')!.value;
+    return `${day} (${zone})`;
+  }
+
+  #english(market: MarketContext): Intl.Locale | string {
+    const locale = new Intl.Locale(marketIntlLocale(this.markets.get(market.marketId)));
+    return locale.language === 'en' ? locale : 'en';
   }
 }

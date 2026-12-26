@@ -41,7 +41,8 @@ export interface Query {
   readonly pageSize: number;
 }
 
-/** The direction of a tab's own order: awaiting review oldest first, the rest newest first. */
+/** The direction of a tab's own order: awaiting review the soonest answer due first, the rest newest
+ * first. */
 export const queueDirection = (view: Tab): Direction =>
   view === 'awaiting-review' ? 'asc' : 'desc';
 

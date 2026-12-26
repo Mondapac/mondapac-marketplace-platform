@@ -1575,6 +1575,7 @@ describe('loadMarketConfigs', () => {
         holidays: [{ date: '2027-01-01', name: "New Year's Day", zones: ['Pacific/Auckland'] }],
         occasions: ['Ramadan'],
       },
+      reviewAnswer: { days: 2, weekdays: [1, 2, 3, 4, 5], cutOff: '17:00' },
       address: {
         fields: [
           { key: 'line1', labelKey: 'k.line1', required: true, maxLength: 120 },
@@ -1977,6 +1978,31 @@ describe('loadMarketConfigs', () => {
         'busy steps that do not rise',
         (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
         /ascending/,
+      ],
+      [
+        'no answer time: a Market never defaults it',
+        (c: typeof SELLERS) => void delete (c as { reviewAnswer?: object }).reviewAnswer,
+        /reviewAnswer/,
+      ],
+      [
+        'an answer the same day',
+        (c: typeof SELLERS) => void (c.reviewAnswer.days = 0),
+        /reviewAnswer.days/,
+      ],
+      [
+        'no day on which reviewers work',
+        (c: typeof SELLERS) => void (c.reviewAnswer.weekdays = []),
+        /reviewAnswer.weekdays/,
+      ],
+      [
+        'a weekday named twice',
+        (c: typeof SELLERS) => void (c.reviewAnswer.weekdays = [1, 1]),
+        /weekdays must not repeat/,
+      ],
+      [
+        'a cut-off that is no time',
+        (c: typeof SELLERS) => void (c.reviewAnswer.cutOff = '24:00'),
+        /reviewAnswer.cutOff/,
       ],
       [
         'no special day calendar',

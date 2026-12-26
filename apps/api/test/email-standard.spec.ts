@@ -470,6 +470,7 @@ function sellerNoticeSamples(): Sample[] {
           {
             resubmission,
             submittedAt: '25 December 2026 at 11:00 am AEST',
+            answerBy: 'Wednesday 30 December (AEST)',
             signInPage: 'https://seller.au.mondapac.test/sign-in',
           },
           NO_EDITED_TEXTS,

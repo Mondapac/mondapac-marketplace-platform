@@ -153,12 +153,12 @@ describe('Sellers list: rows and views', () => {
     expect(screen.getByText('Sorted by List order: Newest first')).toBeTruthy();
   });
 
-  it('opens on the review view with the oldest submission first', async () => {
+  it('opens on the review view with the soonest answer due first', async () => {
     serve(() => pageOf([row(1)]));
     mount({ initialTab: 'awaiting-review' });
     await screen.findByText('Store 1');
     expect(lastBody()).toMatchObject({ view: 'awaiting-review', direction: 'asc' });
-    expect(screen.getByText('Sorted by List order: Oldest first')).toBeTruthy();
+    expect(screen.getByText('Sorted by List order: Answer due soonest first')).toBeTruthy();
   });
 
   it('shows the main business activity with a count of the others, or None', async () => {

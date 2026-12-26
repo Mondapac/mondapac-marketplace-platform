@@ -276,6 +276,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   // Tax settings (tax section PR 1.1).
   'tax-seller-warning-percent',
   'tax-difference-days',
+  // Seller sign-up journey PR 2.4a.
+  'seller-application-answer-days',
 ] as const;
 
 /** An admin changed a Market setting. */

@@ -1843,11 +1843,12 @@ export class AdminSettingsController {
 
   @Get('seller-sign-up')
   @ApiOperation({
-    summary: 'The Seller sign-up switch of the Market (admin)',
+    summary: 'The Seller sign-up settings of the Market (admin)',
     description:
       'Needs settings.seller-sign-up.view. seller-sign-up (on or off; off by default): whether ' +
-      'people can create a seller account themselves, with its version (0 while the Market ' +
-      'starts from its configuration).',
+      'people can create a seller account themselves. seller-application-answer-days (1 to 10): ' +
+      'within how many business days an application is answered. Each with its version (0 while ' +
+      'the Market starts from its configuration).',
   })
   @ApiOkResponse({ type: SettingsListBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -1872,14 +1873,15 @@ export class AdminSettingsController {
   @HttpCode(200)
   @RequiresStepUp(SETTINGS_SELLER_SIGN_UP_STEP_UP)
   @ApiOperation({
-    summary: 'Open or close seller sign-up in the Market (admin)',
+    summary: 'Change the Seller sign-up settings of the Market (admin)',
     description:
       'Needs settings.seller-sign-up.manage (protected); refused in an acting-as session. Every ' +
       'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
       'for settings.seller-sign-up.change; without it 403 second-factor.required with ' +
-      'details.actionKey). `changes` holds the one setting with the version the admin saw; a ' +
-      'stale version is 409 settings.conflict. In force from the next sign-up; sellers who have ' +
-      'an account are not affected. Audited and, where reviewed, opens a review request. ' +
+      'details.actionKey). `changes` holds each setting with the version the admin saw; a ' +
+      'stale version is 409 settings.conflict. In force from the next sign-up and the next ' +
+      'submitted application; sellers who have an account and applications that wait are not ' +
+      'affected. Audited and, where reviewed, opens a review request. ' +
       REVIEWED,
   })
   @ApiHeader(CSRF)

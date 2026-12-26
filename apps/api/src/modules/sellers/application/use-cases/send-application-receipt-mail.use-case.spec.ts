@@ -41,6 +41,7 @@ function setUp(
     authorKind?: RevisionAuthorKind;
     resubmission?: boolean;
     edited?: EditedMailTexts;
+    dueAt?: string;
   } = {},
 ) {
   const ids = new SequenceIdGenerator(new FixedClock(START));
@@ -56,7 +57,13 @@ function setUp(
       findById: (_market: MarketContext, seller: string, revision: string) =>
         Promise.resolve(
           status !== null && seller === sellerId && revision === revisionId
-            ? { status, createdAt: START, operatingTimezone: 'Asia/Tokyo' }
+            ? {
+                status,
+                createdAt: START,
+                operatingTimezone: 'Asia/Tokyo',
+                reviewDueAt:
+                  options.dueAt === undefined ? null : Temporal.Instant.from(options.dueAt),
+              }
             : null,
         ),
     } as unknown as BusinessFileRevisionRepository,
@@ -77,6 +84,7 @@ function setUp(
       },
     },
     mailPolicy: new ConfigSellerMailPolicy(markets),
+    clock: new FixedClock(START),
   });
   const delivery: EventDelivery = {
     eventId: ids.next<'event'>(),
@@ -107,7 +115,7 @@ describe.each(['AU', 'ZZ'])('the receipt of a submitted application in %s', (cod
   const system = (): CallContext => testCallContext(market, 'system');
   const signIn = markets.get(market.marketId).identity.links.targets.seller!['sign-in'];
 
-  it('tells the owner the application arrived, with the way to it and no answer time', async () => {
+  it('tells the owner the application arrived, with the way to it, and no answer time without one', async () => {
     const t = setUp();
 
     expect(await t.useCase.execute(system(), t.input)).toEqual(
@@ -126,8 +134,27 @@ describe.each(['AU', 'ZZ'])('the receipt of a submitted application in %s', (cod
     );
     // 01:00 UTC, told in the seller's own zone and not the Market's.
     expect(t.sent[0]!.text).toMatch(/on (25 December|December 25,) 2026 at 10:00/);
-    expect(t.sent[0]!.text).not.toMatch(/\b(hours?|days?)\b/i);
+    expect(t.sent[0]!.text).not.toMatch(/\b(hours?|days?|answer by)\b/i);
     expect(JSON.stringify(logs.flatMap((spy) => spy.mock.calls as unknown[]))).not.toContain(OWNER);
+  });
+
+  it("says by which day it is answered, in the seller's own zone, which it names", async () => {
+    // Half past midnight on the 30th in Tokyo, still the 29th in Brisbane and in UTC.
+    const t = setUp({ dueAt: '2026-12-29T15:30:00Z' });
+
+    await t.useCase.execute(system(), t.input);
+
+    expect(t.sent[0]!.text).toMatch(
+      /We'll answer by Wednesday,? (30 December|December 30) \((GMT\+9|JST)\)\./,
+    );
+  });
+
+  it('promises nothing once the time has passed', async () => {
+    const t = setUp({ dueAt: START.subtract({ hours: 24 }).toString() });
+
+    await t.useCase.execute(system(), t.input);
+
+    expect(t.sent[0]!.text).not.toContain('answer by');
   });
 
   it('tells a seller who submitted again that the new submission arrived', async () => {

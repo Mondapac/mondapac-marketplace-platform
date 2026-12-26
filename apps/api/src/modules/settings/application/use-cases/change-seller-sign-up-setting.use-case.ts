@@ -2,7 +2,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SETTINGS_SELLER_SIGN_UP_MANAGE } from '../../contracts/permissions';
 import { SETTINGS_SELLER_SIGN_UP_STEP_UP } from '../../contracts/step-up';
-import { SELLER_SIGN_UP_CODE } from '../../domain/definitions';
+import { SELLER_SIGN_UP_CODES } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
 import {
   changeSettings,
@@ -18,8 +18,8 @@ interface Input {
 }
 
 /**
- * `settings.change-seller-sign-up-setting`: an admin opens or closes seller sign-up from the
- * version they saw. Refused in acting-as; every change spends a fresh two-step code in the unit
+ * `settings.change-seller-sign-up-setting`: an admin opens or closes seller sign-up, or sets within
+ * how many business days an application is answered, from the version they saw. Refused in acting-as; every change spends a fresh two-step code in the unit
  * (`settings.seller-sign-up.change`), is audited and reviewed where the Market reviews the area.
  */
 export class ChangeSellerSignUpSetting extends UseCase<
@@ -47,7 +47,7 @@ export class ChangeSellerSignUpSetting extends UseCase<
     return changeSettings(
       this.deps,
       context,
-      [SELLER_SIGN_UP_CODE],
+      SELLER_SIGN_UP_CODES,
       input ?? {},
       { action: SETTINGS_SELLER_SIGN_UP_STEP_UP },
       undefined,

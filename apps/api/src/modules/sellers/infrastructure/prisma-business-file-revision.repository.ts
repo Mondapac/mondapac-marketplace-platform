@@ -64,6 +64,7 @@ const METADATA = {
   sellerTermsAcceptanceId: true,
   licenceStatementAcceptanceId: true,
   detailsStatementVersionNo: true,
+  reviewDueAt: true,
   registerOutcome: true,
   registerMismatches: true,
   registerCheckedAt: true,
@@ -99,6 +100,7 @@ interface Row {
   readonly sellerTermsAcceptanceId: string | null;
   readonly licenceStatementAcceptanceId: string | null;
   readonly detailsStatementVersionNo: number | null;
+  readonly reviewDueAt: Date | null;
   readonly registerOutcome: string;
   readonly registerMismatches: string[];
   readonly registerCheckedAt: Date | null;
@@ -201,6 +203,7 @@ function revisionOf(row: Row): BusinessFileRevision {
     },
     operatingPostcode: row.operatingPostcode,
     agreement: agreementOf(row),
+    reviewDueAt: row.reviewDueAt === null ? null : toInstant(row.reviewDueAt),
     createdAt: toInstant(row.createdAt),
     statusChangedAt: toInstant(row.statusChangedAt),
     decidedAt: row.decidedAt === null ? null : toInstant(row.decidedAt),
@@ -264,6 +267,7 @@ export class PrismaBusinessFileRevisionRepository implements BusinessFileRevisio
           sellerTermsAcceptanceId: revision.agreement?.sellerTermsAcceptanceId ?? null,
           licenceStatementAcceptanceId: revision.agreement?.licenceStatementAcceptanceId ?? null,
           detailsStatementVersionNo: revision.agreement?.detailsStatementVersionNo ?? null,
+          reviewDueAt: revision.reviewDueAt === null ? null : toDate(revision.reviewDueAt),
           registerOutcome: revision.register.outcome,
           registerMismatches: [...revision.register.mismatches],
           registerCheckedAt:

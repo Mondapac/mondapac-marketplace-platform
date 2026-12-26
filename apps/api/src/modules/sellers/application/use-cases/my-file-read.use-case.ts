@@ -4,6 +4,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_BUSINESS_IDENTITY_EDIT } from '../../contracts/permissions';
 import { addressFromJson, type AddressFormatSpec } from '../../domain/address';
+import { isAnswerLate } from '../../domain/review-due-time';
 import {
   partChanged,
   type ChangedElsewhere,
@@ -123,6 +124,10 @@ export interface MyFileView {
   readonly submission: {
     readonly revisionNo: number;
     readonly submittedAt: Temporal.Instant;
+    /** By when it is answered; null when no time was promised (ADR-0071 decision 5). */
+    readonly reviewDueAt: Temporal.Instant | null;
+    /** The day the seller was told has passed, in the store's zone, and it still waits. */
+    readonly reviewLate: boolean;
   } | null;
   /**
    * The seller's latest revision when it ended withdrawn (cause, by whom, when), so the page can
@@ -311,7 +316,18 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         submission:
           pending === null
             ? null
-            : { revisionNo: pending.revisionNo, submittedAt: pending.createdAt },
+            : {
+                revisionNo: pending.revisionNo,
+                submittedAt: pending.createdAt,
+                reviewDueAt: pending.reviewDueAt,
+                reviewLate:
+                  pending.reviewDueAt !== null &&
+                  isAnswerLate(
+                    pending.reviewDueAt,
+                    pending.operatingTimezone,
+                    this.deps.clock.now(),
+                  ),
+              },
         latestWithdrawal: latest?.withdrawal != null ? { ...latest.withdrawal } : null,
       });
     } catch {

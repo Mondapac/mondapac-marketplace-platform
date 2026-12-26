@@ -19,6 +19,8 @@ export interface SellerMailPolicy {
   signInPage(market: MarketContext): string | null;
   /** An instant written out for a seller mail (always English), in the zone given (ADR-0005). */
   dateTime(market: MarketContext, instant: Temporal.Instant, timeZone: string): string;
+  /** The day of an instant with its weekday and the zone's name, as `dateTime`. */
+  day(market: MarketContext, instant: Temporal.Instant, timeZone: string): string;
 }
 
 export const SELLER_MAIL_POLICY = Symbol('SELLERS_SELLER_MAIL_POLICY');

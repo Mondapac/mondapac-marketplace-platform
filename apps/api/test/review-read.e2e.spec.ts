@@ -189,6 +189,7 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
         agreement: TEST_AGREEMENT,
+        reviewDueAt: null,
         now: START,
       }),
       sealed.value,
