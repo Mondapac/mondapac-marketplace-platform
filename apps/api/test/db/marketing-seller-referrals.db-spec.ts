@@ -1589,6 +1589,6 @@ it('is off for Australia and on in the synthetic Market', () => {
   expect(settings('AU')?.sellerReferral).toBe(false);
   expect(settings('ZZ')).toMatchObject({
     sellerReferral: true,
-    commissionRateBps: expect.any(Number) as unknown,
+    takesCommission: true,
   });
 });
