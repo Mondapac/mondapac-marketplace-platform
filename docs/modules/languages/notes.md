@@ -551,12 +551,13 @@ there: the picker and the guest's cookie follow the published list. See
   with their reason (the first 200, also as CSV) and left out; the others can be saved.
 - **An old file never puts an old text back.** Column I, `Version`, holds the version of each translation when the
   file was made (0: none yet). A row whose translation has another version now is refused as `conflict`, in the
-  check and in the save, also when its cell was not touched. Two cases pass: the text is the one already saved
-  (`unchanged`), and the uploader's own words sent again (a file saved as drafts first, then as finished). So a
+  check and in the save, also when its cell was not touched. Three cases pass: the text is the one already saved
+  (`unchanged`); an unapproved AI draft that came in meanwhile gives way to the person's words; and the first words of a text sent
+  again by their author while nothing else happened to them (a file saved as drafts first, then as finished). So a
   translator who wants to change a text they already sent downloads a new file. An empty or unreadable version is
   `incomplete-row`.
 - **A file without the column works as before** (it was made by an older release, or by a tool such as
-  `scripts/ops-data/packs/languages.mjs`): the report says `withoutVersions`, and the upload page warns when such
+  `scripts/ops-data/packs/languages.mjs`): the report and the import's audit row say `withoutVersions`, and the upload page warns when such
   a file would replace or confirm a saved text. The column guards against mistakes, not against a person: who may
   upload may also edit the text in the list. Files of AI drafts have no version, because they never replace a
   person's work. **Deploy:** an old node ignores the column, so send files out after the last old node is gone.

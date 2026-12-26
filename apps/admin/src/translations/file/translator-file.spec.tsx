@@ -278,7 +278,9 @@ describe('the upload of the translator file', () => {
     open();
     choose();
     const table = await screen.findByRole('table', { name: 'Refused rows' });
-    expect(table.textContent).toContain('changed this translation after the file was made');
+    expect(table.textContent).toContain(
+      'translation or its status changed after the file was made',
+    );
     expect(screen.queryByText(new RegExp(texts))).toBeNull();
     cleanup();
 

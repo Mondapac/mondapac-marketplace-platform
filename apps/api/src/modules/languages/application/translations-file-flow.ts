@@ -911,6 +911,7 @@ async function run(
             refused: counts.refused,
             asDraft: options.asDraft,
             author: options.aiDrafts ? 'ai' : 'person',
+            withoutVersions: !options.aiDrafts && columns.value.version === null,
           },
         }),
       );
@@ -956,8 +957,9 @@ function isUnchanged(existing: TranslationRecord | null, item: Pending, asDraft:
 
 /**
  * The translation changed after the file was made, so the file knows only an older text: a correction, an
- * approval or a colleague's step back to Draft stays. The uploader's own words sent again are no older text
- * (first saved as drafts, then as finished with the same file).
+ * approval or a colleague's step back to Draft stays. Two rows pass. An AI draft that came in meanwhile
+ * gives way to a person's words, as everywhere. And the first words of a text may be sent again by their own
+ * author while nothing else happened to them (saved as drafts first, then as finished with the same file).
  */
 const isOutdated = (
   existing: TranslationRecord | null,
@@ -966,7 +968,13 @@ const isOutdated = (
 ): boolean =>
   item.madeAtVersion !== null &&
   item.madeAtVersion !== (existing?.version ?? 0) &&
-  !(existing?.text === item.text && existing.authorAccountId === uploader);
+  !(existing !== null && isUnapprovedAi(existing)) &&
+  !(
+    item.madeAtVersion === 0 &&
+    existing?.version === 1 &&
+    existing.text === item.text &&
+    existing.authorAccountId === uploader
+  );
 
 /**
  * A person wrote the text (also when its English changed since), or approved the AI's words for the present

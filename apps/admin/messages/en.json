@@ -35289,7 +35289,7 @@
           "duplicate-key": "This key is in the file more than once. The first row counts.",
           "incomplete-row": "The key, the fingerprint or the version is missing. Do not change those columns.",
           "rejected": "The text did not pass the checks.",
-          "conflict": "Someone changed this translation after the file was made. Download a new file for this text.",
+          "conflict": "This translation or its status changed after the file was made. Download a new file for this text.",
           "human-only": "Only a person writes this text: legal, consent or certificate wording.",
           "ai-draft": "These are the words of an earlier AI draft. Approve or edit the text in the list.",
           "marks-invalid": "The Check, Model or Run cell is empty or not known. Do not change those columns."

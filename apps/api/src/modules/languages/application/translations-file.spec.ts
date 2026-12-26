@@ -719,6 +719,39 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         expect(await saved()).toEqual(['جستجو', 'draft']);
       });
 
+      it('does not make a text live again that its own author took back to a Draft', async () => {
+        const first = asBase64(await filled(await exported(), { 'header.search': 'جستجو' }));
+        ok(await importFile({ language: 'fa', data: first }));
+        const untouched = asBase64(await exported());
+        await save('جستجو', admin(), { asDraft: true });
+        for (const data of [first, untouched]) {
+          expect(ok(await importFile({ language: 'fa', data })).refusedRows).toMatchObject([
+            { key: 'header.search', code: 'conflict' },
+          ]);
+        }
+        expect(await saved()).toEqual(['جستجو', 'draft']);
+      });
+
+      it('takes a person’s words over an AI draft that came in meanwhile', async () => {
+        const file = asBase64(await filled(await exported(), { 'header.search': 'جستجو' }));
+        const drafts = new ExcelJS.Workbook();
+        const sheet = drafts.addWorksheet('Persian');
+        sheet.addRows([
+          ['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run'],
+          ['header.search', fingerprintOf('Search'), 'بگرد', 'ok', '', 'model-1', 'run-1'],
+        ]);
+        const data = asBase64(new Uint8Array(await drafts.xlsx.writeBuffer()));
+        expect(ok(await importFile({ language: 'fa', data, aiDrafts: true }))).toMatchObject({
+          drafts: 1,
+          withoutVersions: false,
+        });
+        expect(ok(await importFile({ language: 'fa', data: file }))).toMatchObject({
+          reviewed: 1,
+          refused: 0,
+        });
+        expect(await saved()).toEqual(['جستجو', 'reviewed']);
+      });
+
       it.each([[null], ['x'], ['1.5'], ['-1']])(
         'refuses the row with the version cell %j',
         async (value) => {
@@ -762,6 +795,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           refused: 0,
         });
         expect(await saved()).toEqual(['قدیمی', 'reviewed']);
+        expect(audit.rows.at(-1)?.after).toMatchObject({ withoutVersions: true });
       });
     });
 

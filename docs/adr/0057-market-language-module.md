@@ -129,7 +129,7 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
     and their ratio, the number of parts, rows and cell length; it parses as a stream with no
     entity expansion or external references, refuses files with macros, and refuses a row whose
     English fingerprint changed since export, or whose translation changed since export (25 Dec 2026,
-    the file's Version column). Export neutralises formulas (a cell that starts with
+    the file's Version column; a file without it is taken and marked, exceptions in the module's notes). Export neutralises formulas (a cell that starts with
     `=`, `+`, `-`, `@`, a tab or a carriage return gets a prefix). The turn-off alert to senior
     admins is rate-limited per Market so repeated turn-offs cannot flood their mail.
 
