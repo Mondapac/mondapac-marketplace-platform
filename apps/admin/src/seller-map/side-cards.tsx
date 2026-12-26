@@ -15,7 +15,7 @@ const TOP_POSTCODES = 10;
 
 export const LINK = 'text-link underline underline-offset-2';
 /** A link that is a row of a table or list: a full target for a finger. */
-const ROW_LINK = `${LINK} max-lg:inline-flex max-lg:min-h-11 max-lg:items-center`;
+export const ROW_LINK = `${LINK} max-lg:inline-flex max-lg:min-h-11 max-lg:items-center`;
 
 export function SideCard({
   title,
@@ -73,12 +73,15 @@ export function PlacesCard({
   totals,
   activityId,
   period,
+  shown,
   onGo,
   onPostcode,
 }: {
   readonly totals: MapTotals;
   readonly activityId: string | null;
   readonly period: KpiSelection;
+  /** What the figures were read for: the list behind one is asked the same. */
+  readonly shown: { readonly activityId: string | null; readonly period: KpiSelection };
   readonly onGo: (place: MapPlace) => void;
   readonly onPostcode: (postcode: string) => void;
 }) {
@@ -152,8 +155,8 @@ export function PlacesCard({
         ? t('table.area')
         : ((rowKind === 'region' ? settings.regionLabel : settings.councilLabel) ??
           t('table.place'));
-    const shown = rows.filter(({ kind, counts }) => kind !== 'outside' || sellersOf(counts) > 0);
-    const sorted = [...shown].sort(
+    const listed = rows.filter(({ kind, counts }) => kind !== 'outside' || sellersOf(counts) > 0);
+    const sorted = [...listed].sort(
       (a, b) =>
         Number(a.kind === 'outside') - Number(b.kind === 'outside') ||
         sellersOf(b.counts) - sellersOf(a.counts),
@@ -171,8 +174,8 @@ export function PlacesCard({
                 href={sellersHref(
                   { status: 'any', selection: 'outside-areas' },
                   scope,
-                  activityId,
-                  period,
+                  shown.activityId,
+                  shown.period,
                 )}
               >
                 {t('outside')}

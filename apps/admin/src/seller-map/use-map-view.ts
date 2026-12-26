@@ -89,15 +89,20 @@ export function useMotion(first: View): MapMotion {
   return { view, show, moveTo };
 }
 
-/** Drag, wheel, pinch and double click on the picture. They move it and never change the level. */
+/**
+ * Drag, wheel, pinch and double click on the picture. They move it and never change the level. The
+ * page still scrolls over it: one finger is the page's (two move the map), and so is the wheel until
+ * the map has the focus or Ctrl is held. `onHint` says that a finger tried alone.
+ */
 export function useGestures(
   ref: RefObject<HTMLElement | null>,
   size: Size,
   { view, show, moveTo }: MapMotion,
+  onHint: () => void,
 ): void {
-  const latest = useRef({ view, size });
+  const latest = useRef({ view, size, onHint });
   useEffect(() => {
-    latest.current = { view, size };
+    latest.current = { view, size, onHint };
   });
   useEffect(() => {
     const element = ref.current;
@@ -125,6 +130,12 @@ export function useGestures(
       const before = pointers.get(event.pointerId);
       if (before === undefined) return;
       const here = at(event);
+      // One finger scrolls the page (`touch-action: pan-y`).
+      if (event.pointerType === 'touch' && pointers.size === 1) {
+        const moved = Math.hypot(here[0] - pressed[0], here[1] - pressed[1]);
+        if (moved > 4 * DRAG_PIXELS) latest.current.onHint();
+        return;
+      }
       if (!dragging) {
         const moved = Math.hypot(here[0] - pressed[0], here[1] - pressed[1]);
         if (moved < DRAG_PIXELS && pointers.size === 1) return;
@@ -156,7 +167,13 @@ export function useGestures(
       event.stopPropagation();
       event.preventDefault();
     };
+    // Two fingers are the map's, or the browser would scroll the page with them.
+    const touch = (event: TouchEvent) => {
+      if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+    };
     const wheel = (event: WheelEvent) => {
+      const zooms = event.ctrlKey || event.metaKey || element.contains(document.activeElement);
+      if (!zooms) return;
       event.preventDefault();
       const { view: from, size: area } = latest.current;
       const lines = event.deltaMode === 0 ? 1 : 30;
@@ -174,6 +191,7 @@ export function useGestures(
     element.addEventListener('pointercancel', up);
     element.addEventListener('click', click, true);
     element.addEventListener('wheel', wheel, { passive: false });
+    element.addEventListener('touchmove', touch, { passive: false });
     element.addEventListener('dblclick', twice);
     return () => {
       element.removeEventListener('pointerdown', down);
@@ -182,6 +200,7 @@ export function useGestures(
       element.removeEventListener('pointercancel', up);
       element.removeEventListener('click', click, true);
       element.removeEventListener('wheel', wheel);
+      element.removeEventListener('touchmove', touch);
       element.removeEventListener('dblclick', twice);
     };
   }, [ref, show, moveTo]);

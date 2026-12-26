@@ -18,14 +18,13 @@ import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
 import { PeriodSwitch } from '../dashboard/period-switch.tsx';
 import type { SellerMapConfig } from '../server/seller-map-config.ts';
 import { useActivityNames } from '../sellers/use-activity-names.ts';
-import { useMapFilters } from '../sellers/use-map-filters.ts';
 import type { Spot } from './circles.ts';
 import { FindBox } from './find-box.tsx';
 import { KpiRow } from './kpi-row.tsx';
 import { COUNTRY, mapHref, samePlace, sellersHref, type MapPlace } from './place.ts';
 import { PostcodeCard, PostcodeList } from './postcode-card.tsx';
 import { SellerMap, type SellerMapHandle } from './seller-map.tsx';
-import { LINK, PlaceLink, PlacesCard, WhyCard } from './side-cards.tsx';
+import { LINK, ROW_LINK, PlaceLink, PlacesCard, WhyCard } from './side-cards.tsx';
 import { sellersOf } from './types.ts';
 import { useOutlines } from './use-map-files.ts';
 import { useSellerMap } from './use-seller-map.ts';
@@ -40,6 +39,7 @@ export function SellerMapPage({
   csrfToken,
   marketId,
   mapbox,
+  regions,
   canSeePostcodes,
   selection,
   today,
@@ -48,8 +48,10 @@ export function SellerMapPage({
   readonly title: string;
   readonly csrfToken: string;
   readonly marketId: string;
-  /** Null without a token: the plain map of this site shows. */
+  /** Null without a token or with the Market's switch off: the plain map of this site shows. */
   readonly mapbox: SellerMapConfig | null;
+  /** The Market's regions by name, for the level above a service area; empty when not read. */
+  readonly regions: readonly { readonly code: string; readonly name: string }[];
   /** The session may see names and circles by postcode; the API checks it again. */
   readonly canSeePostcodes: boolean;
   readonly selection: KpiSelection;
@@ -67,10 +69,9 @@ export function SellerMapPage({
       : [];
   const valid = refusals.length === 0;
   const map = useSellerMap(csrfToken, selection, valid);
-  const { totals, opened, activityId, place } = map;
+  const { totals, opened, activityId, place, shown } = map;
   const outlines = useOutlines(marketId);
   const activities = useActivityNames();
-  const options = useMapFilters(true);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const canvas = useRef<SellerMapHandle>(null);
   const [said, setSaid] = useState('');
@@ -92,6 +93,7 @@ export function SellerMapPage({
 
   const at: MapPlace =
     totals === null ? (place ?? COUNTRY) : { region: totals.scope.region, area: totals.scope.area };
+  const openedSellers = opened?.sellerCount ?? 0;
   const openedTitle =
     opened === null
       ? ''
@@ -100,8 +102,15 @@ export function SellerMapPage({
           postcode: opened.postcode,
         });
 
+  useEffect(() => {
+    if (openedTitle !== '') setSaid(t('opened', { place: openedTitle, sellers: openedSellers }));
+  }, [openedTitle, openedSellers, t]);
+
+  const opener = useRef<Element | null>(null);
   const openAt = async (where: Parameters<typeof map.open>[0]) => {
+    const from = document.activeElement;
     const outcome = await map.open(where);
+    if (outcome === 'opened') opener.current = from;
     if (outcome === 'failed' || outcome === 'denied') setSaid(t('error.unavailable'));
     return outcome;
   };
@@ -113,8 +122,13 @@ export function SellerMapPage({
   const close = () => {
     const code = opened?.postcode ?? null;
     map.closeOpened();
-    // The circle is there again once the map is drawn without the opened postcode.
-    requestAnimationFrame(() => canvas.current?.focusCircle(code));
+    // Back to the row that opened it, else to its circle, once the page is drawn without it.
+    requestAnimationFrame(() => {
+      const from = opener.current;
+      if (from instanceof HTMLButtonElement && from.isConnected && !('circle' in from.dataset)) {
+        from.focus();
+      } else canvas.current?.focusCircle(code);
+    });
   };
 
   const content = () => {
@@ -141,10 +155,10 @@ export function SellerMapPage({
         />
       );
     }
-    if (totals === null || outlines === null) return <SkeletonRows label={t('loading')} rows={6} />;
+    if (totals === null) return <SkeletonRows label={t('loading')} rows={6} />;
 
     const sellers = sellersOf(totals.total.counts);
-    const regionName = options?.regions.find(({ code }) => code === at.region)?.name ?? at.region;
+    const regionName = regions.find(({ code }) => code === at.region)?.name ?? at.region;
     const levels: readonly { readonly name: string; readonly place: MapPlace }[] = [
       { name: totals.settings.countryName, place: COUNTRY },
       ...(at.region === null
@@ -191,11 +205,6 @@ export function SellerMapPage({
           <ol className="flex flex-wrap items-center gap-x-2 text-sm">
             {levels.map(({ name, place: level }, index) => (
               <li key={name} className="flex items-center gap-2">
-                {index === 0 ? null : (
-                  <span aria-hidden="true" className="text-fg-muted">
-                    {'\u203a'}
-                  </span>
-                )}
                 {samePlace(level, at) ? (
                   <span aria-current="true" className="font-semibold text-fg">
                     {name}
@@ -205,11 +214,16 @@ export function SellerMapPage({
                     {name}
                   </PlaceLink>
                 )}
+                {index === levels.length - 1 ? null : (
+                  <span aria-hidden="true" className="text-fg-muted">
+                    {'\u203a'}
+                  </span>
+                )}
               </li>
             ))}
           </ol>
         </nav>
-        <KpiRow totals={totals} place={at} activityId={activityId} period={selection} />
+        <KpiRow totals={totals} place={at} activityId={shown.activityId} period={shown.period} />
         <div className="flex flex-wrap items-center gap-3">
           {activities.length === 0 && activityId === null ? null : (
             <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -244,35 +258,42 @@ export function SellerMapPage({
         </div>
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
-            <SellerMap
-              ref={canvas}
-              marketId={marketId}
-              mapbox={totals.settings.mapboxEnabled ? mapbox : null}
-              outlines={outlines}
-              totals={totals}
-              opened={
-                opened === null
-                  ? null
-                  : {
-                      postcode: opened.postcode,
-                      region: opened.region?.code ?? null,
-                      centre: opened.centre,
-                    }
-              }
-              busy={map.busy}
-              overlay={overlay}
-              onOpen={pick}
-            />
+            {outlines === null ? (
+              <SkeletonRows label={t('loading')} rows={6} />
+            ) : (
+              <SellerMap
+                ref={canvas}
+                marketId={marketId}
+                mapbox={mapbox}
+                outlines={outlines}
+                totals={totals}
+                opened={
+                  opened === null
+                    ? null
+                    : {
+                        postcode: opened.postcode,
+                        region: opened.region?.code ?? null,
+                        centre: opened.centre,
+                      }
+                }
+                busy={map.busy}
+                overlay={overlay}
+                onOpen={pick}
+                onSplit={({ members, sellers: joined }) =>
+                  setSaid(t('zoomed', { count: members.length, sellers: joined }))
+                }
+              />
+            )}
             {totals.withoutCircle === 0 ? null : (
               <p className="mt-2 text-sm text-fg-muted">
                 {t('not-on-map', { count: totals.withoutCircle })}{' '}
                 <a
-                  className={LINK}
+                  className={ROW_LINK}
                   href={sellersHref(
                     { status: 'any', selection: 'not-on-map' },
                     at,
-                    activityId,
-                    selection,
+                    shown.activityId,
+                    shown.period,
                   )}
                 >
                   {t('not-on-map-link', { count: totals.withoutCircle })}
@@ -290,14 +311,15 @@ export function SellerMapPage({
               totals={totals}
               activityId={activityId}
               period={selection}
+              shown={shown}
               onGo={map.go}
               onPostcode={(postcode) => void openAt({ postcode })}
             />
             <WhyCard
               totals={totals}
               place={at}
-              activityId={activityId}
-              period={selection}
+              activityId={shown.activityId}
+              period={shown.period}
               onRetry={map.retry}
             />
           </div>
@@ -337,7 +359,11 @@ export function SellerMapPage({
         canExport={false}
         hrefOf={(next) => mapHref(place, activityId, next)}
       >
-        <div aria-busy={map.busy} className="flex min-w-0 flex-col gap-4">
+        {/* Figures of the period or activity before are dimmed until the new ones are here. */}
+        <div
+          aria-busy={map.busy}
+          className={`flex min-w-0 flex-col gap-4 transition-opacity ${map.busy && totals !== null ? 'opacity-60' : ''}`}
+        >
           {content()}
         </div>
       </PeriodSwitch>

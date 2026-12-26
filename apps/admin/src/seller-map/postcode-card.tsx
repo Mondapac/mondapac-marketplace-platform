@@ -3,13 +3,14 @@
 import { Button, IconButton } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { kpiMoney } from '../dashboard/kpi-format.ts';
+import { minorToMajor } from '../dashboard/kpi-format.ts';
+import type { KpiMoney } from '../dashboard/kpi-types.ts';
 import { keepPostcode } from '../sellers/seller-map-filters.ts';
 import type { ActivityName } from '../sellers/use-activity-names.ts';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
-import { TONE_COLOUR } from './circle-layer.tsx';
+import { StatusDot } from './circle-layer.tsx';
 import { COUNTRY, sellersHref } from './place.ts';
-import { LINK } from './side-cards.tsx';
+import { LINK, ROW_LINK } from './side-cards.tsx';
 import type { MapTotals, OpenedPostcode, PostcodeSeller } from './types.ts';
 
 /** A day in a zone ("12 Dec"), with its year when that is not this one. */
@@ -24,6 +25,12 @@ function dayIn(iso: string, locale: string, zone: string): string {
     timeZone: zone,
   }).format(date);
 }
+
+/** An amount without its cents: the sales of a whole postcode. */
+const wholeMoney = ({ amountMinor, currency }: KpiMoney, locale: string): string =>
+  numberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(
+    minorToMajor(amountMinor, currency, locale),
+  );
 
 /** The sellers of one postcode: who, how they stand and why, each with a link to its own page. */
 export function PostcodeList({
@@ -83,7 +90,7 @@ export function PostcodeList({
         {[
           place,
           t('sellers', { count: sellerCount }),
-          money === null ? null : t('gmv', { amount: kpiMoney(money, locale) }),
+          money === null ? null : t('gmv', { amount: wholeMoney(money, locale) }),
         ]
           .filter((part) => part !== null)
           .join(' \u00b7 ')}
@@ -102,18 +109,11 @@ export function PostcodeList({
           {sellers.map((seller) => (
             <li
               key={seller.sellerId}
-              className="flex min-h-11 gap-2 border-b border-line py-2 text-sm"
+              className="flex min-h-11 gap-2 border-b border-line py-2 text-sm max-lg:pt-0"
             >
-              <span
-                aria-hidden="true"
-                className="mt-1.5 size-2.5 shrink-0 rounded-full"
-                style={{ background: TONE_COLOUR[seller.status] }}
-              />
+              <StatusDot tone={seller.status} className="mt-1.5 max-lg:mt-4" />
               <span className="min-w-0">
-                <a
-                  className={`${LINK} break-words max-lg:inline-flex max-lg:min-h-8 max-lg:items-center`}
-                  href={`/sellers/${seller.sellerId}`}
-                >
+                <a className={`${ROW_LINK} break-words`} href={`/sellers/${seller.sellerId}`}>
                   {seller.storeName ?? t('seller.no-name')}
                 </a>
                 <span className="block text-fg-muted">{detail(seller)}</span>
@@ -122,6 +122,11 @@ export function PostcodeList({
           ))}
         </ul>
       )}
+      {opened.selling === 'error' || opened.money?.status === 'error' ? (
+        <p role="status" className="pt-2 text-sm text-fg-muted">
+          {opened.selling === 'error' ? t('orders-failed.short') : t('money-failed')}
+        </p>
+      ) : null}
       {opened.reasonsRead ? null : (
         <p role="status" className="pt-2 text-sm text-fg-muted">
           {t('why.failed')}

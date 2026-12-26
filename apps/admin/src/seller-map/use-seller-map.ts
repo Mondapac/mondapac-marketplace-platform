@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import type { KpiSelection } from '../dashboard/kpi-range.ts';
 import { COUNTRY, fittingPlace, mapAddressOf, mapHref, samePlace, type MapPlace } from './place.ts';
 import {
+  sellersOf,
   MAP_POSTCODE_PATH,
   MAP_TOTALS_PATH,
   type MapTotals,
@@ -14,21 +15,38 @@ import {
 /** What stands in the way of the whole page. */
 export type MapFailure = 'denied' | 'no-map' | 'unavailable';
 export type PostcodeAt = { readonly postcode: string } | { readonly sellerId: string };
-/** Why nothing was opened: `not-found` no such postcode, `not-on-map` a store without one here. */
-export type OpenOutcome = 'opened' | 'not-found' | 'not-on-map' | 'denied' | 'failed' | 'stale';
+/**
+ * Why nothing was opened: `not-found` no such postcode, `no-match` nobody there of the chosen
+ * activity, `not-on-map` a store without a postcode here.
+ */
+export type OpenOutcome =
+  'opened' | 'no-match' | 'not-found' | 'not-on-map' | 'denied' | 'failed' | 'stale';
+
+/** What narrows the figures; a new object each time one of them changes. */
+interface Asked {
+  readonly period: KpiSelection;
+  readonly activityId: string | null;
+}
+
+const askedNow = ({ period, activityId }: Asked): string => JSON.stringify([period, activityId]);
 
 const failureOf = ({ status, code }: ApiFailure): MapFailure =>
   status === 403 ? 'denied' : code === 'seller-map.not-available' ? 'no-map' : 'unavailable';
 
-/** This page's mark on a history entry that shows an opened postcode: a number, never the postcode. */
+/**
+ * This page's mark on a history entry that shows an opened postcode: a name made up here, never the
+ * postcode. An entry of an earlier load of the page has a mark nobody knows any more: it opens nothing.
+ */
 const MARK = 'mpSellerMapPostcode';
-const markOf = (state: unknown): number | null => {
+const markOf = (state: unknown): string | null => {
   const mark = (state as Record<string, unknown> | null)?.[MARK];
-  return typeof mark === 'number' ? mark : null;
+  return typeof mark === 'string' ? mark : null;
 };
 
 interface Loaded {
   readonly key: string;
+  /** What the figures were read for: their links say the same. */
+  readonly asked: Asked;
   readonly totals: MapTotals;
 }
 
@@ -47,7 +65,7 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
   const [failure, setFailure] = useState<{ key: string; reason: MapFailure } | null>(null);
   const [opened, setOpened] = useState<OpenedPostcode | null>(null);
   const [openedStale, setOpenedStale] = useState(false);
-  const marks = useRef(new Map<number, string>());
+  const marks = useRef(new Map<string, string>());
   const openCall = useRef(0);
 
   const periodKey = JSON.stringify(period);
@@ -61,6 +79,8 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
   );
   const key = keyOf(place);
 
+  // What the page asks for now, for an answer that comes after it changed.
+  const asked = useRef<Asked>({ period, activityId });
   const readAddress = useCallback(() => {
     const address = mapAddressOf(new URLSearchParams(window.location.search));
     setPlace((known) =>
@@ -69,6 +89,8 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
         : address.place,
     );
     setActivity(address.activityId);
+    // Now, not with the next render: a Back that opens a postcode asks for it at once.
+    asked.current = { ...asked.current, activityId: address.activityId };
     setReady(true);
   }, []);
 
@@ -118,7 +140,7 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
         setPlace(at);
       }
       setFailure(null);
-      setLoaded({ key: keyOf(at), totals });
+      setLoaded({ key: keyOf(at), asked: { period, activityId }, totals });
     };
     void load();
     return () => {
@@ -127,30 +149,68 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
     // `period` is named by its key.
   }, [ready, enabled, key, loaded?.key]);
 
+  const placeNow = useRef(place);
+  useLayoutEffect(() => {
+    asked.current = { period, activityId };
+    // `period` is named by its key.
+  }, [periodKey, activityId]);
+  useLayoutEffect(() => {
+    placeNow.current = place;
+  }, [place]);
+  const hrefNow = useCallback(
+    (at: MapPlace | null) => mapHref(at, asked.current.activityId, asked.current.period),
+    [],
+  );
+
+  const show = useCallback((body: OpenedPostcode | null) => {
+    setOpened(body);
+    setOpenedStale(false);
+  }, []);
+  /** The call that is still on its way: it follows a change of the period or activity itself. */
+  const reading = useRef<number | null>(null);
+
+  /** One postcode for the period and activity in force when it is answered; null once overtaken. */
   const read = useCallback(
     async (at: PostcodeAt, page = 1) => {
       const call = (openCall.current += 1);
-      const result = await callApi<OpenedPostcode>(
-        'POST',
-        MAP_POSTCODE_PATH,
-        { ...at, ...days(), page, ...(activityId === null ? {} : { activityId }) },
-        csrfToken,
-      );
-      return call === openCall.current ? result : null;
+      reading.current = call;
+      const first = askedNow(asked.current);
+      for (let wanted = page; ; wanted = 1) {
+        const { current: now } = asked;
+        const { id, ...range } = now.period;
+        const result = await callApi<OpenedPostcode>(
+          'POST',
+          MAP_POSTCODE_PATH,
+          {
+            ...at,
+            period: id,
+            ...range,
+            page: wanted,
+            ...(now.activityId === null ? {} : { activityId: now.activityId }),
+          },
+          csrfToken,
+        );
+        if (call !== openCall.current) return null;
+        if (askedNow(now) !== askedNow(asked.current)) continue;
+        reading.current = null;
+        // Never figures of other days under the new period.
+        if (!result.ok && askedNow(now) !== first) show(null);
+        return result;
+      }
     },
-    [activityId, csrfToken, days],
+    [csrfToken, show],
   );
 
   /** Goes to a level: a new history entry. */
   const go = useCallback(
     (next: MapPlace) => {
       openCall.current += 1;
-      setOpened(null);
-      if (place !== null && samePlace(place, next)) return;
-      window.history.pushState(null, '', mapHref(next, activityId, period));
+      show(null);
+      if (placeNow.current !== null && samePlace(placeNow.current, next)) return;
+      window.history.pushState(null, '', hrefNow(next));
       setPlace(next);
     },
-    [place, activityId, period],
+    [hrefNow, show],
   );
 
   const open = useCallback(
@@ -166,31 +226,31 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
           : 'not-found';
       }
       const { body } = result;
-      const { approved, waiting, suspended } = body.total.counts;
-      if (!body.hasShape && approved + waiting + suspended === 0) return 'not-found';
+      if (!body.hasShape && sellersOf(body.total.counts) === 0) {
+        return asked.current.activityId === null ? 'not-found' : 'no-match';
+      }
       const home: MapPlace = { region: body.region?.code ?? null, area: body.area?.code ?? null };
-      const inside = place !== null && samePlace(place, home);
-      if (!inside) {
-        window.history.pushState(null, '', mapHref(home, activityId, period));
+      const href = hrefNow(home);
+      if (placeNow.current === null || !samePlace(placeNow.current, home)) {
+        window.history.pushState(null, '', href);
         setPlace(home);
       }
-      const mark = marks.current.size + 1;
+      const mark = `${Math.random().toString(36).slice(2)}-${marks.current.size}`;
       marks.current.set(mark, body.postcode);
       const entry = { [MARK]: mark };
-      const href = mapHref(home, activityId, period);
       if (markOf(window.history.state) === null) window.history.pushState(entry, '', href);
       else window.history.replaceState(entry, '', href);
-      setOpened(body);
+      show(body);
       return 'opened';
     },
-    [read, place, activityId, period],
+    [read, hrefNow, show],
   );
 
   const closeOpened = useCallback(() => {
     openCall.current += 1;
-    setOpened(null);
+    show(null);
     if (markOf(window.history.state) !== null) window.history.back();
-  }, []);
+  }, [show]);
 
   /** Another page of the opened postcode's sellers, or the same again. */
   const turnTo = useCallback(
@@ -198,19 +258,17 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
       if (opened === null) return false;
       const result = await read({ postcode: opened.postcode }, page);
       if (result === null) return true;
-      if (result.ok) setOpened(result.body);
+      if (result.ok) show(result.body);
       return result.ok;
     },
-    [opened, read],
+    [opened, read, show],
   );
 
-  const chooseActivity = useCallback(
-    (next: string | null) => {
-      window.history.replaceState(window.history.state, '', mapHref(place, next, period));
-      setActivity(next);
-    },
-    [place, period],
-  );
+  const chooseActivity = useCallback((next: string | null) => {
+    const href = mapHref(placeNow.current, next, asked.current.period);
+    window.history.replaceState(window.history.state, '', href);
+    setActivity(next);
+  }, []);
 
   useEffect(() => {
     readAddress();
@@ -219,37 +277,39 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
       const mark = markOf(event.state);
       const postcode = mark === null ? undefined : marks.current.get(mark);
       openCall.current += 1;
-      if (postcode === undefined) setOpened(null);
+      if (postcode === undefined) show(null);
       else {
         void read({ postcode }).then((result) => {
-          if (result?.ok === true) setOpened(result.body);
+          if (result !== null) show(result.ok ? result.body : null);
         });
       }
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, [readAddress, read]);
+  }, [readAddress, read, show]);
 
   // Another period or activity: the opened postcode is read again for it.
-  const readFor = useRef(`${periodKey}|${activityId}`);
+  const askedKey = `${periodKey}|${activityId}`;
+  const readFor = useRef(askedKey);
   useEffect(() => {
-    const now = `${periodKey}|${activityId}`;
-    if (readFor.current === now) return;
-    readFor.current = now;
+    if (readFor.current === askedKey) return;
+    readFor.current = askedKey;
     if (opened === null) return;
     setOpenedStale(true);
+    if (reading.current === openCall.current) return;
     void turnTo(1).then((ok) => {
-      setOpenedStale(false);
       // Never figures of other days under the new period.
-      if (!ok) setOpened(null);
+      if (!ok) show(null);
     });
-  }, [periodKey, activityId, opened, turnTo]);
+  }, [askedKey, opened, turnTo, show]);
 
   const failed = failure !== null && failure.key === key ? failure.reason : null;
   return {
     place,
     activityId,
     totals: loaded?.totals ?? null,
+    /** What the shown figures were read for. */
+    shown: loaded?.asked ?? { period, activityId },
     busy: enabled && failed === null && loaded?.key !== key,
     failure: failed,
     opened,

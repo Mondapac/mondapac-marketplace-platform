@@ -543,7 +543,6 @@
       "none-here": "No sellers yet",
       "circle": {
         "joined": "{count} places close together",
-        "postcode": "Postcode {postcode}",
         "label": "{place}: {sellers, plural, one {# seller} other {# sellers}}. {parts}"
       },
       "controls": {
@@ -553,7 +552,7 @@
         "home": "Show all of {place}"
       },
       "street-map-failed": "The street map could not be loaded, so a plain map is shown. The figures are the same.",
-      "credit": "Circles that touch are joined; zoom in to split them. A circle is a postcode, not a shop address.",
+      "credit": "Circles that touch are joined; zoom in to split them. No circle is the address of a shop.",
       "credit-boundaries": "Boundaries: {source}",
       "trail": "Map level",
       "level": "Showing {place}: {sellers, plural, one {# seller} other {# sellers}}",
@@ -572,7 +571,7 @@
         "approved-means": "Sellers approved now.",
         "waiting-means": "Sellers who sent their application and wait for a decision now.",
         "suspended-means": "Sellers suspended now.",
-        "postcodes": "{label}s with a seller",
+        "postcodes": "{label}s covered",
         "postcodes-of": "Of {total} in {place}",
         "postcodes-means": "How many places have at least one seller who is approved, waiting for approval or suspended."
       },
@@ -585,7 +584,7 @@
         "orders-each": "Orders each",
         "none": "None",
         "outside-councils": "Outside every one",
-        "top": "The {shown} with the most sellers, of {total}. Click a circle for the others."
+        "top": "The {shown} with the most sellers, of {total}. Find the others on the map or by search."
       },
       "why": {
         "title": "Why {count, plural, one {# is} other {# are}} not selling",
@@ -603,7 +602,8 @@
       },
       "orders-failed": {
         "title": "Orders could not be loaded",
-        "body": "So the map cannot say who is selling. Approved sellers are shown in one colour."
+        "body": "So the map cannot say who is selling. Approved sellers are shown in one colour.",
+        "short": "The orders could not be loaded, so this cannot say who is selling."
       },
       "not-on-map": "{count, plural, one {# seller is} other {# sellers are}} not on the map.",
       "not-on-map-link": "Show {count, plural, one {it} other {them}}",
@@ -651,8 +651,12 @@
         "no-name": "Store without a name",
         "too-broad": "Too many stores match. Type more of the name.",
         "denied": "You do not have access to this.",
-        "failed": "The search did not work. Try again."
-      }
+        "failed": "The search did not work. Try again.",
+        "no-match": "No sellers match the chosen business activity there."
+      },
+      "two-fingers": "Use two fingers to move the map",
+      "zoomed": "Zoomed in: {count} places, {sellers, plural, one {# seller} other {# sellers}}",
+      "money-failed": "The sales could not be loaded."
     }
   },
   "home": {

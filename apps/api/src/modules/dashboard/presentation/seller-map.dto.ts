@@ -134,6 +134,8 @@ export class SellerMapFiltersBody {
     description: 'The reasons for not selling the viewer may ask.',
   })
   reasons!: string[];
+  @ApiProperty({ description: 'False: the panel draws the plain map, and sends no Mapbox token.' })
+  mapboxEnabled!: boolean;
 }
 
 export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFiltersBody => ({
@@ -142,6 +144,7 @@ export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFilter
   postcodeLabel: options.postcodeLabel,
   statuses: [...options.statuses],
   reasons: [...options.reasons],
+  mapboxEnabled: options.mapboxEnabled,
 });
 
 export class SellerMapCountsBody {

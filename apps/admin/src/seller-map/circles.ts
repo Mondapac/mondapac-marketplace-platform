@@ -39,10 +39,11 @@ const spot = (
     : [{ kind, code, name, at: toWorld(centre), counts, outside }];
 
 /**
- * What a level draws: its rows, and the postcodes outside every area; of an area its postcodes, or
+ * What a level draws: its rows, and beside service areas the postcodes outside every one (a region
+ * already counts them); of an area its postcodes, or
  * the councils for a viewer who may not see a postcode.
  */
-export function spotsOf({ scope, rows, postcodes }: MapTotals): readonly Spot[] {
+export function spotsOf({ scope, rowKind, rows, postcodes }: MapTotals): readonly Spot[] {
   const byPostcode = (postcodes ?? []).flatMap(({ postcode, centre, counts }) =>
     spot('postcode', postcode, postcode, centre, counts, scope.level !== 'area'),
   );
@@ -51,7 +52,7 @@ export function spotsOf({ scope, rows, postcodes }: MapTotals): readonly Spot[] 
     ...rows.flatMap(({ kind, code, name, centre, counts }) =>
       kind === 'outside' || code === null ? [] : spot(kind, code, name ?? code, centre, counts),
     ),
-    ...byPostcode,
+    ...(rowKind === 'area' ? byPostcode : []),
   ];
 }
 

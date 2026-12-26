@@ -61,6 +61,8 @@ export interface MapFilterOptions {
   readonly statuses: readonly string[];
   /** The reasons this admin may ask for; the ones about products need their own key. */
   readonly reasons: readonly string[];
+  /** The Market's switch for the street map of the map page. */
+  readonly mapboxEnabled: boolean;
 }
 
 /** The map part of a list's filters; the period only beside a status that depends on it. */
@@ -148,6 +150,7 @@ export function mapFiltersFromAddress(
 const HANDOFF_KEY = 'mp-sellers-postcode';
 /** A postcode left by a link that never opened is not picked up later. */
 const HANDOFF_MS = 60_000;
+let expiry: ReturnType<typeof setTimeout> | undefined;
 
 /** This tab's own storage; null where the browser refuses it. */
 function tabStorage(): Storage | null {
@@ -165,6 +168,9 @@ function tabStorage(): Storage | null {
 export function keepPostcode(postcode: string, now: number = Date.now()): void {
   try {
     tabStorage()?.setItem(HANDOFF_KEY, JSON.stringify({ postcode, at: now }));
+    // The page did not open: nothing stays behind.
+    clearTimeout(expiry);
+    expiry = setTimeout(forgetPostcode, HANDOFF_MS);
   } catch {
     // No storage: the list opens without the postcode, and its chips show that.
   }

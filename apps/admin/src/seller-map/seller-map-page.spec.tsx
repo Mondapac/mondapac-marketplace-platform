@@ -6,10 +6,19 @@ import messages from '../../messages/en.json';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+// Mapbox itself needs WebGL; what the page does without it is tested here.
+vi.mock('./mapbox-map.tsx', () => ({
+  MapboxMap: ({ onFail }: { readonly onFail: () => void }) => (
+    <button type="button" onClick={onFail}>
+      street map
+    </button>
+  ),
+}));
 
 import { callApi } from '../api/client.ts';
 import type { KpiSelection } from '../dashboard/kpi-range.ts';
 import { takePostcode } from '../sellers/seller-map-filters.ts';
+import type { SellerMapConfig } from '../server/seller-map-config.ts';
 import { SellerMapPage } from './seller-map-page.tsx';
 import type { Counts, MapTotals, OpenedPostcode } from './types.ts';
 
@@ -99,6 +108,7 @@ const OPENED: OpenedPostcode = {
   area: { code: 'zed-city', name: 'Zed City' },
   council: null,
   selling: 'known',
+  money: null,
   total: { counts: counts({ approved: 3, waiting: 0 }), money: null },
   sellers: [
     {
@@ -161,23 +171,25 @@ function serve({
         locales: { default: 'zz' },
       });
     }
-    if (path.endsWith('/filters')) {
-      return answer({ regionLabel: 'Province', regions: [{ code: 'ZR', name: 'North' }] });
-    }
     return answer({ status: 404, code: 'x' });
   });
 }
 const asked = (end: string) =>
   call.mock.calls.filter(([, path]) => path.endsWith(end)).map(([, , body]) => body as Body);
 
-function page(selection: KpiSelection = { id: '30d' }, canSeePostcodes = true) {
+function page(
+  selection: KpiSelection = { id: '30d' },
+  canSeePostcodes = true,
+  mapbox: SellerMapConfig | null = null,
+) {
   return (
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <SellerMapPage
         title="Seller map"
         csrfToken="csrf-1"
         marketId="ZZ"
-        mapbox={null}
+        mapbox={mapbox}
+        regions={[{ code: 'ZR', name: 'North' }]}
         canSeePostcodes={canSeePostcodes}
         selection={selection}
         today="2026-12-26"
@@ -186,6 +198,7 @@ function page(selection: KpiSelection = { id: '30d' }, canSeePostcodes = true) {
     </NextIntlClientProvider>
   );
 }
+let desktop = true;
 const at = (address: string) => window.history.replaceState(null, '', address);
 const AREA_ADDRESS = '/analytics/seller-map?period=30d&region=ZR&area=zed-city';
 const circle = (name: RegExp) => screen.findByRole('button', { name });
@@ -197,10 +210,11 @@ beforeEach(() => {
   // No map files in this Market: the picture has circles only, the page works all the same.
   vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })));
   window.matchMedia = ((query: string) => ({
-    matches: query.includes('min-width') || query.includes('reduced-motion'),
+    matches: (desktop && query.includes('min-width')) || query.includes('reduced-motion'),
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia;
+  desktop = true;
   serve();
 });
 afterEach(() => {
@@ -211,7 +225,7 @@ afterEach(() => {
 describe('the levels of the seller map', () => {
   it('opens at the only place with sellers, and says so in the address', async () => {
     render(page());
-    await circle(/Postcode Z1A: 3 sellers/);
+    await circle(/Zip code Z1A: 3 sellers/);
     expect(asked('/totals')).toEqual([
       { period: '30d' },
       { period: '30d', region: 'ZR' },
@@ -266,7 +280,7 @@ describe('an opened postcode', () => {
   it('is never in the address or the history, and Escape gives the focus back', async () => {
     at(AREA_ADDRESS);
     render(page());
-    fireEvent.click(await circle(/Postcode Z1A/));
+    fireEvent.click(await circle(/Zip code Z1A/));
     const heading = await screen.findByRole('heading', { name: 'Zip code Z1A' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(asked('/postcode')).toEqual([{ postcode: 'Z1A', period: '30d', page: 1 }]);
@@ -286,7 +300,7 @@ describe('an opened postcode', () => {
   it('goes to the Sellers list through this tab, not through a link', async () => {
     at(AREA_ADDRESS);
     render(page());
-    fireEvent.click(await circle(/Postcode Z1A/));
+    fireEvent.click(await circle(/Zip code Z1A/));
     const open = await screen.findByRole('button', { name: 'Open these 2 in Sellers' });
     fireEvent.click(open);
     expect(takePostcode()).toBe('Z1A');
@@ -295,12 +309,124 @@ describe('an opened postcode', () => {
   it('is read again for another period, and never shows figures of the old one', async () => {
     at(AREA_ADDRESS);
     const { rerender } = render(page());
-    fireEvent.click(await circle(/Postcode Z1A/));
+    fireEvent.click(await circle(/Zip code Z1A/));
     await screen.findByRole('heading', { name: 'Zip code Z1A' });
     serve({ postcode: () => ({ status: 500, code: 'x' }) });
     rerender(page({ id: '7d' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: /Z1A/ })).toBeNull());
     expect(asked('/postcode').at(-1)).toEqual({ postcode: 'Z1A', period: '7d', page: 1 });
+  });
+});
+
+describe('an opened postcode while its filters change', () => {
+  /** Answers a postcode only when told to, in the order asked. */
+  function hold() {
+    const waiting: (() => void)[] = [];
+    const usual = call.getMockImplementation()!;
+    call.mockImplementation((method, path, body, ...rest) =>
+      path.endsWith('/postcode')
+        ? new Promise((resolve) => {
+            waiting.push(() => void usual(method, path, body, ...rest).then(resolve));
+          })
+        : usual(method, path, body, ...rest),
+    );
+    return async () => {
+      await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+      await act(async () => {
+        waiting.shift()!();
+        await Promise.resolve();
+      });
+    };
+  }
+
+  it('asks again when the period changed before the answer came', async () => {
+    at(AREA_ADDRESS);
+    const { rerender } = render(page());
+    const pressed = await circle(/Zip code Z1A/);
+    const answer = hold();
+    fireEvent.click(pressed);
+    rerender(page({ id: '7d' }));
+    await answer();
+    expect(screen.queryByRole('heading', { name: 'Zip code Z1A' })).toBeNull();
+    await answer();
+    await screen.findByRole('heading', { name: 'Zip code Z1A' });
+    expect(asked('/postcode').map(({ period }) => period)).toEqual(['30d', '7d']);
+    expect(window.location.search).toContain('period=7d');
+  });
+
+  it('comes back by Back with the activity it had', async () => {
+    at(AREA_ADDRESS);
+    render(page());
+    fireEvent.click(await circle(/Zip code Z1A/));
+    await screen.findByRole('heading', { name: 'Zip code Z1A' });
+    fireEvent.click(screen.getByRole('link', { name: 'North' }));
+    await circle(/^Zed City/);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Business activity' }), {
+      target: { value: 'a-1' },
+    });
+    await waitFor(() => expect(asked('/totals').at(-1)).toHaveProperty('activityId', 'a-1'));
+    act(() => window.history.back());
+    await screen.findByRole('heading', { name: 'Zip code Z1A' });
+    expect(asked('/postcode').at(-1)).toEqual({ postcode: 'Z1A', period: '30d', page: 1 });
+  });
+
+  it('opens nothing for an entry of an earlier load of the page', async () => {
+    at(AREA_ADDRESS);
+    render(page());
+    fireEvent.click(await circle(/Zip code Z1A/));
+    await screen.findByRole('heading', { name: 'Zip code Z1A' });
+    fireEvent.click(screen.getByRole('link', { name: 'North' }));
+    cleanup();
+    vi.mocked(call).mockClear();
+    render(page());
+    await circle(/^Zed City/);
+    act(() => window.history.back());
+    await circle(/Zip code Z1A/);
+    expect(asked('/postcode')).toEqual([]);
+  });
+
+  it('turns its pages, and says what of it could not be read', async () => {
+    at(AREA_ADDRESS);
+    serve({
+      postcode: (body) => ({
+        ...OPENED,
+        page: body['page'] as number,
+        pageSize: 1,
+        reasonsRead: false,
+        money: { status: 'error' },
+      }),
+    });
+    render(page());
+    fireEvent.click(await circle(/Zip code Z1A/));
+    expect(await screen.findByText('The reasons could not be loaded.')).toBeTruthy();
+    expect(screen.getByText('The sales could not be loaded.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Page 2 of 2')).toBeTruthy();
+    expect(asked('/postcode').at(-1)).toMatchObject({ postcode: 'Z1A', page: 2 });
+  });
+
+  it('is a sheet on a phone', async () => {
+    desktop = false;
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+    at(AREA_ADDRESS);
+    render(page());
+    const row = await screen.findByRole('button', { name: 'Z1A' });
+    // As a press in a browser does.
+    row.focus();
+    fireEvent.click(row);
+    const sheet = await screen.findByRole('dialog', { name: 'Zip code Z1A' });
+    expect(within(sheet).getByRole('link', { name: 'Corner store' })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Corner store' })).toBeNull());
+    // Back where it was opened from.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Z1A' })),
+    );
   });
 });
 
@@ -327,6 +453,17 @@ describe('the search', () => {
     await find('Z9Z');
     expect(await screen.findByText('Zip code not found')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /Z1A/ })).toBeNull();
+  });
+
+  it('finds a store whose name looks like a postcode', async () => {
+    at(AREA_ADDRESS);
+    serve({
+      stores: [{ sellerId: 's-8', storeName: 'Shop 786' }],
+      postcode: () => ({ status: 400, code: 'validation.failed' }),
+    });
+    render(page());
+    await find('Shop 786');
+    expect(await screen.findByRole('button', { name: 'Shop 786' })).toBeTruthy();
   });
 
   it('finds a store by its name, and says when it is not on the map', async () => {
@@ -359,6 +496,24 @@ describe('the search', () => {
 });
 
 describe('the states of the seller map', () => {
+  it('shows the plain map and a notice when the street map cannot start', async () => {
+    at(AREA_ADDRESS);
+    render(page({ id: '30d' }, true, { token: 'pk.x', lightStyle: 'l', darkStyle: 'd' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'street map' }));
+    expect(await screen.findByText(/The street map could not be loaded/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'street map' })).toBeNull();
+    expect(await circle(/Zip code Z1A/)).toBeTruthy();
+  });
+
+  it('says the reasons could not be loaded, never zero', async () => {
+    at(AREA_ADDRESS);
+    const none = { noProduct: null, noOrder: null, paused: null, recent: null, unknown: null };
+    serve({ totals: () => ({ ...AREA, whyNotSelling: { status: 'error', ...none } }) });
+    render(page());
+    expect(await screen.findByText('The reasons could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText('Paused by the store')).toBeNull();
+  });
+
   it('links each reason and each figure to the same sellers in the list', async () => {
     at(AREA_ADDRESS);
     render(page());
@@ -423,7 +578,7 @@ describe('the states of the seller map', () => {
     render(page());
     await screen.findByText('No sellers match these filters');
     fireEvent.click(screen.getByRole('button', { name: 'Show all activities' }));
-    await circle(/Postcode Z1A/);
+    await circle(/Zip code Z1A/);
     expect(window.location.search).not.toContain('activity');
   });
 

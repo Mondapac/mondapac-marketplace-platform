@@ -893,6 +893,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         postcodeLabel: expect.any(String) as string,
         statuses: ['selling', 'not-selling', 'approved', 'waiting', 'suspended'],
         reasons: ['no-product', 'no-order', 'paused', 'recent'],
+        mapboxEnabled: expect.any(Boolean) as boolean,
       });
       expect((every as { regions: readonly object[] }).regions).toContainEqual({
         code: place.region,

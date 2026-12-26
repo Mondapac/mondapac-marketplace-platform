@@ -34,6 +34,7 @@ const OPTIONS = {
   postcodeLabel: 'Postcode' as string | null,
   statuses: ['selling', 'not-selling', 'approved', 'waiting', 'suspended'],
   reasons: ['no-product', 'no-order', 'paused', 'recent'],
+  mapboxEnabled: false,
 };
 const PAGE = {
   tab: 'all',

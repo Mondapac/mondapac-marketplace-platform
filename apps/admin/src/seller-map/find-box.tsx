@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { SELLER_LIST_PATH } from '../sellers/types.ts';
 import { POSTCODE_MAX } from '../sellers/seller-map-filters.ts';
+import { ROW_LINK } from './side-cards.tsx';
 import type { OpenOutcome, PostcodeAt } from './use-seller-map.ts';
 
 interface Store {
@@ -59,20 +60,18 @@ export function FindBox({
   const say = (message: string, store?: Store) =>
     setAnswer({ kind: 'message', text: message, ...(store === undefined ? {} : { store }) });
 
-  /** True when it opened, or a newer search has taken over. */
-  const openAt = async (at: PostcodeAt, store?: Store): Promise<boolean> => {
+  const openAt = async (at: PostcodeAt, store?: Store): Promise<OpenOutcome> => {
     const outcome = await onOpen(at);
-    if (outcome === 'opened' || outcome === 'stale') {
-      setAnswer(null);
-      return true;
-    }
-    if (outcome === 'not-found') say(t('postcode-not-found', { label: postcodeLabel }));
+    if (outcome === 'opened' || outcome === 'stale') setAnswer(null);
+    else if (outcome === 'not-found') say(t('postcode-not-found', { label: postcodeLabel }));
+    else if (outcome === 'no-match') say(t('no-match'));
     else if (outcome === 'not-on-map') say(t('store-not-on-map'), store);
     else say(outcome === 'denied' ? t('denied') : t('failed'));
-    return false;
+    return outcome;
   };
 
-  const findStores = async (name: string) => {
+  /** False when no store has the name. */
+  const findStores = async (name: string): Promise<boolean> => {
     const result = await callApi<StoreList>(
       'POST',
       SELLER_LIST_PATH,
@@ -89,13 +88,18 @@ export function FindBox({
     );
     if (!result.ok) {
       say(result.failure.code === 'search.too-broad' ? t('too-broad') : t('failed'));
-      return;
+      return true;
     }
     const { items } = result.body;
-    if (items.length === 0) say(t('store-not-found'));
-    else {
-      setAnswer({ kind: 'stores', stores: items.slice(0, STORES), more: items.length > STORES });
-    }
+    if (items.length === 0) return false;
+    setAnswer({ kind: 'stores', stores: items.slice(0, STORES), more: items.length > STORES });
+    return true;
+  };
+
+  const choose = async (store: Store) => {
+    setBusy(true);
+    await openAt({ sellerId: store.sellerId }, store);
+    setBusy(false);
   };
 
   const submit = async (event: FormEvent) => {
@@ -107,15 +111,19 @@ export function FindBox({
     }
     const mine = (call.current += 1);
     setBusy(true);
-    if (looksLikePostcode(typed)) await openAt({ postcode: typed });
-    else await findStores(typed);
+    if (!looksLikePostcode(typed)) {
+      if (!(await findStores(typed))) say(t('store-not-found'));
+    } else if ((await openAt({ postcode: typed })) === 'not-found') {
+      // "Shop 786" can be a store too; its answer replaces "not found" only when there is one.
+      await findStores(typed);
+    }
     if (mine === call.current) setBusy(false);
   };
 
   return (
     <div
       ref={box}
-      className="relative w-full sm:w-96"
+      className="relative w-full sm:w-72 xl:w-96"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || answer === null) return;
         event.stopPropagation();
@@ -151,10 +159,7 @@ export function FindBox({
                 {answer.store === undefined ? null : (
                   <>
                     {' '}
-                    <a
-                      className="text-link underline underline-offset-2"
-                      href={`/sellers/${answer.store.sellerId}`}
-                    >
+                    <a className={ROW_LINK} href={`/sellers/${answer.store.sellerId}`}>
                       {t('open-store', { name: answer.store.storeName ?? t('no-name') })}
                     </a>
                   </>
@@ -169,12 +174,8 @@ export function FindBox({
                       <button
                         type="button"
                         disabled={busy}
-                        className="min-h-9 w-full break-words rounded-md px-2 py-1.5 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus"
-                        onClick={async () => {
-                          setBusy(true);
-                          await openAt({ sellerId: store.sellerId }, store);
-                          setBusy(false);
-                        }}
+                        className="min-h-9 w-full break-words max-lg:min-h-11 rounded-md px-2 py-1.5 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus"
+                        onClick={() => void choose(store)}
                       >
                         {store.storeName ?? t('no-name')}
                       </button>

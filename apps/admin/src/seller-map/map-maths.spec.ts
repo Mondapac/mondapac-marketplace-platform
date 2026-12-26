@@ -133,10 +133,21 @@ describe('the circles', () => {
     ]);
   });
 
+  it('counts a seller outside every area once: a region already holds it', () => {
+    const totals = {
+      scope: { level: 'country', region: null, area: null, name: 'Zedland', box: null },
+      rowKind: 'region',
+      rows: [{ kind: 'region', code: 'ZR', name: 'North', centre: [20, 10], counts: counts() }],
+      postcodes: [{ postcode: 'Z9', centre: [20.1, 10], counts: counts({ approved: 1 }) }],
+    } as unknown as MapTotals;
+    expect(joinCircles(spotsOf(totals), 3, 0).map(({ sellers }) => sellers)).toEqual([3]);
+  });
+
   it('draws areas with a centre and sellers, and dashes a postcode outside every area', () => {
     const figures = { counts: counts(), money: null };
     const totals = {
       scope: { level: 'country', region: null, area: null, name: 'Zedland', box: null },
+      rowKind: 'area',
       rows: [
         { ...figures, kind: 'area', code: 'zed-city', name: null, centre: [20, 10] },
         { ...figures, kind: 'area', code: 'no-centre', name: 'No centre', centre: null },

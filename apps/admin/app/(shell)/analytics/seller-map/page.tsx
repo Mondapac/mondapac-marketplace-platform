@@ -2,38 +2,56 @@ import { headers } from 'next/headers';
 import {
   analyticsMetadata,
   renderAnalyticsShell,
+  type AnalyticsPageContext,
   type AnalyticsSearchParams,
 } from '../../../../src/analytics/analytics-page.tsx';
 import { SellerMapPage } from '../../../../src/seller-map/seller-map-page.tsx';
 import { BUSINESS_DETAILS_PERMISSION } from '../../../../src/seller-map/types.ts';
-import { DEFAULT_MAP_PERIOD } from '../../../../src/sellers/seller-map-filters.ts';
+import {
+  DEFAULT_MAP_PERIOD,
+  MAP_FILTERS_PATH,
+  type MapFilterOptions,
+} from '../../../../src/sellers/seller-map-filters.ts';
 import { panelHostFor } from '../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
+import { serverGet } from '../../../../src/server/server-fetch.ts';
 
 export const generateMetadata = () => analyticsMetadata('seller-map');
 
-export default async function AnalyticsSellerMapPage({
+/** The page is as good without the names of the regions and the street map: it does not wait. */
+const OPTIONS_MS = 2_000;
+
+async function MapOfMarket({ session, title, selection, today, zone }: AnalyticsPageContext) {
+  const config = panelConfig();
+  const marketId = panelHostFor(config, (await headers()).get('host'))?.marketId ?? '';
+  const read = await serverGet<MapFilterOptions>(MAP_FILTERS_PATH, { timeoutMs: OPTIONS_MS });
+  const options = read.kind === 'ok' ? read.body : null;
+  return (
+    <SellerMapPage
+      title={title}
+      csrfToken={session.csrfToken}
+      marketId={marketId}
+      // The token goes to the browser only where the Market's switch is on (ADR-0074, 3.4); a switch
+      // that cannot be read is off.
+      mapbox={options?.mapboxEnabled === true ? (config.sellerMap ?? null) : null}
+      regions={options?.regions ?? []}
+      canSeePostcodes={session.permissionKeys.includes(BUSINESS_DETAILS_PERMISSION)}
+      selection={selection}
+      today={today}
+      zone={zone}
+    />
+  );
+}
+
+export default function AnalyticsSellerMapPage({
   searchParams,
 }: {
   readonly searchParams: AnalyticsSearchParams;
 }) {
-  const config = panelConfig();
-  const marketId = panelHostFor(config, (await headers()).get('host'))?.marketId ?? '';
   return renderAnalyticsShell({
     pageId: 'seller-map',
     searchParams,
     defaultPeriod: DEFAULT_MAP_PERIOD,
-    children: ({ session, title, selection, today, zone }) => (
-      <SellerMapPage
-        title={title}
-        csrfToken={session.csrfToken}
-        marketId={marketId}
-        mapbox={config.sellerMap ?? null}
-        canSeePostcodes={session.permissionKeys.includes(BUSINESS_DETAILS_PERMISSION)}
-        selection={selection}
-        today={today}
-        zone={zone}
-      />
-    ),
+    children: (page) => <MapOfMarket {...page} />,
   });
 }

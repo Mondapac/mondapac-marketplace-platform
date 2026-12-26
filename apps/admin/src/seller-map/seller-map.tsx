@@ -3,6 +3,7 @@
 import { DESKTOP_QUERY, Icon, useMediaQuery } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -14,8 +15,8 @@ import {
 } from 'react';
 import type { SellerMapConfig } from '../server/seller-map-config.ts';
 import { numberFormat } from '../shared/intl.ts';
-import { CircleLayer, TONE_COLOUR } from './circle-layer.tsx';
-import { joinCircles, shares, splitView, spotsOf, type Spot } from './circles.ts';
+import { CircleLayer, StatusDot } from './circle-layer.tsx';
+import { joinCircles, shares, splitView, spotsOf, type Circle, type Spot } from './circles.ts';
 import { DrawnMap, OpenedShape } from './drawn-map.tsx';
 import {
   boxesMeet,
@@ -46,6 +47,7 @@ const NEAR_ZOOM = 11;
 /** Half the room a place's name takes on the picture. */
 const LABEL_WIDE = 52;
 const LABEL_HIGH = 18;
+const HINT_MS = 1_500;
 const NOBODY: readonly PostcodeShape[] = [];
 
 /** The theme in force, followed as the user or the system changes it. */
@@ -106,20 +108,12 @@ function Legend({ totals }: { readonly totals: MapTotals }) {
     >
       {shares(totals.total.counts, totals.selling).map(({ tone, count }) => (
         <li key={tone} className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full"
-            style={
-              tone === 'waiting'
-                ? { border: `2px solid ${TONE_COLOUR[tone]}` }
-                : { background: TONE_COLOUR[tone] }
-            }
-          />
+          <StatusDot tone={tone} />
           {t(`status.${tone}`)}{' '}
           <span className="tabular-nums">{numberFormat(locale, {}).format(count)}</span>
         </li>
       ))}
-      {totals.scope.level !== 'area' && (totals.postcodes?.length ?? 0) > 0 ? (
+      {totals.rowKind === 'area' && (totals.postcodes?.length ?? 0) > 0 ? (
         <li className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
@@ -146,6 +140,7 @@ export function SellerMap({
   busy,
   overlay,
   onOpen,
+  onSplit,
 }: {
   readonly ref?: Ref<SellerMapHandle>;
   readonly marketId: string;
@@ -158,6 +153,8 @@ export function SellerMap({
   /** A message in place of circles, such as "No sellers yet". */
   readonly overlay: ReactNode;
   readonly onOpen: (spot: Spot) => void;
+  /** A joined circle was zoomed in on: nothing opened. */
+  readonly onSplit: (circle: Circle) => void;
 }) {
   const t = useTranslations('analytics.seller-map');
   // The same level read again (another period) is the same scope: the picture stays where it is.
@@ -185,7 +182,18 @@ export function SellerMap({
   }, [outlines, scope, size]);
   const motion = useMotion(home);
   const { view, show, moveTo } = motion;
-  useGestures(frame, size, motion);
+  const [hint, setHint] = useState(false);
+  useGestures(
+    frame,
+    size,
+    motion,
+    useCallback(() => setHint(true), []),
+  );
+  useEffect(() => {
+    if (!hint) return undefined;
+    const timer = setTimeout(() => setHint(false), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [hint]);
 
   // The files the picture needs: the region of the opened postcode, and close by, on the plain map,
   // every region in view.
@@ -276,7 +284,7 @@ export function SellerMap({
         aria-label={t('map-label', { place: scope.name })}
         aria-busy={busy}
         tabIndex={-1}
-        className="relative h-[55svh] min-h-80 touch-none select-none overflow-clip bg-(--seller-map-sea) outline-none focus-visible:outline-2 focus-visible:outline-focus lg:h-[640px]"
+        className="relative h-[55svh] min-h-80 touch-pan-y select-none overflow-clip bg-(--seller-map-sea) outline-none focus-visible:outline-2 focus-visible:outline-focus lg:h-[clamp(420px,calc(100svh-24rem),640px)]"
       >
         {street ? (
           <MapboxMap
@@ -318,13 +326,25 @@ export function SellerMap({
           selling={totals.selling}
           opened={opened?.postcode ?? null}
           labels={!street}
+          postcodeLabel={totals.settings.postcodeLabel}
           onPick={(circle) => {
             const [first] = circle.members;
             const next = circle.members.length === 1 ? null : splitView(circle, view, reach);
             if (next === null) onOpen(first!);
-            else moveTo(next);
+            else {
+              moveTo(next);
+              onSplit(circle);
+            }
           }}
         />
+        {hint ? (
+          <p
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-4 bottom-10 mx-auto w-fit rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg"
+          >
+            {t('two-fingers')}
+          </p>
+        ) : null}
         {overlay === null ? null : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
             <div className="pointer-events-auto rounded-lg border border-line bg-surface">

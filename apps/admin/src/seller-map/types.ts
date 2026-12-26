@@ -108,6 +108,8 @@ export interface OpenedPostcode {
   readonly area: PlaceName | null;
   readonly council: PlaceName | null;
   readonly selling: SellingState;
+  /** Whether the sales could be read; null without their key. */
+  readonly money: { readonly status: string } | null;
   readonly total: Figures;
   readonly sellers: readonly PostcodeSeller[];
   readonly reasonsRead: boolean;

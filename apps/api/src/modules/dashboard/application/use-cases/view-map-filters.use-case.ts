@@ -20,6 +20,8 @@ export interface MapFilterOptions {
   readonly statuses: readonly MapStatus[];
   /** Empty when the viewer may not see who is not selling. */
   readonly reasons: readonly NotSellingReason[];
+  /** The Market's switch: the panel sends its token to the browser only when it is on. */
+  readonly mapboxEnabled: boolean;
 }
 
 /**
@@ -49,8 +51,9 @@ export class ViewMapFilters extends UseCase<
     const opened = await openMap(this.deps, context, '30d');
     if (!opened.ok) return opened;
     const { viewer, map } = opened.value;
-    const { regionLabel, regionNames, postcodeLabel } = map.settings;
+    const { regionLabel, regionNames, postcodeLabel, mapboxEnabled } = map.settings;
     return ok({
+      mapboxEnabled,
       regionLabel,
       regions: [...regionNames].map(([code, name]) => ({ code, name })),
       postcodeLabel: viewer.postcodes ? postcodeLabel : null,

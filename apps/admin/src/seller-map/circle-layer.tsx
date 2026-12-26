@@ -14,6 +14,27 @@ export const TONE_COLOUR: Record<Tone, string> = {
   waiting: 'var(--seller-map-waiting)',
   suspended: 'var(--seller-map-suspended)',
 };
+
+/** A status as a dot: waiting is a ring, so that it reads without its colour. */
+export function StatusDot({
+  tone,
+  className = '',
+}: {
+  readonly tone: Tone;
+  readonly className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-2.5 shrink-0 rounded-full ${className}`}
+      style={
+        tone === 'waiting'
+          ? { border: `2px solid ${TONE_COLOUR[tone]}` }
+          : { background: TONE_COLOUR[tone] }
+      }
+    />
+  );
+}
 const RING = 3.6;
 /** The waiting part of the ring is thinner, so that it reads without its colour. */
 const THIN = 0.45;
@@ -58,6 +79,7 @@ export function CircleLayer({
   selling,
   opened,
   labels,
+  postcodeLabel,
   onPick,
 }: {
   readonly circles: readonly Circle[];
@@ -70,6 +92,8 @@ export function CircleLayer({
   readonly opened: string | null;
   /** Names of states and service areas under their circles; Mapbox writes its own. */
   readonly labels: boolean;
+  /** The Market's own word for a postcode. */
+  readonly postcodeLabel: string;
   readonly onPick: (circle: Circle) => void;
 }) {
   const t = useTranslations('analytics.seller-map');
@@ -84,7 +108,7 @@ export function CircleLayer({
     const place = !single
       ? t('circle.joined', { count: circle.members.length })
       : first!.kind === 'postcode'
-        ? t('circle.postcode', { postcode: first!.name })
+        ? t('postcode-title', { label: postcodeLabel, postcode: first!.name })
         : first!.name;
     const parts = shares(circle.counts, selling)
       .filter((part) => part.count > 0)

@@ -30,13 +30,18 @@ export interface PostcodeShape {
 
 const MARKET = /^[A-Z]{2}$/;
 const REGION = /^[A-Z0-9]{1,3}$/;
+/** The page does not wait longer for a shape: it shows its circles and figures without. */
+const FILE_MS = 20_000;
 const files = new Map<string, Promise<unknown>>();
 
 /** One file, read once a page; a failed read is asked again. */
 function read<P>(path: string): Promise<MapFile<P>> {
   let file = files.get(path);
   if (file === undefined) {
-    file = fetch(path, { credentials: 'same-origin' }).then((response) => {
+    file = fetch(path, {
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(FILE_MS),
+    }).then((response) => {
       if (!response.ok) throw new Error('map file');
       return response.json();
     });
@@ -63,7 +68,7 @@ export function useOutlines(marketId: string): MapOutlines | null {
           }),
         )
       : Promise.resolve(none);
-    wanted
+    void wanted
       .catch(() => none)
       .then((next) => {
         if (current) setAnswer(next);
