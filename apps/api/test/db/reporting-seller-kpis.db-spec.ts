@@ -6,6 +6,7 @@ import type { MarketDay } from '../../src/modules/reporting/domain/facts';
 import { PrismaFactStore } from '../../src/modules/reporting/infrastructure/prisma-fact-store';
 import { PrismaRollupStore } from '../../src/modules/reporting/infrastructure/prisma-rollup-store';
 import { PrismaSellerKpiReader } from '../../src/modules/reporting/infrastructure/prisma-seller-kpi-reader';
+import { sellerTaxSourceOf } from '../support/seller-tax-source';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -75,9 +76,12 @@ describe.each(TEST_MARKETS)('the seller KPI reader in market %s (database)', (co
       buyerFirst: { order: null, withSeller: null },
     };
     return within(target, () =>
-      recorder.recordSellerOrder(target, order, [
-        { categoryId: UNKNOWN_CATEGORY, goods: order.goods, units: 1 },
-      ]),
+      recorder.recordSellerOrder(
+        target,
+        order,
+        [{ categoryId: UNKNOWN_CATEGORY, goods: order.goods, units: 1 }],
+        sellerTaxSourceOf(order),
+      ),
     );
   };
 

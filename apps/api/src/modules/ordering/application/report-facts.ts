@@ -71,6 +71,7 @@ export function sellerOrderReportFacts(
           line.taxAmount,
           line.taxInclusive,
         ),
+        taxRateBps: line.taxAmount === null ? null : line.taxRateBps,
       })),
     shipping: reportAmount(
       sellerOrder.shipping - sellerOrder.shippingDiscount,
@@ -87,6 +88,7 @@ export function sellerOrderReportFacts(
     // Frozen at payment; never an account id.
     buyerFirstOrder: sellerOrder.buyerFirst?.order ?? null,
     buyerFirstWithSeller: sellerOrder.buyerFirst?.withSeller ?? null,
+    sellerRegistered: sellerOrder.sellerRegistered,
   };
 }
 
@@ -102,7 +104,12 @@ export function refundReportFacts(refund: Refund, order: OrderState): RefundRepo
   for (const line of refund.lines) {
     const offerId = offerOf.get(line.orderLineId);
     if (offerId === undefined) continue;
-    lines.push({ offerId, quantity: line.quantity, goods: { amount: line.gross, tax: line.tax } });
+    lines.push({
+      offerId,
+      quantity: line.quantity,
+      goods: { amount: line.gross, tax: line.tax },
+      taxRateBps: line.taxRateBps,
+    });
   }
   return {
     refundId: refund.id,
@@ -117,5 +124,7 @@ export function refundReportFacts(refund: Refund, order: OrderState): RefundRepo
         : { amount: refund.shipping.gross, tax: refund.shipping.tax },
     refundedAt: refund.settledAt,
     lines,
+    sellerRegistered:
+      order.sellerOrders.find((part) => part.id === refund.sellerOrderId)?.sellerRegistered ?? null,
   };
 }

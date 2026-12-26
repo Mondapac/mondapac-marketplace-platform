@@ -1352,6 +1352,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'updated_at',
       ],
     },
+    // Tax section PR 2.1: which document and seller a row is about, and the zone of its day, stay.
+    'reporting.seller_tax_facts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'occurred_at',
+        'seller_day',
+        'seller_status',
+        'tax_amount',
+        'tax_free_amount',
+        'tax_recorded',
+        'taxable_amount',
+        'unrecorded_amount',
+        'unregistered_amount',
+        'updated_at',
+      ],
+    },
     'reporting.sales_entries': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'reporting.daily_seller_sales': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'reporting.daily_category_sales': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },

@@ -8,16 +8,19 @@ import {
   NO_COUNTS,
   recordPage,
   writePage,
+  type FactKind,
   type ReconcileCounts,
+  type RecordRequest,
   type ReportFactsDependencies,
+  type SalesBackfillKind,
   type WrittenPage,
 } from './report-facts-sync';
 
 export interface BackfillDependencies extends ReportFactsDependencies {
   readonly progress: BackfillProgressStore;
   /**
-   * reporting's own facts, read by the `delivery` and `buyer-first` passes for the rows still
-   * without their columns.
+   * reporting's own facts, read by the passes after the first two for the rows still without what
+   * the pass adds.
    */
   readonly facts: FactStore;
 }
@@ -87,16 +90,16 @@ export async function backfillHistory(
     while (progress !== null && progress.finishedAt === null && !outOfBudget()) {
       const from: BackfillProgress = progress;
       const page =
-        from.kind === 'delivery' || from.kind === 'buyer-first'
-          ? await missingPage(deps, context, from.kind, from.after)
-          : await writePage(
+        from.kind === 'seller-orders' || from.kind === 'refunds'
+          ? await writePage(
               deps,
               context,
               from.kind,
               { from: null, to: from.until },
               from.after,
               BACKFILL_JOB,
-            );
+            )
+          : await missingPage(deps, context, from.kind, from.after);
       if (!page.ok) return page;
       counts = addCounts(counts, page.value.counts);
       if (page.value.transientFacts > 0) {
@@ -129,10 +132,39 @@ export async function backfillHistory(
   return ok({ ...counts, pages, finished: true });
 }
 
+type MissingKind = Exclude<SalesBackfillKind, FactKind>;
+
+/** The rows of reporting's own tables that still miss what `kind` adds, as the request to read them. */
+async function missingRows(
+  facts: FactStore,
+  market: CallContext['market'],
+  kind: MissingKind,
+  after: string | null,
+): Promise<{ readonly next: string | null; readonly request: RecordRequest }> {
+  if (kind === 'tax-refunds') {
+    const page = await facts.missingSellerTax(market, 'refund', after, SOURCE_BATCH);
+    const refundIds = page.items.map((item) => item.sourceId);
+    return { next: page.next, request: { sellerOrders: [], refundIds } };
+  }
+  if (kind === 'tax-sales') {
+    const page = await facts.missingSellerTax(market, 'sale', after, SOURCE_BATCH);
+    const sellerOrders = page.items.map((item) => ({
+      orderId: item.orderId,
+      sellerOrderId: item.sourceId,
+    }));
+    return { next: page.next, request: { sellerOrders, refundIds: [] } };
+  }
+  const page =
+    kind === 'delivery'
+      ? await facts.sellerOrdersMissingDelivery(market, after, SOURCE_BATCH)
+      : await facts.sellerOrdersMissingBuyerFirst(market, after, SOURCE_BATCH);
+  return { next: page.next, request: { sellerOrders: page.items, refundIds: [] } };
+}
+
 /**
- * One page of the `delivery` or the `buyer-first` pass (dashboards v2): the seller orders reporting
- * recorded before the delivery columns (no method), or paid ones without the buyer-first flags,
- * after `after` in id order (reporting's own table, read in a read-only unit), read again from their
+ * One page of a pass over what reporting already holds: the seller orders recorded before the
+ * delivery columns (no method), paid ones without the buyer-first flags, or paid ones and refunds
+ * without their tax fact, after `after` in id order (reporting's own table, read in a read-only unit), read again from their
  * owners and recorded through the same writer as the other kinds. A value the owner cannot tell (a
  * state shipping cannot place; flags of an order paid before ordering recorded them) stays null and
  * the pass moves on, so it ends. Rows recorded after the pass are written with the columns by the
@@ -141,35 +173,14 @@ export async function backfillHistory(
 async function missingPage(
   deps: BackfillDependencies,
   context: CallContext,
-  kind: 'delivery' | 'buyer-first',
+  kind: MissingKind,
   after: string | null,
 ): Promise<Result<WrittenPage, SourceUnavailable>> {
   const read = await deps.unitOfWork.run(
     context.market,
-    async () =>
-      ok(
-        kind === 'delivery'
-          ? await deps.facts.sellerOrdersMissingDelivery(context.market, after, SOURCE_BATCH)
-          : await deps.facts.sellerOrdersMissingBuyerFirst(context.market, after, SOURCE_BATCH),
-      ),
+    async () => ok(await missingRows(deps.facts, context.market, kind, after)),
     { readOnly: true },
   );
   if (!read.ok) return read;
-  return recordPage(
-    deps,
-    context,
-    kind,
-    after,
-    {
-      next: read.value.next,
-      request: {
-        sellerOrders: read.value.items.map((item) => ({
-          orderId: item.orderId,
-          sellerOrderId: item.sellerOrderId,
-        })),
-        refundIds: [],
-      },
-    },
-    BACKFILL_JOB,
-  );
+  return recordPage(deps, context, kind, after, read.value, BACKFILL_JOB);
 }
