@@ -116,7 +116,9 @@ export function PostsTable({
             <a className="font-semibold text-link underline wrap-anywhere" href={postPath(row.id)}>
               <bdi>{row.title}</bdi>
             </a>
-            <span className="text-sm wrap-anywhere text-fg-muted">{`/blog/${row.slug}`}</span>
+            <span className="text-sm wrap-anywhere text-fg-muted">
+              <bdi>{`/blog/${row.slug}`}</bdi>
+            </span>
             {note === null ? null : (
               <span className="text-sm text-fg-muted">{tl(`open-note.${note}`)}</span>
             )}

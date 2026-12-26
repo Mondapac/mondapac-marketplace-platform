@@ -162,7 +162,11 @@ export function CouponsList({
                   </span>
                 )}
                 <span className="text-sm wrap-anywhere text-fg-muted">
-                  {row.code === null ? null : <span dir="ltr">{row.code} · </span>}
+                  {row.code === null ? null : (
+                    <>
+                      <bdi>{row.code}</bdi> ·{' '}
+                    </>
+                  )}
                   {rewardText(row.reward, row.currency)}
                 </span>
               </span>

@@ -8863,7 +8863,8 @@
             "saving": "Saving…",
             "saved": "Saved to draft",
             "autosave": "Changes save to the draft"
-          }
+          },
+          "drag-instructions": "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
         },
         "slot-below-list": "Below the list",
         "no-title": "No title yet",
@@ -21986,7 +21987,8 @@
         "phone": "Reorder from each card's ⋯ menu: Move up, Move down, Move under…",
         "handle": "Drag to reorder. Drag right onto a category to put it under that category.",
         "picked": "Picked up {name}.",
-        "cancelled": "{name} was not moved."
+        "cancelled": "{name} was not moved.",
+        "instructions": "To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel."
       },
       "move": {
         "under": "{name} moved under {parent}, position {n} of {total}",
@@ -24879,6 +24881,168 @@
         "live": "Live version",
         "below-zero": "Our share is below zero. Say why in the reason when you publish.",
         "left-out": "Without GST, payment fees, income from passes and fees, and the cost of AI."
+      },
+      "library-names": {
+        "orders": {
+          "spend": {
+            "name": "Spend",
+            "field": {
+              "amount": "Amount",
+              "days": "In the last days"
+            }
+          },
+          "count": {
+            "name": "Number of orders",
+            "field": {
+              "count": "Orders",
+              "minOrder": "Each order from",
+              "days": "In the last days"
+            }
+          },
+          "sellers": {
+            "name": "Different stores",
+            "field": {
+              "count": "Stores",
+              "days": "In the last days"
+            }
+          },
+          "refund-rate": {
+            "name": "Refund and cancellation rate",
+            "field": {
+              "maxBps": "At most",
+              "days": "In the last days"
+            }
+          }
+        },
+        "customers": {
+          "account-age": {
+            "name": "Account age",
+            "field": {
+              "minDays": "At least"
+            }
+          },
+          "group": {
+            "name": "Customer group",
+            "field": {
+              "groupIds": "Any of"
+            }
+          }
+        },
+        "area": {
+          "service-area": {
+            "name": "Area",
+            "field": {
+              "codes": "Any of"
+            }
+          }
+        },
+        "sellers": {
+          "health-score": {
+            "name": "Health score",
+            "field": {
+              "minScore": "At least",
+              "months": "Months in a row"
+            }
+          },
+          "sales": {
+            "name": "Sales",
+            "field": {
+              "amount": "Amount",
+              "days": "In the last days"
+            }
+          },
+          "business-activity": {
+            "name": "Business activity",
+            "field": {
+              "codes": "Any of"
+            }
+          },
+          "store-age": {
+            "name": "Store age",
+            "field": {
+              "minDays": "Days since approval"
+            }
+          }
+        },
+        "assistant": {
+          "seller": {
+            "name": "Seller assistant",
+            "field": {
+              "enabled": "On",
+              "messagesPerMonth": "Messages a month",
+              "filesPerMonth": "Files a month",
+              "rowsPerFile": "Rows in a file",
+              "features": "Features",
+              "dailySpendCapMicroUsd": "AI spend a day"
+            }
+          }
+        },
+        "catalog": {
+          "photo-studio": {
+            "name": "Background removal",
+            "field": {
+              "cutoutMode": "How it runs",
+              "cutoutsPerMonth": "Photos a month",
+              "whenLimitReached": "After the limit"
+            }
+          }
+        },
+        "commission": {
+          "rate": {
+            "name": "Commission rate",
+            "field": {
+              "rateBps": "Rate"
+            }
+          }
+        },
+        "store": {
+          "limits": {
+            "name": "Store size",
+            "field": {
+              "products": "Products",
+              "teamMembers": "Team members",
+              "locations": "Shipping locations"
+            }
+          }
+        },
+        "delivery": {
+          "free": {
+            "name": "Free delivery",
+            "field": {
+              "minimum": "From each seller over",
+              "perMonth": "Most in a month"
+            }
+          },
+          "discount": {
+            "name": "Delivery discount",
+            "field": {
+              "rateBps": "Discount",
+              "when": "When"
+            }
+          }
+        },
+        "wallet": {
+          "member-day": {
+            "name": "Member day credit",
+            "field": {
+              "rateBps": "Credit",
+              "weekdays": "Days",
+              "perOrder": "Most for an order"
+            }
+          }
+        },
+        "promotions": {
+          "coupon-pack": {
+            "name": "Coupons",
+            "field": {
+              "count": "Coupons",
+              "everyMonths": "One every",
+              "amount": "Value",
+              "minOrder": "Order from",
+              "validDays": "Valid for"
+            }
+          }
+        }
       }
     }
   },

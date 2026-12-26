@@ -104,11 +104,11 @@ export function usePageTypes({
             </span>
             <span dir="ltr" className="text-start">
               <span className="text-fg-muted">{t('col.title')}: </span>
-              {shown(templates[type].title)}
+              <bdi dir="ltr">{shown(templates[type].title)}</bdi>
             </span>
             <span dir="ltr" className="text-start">
               <span className="text-fg-muted">{t('col.description')}: </span>
-              {shown(templates[type].description)}
+              <bdi dir="ltr">{shown(templates[type].description)}</bdi>
             </span>
             {canEdit ? (
               <Button
@@ -152,11 +152,11 @@ export function usePageTypes({
                     )}
                   </span>
                 </th>
-                <td dir="ltr" className="py-3 pe-3 text-start">
-                  {shown(templates[type].title)}
+                <td className="py-3 pe-3">
+                  <bdi dir="ltr">{shown(templates[type].title)}</bdi>
                 </td>
-                <td dir="ltr" className="py-3 pe-3 text-start">
-                  {shown(templates[type].description)}
+                <td className="py-3 pe-3">
+                  <bdi dir="ltr">{shown(templates[type].description)}</bdi>
                 </td>
                 <td className="py-3 text-end">
                   {canEdit ? (

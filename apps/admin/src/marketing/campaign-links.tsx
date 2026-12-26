@@ -199,7 +199,7 @@ export function CampaignLinksSection({
     {
       id: 'page',
       header: t('col.page'),
-      cell: ({ path }) => <span className="wrap-anywhere">{path}</span>,
+      cell: ({ path }) => <bdi className="wrap-anywhere">{path}</bdi>,
     },
     {
       id: 'opens',
@@ -236,7 +236,7 @@ export function CampaignLinksSection({
       id: 'code',
       header: t('col.code'),
       cell: ({ code }) =>
-        code === null ? '—' : <span className="font-mono wrap-anywhere">{code}</span>,
+        code === null ? '—' : <bdi className="font-mono wrap-anywhere">{code}</bdi>,
     },
     {
       id: 'promotion',

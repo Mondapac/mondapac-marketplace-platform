@@ -1,6 +1,6 @@
 import { LoadError, NoAccess, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
@@ -13,6 +13,7 @@ import {
   OVERRIDES_PATH,
   type Overrides,
 } from '../types.ts';
+import { libraryIn } from './library-names.ts';
 import { LibraryPage } from './library-page.tsx';
 import { PlanEditor } from './plan-editor.tsx';
 import { ProgramPage } from './program-page.tsx';
@@ -39,6 +40,14 @@ async function read<T>(path: string): Promise<T | null> {
   // An unknown id and a program of another Market look the same.
   if (answer.kind === 'not-found') notFound();
   return answer.kind === 'ok' ? answer.body : null;
+}
+
+/** The library, with the names of its pieces and fields in the panel's language. */
+async function readLibrary(): Promise<Library | null> {
+  const library = await read<Library>(LIBRARY_API_PATH);
+  if (library === null) return null;
+  const names = await getTranslations('memberships.builder.library-names');
+  return libraryIn(library, await getLocale(), (key) => (names.has(key) ? names(key) : null));
 }
 
 /**
@@ -111,7 +120,7 @@ export const PlansRoute = () =>
   builderPage('plans', async (gates) => {
     const [list, library, overrides] = await Promise.all([
       read<Programs>(PROGRAMS_API_PATH),
-      read<Library>(LIBRARY_API_PATH),
+      readLibrary(),
       read<Overrides>(OVERRIDES_PATH),
     ]);
     return list === null || library === null ? null : (
@@ -134,10 +143,7 @@ export const PlansRoute = () =>
 
 export const LibraryRoute = () =>
   builderPage('library', async () => {
-    const [list, library] = await Promise.all([
-      read<Programs>(PROGRAMS_API_PATH),
-      read<Library>(LIBRARY_API_PATH),
-    ]);
+    const [list, library] = await Promise.all([read<Programs>(PROGRAMS_API_PATH), readLibrary()]);
     if (library === null) return null;
     // The list has no content, so each program is read; a Market has a handful of them.
     const programs =
@@ -165,7 +171,7 @@ export const ProgramRoute = ({
   builderPage('programs', async ({ session, canEdit, canPublish, csrfToken }) => {
     const [program, library] = await Promise.all([
       read<Program>(programApiPath(programId)),
-      read<Library>(LIBRARY_API_PATH),
+      readLibrary(),
     ]);
     if (program === null || library === null) return null;
     const refs = await readRefs(program.audience);

@@ -1,6 +1,6 @@
 // The panels' one way to write dates and numbers (docs/design/panel-languages.md), under the names
 // the files of this panel use. The locale is the page's (`useLocale()`, `getLocale()`).
-import { isolate, listFormat } from '@mondapac/ui/format';
+import { directionOf, isolate, listFormat, phrase } from '@mondapac/ui/format';
 
 export { dateFormat, numberFormat, relativeTimeFormat } from '@mondapac/ui/format';
 
@@ -58,6 +58,13 @@ export const midSentence = (label: string, locale: string): string =>
 export const midSentenceStart = (text: string, locale: string): string =>
   isEnglish(locale) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 
-/** Short facts of one line ("a · b"), or a path with ' › ': each part keeps its own direction. */
-export const partsText = (items: readonly string[], locale: string, sign = ' · '): string =>
-  items.map((item) => isolate(item, locale)).join(sign);
+/**
+ * Short facts of one line ("a · b"), or a path with ' › ': each part keeps its own direction. A
+ * comma is written as the language writes it ("،").
+ */
+export const partsText = (items: readonly string[], locale: string, sign = ' · '): string => {
+  if (directionOf(locale) === 'ltr') return items.join(sign);
+  const parts = items.map((item) => isolate(item, locale)).join(sign.replace(',', '،'));
+  // One island in the page's direction, so that the parts keep their order inside a sentence too.
+  return items.length > 1 ? phrase(parts, locale) : parts;
+};

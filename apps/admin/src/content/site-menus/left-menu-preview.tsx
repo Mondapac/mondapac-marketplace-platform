@@ -96,11 +96,15 @@ export function LeftMenuPreview({
           {t('more-from')}
         </p>
         {none ? (
-          <p className="m-0 text-sm text-fg-muted">{t('defaults')}</p>
+          <p className="m-0 text-sm text-fg-muted">
+            <bdi>{t('defaults')}</bdi>
+          </p>
         ) : (
           <ul className="m-0 flex list-none flex-col p-0">{[...above, ...below].map(row)}</ul>
         )}
-        <p className="m-0 text-xs text-fg-muted">{t('phone-repeats')}</p>
+        <p className="m-0 text-xs text-fg-muted">
+          <bdi>{t('phone-repeats')}</bdi>
+        </p>
       </div>
     );
   }
@@ -115,7 +119,9 @@ export function LeftMenuPreview({
         {t('browse')}
       </p>
       {none ? (
-        <p className="m-0 px-2 py-1.5 text-sm text-fg-muted">{t('defaults')}</p>
+        <p className="m-0 px-2 py-1.5 text-sm text-fg-muted">
+          <bdi>{t('defaults')}</bdi>
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {above.map(row)}

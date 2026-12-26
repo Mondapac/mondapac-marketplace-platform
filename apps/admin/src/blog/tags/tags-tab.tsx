@@ -290,8 +290,8 @@ export function TagsTab({
                     <Badge tone="info">{t('badge.similar', { name: row.similarTo.name })}</Badge>
                   ) : null}
                 </span>
-                <span className="text-sm text-fg-muted wrap-anywhere" dir="ltr">
-                  {tagAddress(row.slug)}
+                <span className="text-sm text-fg-muted wrap-anywhere">
+                  <bdi dir="ltr">{tagAddress(row.slug)}</bdi>
                 </span>
               </span>
             ),

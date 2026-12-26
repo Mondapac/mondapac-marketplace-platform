@@ -121,7 +121,7 @@ export function ModuleRow({
             <p
               className={`mt-0.5 break-words ${standIn ? 'text-sm text-fg-muted' : 'font-semibold text-fg'}`}
             >
-              {title}
+              <bdi>{title}</bdi>
             </p>
           )}
           {detail === '' ? null : <p className="break-words text-sm text-fg-muted">{detail}</p>}

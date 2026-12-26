@@ -204,7 +204,11 @@ export function PagesList({
           return {
             id,
             header,
-            cell: (row) => <code className="text-xs break-all">{row.path}</code>,
+            cell: (row) => (
+              <code className="text-xs break-all">
+                <bdi>{row.path}</bdi>
+              </code>
+            ),
           };
         case 'template':
           return { id, header, cell: (row) => templateLabel(row.templateKey) };

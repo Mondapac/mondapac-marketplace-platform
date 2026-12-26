@@ -84,7 +84,9 @@ export function BrowseMenuPreview({
         {t('shortcuts')}
       </p>
       {shortcuts.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">{t('no-shortcuts')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          <bdi>{t('no-shortcuts')}</bdi>
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {shortcuts.map((line) => (
@@ -104,7 +106,9 @@ export function BrowseMenuPreview({
         {t('categories')}
       </p>
       {categories.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">{t('no-categories')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          <bdi>{t('no-categories')}</bdi>
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {categories.map((line) => (
@@ -119,12 +123,16 @@ export function BrowseMenuPreview({
         </ul>
       )}
       {automatic && !document.categories.automatic ? (
-        <p className="m-0 text-xs text-fg-muted">{t('none-live')}</p>
+        <p className="m-0 text-xs text-fg-muted">
+          <bdi>{t('none-live')}</bdi>
+        </p>
       ) : null}
       <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
         {t('more-from')}
       </p>
-      <p className="m-0 text-sm text-fg-muted">{t('left-links')}</p>
+      <p className="m-0 text-sm text-fg-muted">
+        <bdi>{t('left-links')}</bdi>
+      </p>
     </div>
   );
 }

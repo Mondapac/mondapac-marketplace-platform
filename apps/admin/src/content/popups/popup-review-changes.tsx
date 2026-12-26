@@ -203,8 +203,8 @@ function Side({
           <span className="text-fg-muted">{empty}</span>
         ) : (
           value.map((line, index) => (
-            <span key={index} dir="auto" className="block text-start">
-              {line}
+            <span key={index} className="block">
+              <bdi>{line}</bdi>
             </span>
           ))
         )}

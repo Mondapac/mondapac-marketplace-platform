@@ -177,6 +177,7 @@ export function CategoryList({
           onDragEnd: () => undefined,
           onDragCancel: ({ active }) => t('drag.cancelled', { name: nameById(String(active.id)) }),
         },
+        screenReaderInstructions: { draggable: t('drag.instructions') },
       }}
     >
       <ul className="flex flex-col divide-y divide-line" aria-label={t('list-label')}>
@@ -223,7 +224,9 @@ export function CategoryList({
                   >
                     <span className="flex min-w-0 flex-col">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium wrap-anywhere">{name}</span>
+                        <span className="font-medium wrap-anywhere">
+                          <bdi>{name}</bdi>
+                        </span>
                         {category.state === 'merged' ? (
                           <Badge tone="attention">
                             {t('badge.merged-into', { name: mergedInto ?? '' })}
@@ -238,8 +241,8 @@ export function CategoryList({
                           <Badge tone="neutral">{t('badge.hidden')}</Badge>
                         ) : null}
                       </span>
-                      <span className="text-sm text-fg-muted wrap-anywhere" dir="ltr">
-                        {t('address', { slug: category.slug })}
+                      <span className="text-sm text-fg-muted wrap-anywhere">
+                        <bdi dir="ltr">{t('address', { slug: category.slug })}</bdi>
                       </span>
                       <span className="text-sm text-fg-muted md:hidden">
                         {t('counts-line', { live, all })}

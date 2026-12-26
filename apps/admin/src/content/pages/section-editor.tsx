@@ -219,7 +219,10 @@ export function SectionEditor({ a }: { readonly a: SectionActions }) {
       id="page-sections-dnd"
       sensors={sensors}
       collisionDetection={collisions}
-      accessibility={{ announcements }}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: { draggable: t('drag-instructions') },
+      }}
       onDragEnd={onDragEnd}
     >
       <div className="flex flex-col gap-4">

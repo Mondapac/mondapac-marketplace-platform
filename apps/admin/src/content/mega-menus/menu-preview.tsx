@@ -131,7 +131,12 @@ export function MenuPreview({
   const t = useTranslations('content.mega-menus.preview');
   const items = shownOf(document, tools);
   const [open, setOpen] = useState<string | null>(first);
-  if (items.length === 0) return <p className="m-0 text-fg-muted">{t('empty')}</p>;
+  if (items.length === 0)
+    return (
+      <p className="m-0 text-fg-muted">
+        <bdi>{t('empty')}</bdi>
+      </p>
+    );
   if (device === 'mobile') return <PhoneMenu items={items} />;
   const current =
     items.find((item) => item.id === open && item.look !== 'link') ??

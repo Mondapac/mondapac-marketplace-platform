@@ -182,7 +182,7 @@ export function PopupsCalendar({ zone }: { readonly zone: string }) {
             <span aria-hidden="true">‹</span>
           </Button>
           <h2 aria-live="polite" className="m-0 min-w-36 text-center text-base font-semibold">
-            {span}
+            <bdi>{span}</bdi>
           </h2>
           <Button
             variant="secondary"

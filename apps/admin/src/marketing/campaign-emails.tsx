@@ -205,8 +205,8 @@ export function CampaignEmailsSection({
       headClassName: 'min-w-52',
       cell: (email) => (
         <span className="flex min-w-0 flex-col">
-          <span dir="auto" className="font-semibold wrap-anywhere">
-            {nameOf(email)}
+          <span className="font-semibold wrap-anywhere">
+            <bdi>{nameOf(email)}</bdi>
           </span>
           <span className="text-sm wrap-anywhere text-fg-muted">
             {withPush ? `${t(`channel.${email.channel}`)} · ` : null}

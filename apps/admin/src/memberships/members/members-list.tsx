@@ -319,7 +319,7 @@ export function MembersList({
               href={hrefOf(row)}
               className="font-medium text-fg wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-focus"
             >
-              {name}
+              <bdi>{name}</bdi>
             </a>
             <span className="text-sm text-fg-muted wrap-anywhere">
               {row.audience === 'seller'

@@ -1,4 +1,4 @@
-import { directionOf, isolate } from './direction.ts';
+import { directionOf, isolate, phrase } from './direction.ts';
 import formatMessage from './icu-messages.ts';
 
 // `icu-messages.ts` for a panel that is read from right to left: a text value put into a sentence
@@ -35,6 +35,16 @@ const isolated: typeof formatMessage = (key, message, values, options) => {
   const said = formatMessage(key, text, own, options);
   if (typeof said !== 'string') return said;
   const words = said.replace(ISLANDS, '');
+  // Nothing but values and signs ("{from} – {to}"): inside another sentence it would have no
+  // direction of its own, and the second value would come first.
+  if (
+    words !== said &&
+    !LATIN_LETTER.test(words) &&
+    !RTL_LETTER.test(words) &&
+    words.trim() !== ''
+  ) {
+    return phrase(said, options.locale);
+  }
   return LATIN_LETTER.test(words) && !RTL_LETTER.test(words) ? isolate(said, options.locale) : said;
 };
 

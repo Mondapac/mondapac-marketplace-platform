@@ -474,7 +474,13 @@ function Row({
     <div className="flex flex-col gap-0.5">
       <dt className="text-fg-muted">{label}</dt>
       <dd className="m-0 break-words text-fg">
-        {code ? <code className="text-xs">{value}</code> : value}
+        {code ? (
+          <code className="text-xs">
+            <bdi>{value}</bdi>
+          </code>
+        ) : (
+          value
+        )}
       </dd>
     </div>
   );

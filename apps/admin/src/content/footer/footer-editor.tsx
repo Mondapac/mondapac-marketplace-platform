@@ -21,6 +21,7 @@ import {
   toast,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { SiteGlyph, type SiteIconKey } from '@mondapac/ui/site-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -1006,6 +1007,7 @@ function LinkRow({
   readonly onRemove: () => void;
 }) {
   const t = useTranslations('content.footer');
+  const locale = useLocale();
   const removal = useConfirmRemove();
   const limits = view.choices.limits;
   const target = link.target;
@@ -1019,7 +1021,7 @@ function LinkRow({
   const pageOptions = (pages: readonly { key: string; path: string; live: boolean }[]): Option[] =>
     pages.map((page) => ({
       value: page.key,
-      label: `${page.path}${page.live ? '' : ` (${t('status.page-not-live')})`}`,
+      label: `${ltr(page.path, locale)}${page.live ? '' : ` (${t('status.page-not-live')})`}`,
     }));
   const host = target.kind === 'external' ? externalHost(target.url) : null;
   return (

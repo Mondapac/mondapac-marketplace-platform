@@ -209,8 +209,8 @@ export function PromotionsList({
                   </span>
                 )}
                 {row.code === null ? null : (
-                  <span className="text-sm wrap-anywhere text-fg-muted" dir="ltr">
-                    {row.code}
+                  <span className="text-sm wrap-anywhere text-fg-muted">
+                    <bdi>{row.code}</bdi>
                   </span>
                 )}
               </span>
