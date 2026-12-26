@@ -254,7 +254,29 @@ const food: ProductView = {
     },
   },
 };
+// The tax category follows the main category (tax PR 1.4): what the category gives, and the draft.
+const taxed = (categoryTax: string | null, content: object, read = base): ProductView => ({
+  ...read,
+  form: {
+    ...read.form,
+    categories: categories.map((category) => ({ ...category, taxCategoryCode: categoryTax })),
+  },
+  workingCopy: {
+    content: { ...filled, ...content },
+    lastSavedAt: '2026-11-06T01:00:00.000Z',
+    baseRevisionId: null,
+  },
+});
 const scenarios: Record<string, ProductView> = {
+  'tax-category': taxed('gst-free-food', {}),
+  'tax-differs': taxed('gst-free-food', { taxCategoryCode: 'gst' }),
+  'tax-error': taxed('gst-free-food', { taxCategoryCode: 'gst' }),
+  'tax-long': taxed('reduced-rate-for-prepared-food-sold-cold-for-later', {
+    taxCategoryCode: 'gst',
+    taxReason: 'Sold ready to eat, not as basic food for cooking at home. '.repeat(9).slice(0, 499),
+  }),
+  'tax-choose': taxed(null, { taxCategoryCode: undefined }),
+  'tax-published': taxed('gst', {}, live),
   food,
   variants: withFields,
   simple,

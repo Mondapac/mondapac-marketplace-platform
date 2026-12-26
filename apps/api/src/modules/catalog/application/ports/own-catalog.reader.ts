@@ -116,6 +116,11 @@ export interface ProductFormCategory {
   readonly categoryId: string;
   readonly parentId: string | null;
   readonly names: Readonly<Record<string, string>>;
+  /**
+   * The tax category a new product in it starts with (ADR-0073 decision 8); null: the author must
+   * choose.
+   */
+  readonly taxCategoryCode: string | null;
 }
 
 export interface ProductForm {

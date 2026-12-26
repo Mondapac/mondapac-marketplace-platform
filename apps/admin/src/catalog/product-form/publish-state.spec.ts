@@ -18,6 +18,7 @@ describe('blockersOf', () => {
     name: 'Rice',
     categoryIds: ['c1'],
     taxCategoryCode: 'gst',
+    taxReasonReady: true,
     storageTemperature: 'chilled',
     fields: [field('grain', true), field('variety', false)],
     inputs: { grain: 'Long' },
@@ -34,10 +35,16 @@ describe('blockersOf', () => {
         name: '  ',
         categoryIds: [],
         taxCategoryCode: '',
+        taxReasonReady: true,
         storageTemperature: '',
         inputs: {},
       }),
     ).toEqual(['title', 'category', 'tax', 'temperature', 'details']);
+  });
+
+  it('asks for the reason of a tax category that differs, once one is chosen', () => {
+    expect(blockersOf({ ...full, taxReasonReady: false })).toEqual(['taxReason']);
+    expect(blockersOf({ ...full, taxCategoryCode: '', taxReasonReady: false })).toEqual(['tax']);
   });
 
   it('counts a required detail as given for any non-empty value and ignores optional ones', () => {

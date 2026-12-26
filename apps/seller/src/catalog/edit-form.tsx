@@ -15,6 +15,7 @@ import {
   toast,
   useUnsavedChangesGuard,
   PageHeader,
+  useProductTax,
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -41,7 +42,6 @@ import {
   contentFrom,
   isMeasureInput,
   singleVariantWith,
-  taxCategoryOf,
   topicIdsOf,
   variantRowsOf,
   variantsWith,
@@ -220,7 +220,13 @@ export function EditForm({
     ? attributeFields.filter((field) => !isFoodFactsField(field.code))
     : attributeFields;
   const [categoryIds, setCategoryIds] = useState<string[]>(() => categoryIdsOf(content));
-  const [taxCategoryCode, setTaxCategoryCode] = useState(() => taxCategoryOf(content));
+  const tax = useProductTax({
+    categories: form.categories,
+    categoryIds,
+    draft: content,
+    published: product.published?.content,
+    everPublished: product.published !== null,
+  });
   const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
   const [dangerousGoods, setDangerousGoods] = useState(() => dangerousGoodsOf(content));
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
@@ -247,6 +253,7 @@ export function EditForm({
   // text; core group phase 3) starts the form unsaved, so a submit saves it first.
   const [dirty, setDirty] = useState(
     () =>
+      tax.prefilled ||
       (product.valueSuggestions ?? []).length > 0 ||
       (product.descriptionOffers ?? []).some(
         (offer) => offer.kind === 'fill' && offer.locale === defaultLocale,
@@ -306,7 +313,8 @@ export function EditForm({
   if (adding && typeCode === '') missing.push('type');
   if (adding && sellerSku.trim() === '') missing.push('sku');
   if (form.categories.length > 0 && categoryIds.length === 0) missing.push('category');
-  if (form.taxCategories.length > 0 && taxCategoryCode === '') missing.push('tax');
+  if (form.taxCategories.length > 0 && tax.value === '') missing.push('tax');
+  else if (!tax.choice.reasonReady) missing.push('tax-reason');
   if (storageTemperature === '') missing.push('temperature');
   if (attributeFields.some((field) => field.required && !filled(inputs[field.code]))) {
     missing.push('details');
@@ -326,6 +334,8 @@ export function EditForm({
   /** The last refused save or submit named this field (`storageTemperature: required`, …). */
   const issueAt = (path: string) =>
     (problem?.details ?? []).some((line) => line.startsWith(`${path}:`));
+  /** The API asks why the tax differs, but the form still reads the category's old value. */
+  const taxStale = issueAt('taxReason') && !tax.choice.differs;
   /** A new value answers the refusal that named this field: its line goes from the problem. */
   const clearIssue = (path: string) =>
     setProblem((current) =>
@@ -358,7 +368,8 @@ export function EditForm({
       contentFrom(withSingle, {
         categoryIds,
         topicIds,
-        taxCategoryCode,
+        taxCategoryCode: tax.value,
+        taxReason: tax.draftReason,
         attributeValues: attributeValuesWith(content, attributeFields, inputs, defaultLocale),
         variants: configurable ? variantsWith(list) : null,
         variantAxes: configurable ? axes : null,
@@ -455,7 +466,8 @@ export function EditForm({
         content: withShippingSafety(
           contentFrom(contentWith(undefined, defaultLocale, texts), {
             categoryIds,
-            taxCategoryCode,
+            taxCategoryCode: tax.value,
+            taxReason: tax.draftReason,
             attributeValues: {},
             variants: null,
           }),
@@ -649,14 +661,22 @@ export function EditForm({
                 <li key={line}>{line}</li>
               ))}
               {problem.details.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>
+                  {line.startsWith('taxReason:')
+                    ? t(
+                        taxStale
+                          ? 'catalog.edit.tax-field.changed'
+                          : 'catalog.edit.tax-field.reason-short',
+                      )
+                    : line}
+                </li>
               ))}
               {[...new Set((problem.foodIssues ?? []).map((item) => item.code))].map((code) => (
                 <li key={code}>{FOOD_FACTS_COPY.issues[code] ?? code}</li>
               ))}
             </ul>
           ) : null}
-          {problem.reload ? (
+          {problem.reload || taxStale ? (
             <Button variant="link" onClick={() => router.refresh()}>
               {t('catalog.edit.reload')}
             </Button>
@@ -759,11 +779,13 @@ export function EditForm({
               categories={form.categories}
               taxCategories={form.taxCategories}
               categoryIds={categoryIds}
-              taxCategoryCode={taxCategoryCode}
+              tax={tax}
+              taxReasonRefused={issueAt('taxReason')}
               defaultLocale={defaultLocale}
               categoryIssues={problem?.categoryIssues}
               onCategories={(ids) => {
                 setCategoryIds(ids);
+                tax.categoriesChanged(ids);
                 // The refusals named the old list; they say nothing about this one.
                 setProblem((current) =>
                   current?.categoryIssues === undefined
@@ -773,7 +795,12 @@ export function EditForm({
                 edited();
               }}
               onTax={(code) => {
-                setTaxCategoryCode(code);
+                tax.setValue(code);
+                edited();
+              }}
+              onTaxReason={(reason) => {
+                tax.setReason(reason);
+                clearIssue('taxReason');
                 edited();
               }}
             >

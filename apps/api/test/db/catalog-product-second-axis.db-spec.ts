@@ -35,6 +35,7 @@ import { FakeClaimEvaluator, allowedDecision } from '../support/catalog-tag-fake
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { emptyCategoryTree, fixedTaxRules } from '../support/category-tax';
 
 // Add a second axis (variants V9b) on PostgreSQL, for both Market fixtures: a Configurable product
 // published on one axis is submitted with a second one; the revision is sensitive with the reason
@@ -233,6 +234,7 @@ describe.each(TEST_MARKETS)(
         workingCopies: copies,
         revisions,
         freeze: new FreezeRevision({
+          taxRules: fixedTaxRules(),
           familyResolver: fixedFamilyResolver(),
           attributes,
           policy,
@@ -251,6 +253,8 @@ describe.each(TEST_MARKETS)(
         requests: new PrismaTagReevaluationRequests(persistence.service),
       });
       approve = new ProductRevisionApprove(gate, {
+        treeReader: emptyCategoryTree,
+        taxRules: fixedTaxRules(),
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,

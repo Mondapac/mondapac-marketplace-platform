@@ -33,7 +33,9 @@ describe.each(TEST_MARKETS)('catalog product categories read in market %s (datab
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await owner.connect();
     persistence = createPersistence();
-    reader = new PrismaOwnCatalogReader(persistence.service);
+    reader = new PrismaOwnCatalogReader(persistence.service, {
+      taxCategoryCodes: () => ['standard', 'zero', 'reduced'],
+    });
   });
   afterAll(async () => {
     await owner.end();
@@ -136,14 +138,52 @@ describe.each(TEST_MARKETS)('catalog product categories read in market %s (datab
 
     const rows = await read(market);
     expect(rows.filter((row) => created.includes(row.categoryId))).toEqual([
-      { categoryId: root, parentId: null, names: { en: 'First' } },
-      { categoryId: second, parentId: null, names: { en: 'Second', 'fr-FR': 'Deuxieme' } },
-      { categoryId: child, parentId: root, names: { en: 'Third' } },
+      { categoryId: root, parentId: null, names: { en: 'First' }, taxCategoryCode: null },
+      {
+        categoryId: second,
+        parentId: null,
+        names: { en: 'Second', 'fr-FR': 'Deuxieme' },
+        taxCategoryCode: null,
+      },
+      { categoryId: child, parentId: root, names: { en: 'Third' }, taxCategoryCode: null },
     ]);
 
     const theirs = (await read(otherMarket)).map((row) => row.categoryId);
     expect(theirs).toContain(foreign);
     for (const id of [second, root, child, archived, draft]) expect(theirs).not.toContain(id);
+  });
+
+  it('gives each category the tax category in force: its own, its nearest parent or none', async () => {
+    const tag = uuid7().slice(-10);
+    const root = await category(market, `ta-${tag}`, { en: 'Food' });
+    const child = await category(market, `tb-${tag}`, { en: 'Rice' }, { parentId: root });
+    const own = await category(market, `tc-${tag}`, { en: 'Sweets' }, { parentId: root });
+    const free = await category(market, `td-${tag}`, { en: 'Mixed' }, { parentId: root });
+    const rule = (id: string, choice: string, code: string | null) =>
+      insert('category_tax_rules', {
+        ...base(market),
+        category_id: id,
+        choice,
+        tax_category_code: code,
+        version: 1,
+        created_by: uuid7(),
+        created_at: T0,
+        updated_by: uuid7(),
+        updated_at: T0,
+      });
+    await rule(root, 'tax-category', 'zero');
+    await rule(own, 'tax-category', 'reduced');
+    await rule(free, 'seller-chooses', null);
+
+    const byId = new Map(
+      (await read(market)).map((row) => [row.categoryId, row.taxCategoryCode] as const),
+    );
+    expect([root, child, own, free].map((id) => byId.get(id))).toEqual([
+      'zero',
+      'zero',
+      'reduced',
+      null,
+    ]);
   });
 
   it('returns nothing for a Market with no categories', async () => {

@@ -1330,7 +1330,7 @@ version changes.
 ## Category tax rule (tax section PR 1.3, ADR-0073 decisions 8 and 10, 2026-12-25)
 
 - What a new product in a category starts with: a tax category code of the Market, "seller must choose", or the parent's value. The nearest category up the chain with its own choice wins (like the allergen preset, not the age rule); no choice anywhere is "not set" and means the seller must choose. `catalog` knows codes, never a rate. A code the Market no longer offers reads as "seller must choose".
-- It is a starting value. No product, revision or order changes when a rule changes; the page only counts the published products (by primary category) that carry another tax. Products read the rule from PR 1.4 on; until then the rule is stored and shown only.
+- It is a starting value. No product, revision or order changes when a rule changes; the page only counts the published products (by primary category) that carry another tax. The product form, both imports and the product review read it (PR 1.4, next section).
 - Keys: read `catalog.category-tree.view`, change `catalog.category-tax.manage` (protected). Refused in an acting-as session.
 - A change is a draft, a code, then the change. `POST .../tax-rule/drafts` stores the choice and reason (30 minutes, own account; a new one replaces the older one of that category and kind) and answers a `subject` (`<draft id>:<tree version>`); the code (action `catalog.category-tax.change`) is given for that subject; `POST .../tax-rule {draftId}` spends it inside the unit. Every rule change raises the tree version, so any change of the tree or of a rule voids every open draft and code.
 - "Use parent category" keeps the row with choice `parent`, so versions never go back. `category_tax_rule_revisions` is insert-only and holds the reason; the audit entry says only that one was given, with the version that leads to the revision.
@@ -1339,6 +1339,17 @@ version changes.
 - Undoing a move (Admin Inbox > System requests) never changes inherited tax: a decision carries no code, so it answers `not-permitted`, in `check` and again under the tree lock. The admin moves the category back on its page, with a draft and a code, and then closes the request.
 - Panel: `category-tax-rule.tsx` on the Product rules tab, `category-tax-history.tsx`, and the tax part of `restructure-dialog.tsx`. Pictures: `apps/admin/test/category-tax-shots`.
 - No starting values are seeded. A proposal waits for the owner and the tax adviser: FE-20261225-category-tax-starting-values.
+
+## Product tax from the category (tax section PR 1.4, ADR-0073 decision 8, 2026-12-25)
+
+- Starting value: `GET .../options` and the product reads give each category its value in force (`taxCategoryCode`; null = the seller must choose). While a product was never published, the form follows the main category as long as the field is empty or still holds the old category's value; a value somebody chose stays. A published product is never changed by the form.
+- Reason: a tax category other than the category's needs a reason of 10 to 500 characters (`taxReason` in the draft; `domain/product-tax.ts`), refused at submit with the issue path `taxReason`. No reason is asked when the category gives nothing, or when a published product keeps the tax category and main category it already has.
+- Stored on the revision: the author's reason and what the category gave at submit (`tax_reason`, `tax_default_choice`, `tax_default_code`). A null choice means "not recorded" (older revisions), shown as such; nothing is backfilled. A stored reason goes away when an import row or an admin's category move changes the choice it explained.
+- Imports (seller and platform): a blank tax cell takes the category's value; it is the row error `tax-category.required` when the category says "seller must choose". Another value needs the "Tax reason" column. The result names every row that took the category's value. No row falls back to the Market's first tax category any more.
+- Review: the page shows the category's value now, the value at submit and the author's reason. When the revision's tax differs from the value now, approving needs the reviewer's reason (`review.tax-reason-required`; stored on the decision as `tax_reason`), and bulk approval leaves the product out (skipped with `review.tax-reason-required`). The panel sends the category's value the reviewer read (`taxDefaultSeen`); another value by then is `conflict.stale`. A changed main category is a category change for the review, also when only the order of the categories changed. This holds for every waiting revision that differs, also one whose tax did not change, until accepted differences are recorded (PR 1.5).
+- The text of a reason is never in an event, the audit log or a log line. A tax change stays a sensitive change.
+- Release order: migration, then every API node, then the panels. An older API node refuses the draft key `taxReason`.
+- Pictures: `apps/admin/test/product-form-shots` and `apps/seller/test/product-form-shots` (`ONLY=admin-tax`, `ONLY=seller-tax`), `apps/admin/test/version-review-shots` (`ONLY=tax`).
 
 ## Picked related products (related products phase 5, 2026-12-22)
 

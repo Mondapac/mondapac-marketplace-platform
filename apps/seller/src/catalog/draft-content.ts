@@ -91,11 +91,6 @@ export function topicIdsOf(content: Readonly<Record<string, unknown>> | undefine
   return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string') : [];
 }
 
-export function taxCategoryOf(content: Readonly<Record<string, unknown>> | undefined): string {
-  const raw = content?.['taxCategoryCode'];
-  return typeof raw === 'string' ? raw : '';
-}
-
 /**
  * The edit state with each offered list value in place of the stored text it was made from (core
  * group phase 3), or the field cleared when the text names none; a field the seller has changed since keeps the seller's value.
@@ -364,6 +359,8 @@ export function contentFrom(
     /** The tag ids in the order picked; `undefined` leaves the draft's `topicIds` alone. */
     readonly topicIds?: readonly string[];
     readonly taxCategoryCode: string;
+    /** Why the tax category differs from the category's; empty when it does not. */
+    readonly taxReason: string;
     readonly attributeValues: Record<string, unknown>;
     /** `null` for a product whose variants are fixed: its `variants` key is left alone. */
     readonly variants: Record<string, unknown>[] | null;
@@ -384,6 +381,7 @@ export function contentFrom(
     set('topicIds', [...parts.topicIds], parts.topicIds.length === 0);
   }
   set('taxCategoryCode', parts.taxCategoryCode, parts.taxCategoryCode === '');
+  set('taxReason', parts.taxReason, parts.taxReason === '');
   set('attributeValues', parts.attributeValues, Object.keys(parts.attributeValues).length === 0);
   if (parts.variants !== null) set('variants', parts.variants, parts.variants.length === 0);
   // Axes are written once the seller has chosen some; a draft that never had any stays without.

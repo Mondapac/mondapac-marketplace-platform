@@ -6,14 +6,18 @@ import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_APPROVE } from '../../contracts/permissions';
+import { taxDiffers, taxReasonOf } from '../../domain/product-tax';
 import { brandValueOf } from '../../domain/brand';
 import { revisionTextsOf } from '../../domain/revision-texts';
+import { readTaxDefaults } from '../categories/category-tax-rules';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { BrandAssigner } from '../ports/brand-assigner';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { ProductRepository } from '../ports/product.repository';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
+import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
+import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { ClaimEvaluator } from '../ports/claim-evaluator';
 import type { OfferRepository } from '../ports/offer.repository';
 import type { OwnOfferFinder } from '../ports/own-offer-finder';
@@ -47,6 +51,16 @@ export interface ProductRevisionApproveInput {
   readonly version: number;
   /** The named checks the reviewer ticked (design 8.3a). */
   readonly checksConfirmed: readonly string[];
+  /**
+   * Why the reviewer accepts a tax category other than the main category's (ADR-0073 decision 8);
+   * needed only then, and not stored otherwise.
+   */
+  readonly taxReason?: string | null;
+  /**
+   * What the main category gave on the page the reviewer read (`tax.categoryDefault`): the reason
+   * is about that value, so another one now is `conflict.stale`.
+   */
+  readonly taxDefaultSeen?: string | null;
 }
 
 export type ProductRevisionApproveFailure =
@@ -57,6 +71,7 @@ export type ProductRevisionApproveFailure =
       readonly code: 'review.checks-missing';
       readonly issues: readonly { readonly path: string; readonly code: string }[];
     }
+  | { readonly code: 'review.tax-reason-required' }
   | { readonly code: 'claim-text.refused'; readonly fields: readonly RefusedField[] }
   | { readonly code: 'claim.check-unavailable' }
   | { readonly code: 'conflict.retry' }
@@ -81,6 +96,9 @@ export interface ProductRevisionApproveDependencies {
   readonly evaluator: ClaimEvaluator;
   /** Sets the product's `brand_id` from the published `brand` attribute (catalog brand package). */
   readonly brandAssigner?: BrandAssigner;
+  /** With `policy`: the tax category the main category gives now (tax section PR 1.4). */
+  readonly treeReader: CategoryTreeReader;
+  readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
 }
 
 /**
@@ -91,7 +109,8 @@ export interface ProductRevisionApproveDependencies {
  * and the version is current (`review.not-current-revision`, `conflict.stale`); every check the
  * server derives for the revision is ticked (`review.checks-missing`, with the codes); the owner
  * may still sell (`seller.not-eligible`); every text of the revision passes the claim-text control
- * again, since the vocabulary can have grown since the submit. In one unit the product is read
+ * again, since the vocabulary can have grown since the submit; a tax category other than the main
+ * category's needs the reviewer's reason (`review.tax-reason-required`; ADR-0073 decision 8). In one unit the product is read
  * again at the same version, the aggregate moves the published pointer (the previous revision is
  * superseded, variants are announced, M-1), the decision row and the events are stored together.
  * Images of the revision are visible through the published revision from then on.
@@ -146,7 +165,7 @@ export class ProductRevisionApprove extends UseCase<
     if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
       return err({ code: 'access.denied' });
     }
-    const parsed = parseProductDecision(input, ['checksConfirmed']);
+    const parsed = parseProductDecision(input, ['checksConfirmed', 'taxReason', 'taxDefaultSeen']);
     if (!parsed.ok) return parsed;
     const { productId, revisionId, version, raw } = parsed.value;
     const confirmed = raw['checksConfirmed'];
@@ -162,6 +181,21 @@ export class ProductRevisionApprove extends UseCase<
       return err({
         code: 'validation.failed',
         fields: [{ path: 'checksConfirmed', code: 'unknown' }],
+      });
+    }
+    const reason = taxReasonOf(raw['taxReason']);
+    if (!reason.ok) {
+      return err({ code: 'validation.failed', fields: [{ path: 'taxReason', code: 'invalid' }] });
+    }
+    const taxDefaultSeen = raw['taxDefaultSeen'];
+    if (
+      taxDefaultSeen !== undefined &&
+      taxDefaultSeen !== null &&
+      typeof taxDefaultSeen !== 'string'
+    ) {
+      return err({
+        code: 'validation.failed',
+        fields: [{ path: 'taxDefaultSeen', code: 'type' }],
       });
     }
     const { deps } = this;
@@ -227,6 +261,7 @@ export class ProductRevisionApprove extends UseCase<
           { productId, revisionId, version },
           seen,
           confirmed as string[],
+          { reason: reason.reason, defaultSeen: taxDefaultSeen },
           maxVariants,
         ),
       );
@@ -249,6 +284,7 @@ export class ProductRevisionApprove extends UseCase<
     },
     seen: PendingRevisionForReview,
     confirmed: readonly string[],
+    tax: { readonly reason: string | null; readonly defaultSeen: string | null | undefined },
     maxVariants: number,
   ): Promise<Result<Record<string, never>, ProductRevisionApproveFailure> | typeof RETRY> {
     const { actor, market } = context;
@@ -316,6 +352,18 @@ export class ProductRevisionApprove extends UseCase<
         if (revision.contentHash !== seen.revision.contentHash) {
           return err({ code: 'conflict.stale' } as const);
         }
+        // The rule as it is in this unit: a product that differs from its category is published
+        // only with the reviewer's reason, so a bulk approval, which gives none, leaves it out.
+        const taxDefaultOf = await readTaxDefaults(deps, market);
+        if (taxDefaultOf === null) return err({ code: 'access.unavailable' } as const);
+        const categoryDefault = taxDefaultOf(revision.content.categoryIds[0] ?? '');
+        const differs = taxDiffers(revision.content.taxCategoryCode, categoryDefault);
+        if (differs && tax.reason === null) {
+          return err({ code: 'review.tax-reason-required' } as const);
+        }
+        if (differs && tax.defaultSeen !== undefined && tax.defaultSeen !== categoryDefault) {
+          return err({ code: 'conflict.stale' } as const);
+        }
         const offer = await deps.offerFinder.findOwnOnProduct(
           market,
           seen.ownerSellerId,
@@ -370,6 +418,7 @@ export class ProductRevisionApprove extends UseCase<
           revisionId,
           outcome: 'published',
           reasonCode: null,
+          taxReason: differs ? tax.reason : null,
           requiredChecks: loaded.value.requiredChecks,
           confirmedChecks: [...confirmed],
           decidedByAccountId: actor.accountId,

@@ -2,7 +2,7 @@ import type { AttributeInput, AttributeInputs } from './draft-content.ts';
 import type { FormField } from './types.ts';
 
 /** What a draft still lacks before it can be published, in the order the page shows it. */
-export type Blocker = 'title' | 'category' | 'tax' | 'temperature' | 'details';
+export type Blocker = 'title' | 'category' | 'tax' | 'taxReason' | 'temperature' | 'details';
 
 function filled(value: AttributeInput | undefined): boolean {
   if (value === undefined) return false;
@@ -22,6 +22,8 @@ export function blockersOf(input: {
   readonly name: string;
   readonly categoryIds: readonly string[];
   readonly taxCategoryCode: string;
+  /** False while a tax category that differs from the category's has no reason yet. */
+  readonly taxReasonReady: boolean;
   /** The storage temperature (core group phase 1): required, no default. */
   readonly storageTemperature: string;
   readonly fields: readonly FormField[];
@@ -31,6 +33,7 @@ export function blockersOf(input: {
   if (input.name.trim() === '') list.push('title');
   if (input.categoryIds.length === 0) list.push('category');
   if (input.taxCategoryCode === '') list.push('tax');
+  else if (!input.taxReasonReady) list.push('taxReason');
   if (input.storageTemperature === '') list.push('temperature');
   if (input.fields.some((field) => field.required && !filled(input.inputs[field.code]))) {
     list.push('details');

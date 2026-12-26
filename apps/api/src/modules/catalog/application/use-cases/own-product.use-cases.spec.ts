@@ -54,6 +54,7 @@ import type { AllowedProductTypes } from '../ports/allowed-product-types.reader'
 import { ALL_CATEGORIES_IN_SCOPE } from '../../../../../test/support/seller-scope-allow-all';
 import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { fixedFamilyResolver } from '../../../../../test/support/family-resolver';
+import { fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `own-product.create` and `own-product.submit` in memory (catalog design 4.2 row 1, 6; slice 6), on both Market
 // fixtures: the freeze, the claim-text check over every text of the frozen content, the admin
@@ -368,6 +369,7 @@ describe.each(FIXTURES)(
           ),
       } as unknown as AttributeRepository;
       const freeze = new FreezeRevision({
+        taxRules: fixedTaxRules(),
         familyResolver: fixedFamilyResolver(),
         attributes,
         policy,

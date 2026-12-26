@@ -25,6 +25,25 @@ export class ProductRevisionApproveRequest {
       'The named checks the reviewer ticked. Every check the row lists in `requiredChecks` must be here.',
   })
   checksConfirmed!: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    minLength: 10,
+    maxLength: 500,
+    description:
+      'Why the reviewer accepts a tax category other than the main category gives. Required when ' +
+      '`tax.differs` of the read is true (else 409 review.tax-reason-required); not stored otherwise.',
+  })
+  taxReason?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      '`tax.categoryDefault` of the read the reason is about. Another value now is 409 conflict.stale.',
+  })
+  taxDefaultSeen?: string | null;
 }
 
 export class ProductRevisionRequestChangesRequest {
@@ -159,8 +178,40 @@ class RevisionDecisionDto {
   supersededCause!: string | null;
   @ApiProperty({ nullable: true, type: String, description: 'The reason code of a send-back.' })
   reasonCode!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Why the reviewer accepted a tax category other than the category's.",
+  })
+  taxReason!: string | null;
   @ApiProperty({ enum: ['admin', 'seller', 'system'] }) decidedByKind!: string;
   @ApiProperty({ description: 'ISO instant.' }) decidedAt!: string;
+}
+
+class TaxDefaultSeenDto {
+  @ApiProperty({ nullable: true, type: String, description: 'null: the seller had to choose.' })
+  taxCategoryCode!: string | null;
+}
+
+class RevisionTaxDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The tax category the main category gives now; null: the seller must choose.',
+  })
+  categoryDefault!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: TaxDefaultSeenDto,
+    description: 'What it gave when the seller submitted; null: not recorded.',
+  })
+  atSubmit!: TaxDefaultSeenDto | null;
+  @ApiProperty({ nullable: true, type: String, description: "The seller's reason, or null." })
+  sellerReason!: string | null;
+  @ApiProperty({
+    description: 'The revision differs from what the category gives now: approving needs a reason.',
+  })
+  differs!: boolean;
 }
 
 class RevisionHistoryDto {
@@ -203,6 +254,7 @@ export class ProductRevisionAdminReadDto {
   })
   warnings!: string[];
   @ApiProperty({ type: AdminRevisionContentDto }) revision!: AdminRevisionContentDto;
+  @ApiProperty({ type: RevisionTaxDto }) tax!: RevisionTaxDto;
   @ApiProperty({
     type: [TopicRefBody],
     description: 'The topics of the revision and of the published one, each once.',

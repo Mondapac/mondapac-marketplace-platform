@@ -45,6 +45,7 @@ import {
   PlatformImportCheck,
   type PlatformImportCheckInput,
 } from './platform-import-check.use-case';
+import { fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `platform-import.check` in memory on both Market fixtures (catalog design 14a): what a check
 // stores and, as important, what it never touches. The database behaviour is in test/db.
@@ -155,6 +156,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
     } as unknown as ProductFamilyResolver;
     const handlers = { simple: simpleProductType, configurable: configurableProductType };
     const useCase = new PlatformImportCheck(gate, {
+      taxRules: fixedTaxRules({ [categoryId(1)]: policy.taxCategoryCodes(market)[0]! }),
       unitOfWork,
       familyResolver,
       importJobs,
