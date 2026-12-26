@@ -2001,6 +2001,9 @@ root layouts, whatever the way: a link, `router.push`, Back, Forward or the assi
   Back to the confirmation, or a reload of it, shows the order's number and state, not its lines.
 - **Signed-in buyers** see the address step at once: the checkout layout reads the session and the address book
   on the server (`src/storefront/customer-source.ts`), only when the browser has a session cookie.
+- **No `loading.tsx` under `app/(checkout)`.** The layout already waits for what the page reads, so it saves no
+  time. With one, the page arrives hidden and the store's first update can make React draw it a second time
+  beside the hidden copy (`test/loading-boundaries.spec.ts`).
 - **Different for the buyer:** a page load on the way in and out, and an open assistant chat closes. The pages
   look the same.
 - Real browser test: `packages/storefront-e2e/checkout-document.e2e.ts`.
