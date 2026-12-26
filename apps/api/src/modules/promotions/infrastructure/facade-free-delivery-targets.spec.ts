@@ -14,7 +14,7 @@ const seller = (n: number): Id<'Seller'> => {
 const targets = (sellerSummaries: jest.Mock, areasOf: jest.Mock = jest.fn()) =>
   new FacadeFreeDeliveryTargets(
     { directoryOf: () => Promise.resolve({ areasOf }) } as unknown as ServiceAreaReader,
-    { sellerSummaries } as unknown as SellersFacade,
+    { sellerSummaries },
   );
 
 describe('FacadeFreeDeliveryTargets', () => {

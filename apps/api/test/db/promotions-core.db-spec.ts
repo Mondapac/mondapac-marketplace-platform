@@ -969,7 +969,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
           unknownSellers: () => Promise.resolve([]),
         },
       }).execute(admin, {
-        expectedVersion: (row[0]?.version as number | undefined) ?? 0,
+        expectedVersion: row[0]?.version ?? 0,
         ...input,
       });
     };
