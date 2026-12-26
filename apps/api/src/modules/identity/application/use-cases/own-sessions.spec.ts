@@ -13,6 +13,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../../../test/support/test-config';
+import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
 import type { AccessDecision, AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
@@ -54,7 +55,11 @@ const NEW_DEVICE = id<'Session'>('01990000-0000-7000-8000-00000000a007');
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 12 * 3600 };
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const policy = new MarketConfigIdentityPolicy(markets);
-const composer = new CatalogueMailComposer(markets, loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS));
+const composer = new CatalogueMailComposer(
+  markets,
+  loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
+  NO_EDITED_MAIL_TEXTS,
+);
 const keys: ThrottleKeys = {
   account: (market, population, email) => Buffer.from(`${market.marketId}|${population}|${email}`),
   accountOrigin: (market, population, email, origin) =>

@@ -194,7 +194,7 @@ export class SendLinkMail extends UseCase<
     // The template/population pairs are checked at runtime by the composer (a missing key throws,
     // so the delivery is retried and dead-lettered); E15 is only ever requested for a seller owner
     // and `skipReason` skips it for any other population.
-    const composed = this.deps.composer.compose(market, {
+    const composed = await this.deps.composer.compose(market, {
       template: mail.template,
       population,
       url: url.toString(),
@@ -202,12 +202,9 @@ export class SendLinkMail extends UseCase<
     } as IdentityMail);
     const sender = policy.mailSender(market);
     await this.deps.transport.send({
-      mail: composed.mail,
+      ...composed,
       to: recipientOf(account!, input.purpose),
       from: sender,
-      subject: composed.subject,
-      text: composed.text,
-      family: composed.family,
       marketId: market.marketId,
     });
 

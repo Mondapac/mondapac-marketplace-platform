@@ -34,7 +34,7 @@ import { ConfigNotificationsPolicy } from '../infrastructure/config-notification
 import type { DraftSource } from './mail-text-draft-flow';
 import type { MailTextDependencies } from './mail-text-editing';
 import { reviewValues } from './mail-text-publish-flow';
-import { HISTORY_PAGE } from './mail-text-read-flow';
+import { HISTORY_PAGE, readMailTextSummaries } from './mail-text-read-flow';
 import { MailTextReverter } from './mail-text-reverter';
 import { DiscardMailTextDraft } from './use-cases/discard-mail-text-draft.use-case';
 import { ListMailTexts } from './use-cases/list-mail-texts.use-case';
@@ -147,6 +147,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
           counted.push(mail);
           return Promise.resolve(2);
         },
+        outdatedMailKeys: () => Promise.resolve(new Map()),
       },
       policy,
       clock,
@@ -674,10 +675,9 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         ...row,
         published: { text: {}, baseFingerprint: 'a'.repeat(64) },
       } as never);
-      const listed = await new ListMailTexts(gate, deps).execute(admin, {});
+      const listed = await readMailTextSummaries(deps, admin);
       if (!listed.ok) throw new Error('no list');
-      const { isEditingOn, mails } = listed.value;
-      expect(isEditingOn).toBe(true);
+      const mails = listed.value;
       expect(new Set(mails.map(({ mailId }) => mailId))).toEqual(new Set(Object.keys(MAILS)));
       const states = Object.keys(MAILS).map(
         (mail) => mailDefinition(mail as RegisteredMailId).states?.length ?? 1,
@@ -688,14 +688,14 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         editability: 'editable',
         isEdited: true,
         hasDraft: true,
-        attention: 'misfit',
+        attention: ['misfit'],
         version: 3,
         subject: words(SHIPPED).texts.subject,
         changedByName: 'Ada',
       });
       expect(shown(CART)).toMatchObject({
         isEdited: false,
-        attention: null,
+        attention: [],
         changedAt: null,
         version: 0,
       });

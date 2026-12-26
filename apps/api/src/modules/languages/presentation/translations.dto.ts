@@ -365,8 +365,11 @@ export class ImportRefusedRowBody {
       'rejected',
       'conflict',
       'human-only',
+      'ai-draft',
       'marks-invalid',
     ],
+    description:
+      '`conflict`: somebody changed the translation after the file was made, or during the import',
   })
   code!: string;
   @ApiProperty({
@@ -383,6 +386,11 @@ export class TranslationImportReportBody {
   @ApiProperty() dryRun!: boolean;
   @ApiProperty() asDraft!: boolean;
   @ApiProperty() aiDrafts!: boolean;
+  @ApiProperty({
+    description:
+      'A translator file without the Version column: a translation that changed after the file was made is not noticed',
+  })
+  withoutVersions!: boolean;
   @ApiProperty({ description: 'Data rows of the sheet that were not blank' }) rowsRead!: number;
   @ApiProperty({ description: 'Saved as Reviewed: buyers see them' }) reviewed!: number;
   @ApiProperty({ description: 'Saved as Needs approval: a second person approves them' })

@@ -77,19 +77,16 @@ export class SendEmailChangeRequestedMail extends UseCase<
         reason: 'email-change.superseded',
       });
     } else {
-      const composed = this.deps.composer.compose(market, {
+      const composed = await this.deps.composer.compose(market, {
         template: 'email-change-requested',
         population: 'customer',
         maskedEmail: maskEmailAddress(pending),
         changedAt: input.occurredAt,
       });
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
       output = await finish(unitOfWork, context, input.delivery, {

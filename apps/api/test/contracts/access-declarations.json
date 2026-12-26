@@ -901,6 +901,7 @@
   { "name": "languages.read-language-preview", "rule": "anonymous" },
   { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
+  { "name": "languages.read-outdated-mail-keys", "rule": "anonymous" },
   { "name": "languages.read-page-texts", "rule": "anonymous" },
   { "name": "languages.read-panel-languages", "rule": "anonymous" },
   { "name": "languages.read-panel-sign-in-texts", "rule": "anonymous" },

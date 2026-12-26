@@ -2,6 +2,7 @@ import type { MailFamily } from '../layout/email-tokens';
 import type { MailMessage } from '../mail-transport';
 import {
   composeMail,
+  mailKey,
   type ComposedParts,
   type FollowedTexts,
   type MailValues,
@@ -36,7 +37,7 @@ export function composeInForce(
   return {
     mail,
     family: texts.family,
-    ...composeMail(mail, texts, values, translated),
+    ...composeMail(mailKey(mail, stateId), texts, values, translated),
   };
 }
 

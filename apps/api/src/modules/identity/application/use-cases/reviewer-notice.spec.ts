@@ -17,6 +17,7 @@ import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
 } from '../../../../../test/support/test-config';
+import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
 import type { AccessDeclaration } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadLocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
@@ -101,7 +102,11 @@ const EVERY_FACTOR: ActiveSecondFactorReader = {
 };
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const policy = new MarketConfigIdentityPolicy(markets);
-const composer = new CatalogueMailComposer(markets, loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS));
+const composer = new CatalogueMailComposer(
+  markets,
+  loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
+  NO_EDITED_MAIL_TEXTS,
+);
 
 const id = <T extends string>(text: string): Id<T> => {
   const parsed = parseId(text);
@@ -325,7 +330,7 @@ describe.each(TEST_MARKETS)('the reviewer notice in market %s (identity design 8
     });
 
     const transport = s.transport as ScriptedTransport;
-    const expected = expectedMail();
+    const expected = await expectedMail();
     expect(transport.attempts).toEqual([
       {
         to: reviewer(1).email,
@@ -498,7 +503,7 @@ describe.each(TEST_MARKETS)('the reviewer notice in market %s (identity design 8
     for (const secret of [reviewer(1).email, reviewer(2).email, CANARY_EMAIL, CANARY_NAME]) {
       expect(lines).not.toContain(secret);
     }
-    expect(lines).not.toContain(expectedMail().subject);
+    expect(lines).not.toContain((await expectedMail()).subject);
   });
 
   // K9

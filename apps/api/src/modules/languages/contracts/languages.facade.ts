@@ -49,6 +49,11 @@ export interface LanguagesFacade {
    */
   mailLanguageCount(context: CallContext, mail: string): Promise<number | null>;
   /**
+   * The translation keys of mails whose translation is behind the English in some added languages of the
+   * Market, with those languages, in one read; null when the store cannot be read. Rule `anonymous`: no text.
+   */
+  outdatedMailKeys(context: CallContext): Promise<ReadonlyMap<string, readonly string[]> | null>;
+  /**
    * The Reviewed texts of one page in a Published language, by key, or null for the default
    * language, a language that is not Published or a store that cannot be read: the buyer then reads
    * the page's English (the safe value). A key with no entry shows its English. Rule `anonymous`.

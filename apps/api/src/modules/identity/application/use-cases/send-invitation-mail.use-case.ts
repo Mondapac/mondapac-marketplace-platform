@@ -139,7 +139,7 @@ export class SendInvitationMail extends UseCase<
     const minted = this.deps.invitationTokens.issue();
     const url = new URL(target);
     url.hash = minted.token;
-    const composed = this.deps.composer.compose(
+    const composed = await this.deps.composer.compose(
       market,
       kind === 'staff'
         ? {
@@ -151,12 +151,9 @@ export class SendInvitationMail extends UseCase<
         : { template: 'invitation', population, url: url.toString(), lifetimeMinutes },
     );
     await this.deps.transport.send({
-      mail: composed.mail,
+      ...composed,
       to: email.typed,
       from: policy.mailSender(market),
-      subject: composed.subject,
-      text: composed.text,
-      family: composed.family,
       marketId: market.marketId,
     });
 

@@ -214,6 +214,7 @@ export interface TranslationFileRow {
     readonly text: string;
     readonly status: TranslationStatus;
     readonly aiDraft: boolean;
+    readonly version: number;
   } | null;
 }
 
@@ -304,6 +305,11 @@ export interface TranslationRepository {
     prefix: string,
     languages: readonly string[],
   ): Promise<number>;
+  /** The texts of the mails, by key and language, whose English changed since they were written. */
+  changedMailTexts(
+    market: MarketContext,
+    languages: readonly string[],
+  ): Promise<readonly { readonly key: string; readonly language: string }[]>;
   /** The keys whose name starts with `prefix`, of every kind and state (a page sync's view). */
   keysWithPrefix(market: MarketContext, prefix: string): Promise<readonly TranslationKeyRecord[]>;
   /**

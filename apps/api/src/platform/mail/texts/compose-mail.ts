@@ -7,7 +7,7 @@ import type { MailPart, MailPhrase, MailTexts, TextPart, ValuePart } from './mai
 // is ever read for it, so a translated mail is laid out like the English one. The one exception is a row
 // the platform writes (`rows`): its shape "Label: value" makes it a fact.
 
-/** Texts of a language by translation key (`<mail id>.<part id>`). */
+/** Texts of a language by translation key ({@link partKey}). */
 export type PartTexts = Readonly<Record<string, string>>;
 
 /** The translations of a language, each with the English it was written or approved for. */
@@ -31,9 +31,13 @@ export interface ComposedParts {
   readonly translated: boolean;
 }
 
-/** The translation key of a part, or of a phrase. */
-export const partKey = (mailId: string, part: Pick<MailPart, 'id'>): string =>
-  `${mailId}.${part.id}`;
+/** What the translation keys of a mail start with: two states of a mail never share a text. */
+export const mailKey = (mailId: string, stateId: string | null): string =>
+  stateId === null ? mailId : `${mailId}.${stateId}`;
+
+/** The translation key of a part, or of a phrase; `mail` is the mail's {@link mailKey}. */
+export const partKey = (mail: string, part: Pick<MailPart, 'id' | 'key'>): string =>
+  part.key ?? `${mail}.${part.id}`;
 
 export const isValuePart = (part: MailPart): part is ValuePart => 'value' in part;
 
@@ -103,19 +107,21 @@ function plainOf(entry: Filled, next: Filled | undefined): string {
   }
   const { part, text, value } = entry;
   if (part.type === 'items') return `${text}:\n${value}`;
-  if (part.type === 'code') return `${text}:\n${value}`;
+  if (part.type === 'code') return part.apart ? `${text}\n\n${value}` : `${text}:\n${value}`;
   if (part.type !== 'button' || part.inline === true) return `${text}: ${value}`;
   const note = noteOf(next, 'button-note');
   return `${text}${note === null ? '' : ` (${note.text})`}:\n${value}`;
 }
 
-const SEPARATOR = { line: '\n', space: ' ' } as const;
+/** Between two texts of one line: a full stop of a script without spaces takes none after it. */
+const spaceAfter = (text: string): string => (/[。！？]$/u.test(text) ? '' : ' ');
 
 function plainTextOf(entries: readonly Filled[]): string {
   let text = '';
   entries.forEach((entry, index) => {
     if (entry.part.type === 'subject' || entry.part.type === 'button-note') return;
-    if (text !== '') text += entry.part.gap === undefined ? '\n\n' : SEPARATOR[entry.part.gap];
+    const { gap } = entry.part;
+    if (text !== '') text += gap === undefined ? '\n\n' : gap === 'line' ? '\n' : spaceAfter(text);
     text += plainOf(entry, entries[index + 1]);
   });
   return `${text}\n`;
@@ -146,7 +152,10 @@ function pushFact(blocks: MailBlock[], label: string, value: string): void {
 function pushParagraph(blocks: MailBlock[], text: string, gap: MailPart['gap']): void {
   const last = blocks.at(-1);
   if (gap === 'space' && last?.kind === 'paragraph') {
-    blocks[blocks.length - 1] = { kind: 'paragraph', text: `${last.text} ${text}` };
+    blocks[blocks.length - 1] = {
+      kind: 'paragraph',
+      text: `${last.text}${spaceAfter(last.text)}${text}`,
+    };
   } else {
     blocks.push({ kind: 'paragraph', text });
   }
@@ -171,9 +180,13 @@ function asSentence(text: string): string {
   return `${capitalised(text)}${stop}`;
 }
 
-/** The hidden preview line: the first sentence of the first paragraph, without its greeting. */
+/**
+ * The hidden preview line: the first sentence of the first paragraph, without its greeting, or the
+ * text above a code. Never the code.
+ */
 function previewOf(lead: Filled | undefined, heading: string): string {
   if (lead === undefined) return heading;
+  if (lead.part.type === 'code') return asSentence(lead.text.replace(/\s*[:：]$/u, ''));
   const first = lead.text.split(/(?<=[.!?؟।])\s+(?=[\p{Lu}\p{Lo}"'(«“])|(?<=[。！？])/u)[0]!;
   const greeting = 'greeting' in lead.part && lead.part.greeting === true;
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
@@ -207,6 +220,13 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         case 'detail':
           blocks.push({ kind: 'detail', text });
           break;
+        case 'row': {
+          // Its first colon, of any script, ends the label.
+          const [label, words] = text.split(/[:：]\s*(.*)/su);
+          if (label === undefined || !words) blocks.push({ kind: 'paragraph', text });
+          else pushFact(blocks, label.trim(), words);
+          break;
+        }
         case 'small-print':
           smallPrint.push(text);
           break;
@@ -241,7 +261,10 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         break;
       }
       case 'code':
-        blocks.push({ kind: 'paragraph', text: `${label}:` }, { kind: 'code', code: value });
+        blocks.push(
+          { kind: 'paragraph', text: entry.part.apart ? label : `${label}:` },
+          { kind: 'code', code: value },
+        );
         break;
       case 'button': {
         const note = noteOf(next, 'button-note');
@@ -260,7 +283,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
     family: texts.family,
     heading,
     preheader: previewOf(
-      entries.find(({ part }) => part.type === 'paragraph'),
+      entries.find(({ part }) => part.type === 'paragraph' || part.type === 'code'),
       heading,
     ),
     blocks,
@@ -277,6 +300,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
  * without its value is left out. `translated` is used only when it has every part and phrase, each for the
  * English of `texts`. A
  * mail with phrases gives `values` as a function: it gets their texts, by id, in the mail's language.
+ * `mailId` is the mail's {@link mailKey}.
  */
 export function composeMail(
   mailId: string,

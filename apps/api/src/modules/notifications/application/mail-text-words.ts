@@ -64,6 +64,9 @@ export function keepsTranslations(before: EditedMailText, after: EditedMailText)
   );
 }
 
+/** Every word a text says, to search in. */
+export const spokenWords = (text: EditedMailText): string => [...wordsOf(text).values()].join('\n');
+
 /** One part whose words differ between two texts; null where the part is not in the mail. */
 export interface ChangedPart {
   readonly part: string;

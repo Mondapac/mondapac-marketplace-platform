@@ -22,12 +22,16 @@ export const PANEL_KEY_PREFIX: Readonly<Record<Panel, string>> = {
 export const panelOfKey = (key: string): Panel | null =>
   PANELS.find((panel) => key.startsWith(PANEL_KEY_PREFIX[panel])) ?? null;
 
-/** One translatable text of the code: its key, its English and the English's fingerprint. */
-export interface ManifestKey {
+/** A text to translate: its key, its English and the English's fingerprint. */
+export interface TranslatableText {
   readonly key: string;
-  readonly kind: TranslationKind;
   readonly english: string;
   readonly fingerprint: string;
+}
+
+/** One translatable text of the code. */
+export interface ManifestKey extends TranslatableText {
+  readonly kind: TranslationKind;
 }
 
 /**

@@ -97,6 +97,12 @@ import {
   SELLER_SIGN_UP_MANAGE_PERMISSION,
   SELLER_SIGN_UP_VIEW_PERMISSION,
 } from '../seller-sign-up-setting/types.ts';
+import {
+  EMAIL_TEXTS_EDIT,
+  EMAIL_TEXTS_PUBLISH,
+  EMAIL_TEXTS_VIEW,
+  EMAILS_HREF,
+} from '../mail-texts/types.ts';
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 import {
@@ -453,6 +459,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: OWN_AMOUNTS_HREF.areas,
         view: [PROMOTIONS_MANAGE],
         manage: [PROMOTIONS_MANAGE],
+      },
+    ],
+  },
+  {
+    id: 'messages',
+    labelKey: 'settings.hub.group.messages',
+    icon: 'mail',
+    links: [
+      {
+        id: 'emails',
+        labelKey: 'settings.hub.link.emails',
+        descriptionKey: 'settings.hub.about.emails',
+        keywordsKey: 'settings.hub.words.emails',
+        href: EMAILS_HREF,
+        view: [EMAIL_TEXTS_VIEW],
+        manage: [EMAIL_TEXTS_EDIT, EMAIL_TEXTS_PUBLISH],
       },
     ],
   },

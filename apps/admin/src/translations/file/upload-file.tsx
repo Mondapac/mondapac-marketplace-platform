@@ -231,6 +231,9 @@ export function UploadTranslatorFile({
           <Banner tone={report.refused > 0 ? 'attention' : saved === 0 ? 'info' : 'success'}>
             {outcome}
           </Banner>
+          {report.dryRun && report.withoutVersions && report.replaced + report.confirmed > 0 ? (
+            <Banner tone="attention">{t('without-versions')}</Banner>
+          ) : null}
           <ImportTiles tiles={tilesOf(report, number, t)} />
           {report.replaced + report.confirmed + report.newClaims + report.kept + report.doubtful ===
           0 ? null : (
