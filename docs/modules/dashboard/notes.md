@@ -1137,3 +1137,9 @@ The two cards: "The added cards in the panel" below. The existing cards and read
   (`FE-20261226-certificates-ending-list`).
 - **Left for later:** `FE-20261226-net-sales-in-analytics`, `FE-20261226-system-requests-count-abort`,
   `FE-20261226-work-queue-cost-over-cap-limit`, `FE-20261226-work-queue-due-soon-order`.
+
+## The section `seller-sign-ups` (seller sign-up PR 4.2, 2026-12-26)
+
+`GET dashboard/admin/kpis?sections=seller-sign-ups` answers `sellerSignUps`, read only when named, so the dashboard itself does
+not pay for it. Null without `sellers.seller.view` or `identity.seller-access.view`. Definitions: docs/modules/reporting/notes.md,
+"The seller sign-up funnel".

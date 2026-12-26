@@ -1507,3 +1507,9 @@ FE-20261222-related-products-picked-follow-match.
 `offerChanges` (pending edits of live Offers), `offerPostReviews` (open checks after publication)
 and `dietReviews` (open diet reviews). Each counts what its list's open rows are. Definitions:
 dashboard notes.
+
+## When a seller first had a product on sale (seller sign-up PR 4.2, 2026-12-26)
+
+`sellersFirstOnSale` on the catalog facade (rule `system`, at most 200 ids) answers the first time an Offer of each seller was
+published. Used only by reporting's sign-up funnel. It also reads
+deleted Offers, which no index by seller covers; the index waits for volume (`FE-20261226-sellers-first-on-sale-index`).

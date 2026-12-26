@@ -213,7 +213,10 @@ export class AdminDashboardController {
       'histories are loaded and the ledger is ready, or below 80% of the orders or their GMV; keys ' +
       '`commission-payouts.settlement.view`, `reporting.delivery-report.view` and ' +
       '`promotions.promotion.manage` together), `commission` (read only by name: the commission ' +
-      'alone; key `commission-payouts.settlement.view`), and `health` (live listings and out of stock, ' +
+      'alone; key `commission-payouts.settlement.view`), `sellerSignUps` (read only by name: how far ' +
+      'the sellers got who signed up with an emailed code in the period, as they stand now, updated ' +
+      'hourly, with the median time between the stages; keys `sellers.seller.view` and ' +
+      '`identity.seller-access.view`), and `health` (live listings and out of stock, ' +
       'certificates expiring in 30 Market days, payout holds, dispute rate; each under its ' +
       "owner's key). A section the admin holds no key for is null. One that fails or takes over " +
       '1.5 s is `status: error` and the others still answer. Days are ' +
@@ -221,7 +224,7 @@ export class AdminDashboardController {
       '(`from` and `to`, Market days, both included) is at most 13 calendar months and ends by ' +
       "the Market's today; it is compared with as many days just before it. " +
       'With `sections`, only the named ones are read and the others are null; left out, all of ' +
-      'them answer but `netRevenue`, `commission` and `highlights` (one figure of each Analytics page and the one before it, ' +
+      'them answer but `netRevenue`, `commission`, `sellerSignUps` and `highlights` (one figure of each Analytics page and the one before it, ' +
       "under the keys of that figure's card), which are read only by name. " +
       'An unknown, repeated or empty name is validation.failed.',
   })

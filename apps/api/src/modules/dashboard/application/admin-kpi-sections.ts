@@ -7,6 +7,7 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../../commission-payouts';
+import { SELLER_ACCESS_VIEW } from '../../identity';
 import { MARKETING_CAMPAIGN_VIEW, MARKETING_SELLER_REFERRAL_VIEW } from '../../marketing';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
 import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../../promotions';
@@ -66,6 +67,8 @@ export const ADMIN_KPI_SECTION_KEYS = {
   commission: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
   'abandoned-carts': [ORDERING_ORDER_VIEW.key],
   reviews: [REVIEWS_SETTINGS_VIEW.key],
+  // Counts of sign-ups, under the two keys of the Sellers list. Read only by name.
+  'seller-sign-ups': [SELLERS_SELLER_VIEW.key, SELLER_ACCESS_VIEW.key],
   'top-sellers': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
   'top-categories': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
   // The numbers of `health`.
@@ -97,9 +100,12 @@ export const ADMIN_KPI_SECTIONS = Object.keys(
 export const isHighlightSection = (name: AdminKpiSectionName): boolean =>
   name.startsWith('highlight-');
 
-/** The sections a call without `sections` leaves out: the highlights and the net revenue figure. */
+/** The sections a call without `sections` leaves out: the highlights, net revenue and seller sign-ups. */
 export const isReadOnlyByName = (name: AdminKpiSectionName): boolean =>
-  name === 'net-revenue' || name === 'commission' || isHighlightSection(name);
+  name === 'net-revenue' ||
+  name === 'commission' ||
+  name === 'seller-sign-ups' ||
+  isHighlightSection(name);
 
 /** Why a `sections` list is refused (the `details.fields` shape of a 400). */
 export interface SectionsRefusal {

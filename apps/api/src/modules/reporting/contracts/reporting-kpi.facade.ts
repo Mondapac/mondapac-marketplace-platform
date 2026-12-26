@@ -36,6 +36,7 @@ import type { MonthlyTargetAnswer } from '../application/use-cases/view-marketpl
 import type { OnTimeRateAnswer } from '../application/use-cases/view-marketplace-on-time-rate.use-case';
 import type { SellerOrdersAnswer } from '../application/use-cases/view-marketplace-seller-orders.use-case';
 import type { SellerSalesAnswer } from '../application/use-cases/view-marketplace-seller-sales.use-case';
+import type { SellerSignUpsAnswer } from '../application/use-cases/view-marketplace-seller-sign-ups.use-case';
 import type { ActiveSellersAnswer } from '../application/use-cases/view-marketplace-active-sellers.use-case';
 import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
@@ -107,6 +108,13 @@ export type { CampaignLinkSalesAnswer, CouponsAnswer, NewBuyersAnswer, RunningDi
 export type { FriendReferralsAnswer, ShopReferralsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
+export type { SellerSignUpsAnswer };
+export { SELLER_SIGN_UP_STAGES } from '../domain/seller-sign-ups';
+export type {
+  SellerSignUpFunnel,
+  SellerSignUpStage,
+  SellerSignUpStageFigures,
+} from '../domain/seller-sign-ups';
 export type {
   OnTimeRateAnswer,
   ActiveSellersAnswer,
@@ -208,6 +216,17 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<ShoppingFunnelAnswer, KpiFailure>>;
+
+  /**
+   * The seller sign-up funnel (seller sign-up 4.2): the sign-ups with an emailed code started in the
+   * period's Market days, as they stand now, from the first code to the first sale, each stage within
+   * the one before, with the median time between them. A share or a median of fewer than five is null.
+   * Counts only: keys `sellers.seller.view` and `identity.seller-access.view`, platform admin only.
+   */
+  marketplaceSellerSignUps(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<SellerSignUpsAnswer, KpiFailure>>;
 
   /**
    * The reviews the Market published in the last 30 Market days against the 30 before (dashboards

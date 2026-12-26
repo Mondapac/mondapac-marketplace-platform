@@ -100,6 +100,7 @@ describe('the Analytics > Sellers page', () => {
       'finance',
       'top-sellers',
       'sellers-at-risk',
+      'seller-sign-ups',
     ]);
   });
 
