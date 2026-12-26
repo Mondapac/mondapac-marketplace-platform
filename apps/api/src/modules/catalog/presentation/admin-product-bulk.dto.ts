@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ADMIN_PRODUCT_BRAND_STATES,
   ADMIN_PRODUCT_PHOTO_FILTERS,
+  ADMIN_PRODUCT_TAX_FILTERS,
   ADMIN_PRODUCT_VIEWS,
   LISTED_STATUSES,
 } from '../application/use-cases/admin-products-list.use-case';
@@ -49,6 +50,12 @@ export class AdminProductSelectorDto {
     description: 'Products whose shown photos carry a quality warning.',
   })
   photo?: string;
+
+  @ApiPropertyOptional({
+    enum: ADMIN_PRODUCT_TAX_FILTERS,
+    description: 'Published products whose tax category differs from their category’s.',
+  })
+  tax?: string;
 }
 
 export class AdminProductBulkRequest {

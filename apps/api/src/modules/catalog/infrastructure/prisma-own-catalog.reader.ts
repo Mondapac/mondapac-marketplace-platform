@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MeasureSettings } from '@mondapac/shared-kernel';
 import { instantRangeOn } from '../../../platform/list-query';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { readTaxDefaultsFrom } from './tax-defaults.read';
 import type { Prisma } from '../../../generated/prisma/client';
 import type {
   ListPage,
@@ -26,12 +27,6 @@ import type {
 } from '../application/ports/own-catalog.reader';
 import type { CatalogMarketPolicy } from '../application/ports/catalog-market-policy';
 import type { FamilyGroup } from '../domain/attribute-family';
-import {
-  taxDefaultsOf,
-  type TaxDefaultOf,
-  type TaxRuleValue,
-  type TaxTreeNode,
-} from '../domain/category-tax-rule';
 import type { Offer, OfferStatus } from '../domain/offer';
 import type { Product, ProductStatus } from '../domain/product';
 import type { WorkingCopy } from '../domain/working-copy';
@@ -985,33 +980,17 @@ export class PrismaOwnCatalogReader implements OwnCatalogReader {
     return { fields, categories: await this.productCategories(market) };
   }
 
-  /** Over categories of any status: a rule may sit on a hidden or archived ancestor. */
-  async #taxDefaults(market: MarketContext): Promise<TaxDefaultOf> {
-    const tx = this.prisma.tx(market);
-    const where = { marketId: market.marketId };
-    const rules = await tx.catalogCategoryTaxRule.findMany({
-      where,
-      select: { categoryId: true, choice: true, taxCategoryCode: true },
-    });
-    if (rules.length === 0) return () => null;
-    const nodes = await tx.catalogPlatformCategory.findMany({
-      where,
-      select: { id: true, parentId: true, status: true, mergedIntoId: true },
-    });
-    return taxDefaultsOf(
-      nodes as TaxTreeNode[],
-      new Map(rules.map((rule) => [rule.categoryId, rule as TaxRuleValue])),
-      this.policy.taxCategoryCodes(market),
-    );
-  }
-
   async productCategories(market: MarketContext): Promise<readonly ProductFormCategory[]> {
     const categories = await this.prisma.tx(market).catalogPlatformCategory.findMany({
       where: { marketId: market.marketId, status: 'active', publishedRevisionId: { not: null } },
       include: { publishedRevision: { include: { names: true } } },
       orderBy: { slug: 'asc' },
     });
-    const taxDefaultOf = await this.#taxDefaults(market);
+    const { defaultOf: taxDefaultOf } = await readTaxDefaultsFrom(
+      this.prisma,
+      market,
+      this.policy.taxCategoryCodes(market),
+    );
     return categories.map((row) => ({
       categoryId: row.id,
       parentId: row.parentId,

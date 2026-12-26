@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-tax-acceptance-reason-shown",
+  "area": "catalog",
+  "title": "Show the reason of an accepted tax difference",
+  "desc": "The reason an admin gave when accepting that a product's tax differs from its category is stored but shown nowhere. Show it, with who and when, on the version review page under \"Accepted difference from the category\" and on the product page.",
+  "src": "Tax section PR 1.5, review by Reza (26 Dec 2026)",
+  "date": "2026-12-26",
+  "trig": "When PR 1.6 (correcting a product's tax) opens the product page for tax work",
+  "prio": "P3",
+  "status": "موکول"
+}

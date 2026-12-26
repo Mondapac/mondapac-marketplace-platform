@@ -5455,6 +5455,27 @@ describe('relay of the product list', () => {
     expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/products');
   });
 
+  it('forwards the tax filter of the list and its export, and only its two values', async () => {
+    const upstream = upstreamOk();
+    for (const query of ['tax=differs', 'tax=accepted']) {
+      upstream.mockClear();
+      await relay(config, get(`catalog/admin/products?${query}`), path, upstream);
+      await relay(
+        config,
+        get(`catalog/admin/products/export?columns=tax%2Ctax-check&${query}`),
+        [...path, 'export'],
+        upstream,
+      );
+      expect(upstream.mock.calls.map((entry) => entry[0])).toEqual([
+        `http://api.test/catalog/admin/products?${query}`,
+        `http://api.test/catalog/admin/products/export?columns=tax%2Ctax-check&${query}`,
+      ]);
+    }
+    upstream.mockClear();
+    await relay(config, get('catalog/admin/products?tax=same'), path, upstream);
+    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/products');
+  });
+
   it('relays the public category tree and the thumbnail of one product photo, GET only', async () => {
     const upstream = upstreamOk();
     expect(

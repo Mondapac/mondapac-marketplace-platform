@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ADMIN_PRODUCT_TAX_FILTERS,
   ADMIN_PRODUCT_VIEWS,
   LISTED_STATUSES,
 } from '../application/use-cases/admin-products-list.use-case';
@@ -32,6 +33,9 @@ export class SavedFilterConditionsDto {
 
   @ApiPropertyOptional({ format: 'uuid' })
   sellerId?: string;
+
+  @ApiPropertyOptional({ enum: ADMIN_PRODUCT_TAX_FILTERS })
+  tax?: string;
 }
 
 export class SavedFilterPayloadDto {

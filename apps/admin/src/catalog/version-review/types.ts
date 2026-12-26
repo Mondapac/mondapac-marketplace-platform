@@ -116,8 +116,13 @@ export interface RevisionTax {
   /** What it gave when the seller submitted; null when that was not recorded. */
   readonly atSubmit: { readonly taxCategoryCode: string | null } | null;
   readonly sellerReason: string | null;
-  /** Differs from what the category gives now: approving needs a reason. */
+  /** Differs from what the category gives now: approving needs a reason, unless `accepted`. */
   readonly differs: boolean;
+  /**
+   * An admin accepted this difference before and the version does not touch it: no reason is
+   * needed. Absent from an API that does not know it yet.
+   */
+  readonly accepted?: boolean;
 }
 
 /** GET catalog/admin/products/:p/revisions/:r */

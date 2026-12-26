@@ -42,6 +42,7 @@ import { FakeClaimEvaluator, allowedDecision } from '../support/catalog-tag-fake
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { PrismaProductTaxAcceptanceStore } from '../../src/modules/catalog/infrastructure/prisma-product-tax-acceptance.store';
 import { PrismaCategoryTaxRuleStore } from '../../src/modules/catalog/infrastructure/prisma-category-tax-rule.store';
 import { PrismaCategoryTreeReader } from '../../src/modules/catalog/infrastructure/prisma-category-tree.reader';
 
@@ -262,6 +263,8 @@ describe.each(TEST_MARKETS)(
       approve = new ProductRevisionApprove(gate, {
         treeReader,
         taxRules,
+        taxAcceptances: new PrismaProductTaxAcceptanceStore(persistence.service),
+        ids: { next: <K extends string>() => uuid7() as Id<K> },
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,
@@ -292,6 +295,7 @@ describe.each(TEST_MARKETS)(
         policy,
         treeReader,
         taxRules,
+        taxAcceptances: new PrismaProductTaxAcceptanceStore(persistence.service),
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,
@@ -1311,6 +1315,7 @@ describe.each(TEST_MARKETS)(
           atSubmit: { taxCategoryCode: 't3' },
           sellerReason,
           differs: true,
+          accepted: false,
         });
         const at = (await productRow(productId)).version;
         const input = { productId, revisionId, version: at, checksConfirmed: ALL_CHECKS };
@@ -1329,6 +1334,53 @@ describe.each(TEST_MARKETS)(
         expect(await stored(revisionId)).toMatchObject({ accepted: reviewerReason });
         const after = await readRevision.execute(adminContext(), { productId, revisionId });
         expect(after.ok && after.value.history[0]?.decision?.taxReason).toBe(reviewerReason);
+        expect(after.ok && after.value.tax).toMatchObject({ differs: true, accepted: true });
+        const { rows } = await app.query(
+          `SELECT revision_id, tax_category_code, category_tax_code, reason, source, ended_at
+             FROM catalog.product_tax_acceptances WHERE market_id = $1 AND product_id = $2`,
+          [market.marketId, productId],
+        );
+        expect(rows).toEqual([
+          {
+            revision_id: revisionId,
+            tax_category_code: 't1',
+            category_tax_code: 't2',
+            reason: reviewerReason,
+            source: 'review',
+            ended_at: null,
+          },
+        ]);
+
+        // The next version leaves the tax alone: no second judgement, until the category's value
+        // is another one.
+        const resubmitted = async (name: string, description: string) => {
+          await saveCopy(productId, name, null, {
+            texts: { en: { name, description } },
+            taxReason: sellerReason,
+          });
+          const next = await submit.execute(sellerContext(), { productId, replacePending: true });
+          if (!next.ok) throw new Error(next.error.code);
+          return {
+            productId,
+            revisionId: next.value.revisionId,
+            version: (await productRow(productId)).version,
+            checksConfirmed: ALL_CHECKS,
+          };
+        };
+        // Another name may be another thing: judged again.
+        const renamed = await resubmitted('Date cakes', 'Sweet and soft');
+        expect(await approve.execute(adminContext(), renamed)).toEqual({
+          ok: false,
+          error: { code: 'review.tax-reason-required' },
+        });
+        const again = await resubmitted('Dates', 'Sweeter and softer');
+        await setRule('t3');
+        expect(await approve.execute(adminContext(), again)).toEqual({
+          ok: false,
+          error: { code: 'review.tax-reason-required' },
+        });
+        await setRule('t2');
+        expect(await approve.execute(adminContext(), again)).toEqual({ ok: true, value: {} });
       });
 
       it('records that the seller had to choose, and follows the category without a reason', async () => {

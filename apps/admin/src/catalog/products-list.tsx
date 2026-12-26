@@ -54,6 +54,7 @@ import {
   type Filters,
   type ListPagingMode,
   type OptionalColumn,
+  type ProductTax,
   type ProductsPage,
   type ViewCounts,
   type Query,
@@ -126,9 +127,12 @@ export function ProductsList({
   } = useSuperListQuery<Query>({
     defaultQuery: {
       ...DEFAULT_QUERY,
-      // The products of a brand or of an unlinked name are shown whatever their state.
+      // The products of a brand, of an unlinked name or of a tax check are shown whatever their
+      // state.
       view:
-        linkFilters.brandId === undefined && linkFilters.brandTextKey === undefined
+        linkFilters.brandId === undefined &&
+        linkFilters.brandTextKey === undefined &&
+        linkFilters.tax === undefined
           ? DEFAULT_QUERY.view
           : 'all',
       filters: linkFilters,
@@ -148,6 +152,9 @@ export function ProductsList({
   const [saved, setSaved] = useState<SavedFiltersAnswer | null>(null);
   const [dialog, setDialog] = useState<'save' | 'manage' | null>(null);
   const latest = useRef(0);
+  // The tax of every row shown so far: rows stay ticked over pages, and a bulk action names what
+  // the admin saw.
+  const seenTax = useRef(new Map<string, ProductTax>());
   const storageKey = prefsKey('admin', marketId, accountId, 'products-columns');
 
   useEffect(() => {
@@ -200,6 +207,9 @@ export function ProductsList({
         failureOf(result.failure.status, result.failure.code, result.failure.details?.fields ?? []),
       );
       return;
+    }
+    for (const { productId, tax } of result.body.items) {
+      if (tax != null) seenTax.current.set(productId, tax);
     }
     setAnswer(result.body);
   }, []);
@@ -384,6 +394,7 @@ export function ProductsList({
                 allMatching,
                 total: failure === null ? (answer?.total ?? 0) : 0,
               }}
+              taxOf={(id) => seenTax.current.get(id) ?? null}
               query={query}
               columns={columns}
               permissionKeys={permissionKeys}

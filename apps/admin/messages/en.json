@@ -11724,6 +11724,7 @@
           "scope": "Scope",
           "categoryId": "Category",
           "photo": "Photo status",
+          "tax": "Tax",
           "brandId": "Brand",
           "brandState": "Brand",
           "brandTextKey": "Brand"
@@ -11767,7 +11768,9 @@
           "scope": "Scope",
           "seller": "Seller",
           "created": "Created",
-          "tags": "Tags"
+          "tags": "Tags",
+          "tax": "Tax category",
+          "tax-check": "Tax check"
         },
         "up": "Move {column} up",
         "down": "Move {column} down",
@@ -11785,7 +11788,9 @@
         "scope": "Scope",
         "seller": "Seller",
         "created": "Created",
-        "tags": "Tags"
+        "tags": "Tags",
+        "tax": "Tax category",
+        "tax-check": "Tax check"
       },
       "status": {
         "published": "Active",
@@ -11801,6 +11806,52 @@
       },
       "photo": {
         "needs-attention": "Needs attention"
+      },
+      "tax": {
+        "differs": "Differs from category",
+        "accepted": "Accepted difference"
+      },
+      "tax-check": {
+        "same": "Same as category",
+        "differs": "Differs",
+        "accepted": "Accepted",
+        "not-set": "No category value to compare",
+        "category": "Category: {tax}"
+      },
+      "tax-dialog": {
+        "group": "{count, plural, one {# product} other {# products}}: {tax}. The category gives {category}.",
+        "reason": "Reason",
+        "reason-help": "{count, plural, one {Required. 10 to 500 characters. It is kept with this acceptance.} other {Required. 10 to 500 characters. The same reason is kept for every product.}}",
+        "cancel": "Cancel",
+        "accept": {
+          "title": "Accept the tax difference of {count, plural, one {# product} other {# products}}?",
+          "body": "{count, plural, one {It keeps its own tax category and no longer counts as different. It counts again when its tax category, or the one its category gives, changes.} other {They keep their own tax category and no longer count as different. A product counts again when its tax category, or the one its category gives, changes.}}",
+          "confirm": "Accept",
+          "left-out": "{n, number} of the {selected, number} selected products {n, plural, one {has} other {have}} a tax difference to accept. The others are left out.",
+          "done": "{count, plural, one {# product accepted.} other {# products accepted.}}"
+        },
+        "reopen": {
+          "title": "End the accepted tax difference of {count, plural, one {# product} other {# products}}?",
+          "body": "{count, plural, one {The accepted difference ends and the product counts as different from its category again. Its tax category does not change.} other {The accepted differences end and the products count as different from their categories again. Their tax categories do not change.}}",
+          "confirm": "End acceptance",
+          "left-out": "{n, number} of the {selected, number} selected products {n, plural, one {has} other {have}} an accepted difference. The others are left out.",
+          "done": "{count, plural, one {# product shows as different again.} other {# products show as different again.}}"
+        },
+        "skipped": "{count, number} skipped: {reasons}.",
+        "skip": {
+          "not-published": "no longer published",
+          "changed": "changed since this page loaded",
+          "already-accepted": "already accepted",
+          "not-offered": "with a tax category that is no longer offered",
+          "not-accepted": "without an accepted difference",
+          "other": "not changed"
+        },
+        "error": {
+          "denied": "You don’t have access to do this.",
+          "conflict": "Another admin was changing the same products. Try again.",
+          "invalid": "Some of these products can’t be found. Close this and reload the page.",
+          "unavailable": "That didn’t work. Reload the page to see what was saved, then try again."
+        }
       },
       "seller-platform": "Platform",
       "seller-unknown": "Unnamed seller",
@@ -11845,6 +11896,11 @@
         "menu": {
           "resume": "Activate",
           "pause": "Deactivate",
+          "tax-accept": "Accept tax difference…",
+          "tax-accept-help": "The products keep their own tax category",
+          "tax-reopen": "End accepted tax difference…",
+          "tax-reopen-help": "The products show as different again",
+          "tax-tick": "Not available with Select all. Tick up to {max, number} products instead.",
           "export": "Export…",
           "export-help": "CSV or XLSX, with the columns shown",
           "delete": "Delete…"
@@ -13551,6 +13607,7 @@
       },
       "tax": {
         "differs": "Differs from the product category",
+        "accepted": "Accepted difference from the category",
         "seller-chooses": "Seller must choose",
         "category-now": "Category's value now",
         "category-at-submit": "Category's value when submitted",
@@ -26087,6 +26144,13 @@
         "done": "{count, plural, =0 {There are no categories yet.} one {The only category has a tax rule.} other {All {total} categories have a tax rule.}}",
         "link": "Open categories",
         "permission": "Categories: view"
+      },
+      "products": {
+        "name": "Products whose tax differs from their category",
+        "open": "{count, plural, one {{open} product to check.} other {{open} products to check.}}",
+        "done": "No published product has an unaccepted tax difference.",
+        "link": "Open products",
+        "permission": "Products: view"
       },
       "sellers": {
         "name": "Sellers without a checked GST status",

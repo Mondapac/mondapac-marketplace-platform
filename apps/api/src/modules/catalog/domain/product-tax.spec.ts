@@ -1,4 +1,11 @@
-import { revisionTaxReason, taxDiffers, taxReasonOf } from './product-tax';
+import {
+  acceptanceStands,
+  countingAcceptance,
+  productTaxCheck,
+  revisionTaxReason,
+  taxDiffers,
+  taxReasonOf,
+} from './product-tax';
 
 // The tax category of a product against its category's (ADR-0073 decision 8): when a reason is
 // asked for, when it is dropped, and what a reason may look like. Codes come from the caller.
@@ -75,5 +82,54 @@ describe.each([
     expect(ask({ published: { ...content, categoryIds: ['main'] } }).ok).toBe(true);
     expect(ask({ published: { ...content, categoryIds: ['second', 'main'] } }).ok).toBe(false);
     expect(ask({ published: { ...content, taxCategoryCode: other } }).ok).toBe(false);
+  });
+});
+
+describe.each([
+  ['AU', ['taxable', 'gst_free']],
+  ['ZZ', ['standard', 'zero', 'reduced']],
+] as const)('an accepted difference in market %s', (_code, codes) => {
+  const own = codes[0];
+  const given = codes[1];
+  const third = codes[2] ?? 'another';
+  const accepted = { taxCategoryCode: own, categoryTaxCode: given };
+
+  it('covers exactly the pair that was judged', () => {
+    expect(productTaxCheck(own, given, accepted)).toBe('accepted');
+    expect(productTaxCheck(own, given, null)).toBe('differs');
+    // Another tax of the product, or another value of the category, is a new difference.
+    expect(productTaxCheck(third, given, accepted)).toBe('differs');
+    expect(productTaxCheck(own, third, accepted)).toBe('differs');
+    expect(productTaxCheck(given, own, accepted)).toBe('differs');
+  });
+  it('does not count for a tax category the Market no longer offers', () => {
+    expect(countingAcceptance(accepted, codes)).toBe(accepted);
+    expect(countingAcceptance(accepted, [given])).toBeNull();
+    expect(countingAcceptance(null, codes)).toBeNull();
+  });
+  it('says nothing where there is no difference', () => {
+    expect(productTaxCheck(given, given, accepted)).toBe('same');
+    expect(productTaxCheck(own, null, accepted)).toBe('not-set');
+  });
+  it('spares the reviewer only a version that keeps the published tax and main category', () => {
+    const base = {
+      content: { taxCategoryCode: own, categoryIds: ['c1', 'c2'] },
+      published: { taxCategoryCode: own, categoryId: 'c1' },
+      accepted,
+      categoryDefault: given,
+      nameChanged: false,
+    };
+    expect(acceptanceStands(base)).toBe(true);
+    // Another name may be another thing.
+    expect(acceptanceStands({ ...base, nameChanged: true })).toBe(false);
+    expect(acceptanceStands({ ...base, published: null })).toBe(false);
+    expect(acceptanceStands({ ...base, accepted: null })).toBe(false);
+    expect(acceptanceStands({ ...base, categoryDefault: third })).toBe(false);
+    expect(acceptanceStands({ ...base, published: { ...base.published, categoryId: 'c2' } })).toBe(
+      false,
+    );
+    expect(
+      acceptanceStands({ ...base, published: { taxCategoryCode: given, categoryId: 'c1' } }),
+    ).toBe(false);
   });
 });

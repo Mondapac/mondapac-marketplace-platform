@@ -391,6 +391,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products bulk in market %s', (code) 
           sellerId,
           brandId,
           photo: 'needs-attention',
+          tax: 'accepted',
         },
       });
 
@@ -405,6 +406,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products bulk in market %s', (code) 
         sellerId,
         brandId,
         photo: 'needs-attention',
+        tax: 'accepted',
       });
     });
 
@@ -422,6 +424,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products bulk in market %s', (code) 
       ['brandId', 'nope'],
       ['brandId', []],
       ['photo', ''],
+      ['tax', ''],
       ['brand', 'nestle'],
     ])('refuses the selector filter %s given as %j', async (key, value) => {
       const { useCase, calls, filters } = setup([state()]);

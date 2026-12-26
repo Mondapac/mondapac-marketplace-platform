@@ -315,6 +315,63 @@ describe('admin product list', () => {
     await waitFor(() => expect(lastList()).not.toContain('photo='));
   });
 
+  // The readiness list of the Tax settings page links here.
+  it('opens on every state for the tax filter a link names, and offers it in the panel', async () => {
+    serve(() => page([row()]));
+    mount(ALL_KEYS, undefined, filtersFromLink({ tax: 'differs' }));
+    await screen.findByText('Lamb cutlets 500 g');
+    expect(lastList()).toContain('view=all');
+    expect(lastList()).toContain('tax=differs');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter (1)' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'accepted' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastList()).toContain('tax=accepted'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Tax is Accepted difference' }),
+    );
+    await waitFor(() => expect(lastList()).not.toContain('tax='));
+    expect(filtersFromLink({ tax: 'same' })).toEqual({});
+  });
+
+  it('shows the tax columns only when they are chosen', async () => {
+    const tax = { taxCategoryCode: 'gst_free', categoryTaxCode: 'taxable' };
+    const shown = (check: 'same' | 'differs' | 'accepted' | 'not-set', n: number) =>
+      row({
+        productId: `0190a000-0000-7000-8000-00000000000${n}`,
+        name: `Product ${check}`,
+        tax: check === 'not-set' ? { ...tax, categoryTaxCode: null, check } : { ...tax, check },
+      });
+    const none = row({ productId: '0190a000-0000-7000-8000-000000000009', name: 'Unpublished' });
+    serve(() =>
+      page([
+        shown('same', 1),
+        shown('differs', 2),
+        shown('accepted', 3),
+        shown('not-set', 4),
+        none,
+      ]),
+    );
+    mount();
+    await screen.findByText('Product differs');
+    expect(screen.queryByRole('columnheader', { name: 'Tax check' })).toBeNull();
+    cleanup();
+    window.localStorage.setItem(
+      'mp:admin:AU:acc-1:products-columns',
+      JSON.stringify(['tax', 'tax-check']),
+    );
+    mount();
+    await screen.findByText('Product differs');
+    const cells = (name: string) => screen.getByText(name).closest('tr')?.textContent;
+    expect(screen.getByRole('columnheader', { name: 'Tax check' })).toBeTruthy();
+    expect(cells('Product differs')).toContain('GST-free');
+    expect(cells('Product differs')).toContain('DiffersCategory: ');
+    expect(cells('Product accepted')).toContain('AcceptedCategory: ');
+    expect(cells('Product same')).toContain('Same as category');
+    expect(cells('Product not-set')).toContain('No category value to compare');
+    expect(cells('Unpublished')).not.toContain('GST-free');
+  });
+
   // Brands v2: «View products» on the Brands list links here with the brand and its name.
   it('opens on all products of the brand a link names, with its name as a chip', async () => {
     const brandId = '0190a000-0000-7000-8000-0000000000b1';
@@ -1131,6 +1188,110 @@ describe('admin product bulk action', () => {
 
     expect(await screen.findByText('26 products activated.')).toBeTruthy();
     expect(posted[0]?.body).toEqual({ action: 'resume', selector: { view: 'active' } });
+  });
+
+  describe('tax against the category', () => {
+    const APPROVE = [...ALL_KEYS, 'catalog.product.approve'];
+    const tax = { taxCategoryCode: 'gst_free', categoryTaxCode: 'taxable' };
+    const ID3 = '0190a000-0000-7000-8000-000000000003';
+    const taxed = () => [
+      row({ tax: { ...tax, check: 'differs' } }),
+      row({ productId: ID2, name: 'Beef mince', tax: { ...tax, check: 'accepted' } }),
+      row({ productId: ID3, name: 'Dates', tax: { ...tax, check: 'same' } }),
+    ];
+    const taxAnswer = (done: number, reasons: readonly string[] = []) => ({
+      counts: { done, skipped: reasons.length },
+      results: [
+        ...Array.from({ length: done }, () => ({ outcome: 'done' })),
+        ...reasons.map((reason) => ({ outcome: 'skipped', reason })),
+      ],
+    });
+    const open = async (reply: () => unknown, keys = APPROVE, filters: Filters = {}) => {
+      serveBulk(reply, () => page(taxed(), { total: 26 }));
+      mount(keys, undefined, filters);
+      await screen.findByText('Beef mince');
+      for (const name of ['Lamb cutlets 500 g', 'Beef mince', 'Dates'])
+        fireEvent.click(rowBox(name));
+      return openMenu();
+    };
+
+    it('accepts the ticked products that differ, with a reason, and names what was seen', async () => {
+      const menu = await open(() => taxAnswer(1, ['tax.changed']));
+      fireEvent.click(within(menu).getByRole('menuitem', { name: /^Accept tax difference/ }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Accept the tax difference of 1 product?',
+      });
+      expect(within(dialog).getByText(/^1 product: GST-free\. The category gives/)).toBeTruthy();
+      expect(within(dialog).getByText(/^1 of the 3 selected products has a tax/)).toBeTruthy();
+      const confirm = () => within(dialog).getByRole('button', { name: 'Accept' });
+      const field = within(dialog).getByLabelText(/Reason/);
+      fireEvent.change(field, { target: { value: 'short' } });
+      fireEvent.submit(dialog.querySelector('form')!);
+      expect(posted).toEqual([]);
+      expect(document.activeElement).toBe(field);
+      fireEvent.change(field, { target: { value: ' Checked with  the guide. ' } });
+      expect(confirm().hasAttribute('disabled')).toBe(false);
+      const before = listCalls().length;
+      fireEvent.submit(dialog.querySelector('form')!);
+      expect(
+        await screen.findByText('1 product accepted. 1 skipped: 1 changed since this page loaded.'),
+      ).toBeTruthy();
+      expect(posted).toEqual([
+        {
+          path: 'catalog/admin/product-tax-differences/accept',
+          body: {
+            differences: [{ ...tax, productIds: [ID] }],
+            reason: 'Checked with the guide.',
+          },
+          csrf: 'csrf-1',
+        },
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));
+    });
+
+    it('keeps the dialog and the typed reason when the request fails', async () => {
+      const menu = await open(() => ({ failure: { status: 409, code: 'conflict.retry' } }));
+      fireEvent.click(within(menu).getByRole('menuitem', { name: /^Accept tax difference/ }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Accept the tax difference of 1 product?',
+      });
+      const field = within(dialog).getByLabelText<HTMLTextAreaElement>(/Reason/);
+      fireEvent.change(field, { target: { value: 'Checked with the guide.' } });
+      fireEvent.submit(dialog.querySelector('form')!);
+      expect(await within(dialog).findByText(/Another admin was changing/)).toBeTruthy();
+      expect(field.value).toBe('Checked with the guide.');
+    });
+
+    it('takes an accepted difference back without a reason', async () => {
+      const menu = await open(() => taxAnswer(1));
+      fireEvent.click(within(menu).getByRole('menuitem', { name: /^End accepted tax difference/ }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'End the accepted tax difference of 1 product?',
+      });
+      expect(within(dialog).queryByRole('textbox')).toBeNull();
+      fireEvent.submit(dialog.querySelector('form')!);
+      expect(await screen.findByText('1 product shows as different again.')).toBeTruthy();
+      expect(posted[0]).toMatchObject({
+        path: 'catalog/admin/product-tax-differences/reopen',
+        body: { productIds: [ID2] },
+      });
+    });
+
+    it('offers it to an approver only, and for ticked rows only', async () => {
+      const without = await open(() => null, ALL_KEYS);
+      expect(within(without).queryByRole('menuitem', { name: /tax/i })).toBeNull();
+      cleanup();
+      const menu = await open(() => null, APPROVE, { tax: 'differs' });
+      fireEvent.click(within(menu).getByRole('menuitem', { name: /^Select all 26/ }));
+      const item = within(await openMenu()).getByRole('menuitem', {
+        name: /^Accept tax difference/,
+      });
+      expect(item.textContent).toContain('Tick up to 200 products instead');
+      expect(item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true').toBe(
+        true,
+      );
+    });
   });
 
   // A filter missing from the selector would act on products the list does not show.

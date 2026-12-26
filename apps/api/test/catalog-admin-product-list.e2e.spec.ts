@@ -73,6 +73,7 @@ describe('admin product list over HTTP (integration)', () => {
     typeCode: 'simple',
     status: 'published',
     offerCount: 6,
+    tax: null,
     updatedAt: START,
     createdAt: START,
   });
@@ -233,6 +234,7 @@ describe('admin product list over HTTP (integration)', () => {
             typeCode: 'simple',
             status: 'published',
             offerCount: 6,
+            tax: null,
             updatedAt: START.toString(),
             createdAt: START.toString(),
             actions: ['open'],

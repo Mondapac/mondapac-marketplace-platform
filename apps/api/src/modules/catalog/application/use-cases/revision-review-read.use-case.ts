@@ -6,10 +6,12 @@ import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import type { FieldProvenance } from '../../domain/field-provenance';
 import type { ProductState, ProductStatus } from '../../domain/product';
 import { taxDiffers } from '../../domain/product-tax';
+import { differenceAccepted } from '../revisions/accepted-tax';
 import type { RevisionKind, StoredRevision } from '../../domain/stored-revision';
 import { parseAdminImageIds } from '../images/admin-image-input';
 import { readTaxDefaults } from '../categories/category-tax-rules';
 import type { CategoryTaxRuleStore } from '../ports/category-tax-rule.store';
+import type { ProductTaxAcceptanceStore } from '../ports/product-tax-acceptance.store';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { TopicReader } from '../ports/topic.reader';
@@ -96,8 +98,13 @@ export interface AdminRevisionTaxView {
   readonly atSubmit: { readonly taxCategoryCode: string | null } | null;
   /** The seller's reason; null when none was asked for or given. */
   readonly sellerReason: string | null;
-  /** Differs from what the category gives now: an approval needs the reviewer's reason. */
+  /**
+   * Differs from what the category gives now: an approval needs the reviewer's reason, unless
+   * `accepted`.
+   */
   readonly differs: boolean;
+  /** An admin accepted this difference before, and the version does not touch it. */
+  readonly accepted: boolean;
 }
 
 /** One entry of the product's review history, newest first. */
@@ -174,6 +181,7 @@ export interface ProductRevisionAdminReadDependencies {
   /** With `policy`: the tax category the main category gives now (tax section PR 1.4). */
   readonly treeReader: Pick<CategoryTreeReader, 'nodes'>;
   readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
+  readonly taxAcceptances: Pick<ProductTaxAcceptanceStore, 'facts'>;
 }
 
 type Loaded =
@@ -190,6 +198,7 @@ type Loaded =
       readonly pending: boolean;
       readonly duplicates: readonly GtinDuplicate[];
       readonly categoryTax: string | null;
+      readonly taxAccepted: boolean;
     };
 
 /** The most history entries one read returns. */
@@ -297,6 +306,8 @@ export class ProductRevisionAdminRead extends UseCase<
               : await deps.revisions.find(market, productId, state.publishedRevisionId);
         const taxDefaultOf = await readTaxDefaults(deps, market);
         if (taxDefaultOf === null) return ok({ found: 'no-tax-rules' });
+        const categoryTax = taxDefaultOf(revision.content.categoryIds[0] ?? '');
+        const [facts] = await deps.taxAcceptances.facts(market, [productId]);
         const history = await deps.revisions.history(market, productId, HISTORY_LIMIT);
         const pending = state.pendingRevisionId === revision.id;
         const gtins = [
@@ -315,7 +326,8 @@ export class ProductRevisionAdminRead extends UseCase<
           history,
           pending,
           duplicates,
-          categoryTax: taxDefaultOf(revision.content.categoryIds[0] ?? ''),
+          categoryTax,
+          taxAccepted: differenceAccepted(deps.policy, market, revision, facts, categoryTax),
         });
       },
       { readOnly: true },
@@ -390,6 +402,7 @@ export class ProductRevisionAdminRead extends UseCase<
         atSubmit: revision.taxDefault ?? null,
         sellerReason: revision.content.taxReason ?? null,
         differs: taxDiffers(revision.content.taxCategoryCode, categoryTax),
+        accepted: value.taxAccepted,
       },
       topicRefs,
       topicDiff,
