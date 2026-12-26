@@ -40,11 +40,11 @@ import { KINDS, isStateTab, type Tab } from './types.ts';
 
 /**
  * The map filters of the applied values; the default period is left out, like any default. A period
- * alone asks who sold in it.
+ * alone asks who sold in it, unless its row only stayed behind when the status was removed.
  */
-function mapValues(applied: Readonly<Record<string, string>>): Filters {
+function mapValues(applied: Readonly<Record<string, string>>, hadStatus: boolean): Filters {
   const values =
-    applied['period'] !== undefined && applied['mapStatus'] === undefined
+    !hadStatus && applied['period'] !== undefined && applied['mapStatus'] === undefined
       ? { ...applied, mapStatus: 'selling' }
       : applied;
   return Object.fromEntries(
@@ -251,7 +251,7 @@ export function SellersFilterPanel({
               ? {}
               : { kind: values['kind'] }),
             ...(values['outsideArea'] === 'true' ? { outsideArea: 'true' } : {}),
-            ...mapValues(values),
+            ...mapValues(values, current.mapStatus !== undefined),
             ...(values['areaCode'] === undefined || values['areaCode'] === ''
               ? {}
               : { areaCode: values['areaCode'] }),

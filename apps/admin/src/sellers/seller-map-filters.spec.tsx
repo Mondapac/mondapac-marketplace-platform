@@ -188,6 +188,16 @@ describe('the seller map filters of the Sellers list', () => {
     await waitFor(() => expect(last().body['map']).toEqual({ status: 'selling', period: '7d' }));
   });
 
+  it.each(['selling', 'not-selling'])('removes the status %s with its days', async (mapStatus) => {
+    mount({ mapStatus });
+    await openPanel();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove condition' })[0]!);
+    expect(screen.getAllByRole<HTMLSelectElement>('combobox', { name: 'Field' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(last().path).toBe(LIST));
+    expect(last().body).not.toHaveProperty('map');
+  });
+
   it('keeps the filters it has no row for when others are applied', async () => {
     serve({ options: null });
     mount({ mapStatus: 'selling', region: 'QLD', period: '7d' });
