@@ -1476,6 +1476,77 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       expect(await counted()).toEqual({ open: 3, pairs: 1, total: 6 });
     });
 
+    it('opens the acceptances in one order, so two admins never wait for each other', async () => {
+      const made = await Promise.all([make({ tax: own }), make({ tax: own })]);
+      const [low, high] = [...made].sort((a, b) => (a.productId < b.productId ? -1 : 1)) as [
+        Made,
+        Made,
+      ];
+      const holder = new Client({ connectionString: ownerTestDatabaseUrl() });
+      await holder.connect();
+      try {
+        const open = (entry: Made) =>
+          holder.query(
+            `INSERT INTO catalog.product_tax_acceptances
+               (market_id, id, tenant_id, product_id, revision_id, tax_category_code,
+                category_tax_code, reason, source, accepted_by, accepted_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'list', $9, now())`,
+            [
+              market.marketId,
+              uuid7(),
+              market.tenantId,
+              entry.productId,
+              entry.revisionId,
+              own,
+              given,
+              reason,
+              uuid7(),
+            ],
+          );
+        const { rows } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        await holder.query('BEGIN');
+        await open(low);
+        let attempts = 0;
+        // The other admin names the products the other way round.
+        const waiting = run(market, async () => {
+          attempts += 1;
+          await acceptances.accept(
+            market,
+            [high, low].map((entry) => ({
+              id: uuid7() as Id<'ProductTaxAcceptance'>,
+              productId: entry.productId,
+              revisionId: entry.revisionId as Id<'ProductRevision'>,
+              taxCategoryCode: own,
+              categoryTaxCode: given,
+              reason,
+              source: 'list' as const,
+              replaces: null,
+            })),
+            uuid7() as Id<'Account'>,
+            T0,
+          );
+        });
+        const refusal = expect(waiting).rejects.toMatchObject({ name: 'StaleAggregateError' });
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+          const blocked = await owner.query(
+            'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+            [rows[0]!.pid],
+          );
+          if (blocked.rowCount) break;
+          if (Date.now() > deadline) throw new Error('the second admin never waited');
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        // It waits for `low` without holding `high`: no deadlock, so no attempt is repeated.
+        await open(high);
+        await holder.query('COMMIT');
+        await refusal;
+        expect(attempts).toBe(1);
+      } finally {
+        await holder.end();
+      }
+    });
+
     it('never reads or ends an acceptance of another Market', async () => {
       const foreign = await make({ target: other });
       const [facts, ended] = await run(market, async () => [
