@@ -1,11 +1,13 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
+import { fingerprintOf } from '@mondapac/translation-kit';
 import { composeInForce } from '../../../../platform/mail/texts/compose-in-force';
 import {
   isValuePart,
   keepsSlots,
   mailKey,
   partKey,
+  type PartTexts,
 } from '../../../../platform/mail/texts/compose-mail';
 import { EDITABLE_MAIL_IDS } from '../../../../platform/mail/texts/edited-text';
 import {
@@ -52,6 +54,10 @@ const KEYED_PARTS = MAILS_WITH_PARTS.filter((id) => id.startsWith('identity.mail
       part,
     })),
   ),
+);
+/** A catalogue is written for the words in the code: an edited sentence has no translation in it. */
+const CATALOGUE_FOLLOWS: PartTexts = Object.fromEntries(
+  KEYED_PARTS.map(({ key, part }) => [key, fingerprintOf(part.text)]),
 );
 
 const mailWithParts = (id: string): MailWithPartsId | null =>
@@ -182,13 +188,15 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       id,
       stateId,
       values,
-      defaultLocale === CODE_LANGUAGE ? undefined : this.catalogueOf(market.marketId),
+      defaultLocale === CODE_LANGUAGE
+        ? undefined
+        : { messages: this.catalogueOf(market.marketId), follows: CATALOGUE_FOLLOWS },
       // A mail nobody can edit does not wait for the store: a sign-in code is asked for by somebody who
       // waits, and the security mails of admins never read an edited text.
       EDITABLE_MAIL_IDS.includes(id) ? await this.mailTexts.inForce(market) : NO_EDITED_TEXTS,
     );
-    const { code } = values;
-    if (code !== undefined && composed.subject.includes(code)) {
+    // A subject is shown in notifications and lists.
+    if ('code' in mail && composed.subject.includes(mail.code)) {
       throw new Error('a code mail puts the code in its subject');
     }
     const { subject, text, document } = composed;

@@ -1,9 +1,10 @@
 import type { ExpiringCredit, WalletView } from '../wallet-api.ts';
+import type { PointsReward } from './points-api.ts';
 import type { MyCoupon } from './rewards-api.ts';
 
 // "Your best next step" of the Rewards page (marketing plan section 11), the first rule: a coupon,
-// or store credit, that ends within seven days. The last rule, inviting a friend, is the page's own
-// (`InviteStepCard`). Every fact is the server's.
+// or store credit, that ends within seven days. Then come a reward the points are enough for
+// (`readyReward`) and, last, inviting a friend; the page puts them in this order. Every fact is the server's.
 
 const SOON_DAYS = 7;
 
@@ -64,3 +65,12 @@ export function nextStepOf({
   }
   return steps.sort((a, b) => a.end - b.end)[0]?.step ?? null;
 }
+
+/** The dearest reward the buyer can take now: the one they saved the longest for. */
+export const readyReward = (rewards: readonly PointsReward[]): PointsReward | null =>
+  rewards
+    .filter(({ standing }) => standing === 'AVAILABLE')
+    .reduce<PointsReward | null>(
+      (best, reward) => (best === null || reward.points > best.points ? reward : best),
+      null,
+    );

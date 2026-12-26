@@ -255,7 +255,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/own/description-writer/drafts',
     // The signed-in member's other sessions are ended; this one stays (profile).
     'identity/seller/profile/sessions/sign-out-others',
-    'identity/seller/sign-up',
+    // Sign-up with an emailed code (ADR-0071 decision 6). Anonymous: the one-time reference is in
+    // the body of `open`, which answers with the sign-up cookie the other three read.
+    'identity/seller/sign-up/code',
+    'identity/seller/sign-up/code/open',
+    'identity/seller/sign-up/code/resend',
+    'identity/seller/sign-up/code/verify',
+    'identity/seller/sign-up/code/password',
     'identity/seller/confirm-email',
     'identity/seller/verification-email',
     'identity/seller/sign-in',

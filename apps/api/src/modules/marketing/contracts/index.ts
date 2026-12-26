@@ -40,9 +40,11 @@ export {
   type OrderSourceFacts,
 } from './marketing-order-source.facade';
 export {
+  CAMPAIGN_AHEAD_KINDS,
   MARKETING_REPORT_FACADE,
   MAX_CAMPAIGN_ORDERS,
   MAX_PERIOD_ORDERS,
+  type CampaignAhead,
   type CampaignForReport,
   type CampaignForReportFailure,
   type CampaignSourcedOrder,

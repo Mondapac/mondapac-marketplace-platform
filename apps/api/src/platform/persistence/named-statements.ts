@@ -73,6 +73,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
     if (
       sql === LOCK_DISPUTE_CASE_TEXT ||
       sql === LOCK_SELLER_ORDER_TEXT ||
+      sql === LOCK_SELLER_REWARDS_TEXT ||
       sql === LOCK_REVIEWS_ACCOUNT_TEXT ||
       sql === LOCK_ADDRESS_BOOK_TEXT ||
       sql === LOCK_INVITATION_TEXT ||
@@ -305,6 +306,11 @@ export interface LockedSellerOrder {
   readonly locked: true;
 }
 
+/** The answer of `commission-payouts.lock-seller-rewards`: the lock is held until the unit ends. */
+export interface LockedSellerRewards {
+  readonly locked: true;
+}
+
 /**
  * One row of `ordering.buyer-first-with-sellers`: the buyer's earliest paid seller order of one
  * seller, with its order and the order's payment time.
@@ -444,6 +450,20 @@ export interface NamedStatements {
   readonly 'commission-payouts.lock-seller-order': {
     readonly params: { readonly sellerOrderId: string };
     readonly row: LockedSellerOrder;
+  };
+  /**
+   * Takes a transaction-scoped advisory lock on one seller's lower-rate periods in the unit's Market
+   * and tenant (commission-payouts), so grants of several sources to one shop read its last period one
+   * after the other instead of inserting overlapping ones, which PostgreSQL ends as a deadlock or a
+   * refused period. The key is `hashtext` of Market, tenant and seller under class 1715, which is this
+   * statement's alone. A unit that locks several sellers takes them in ascending order. A collision
+   * makes two sellers wait for each other, and could at worst turn that order round for two units of
+   * two sellers: a deadlock, which the unit of work retries. Always one row; a wait past
+   * `lock_timeout` (55P03) ends the unit as a conflict.
+   */
+  readonly 'commission-payouts.lock-seller-rewards': {
+    readonly params: { readonly sellerId: string };
+    readonly row: LockedSellerRewards;
   };
   /**
    * Takes the exclusive transaction advisory lock of one fleet's invoices in the unit's Market and
@@ -961,6 +981,40 @@ async function lockSellerOrder(
 }
 
 const LOCK_SELLER_ORDER_TEXT = lockSellerOrderStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
+/** The advisory-lock class of `commission-payouts.lock-seller-rewards`. */
+export const COMMISSION_PAYOUTS_SELLER_REWARDS_LOCK_CLASS = 1715;
+
+/** The statement of `commission-payouts.lock-seller-rewards`: Market, tenant, then the seller. */
+export function lockSellerRewardsStatement(market: MarketContext, sellerId: string): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':' || ${sellerId}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(COMMISSION_PAYOUTS_SELLER_REWARDS_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockSellerRewards(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.lock-seller-rewards'>,
+): Promise<LockedSellerRewards[]> {
+  const name = 'commission-payouts.lock-seller-rewards';
+  if (typeof params.sellerId !== 'string' || !UUID.test(params.sellerId)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockSellerRewardsStatement(market, params.sellerId))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_SELLER_REWARDS_TEXT = lockSellerRewardsStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   '',
 ).sql;
@@ -1666,6 +1720,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'commission-payouts.lock-seller-order'>,
+      );
+    case 'commission-payouts.lock-seller-rewards':
+      return await lockSellerRewards(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.lock-seller-rewards'>,
       );
     case 'languages.lock-translation-sync':
       return await lockTranslationSync(runner, market);

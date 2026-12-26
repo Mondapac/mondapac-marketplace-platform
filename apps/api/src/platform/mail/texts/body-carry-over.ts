@@ -1,7 +1,7 @@
 import { fingerprintOf } from '@mondapac/translation-kit';
 import type { MailPart, MailTexts } from './mail-parts';
 import { isValuePart, partKey } from './compose-mail';
-import { TYPED_MAILS } from './mail-registry';
+import { TRANSLATED_MAILS } from './mail-registry';
 
 // The one move of the translations of a mail from its old key to the keys of its parts (email texts
 // plan PR 0.1). Until then a mail had one text, `<mail id>.body`; now it has one per part. The old
@@ -27,6 +27,11 @@ export interface KeyMove {
 const OLD_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   // The tracking lines were English words of the code, filled in after the carrier.
   'notifications.order-shipped': { carrier: '{carrier}{tracking}' },
+};
+
+/** The optional parts that the old English did not have as lines of its own. */
+const NOT_IN_OLD_TEXT: Readonly<Record<string, readonly string[]>> = {
+  'notifications.order-shipped': ['tracking-number', 'tracking-link'],
 };
 
 /** One line of the old text: the parts that stood in it, and how its text is cut. */
@@ -72,7 +77,7 @@ function oldLayout(mailId: string, texts: MailTexts): readonly (readonly OldLine
   const parts = texts.parts;
   parts.forEach((part, index) => {
     if (part.type === 'subject' || part.type === 'button-note') return;
-    if (isValuePart(part) && part.optional === true) return;
+    if (NOT_IN_OLD_TEXT[mailId]?.includes(part.id) === true) return;
     const lines: OldLine[] = [];
     if (!isValuePart(part)) {
       lines.push({ english: part.text, cut: whole(part) });
@@ -97,6 +102,9 @@ function oldLayout(mailId: string, texts: MailTexts): readonly (readonly OldLine
     }
     if (part.gap === undefined || paragraphs.length === 0) {
       paragraphs.push(lines);
+      if (!isValuePart(part) && part.rows !== undefined) {
+        paragraphs.push([{ english: `{${part.rows}}`, cut: nothing }]);
+      }
       return;
     }
     const last = paragraphs.at(-1)!;
@@ -144,10 +152,10 @@ function moveOf(mailId: string, texts: MailTexts): KeyMove {
 }
 
 /**
- * The moves of the mails that were one text. The account mails of `identity` were not: a text of theirs
- * that is still whole kept its key, and one that was cut was cut inside a line, where nobody can tell
+ * The moves of the translated mails that were one text. The account mails of `identity` were not: a text of
+ * theirs that is still whole kept its key, and one that was cut was cut inside a line, where nobody can tell
  * which words of a translation belong to which part.
  */
-export const MAIL_KEY_MOVES: readonly KeyMove[] = Object.entries(TYPED_MAILS)
+export const MAIL_KEY_MOVES: readonly KeyMove[] = Object.entries(TRANSLATED_MAILS)
   .filter(([id]) => id.startsWith('notifications.'))
   .map(([id, texts]) => moveOf(id, texts));

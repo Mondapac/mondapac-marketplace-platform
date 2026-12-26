@@ -1,12 +1,26 @@
+import { fingerprintOf } from '@mondapac/translation-kit';
 import type { MailAction, MailBlock, MailDocument } from '../layout/mail-document';
-import type { MailPart, MailTexts, TextPart, ValuePart } from './mail-parts';
+import type { MailPart, MailPhrase, MailTexts, TextPart, ValuePart } from './mail-parts';
 
 // Composes a mail from its typed parts (email texts plan PR 0.1): the subject, the plain text and
 // the document the layout shows. Pure. What a part looks like comes from its type; no word of a text
-// is ever read for it, so a translated mail is laid out like the English one.
+// is ever read for it, so a translated mail is laid out like the English one. The one exception is a row
+// the platform writes (`rows`): its shape "Label: value" makes it a fact.
 
 /** Texts of a language by translation key ({@link partKey}). */
 export type PartTexts = Readonly<Record<string, string>>;
+
+/** The translations of a language, each with the English it was written or approved for. */
+export interface FollowedTexts {
+  readonly messages: PartTexts;
+  /** The fingerprint of that English, by the same key. */
+  readonly follows: PartTexts;
+}
+
+/** The value of each slot; from the phrases' texts, when the mail has phrases. */
+export type MailValues =
+  | Readonly<Record<string, string>>
+  | ((phrases: Readonly<Record<string, string>>) => Readonly<Record<string, string>>);
 
 export interface ComposedParts {
   readonly subject: string;
@@ -21,8 +35,9 @@ export interface ComposedParts {
 export const mailKey = (mailId: string, stateId: string | null): string =>
   stateId === null ? mailId : `${mailId}.${stateId}`;
 
-/** The translation key of a part; `mail` is the mail's {@link mailKey}. */
-export const partKey = (mail: string, part: MailPart): string => part.key ?? `${mail}.${part.id}`;
+/** The translation key of a part, or of a phrase; `mail` is the mail's {@link mailKey}. */
+export const partKey = (mail: string, part: Pick<MailPart, 'id' | 'key'>): string =>
+  part.key ?? `${mail}.${part.id}`;
 
 export const isValuePart = (part: MailPart): part is ValuePart => 'value' in part;
 
@@ -45,7 +60,7 @@ const isLeftOut = (part: TextPart, values: Readonly<Record<string, string>>): bo
   (part.slots?.required ?? []).some((name) => !Object.hasOwn(values, name) || values[name] === '');
 
 /** Whether an edited or translated text has only slots its part may use, and each one it must have. */
-export function keepsSlots({ slots }: MailPart, text: string): boolean {
+export function keepsSlots({ slots }: MailPhrase, text: string): boolean {
   const used = [...text.matchAll(SLOT)].map(([, name]) => name!);
   return (
     used.every((name) => slots?.allowed.includes(name)) &&
@@ -54,28 +69,31 @@ export function keepsSlots({ slots }: MailPart, text: string): boolean {
 }
 
 /**
- * The translated text of every part, or null when one of them is missing, blank or has other slots than
- * its part allows: the whole mail is then the default one, so a mail never mixes two languages.
+ * The translated text of every part and phrase by its id, or null when one of them is missing, blank, has
+ * other slots than it may or follows other English than the mail has: the whole mail is then in English, so
+ * a mail never mixes two languages, and never says something else than the English in force.
  */
 function translatedTexts(
   mailId: string,
-  parts: readonly MailPart[],
-  translated: PartTexts | undefined,
-): readonly string[] | null {
+  { parts, phrases = [] }: MailTexts,
+  translated: FollowedTexts | undefined,
+): ReadonlyMap<string, string> | null {
   if (translated === undefined) return null;
-  const texts: string[] = [];
-  for (const part of parts) {
+  const texts = new Map<string, string>();
+  for (const part of [...parts, ...phrases]) {
     const key = partKey(mailId, part);
-    const text = Object.hasOwn(translated, key) ? oneLine(translated[key]!) : '';
+    const { messages, follows } = translated;
+    const text = Object.hasOwn(messages, key) ? oneLine(messages[key]!) : '';
     if (text === '' || !keepsSlots(part, text)) return null;
-    texts.push(text);
+    if (!Object.hasOwn(follows, key) || follows[key] !== fingerprintOf(part.text)) return null;
+    texts.set(part.id, text);
   }
   return texts;
 }
 
 /** A part with the words and the value it has in this mail. */
 type Filled =
-  | { readonly part: TextPart; readonly text: string }
+  | { readonly part: TextPart; readonly text: string; readonly rows?: string }
   | { readonly part: ValuePart; readonly text: string; readonly value: string };
 
 /** The next part when it is the note of this one. */
@@ -84,7 +102,9 @@ const noteOf = (next: Filled | undefined, type: TextPart['type']): Filled | null
 
 /** The lines a part takes in the plain text. A button's note stands in its label's line. */
 function plainOf(entry: Filled, next: Filled | undefined): string {
-  if (!('value' in entry)) return entry.text;
+  if (!('value' in entry)) {
+    return entry.rows === undefined ? entry.text : `${entry.text}\n\n${entry.rows}`;
+  }
   const { part, text, value } = entry;
   if (part.type === 'items') return `${text}:\n${value}`;
   if (part.type === 'code') return part.apart ? `${text}\n\n${value}` : `${text}:\n${value}`;
@@ -117,6 +137,17 @@ const itemOf = (line: string): { readonly name: string; readonly quantity?: stri
     : { name: match[1]!, quantity: match[2]! };
 };
 
+/** A row that opens with a short label: a capital, or a letter of a script that has no capitals. */
+const FACT_ROW = /^([\p{Lu}\p{Lo}][^:：.!?]{0,40})(?::\s+|：\s*)(.*[^.!?])$/u;
+
+/** Adds a fact to the facts just before it, or starts new ones. */
+function pushFact(blocks: MailBlock[], label: string, value: string): void {
+  const last = blocks.at(-1);
+  const rows = [...(last?.kind === 'facts' ? last.rows : []), { label, value }];
+  if (last?.kind === 'facts') blocks.pop();
+  blocks.push({ kind: 'facts', rows });
+}
+
 /** Adds a paragraph, or goes on with the one before it when the part stands in the same line. */
 function pushParagraph(blocks: MailBlock[], text: string, gap: MailPart['gap']): void {
   const last = blocks.at(-1);
@@ -128,6 +159,12 @@ function pushParagraph(blocks: MailBlock[], text: string, gap: MailPart['gap']):
   } else {
     blocks.push({ kind: 'paragraph', text });
   }
+}
+
+function pushRow(blocks: MailBlock[], row: string): void {
+  const fact = FACT_ROW.exec(row);
+  if (fact === null) blocks.push({ kind: 'paragraph', text: row });
+  else pushFact(blocks, fact[1]!, fact[2]!);
 }
 
 const capitalised = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -150,17 +187,9 @@ function asSentence(text: string): string {
 function previewOf(lead: Filled | undefined, heading: string): string {
   if (lead === undefined) return heading;
   if (lead.part.type === 'code') return asSentence(lead.text.replace(/\s*[:：]$/u, ''));
-  const first = lead.text.split(/(?<=[.!?؟।])\s+(?!\p{Ll})|(?<=[。！？])/u)[0]!;
+  const first = lead.text.split(/(?<=[.!?؟।])\s+(?=[\p{Lu}\p{Lo}"'(«“])|(?<=[。！？])/u)[0]!;
   const greeting = 'greeting' in lead.part && lead.part.greeting === true;
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
-}
-
-/** Adds a "label, value" row to the table before it, or starts one. */
-function pushRow(blocks: MailBlock[], label: string, value: string): void {
-  const last = blocks.at(-1);
-  const rows = [...(last?.kind === 'facts' ? last.rows : []), { label, value }];
-  if (last?.kind === 'facts') blocks.pop();
-  blocks.push({ kind: 'facts', rows });
 }
 
 /** The document the layout shows (email standard section 4), built from the parts' types alone. */
@@ -195,7 +224,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
           // Its first colon, of any script, ends the label.
           const [label, words] = text.split(/[:：]\s*(.*)/su);
           if (label === undefined || !words) blocks.push({ kind: 'paragraph', text });
-          else pushRow(blocks, label.trim(), words);
+          else pushFact(blocks, label.trim(), words);
           break;
         }
         case 'small-print':
@@ -208,12 +237,13 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         default:
           break;
       }
+      for (const row of entry.rows?.split('\n') ?? []) pushRow(blocks, row);
       return;
     }
     const { text: label, value } = entry;
     switch (entry.part.type) {
       case 'fact':
-        pushRow(blocks, label, value);
+        pushFact(blocks, label, value);
         break;
       case 'items': {
         const lines = value.split('\n').filter((line) => line.trim() !== '');
@@ -238,7 +268,12 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         break;
       case 'button': {
         const note = noteOf(next, 'button-note');
-        actions.push({ label, url: value, ...(note ? { note: asSentence(note.text) } : {}) });
+        actions.push({
+          label,
+          url: value,
+          ...(note ? { note: asSentence(note.text) } : {}),
+          ...(entry.part.tracking === true ? { tracking: true } : {}),
+        });
         break;
       }
     }
@@ -262,23 +297,37 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
 
 /**
  * Composes a mail. `values` fills the slots of the texts and of the value parts; an optional part
- * without its value is left out. `translated` is used only when it has every part. `mailId` is
- * the mail's {@link mailKey}.
+ * without its value is left out. `translated` is used only when it has every part and phrase, each for the
+ * English of `texts`. A
+ * mail with phrases gives `values` as a function: it gets their texts, by id, in the mail's language.
+ * `mailId` is the mail's {@link mailKey}.
  */
 export function composeMail(
   mailId: string,
   texts: MailTexts,
-  values: Readonly<Record<string, string>>,
-  translated?: PartTexts,
+  given: MailValues,
+  translated?: FollowedTexts,
 ): ComposedParts {
-  const own = translatedTexts(mailId, texts.parts, translated);
-  const entries = texts.parts.flatMap((part, index): Filled[] => {
-    const text = fillSlots(part, own?.[index] ?? part.text, values);
-    if (!isValuePart(part)) return isLeftOut(part, values) ? [] : [{ part, text }];
-    const value = Object.hasOwn(values, part.value) ? values[part.value]! : '';
-    if (value === '' && part.optional === true) return [];
-    // A value that was forgotten stays visible, so a test catches it.
-    return [{ part, text, value: Object.hasOwn(values, part.value) ? value : `{${part.value}}` }];
+  const own = translatedTexts(mailId, texts, translated);
+  const wordOf = ({ id, text }: MailPhrase): string => own?.get(id) ?? text;
+  const values =
+    typeof given === 'function'
+      ? given(
+          Object.fromEntries((texts.phrases ?? []).map((phrase) => [phrase.id, wordOf(phrase)])),
+        )
+      : given;
+  // A value that was forgotten stays visible, so a test catches it.
+  const valueOf = (slot: string): string =>
+    Object.hasOwn(values, slot) ? values[slot]! : `{${slot}}`;
+  const entries = texts.parts.flatMap((part): Filled[] => {
+    const text = fillSlots(part, wordOf(part), values);
+    if (!isValuePart(part)) {
+      if (isLeftOut(part, values)) return [];
+      return [{ part, text, ...(part.rows === undefined ? {} : { rows: valueOf(part.rows) }) }];
+    }
+    if (part.optional === true && (!Object.hasOwn(values, part.value) || values[part.value] === ''))
+      return [];
+    return [{ part, text, value: valueOf(part.value) }];
   });
   const subject = oneLine(entries.find(({ part }) => part.type === 'subject')?.text ?? '');
   return {
@@ -295,7 +344,7 @@ export function composeMail(
  */
 export function withFooterLines(document: MailDocument, footer: string): MailDocument {
   const lines = footer
-    .split('\n')
+    .split(/\r\n?|\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== '' && line !== '--');
   return { ...document, marketingFooter: lines };

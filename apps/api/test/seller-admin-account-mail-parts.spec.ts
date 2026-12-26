@@ -50,6 +50,13 @@ const CHANGES = ['replaced', 'reset', 'locked'] as const;
 
 const MAILS: readonly IdentityMail[] = [
   { template: 'confirm-email', ...seller, ...link },
+  {
+    template: 'seller-sign-up-code',
+    ...seller,
+    code: '482913',
+    lifetimeMinutes: 10,
+    requestedAt: AT,
+  },
   { template: 'existing-account', ...seller, ...signIn },
   { template: 'welcome', ...seller, ...signIn, approvalRequired: true },
   { template: 'welcome', ...seller, ...signIn, approvalRequired: false },
@@ -108,6 +115,7 @@ async function layOut(
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [PANEL],
+      trackingHosts: [],
     }),
   ).send({
     ...mail,
@@ -143,7 +151,7 @@ it('covers every account mail of sellers, admins and agents, in every state', as
     /^identity\.mail\..+\.(seller|admin|agent)$/u.test(id),
   );
   expect(new Set(composed.map(({ mail }) => mail))).toEqual(new Set(registered));
-  expect(registered).toHaveLength(22);
+  expect(registered).toHaveLength(23);
   expect(MAILS).toHaveLength(registered.flatMap((id) => stateIdsOf(id)).length);
 });
 

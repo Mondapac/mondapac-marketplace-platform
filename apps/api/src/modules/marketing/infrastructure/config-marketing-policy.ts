@@ -24,7 +24,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       currency: config.defaultCurrency,
       timeZone: config.timezone,
       budgetStepUpMinor: BigInt(config.marketing.budgetStepUpMinor),
-      occasions: config.marketing.occasions,
+      startingOccasions: config.marketing.occasions,
       campaignDisplay: config.marketing.campaignDisplay ?? false,
       campaignLinks: config.marketing.campaignLinks?.enabled === true,
       campaignEmails: this.#emails(config.marketing.campaignEmails),

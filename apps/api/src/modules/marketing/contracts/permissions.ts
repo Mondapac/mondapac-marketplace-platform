@@ -10,7 +10,7 @@ export const MARKETING_CAMPAIGN_VIEW = definePermission('marketing', {
   protected: true,
 });
 
-/** Create, edit, schedule and delete campaigns, and confirm the dates of an occasion. Protected. */
+/** Create, edit, schedule and delete campaigns, and keep the occasions and their dates. Protected. */
 export const MARKETING_CAMPAIGN_MANAGE = definePermission('marketing', {
   key: 'marketing.campaign.manage',
   scope: 'platform',

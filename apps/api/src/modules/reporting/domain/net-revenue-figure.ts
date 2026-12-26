@@ -74,6 +74,7 @@ export interface NetRevenueHistory {
   readonly orders: HistoryState;
   readonly referralCredits: HistoryState;
   readonly adminCredits: HistoryState;
+  readonly pointsCredits: HistoryState;
 }
 
 /**
@@ -102,7 +103,7 @@ export function marketGateOf(
   if (!history.orders.finished) {
     return { status: 'withheld', reason: 'history-not-loaded', missing: NET_REVENUE_PARTS };
   }
-  const credits = [history.referralCredits, history.adminCredits];
+  const credits = [history.referralCredits, history.adminCredits, history.pointsCredits];
   if (credits.some((kind) => !kind.finished || kind.failedFacts > 0)) {
     return { status: 'withheld', reason: 'history-not-loaded', missing: ['cashbackAndCredits'] };
   }

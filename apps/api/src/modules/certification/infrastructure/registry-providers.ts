@@ -13,6 +13,7 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MAIL_TRANSPORT, type MailTransport } from '../../../platform/mail/mail-transport';
+import { MAIL_TEXTS, type MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
@@ -215,6 +216,7 @@ export const registryProviders: readonly Provider[] = [
       CERTIFICATION_REGISTRY_REPOSITORY,
       SELLER_OWNER_CONTACT,
       MAIL_TRANSPORT,
+      MAIL_TEXTS,
       CERTIFICATION_MAIL_POLICY,
     ],
     useFactory: (
@@ -222,8 +224,16 @@ export const registryProviders: readonly Provider[] = [
       registry: CertificationRegistryRepository,
       contacts: SellerOwnerContact,
       transport: MailTransport,
+      mailTexts: MailTextsReader,
       mailPolicy: CertificationMailPolicy,
-    ): DerecognitionMailDependencies => ({ unitOfWork, registry, contacts, transport, mailPolicy }),
+    ): DerecognitionMailDependencies => ({
+      unitOfWork,
+      registry,
+      contacts,
+      transport,
+      mailTexts,
+      mailPolicy,
+    }),
   },
   {
     provide: SendDerecognitionMail,

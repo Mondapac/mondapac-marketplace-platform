@@ -111,7 +111,13 @@ export const TIME = '5 December 2026 at 8:45:00 pm AEST';
 const linkTo = (page: string) => `https://www.mondapac.com.au/account/${page}#sample`;
 
 /** A mail with a code: the code stands in a paragraph of its own, never in the subject. */
-const codeMail = (texts: { subject: string; heading: string; instruction: string }): MailTexts => ({
+export const codeMail = (texts: {
+  subject: string;
+  heading: string;
+  instruction: string;
+  /** Where else the code works than in the browser that asked for it. */
+  limits?: string;
+}): MailTexts => ({
   family: 'security',
   parts: [
     subject(texts.subject),
@@ -129,7 +135,8 @@ const codeMail = (texts: { subject: string; heading: string; instruction: string
       ...fixed(
         'limits',
         'How long and where it works',
-        'The code works for {duration} and only in the browser that asked for it. It was requested on {time}.',
+        texts.limits ??
+          'The code works for {duration} and only in the browser that asked for it. It was requested on {time}.',
         'duration',
         'time',
       ),

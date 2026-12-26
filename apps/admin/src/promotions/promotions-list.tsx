@@ -25,6 +25,7 @@ import {
   canChangeBudget,
   canPause,
   canResume,
+  isPointsReward,
   isReferralReward,
   duplicatePromotionHref,
   editPromotionHref,
@@ -124,14 +125,15 @@ export function PromotionsList({
             onSelect: () => onOpen({ kind: 'review', reviewId: openReviewId }),
           });
         }
-        if (canEdit(row)) {
+        const pointsReward = money !== null && isPointsReward(row.type, money.budgetMinor);
+        if (canEdit(row) && !pointsReward) {
           items.push({
             id: 'edit',
             label: tl('actions.edit'),
             onSelect: () => router.push(editPromotionHref(row.id)),
           });
         }
-        if (canDuplicate(row)) {
+        if (canDuplicate(row) && !pointsReward) {
           items.push({
             id: 'duplicate',
             label: tl('actions.duplicate'),

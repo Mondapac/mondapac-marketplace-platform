@@ -4,6 +4,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { PrismaSignUpSourceRepository } from '../../src/modules/identity/infrastructure/sign-up-sources/prisma-sign-up-source.repository';
 import { RegisterCustomer } from '../../src/modules/identity/application/use-cases/register-customer.use-case';
 import { Account, type AccountState } from '../../src/modules/identity/domain/account';
 import { IDENTITY_EVENTS } from '../../src/modules/identity/domain/events';
@@ -102,6 +103,7 @@ describe('customer sign-up (database integration)', () => {
       policy: new MarketConfigIdentityPolicy(markets),
       clock,
       ids,
+      signUpSources: new PrismaSignUpSourceRepository(db.service),
     });
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();

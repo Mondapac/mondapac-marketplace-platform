@@ -4,6 +4,7 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { FieldIssue } from '../domain/rewards';
 import type { LoyaltyDependencies } from './loyalty-dependencies';
 import type { BuyerChecks } from './ports/buyer-checks';
+import type { BuyerPlans } from './ports/buyer-plans';
 import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
@@ -15,6 +16,7 @@ export interface RedeemDependencies extends LoyaltyDependencies {
   readonly programs: ProgramRepository;
   readonly policy: ProgramPolicy;
   readonly makers: RewardMakers;
+  readonly plans: BuyerPlans;
   readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
 }
@@ -33,6 +35,8 @@ export type RedeemFailure =
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
   /** The Market has no points program, or it is off. */
   | { readonly code: 'loyalty.disabled' }
+  /** What the answer needs cannot be read now. */
+  | { readonly code: 'loyalty.unavailable' }
   | { readonly code: 'loyalty.redemption-not-found' }
   /** An admin stopped it for now. */
   | { readonly code: 'loyalty.redemption-stopped' }

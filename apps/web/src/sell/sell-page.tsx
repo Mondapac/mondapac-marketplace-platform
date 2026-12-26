@@ -59,12 +59,7 @@ export async function SellPage({
           {setup.open ? <SellerAreaCheck postcodeInput={setup.postcodeInput} /> : null}
         </div>
         {setup.open ? (
-          <SellerSignUpCard
-            passwordMin={setup.passwordMinLength}
-            passwordMax={setup.passwordMaxLength}
-            signInUrl={setup.sellerSignInUrl}
-            sellerTermsLive={sellerTermsLive}
-          />
+          <SellerSignUpCard signInUrl={setup.sellerSignInUrl} sellerTermsLive={sellerTermsLive} />
         ) : (
           <div className="sg-card">
             <SellerSignUpClosed signInUrl={setup.sellerSignInUrl} />

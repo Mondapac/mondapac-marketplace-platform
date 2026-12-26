@@ -1,5 +1,5 @@
 // The texts of the messages of `notifications` that have no typed parts yet, kept as data (Phase 6
-// package 4). The customer's order mails, cart reminders and review requests are typed parts in
+// package 4). Every mail to customers that this module sends is made of typed parts in
 // platform/mail/texts/parts (docs/modules/notifications/mail-texts.md); the others follow. A template
 // is a plain string with `{name}` slots; a value is filled in one pass, so a value that itself
 // holds `{name}` is never expanded again. Texts are written per language; a Market's locale
@@ -14,15 +14,10 @@ export type TemplateId =
   | 'seller-first-product-live'
   | 'seller-no-product-yet'
   | 'marketing-footer'
-  | 'welcome'
-  | 'welcome-offer'
-  | 'coupon-ending'
-  | 'coupons-ending'
-  | 'win-back'
   | 'offer-queue-backlog-alert'
   | 'seo-indexing-changed'
-  | 'campaign-push-sample'
-  | 'points-change';
+  | 'mail-text-changed'
+  | 'campaign-push-sample';
 
 /**
  * The family of the Mondapac email standard v1.0 (section 3) each mail belongs to: the pill of its
@@ -36,55 +31,11 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'seller-first-product-live': 'account',
   'seller-no-product-yet': 'account',
   'marketing-footer': 'marketing',
-  welcome: 'marketing',
-  'welcome-offer': 'marketing',
-  'coupon-ending': 'marketing',
-  'coupons-ending': 'marketing',
-  'win-back': 'marketing',
   'offer-queue-backlog-alert': 'account',
   'seo-indexing-changed': 'account',
+  'mail-text-changed': 'security',
   'campaign-push-sample': 'account',
-  'points-change': 'account',
 };
-
-/** Mails to buyers whose family alone does not say so: their texts are translated too. */
-export const BUYER_ACCOUNT_TEMPLATES: readonly TemplateId[] = ['points-change'];
-
-/**
- * The rows of the `points-change` mail (marketing plan R20), one for each thing that gets worse. Keyed
- * `notifications.points-change.<row>` for the translators; `points-change-mail.ts` picks and fills them.
- */
-export const POINTS_CHANGE_ROWS = {
-  everyone: 'All buyers',
-  except: 'All buyers except {plans}',
-  'older-plan': 'An older plan',
-  'older-plans': 'older plans',
-  below: '{who}, orders under {to}',
-  from: '{who}, orders of {from} or more',
-  between: '{who}, orders of {from} or more and under {to}',
-  rate: '{who}: {after} points for every {unit} instead of {before}',
-  'rate-one': '{who}: 1 point for every {unit} instead of {before}',
-  coupon: '{amount} off',
-  'coupon-over': '{amount} off over {least}',
-  delivery: 'Free delivery',
-  'delivery-over': 'Free delivery over {least}',
-  credit: '{amount} of store credit',
-  plan: '{months} months of {plan}',
-  'plan-one': '1 month of {plan}',
-  removed: '{reward}: no longer offered',
-  dearer: '{reward}: {after} points instead of {before}',
-  becomes: '{after} instead of {before}',
-  days: '{reward}: use it within {after} days instead of {before}',
-  month: '{reward}: at most {after} times a month',
-  'month-one': '{reward}: at most once a month',
-  year: '{reward}: at most {after} times a year',
-  'year-one': '{reward}: at most once a year',
-  deliveries: '{reward}: free deliveries a month: {after}',
-  'deliveries-plan': '{reward}: free deliveries as in the plan',
-  life: 'Points end after {after} months without a purchase instead of {before}',
-  'life-one': 'Points end after 1 month without a purchase instead of {before}',
-} as const satisfies Readonly<Record<string, string>>;
-export type PointsChangeRow = keyof typeof POINTS_CHANGE_ROWS;
 
 export interface TemplateText {
   /** Absent for a channel without a subject. */
@@ -184,100 +135,6 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
       ),
     },
   },
-  // The automatic emails (marketing plan PR 5.4), marketing mails: the marketing footer is appended.
-  // Welcome, once, soon after a customer first agrees to offers and before their first order. The
-  // second one goes to a customer who gets the Market's first-order discount; a row whose slot has
-  // no value is left out (automatic-mail.ts).
-  welcome: {
-    en: {
-      subject: 'Welcome to Mondapac',
-      body: lines(
-        'Welcome to Mondapac',
-        '',
-        'Thank you for choosing to hear from us. On Mondapac you can shop from different local sellers and pay for everything in one order.',
-        'We will email you now and then about offers. You can stop at any time.',
-        '',
-        'Start shopping:',
-        '{shopUrl}',
-        '',
-      ),
-    },
-  },
-  'welcome-offer': {
-    en: {
-      subject: 'Welcome to Mondapac: a discount on your first order',
-      body: lines(
-        'Welcome to Mondapac',
-        '',
-        'Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.',
-        '',
-        'First order discount: {discount}',
-        'Minimum spend: {minimum}',
-        'Maximum discount: {cap}',
-        '',
-        'This offer can change or end at any time. Checkout shows the discount you get.',
-        '',
-        'Start shopping:',
-        '{shopUrl}',
-        '',
-      ),
-    },
-  },
-  // Up to three days before a coupon in the customer's account ends; the second one when several
-  // do. No code, shop or amount: they are on the Rewards page, after sign-in.
-  'coupon-ending': {
-    en: {
-      subject: 'A coupon in your account ends soon',
-      body: lines(
-        'A coupon in your account ends soon',
-        '',
-        'You still have time to use it.',
-        '',
-        'Ends: {endsAt}',
-        '',
-        'A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.',
-        '',
-        'See your coupons (you will be asked to sign in):',
-        '{rewardsUrl}',
-        '',
-      ),
-    },
-  },
-  'coupons-ending': {
-    en: {
-      subject: 'Coupons in your account end soon',
-      body: lines(
-        'Coupons in your account end soon',
-        '',
-        'You still have time to use them.',
-        '',
-        'Coupons ending soon: {count}',
-        'First one ends: {endsAt}',
-        '',
-        'A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.',
-        '',
-        'See your coupons (you will be asked to sign in):',
-        '{rewardsUrl}',
-        '',
-      ),
-    },
-  },
-  // Once, 60 days after the last order. It names no order and no product.
-  'win-back': {
-    en: {
-      subject: 'It has been a while',
-      body: lines(
-        'It has been a while',
-        '',
-        'It has been some time since your last order on Mondapac. Have a look at what our sellers offer now.',
-        'If something was not right last time, please tell us. Our contact address is at the end of this email.',
-        '',
-        'Start shopping:',
-        '{shopUrl}',
-        '',
-      ),
-    },
-  },
   // Risk-based Offer approval, slice 8b: the admins who work the Offer review queue are told it
   // is behind. Counts only: no seller, Offer or product data, and no link (the admin opens the
   // queue in the panel).
@@ -321,6 +178,29 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
       ),
     },
   },
+  // Email texts plan PR 1.1: view-only in the panel, so that nobody can disarm it.
+  'mail-text-changed': {
+    en: {
+      subject: 'The text of an email changed ({marketId})',
+      body: lines(
+        'The text of an email changed',
+        '',
+        '{summary}',
+        '',
+        'Email: {emails}',
+        'Changed by: {changedBy}',
+        'When: {at}',
+        'Market: {marketId}',
+        '',
+        'In the admin panel, the history of the email shows the words before and after.',
+        '',
+        'If nobody in your team meant this change, put the email back on its default text now, and check who can publish email texts. If it was made with your account and not by you, change your password and sign out your other devices at once.',
+        '',
+        'You get this email because you can publish email texts in this Market.',
+        '',
+      ),
+    },
+  },
   // Marketing plan PR 5.5: an admin looks at the texts of a phone notification before customers get
   // it. A mail, because an admin has no device of the buyer site.
   'campaign-push-sample': {
@@ -338,26 +218,6 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'Open the page: {pageUrl}',
         '',
         'You get this email because you asked for a test of a campaign notification. No customer got it.',
-        '',
-      ),
-    },
-  },
-  // Marketing plan R20: a change of the points program that takes something away from buyers, told
-  // before it starts (owner's text, 25 December 2026). `rows` says only what gets worse.
-  'points-change': {
-    en: {
-      subject: 'Your {name} points will change',
-      body: lines(
-        'Your {name} points will change',
-        '',
-        'Some rules of {name} change on {day}. This is what changes for you:',
-        '',
-        '{rows}',
-        '',
-        'Until then nothing changes. You can use your points as before.',
-        '',
-        'See your points (you will be asked to sign in):',
-        '{pointsUrl}',
         '',
       ),
     },
@@ -389,9 +249,38 @@ export function fill(template: string, values: Readonly<Record<string, string>>)
  */
 export type TranslatedTexts = Readonly<Record<string, string>>;
 
+/** Whether a text has every slot of the English one: a footer without its link is no footer. */
+const keepsSlots = (english: string, text: string): boolean =>
+  (english.match(/\{\w+\}/gu) ?? []).every((slot) => text.includes(slot));
+
+/** The slots that the layout turns into a link, only as "Label: value" on a line of their own. */
+const LINK_SLOTS: Partial<Readonly<Record<TemplateId, readonly string[]>>> = {
+  'marketing-footer': ['unsubscribeUrl', 'contactEmail'],
+};
+
 /**
- * The translated text of a template, or null: a text is used only when its body is there and, for
- * a template that has a subject, its subject too, so one mail never mixes two languages.
+ * Whether each link stands as the layout reads it: under the `--` line (`readMailText`), after a label
+ * without control characters (`footerLineHtml` in render-mail.ts).
+ */
+function keepsLinks(id: TemplateId, text: string): boolean {
+  const lines = text.split(/\r\n?|\n/u).map((line) => line.trim());
+  const footer = lines.includes('--') ? lines.slice(lines.indexOf('--') + 1) : [];
+  return (LINK_SLOTS[id] ?? []).every((slot) => {
+    const link = new RegExp(
+      `^[^{}\\p{Cc}\\p{Zl}\\p{Zp}]*[^{}\\s\\p{Cc}](?:: +|： *)\\{${slot}\\}$`,
+      'u',
+    );
+    return footer.some((line) => link.test(line));
+  });
+}
+
+/** Whether a template is written in the buyer's language when it gets these texts. */
+export const isTranslated = (id: TemplateId, translated: TranslatedTexts | undefined): boolean =>
+  translatedFor(id, translated) !== null;
+
+/**
+ * The translated text of a template, or null: a text is used only when its body is there with every
+ * slot (a link on a line the layout can read) and, for a template that has a subject, its subject too, so one mail never mixes two languages.
  */
 function translatedFor(
   id: TemplateId,
@@ -403,7 +292,8 @@ function translatedFor(
       ? translated[`notifications.${id}.${part}`]
       : undefined;
   const body = own('body');
-  if (body === undefined || body.trim() === '') return null;
+  if (body === undefined || !keepsSlots(TEMPLATES[id].en.body, body)) return null;
+  if (body.trim() === '' || !keepsLinks(id, body)) return null;
   if (TEMPLATES[id].en.subject === undefined) return { body };
   const subject = own('subject');
   // A subject is one line whatever a translator typed: no line break can reach the mail header.

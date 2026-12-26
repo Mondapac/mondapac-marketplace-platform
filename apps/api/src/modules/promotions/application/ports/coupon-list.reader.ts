@@ -17,6 +17,7 @@ export interface CodePromotion {
     | 'currency'
     | 'segmentKind'
     | 'segmentGroupId'
+    | 'systemPurpose'
     | 'maxTotalUses'
     | 'budgetMinor'
     | 'startsAt'

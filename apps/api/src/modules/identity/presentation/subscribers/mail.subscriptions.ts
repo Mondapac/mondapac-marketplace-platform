@@ -19,6 +19,7 @@ import type {
 import type { SendWelcomeMail } from '../../application/use-cases/send-welcome-mail.use-case';
 import type { SendCreditConfirmationMail } from '../../application/use-cases/send-credit-confirmation-mail.use-case';
 import type { SendEmailSignInCodeMail } from '../../application/use-cases/send-email-sign-in-code-mail.use-case';
+import type { SendSellerSignUpCodeMail } from '../../application/use-cases/send-seller-sign-up-code-mail.use-case';
 import {
   AccountEmailChanged,
   AccountEmailChangeRequested,
@@ -35,6 +36,7 @@ import {
   SellerAccessReinstated,
   SellerAccessSuspended,
   SellerRegistered,
+  SellerSignUpCodeRequested,
   SignUpRepeated,
 } from '../../domain/events';
 
@@ -60,6 +62,8 @@ export const EMAIL_CHANGE_REQUESTED_MAIL_SUBSCRIBER = 'identity.email-change-req
 export const EMAIL_CHANGED_MAIL_SUBSCRIBER = 'identity.email-changed-mail';
 /** Buyer sign-in phase 1: the sign-in code mail. */
 export const EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER = 'identity.email-sign-in-code-mail';
+/** ADR-0071 decision 6: the seller sign-up code mail. */
+export const SELLER_SIGN_UP_CODE_MAIL_SUBSCRIBER = 'identity.seller-sign-up-code-mail';
 export const CREDIT_CONFIRMATION_MAIL_SUBSCRIBER = 'identity.credit-confirmation-mail';
 
 /**
@@ -82,6 +86,7 @@ export function identityMailSubscriptions(
   sendEmailChangedMail: SendEmailChangedMail,
   sendEmailSignInCodeMail: SendEmailSignInCodeMail,
   sendCreditConfirmationMail: SendCreditConfirmationMail,
+  sendSellerSignUpCodeMail: SendSellerSignUpCodeMail,
 ): RegisteredSubscription[] {
   /** One decision event's delivery to the decision mail handler. */
   const decisionMail = async (
@@ -123,6 +128,19 @@ export function identityMailSubscriptions(
         });
         if (!result.ok) {
           throw new Error(`${EMAIL_SIGN_IN_CODE_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
+    subscription({
+      name: SELLER_SIGN_UP_CODE_MAIL_SUBSCRIBER,
+      event: SellerSignUpCodeRequested,
+      async handle(event, delivery, context) {
+        const result = await sendSellerSignUpCodeMail.execute(context, {
+          delivery,
+          requestId: event.payload.requestId,
+        });
+        if (!result.ok) {
+          throw new Error(`${SELLER_SIGN_UP_CODE_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
         }
       },
     }),

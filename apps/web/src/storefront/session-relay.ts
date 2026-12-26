@@ -68,6 +68,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // What the buyer saved this year, and their history of rewards (marketing plan PR 3.9).
     'orders/savings',
     'promotions/rewards/history',
+    // The buyer's points, and what a purchase gives them (marketing plan PR 6.4). The admin's loyalty
+    // routes stay out.
+    'loyalty/mine',
+    'loyalty/mine/earning',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
     // The customer's marketing email consent, for the switch in Settings.
@@ -119,6 +123,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/coupons',
     // The buyer uses a friend's code (body `{ code }`; marketing plan PR 3.4).
     'promotions/referral/apply',
+    // The buyer turns points into a reward (marketing plan PR 6.4).
+    'loyalty/redemptions',
     // The delivery methods and prices of the basket for a saved address (delivery models, pkg 5).
     'orders/delivery-quotes',
     // Pay: the cart becomes an order, paid by card on our page (a Stripe confirmation token,
@@ -141,6 +147,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The popup shown, used or closed (popup upgrade PR 2.1): the same, no cookie. The page posts
     // to `/api/popup/event`.
     'engagement/popups',
+    'engagement/sign-up-steps',
     // The product a buyer viewed (personal showcases, phase 5): ids only. Crosses with the session
     // and the engagement guest cookie both ways (scope 'engagement'); the relay, not the page,
     // adds `Engagement-Consent: granted`, and only when the buyer accepted Personalization.
@@ -180,6 +187,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One of the buyer's own orders: the confirmation page reads it until Stripe's signed event
     // confirms the payment (BUG-044). The API answers 404 for another customer's order.
     'orders/:id',
+    // How it went with the points the buyer used.
+    'loyalty/redemptions/:id',
   ],
   POST: [
     'customers/me/addresses/:id/default',
@@ -519,6 +528,7 @@ const COOKIELESS_TARGETS: ReadonlySet<string> = new Set([
   'engagement/blocks',
   'engagement/sliders',
   'engagement/popups',
+  'engagement/sign-up-steps',
 ]);
 
 /** The `name=value` pairs of a Cookie header. */

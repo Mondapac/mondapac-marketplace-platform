@@ -14,6 +14,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_IDS, TEST_MARKETS } from '../../../../../test/support/test-config';
+import { IdentityFakes } from '../../../../../test/support/identity-fakes';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { MarketConfig } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
@@ -359,6 +360,7 @@ const policy: IdentityMarketPolicy = {
   invitationLifetimeMinutes: () => null,
   challengePolicy: () => null,
   emailCodePolicy: () => null,
+  sellerSignUpCodePolicy: () => null,
   creditConfirmationPolicy: () => null,
   secondFactorThrottle: () => null,
   signOutOthersThrottle: () => null,
@@ -393,6 +395,7 @@ function setUp() {
     policy,
     clock,
     ids: new SequenceIdGenerator(clock),
+    signUpSources: new IdentityFakes().signUpSourceRepository,
   });
   return { recorder, store, clock, unitOfWork, accounts, throttles, outbox, hasher, useCase };
 }

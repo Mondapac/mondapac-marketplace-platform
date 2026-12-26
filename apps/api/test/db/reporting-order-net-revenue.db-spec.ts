@@ -589,6 +589,9 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
       await expect(insert({ kind: 'cashback' })).rejects.toThrow();
       await expect(insert({ kind: 'admin-credit' })).rejects.toThrow();
       await expect(insert({ source: 'wallet' })).rejects.toThrow();
+      await insert({ source: 'wallet-points', kind: 'points-reward' });
+      await expect(insert({ source: 'wallet', kind: 'points-reward' })).rejects.toThrow();
+      await expect(insert({ source: 'wallet-points', kind: 'admin-credit' })).rejects.toThrow();
       expect(await creditRows(value.creditId)).toMatchObject([
         { kind: 'referee-reward', amount: 1000n, takenBackAmount: 0n },
       ]);

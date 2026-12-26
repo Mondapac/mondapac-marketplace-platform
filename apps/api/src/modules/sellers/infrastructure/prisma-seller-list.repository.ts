@@ -46,6 +46,7 @@ const FILE_SELECT = {
   operatingTimezone: true,
   draftComplete: true,
   approvedRevisionId: true,
+  changesRevisionId: true,
   createdAt: true,
   lastChangedAt: true,
   /** Only the ids and the main flag: the list shows the main activity and how many there are. */
@@ -186,9 +187,22 @@ export class PrismaSellerListRepository implements SellerListRepository {
     );
   }
 
-  async all(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
-    const cursor = query.order === undefined && query.after?.tab === 'all' ? query.after : null;
-    const where = this.allWhere(market, query);
+  changesNeeded(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
+    return this.newestFirst(market, query, 'changes-needed', this.changesWhere(market, query));
+  }
+
+  all(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]> {
+    return this.newestFirst(market, query, 'all', this.allWhere(market, query));
+  }
+
+  /** The files of `where` by the seller id, a UUID v7: newest first, on the primary key. */
+  private newestFirst(
+    market: MarketContext,
+    query: ListPageQuery,
+    tab: 'all' | 'changes-needed',
+    where: Prisma.SellersSellerFileWhereInput,
+  ): Promise<readonly ListedSeller[]> {
+    const cursor = query.order === undefined && query.after?.tab === tab ? query.after : null;
     const order = query.order;
     return this.files(
       market,
@@ -196,8 +210,7 @@ export class PrismaSellerListRepository implements SellerListRepository {
         ? where
         : { ...where, AND: [...asArray(where.AND), { sellerId: { lt: cursor.sellerId } }] },
       order === undefined
-        ? // The seller id is a UUID v7: newest first, on the primary key.
-          [{ sellerId: 'desc' }]
+        ? [{ sellerId: 'desc' }]
         : order.key === 'name'
           ? byName(order.direction)
           : [{ sellerId: order.direction }],
@@ -213,7 +226,11 @@ export class PrismaSellerListRepository implements SellerListRepository {
     }
     return tx.sellersSellerFile.count({
       where:
-        tab === 'incomplete' ? this.incompleteWhere(market, query) : this.allWhere(market, query),
+        tab === 'incomplete'
+          ? this.incompleteWhere(market, query)
+          : tab === 'changes-needed'
+            ? this.changesWhere(market, query)
+            : this.allWhere(market, query),
     });
   }
 
@@ -253,12 +270,25 @@ export class PrismaSellerListRepository implements SellerListRepository {
     return {
       marketId: market.marketId,
       approvedRevisionId: null,
+      changesRevisionId: null,
       draftComplete: false,
       revisions: { none: { marketId: market.marketId, status: 'pending' } },
       ...(query.onlyIds === null ? {} : { sellerId: { in: [...query.onlyIds] } }),
       ...(query.areaCode === null ? {} : { serviceAreaCode: query.areaCode }),
       ...activityWhere(query.activityId),
       ...(and.length === 0 ? {} : { AND: and }),
+    };
+  }
+
+  /** "Changes needed" under the query's filters, without the cursor: a few files, partial index. */
+  private changesWhere(
+    market: MarketContext,
+    query: ListPageQuery,
+  ): Prisma.SellersSellerFileWhereInput {
+    return {
+      ...this.allWhere(market, query),
+      changesRevisionId: { not: null },
+      revisions: { none: { marketId: market.marketId, status: 'pending' } },
     };
   }
 
@@ -277,7 +307,7 @@ export class PrismaSellerListRepository implements SellerListRepository {
 
   async counts(market: MarketContext): Promise<ListCounts> {
     const tx = this.prisma.tx(market);
-    const [pending, incomplete, all] = await Promise.all([
+    const [pending, changesNeeded, incomplete, all] = await Promise.all([
       tx.sellersBusinessFileRevision.groupBy({
         by: ['kind'],
         where: { marketId: market.marketId, status: 'pending' },
@@ -286,7 +316,15 @@ export class PrismaSellerListRepository implements SellerListRepository {
       tx.sellersSellerFile.count({
         where: {
           marketId: market.marketId,
+          changesRevisionId: { not: null },
+          revisions: { none: { marketId: market.marketId, status: 'pending' } },
+        },
+      }),
+      tx.sellersSellerFile.count({
+        where: {
+          marketId: market.marketId,
           approvedRevisionId: null,
+          changesRevisionId: null,
           draftComplete: false,
           revisions: { none: { marketId: market.marketId, status: 'pending' } },
         },
@@ -297,6 +335,7 @@ export class PrismaSellerListRepository implements SellerListRepository {
       pending.find((group) => group.kind === kind)?._count._all ?? 0;
     return {
       awaitingReview: { onboarding: of('onboarding'), identityChange: of('identity-change') },
+      changesNeeded,
       incomplete,
       all,
     };
@@ -430,6 +469,7 @@ function listed(
     operatingTimezone: file.operatingTimezone,
     draftComplete: file.draftComplete,
     hasApprovedRevision: file.approvedRevisionId !== null,
+    changesRequested: file.changesRevisionId !== null,
     hasAddress: extra.hasAddress,
     createdAt: toInstant(file.createdAt),
     lastChangedAt: toInstant(file.lastChangedAt),

@@ -79,7 +79,10 @@ export class CustomersHighlightBody {
 export class MarketingHighlightBody {
   @ApiProperty({
     enum: ['available', 'not-enough-data'],
-    description: '`not-enough-data`: fewer than `minimum` discounted orders; show no amounts.',
+    description:
+      '`not-enough-data`: fewer than `minimum` discounted orders; when there are none, fewer than ' +
+      '`minimum` orders with a shop referral reward; when there are none of those either, fewer ' +
+      'than `minimum` store credits given for points; show no amounts.',
   })
   status!: string;
   @ApiProperty({ required: false }) orders?: number;

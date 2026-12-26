@@ -670,11 +670,15 @@ describe('a credit outside an order', () => {
     expect(() =>
       checkPlatformCredit(credit({ source: 'wallet', kind: 'admin-credit' })),
     ).not.toThrow();
+    expect(() =>
+      checkPlatformCredit(credit({ source: 'wallet-points', kind: 'points-reward' })),
+    ).not.toThrow();
   });
 
   it.each<[string, Partial<PlatformCredit>]>([
     ['a kind of another module', { kind: 'admin-credit' }],
     ['a kind of another module (wallet)', { source: 'wallet' }],
+    ['a points reward among the admin credits', { source: 'wallet', kind: 'points-reward' }],
     ['a negative amount', { amount: -1n }],
     ['more taken back than given', { takenBack: 1001n }],
     ['a negative amount taken back', { takenBack: -1n }],

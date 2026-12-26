@@ -4,9 +4,10 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
-import { readSignInProviders } from './customer-api.ts';
+import { readSignInProviders, type EmailCodeSource } from './customer-api.ts';
 import { useLegalLinks } from './legal-links.tsx';
 import { keepPath, takePath } from './return-path.ts';
+import { signUpOrigin } from './sign-up-origin.ts';
 
 /** Google (john, 3 Dec 2026) and Facebook (25 Dec 2026). Apple and passkeys are future items. */
 export const SOCIAL_PROVIDERS = ['google', 'facebook'] as const;
@@ -50,14 +51,24 @@ export const browser = {
 /**
  * Live: leaves for the provider's page through the API's start (a full navigation; the browser
  * comes back to /account?social=<outcome>). `link` connects the provider to the signed-in account.
+ * `source` says where on the site the button is, for an account made this way (./sign-up-origin.ts).
  * The promise never settles: the page is leaving, so the button stays busy.
  */
 export function startProviderSignIn(
   provider: SocialProvider,
   intent: 'sign-in' | 'link' = 'sign-in',
+  source?: EmailCodeSource,
 ): Promise<SocialResult> {
-  if (intent === 'sign-in') keepReturnPath();
-  browser.assign(`/api/identity/customer/social/${provider}/start?intent=${intent}`);
+  const query = new URLSearchParams({ intent });
+  if (intent === 'sign-in') {
+    keepReturnPath();
+    const origin = signUpOrigin(source);
+    if (origin !== undefined) {
+      query.set('source', origin.source);
+      query.set('arm', origin.arm);
+    }
+  }
+  browser.assign(`/api/identity/customer/social/${provider}/start?${query}`);
   return new Promise(() => undefined);
 }
 

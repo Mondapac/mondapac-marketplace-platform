@@ -23,7 +23,8 @@ export type GuardedCall = <T>(
 
 /**
  * The one record a code is given for, as the API names it on that record. It goes with the code only
- * when the refused request asks for this very action; no other action takes a subject.
+ * when the refused request asks for this very action. An action whose subject the server makes names it
+ * in the refusal (`details.subject`), and the screen gives none.
  */
 export interface ProofSubject {
   readonly actionKey: string;
@@ -44,11 +45,11 @@ const SECURITY_PATH = '/account/profile';
 
 // Outside the provider (a page without the shell, a test of one screen) the call goes as it is.
 // `proofFor` stops here: the fifth argument of `callApi` is an abort signal.
-const StepUpContext = createContext<GuardedCall>((method, path, body, csrfToken) =>
+export const GuardedCallContext = createContext<GuardedCall>((method, path, body, csrfToken) =>
   callApi(method, path, body, csrfToken),
 );
 
-export const useGuardedCall = () => useContext(StepUpContext);
+export const useGuardedCall = () => useContext(GuardedCallContext);
 
 /**
  * Asks for the two-step code a refused request names (`second-factor.required` with
@@ -103,7 +104,7 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
         actionKey,
         mode: code === 'second-factor.required' ? 'code' : 'enrol',
         csrfToken,
-        subject: proofFor?.actionKey === actionKey ? proofFor.subject : undefined,
+        subject: proofFor?.actionKey === actionKey ? proofFor.subject : details?.subject,
         settle,
       }),
     );
@@ -132,12 +133,12 @@ export function StepUpProvider({ children }: { readonly children: ReactNode }) {
   );
 
   return (
-    <StepUpContext.Provider value={guarded}>
+    <GuardedCallContext.Provider value={guarded}>
       <StepUpProofContext.Provider value={prove}>
         {children}
         {ask === null ? null : <StepUpDialog key={ask.actionKey} ask={ask} />}
       </StepUpProofContext.Provider>
-    </StepUpContext.Provider>
+    </GuardedCallContext.Provider>
   );
 }
 

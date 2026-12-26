@@ -12,7 +12,6 @@ import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { Account } from '../../domain/account';
-import { accountRoleAssigned, SellerAccessFounded, SellerMemberAdded } from '../../domain/audit';
 import type { EmailAddress } from '../../domain/email-address';
 import type { LinkPurpose, OneTimeLink } from '../../domain/one-time-link';
 import type { SellerAccess, SellerAccessStateCode } from '../../domain/seller-access';
@@ -27,7 +26,6 @@ import { AccountEmailTakenError, type AccountRepository } from '../ports/account
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { PasswordHasher, PasswordHasherBusy } from '../ports/password-hasher';
-import { scopeOfPopulation } from '../../domain/role';
 import type { RoleAssignmentRepository } from '../ports/seller-team.repository';
 import type { SessionRepository } from '../ports/session.repository';
 import type { SessionTokens, ThrottleKeys } from '../ports/session-secrets';
@@ -47,6 +45,7 @@ import type {
 } from './seller-second-step';
 import type { SecurityEvents } from '../../../../platform/security-events/security-events';
 import { recordSignInSecurityEvent } from '../security-events';
+import { recordSellerFounding } from '../sellers/found-seller';
 
 /** Where the request came from, as resolved per ADR-0037 (never a forwarded header). */
 export interface SignInClient {
@@ -783,13 +782,7 @@ export class SignInFlow {
     });
   }
 
-  /**
-   * The three founding rows of identity design 5.5 (`platform-audit.md` 5, Q1): the seller
-   * access founded, the Seller Owner's membership and the assignment of the seller's system
-   * role, each naming `sellerId`, `accountId` and `boundSubjectId` (the account the link and
-   * password bind, W4a). The writer derives the `ANONYMOUS` actor from the context. Any refusal
-   * throws, so the verification, the event and the session roll back with it (fail closed).
-   */
+  /** The founding audit rows of a self-registered seller; without their stores, refused. */
   async #recordFounding(
     context: CallContext,
     seller: SellerAccess,
@@ -798,29 +791,7 @@ export class SignInFlow {
     if (this.foundingDeps === null) {
       throw new Error('SignInFlow: founding a seller needs the founding dependencies');
     }
-    const { audit, assignments } = this.foundingDeps;
-    const assignment = await assignments.findByAccount(context.market, accountId);
-    const scope = scopeOfPopulation(this.population);
-    if (assignment === null || scope === null) {
-      throw new Error('SignInFlow: a self-registered owner has no founding assignment');
-    }
-    const { sellerId } = seller.state;
-    const { roleId } = assignment.state;
-    const named = { sellerId, accountId, boundSubjectId: accountId };
-    await audit.record(
-      context,
-      SellerAccessFounded.entry(sellerId, {
-        after: { ...named, state: seller.state.state, origin: seller.state.origin },
-      }),
-    );
-    await audit.record(
-      context,
-      SellerMemberAdded.entry(sellerId, { after: { ...named, roleId, founding: true } }),
-    );
-    await audit.record(
-      context,
-      accountRoleAssigned(accountId, { ...named, roleId, scope, founding: true }),
-    );
+    await recordSellerFounding(this.foundingDeps, context, seller, accountId);
   }
 
   /**

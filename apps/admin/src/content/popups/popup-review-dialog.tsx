@@ -6,14 +6,19 @@ import { useEffect, useId, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { pictureUrlOf } from '../sliders/slider-tools.ts';
-import { draftToApprove } from './popup-changes.ts';
+import { artLanguages, draftToApprove } from './popup-changes.ts';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView } from './popup-dialogs.tsx';
 import { PopupOfferState } from './popup-offer.tsx';
 import { savedSubject } from './popup-preview-subject.ts';
-import { PopupPreviewWindow } from './popup-preview-window.tsx';
+import { languageName, PopupPreviewWindow } from './popup-preview-window.tsx';
 import { PopupReviewChanges } from './popup-review-changes.tsx';
-import { popupOfferKey, type PopupDetail, type PopupPicture } from './popup-types.ts';
+import {
+  popupOfferKey,
+  type PopupDetail,
+  type PopupPicture,
+  type SignUpArt,
+} from './popup-types.ts';
 
 /**
  * Review the draft an editor sent (storefront.popup.approve): who sent it, what it changes against
@@ -52,16 +57,21 @@ export function PopupReviewDialog({
   const command = usePopupCommand(csrfToken);
   const { reset } = command;
   const [sure, setSure] = useState(false);
+  const [wordless, setWordless] = useState(false);
   const [sureError, setSureError] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const checksId = useId();
   const sureErrorId = useId();
-  const ownId = useId();
+  const whyOffId = useId();
   const own = popup.ownDraft;
   const draft = draftToApprove(popup);
-  // The buyer site cannot show a sign-up form before guest sign-up PR 1.3: the API refuses it too.
-  const later = draft?.content?.layout === 'sign-up';
-  const off = own || later;
+  const signUp = draft?.content?.layout === 'sign-up';
+  // The Market's switch (config `guestSignUpForms`): the API refuses the approval while it is off.
+  const off = signUp && popup.signUpForms === false;
+  const art = draft?.content?.art ?? null;
+  // Only a person can see that a picture sent without its words has none.
+  const askWordless =
+    art !== null && artLanguages(art).some(([, { description }]) => description === null);
   const design = draft?.content?.picture ?? null;
   const draftRef = draft?.content?.offer ?? null;
   const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
@@ -70,6 +80,7 @@ export function PopupReviewDialog({
     if (!open) {
       reset();
       setSure(false);
+      setWordless(false);
       setSureError(false);
       setPreviewing(false);
     }
@@ -84,7 +95,7 @@ export function PopupReviewDialog({
 
   async function approve() {
     if (draft === null) return;
-    if (!sure) {
+    if (!sure || (askWordless && !wordless)) {
       setSureError(true);
       return;
     }
@@ -109,8 +120,8 @@ export function PopupReviewDialog({
               </Button>
               <Button
                 loading={command.pending}
-                softDisabled={off || draft === null}
-                aria-describedby={off ? ownId : undefined}
+                softDisabled={own || off || draft === null}
+                aria-describedby={own || off ? whyOffId : undefined}
                 onClick={() => void approve()}
               >
                 {t('action')}
@@ -119,7 +130,9 @@ export function PopupReviewDialog({
           )
         }
         actionsNote={
-          off && !stale ? <span id={ownId}>{t(later ? 'sign-up-later' : 'own')}</span> : null
+          (own || off) && !stale ? (
+            <span id={whyOffId}>{t(own ? 'own' : 'sign-up-off-note')}</span>
+          ) : null
         }
       >
         {draft === null ? (
@@ -143,6 +156,13 @@ export function PopupReviewDialog({
               {draft.endsWithOffer ? t('ends-with-offer') : null}
             </p>
             {design === null ? null : <PopupReviewPictures picture={design} marketId={marketId} />}
+            {art === null ? null : (
+              <PopupReviewArt
+                art={art}
+                marketId={marketId}
+                phones={draft.targeting?.devices !== 'desktop'}
+              />
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
               <div className="min-w-0 text-sm wrap-anywhere">
                 <p dir="auto" className="font-medium text-fg">
@@ -176,8 +196,25 @@ export function PopupReviewDialog({
               </h3>
               <p className="text-sm">{t('checks-body')}</p>
             </section>
-            {off ? null : (
+            {signUp ? (
+              <Banner tone="attention" title={t(off ? 'sign-up-off-title' : 'sign-up-first-title')}>
+                {t(off ? 'sign-up-off-body' : 'sign-up-first-body')}
+              </Banner>
+            ) : null}
+            {own || off ? null : (
               <div className="flex flex-col gap-1">
+                {askWordless ? (
+                  <CheckboxRow
+                    label={t('confirm-wordless')}
+                    checked={wordless}
+                    aria-invalid={sureError && !wordless ? true : undefined}
+                    aria-describedby={sureError && !wordless ? sureErrorId : undefined}
+                    onChange={(event) => {
+                      setWordless(event.target.checked);
+                      setSureError(false);
+                    }}
+                  />
+                ) : null}
                 <CheckboxRow
                   label={t('confirm')}
                   checked={sure}
@@ -188,9 +225,9 @@ export function PopupReviewDialog({
                     setSureError(false);
                   }}
                 />
-                {sureError && !sure ? (
+                {sureError ? (
                   <p id={sureErrorId} role="alert" className="ps-7 text-sm text-critical-fg">
-                    {t('confirm-needed')}
+                    {t(askWordless ? 'confirm-needed-all' : 'confirm-needed')}
                   </p>
                 ) : null}
               </div>
@@ -208,6 +245,78 @@ export function PopupReviewDialog({
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * The pictures of a sign-up form in every language, each with the words a screen reader says: the
+ * approver may read only some of the languages, but sees that none was left out.
+ */
+function PopupReviewArt({
+  art,
+  marketId,
+  phones,
+}: {
+  readonly art: SignUpArt;
+  readonly marketId: string;
+  /** The form shows on phones at all. */
+  readonly phones: boolean;
+}) {
+  const t = useTranslations('content.popups.dialog.approve');
+  const tr = useTranslations('content.popups.review');
+  const id = useId();
+  const url = (ref: string, size: 'mobile-small' | 'desktop-small') =>
+    pictureUrlOf(ref, new Map(), marketId, size);
+  return (
+    <div className="flex flex-col gap-3">
+      {artLanguages(art).map(([code, { desktop, phone, description }]) => {
+        const alt = description ?? '';
+        const key = code ?? 'main';
+        return (
+          <section
+            key={key}
+            aria-labelledby={`${id}-${key}`}
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-line p-3"
+          >
+            <h3 id={`${id}-${key}`} className="m-0 text-sm font-semibold text-fg">
+              {code === null ? tr('main-language') : languageName(code)}
+            </h3>
+            <div className="flex min-w-0 flex-wrap items-start gap-4">
+              <figure className="m-0 min-w-0 flex-[1_1_9rem]">
+                <img
+                  src={url(desktop.ref, 'mobile-small')}
+                  alt={alt}
+                  className="h-auto w-full rounded-md bg-muted"
+                />
+                <figcaption className="mt-1 text-sm text-fg-muted">
+                  {t('picture-desktop')}
+                </figcaption>
+              </figure>
+              {phone === null ? (
+                <p className="m-0 flex-[2_1_14rem] text-sm text-fg-muted">
+                  {t(phones ? 'art-no-phone' : 'art-desktop-only')}
+                </p>
+              ) : (
+                <figure className="m-0 min-w-0 flex-[2_1_14rem]">
+                  <img
+                    src={url(phone.ref, 'desktop-small')}
+                    alt={alt}
+                    className="h-auto w-full rounded-md bg-muted"
+                  />
+                  <figcaption className="mt-1 text-sm text-fg-muted">
+                    {t('picture-phone')}
+                  </figcaption>
+                </figure>
+              )}
+            </div>
+            <p dir="auto" className="m-0 text-sm text-fg wrap-anywhere">
+              {description ?? t('art-wordless')}
+            </p>
+          </section>
+        );
+      })}
+      <p className="m-0 text-sm text-fg">{t('art-words')}</p>
+    </div>
   );
 }
 

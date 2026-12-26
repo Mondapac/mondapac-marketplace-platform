@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { exponentOf, formatMinor } from '../../price/money.ts';
 import type { ShownPeriod } from './types.ts';
+import { numberFormat } from '@mondapac/ui/format';
 
 /** The measures the chart can switch between; each is a series the KPI endpoint already sends. */
 export const MEASURES = ['sales', 'orders'] as const;
@@ -61,7 +62,7 @@ export function SalesChartCard({
   const insufficient = days.length < 2 || days.filter((day) => day.orders > 0).length < 2;
   const points = (rows: readonly ChartDay[]): ChartPoint[] =>
     rows.map((day) => ({ label: day.label, value: day[measure] }));
-  const count = new Intl.NumberFormat(locale);
+  const count = numberFormat(locale);
   return (
     <DashboardCard
       id={id}

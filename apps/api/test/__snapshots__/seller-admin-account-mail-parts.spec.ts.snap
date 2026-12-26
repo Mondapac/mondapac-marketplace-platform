@@ -1676,6 +1676,95 @@ exports[`seller-rejected to a seller says the same in the language of another Ma
 }
 `;
 
+exports[`seller-sign-up-code to a seller is what was sent before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Enter this code on the Mondapac page where you are creating your seller account:",
+      },
+      {
+        "code": "482913",
+        "kind": "code",
+      },
+      {
+        "kind": "detail",
+        "text": "The code works for 10 minutes and only in the browser you started in. It was requested on 5 December 2026 at 8:45:00 pm AEST.",
+      },
+      {
+        "kind": "notice",
+        "text": "Never share it: Mondapac will never ask you for it.",
+        "tone": "security",
+      },
+    ],
+    "body": "Confirm your email
+
+Enter this code on the Mondapac page where you are creating your seller account:
+
+482913
+
+The code works for 10 minutes and only in the browser you started in. It was requested on 5 December 2026 at 8:45:00 pm AEST. Never share it: Mondapac will never ask you for it.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.",
+    "family": "account",
+    "footerLine": "This is an automatic message from Mondapac. Replies are not read.",
+    "heading": "Confirm your email",
+    "marketingFooter": null,
+    "preheader": "Enter this code on the Mondapac page where you are creating your seller account.",
+    "smallPrint": [
+      "This email is about your seller account. A customer account with the same email is separate.",
+      "If you didn't ask for this, you can ignore this email.",
+    ],
+  },
+  "htmlSha256": "af86a7fc6cd44cb61f86458a1f3b9051048cc0c0a5524f2406dab0e9637e8c71",
+  "subject": "Your Mondapac seller sign-up code",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm your email
+
+Enter this code on the Mondapac page where you are creating your seller account:
+
+482913
+
+The code works for 10 minutes and only in the browser you started in. It was requested on 5 December 2026 at 8:45:00 pm AEST. Never share it: Mondapac will never ask you for it.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+If you didn't ask for this, you can ignore this email.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seller-sign-up-code to a seller says the same in the language of another Market 1`] = `
+{
+  "subject": "Mondapac の出品者登録コード",
+  "text": "メールアドレスの確認
+
+出品者アカウントを作成している Mondapac のページにこのコードを入力してください：
+
+482913
+
+コードの有効期間は10 分で、登録を始めたブラウザでのみ使えます。リクエスト日時：2026年12月5日 19:45:00 JST。このコードは誰にも教えないでください。
+
+このメールは出品者アカウントについてです。同じメールアドレスのお客様アカウントとは別です。
+
+心当たりがない場合は、このメールを無視してください。
+
+このメールは自動送信です。返信は読まれません。
+",
+}
+`;
+
 exports[`seller-suspended to a seller is what was sent before, byte by byte 1`] = `
 {
   "document": {

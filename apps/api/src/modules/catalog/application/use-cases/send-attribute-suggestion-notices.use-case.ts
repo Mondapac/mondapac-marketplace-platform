@@ -3,9 +3,10 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { AttributeValueSuggestion } from '../../domain/attribute-value-suggestion';
-import { suggestionNoticeMail } from '../../domain/attribute-suggestion-notice';
+import { attributeSuggestionMail } from '../seller-mails';
 import type { AttributeDefinitionStore } from '../ports/attribute-definition.store';
 import type { AttributeValueSuggestionStore } from '../ports/attribute-value-suggestion.store';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
@@ -34,6 +35,7 @@ export interface SendAttributeSuggestionNoticesDependencies {
   readonly attributeStore: AttributeDefinitionStore;
   readonly ownerContacts: OfferOwnerContact;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailSettings: OfferOwnerMailSettings;
   readonly policy: CatalogMarketPolicy;
   readonly clock: Clock;
@@ -167,20 +169,21 @@ export class SendAttributeSuggestionNotices extends UseCase<
       }
       const status = suggestion.state.status;
       if (status === 'open') throw new Error('attribute-suggestion-notices: an open suggestion');
-      const mail = suggestionNoticeMail({
-        status,
-        attributeName: notice.attributeName,
-        label: suggestion.state.label,
-        optionLabel: notice.optionLabel,
-        reason: suggestion.state.rejectReason,
-      });
+      const edited = await deps.mailTexts.inForce(market);
+      const mail = attributeSuggestionMail(
+        {
+          status,
+          attributeName: notice.attributeName,
+          label: suggestion.state.label,
+          optionLabel: notice.optionLabel,
+          reason: suggestion.state.rejectReason,
+        },
+        edited,
+      );
       await deps.mailTransport.send({
-        mail: `catalog.attribute-suggestion.${status}`,
+        ...mail,
         to,
         from: deps.mailSettings.sender(market),
-        subject: mail.subject,
-        text: mail.text,
-        family: 'account',
         marketId: market.marketId,
       });
     } catch {

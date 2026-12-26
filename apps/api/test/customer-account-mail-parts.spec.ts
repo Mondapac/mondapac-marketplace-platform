@@ -88,6 +88,7 @@ async function layOut(mail: ComposedMail, market: MarketContext): Promise<Outgoi
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [SITE],
+      trackingHosts: [],
     }),
   ).send({
     ...mail,

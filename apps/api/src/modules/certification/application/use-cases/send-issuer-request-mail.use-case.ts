@@ -4,18 +4,20 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { issuerAddedMail, issuerNotAcceptedMail } from '../../domain/decision-mail';
 import type { IssuerRequestOutcome } from '../../domain/issuer-request';
 import type { SellerOwnerContact } from '../ports/decision-mail.ports';
 import type { IssuerRequestRepository } from '../ports/issuer-request.repository';
 import type { CertificationMailPolicy, ReviewPolicyProvider } from '../ports/review.ports';
+import { issuerRequestMail } from '../seller-mails';
 
 export interface IssuerRequestMailDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly requests: IssuerRequestRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: CertificationMailPolicy;
   readonly policies: ReviewPolicyProvider;
 }
@@ -98,17 +100,14 @@ export class SendIssuerRequestMail extends UseCase<
                 .policyFor(market)
                 .issuerRequestReasons.find((reason) => reason.code === notice.answerReasonCode)
                 ?.label ?? null);
-        const composed =
-          input.outcome === 'issuer-added'
-            ? issuerAddedMail({ typeCode: notice.typeCode })
-            : issuerNotAcceptedMail({ typeCode: notice.typeCode, reasonLabel });
+        const edited = await deps.mailTexts.inForce(market);
         await deps.transport.send({
-          mail: `certification.issuer-request.${input.outcome}`,
+          ...issuerRequestMail(
+            { outcome: input.outcome, typeCode: notice.typeCode, reasonLabel },
+            edited,
+          ),
           to,
           from: deps.mailPolicy.mailSender(market),
-          subject: composed.subject,
-          text: composed.text,
-          family: 'account',
           marketId: market.marketId,
         });
       }

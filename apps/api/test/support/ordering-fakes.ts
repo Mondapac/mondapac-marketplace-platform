@@ -149,7 +149,13 @@ import type { DeliveryMethodPolicy } from '../../src/modules/ordering/applicatio
 import type { DeliveryAttention } from '../../src/modules/ordering/domain/delivery-method';
 import type { OrderTaxCategories } from '../../src/modules/ordering/application/ports/order-tax-categories';
 import type { RefundRepository } from '../../src/modules/ordering/application/ports/refund.repository';
-import type { TaxAnswer, TaxFacade, TaxFailure, TaxLineInput } from '../../src/modules/tax';
+import type {
+  SellerRegistration,
+  TaxAnswer,
+  TaxFacade,
+  TaxFailure,
+  TaxLineInput,
+} from '../../src/modules/tax';
 import type {
   CarrierBookingOutcome,
   CarrierDeliveryFailure,
@@ -1179,6 +1185,24 @@ export class MemoryOrders implements OrderRepository {
         )
         .slice(0, limit),
     );
+  }
+
+  countPlacedIn(
+    _m: MarketContext,
+    sellerId: Id<'Seller'>,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number> {
+    const placed = [...this.rows.values()].filter(
+      (order) =>
+        order.status === 'confirmed' &&
+        order.sellerOrders.some((part) => part.sellerId === sellerId) &&
+        spans.some(
+          ({ from, to }) =>
+            Temporal.Instant.compare(order.createdAt, from) >= 0 &&
+            Temporal.Instant.compare(order.createdAt, to) < 0,
+        ),
+    );
+    return Promise.resolve(placed.length);
   }
 
   sellerHealthRows(
@@ -2581,7 +2605,9 @@ export class FakeTaxCategories implements OrderTaxCategories {
 /**
  * The tax facade as checkout uses it: one flat rate for every line unless its category has its own
  * (half-up, inclusive or exclusive as the line says), the strategy id it answers, and switches to
- * fail or to change the rate between calls.
+ * fail or to change the facts between calls. As in the tax module, a seller who is not registered
+ * charges 0, a seller without an entry has no period (taxed, unknown), and a platform's delivery
+ * keeps the rate whatever the seller is.
  */
 export class FakeTax implements TaxFacade {
   rateBps = 1000;
@@ -2592,6 +2618,12 @@ export class FakeTax implements TaxFacade {
   /** When set, calls after this many fail with `failure` (or tax.unavailable). */
   failAfterCalls: number | null = null;
   strategyId: TaxAnswer['strategyId'] = null;
+  /** Each seller's registration; a seller not set here has no period. */
+  readonly registered = new Map<string, SellerRegistration>();
+  /** The rate of a delivery when it has its own; `rateBps` otherwise. */
+  deliveryRateBps: number | null = null;
+  /** Run after the first call answered: a fact that changed between the two calls of checkout. */
+  afterFirstCall: (() => void) | null = null;
   failure: TaxFailure | null = null;
   /** Answer one line fewer than asked, as a broken tax module would. */
   dropLast = false;
@@ -2637,14 +2669,32 @@ export class FakeTax implements TaxFacade {
       this.rateBps = this.rateAfterFirstCall;
     }
     const halfUp = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
-    return Promise.resolve(
+    const registrations = new Map(
+      lines.flatMap(({ supplier }): [Id<'Seller'>, SellerRegistration][] =>
+        supplier.kind === 'seller'
+          ? [
+              [
+                supplier.sellerId,
+                this.registered.get(supplier.sellerId) ?? { registered: null, periodId: null },
+              ],
+            ]
+          : [],
+      ),
+    );
+    const answer = Promise.resolve(
       ok({
         strategyId: this.strategyId,
+        registrations,
         lines: (this.dropLast ? lines.slice(0, -1) : lines).map((line) => {
-          const rateBps =
-            (line.categoryCode === null
-              ? undefined
-              : this.categoryRatesBps.get(line.categoryCode)) ?? flat;
+          const { supplier } = line;
+          const unregistered =
+            supplier.kind === 'seller' &&
+            registrations.get(supplier.sellerId)!.registered === false;
+          const own =
+            line.categoryCode === null
+              ? (this.deliveryRateBps ?? undefined)
+              : this.categoryRatesBps.get(line.categoryCode);
+          const rateBps = unregistered ? 0 : (own ?? flat);
           const rate = BigInt(rateBps);
           const tax = line.taxInclusive
             ? halfUp(line.amount * rate, 10_000n + rate)
@@ -2655,6 +2705,8 @@ export class FakeTax implements TaxFacade {
         }),
       }),
     );
+    if (this.calls.length === 1) this.afterFirstCall?.();
+    return answer;
   }
 }
 

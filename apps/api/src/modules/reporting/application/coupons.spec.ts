@@ -94,6 +94,8 @@ describe.each(TEST_MARKETS)('the coupons of Analytics > Marketing in market %s',
                     promotion('sale', 50, 9_000n),
                     promotion('public', 28, 400n),
                     promotion('coupons', 64, 600n),
+                    // Taken with points: a row of its own, never on this card.
+                    promotion('rewards', 12, 700n),
                   ]
                 : [promotion('coupons', 46, 600n)],
           } as never);
@@ -105,9 +107,16 @@ describe.each(TEST_MARKETS)('the coupons of Analytics > Marketing in market %s',
       } as unknown as MarketingReader,
       sources: {
         rewardsOf: () => Promise.reject(new Error('not asked')),
+        pointsCreditsOf: () => Promise.reject(new Error('not asked')),
         codeKinds: () =>
           Promise.resolve(
-            ok(new Map([['public', 'public'] as const, ['coupons', 'generated'] as const])),
+            ok(
+              new Map([
+                ['public', 'public'] as const,
+                ['coupons', 'generated'] as const,
+                ['rewards', 'points'] as const,
+              ]),
+            ),
           ),
         totalsOf: () =>
           Promise.resolve(
@@ -115,6 +124,7 @@ describe.each(TEST_MARKETS)('the coupons of Analytics > Marketing in market %s',
               kept: { ...ZERO, orders: 0 },
               byKind: [],
               codes,
+              points: { ...ZERO, uses: 9 },
               released: { ...ZERO, orders: 0 },
               returned: null,
             } satisfies DiscountTotals),

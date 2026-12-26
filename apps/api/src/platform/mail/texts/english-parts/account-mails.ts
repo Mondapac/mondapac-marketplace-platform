@@ -11,6 +11,7 @@ import type { MailPart, MailTexts, TextPart } from '../mail-parts';
 import {
   beside,
   button,
+  codeMail,
   EXPIRY,
   fixed,
   footer,
@@ -108,6 +109,14 @@ const SIGN_IN: Samples = { url: `${SELLER_PANEL}/sign-in` };
 const AT: Samples = { time: TIME };
 const REASON: Samples = { reason: 'The business number does not match the business name.' };
 
+const SIGN_UP_CODE = codeMail({
+  subject: 'Your Mondapac seller sign-up code',
+  heading: 'Confirm your email',
+  instruction: 'Enter this code on the Mondapac page where you are creating your seller account:',
+  limits:
+    'The code works for {duration} and only in the browser you started in. It was requested on {time}.',
+});
+
 export const MAIL_PARTS = {
   // ---- sellers ----
   'identity.mail.confirm-email.seller': sellerRequest(
@@ -121,6 +130,12 @@ export const MAIL_PARTS = {
     ),
     button('Confirm email'),
   ),
+  // Nobody has an account yet, so the family is not `security`, as with the mail that confirms the email.
+  'identity.mail.seller-sign-up-code.seller': {
+    ...SIGN_UP_CODE,
+    family: 'account',
+    parts: [...SIGN_UP_CODE.parts, SELLER_LINE, ignore, footer],
+  },
   'identity.mail.existing-account.seller': sellerRequest(
     {
       subject: 'You already have a Mondapac seller account',

@@ -1077,6 +1077,17 @@ describe('generic saved filters over HTTP (integration)', () => {
       const saved = await call('post', code, '', sessionOf(code, manager, 80)).send(body);
       expect(saved.status).toBe(201);
       expect((saved.body as { payload: unknown }).payload).toEqual(body.payload);
+      // The free-delivery amounts by area and by seller are the same manager's.
+      const amounts = { name: 'Own', visibility: 'everyone' };
+      const payload = { v: 1, view: 'own', sort: 'amount', direction: 'desc' };
+      for (const [listKey, filters] of [
+        ['admin.promotions.free-delivery-areas', { region: 'QLD', delivers: 'yes' }],
+        ['admin.promotions.free-delivery-sellers', { amountTo: '9900' }],
+      ] as const) {
+        const list = { ...amounts, listKey, payload: { ...payload, filters } };
+        const kept = await call('post', code, '', sessionOf(code, manager, 80)).send(list);
+        expect(kept.status).toBe(201);
+      }
       // A viewer of promotions does not see the queue, so it has no filters of it either.
       const viewer = sessionOf(code, PHASE4, 12);
       expect((await call('post', code, '', viewer).send(body)).status).toBe(403);

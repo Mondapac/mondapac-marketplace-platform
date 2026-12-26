@@ -12,32 +12,29 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
-  approvedMail,
-  changesRequestedMail,
-  declinedMail,
+  certificateDecisionMail,
   expiredMail,
   expiryWarningMail,
-  issuerAddedMail,
   issuerDerecognisedMail,
-  issuerNotAcceptedMail,
-  revokedMail,
-} from '../src/modules/certification/domain/decision-mail';
-import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
-import { applicationReceiptMail } from '../src/modules/sellers/domain/application-receipt-mail';
-import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
+  issuerRequestMail,
+} from '../src/modules/certification/application/seller-mails';
 import {
-  AUTOMATIC_TEMPLATES,
-  renderAutomaticMail,
-} from '../src/modules/notifications/domain/automatic-mail';
+  activityRequestMail,
+  aiAccessEnabledMail,
+  applicationReceiptMail,
+  changesRequestedMail,
+} from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
-import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
-import { brandProposalMail } from '../src/modules/catalog/domain/brand-proposal-mail';
-import { categoryMoveNoticeMail } from '../src/modules/catalog/domain/category-move-notice';
-import { certificateExpiryNoticeMail } from '../src/modules/catalog/domain/certificate-expiry-notice';
-import { missingDetailsEmail } from '../src/modules/catalog/domain/missing-details-email';
-import { topicSuggestionNoticeMail } from '../src/modules/catalog/domain/topic-suggestion-notice';
-import { variantRequestNoticeMail } from '../src/modules/catalog/domain/variant-request-notice';
+import {
+  attributeSuggestionMail,
+  brandProposalMail,
+  categoryMoveMail,
+  certificateExpiryMail,
+  missingDetailsMail,
+  topicSuggestionMail,
+  variantRequestMail,
+} from '../src/modules/catalog/application/seller-mails';
 import type { IdentityMail } from '../src/modules/identity/application/ports/identity-mails';
 import { CatalogueMailComposer } from '../src/modules/identity/infrastructure/mail/mail-catalogue';
 import {
@@ -69,11 +66,13 @@ import {
   MAILS_WITH_PARTS,
   OUTSIDE_MAILS,
   SHARED_MAIL_TEXTS,
-  TYPED_MAILS,
+  TRANSLATED_MAILS,
   type MailId,
   type RegisteredMailId,
   type TypedMailId,
 } from '../src/platform/mail/texts/mail-registry';
+import { MAIL_PARTS as AUTOMATIC_MAILS } from '../src/platform/mail/texts/parts/automatic-mails';
+import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
@@ -131,6 +130,9 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   marketId: 'AU',
   headline: '12 Offers waiting',
   summary: 'More Offers are waiting than the limit you set.',
+  emails: 'Order confirmation',
+  changedBy: 'Ada Admin',
+  at: '2026-12-26 10:30 (Australia/Brisbane)',
   count: '12',
   hours: '30 hours',
   state: 'on',
@@ -145,12 +147,7 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
 
 function notificationSamples(): Sample[] {
   return (Object.keys(TEMPLATE_FAMILY) as TemplateId[])
-    .filter(
-      (id) =>
-        id !== 'marketing-footer' &&
-        id !== 'points-change' &&
-        !(AUTOMATIC_TEMPLATES as readonly string[]).includes(id),
-    )
+    .filter((id) => id !== 'marketing-footer')
     .map((id) => {
       const mail = renderTemplate(id, 'en-AU', NOTIFICATION_VALUES);
       return {
@@ -163,13 +160,14 @@ function notificationSamples(): Sample[] {
     });
 }
 
-const TYPED_IDS = Object.keys(TYPED_MAILS) as TypedMailId[];
-const NOTIFICATION_MAILS = TYPED_IDS.filter((id) => id.startsWith('notifications.'));
-
-/** The mails of notifications with typed parts, every optional part shown. */
+/** The buyer mails of notifications with typed parts, every optional part shown; those with values of their own are below. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  return NOTIFICATION_MAILS.map((id) => {
+  const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
+  const ids = (Object.keys(TRANSLATED_MAILS) as TypedMailId[]).filter(
+    (id) => id.startsWith('notifications.') && !own.includes(id),
+  );
+  return ids.map((id) => {
     const mail = renderMail(id, NOTIFICATION_VALUES, undefined, NO_EDITED_TEXTS);
     const marketing = mail.family === 'marketing';
     return {
@@ -195,26 +193,21 @@ function automaticSamples(): Sample[] {
   const day = 'Sunday 3 January 2027 at 11:59 pm AEST';
   const cases = {
     welcome: ['welcome', { shopUrl }],
-    'welcome-offer': [
-      'welcome-offer',
-      { shopUrl, discount: '$8.00', minimum: '$30.00', cap: null },
-    ],
-    'welcome-offer-capped': [
-      'welcome-offer',
-      { shopUrl, discount: '10%', minimum: null, cap: '$15.00' },
-    ],
+    'welcome-offer': ['welcome-offer', { shopUrl, discount: '$8.00', minimum: '$30.00' }],
+    'welcome-offer-capped': ['welcome-offer', { shopUrl, discount: '10%', cap: '$15.00' }],
     'coupon-ending': ['coupon-ending', { rewardsUrl, endsAt: day }],
     'coupons-ending': ['coupons-ending', { rewardsUrl, count: '3', endsAt: day }],
     'win-back': ['win-back', { shopUrl }],
   } as const;
   return Object.entries(cases).map(([name, [id, values]]) => {
-    const mail = renderAutomaticMail(id, 'en-AU', values);
+    const mail = renderMail(`notifications.${id}`, values, undefined, NO_EDITED_TEXTS);
     return {
-      mail: `notifications.${id}` as const,
+      mail: mail.mail,
       name: `notifications-${name}`,
       family: mail.family,
       subject: mail.subject,
       text: `${mail.text.replace(/\s+$/u, '')}\n${footer}\n`,
+      document: withFooterLines(mail.document, footer),
       listUnsubscribe: 'https://api.mondapac.com.au/u?token=u1.abc',
       marketingTopic: 'offers',
     };
@@ -258,9 +251,10 @@ function pointsChangeSamples(): Sample[] {
       planNames: new Map([['gold', 'Gold']]),
     },
     pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    edited: NO_EDITED_TEXTS,
     locale: 'en-AU',
   });
-  return [{ mail: 'notifications.points-change', name: 'notifications-points-change', ...mail }];
+  return [{ name: 'notifications-points-change', ...mail }];
 }
 
 /** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */
@@ -318,7 +312,7 @@ function sellerNoticeSamples(): Sample[] {
   const account = (
     name: string,
     id: MailId,
-    mail: { subject: string; text: string },
+    mail: { subject: string; text: string; document?: MailDocument },
     state?: string,
   ): Sample => ({
     mail: id,
@@ -327,6 +321,7 @@ function sellerNoticeSamples(): Sample[] {
     family: 'account',
     subject: mail.subject,
     text: mail.text,
+    ...(mail.document === undefined ? {} : { document: mail.document }),
   });
   const samples: Sample[] = [];
   for (const outcome of ['approved', 'turned-down', 'merged'] as const) {
@@ -334,12 +329,15 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `catalog-brand-proposal-${outcome}`,
         `catalog.brand-proposal.${outcome}`,
-        brandProposalMail({
-          outcome,
-          name: 'Sunrise Dates',
-          mergedInto: 'Sunrise',
-          reason: 'This is a product name, not a brand.',
-        }),
+        brandProposalMail(
+          {
+            outcome,
+            name: 'Sunrise Dates',
+            mergedInto: 'Sunrise',
+            reason: 'This is a product name, not a brand.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
     );
   }
@@ -348,23 +346,29 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `catalog-attribute-suggestion-${status}`,
         `catalog.attribute-suggestion.${status}`,
-        suggestionNoticeMail({
-          status,
-          attributeName: 'Origin',
-          label: 'Kashmir',
-          optionLabel: 'Kashmir (India)',
-          reason: 'Already covered by another value.',
-        }),
+        attributeSuggestionMail(
+          {
+            status,
+            attributeName: 'Origin',
+            label: 'Kashmir',
+            optionLabel: 'Kashmir (India)',
+            reason: 'Already covered by another value.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
       account(
         `catalog-topic-suggestion-${status}`,
         `catalog.topic-suggestion.${status}`,
-        topicSuggestionNoticeMail({
-          status,
-          label: 'Ramadan',
-          topicName: 'Ramadan specials',
-          reason: 'Too close to another tag.',
-        }),
+        topicSuggestionMail(
+          {
+            status,
+            label: 'Ramadan',
+            topicName: 'Ramadan specials',
+            reason: 'Too close to another tag.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
     );
   }
@@ -373,12 +377,15 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `catalog-variant-request-${status}`,
         `catalog.variant-request.${status}`,
-        variantRequestNoticeMail({
-          status,
-          productCode: 'P-7K3D9Q',
-          described: 'Size: 1 kg',
-          reason: 'The product is sold by weight only.',
-        }),
+        variantRequestMail(
+          {
+            status,
+            productCode: 'P-7K3D9Q',
+            described: 'Size: 1 kg',
+            reason: 'The product is sold by weight only.',
+          },
+          NO_EDITED_TEXTS,
+        ),
       ),
     );
   }
@@ -386,61 +393,86 @@ function sellerNoticeSamples(): Sample[] {
     account(
       'catalog-category-move',
       'catalog.category-move',
-      categoryMoveNoticeMail({ productCode: 'P-7K3D9Q', fromName: 'Tea', toName: 'Black tea' }),
+      categoryMoveMail(
+        { productCode: 'P-7K3D9Q', fromName: 'Tea', toName: 'Black tea' },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'catalog-certificate-expiry',
       'catalog.certificate-expiry',
-      certificateExpiryNoticeMail({
-        typeCode: 'halal',
-        offers: 3,
-        lastDay: Temporal.PlainDate.from('2026-12-31'),
-        zone: 'Australia/Brisbane',
-      }),
+      certificateExpiryMail(
+        {
+          typeCode: 'halal',
+          offers: 3,
+          lastDay: Temporal.PlainDate.from('2026-12-31'),
+          zone: 'Australia/Brisbane',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'catalog-missing-details',
       'catalog.missing-details',
-      missingDetailsEmail({
-        sellerName: 'Sam',
-        products: [
-          { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] },
-        ],
-        productsPage: 'https://seller.au.mondapac.test/products',
-      }),
+      missingDetailsMail(
+        {
+          sellerName: 'Sam',
+          products: [
+            { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] },
+          ],
+          productsPage: 'https://seller.au.mondapac.test/products',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     ...[false, true].map((resubmission) =>
       account(
         `sellers-application-receipt${resubmission ? '-again' : ''}`,
         'sellers.application-receipt',
-        applicationReceiptMail({
-          resubmission,
-          submittedAt: '25 December 2026 at 11:00 am AEST',
-          signInPage: 'https://seller.au.mondapac.test/sign-in',
-        }),
+        applicationReceiptMail(
+          {
+            resubmission,
+            submittedAt: '25 December 2026 at 11:00 am AEST',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
         resubmission ? 'again' : 'first',
       ),
     ),
-    account('sellers-ai-access-enabled', 'sellers.ai-access-enabled', aiAccessEnabledMail()),
+    account(
+      'sellers-changes-requested',
+      'sellers.changes-requested',
+      changesRequestedMail(
+        { signInPage: 'https://seller.au.mondapac.test/sign-in' },
+        NO_EDITED_TEXTS,
+      ),
+    ),
+    account(
+      'sellers-ai-access-enabled',
+      'sellers.ai-access-enabled',
+      aiAccessEnabledMail(NO_EDITED_TEXTS),
+    ),
     account(
       'sellers-activity-request-approved',
       'sellers.activity-request.approved',
-      activityRequestMail({
-        outcome: 'approved',
-        main: 'Grocery',
-        others: ['Butcher'],
-        reason: null,
-      }),
+      activityRequestMail(
+        { outcome: 'approved', main: 'Grocery', others: ['Butcher'], reason: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'sellers-activity-request-turned-down',
       'sellers.activity-request.turned-down',
-      activityRequestMail({
-        outcome: 'turned-down',
-        main: 'Butcher',
-        others: [],
-        reason: 'Please add your food business licence to your documents first.',
-      }),
+      activityRequestMail(
+        {
+          outcome: 'turned-down',
+          main: 'Butcher',
+          others: [],
+          reason: 'Please add your food business licence to your documents first.',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'notifications-support-message',
@@ -456,51 +488,79 @@ function sellerNoticeSamples(): Sample[] {
     account(
       'certification-approved',
       'certification.decision.approved',
-      approvedMail({ typeCode: 'halal' }),
+      certificateDecisionMail(
+        { decision: 'approved', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-changes-requested',
       'certification.decision.changes-requested',
-      changesRequestedMail({ typeCode: 'halal', reasonLabel: 'The scan is not readable' }),
+      certificateDecisionMail(
+        {
+          decision: 'changes-requested',
+          typeCode: 'halal',
+          reasonLabel: 'The scan is not readable',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-declined',
       'certification.decision.declined',
-      declinedMail({ typeCode: 'halal', reasonLabel: null }),
+      certificateDecisionMail(
+        { decision: 'declined', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-revoked',
       'certification.decision.revoked',
-      revokedMail({ typeCode: 'halal', reasonLabel: 'The issuer withdrew it' }),
+      certificateDecisionMail(
+        { decision: 'revoked', typeCode: 'halal', reasonLabel: 'The issuer withdrew it' },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-issuer-added',
       'certification.issuer-request.issuer-added',
-      issuerAddedMail({ typeCode: 'halal' }),
+      issuerRequestMail(
+        { outcome: 'issuer-added', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-issuer-not-accepted',
       'certification.issuer-request.not-accepted',
-      issuerNotAcceptedMail({ typeCode: 'halal', reasonLabel: null }),
+      issuerRequestMail(
+        { outcome: 'not-accepted', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-expiry-warning',
       'certification.expiry.warning',
-      expiryWarningMail({
-        typeCode: 'halal',
-        expiryDate: '31 December 2026',
-        submitBy: '17 December 2026',
-      }),
+      expiryWarningMail(
+        {
+          typeCode: 'halal',
+          expiryDate: '31 December 2026',
+          submitBy: '17 December 2026',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-expired',
       'certification.expiry.expired',
-      expiredMail({ typeCode: 'halal', expiryDate: '31 December 2026' }),
+      expiredMail({ typeCode: 'halal', expiryDate: '31 December 2026' }, NO_EDITED_TEXTS),
     ),
     account(
       'certification-issuer-derecognised',
       'certification.issuer-derecognised',
-      issuerDerecognisedMail({ typeCode: 'halal', issuerName: 'Example Halal Council' }),
+      issuerDerecognisedMail(
+        { typeCode: 'halal', issuerName: 'Example Halal Council' },
+        NO_EDITED_TEXTS,
+      ),
     ),
   );
   return samples;
@@ -652,6 +712,7 @@ describe('the registry of every mail (email texts plan PR 0.1)', () => {
       'identity.mail.password-changed.admin',
       'identity.mail.reset-password.admin',
       'identity.mail.second-factor-changed.admin',
+      'notifications.mail-text-changed',
     ]);
   });
 

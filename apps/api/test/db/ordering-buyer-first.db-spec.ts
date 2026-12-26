@@ -209,6 +209,8 @@ describe.each(TEST_MARKETS)('buyer-first flags in market %s (database)', (code) 
         shippingTaxRateBps: null,
         shippingTax: null,
         shippingTaxInclusive: null,
+        sellerRegistered: null,
+        registrationPeriodId: null,
         total: 1250n,
         fulfilment: 'to-ship' as const,
         carrier: null,

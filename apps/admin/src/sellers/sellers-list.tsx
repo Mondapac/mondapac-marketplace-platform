@@ -87,7 +87,7 @@ function countOf(
     case 'all':
       return counts?.all ?? null;
     case 'changes-needed':
-      return stateCounts?.changesNeeded ?? null;
+      return counts?.changesNeeded ?? stateCounts?.changesNeeded ?? null;
     case 'not-approved':
       return stateCounts?.notApproved ?? null;
     case 'approved':
@@ -98,9 +98,9 @@ function countOf(
 }
 
 /**
- * The admin seller list (SEL-14) as a super list (list 15): the awaiting-review, incomplete and
- * all views read from the seller files (search by the start of a store name or slug, filters, a
- * sort) and, for an admin who may see identity's state, four state views (newest first, no search
+ * The admin seller list (SEL-14) as a super list (list 15): the awaiting-review, changes-needed,
+ * incomplete and all views read from the seller files (search by the start of a store name or slug, filters, a
+ * sort) and, for an admin who may see identity's state, three state views (newest first, no search
  * or filter); chips, columns, row selection with "select all matching", Export, the row Actions
  * menu and the footer of the Market's List paging setting. A seller's decision stays on its own
  * page, so there is no bulk action but Export. The column choice is the admin's own and lives in

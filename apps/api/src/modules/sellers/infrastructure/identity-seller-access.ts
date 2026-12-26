@@ -3,6 +3,8 @@ import type { SellerAccessContract } from '../../identity/contracts/seller-acces
 import {
   SellerAccountAccessRefused,
   type SellerAccountDirectory,
+  type SellerAccessNow,
+  type SellerAccessStateSource,
   type SellerAccountEntry,
   type SellerStateCounts,
 } from '../application/ports/seller-account-directory';
@@ -110,6 +112,24 @@ export class IdentitySellerAccountDirectory implements SellerAccountDirectory {
     const result = await this.identity.sellerIdsByState(context, query);
     if (!result.ok) throw refusal('sellerIdsByState', result.error.code);
     return result.value;
+  }
+}
+
+/** {@link SellerAccessStateSource} over the same contract, with the caller's context unchanged. */
+export class IdentitySellerAccessStates implements SellerAccessStateSource {
+  constructor(private readonly identity: SellerAccessContract) {}
+
+  async statesNotRejected(
+    context: CallContext,
+  ): Promise<ReadonlyMap<Id<'Seller'>, SellerAccessNow>> {
+    const result = await this.identity.sellerAccessStates(context);
+    if (!result.ok) throw refusal('sellerAccessStates', result.error.code);
+    return new Map(
+      result.value.map(({ sellerId, state, stateChangedAt }) => [
+        sellerId,
+        { state, since: stateChangedAt },
+      ]),
+    );
   }
 }
 

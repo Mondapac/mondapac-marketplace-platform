@@ -61,6 +61,8 @@ export interface ReviewRegister {
   readonly staleReason: string | null;
   readonly checkedAt: string | null;
   readonly blocksApproval: boolean;
+  /** The register gives a different GST answer: approve waits until the answer is settled. */
+  readonly taxHold?: boolean;
   readonly manualCheck: {
     readonly observedOutcome: string;
     readonly recordedAt: string;

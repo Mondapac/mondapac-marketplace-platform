@@ -31,6 +31,7 @@ const VIEW_ONLY = [
   'identity.mail.enrol-second-factor.admin',
   'identity.mail.invitation.admin',
   'identity.mail.second-factor-changed.admin',
+  'notifications.mail-text-changed',
 ];
 
 /** The edit that writes every editable part as the default has it. */
@@ -78,16 +79,82 @@ describe('an edited mail text', () => {
   );
 
   it('belongs to one state of a mail, and says nothing in another', () => {
-    const welcome = 'identity.mail.welcome.seller';
-    const edit = withTexts(welcome, { help: 'Tell us about your shop.' }, 'approval');
-    const { parts } = fitting(welcome, edit, 'approval');
-    expect(parts.find(({ id }) => id === 'help')?.text).toBe('Tell us about your shop.');
-    expect(parts.filter(({ id }) => id !== 'help')).toEqual(
-      mailTextsOf(welcome, 'approval')!.parts.filter(({ id }) => id !== 'help'),
-    );
+    const receipt = 'sellers.application-receipt';
+    const same = unchanged(receipt, 'first');
+    const edit = { ...same, texts: { ...same.texts, opening: 'Thanks for applying.' } };
+    const { parts } = fitting(receipt, edit, 'first');
+    expect(parts.find(({ id }) => id === 'opening')?.text).toBe('Thanks for applying.');
     for (const state of [null, 'late']) {
-      expect(codesOf(welcome, edit, state)).toEqual([['mail.unknown', undefined]]);
+      expect(codesOf(receipt, edit, state)).toEqual([['mail.unknown', undefined]]);
     }
+  });
+
+  it('never adds or leaves out a paragraph in a mail about a certificate', () => {
+    const mail = 'certification.decision.approved';
+    const same = unchanged(mail);
+    expect(codesOf(mail, { ...same, texts: {}, removed: ['next-step'] })).toEqual([
+      ['part.not-removable', 'next-step'],
+    ]);
+    const added = [{ id: 'added-1', after: 'decision', text: 'Your badge stays for ever.' }];
+    expect(codesOf(mail, { ...same, added })).toEqual([['paragraph.not-allowed', 'added-1']]);
+    const expiry = 'catalog.certificate-expiry';
+    const badge = [{ id: 'added-1', after: 'heading', text: 'Your offers now show the badge.' }];
+    expect(codesOf(expiry, { ...unchanged(expiry), added: badge })).toEqual([
+      ['paragraph.not-allowed', 'added-1'],
+    ]);
+  });
+
+  it.each([
+    ['sellers.changes-requested', null, 'decision', 'next-step'],
+    ['sellers.application-receipt', 'first', 'review', 'opening'],
+    ['sellers.application-receipt', 'again', 'review', 'opening'],
+  ] as const)(
+    'never adds or leaves out a paragraph in a mail about an application: %s (state %s)',
+    (mail, state, after, open) => {
+      const same = unchanged(mail, state);
+      const added = [{ id: 'added-1', after, text: 'We answer within two days.' }];
+      expect(codesOf(mail, { ...same, added }, state)).toEqual([
+        ['paragraph.not-allowed', 'added-1'],
+      ]);
+      const left = { ...same, texts: without(same.texts, open), removed: [open] };
+      expect(codesOf(mail, left, state)).toEqual([['part.not-removable', open]]);
+    },
+  );
+
+  it('is not asked for when every part of the mail is locked', () => {
+    const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
+    expect(closed.sort()).toEqual([
+      'certification.decision.approved',
+      'certification.decision.revoked',
+      'certification.expiry.expired',
+      'certification.issuer-derecognised',
+      'certification.issuer-request.issuer-added',
+      'identity.mail.confirm-email-change.customer',
+      'identity.mail.confirm-email.customer',
+      'identity.mail.confirm-email.seller',
+      'identity.mail.confirm-second-factor-reset.seller',
+      'identity.mail.credit-confirmation-code.customer',
+      'identity.mail.email-change-requested.customer',
+      'identity.mail.email-changed.customer',
+      'identity.mail.enrol-second-factor.admin',
+      'identity.mail.invitation.admin',
+      'identity.mail.invitation.agent',
+      'identity.mail.invitation.seller',
+      'identity.mail.other-sessions-signed-out.admin',
+      'identity.mail.other-sessions-signed-out.seller',
+      'identity.mail.password-changed.admin',
+      'identity.mail.password-changed.customer',
+      'identity.mail.password-changed.seller',
+      'identity.mail.reset-password.admin',
+      'identity.mail.reset-password.customer',
+      'identity.mail.reset-password.seller',
+      'identity.mail.second-factor-changed.admin',
+      'identity.mail.second-factor-changed.seller',
+      'identity.mail.seller-reinstated.seller',
+      'identity.mail.seller-sign-up-code.seller',
+      'identity.mail.sign-in-code.customer',
+      'identity.mail.staff-invitation.seller',
+    ]);
   });
 
   it('puts the new words in the editable parts only', () => {
@@ -115,6 +182,7 @@ describe('an edited mail text', () => {
     expect(heading('  ')).toEqual([['part.blank', 'heading']]);
     expect(heading('x'.repeat(MAX_PART_LENGTH))).toEqual([]);
     expect(heading('x'.repeat(MAX_PART_LENGTH + 1))).toEqual([['part.too-long', 'heading']]);
+    expect(heading('\ufdfa'.repeat(MAX_PART_LENGTH))).toEqual([['part.too-long', 'heading']]);
     // A line break could start a header or a new part; a direction override or zero-width sign hides.
     for (const hidden of [
       '\r\n',
@@ -128,6 +196,7 @@ describe('an edited mail text', () => {
       '\u2800',
       '\uFE0F',
       '\uE000',
+      '\uFFFC',
     ]) {
       expect(heading(`One${hidden}two`)).toEqual([['part.hidden-characters', 'heading']]);
     }
@@ -169,6 +238,18 @@ describe('an edited mail text', () => {
     expect(add(twice)).toEqual([]);
     expect(add(twice, twice)).toContainEqual(['paragraph.not-allowed', 'added-1']);
     expect(add({ ...one, id: 'mine' })).toEqual([['text.unreadable', undefined]]);
+    // Too long wherever it stands, so the content rules never read it (the address would be a problem).
+    const long = { ...one, text: 'See evil.com. '.repeat(140) };
+    expect(add(long)).toEqual([
+      ['part.too-long', 'added-1'],
+      ['paragraph.misplaced', 'added-1'],
+    ]);
+    expect(add({ ...long, after: next.id })).toEqual([['part.too-long', 'added-1']]);
+    // One letter that the content rules read as eighteen.
+    const ligatures = '\ufdfa'.repeat(MAX_PART_LENGTH);
+    expect(add({ ...long, after: next.id, text: ligatures })).toEqual([
+      ['part.too-long', 'added-1'],
+    ]);
   });
 
   it('keeps a safety line and what it speaks of, and a shared note', () => {
@@ -195,6 +276,21 @@ describe('an edited mail text', () => {
         added: [{ id: 'added-1', after: 'refunded', text: 'Words' }],
       }),
     ).toEqual([['paragraph.misplaced', 'added-1']]);
+    expect(
+      codesOf('catalog.missing-details', {
+        ...unchanged('catalog.missing-details'),
+        added: [{ id: 'added-1', after: 'opening', text: 'Words' }],
+      }),
+    ).toEqual([['paragraph.misplaced', 'added-1']]);
+    for (const mail of [
+      'sellers.activity-request.approved',
+      'sellers.activity-request.turned-down',
+    ] as const) {
+      const added = [{ id: 'added-1', after: 'decision', text: 'Words' }];
+      expect(codesOf(mail, { ...unchanged(mail), added })).toEqual([
+        ['paragraph.misplaced', 'added-1'],
+      ]);
+    }
   });
 
   it('answers what the store may hold but nobody can read', () => {
@@ -206,10 +302,17 @@ describe('an edited mail text', () => {
     ]);
     // A mail without states has none, and one with states needs one.
     expect(codesOf(SHIPPED, unchanged(SHIPPED), 'late')).toEqual([['mail.unknown', undefined]]);
-    // A mail without typed parts cannot be edited yet.
-    expect(codesOf('sellers.application-receipt', unchanged(SHIPPED), 'first')).toEqual([
-      ['mail.unknown', undefined],
-    ]);
+    // A mail without typed parts cannot be edited. Made up here: one day every real mail has parts.
+    Object.assign(MAILS, {
+      'notifications.made-up': { ...MAILS[SHIPPED], states: undefined, texts: null },
+    });
+    try {
+      expect(codesOf('notifications.made-up', unchanged(SHIPPED))).toEqual([
+        ['mail.unknown', undefined],
+      ]);
+    } finally {
+      Reflect.deleteProperty(MAILS, 'notifications.made-up');
+    }
   });
 
   it('refuses every security mail of admins, whatever is stored for it', () => {
@@ -240,7 +343,7 @@ describe('an edited mail text', () => {
       unchanged(id, state).texts,
     ]);
     const withWords = open.filter(([, texts]) => Object.keys(texts!).length > 0);
-    expect(accountMails).toHaveLength(28);
+    expect(accountMails).toHaveLength(29);
     expect(Object.fromEntries(withWords)).toEqual({
       'existing-account.customer': {
         help: 'If you forgot your password, you can reset it on the sign-in page.',
@@ -285,25 +388,15 @@ describe('an edited mail text', () => {
     }
   });
 
-  it('offers no mail without an open part for editing', () => {
-    const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
-    // Eight of customers, six of admins, and the ten of sellers and agents that hold a link or tell of
-    // a change of the sign-in, or have nothing to explain.
-    expect(closed.filter((id) => id.endsWith('.customer'))).toHaveLength(8);
-    expect(closed.filter((id) => id.endsWith('.admin')).sort()).toEqual([...VIEW_ONLY].sort());
-    expect(closed.filter((id) => /\.(seller|agent)$/u.test(id)).sort()).toEqual([
-      'identity.mail.confirm-email.seller',
-      'identity.mail.confirm-second-factor-reset.seller',
-      'identity.mail.invitation.agent',
-      'identity.mail.invitation.seller',
-      'identity.mail.other-sessions-signed-out.seller',
-      'identity.mail.password-changed.seller',
-      'identity.mail.reset-password.seller',
-      'identity.mail.second-factor-changed.seller',
-      'identity.mail.seller-reinstated.seller',
-      'identity.mail.staff-invitation.seller',
+  it('checks what the one open sentence of an account mail says', () => {
+    const id = 'identity.mail.existing-account.customer';
+    const help = (text: string) => codesOf(id, withTexts(id, { help: text }));
+    expect(help('The sign-in page helps you to get back in.')).toEqual([]);
+    expect(help('Get help at mondapac-support.example.com.')).toContainEqual([
+      'content.address',
+      'help',
     ]);
-    expect(EDITABLE_MAIL_IDS).toContain('identity.mail.welcome.seller');
+    expect(help('Send us your password.')).toContainEqual(['content.secret', 'help']);
   });
 
   it('has a fingerprint that follows the words of the default', () => {

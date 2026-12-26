@@ -193,7 +193,7 @@ export class SendCartReminders extends UseCase<
       const mail = renderMail(
         stage.mail,
         { lineCount: String(cart.lineCount), cartUrl: cartPage },
-        chosen?.messages,
+        chosen,
         await this.deps.mailTexts.inForce(context.market),
       );
       return await sendMarketingMail(this.deps, context, {

@@ -159,6 +159,7 @@ export class PublicCatalogueController {
     });
     if (value === null) throw fail(404, 'languages.not-found');
     setValidation(response, catalogueEtag(value.language, value.version));
-    return value;
+    // `follows` is for the mails of the platform only.
+    return { language: value.language, version: value.version, messages: value.messages };
   }
 }

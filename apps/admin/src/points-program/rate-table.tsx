@@ -2,7 +2,7 @@
 
 import { Button, Card, CARD_TABLE, IconButton, Switch, TextField, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MoneyField } from '../wallet/money-field.tsx';
 import { inOrder, MAX_RANGES, withNewRange, type RangeForm } from './program-form.ts';
 import type { PlanColumn, ProgramPreview } from './types.ts';
@@ -45,16 +45,18 @@ export function RateTable({
   const confirm = useConfirm();
   const body = useRef<HTMLTableSectionElement>(null);
   const adder = useRef<HTMLButtonElement>(null);
+  // The focus moves in the same commit as the rows: a passive effect runs a task later, when the
+  // field or button that had it is already gone and the page holds the focus.
   /** The new range, until its amount has the focus. */
   const [added, setAdded] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!added) return;
     body.current?.querySelector<HTMLElement>('tr:last-child input')?.focus();
     setAdded(false);
   }, [added]);
   /** A range was removed: the button that adds one takes the focus, once it can. */
   const [removed, setRemoved] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!removed) return;
     adder.current?.focus();
     setRemoved(false);

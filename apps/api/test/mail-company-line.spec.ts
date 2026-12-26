@@ -46,7 +46,7 @@ function messageIn(code: string): MailMessage {
   } as unknown as MailMessage;
 }
 
-const contextOf = (message: MailMessage): MarketContext =>
+const contextOf = (message: Pick<MailMessage, 'marketId'>): MarketContext =>
   mintMarketContext(message.marketId, PLATFORM_TENANT_ID);
 
 describe('companyLineOf', () => {
@@ -80,6 +80,13 @@ describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (c
   const layout = markets.get(message.marketId).mailLayout;
   const configured = layout?.companyLine ?? null;
   afterEach(() => jest.restoreAllMocks());
+
+  it("reads the Market's tracking hosts, and none where it lists none", async () => {
+    const settings = await mailLayoutSettings(markets, message);
+    // AU delivers with outside carriers; ZZ has a mail layout and lists none.
+    expect(settings.trackingHosts.includes('auspost.com.au')).toBe(code === 'AU');
+    expect(settings.trackingHosts).toEqual(layout?.trackingHosts ?? []);
+  });
 
   it('keeps the configured line while Business details has no legal name', async () => {
     const settings = await mailLayoutSettings(markets, message, {
@@ -195,6 +202,7 @@ describe('the built line in the laid-out mail', () => {
       supportEmail: null,
       companyLine: line,
       linkOrigins: ['https://example.test'],
+      trackingHosts: [],
     };
     const doc = readMailText('Hello', 'account', 'Hello');
     const html = renderHtml(doc, 'Hello', settings, undefined) ?? '';

@@ -10,9 +10,9 @@ import {
 
 export type { StartedPreview } from '../preview-flow';
 
-/** `languages.start-language-preview`: an admin starts a one-hour staff preview of a Draft or Published language of the Market on the buyer site (ADR-0057 decision 10). Answers the one-time link (token in it, stored hashed only) and its expiry; bound to the admin's account and session. Refused in acting-as; audit row without the token. Rule `permissions [languages.language.view]`. */
+/** `languages.start-language-preview`: an admin starts a one-hour staff preview of a Draft or Published language of the Market on the buyer site (ADR-0057 decision 10), or of any added language in the seller panel (`surface`). Answers the one-time link (token in it, stored hashed only) and its expiry; bound to the admin's account and session. Refused in acting-as; audit row without the token. Rule `permissions [languages.language.view]`. */
 export class StartLanguagePreview extends UseCase<
-  { readonly language?: unknown },
+  { readonly language?: unknown; readonly surface?: unknown },
   StartedPreview,
   PreviewFailure
 > {
@@ -32,7 +32,7 @@ export class StartLanguagePreview extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly language?: unknown },
+    input: { readonly language?: unknown; readonly surface?: unknown },
   ): Promise<Result<StartedPreview, PreviewFailure>> {
     return startPreview(this.deps, context, input ?? {});
   }

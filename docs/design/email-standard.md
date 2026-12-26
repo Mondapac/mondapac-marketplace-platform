@@ -23,7 +23,8 @@ later, follows this standard**: customer, seller and admin, transactional and ma
   action as "View your … (you will be asked to sign in):" + URL or "Label: URL", the small print.
   A text that opens with a sentence gets its subject as the heading.
 - Every value is HTML-escaped in the HTML part; only http(s) URLs on the Market's own origins
-  (`mailLayout.linkOrigins`) become buttons or links, any other URL stays plain text, and a raw URL
+  (`mailLayout.linkOrigins`) become buttons or links (the tracking button also to the
+  delivery companies in `mailLayout.trackingHosts`), any other URL stays plain text, and a raw URL
   is never shown there. The plain text keeps the platform's words unchanged.
 - Tokens: `docs/design/tokens/email/email-tokens.json` (equal to
   `apps/api/src/platform/mail/layout/email-tokens.ts`, kept so by a spec). Logos:
@@ -128,7 +129,7 @@ No hero banner, no illustration, no social icons, no tagline.
 ## 3. Families (every customer email belongs to exactly one)
 | Family | Pill label / colours | Platform templates today |
 |---|---|---|
-| **Account** | YOUR ACCOUNT · #E9EDF4 / navy | confirm-email, existing-account, confirm-email-change |
+| **Account** | YOUR ACCOUNT · #E9EDF4 / navy | confirm-email, existing-account, confirm-email-change, seller-sign-up-code |
 | **Security** | SECURITY · #FFF7D6 / #6E5300 | sign-in-code, credit-confirmation-code, reset-password, password-changed, email-change-requested, email-changed |
 | **Order** | YOUR ORDER · #FFEFE2 / #B04A00 | order-confirmation, -accepted, -awaiting, order-accepted, order-ready, order-ready-pickup, order-shipped |
 | **Refund** | REFUND · #E8F4EA / #226030 | item-unavailable-refund, order-refunded, part-rejected, part-expired, part-not-ready, part-not-collected, part-cancelled-by-customer |

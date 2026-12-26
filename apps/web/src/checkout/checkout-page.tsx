@@ -191,6 +191,9 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const paidCode = live
     ? codeForPay(discount, answered !== null, answered?.code ?? null)
     : (discount?.code ?? null);
+  // The totals name it from the order's own price: the goods priced alone refuse a free delivery
+  // coupon, and that answer may come last.
+  const namedCode = answered === null ? undefined : paidCode;
   // Before every delivery is chosen, and when the order's own price cannot be read, the goods are
   // priced alone, as in the cart, so the coupon the box shows as used is off the total too.
   const goods = useServerSummary(
@@ -587,7 +590,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
           </button>
         </div>
       )}
-      <SummaryDisclosure view={view} credit={split} />
+      <SummaryDisclosure view={view} credit={split} discountCode={namedCode} />
       <div className="ckdc" inert={paying}>
         <DiscountBox
           folded
@@ -696,6 +699,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             </div>
             <SummaryTotals
               view={view}
+              discountCode={namedCode}
               deliveryLoading={ready === 'loading'}
               progress
               credit={answered === null ? null : split}
@@ -740,9 +744,11 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
 function SummaryDisclosure({
   view,
   credit,
+  discountCode,
 }: {
   readonly view: CartView;
   readonly credit: CreditSplit | null;
+  readonly discountCode: string | null | undefined;
 }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
@@ -774,7 +780,13 @@ function SummaryDisclosure({
         </span>
       </button>
       <div className="cs" id={panel} hidden={!open}>
-        <MiniSummary view={view} discount={false} heading={false} credit={credit} />
+        <MiniSummary
+          view={view}
+          discount={false}
+          heading={false}
+          credit={credit}
+          discountCode={discountCode}
+        />
       </div>
     </div>
   );
@@ -830,9 +842,11 @@ function MiniSummary({
   heading = true,
   signedIn = true,
   credit = null,
+  discountCode,
 }: {
   readonly view: CartView;
   readonly credit?: CreditSplit | null;
+  readonly discountCode?: string | null | undefined;
   /** False for the guest, who has no delivery step yet. */
   readonly signedIn?: boolean;
   readonly discount?: boolean;
@@ -845,7 +859,7 @@ function MiniSummary({
       {heading ? <h2>{t('summary')}</h2> : null}
       <SellerGroups view={view} delivery={signedIn} photos={false} />
       {discount ? <DiscountBox /> : null}
-      <SummaryTotals view={view} progress={signedIn} credit={credit} />
+      <SummaryTotals view={view} progress={signedIn} credit={credit} discountCode={discountCode} />
       <TrustLines sellerCount={view.groups.length} />
     </>
   );

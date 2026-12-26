@@ -1,5 +1,6 @@
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ComingUp, ComingUpQuery } from '../../../platform/work-queue/coming-up';
 import type {
   WorkQueueCount,
   WorkQueueCountQuery,
@@ -18,6 +19,13 @@ export interface ExpiringCertificates {
   readonly withinDays: number;
   /** The end (exclusive) of the window: the start of the Market day after the last one. */
   readonly until: Temporal.Instant;
+}
+
+/** The approved seller certificates whose last valid day is one Market day (dashboard plan PR 3). */
+export interface CertificatesEnding {
+  /** When the first of them ends: the instant after its last valid moment. */
+  readonly at: Temporal.Instant;
+  readonly count: number;
 }
 
 /**
@@ -46,6 +54,15 @@ export interface CertificationWorkQueueFacade {
     context: CallContext,
     query: ExpiringCertificatesQuery,
   ): Promise<Result<ExpiringCertificates, AccessDenied>>;
+
+  /**
+   * The approved seller certificates that end in the window, one item per Market day (`total` counts
+   * the days), for the dashboard's "Next 7 days". Key `certification.seller-certificate.view`.
+   */
+  certificatesEnding(
+    context: CallContext,
+    query: ComingUpQuery,
+  ): Promise<Result<ComingUp<CertificatesEnding>, AccessDenied>>;
 }
 
 /** Nest token of the {@link CertificationWorkQueueFacade}, provided and exported by `CertificationModule`. */

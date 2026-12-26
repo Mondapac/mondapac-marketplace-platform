@@ -12,6 +12,7 @@ import {
 import { PromotionFormPage } from '../../../../../src/promotions/form/promotion-form-page.tsx';
 import {
   PROMOTIONS_MANAGE,
+  isPointsReward,
   promotionPath,
   type PromotionDetail,
 } from '../../../../../src/promotions/types.ts';
@@ -60,7 +61,10 @@ export default async function EditPromotionPage({
   }
   if (options.kind !== 'ok' || read.kind !== 'ok') notFound();
   const saved = read.body;
-  if (!canEdit({ ...saved, status: saved.displayStatus })) {
+  if (
+    !canEdit({ ...saved, status: saved.displayStatus }) ||
+    isPointsReward(saved.type, saved.budgetMinor)
+  ) {
     return shell(<p className="text-fg-muted">{t('promotions.form.cannot-edit')}</p>);
   }
   return (

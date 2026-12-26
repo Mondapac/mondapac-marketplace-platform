@@ -7,11 +7,11 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
+import { STEP_UP_CANCELLED, StepUpProvider } from '../step-up/step-up.tsx';
 import { expectToast } from '../../test/toast-spy.ts';
 import { promotionsProblemOf } from './errors.ts';
 import { PromotionsSettingsPanel } from './promotions-settings-panel.tsx';
-import type { FirstOrderView, FreeShippingModeView, MarketSwitch, Thresholds } from './types.ts';
+import type { FirstOrderView, FreeDeliveryView, MarketSwitch } from './types.ts';
 
 const call = vi.mocked(callApi);
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -23,6 +23,7 @@ const refused = (status: number, code: string, details?: object) => ({
 const firstOrder = (over: Partial<FirstOrderView> = {}): FirstOrderView => ({
   source: 'stored',
   currency: 'AUD',
+  waitingFor: null,
   settings: {
     enabled: true,
     kind: 'FIXED',
@@ -34,62 +35,45 @@ const firstOrder = (over: Partial<FirstOrderView> = {}): FirstOrderView => ({
   },
   ...over,
 });
-const thresholds = (): Thresholds => ({
-  currency: 'AUD',
-  defaultThresholdMinor: '5000',
-  zones: [{ zoneCode: 'logan', thresholdMinor: '6000' }],
-});
 const SELLER_A = '0190a000-0000-7000-8000-00000000000a';
-const SELLER_B = '0190b000-0000-7000-8000-00000000000b';
-const modeView = (over: Partial<FreeShippingModeView> = {}): FreeShippingModeView => ({
+const freeDelivery = (over: Partial<FreeDeliveryView> = {}): FreeDeliveryView => ({
   currency: 'AUD',
+  version: 3,
+  enabled: true,
+  waitingFor: null,
   mode: 'WHOLE_CART',
+  defaultMinor: '9900',
   sellerDefaultMinor: '4000',
-  source: 'stored',
+  zones: [{ zoneCode: 'logan', thresholdMinor: '6000' }],
   sellers: [{ sellerId: SELLER_A, thresholdMinor: '3000' }],
+  areas: [
+    { code: 'brisbane', names: { en: 'Greater Brisbane' }, region: 'QLD', deliveryEnabled: true },
+    { code: 'ipswich', names: { en: 'Ipswich' }, region: 'QLD', deliveryEnabled: false },
+    { code: 'logan', names: { en: 'Logan' }, region: 'QLD', deliveryEnabled: true },
+  ],
   ...over,
 });
 const on: MarketSwitch = { status: 'active', updatedAt: '2026-11-03T02:00:00.000Z' };
 const off: MarketSwitch = { status: 'off', updatedAt: null };
 
+const FREE_DELIVERY = 'promotions/admin/free-delivery';
+
 /** The GET answers of an active market; a test overrides what it needs. */
-function serve(order: FirstOrderView = firstOrder(), mode: FreeShippingModeView = modeView()) {
-  call.mockImplementation((method, path, body) => {
+function serve(order: FirstOrderView = firstOrder(), delivery: FreeDeliveryView = freeDelivery()) {
+  call.mockImplementation((method, path) => {
     if (method === 'GET' && path === 'promotions/admin/first-order')
       return Promise.resolve(ok(order));
-    if (method === 'GET' && path === 'promotions/admin/free-shipping')
-      return Promise.resolve(ok(thresholds()));
-    if (method === 'GET' && path === 'promotions/admin/free-shipping-mode')
-      return Promise.resolve(ok(mode));
-    // The store names of the sellers with a number of their own, and the picker's search.
-    if (method === 'POST' && path === 'sellers/admin/list') {
-      const search = (body as { search?: string } | undefined)?.search;
-      return Promise.resolve(
-        ok({
-          items:
-            search === undefined
-              ? [{ sellerId: SELLER_A, storeName: 'Paddington Bakehouse' }]
-              : [{ sellerId: SELLER_B, storeName: 'Mt Gravatt Fresh Produce' }],
-          next: null,
-        }),
-      );
-    }
+    if (method === 'GET' && path === FREE_DELIVERY) return Promise.resolve(ok(delivery));
     return Promise.resolve(refused(500, 'unexpected'));
   });
 }
-function mount(
-  initial: MarketSwitch = on,
-  manageSwitch = true,
-  managePromotions = true,
-  findSellers = true,
-) {
+function mount(initial: MarketSwitch = on, manageSwitch = true, managePromotions = true) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <PromotionsSettingsPanel
         initial={initial}
         canManageSwitch={manageSwitch}
         canManagePromotions={managePromotions}
-        canFindSellers={findSellers}
         csrfToken="csrf"
       />
     </NextIntlClientProvider>,
@@ -112,7 +96,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Settings → Promotions', () => {
-  it('shows the switch, the first-order discount and the zones of an active market', async () => {
+  it('shows the switch, the first-order discount and free delivery of an active market', async () => {
     serve();
     mount();
     expect(screen.getByRole('heading', { name: 'Promotion rules', level: 1 })).toBeTruthy();
@@ -120,10 +104,7 @@ describe('Settings → Promotions', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Amount off').value).toBe('8.00');
     expect(screen.getByLabelText<HTMLInputElement>('Minimum spend').value).toBe('30.00');
     expect(screen.getByLabelText<HTMLInputElement>('Monthly budget').value).toBe('1000.00');
-    expect(screen.getByTestId('default-threshold').textContent).toContain('50.00');
-    expect(screen.getByLabelText<HTMLInputElement>('Free delivery threshold for logan').value).toBe(
-      '60.00',
-    );
+    expect(screen.getByLabelText<HTMLInputElement>('Default amount').value).toBe('99.00');
     expect(bar()).toBeNull();
   });
 
@@ -194,7 +175,7 @@ describe('Settings → Promotions', () => {
     );
     await waitFor(() => expect(bar()).toBeNull());
     expect(screen.getByLabelText<HTMLInputElement>('Amount off').value).toBe('9.50');
-    await expectToast('Promotion rules saved. They apply to orders placed from now on.');
+    await expectToast('Promotion rules saved.');
     // Nothing else was written.
     expect(call.mock.calls.filter(([method]) => method === 'PUT')).toHaveLength(1);
   });
@@ -209,70 +190,9 @@ describe('Settings → Promotions', () => {
     expect(call.mock.calls.filter(([method]) => method === 'PUT')).toHaveLength(0);
   });
 
-  it('writes a changed zone, a zone back to the default and a new zone', async () => {
-    serve();
-    mount();
-    await screen.findByRole('heading', { name: 'Free delivery threshold' });
-    type('Free delivery threshold for logan', '65');
-    fireEvent.change(screen.getByLabelText('Add a zone'), { target: { value: 'gold-coast' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    type('Free delivery threshold for gold-coast', '75');
-    call.mockImplementation((_method, path) =>
-      Promise.resolve(
-        ok({
-          zoneCode: String(path).split('/').pop(),
-          thresholdMinor: path === 'promotions/admin/free-shipping/logan' ? '6500' : '7500',
-        }),
-      ),
-    );
-    save();
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith(
-        'PUT',
-        'promotions/admin/free-shipping/logan',
-        { thresholdMinor: '6500' },
-        'csrf',
-      ),
-    );
-    expect(call).toHaveBeenCalledWith(
-      'PUT',
-      'promotions/admin/free-shipping/gold-coast',
-      { thresholdMinor: '7500' },
-      'csrf',
-    );
-  });
-
-  it('sends null for a zone that goes back to the market default', async () => {
-    serve();
-    mount();
-    await screen.findByRole('heading', { name: 'Free delivery threshold' });
-    fireEvent.click(screen.getByRole('button', { name: 'Use default' }));
-    expect(screen.getByText('Uses the market default.')).toBeTruthy();
-    call.mockResolvedValueOnce(ok({ zoneCode: 'logan', thresholdMinor: null }));
-    save();
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith(
-        'PUT',
-        'promotions/admin/free-shipping/logan',
-        { thresholdMinor: null },
-        'csrf',
-      ),
-    );
-    await waitFor(() => expect(screen.queryByText('Uses the market default.')).toBeNull());
-  });
-
-  it('refuses a zone code with a slash', async () => {
-    serve();
-    mount();
-    await screen.findByRole('heading', { name: 'Free delivery threshold' });
-    fireEvent.change(screen.getByLabelText('Add a zone'), { target: { value: 'a/b' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(screen.getByText(/letters, numbers, dashes/i)).toBeTruthy();
-  });
-
   it('turns promotions on, then reads the cards', async () => {
     mount(off);
-    fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(screen.getByLabelText('Promotions'));
     serve();
     call.mockResolvedValueOnce(ok({ status: 'active', updatedAt: '2026-11-11T05:00:00.000Z' }));
     save();
@@ -325,164 +245,164 @@ describe('Settings → Promotions', () => {
   });
 });
 
-describe('free delivery mode', () => {
+describe('free delivery', () => {
   const puts = () => call.mock.calls.filter(([method]) => method === 'PUT');
-
-  it('shows whole cart with no seller rows, and the zones in use', async () => {
-    serve();
+  const open = async (delivery: FreeDeliveryView = freeDelivery()) => {
+    serve(firstOrder(), delivery);
     mount();
-    await screen.findByRole('heading', { name: 'How free delivery is earned' });
-    expect(screen.getByLabelText<HTMLSelectElement>('Free delivery mode').value).toBe('WHOLE_CART');
-    expect(screen.queryByLabelText('Default seller threshold')).toBeNull();
-    expect(screen.queryByText(/these zone thresholds are not used/)).toBeNull();
+    await screen.findByRole('heading', { name: 'Free delivery' });
+  };
+  it.each([
+    [true, null, 'Free delivery is on for orders that reach the amount.'],
+    [false, null, 'Free delivery from this setting is off.'],
+    [true, 'tax-ruling', /It is switched on. It starts by itself/],
+    [false, 'tax-ruling', /waits for the tax adviser's answer, and it is switched off/],
+  ] as const)('says what buyers get (on: %s, waits for: %s)', async (enabled, waitingFor, text) => {
+    await open(freeDelivery({ enabled, waitingFor }));
+    expect(screen.getByText(text)).toBeTruthy();
+    // From the saved settings, not from the draft.
+    expect(screen.queryByText('Your switch change is not saved yet.')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Free delivery' }));
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByText('Your switch change is not saved yet.')).toBeTruthy();
   });
 
-  it('switches to per seller with the default in minor units, and says the zones rest', async () => {
-    serve();
+  it('says the same of the first-order discount', async () => {
+    serve(firstOrder({ waitingFor: 'tax-ruling' }), freeDelivery());
     mount();
-    await screen.findByRole('heading', { name: 'How free delivery is earned' });
-    fireEvent.change(screen.getByLabelText('Free delivery mode'), {
-      target: { value: 'PER_SELLER' },
-    });
-    expect(screen.getByText(/these zone thresholds are not used/)).toBeTruthy();
-    type('Default seller threshold', '45');
-    call.mockResolvedValueOnce(ok({ mode: 'PER_SELLER', sellerDefaultMinor: '4500' }));
-    save();
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith(
-        'PUT',
-        'promotions/admin/free-shipping-mode',
-        { mode: 'PER_SELLER', sellerDefaultMinor: '4500' },
-        'csrf',
-      ),
+    expect(await screen.findByText('Buyers do not get this discount yet')).toBeTruthy();
+    expect(screen.queryByText('Buyers do not get free delivery yet')).toBeNull();
+  });
+
+  it('counts the areas instead of listing them, and names saved codes that are no area', async () => {
+    await open(
+      freeDelivery({
+        zones: [
+          { zoneCode: 'logan', thresholdMinor: '6000' },
+          { zoneCode: 'ipswich', thresholdMinor: '12000' },
+          { zoneCode: 'lgoan', thresholdMinor: '100' },
+        ],
+      }),
     );
+    const line = screen.getByText(/2 of 3 areas have their own amount/).textContent;
+    expect(line).toContain('from $60.00 to $120.00');
+    expect(line).toContain('The other one uses the default.');
+    expect(line).toContain('1 saved amount is for an area that is not in Service areas.');
+  });
+
+  it('saves the switch and the default in one request', async () => {
+    await open(freeDelivery({ enabled: false }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Free delivery' }));
+    type('Default amount', '89');
+    call.mockResolvedValueOnce(ok(freeDelivery({ version: 4, defaultMinor: '8900' })));
+    save();
     await waitFor(() => expect(bar()).toBeNull());
-    expect(puts()).toHaveLength(1);
-  });
-
-  it('names the saved sellers by store and writes a changed and an added seller', async () => {
-    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
-    mount();
-    const own = await screen.findByLabelText<HTMLInputElement>(
-      'Free delivery threshold for Paddington Bakehouse',
-    );
-    expect(own.value).toBe('30.00');
-    type('Free delivery threshold for Paddington Bakehouse', '35');
-    // Add a second store from the picker: it starts at the default.
-    type('Search stores', 'gravatt');
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    fireEvent.change(await screen.findByLabelText('Matching stores'), {
-      target: { value: SELLER_B },
-    });
-    expect(
-      screen.getByLabelText<HTMLInputElement>(
-        'Free delivery threshold for Mt Gravatt Fresh Produce',
-      ).value,
-    ).toBe('40.00');
-    type('Free delivery threshold for Mt Gravatt Fresh Produce', '25');
-    call.mockImplementation((_method, path, body) =>
-      Promise.resolve(
-        ok({
-          sellerId: String(path).split('/').pop(),
-          thresholdMinor: (body as { thresholdMinor: string | null }).thresholdMinor,
-        }),
-      ),
-    );
-    save();
-    await waitFor(() => expect(puts()).toHaveLength(2));
-    expect(call).toHaveBeenCalledWith(
-      'PUT',
-      `promotions/admin/free-shipping-mode/sellers/${SELLER_A}`,
-      { thresholdMinor: '3500' },
-      'csrf',
-    );
-    expect(call).toHaveBeenCalledWith(
-      'PUT',
-      `promotions/admin/free-shipping-mode/sellers/${SELLER_B}`,
-      { thresholdMinor: '2500' },
-      'csrf',
-    );
-    await waitFor(() => expect(bar()).toBeNull());
-  });
-
-  it('sends null for a seller that goes back to the default, then drops its row', async () => {
-    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
-    mount();
-    await screen.findByLabelText('Free delivery threshold for Paddington Bakehouse');
-    // The seller card comes before the zone card: its row's button is the first "Use default".
-    fireEvent.click(screen.getAllByRole('button', { name: 'Use default' })[0]!);
-    expect(screen.getByText('Uses the default seller threshold.')).toBeTruthy();
-    call.mockResolvedValueOnce(ok({ sellerId: SELLER_A, thresholdMinor: null }));
-    save();
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith(
-        'PUT',
-        `promotions/admin/free-shipping-mode/sellers/${SELLER_A}`,
-        { thresholdMinor: null },
-        'csrf',
-      ),
-    );
-    await waitFor(() =>
-      expect(screen.queryByText('Uses the default seller threshold.')).toBeNull(),
-    );
-  });
-
-  it('writes the sellers before the mode, so a switch starts with their numbers', async () => {
-    serve();
-    mount();
-    await screen.findByRole('heading', { name: 'How free delivery is earned' });
-    fireEvent.change(screen.getByLabelText('Free delivery mode'), {
-      target: { value: 'PER_SELLER' },
-    });
-    await screen.findByLabelText('Free delivery threshold for Paddington Bakehouse');
-    type('Free delivery threshold for Paddington Bakehouse', '20');
-    call.mockImplementation((_method, path, body) =>
-      Promise.resolve(
-        ok(
-          path === 'promotions/admin/free-shipping-mode'
-            ? body
-            : { sellerId: SELLER_A, thresholdMinor: '2000' },
-        ),
-      ),
-    );
-    save();
-    await waitFor(() => expect(puts()).toHaveLength(2));
-    expect(puts().map(([, path]) => path)).toEqual([
-      `promotions/admin/free-shipping-mode/sellers/${SELLER_A}`,
-      'promotions/admin/free-shipping-mode',
+    expect(puts()).toEqual([
+      ['PUT', FREE_DELIVERY, { expectedVersion: 3, enabled: true, defaultMinor: '8900' }, 'csrf'],
     ]);
+    expect(screen.getByText('Free delivery is on for orders that reach the amount.')).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>('Default amount').value).toBe('89.00');
+  });
+
+  it('asks a code for the version of the settings the admin saw', async () => {
+    serve(firstOrder(), freeDelivery({ enabled: false }));
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <StepUpProvider>
+          <PromotionsSettingsPanel
+            initial={on}
+            canManageSwitch
+            canManagePromotions
+            csrfToken="csrf"
+          />
+        </StepUpProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('switch', { name: 'Free delivery' }));
+    const actionKey = 'promotions.free-delivery.change';
+    call.mockResolvedValueOnce(refused(403, 'second-factor.required', { actionKey }));
+    save();
+    const digits = await screen.findAllByRole('textbox', { name: /Digit \d of 6/ });
+    call.mockResolvedValueOnce(ok({}));
+    call.mockResolvedValueOnce(ok(freeDelivery({ version: 4 })));
+    digits.forEach((digit, index) =>
+      fireEvent.change(digit, { target: { value: String(index + 1) } }),
+    );
+    await waitFor(() =>
+      expect(call.mock.calls.find(([, path]) => path.endsWith('step-up/verify'))?.[2]).toEqual({
+        actionKey,
+        code: '123456',
+        subject: 'free-delivery-3',
+      }),
+    );
+    await waitFor(() => expect(puts()).toHaveLength(2));
   });
 
   it('does not send a bad default and names the field', async () => {
-    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
-    mount();
-    await screen.findByLabelText('Default seller threshold');
-    type('Default seller threshold', '0');
+    await open();
+    type('Default amount', '0');
     save();
     expect((await screen.findAllByText(/Enter an amount above zero/)).length).toBeGreaterThan(0);
     expect(puts()).toHaveLength(0);
   });
 
-  it('keeps the mode unsaved when the sign-in code dialog is closed', async () => {
-    serve();
-    mount();
-    await screen.findByRole('heading', { name: 'How free delivery is earned' });
-    fireEvent.change(screen.getByLabelText('Free delivery mode'), {
+  it('opens the page of the areas, or of the sellers, after asking about unsaved changes', async () => {
+    await open();
+    const manage = screen.getByRole('link', { name: 'Manage areas' });
+    expect(manage.getAttribute('href')).toBe('/settings/free-delivery/areas');
+    fireEvent.change(screen.getByLabelText('How it is earned'), {
       target: { value: 'PER_SELLER' },
     });
+    expect(screen.queryByRole('link', { name: 'Manage areas' })).toBeNull();
+    const sellers = screen.getByRole('link', { name: 'Manage sellers' });
+    expect(sellers.getAttribute('href')).toBe('/settings/free-delivery/sellers');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(sellers);
+    expect(await screen.findByRole('dialog', { name: /unsaved|Leave/i })).toBeTruthy();
+  });
+
+  it('switches to per seller with that way’s own default', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText('How it is earned'), {
+      target: { value: 'PER_SELLER' },
+    });
+    expect(screen.queryByLabelText('Default amount')).toBeNull();
+    expect(screen.getByText(/Amounts by area are not used/)).toBeTruthy();
+    expect(screen.getByText(/1 seller has its own amount, \$30\.00/)).toBeTruthy();
+    type('Default amount per seller', '45');
+    call.mockResolvedValueOnce(ok(freeDelivery({ mode: 'PER_SELLER', version: 4 })));
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]?.[2]).toEqual({
+      expectedVersion: 3,
+      mode: 'PER_SELLER',
+      sellerDefaultMinor: '4500',
+    });
+  });
+
+  it('keeps the draft when the sign-in code dialog is closed', async () => {
+    await open();
+    type('Default amount', '89');
     call.mockResolvedValueOnce(refused(0, STEP_UP_CANCELLED));
     save();
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(bar()).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>('Free delivery mode').value).toBe('PER_SELLER');
+    expect(screen.getByLabelText<HTMLInputElement>('Default amount').value).toBe('89');
   });
 
-  it('shows short store codes and no picker without the sellers view key', async () => {
-    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
-    mount(on, true, true, false);
-    expect(await screen.findByLabelText('Free delivery threshold for Store 0190a000')).toBeTruthy();
-    expect(screen.queryByLabelText('Search stores')).toBeNull();
-    expect(call.mock.calls.some(([, path]) => path === 'sellers/admin/list')).toBe(false);
+  it('offers the current settings after somebody else changed them', async () => {
+    await open();
+    type('Default amount', '89');
+    call.mockResolvedValueOnce(refused(409, 'promotions.free-delivery-changed'));
+    save();
+    expect(await screen.findByText(/Someone else changed the free delivery settings/)).toBeTruthy();
+    serve(firstOrder(), freeDelivery({ version: 9, defaultMinor: '12000' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load current settings' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Default amount').value).toBe('120.00'),
+    );
+    expect(bar()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Free delivery' }));
   });
 });
 
@@ -509,23 +429,15 @@ describe('roles', () => {
     expect(screen.queryByRole('heading', { name: 'First-order discount' })).toBeNull();
     expect(screen.getByText(/need the promotions manage permission/)).toBeTruthy();
   });
-
-  it('adds a zone on Enter without saving the page', async () => {
-    serve();
-    mount();
-    await screen.findByRole('heading', { name: 'Free delivery threshold' });
-    const input = screen.getByLabelText('Add a zone');
-    fireEvent.change(input, { target: { value: 'ipswich' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(screen.getByLabelText('Free delivery threshold for ipswich')).toBeTruthy();
-    expect(call.mock.calls.filter(([m]) => m === 'PUT')).toHaveLength(0);
-  });
 });
 
 describe('promotionsProblemOf', () => {
   it('words the API refusals', () => {
     expect(promotionsProblemOf({ status: 400, code: 'validation.failed' })).toBe('invalid');
     expect(promotionsProblemOf({ status: 404, code: 'promotions.disabled' })).toBe('disabled');
+    expect(promotionsProblemOf({ status: 409, code: 'promotions.free-delivery-changed' })).toBe(
+      'changed',
+    );
     expect(promotionsProblemOf({ status: 403, code: 'access.denied' })).toBe('denied');
     expect(promotionsProblemOf({ status: 0, code: 'network' })).toBe('unavailable');
     expect(promotionsProblemOf({ status: 500, code: 'x' })).toBe('unknown');

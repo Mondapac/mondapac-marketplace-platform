@@ -8,11 +8,12 @@ import {
   useTitleAlert,
   type OrderRingView,
 } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { MouseEvent } from 'react';
 import { useNow } from '../orders/accept-countdown.tsx';
 import { deadlineLeft } from '../orders/acceptance.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 const ORDERS_PAGE = '/orders';
 const WAITING_TAB = `${ORDERS_PAGE}?tab=awaiting-acceptance`;
@@ -31,7 +32,7 @@ export function WaitingOrdersStrip({ orders }: { readonly orders: OrderRingView 
 
 function Strip({ orders }: { readonly orders: OrderRingView }) {
   const t = useTranslations('notifications.orders-waiting');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const router = useRouter();
   const now = useNow();
   const { waiting: count, nearestAcceptBy, silencedUntil } = orders;

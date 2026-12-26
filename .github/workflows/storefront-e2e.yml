@@ -5,7 +5,8 @@ name: Storefront E2E
 # worker and database the operational test data loader fills (ci profile). It replaces the
 # repeated manual browser retests of the ops test plan (owner decision 2026-11-30). Since 2026-12-05 it
 # also runs the courier path with the test fleet (fake_test) and the admin panel's Shipments, Fleet
-# board, Delivery costs and order pages (courier.e2e.ts; owner decision 2026-12-05).
+# board, Delivery costs and order pages (courier.e2e.ts; owner decision 2026-12-05). Seller sign-up runs
+# from the buyer site into the seller panel (seller-onboarding.e2e.ts, sign-up journey PR 1.2).
 #
 # Runs on a pull request that touches the purchase path or these tests, on a push to main that
 # does (the newest waiting one, see concurrency), and by hand. Never on a fork's pull request: it has no access to the secrets.
@@ -24,6 +25,11 @@ on:
       - scripts/stripe-test/ensure-card-only-config.mjs
       - apps/web/**
       - apps/admin/**
+      # Only what seller sign-up runs through; the rest of the seller panel has no test here.
+      - apps/seller/app/(auth)/**
+      - apps/seller/src/auth/**
+      - apps/seller/src/server/bff.ts
+      - apps/seller/server.mjs
       - packages/storefront-e2e/**
       - packages/panel-server/**
       - packages/ui/**
@@ -142,9 +148,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The API, the buyer site, the admin panel (courier tests) and their packages.
-      - name: Build the API, the buyer site and the admin panel
-        run: pnpm db:generate && pnpm --filter "@mondapac/api..." --filter "@mondapac/web..." --filter "@mondapac/admin..." build
+      # The API, the buyer site, the admin panel (courier tests), the seller panel (sign-up) and their packages.
+      - name: Build the API, the buyer site and the panels
+        run: pnpm db:generate && pnpm --filter "@mondapac/api..." --filter "@mondapac/web..." --filter "@mondapac/admin..." --filter "@mondapac/seller..." build
 
       # Only the browser, from Playwright's own CDN (a few seconds). No --with-deps: that runs apt-get
       # against the runner's Ubuntu mirror, which was throttled to ~20 kB/s on 2026-12-04 (run 234 spent
@@ -169,7 +175,7 @@ jobs:
           docker run -d --name mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
             axllent/mailpit:v1.27
 
-      - name: Start the stack (API, worker, test data, buyer site, admin panel)
+      - name: Start the stack (API, worker, test data, buyer site, panels)
         run: scripts/e2e/start-stack.sh
         timeout-minutes: 12
         env:
@@ -199,6 +205,7 @@ jobs:
           done
           echo "--- web.log (last 80 lines)"; tail -n 80 .local/e2e/web.log || true
           echo "--- admin.log (last 80 lines)"; tail -n 80 .local/e2e/admin.log || true
+          echo "--- seller.log (last 80 lines)"; tail -n 80 .local/e2e/seller.log || true
 
       # Screenshots of failed tests and the HTML report; no trace or video is recorded.
       - name: Keep the test report

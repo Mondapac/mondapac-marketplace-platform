@@ -89,7 +89,11 @@ export function InvoicesTab({
             header,
             primary: true,
             headClassName: 'min-w-36',
-            cell: (row) => <span className="font-semibold wrap-anywhere">{row.number}</span>,
+            cell: (row) => (
+              <span className="font-semibold wrap-anywhere">
+                <bdi>{row.number}</bdi>
+              </span>
+            ),
           };
         case 'courier':
           return { id, header, cell: (row) => fleetName(row.fleet) };

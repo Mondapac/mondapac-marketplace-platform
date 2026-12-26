@@ -114,6 +114,16 @@ describe('DecisionPanel', () => {
     expect(screen.getByText(/Approval is blocked/)).toBeTruthy();
   });
 
+  it('turns Approve off while the GST answer differs, and names who can settle it', () => {
+    mount({}, { ...register(), taxHold: true });
+    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/A Platform Administrator has to confirm/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open GST' })).toBeNull();
+    cleanup();
+    mount({ canSettleTax: true }, { ...register(), taxHold: true });
+    expect(screen.getByRole('link', { name: 'Open GST' }).getAttribute('href')).toBe('#gst');
+  });
+
   it('turns every button off while a decision is in flight', () => {
     mount({ decisionInProgress: true });
     for (const name of ['Approve', 'Reject', 'Record check']) {
@@ -380,6 +390,11 @@ describe('decisionProblemOf', () => {
     expect(decisionProblemOf({ status: 409, code: 'review.identifier-claimed' }).reload).toBe(
       false,
     );
+    expect(decisionProblemOf({ status: 409, code: 'review.tax-registration-differs' })).toEqual({
+      key: 'sellers.decision.error.tax-differs',
+      reload: true,
+      reasonInvalid: false,
+    });
     expect(decisionProblemOf({ status: 409, code: 'review.activity-required' })).toMatchObject({
       key: 'sellers.decision.error.activity-required',
       reload: false,

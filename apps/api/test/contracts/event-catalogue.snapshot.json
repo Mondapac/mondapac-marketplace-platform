@@ -1069,6 +1069,13 @@
     }
   },
   {
+    "type": "identity.seller-sign-up-code-requested.v1",
+    "aggregateType": "seller-sign-up-request",
+    "fields": {
+      "requestId": "id"
+    }
+  },
+  {
     "type": "identity.sign-up-repeated.v1",
     "aggregateType": "account",
     "fields": {
@@ -1471,6 +1478,14 @@
     }
   },
   {
+    "type": "sellers.business-file-changes-requested.v1",
+    "aggregateType": "seller-file",
+    "fields": {
+      "sellerId": "id",
+      "revisionId": "id"
+    }
+  },
+  {
     "type": "sellers.business-file-submitted.v1",
     "aggregateType": "seller-file",
     "fields": {
@@ -1790,6 +1805,13 @@
     }
   },
   {
+    "type": "wallet.points-credit-given.v1",
+    "aggregateType": "wallet-journal",
+    "fields": {
+      "creditId": "id"
+    }
+  },
+  {
     "type": "settings.ai-in-house-rolled-back.v1",
     "aggregateType": "ai-in-house-rollback",
     "fields": {
@@ -1817,6 +1839,24 @@
     "aggregateType": "redemption",
     "fields": {
       "redemptionId": "id"
+    }
+  },
+  {
+    "type": "notifications.mail-text-changed.v1",
+    "aggregateType": "mail-text",
+    "fields": {
+      "revision": "integer",
+      "action": "enumOf(published|reset|all-reset)",
+      "changeKind": "enumOf(meaning-changed|small-fix)"
+    }
+  },
+  {
+    "type": "notifications.mail-texts-returned.v1",
+    "aggregateType": "mail-texts-return",
+    "fields": {
+      "mails": "integer",
+      "text": "id",
+      "revision": "integer"
     }
   }
 ]

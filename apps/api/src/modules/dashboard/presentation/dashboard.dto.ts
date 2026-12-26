@@ -445,10 +445,18 @@ export class ZeroResultSearchesSectionBody {
 
 export class DiscountKindCostBody {
   @ApiProperty({
-    enum: ['promotion', 'first-order', 'free-shipping', 'coupon', 'seller-referral'],
+    enum: [
+      'promotion',
+      'first-order',
+      'free-shipping',
+      'coupon',
+      'points-reward',
+      'seller-referral',
+    ],
     description:
       '`coupon`: every discount that came with a code or a coupon. `promotion`: the other ' +
-      'promotions, so each cent is in one kind. `seller-referral`: commission not taken from shops ' +
+      'promotions, so each cent is in one kind. `points-reward`: rewards buyers took with points, ' +
+      'coupons when used (never in `coupon`) and store credit when given. `seller-referral`: commission not taken from shops ' +
       'that brought a shop or were brought; uses are seller orders, less what refunds gave back.',
   })
   kind!: string;
@@ -456,7 +464,7 @@ export class DiscountKindCostBody {
     type: Number,
     nullable: true,
     description:
-      'Redemptions (an order may use several promotions). Null: 1 to 4 uses, every figure of ' +
+      'Redemptions (an order may use several promotions), and store credits given for points. Null: 1 to 4 uses, every figure of ' +
       'the kind held back; show "fewer than 5", never 0.',
   })
   uses!: number | null;
@@ -483,11 +491,17 @@ export class DiscountReleasedBody {
 export class DiscountCostKpiBody {
   @ApiProperty({
     enum: ['available', 'not-enough-data'],
-    description: '`not-enough-data`: fewer than `minimum` orders with a cost; show no amounts.',
+    description:
+      '`not-enough-data`: fewer than `minimum` discounted orders; when there are none, fewer than ' +
+      '`minimum` orders with a shop referral reward; when there are none of those either, fewer ' +
+      'than `minimum` store credits given for points; show no amounts.',
   })
   status!: string;
   @ApiProperty({
-    description: 'Orders paid in the period with at least one discount that still stands.',
+    description:
+      'Orders paid in the period with at least one discount that still stands; 0 when only shop ' +
+      'referrals or points credits had a cost. When not-enough-data: the count that ' +
+      'decided, in the order of `status`.',
   })
   orders!: number;
   @ApiProperty({ required: false, type: Number, description: 'Only when not-enough-data.' })
@@ -496,7 +510,8 @@ export class DiscountCostKpiBody {
     required: false,
     type: MoneyBody,
     description:
-      'The discounts that still stand, with GST, and the commission not taken for shop referrals; ' +
+      'The discounts that still stand, with GST, the store credit given for points and the ' +
+      'commission not taken for shop referrals; ' +
       'only when available.',
   })
   amount?: MoneyBody;
@@ -536,7 +551,7 @@ export class DiscountCostKpiBody {
     type: [DiscountKindCostBody],
     description:
       'Every kind, zeros included; `seller-referral` only where the Market gives such rewards or ' +
-      'the period has some.',
+      'the period has some, `points-reward` only when the period has some.',
   })
   byKind?: DiscountKindCostBody[];
   @ApiProperty({

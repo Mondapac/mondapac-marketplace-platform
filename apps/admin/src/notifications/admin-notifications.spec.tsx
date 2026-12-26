@@ -82,9 +82,9 @@ function answer(path: string, method: string) {
 }
 
 const unreadCalls = () => call.mock.calls.filter(([, path]) => path.endsWith('/unread-count'));
-const mount = (props: Partial<Parameters<typeof AdminNotifications>[0]> = {}) =>
+const mount = (props: Partial<Parameters<typeof AdminNotifications>[0]> = {}, locale = 'en-AU') =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={en} timeZone="UTC">
+    <NextIntlClientProvider locale={locale} messages={en} timeZone="UTC">
       <AdminNotifications csrfToken="csrf-1" {...props} />
     </NextIntlClientProvider>,
   );
@@ -674,6 +674,23 @@ describe('AdminNotifications language turned off notice', () => {
     });
     expect(persian.closest('a')).toBeNull();
     expect(screen.getByRole('button', { name: /Filipino was turned off for buyers/ })).toBeTruthy();
+  });
+
+  it("names the language in the page's own language", async () => {
+    const item = notice(NEW, { kind: 'admin.language-turned-off', params: { language: 'fa' } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount({}, 'de-AU');
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    expect(
+      await screen.findByRole('button', { name: /Persisch was turned off for buyers/ }),
+    ).toBeTruthy();
   });
 
   it('says "a buyer language" when the code is not in the registry', async () => {

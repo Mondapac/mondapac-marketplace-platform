@@ -12,13 +12,15 @@ export const MAX_REPORT_CHANGES = 500;
 
 /** The most accounts one checkouts read answers (dashboards v2, phase 2: the shopping funnel). */
 export const MAX_REPORT_CHECKOUTS = 5_000;
+/** The most accounts one first-orders read takes (guest sign-up PR 1.2). */
+export const MAX_FIRST_ORDER_ACCOUNTS = 1_000;
 /** The longest window one checkouts read covers: a Market day of 25 hours, with a margin. */
 export const MAX_REPORT_CHECKOUT_WINDOW_HOURS = 26;
 
 /**
  * An account that placed an order (started checkout) in the window, and whether one of those
- * orders has been paid. The only reporting read that names an account: reporting passes the list
- * unchanged to engagement's funnel count and never stores, logs or returns it.
+ * orders has been paid. Beside `firstOrdersPaidBefore` the only reporting read that names an account:
+ * reporting passes the list unchanged to engagement's funnel count and never stores, logs or returns it.
  */
 export interface ReportCheckout {
   readonly accountId: Id<'Account'>;
@@ -474,6 +476,16 @@ export interface OrderingReportingFacade {
       readonly window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant };
     },
   ): Promise<Result<ReportCheckouts, ReportingReadFailure>>;
+
+  /**
+   * Which of the accounts (at most {@link MAX_FIRST_ORDER_ACCOUNTS}) had their first order paid
+   * before `before`, in no order; the others are absent. For reporting's daily roll-up of guest
+   * sign-ups (guest sign-up PR 1.2), which keeps how many, never which. Rule `system`.
+   */
+  firstOrdersPaidBefore(
+    context: CallContext,
+    request: { readonly accountIds: readonly Id<'Account'>[]; readonly before: Temporal.Instant },
+  ): Promise<Result<readonly Id<'Account'>[], ReportingReadFailure>>;
 }
 
 /** Nest token of the {@link OrderingReportingFacade}, provided and exported by `OrderingModule`. */

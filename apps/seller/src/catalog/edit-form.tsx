@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   DescriptionWriter,
-  FOOD_FACTS_COPY,
   FOOD_FIELDS,
   isFoodFactsField,
   TextAreaField,
@@ -53,6 +52,7 @@ import {
 import { createProblemOf, type CreateProblem } from './create-errors.ts';
 import { editProblemOf, type EditProblem } from './edit-errors.ts';
 import { DEFAULT_MAX_TAGS, TagField, topicSentences, useKnownTags } from './tag-field.tsx';
+import { useFoodFactsCopy, useWriterCopy } from './form-copy.ts';
 import { formatInstant } from './format.ts';
 import { SUGGESTING_STATUSES } from './suggestion-fields.ts';
 import { OrganisationCard, StatusBadge, StatusCard, type Blocker } from './product-side.tsx';
@@ -75,6 +75,7 @@ import type {
   ProductView,
   Submitted,
 } from './types.ts';
+import { listFormat } from '@mondapac/ui/format';
 
 const KEYS = ['name', 'shortDescription', 'description'] as const;
 type TextKey = (typeof KEYS)[number];
@@ -125,7 +126,7 @@ export function contentWith(
 /** "a, b and c" for the "To submit:" line. */
 function listOf(items: readonly string[], locale: string): string {
   try {
-    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
+    return listFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
   } catch {
     return items.join(', ');
   }
@@ -191,6 +192,8 @@ export function EditForm({
   readonly priceHref?: string | null;
 }) {
   const t = useTranslations();
+  const foodCopy = useFoodFactsCopy();
+  const writerCopy = useWriterCopy();
   const locale = useLocale();
   const zone = useTimeZone();
   const router = useRouter();
@@ -225,7 +228,7 @@ export function EditForm({
   const [dangerousGoods, setDangerousGoods] = useState(() => dangerousGoodsOf(content));
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
   const [maxTags, setMaxTags] = useState(DEFAULT_MAX_TAGS);
-  const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
+  const knownTags = useKnownTags(product.topicRefs ?? [], locale);
   const [inputs, setInputs] = useState<AttributeInputs>(() =>
     withListSuggestions(
       attributeInputsOf(content, attributeFields),
@@ -652,7 +655,7 @@ export function EditForm({
                 <li key={line}>{line}</li>
               ))}
               {[...new Set((problem.foodIssues ?? []).map((item) => item.code))].map((code) => (
-                <li key={code}>{FOOD_FACTS_COPY.issues[code] ?? code}</li>
+                <li key={code}>{foodCopy.issues[code] ?? code}</li>
               ))}
             </ul>
           ) : null}
@@ -727,6 +730,7 @@ export function EditForm({
                             category={writerCategory(form.categories, categoryIds, defaultLocale)}
                             details={writerDetails(detailFields, inputs, defaultLocale)}
                             current={texts.description}
+                            copy={writerCopy}
                             onText={(next) => change('description', next)}
                           />
                         )
@@ -760,7 +764,7 @@ export function EditForm({
               taxCategories={form.taxCategories}
               categoryIds={categoryIds}
               taxCategoryCode={taxCategoryCode}
-              defaultLocale={defaultLocale}
+              defaultLocale={locale}
               categoryIssues={problem?.categoryIssues}
               onCategories={(ids) => {
                 setCategoryIds(ids);
@@ -783,7 +787,7 @@ export function EditForm({
                 <TagField
                   ids={topicIds}
                   known={knownTags}
-                  defaultLocale={defaultLocale}
+                  defaultLocale={locale}
                   productId={product.productId}
                   suggest={!beforeApproval}
                   issues={tagIssues}
@@ -918,12 +922,12 @@ export function EditForm({
                     productId={adding ? undefined : product.productId}
                     fields={foodFields}
                     inputs={inputs}
-                    defaultLocale={defaultLocale}
+                    defaultLocale={locale}
                     refused={refused}
                     issues={problem?.foodIssues ?? []}
                     csrfToken={csrfToken}
                     categoryIds={categoryIds}
-                    categoryName={(id) => writerCategory(form.categories, [id], defaultLocale)}
+                    categoryName={(id) => writerCategory(form.categories, [id], locale)}
                     netQuantity={
                       single === undefined
                         ? null
@@ -950,7 +954,7 @@ export function EditForm({
                     publishedAxes={publishedAxes}
                     maxAxes={maxAxes}
                     review={product.sensitiveFields.includes('axis-added')}
-                    defaultLocale={defaultLocale}
+                    defaultLocale={locale}
                     locales={locales}
                     max={product.maxVariants}
                     productId={product.productId}
@@ -990,7 +994,7 @@ export function EditForm({
                   fields={form.fields}
                   maxAxes={maxAxes}
                   waiting={product.pending !== null}
-                  defaultLocale={defaultLocale}
+                  defaultLocale={locale}
                   csrfToken={csrfToken}
                   onClose={() => setSizesOpen(false)}
                   onDone={() => {
