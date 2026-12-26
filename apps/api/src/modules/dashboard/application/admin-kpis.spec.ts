@@ -643,6 +643,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         typeof period !== 'string' && period.to > '2026-11-22'
           ? err({ code: 'validation.failed', fields: [{ path: 'to', code: 'future' }] })
           : ok(finance.period),
+      // Read by the seller map only.
+      marketplaceSellerOrders: () => Promise.reject(new Error('not a KPI section')),
+      marketplaceSellerSales: () => Promise.reject(new Error('not a KPI section')),
       marketplaceOrderStatus: () => {
         asked.push('orders-by-status');
         return Promise.resolve(ok(orderStatus));

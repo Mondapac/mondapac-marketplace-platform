@@ -9,7 +9,9 @@
 // no kind accepts free text, so a reason, a name or an email cannot be declared (ADR-0009
 // decision 6, R5; PA 3.2). `listOf` takes a required maximum length (Hassan L3). `money` is the
 // one kind of audit rows only (pricing condition (h)): a `Money` written as a digit string of
-// minor units and its currency, never a float. A new kind is a kernel change reviewed by the
+// minor units and its currency, never a float. `postcode` is the one kind that can say where a
+// person lives: only for the named exception of ADR-0074 decision 7.3 (docs/design/data/platform.md
+// 3.3), never beside a seller, an account or a name. A new kind is a kernel change reviewed by the
 // security-tester.
 import { copyListOnce, eventField, instantText, MAX_ENUM_VALUES } from './domain-event';
 import type {
@@ -56,9 +58,24 @@ export interface AuditMoneyKind {
   readonly kind: 'money';
 }
 
+/**
+ * A postcode as the platform stores one: 1 to 10 capital letters and digits, no space. A definition
+ * may hold one only when its target is a fixed code, never the id of a person or a shop.
+ */
+export interface AuditPostcodeKind {
+  readonly kind: 'postcode';
+}
+
 /** The kinds `listOf` and `optional` may wrap. */
 export type AuditPlainKind =
-  IdKind | EnumKind | BooleanKind | IntegerKind | InstantKind | PermissionKeyKind | AuditMoneyKind;
+  | IdKind
+  | EnumKind
+  | BooleanKind
+  | IntegerKind
+  | InstantKind
+  | PermissionKeyKind
+  | AuditMoneyKind
+  | AuditPostcodeKind;
 
 /** The closed vocabulary of `before` and `after` fields (PA 3.2). */
 export type AuditFieldKind = AuditPlainKind | AuditListKind | AuditOptionalKind;
@@ -83,6 +100,7 @@ export const auditField = Object.freeze({
   instant: eventField.instant,
   permissionKey: eventField.permissionKey,
   money: (): AuditMoneyKind => Object.freeze({ kind: 'money' }),
+  postcode: (): AuditPostcodeKind => Object.freeze({ kind: 'postcode' }),
   listOf,
   optional: <K extends AuditPlainKind>(of: K): AuditOptionalKind<K> =>
     Object.freeze({ kind: 'optional', of }),
@@ -99,7 +117,7 @@ export type AuditFieldValue<K extends AuditFieldKind> = K extends IdKind
         ? number
         : K extends InstantKind
           ? Temporal.Instant
-          : K extends PermissionKeyKind
+          : K extends PermissionKeyKind | AuditPostcodeKind
             ? string
             : K extends AuditMoneyKind
               ? Money
@@ -218,6 +236,8 @@ function rebuildPlainKind(kind: unknown, tag: unknown = tagOf(kind)): AuditPlain
       return auditField.permissionKey();
     case 'money':
       return auditField.money();
+    case 'postcode':
+      return auditField.postcode();
     case 'enumOf': {
       const values = (kind as { readonly values?: unknown }).values;
       if (!Array.isArray(values)) return fail('enumOf needs a list of values');
@@ -270,12 +290,28 @@ function checkFields(side: 'before' | 'after', fields: unknown): AuditFields | n
   return Object.freeze(checked);
 }
 
+const holds = (kind: AuditFieldKind, tag: AuditPlainKind['kind']): boolean =>
+  kind.kind === tag || ('of' in kind && kind.of.kind === tag);
+
+/** A row with a postcode names no person or shop: the target is a fixed code and no field is an id. */
+function checkPostcodeAlone(
+  targetTag: unknown,
+  before: AuditFields | null,
+  after: AuditFields | null,
+): void {
+  const kinds = [...Object.values(before ?? {}), ...Object.values(after ?? {})];
+  if (!kinds.some((kind) => holds(kind, 'postcode'))) return;
+  if (targetTag !== 'enumOf' || kinds.some((kind) => holds(kind, 'id'))) {
+    fail('an action with a postcode holds no id, and its target id is an enumOf');
+  }
+}
+
 /**
  * Declares one audited action (PA 3.2). Throws `TypeError` when the module loads, so boot
  * fails, on: a malformed action or one whose target type is not `<owner>.<type>`; an empty,
  * repeated or unknown actor kind; a field kind outside {@link auditField}; a `listOf` without
  * a maximum; an empty side; and an action open to `anonymous` whose `after` does not declare
- * `boundSubjectId` of kind `id` (W4a). The target id is an `id` unless an `enumOf` is given.
+ * `boundSubjectId` of kind `id` (W4a); a `postcode` beside an id. The target id is an `id` unless an `enumOf` is given.
  */
 export function defineAuditAction<
   const A extends string,
@@ -326,6 +362,8 @@ export function defineAuditAction<
   if (actorList.includes('anonymous') && after?.[BOUND_SUBJECT_FIELD]?.kind !== 'id') {
     fail(`an action open to anonymous must declare the after field ${BOUND_SUBJECT_FIELD}: id`);
   }
+
+  checkPostcodeAlone(targetTag, before, after);
 
   const definition = Object.freeze({
     action,
@@ -409,6 +447,8 @@ function moneyJson(value: unknown): JsonObject | undefined {
   return { amount: digits, currency: parsed.value.currency };
 }
 
+const POSTCODE = /^[A-Z0-9]{1,10}$/;
+
 type Encoded =
   | { readonly ok: true; readonly value: JsonValue }
   | { readonly ok: false; readonly tooLong?: true };
@@ -442,6 +482,10 @@ function encodePlain(kind: AuditPlainKind, value: unknown, options: AuditFieldCh
       const json = moneyJson(value);
       return json === undefined ? invalid : { ok: true as const, value: json };
     }
+    case 'postcode':
+      return typeof value === 'string' && POSTCODE.test(value)
+        ? { ok: true as const, value }
+        : invalid;
   }
 }
 

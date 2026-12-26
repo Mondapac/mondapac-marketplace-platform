@@ -173,6 +173,7 @@ function setUp(options: { readonly reapplyLimit?: null } = {}) {
       sellerAccessOfSystem: notUsed(),
       sellerAccountSummaries: notUsed(),
       sellerIdsByState: notUsed(),
+      sellerAccessStates: notUsed(),
       describeSellerStatus: status,
       listRegisteredSellers: notUsed(),
       notifyAccessReviewers: notUsed(),

@@ -74,7 +74,10 @@ import { sellerHealthRequestsJob } from './presentation/jobs/seller-health-reque
 import { sellerHealthJob } from './presentation/jobs/seller-health.job';
 import { DRAFTING_SWITCH } from './application/ports/drafting-switch';
 import { SELLER_ACCESS_READER } from './application/ports/seller-access-reader';
-import { SELLER_ACCOUNT_DIRECTORY } from './application/ports/seller-account-directory';
+import {
+  SELLER_ACCESS_STATE_SOURCE,
+  SELLER_ACCOUNT_DIRECTORY,
+} from './application/ports/seller-account-directory';
 import { TEAM_MEMBER_LABEL_SOURCE } from './application/ports/team-member-labels';
 import { BUSINESS_IDENTIFIER_SCHEMES } from './application/ports/business-identifier-scheme';
 import { BUSINESS_REGISTER_LOOKUPS } from './application/ports/business-register-lookup';
@@ -203,6 +206,9 @@ import { ServiceAreaEditProbe } from './application/use-cases/service-area-edit-
 import { SellerSummariesSystem } from './application/use-cases/seller-summaries-system.use-case';
 import { ListApprovedStoreNames } from './application/use-cases/list-approved-store-names.use-case';
 import { SearchStoreNames } from './application/use-cases/search-store-names.use-case';
+import { SELLER_MAP_READER } from './application/ports/seller-map.reader';
+import { OpenSellerMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
+import { SellerMapSellers } from './application/use-cases/seller-map-sellers.use-case';
 import { AdminSellerNames } from './application/use-cases/admin-seller-names.use-case';
 import {
   ADMIN_STORE_NAMES_READER,
@@ -497,6 +503,7 @@ const PORT = {
   accessReader: SELLER_ACCESS_READER,
   draftingSwitch: DRAFTING_SWITCH,
   directory: SELLER_ACCOUNT_DIRECTORY,
+  accessStates: SELLER_ACCESS_STATE_SOURCE,
   authorisation: AUTHORISATION_CHECK,
   notifier: REVIEWER_NOTIFIER,
   reviewChecks: REVIEW_CHECK_REPOSITORY,
@@ -535,6 +542,7 @@ const PORT = {
   storeCertificates: STORE_CERTIFICATE_LABELS,
   storeProfiles: STORE_PROFILE_REPOSITORY,
   adminStoreNames: ADMIN_STORE_NAMES_READER,
+  sellerMap: SELLER_MAP_READER,
   publishedStores: PUBLISHED_STORE_REPOSITORY,
   minimumOrderPolicy: MINIMUM_ORDER_POLICY,
   storeContent: STORE_PROFILE_CONTENT_REPOSITORY,
@@ -866,6 +874,22 @@ const REVIEW_DECISION_PORTS = {
     }),
     useCaseProvider(ListApprovedStoreNames, { unitOfWork: true, storeProfiles: true }),
     useCaseProvider(AdminSellerNames, { unitOfWork: true, adminStoreNames: true }),
+    useCaseProvider(SellerMapSellers, {
+      unitOfWork: true,
+      accessStates: true,
+      sellerMap: true,
+      onboardingAreas: true,
+      areaNames: true,
+    }),
+    useCaseProvider(OpenSellerMapPostcode, {
+      unitOfWork: true,
+      accessStates: true,
+      sellerMap: true,
+      addressFormats: true,
+      onboardingAreas: true,
+      areaNames: true,
+      audit: true,
+    }),
     useCaseProvider(SellerSummaries, {
       unitOfWork: true,
       files: true,
@@ -1973,6 +1997,8 @@ const REVIEW_DECISION_PORTS = {
         SearchStoreNames,
         ListApprovedStoreNames,
         AdminSellerNames,
+        SellerMapSellers,
+        OpenSellerMapPostcode,
         SellingEligibility,
         SellingEligibilitySystem,
         DraftingEligibilityOwn,
@@ -2027,6 +2053,8 @@ const REVIEW_DECISION_PORTS = {
         searchStoreNames: SearchStoreNames,
         approvedStoreNames: ListApprovedStoreNames,
         adminSellerNames: AdminSellerNames,
+        sellerMapSellers: SellerMapSellers,
+        openSellerMapPostcode: OpenSellerMapPostcode,
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         draftingEligibility: DraftingEligibilityOwn,
@@ -2081,6 +2109,8 @@ const REVIEW_DECISION_PORTS = {
           searchStoreNames,
           approvedStoreNames,
           adminSellerNames,
+          sellerMapSellers,
+          openSellerMapPostcode,
           sellingEligibility,
           sellingEligibilitySystem,
           draftingEligibility,

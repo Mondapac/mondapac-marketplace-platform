@@ -559,6 +559,11 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
   the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.
 
+## Access states of all sellers (seller map PR 2, 2026-12-25)
+
+- `SellerAccessContract.sellerAccessStates`: id, state and since when, of every registered seller of the Market that is
+  not rejected. Key `identity.seller-access.view`, checked again in the read. No name or address. For `sellers` only.
+
 ## Signing up in the popup, and where an account came from (guest sign-up PR 1.3, 2026-12-26)
 
 - The code steps are one hook, `apps/web/src/account/use-email-code.ts`; the log-in form and the sign-up popup

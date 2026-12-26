@@ -7689,6 +7689,17 @@
     }
   },
   {
+    "action": "sellers.seller-map.postcode-opened",
+    "targetType": "sellers.seller-map",
+    "targetId": "enumOf(seller-map)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "postcode": "postcode",
+      "sellerCount": "integer"
+    }
+  },
+  {
     "action": "catalog.platform-category.allergen-preset-changed",
     "targetType": "catalog.platform-category",
     "targetId": "id",

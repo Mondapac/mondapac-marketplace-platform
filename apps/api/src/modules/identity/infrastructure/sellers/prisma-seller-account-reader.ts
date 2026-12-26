@@ -7,12 +7,19 @@ import {
   type OpenSellerOwnerInvitation,
   type OwnedSellerQuery,
   type OwnerlessSeller,
+  type SellerAccessStateRecord,
   type SellerAccountReader,
   type SellerAccountRecord,
   type ReapplyFilter,
   type SellerStateCounts,
 } from '../../application/ports/seller-account-reader';
 import type { SellerAccessStateCode, SellerOrigin } from '../../domain/seller-access';
+
+const STATES_NOT_REJECTED: readonly SellerAccessStateRecord['state'][] = [
+  'pending',
+  'approved',
+  'suspended',
+];
 
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -226,6 +233,23 @@ export class PrismaSellerAccountReader implements SellerAccountReader {
       counts[group.state as SellerAccessStateCode] = group._count._all;
     }
     return counts;
+  }
+
+  async statesNotRejected(market: MarketContext): Promise<SellerAccessStateRecord[]> {
+    const rows = await this.prisma.tx(market).identitySellerAccess.findMany({
+      where: {
+        marketId: market.marketId,
+        registeredAt: { not: null },
+        erasedAt: null,
+        state: { in: [...STATES_NOT_REJECTED] },
+      },
+      select: { sellerId: true, state: true, stateChangedAt: true },
+    });
+    return rows.map((row) => ({
+      sellerId: row.sellerId as Id<'Seller'>,
+      state: row.state as SellerAccessStateRecord['state'],
+      stateChangedAt: toInstant(row.stateChangedAt),
+    }));
   }
 
   async rejectedAtLimit(market: MarketContext, limit: number): Promise<number> {
