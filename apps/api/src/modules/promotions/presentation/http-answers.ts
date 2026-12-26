@@ -24,6 +24,7 @@ export const PROMOTIONS_STATUS: Readonly<Record<string, number>> = Object.freeze
   'promotions.too-many-active': 409,
   'promotions.referral-not-eligible': 409,
   'promotions.referral-program-changed': 409,
+  'promotions.free-delivery-changed': 409,
   'promotions.referral-changed': 409,
   'promotions.referral-decided': 409,
   'batch.too-large': 413,

@@ -30,6 +30,8 @@ import {
   MemoryPromotionsSetting,
   MemoryReviewQueue,
   MemoryThresholds,
+  FakeFreeDeliveryTargets,
+  freeDeliveryOn,
   MemoryFreeShipping,
   phase3Fakes,
   type FakeGoodsGroups,
@@ -95,11 +97,9 @@ import { ResumeOwnPromotion } from './use-cases/resume-own-promotion.use-case';
 import { ResumePromotion } from './use-cases/resume-promotion.use-case';
 import { SetCoFundingOptIn } from './use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from './use-cases/set-first-order-settings.use-case';
+import { SetFreeDeliverySettings } from './use-cases/set-free-delivery-settings.use-case';
+import { ViewFreeDeliverySettings } from './use-cases/view-free-delivery-settings.use-case';
 import { ViewFreeShippingThreshold } from './use-cases/view-free-shipping-threshold.use-case';
-import { SetFreeShippingThreshold } from './use-cases/set-free-shipping-threshold.use-case';
-import { SetFreeShippingMode } from './use-cases/set-free-shipping-mode.use-case';
-import { SetSellerShippingThreshold } from './use-cases/set-seller-shipping-threshold.use-case';
-import { ViewFreeShippingMode } from './use-cases/view-free-shipping-mode.use-case';
 import { SetPromotionBudget } from './use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './use-cases/view-first-order-settings.use-case';
@@ -2539,20 +2539,6 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         }),
       ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     });
-
-    it('sets and clears a zone threshold', async () => {
-      const set = await make(SetFreeShippingThreshold).execute(admin(), {
-        zoneCode: 'remote',
-        thresholdMinor: '12000',
-      });
-      expect(set).toMatchObject({ ok: true });
-      expect(thresholds.rows.get('remote')?.thresholdMinor).toBe(12000n);
-      await make(SetFreeShippingThreshold).execute(admin(), {
-        zoneCode: 'remote',
-        thresholdMinor: null,
-      });
-      expect(thresholds.rows.size).toBe(0);
-    });
   });
 
   describe('the free-delivery threshold a page may show', () => {
@@ -2576,6 +2562,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     it('gives the Market default, the zone number, and nothing before the tax ruling', async () => {
       await switchOn();
       const marketDefault = policy.settings(market)!.freeShippingThresholdMinor;
+      // Off until an admin turns it on.
+      expect(await view('metro')).toEqual({ ok: true, value: null });
+      freeShipping.row = freeDeliveryOn({ defaultThresholdMinor: marketDefault });
       const answer = await view('metro');
       if (!rules.gstRulingConfirmed) {
         expect(answer).toEqual({ ok: true, value: null });
@@ -2597,7 +2586,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
 
     it("gives each asked seller's own number, or the default, in the per-seller mode", async () => {
       await switchOn();
-      freeShipping.row = { mode: 'PER_SELLER', sellerDefaultMinor: 4000n };
+      freeShipping.row = freeDeliveryOn({ mode: 'PER_SELLER', sellerDefaultMinor: 4000n });
       freeShipping.sellers.set(SELLER, {
         id: 'x' as never,
         sellerId: SELLER,
@@ -3975,179 +3964,295 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
     });
 
-    describe('the free-shipping threshold (L3)', () => {
+    describe('the free-delivery settings', () => {
       const marketDefault = policy.settings(market)!.freeShippingThresholdMinor;
-      const set = (thresholdMinor: bigint | null) =>
-        make(SetFreeShippingThreshold).execute(admin(), {
-          zoneCode: 'remote',
-          thresholdMinor: thresholdMinor === null ? null : String(thresholdMinor),
-        });
-
-      it('needs a fresh code to go below the Market default', async () => {
-        expect(await set(marketDefault - 1n)).toMatchObject({
-          ok: false,
-          error: {
-            code: 'second-factor.required',
-            actionKey: 'promotions.platform-funding.approve',
-          },
-        });
-        expect(thresholds.rows.size).toBe(0);
+      const ACTION = 'promotions.free-delivery.change';
+      const needsCode = { ok: false, error: { code: 'second-factor.required', actionKey: ACTION } };
+      let targets: FakeFreeDeliveryTargets;
+      beforeEach(() => {
+        targets = new FakeFreeDeliveryTargets();
+      });
+      const full = () => ({ ...deps, freeDeliveryTargets: targets });
+      const view = () => new ViewFreeDeliverySettings(gate, full()).execute(admin(), {});
+      const send = (input: Record<string, unknown>, caller = admin()) =>
+        new SetFreeDeliverySettings(gate, full()).execute(caller, input);
+      /** A change on the settings as they are now. */
+      const change = (input: Record<string, unknown>) =>
+        send({ expectedVersion: freeShipping.row?.version ?? 0, ...input });
+      const withCode = async (input: Record<string, unknown>) => {
         stepUp.fresh = true;
-        expect((await set(marketDefault - 1n)).ok).toBe(true);
-        expect(stepUp.spent).toEqual(['promotions.platform-funding.approve']);
-        expect(thresholds.rows.get('remote')?.thresholdMinor).toBe(marketDefault - 1n);
-        expect(Object.keys(audit.entries.at(-1)?.after ?? {})).toContain('stepUpSessionId');
+        const result = await change(input);
+        expect(stepUp.fresh).toBe(false);
+        return result;
+      };
+      const zone = (thresholdMinor: string | null, zoneCode = 'metro') => ({
+        zones: [{ zoneCode, thresholdMinor }],
+      });
+      const own = (thresholdMinor: string | null, sellerId: string = SELLER) => ({
+        sellers: [{ sellerId, thresholdMinor }],
       });
 
-      it('needs no code at or above the default, to clear a zone, or to repeat the stored value', async () => {
-        expect((await set(marketDefault)).ok).toBe(true);
-        expect((await set(marketDefault + 1000n)).ok).toBe(true);
-        expect((await set(null)).ok).toBe(true);
-        stepUp.fresh = true;
-        expect((await set(marketDefault - 1n)).ok).toBe(true);
-        expect((await set(marketDefault - 1n)).ok).toBe(true);
-        expect(stepUp.spent).toHaveLength(1);
-      });
-
-      it('refuses a threshold of zero', async () => {
-        expect(await set(0n)).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
-      });
-    });
-
-    describe('the free-delivery mode (per-seller free delivery)', () => {
-      const marketDefault = policy.settings(market)!.freeShippingThresholdMinor;
-      const setMode = (mode: string, sellerDefaultMinor: bigint | string | null) =>
-        make(SetFreeShippingMode).execute(admin(), {
-          mode,
-          sellerDefaultMinor: sellerDefaultMinor === null ? null : String(sellerDefaultMinor),
-        });
-      const setSeller = (thresholdMinor: bigint | null, sellerId: unknown = SELLER) =>
-        make(SetSellerShippingThreshold).execute(admin(), {
-          sellerId,
-          thresholdMinor: thresholdMinor === null ? null : String(thresholdMinor),
-        });
-
-      it('starts as whole cart with the Market default, from config', async () => {
-        const view = await make(ViewFreeShippingMode).execute(admin(), {});
-        expect(view).toEqual({
+      it('starts off, as whole cart with the Market amounts, and says what it waits for', async () => {
+        expect(await view()).toEqual({
           ok: true,
           value: {
             currency,
+            enabled: false,
+            waitingFor: rules.gstRulingConfirmed ? null : 'tax-ruling',
             mode: 'WHOLE_CART',
+            defaultMinor: marketDefault,
             sellerDefaultMinor: marketDefault,
-            source: 'config',
+            version: 0,
+            zones: [],
             sellers: [],
+            areas: [
+              { code: 'metro', names: { en: 'metro' }, region: null, deliveryEnabled: true },
+              { code: 'remote', names: { en: 'remote' }, region: null, deliveryEnabled: false },
+            ],
           },
         });
       });
 
-      it('needs a fresh code to change the mode, audited with the proof', async () => {
-        expect(await setMode('PER_SELLER', 5000n)).toMatchObject({
-          ok: false,
-          error: {
-            code: 'second-factor.required',
-            actionKey: 'promotions.platform-funding.approve',
-          },
-        });
-        // A refused change leaves the mode in force (the real unit also rolls the first row back).
-        expect(freeShipping.row?.mode ?? 'WHOLE_CART').toBe('WHOLE_CART');
-        stepUp.fresh = true;
-        expect(await setMode('PER_SELLER', 5000n)).toEqual({
+      it('needs a fresh code to turn it on, for the version seen, and stores the amount', async () => {
+        expect(await change({ enabled: true })).toMatchObject(needsCode);
+        expect(freeShipping.row?.enabled ?? false).toBe(false);
+        expect(await withCode({ enabled: true })).toMatchObject({
           ok: true,
-          value: { mode: 'PER_SELLER', sellerDefaultMinor: 5000n },
+          value: { enabled: true, version: 1 },
         });
-        expect(freeShipping.row).toEqual({ mode: 'PER_SELLER', sellerDefaultMinor: 5000n });
+        expect(stepUp.spent).toEqual([ACTION]);
+        expect(stepUp.subjects).toEqual(['free-delivery-0']);
+        // The amount in force is stored with it, so the Market file cannot lower a live amount.
+        expect(freeShipping.row?.defaultThresholdMinor).toBe(marketDefault);
         const entry = audit.entries.at(-1);
         expect(entry?.action).toBe('promotions.free-shipping-mode.changed');
-        expect(entry?.before).toMatchObject({ mode: 'whole-cart' });
+        expect(entry?.before).toMatchObject({ enabled: false, version: 0 });
         expect(entry?.after).toMatchObject({
-          mode: 'per-seller',
-          sellerDefault: { amount: 5000n, currency },
+          enabled: true,
+          version: 1,
           stepUpSessionId: '01990000-0000-7000-8000-000000000061',
         });
-        // Back to whole cart is a change of mode too.
-        expect(await setMode('WHOLE_CART', 5000n)).toMatchObject({
-          ok: false,
-          error: { code: 'second-factor.required' },
-        });
+        // Off needs none; on again does.
+        expect((await change({ enabled: false })).ok).toBe(true);
+        expect(await change({ enabled: true })).toMatchObject(needsCode);
       });
 
-      it('needs a code for a lower default only, and none to repeat the stored value', async () => {
-        stepUp.fresh = true;
-        expect((await setMode('PER_SELLER', 5000n)).ok).toBe(true);
-        expect((await setMode('PER_SELLER', 6000n)).ok).toBe(true);
-        expect((await setMode('PER_SELLER', 6000n)).ok).toBe(true);
-        expect(await setMode('PER_SELLER', 5999n)).toMatchObject({
-          ok: false,
-          error: { code: 'second-factor.required' },
+      it.each([
+        ['on', true],
+        ['off', false],
+      ])('needs a code for every lower amount while it is %s', async (_name, enabled) => {
+        const base = marketDefault + 1000n;
+        const start = freeDeliveryOn({
+          enabled,
+          defaultThresholdMinor: base,
+          sellerDefaultMinor: base,
         });
-        expect(stepUp.spent).toHaveLength(1);
-      });
-
-      it('refuses a bad mode or default', async () => {
-        for (const [mode, amount] of [
-          ['BOTH', 5000n],
-          ['PER_SELLER', 0n],
-          ['PER_SELLER', null],
-          ['PER_SELLER', '-1'],
+        const low = String(base - 1n);
+        const high = String(base + 1n);
+        for (const [input, code] of [
+          [{ defaultMinor: low }, true],
+          [{ defaultMinor: high }, false],
+          [{ sellerDefaultMinor: low }, true],
+          [{ sellerDefaultMinor: high }, false],
+          [{ mode: 'PER_SELLER' }, true],
+          [zone(low), true],
+          [zone(high), false],
+          [zone(String(base)), false],
+          [own(low), true],
+          [own(high), false],
+          // One lower amount in a request that also raises, or turns it off.
+          [{ defaultMinor: high, ...zone(low) }, true],
+          [{ enabled: false, ...own(low) }, true],
         ] as const) {
-          expect(await setMode(mode, amount)).toMatchObject({
+          freeShipping.row = start;
+          freeShipping.sellers.clear();
+          thresholds.rows.clear();
+          stepUp.fresh = false;
+          const refused = await change(input);
+          if (code) expect(refused).toMatchObject(needsCode);
+          else expect(refused.ok).toBe(true);
+          if (code) expect((await withCode(input)).ok).toBe(true);
+        }
+      });
+
+      it('needs a code to clear an amount above the default, and none to clear one below', async () => {
+        const above = String(marketDefault + 7000n);
+        expect((await change({ ...zone(above), ...own(above) })).ok).toBe(true);
+        expect(await change(zone(null))).toMatchObject(needsCode);
+        expect(await change(own(null))).toMatchObject(needsCode);
+        expect(thresholds.rows.size + freeShipping.sellers.size).toBe(2);
+        // From one amount above the default to a lower one still above it: lower all the same.
+        expect(await change(zone(String(marketDefault + 1n)))).toMatchObject(needsCode);
+        expect((await withCode({ ...zone(null), ...own(null) })).ok).toBe(true);
+        expect(thresholds.rows.size + freeShipping.sellers.size).toBe(0);
+        const below = String(marketDefault - 1n);
+        expect((await withCode({ ...zone(below), ...own(below) })).ok).toBe(true);
+        expect((await change({ ...zone(null), ...own(null) })).ok).toBe(true);
+      });
+
+      it('takes one code for a whole change set, audited row by row', async () => {
+        const low = String(marketDefault - 1n);
+        const result = await withCode({
+          enabled: true,
+          mode: 'PER_SELLER',
+          defaultMinor: low,
+          sellerDefaultMinor: low,
+          zones: [
+            { zoneCode: 'metro', thresholdMinor: '100' },
+            { zoneCode: 'remote', thresholdMinor: '200' },
+          ],
+          ...own('300'),
+        });
+        expect(result.ok && result.value.zones.map((row) => row.thresholdMinor)).toEqual([
+          100n,
+          200n,
+        ]);
+        expect(stepUp.spent).toEqual([ACTION]);
+        expect(audit.entries.slice(-4).map((entry) => entry.action)).toEqual([
+          'promotions.free-shipping-mode.changed',
+          'promotions.free-shipping-threshold.changed',
+          'promotions.free-shipping-threshold.changed',
+          'promotions.seller-free-shipping-threshold.changed',
+        ]);
+        expect(audit.entries.at(-1)?.before).toMatchObject({
+          threshold: null,
+          effective: { amount: marketDefault, currency },
+        });
+        expect(audit.entries.at(-1)?.after).toMatchObject({
+          sellerId: SELLER,
+          effective: { amount: 300n, currency },
+          stepUpSessionId: '01990000-0000-7000-8000-000000000061',
+        });
+      });
+
+      it('changes nothing, and asks nothing, when the values are already so', async () => {
+        const count = audit.entries.length;
+        expect(await change({ enabled: false, mode: 'WHOLE_CART', ...zone(null) })).toMatchObject({
+          ok: true,
+          value: { version: 0 },
+        });
+        expect(audit.entries).toHaveLength(count);
+      });
+
+      it('refuses a change made on settings somebody changed since', async () => {
+        expect((await change(zone(String(marketDefault + 1n)))).ok).toBe(true);
+        stepUp.fresh = true;
+        expect(await send({ expectedVersion: 0, enabled: true })).toEqual({
+          ok: false,
+          error: { code: 'promotions.free-delivery-changed' },
+        });
+        expect(stepUp.spent).toEqual([]);
+        freeShipping.contended = true;
+        expect(await change({ enabled: true })).toMatchObject({
+          ok: false,
+          error: { code: 'promotions.invalid-state' },
+        });
+      });
+
+      it('refuses an amount for a zone that is no service area, and lets an old one go', async () => {
+        expect(await change(zone('99999', 'metr'))).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'zones.0.zoneCode', code: 'unknown' }],
+          },
+        });
+        thresholds.rows.set('metr', {
+          id: 'x' as never,
+          zoneCode: 'metr',
+          thresholdMinor: marketDefault - 1n,
+        });
+        expect((await change(zone(null, 'metr'))).ok).toBe(true);
+        expect(thresholds.rows.size).toBe(0);
+      });
+
+      it('refuses an amount for an id that is no seller, or while that cannot be told', async () => {
+        targets.strangers.add(SELLER_2);
+        expect(await change(own('99999', SELLER_2))).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'sellers.0.sellerId', code: 'unknown' }],
+          },
+        });
+        targets.sellersFail = true;
+        expect(await change(own('99999'))).toMatchObject({
+          ok: false,
+          error: { code: 'promotions.unavailable' },
+        });
+        expect(freeShipping.sellers.size).toBe(0);
+      });
+
+      it('refuses malformed input as a whole', async () => {
+        for (const bad of [
+          { expectedVersion: undefined },
+          { expectedVersion: '0' },
+          { enabled: 'yes' },
+          { mode: 'BOTH' },
+          { defaultMinor: '0' },
+          { defaultMinor: null },
+          { sellerDefaultMinor: '-1' },
+          { zones: 'metro' },
+          { zones: [zone('1').zones[0], zone('2').zones[0]] },
+          { zones: [{ zoneCode: 'metro' }] },
+          { zones: [{ zoneCode: 'bad zone', thresholdMinor: '1' }] },
+          { zones: [{ zoneCode: 'metro', thresholdMinor: '1', enabled: true }] },
+          { zones: Array.from({ length: 201 }, (_, n) => zone('1', `z${n}`).zones[0]) },
+          own('0'),
+          own('1', 'nope'),
+        ]) {
+          expect(await change(bad)).toMatchObject({
             ok: false,
             error: { code: 'validation.failed' },
           });
         }
+        expect(freeShipping.row).toBeNull();
       });
 
-      it("needs a fresh code only for a seller's number below the default", async () => {
-        stepUp.fresh = true;
-        expect((await setMode('PER_SELLER', 5000n)).ok).toBe(true);
-        expect((await setSeller(5000n)).ok).toBe(true);
-        expect((await setSeller(8000n)).ok).toBe(true);
-        expect(await setSeller(4999n)).toMatchObject({
+      it('is refused to a seller user', async () => {
+        expect(await send({ expectedVersion: 0, enabled: false }, seller())).toMatchObject({
           ok: false,
-          error: { code: 'second-factor.required' },
+          error: { code: 'access.denied' },
         });
-        expect(freeShipping.sellers.get(SELLER)?.thresholdMinor).toBe(8000n);
-        stepUp.fresh = true;
-        expect(await setSeller(4999n)).toEqual({
-          ok: true,
-          value: { sellerId: SELLER, thresholdMinor: 4999n },
-        });
-        const entry = audit.entries.at(-1);
-        expect(entry?.action).toBe('promotions.seller-free-shipping-threshold.changed');
-        expect(entry?.after).toMatchObject({
-          sellerId: SELLER,
-          threshold: { amount: 4999n, currency },
-          stepUpSessionId: '01990000-0000-7000-8000-000000000061',
-        });
-        // Back to the default needs no code.
-        expect(await setSeller(null)).toEqual({
-          ok: true,
-          value: { sellerId: SELLER, thresholdMinor: null },
-        });
-        expect(freeShipping.sellers.size).toBe(0);
-        const view = await make(ViewFreeShippingMode).execute(admin(), {});
-        expect(view.ok && view.value.source).toBe('stored');
       });
 
-      it('needs a fresh code to clear a number above the default (the seller falls to it)', async () => {
-        stepUp.fresh = true;
-        expect((await setMode('PER_SELLER', 5000n)).ok).toBe(true);
-        expect((await setSeller(8000n)).ok).toBe(true);
-        expect(await setSeller(null)).toMatchObject({
+      it('gives no free delivery while it is off, in a test order too', async () => {
+        const request = quoteRequest({
+          shipping: [{ id: 'a', sellerId: null, zoneCode: 'metro', amount: money(900n, currency) }],
+          testMode: true,
+        });
+        const discount = async () => {
+          const quoted = await make(QuoteDiscounts).execute(system, request);
+          return quoted.ok ? quoted.value.shipping[0]!.discount : null;
+        };
+        freeShipping.row = freeDeliveryOn({ defaultThresholdMinor: 1n });
+        expect(await discount()).toBe(900n);
+        freeShipping.row = freeDeliveryOn({ enabled: false, defaultThresholdMinor: 1n });
+        expect(await discount()).toBe(0n);
+        freeShipping.row = null;
+        expect(await discount()).toBe(0n);
+      });
+
+      it('needs a code to turn promotions back on while free delivery is on', async () => {
+        const status = (value: string) =>
+          make(SetPromotionsStatus).execute(admin(), { status: value });
+        freeShipping.row = freeDeliveryOn();
+        expect((await status('off')).ok).toBe(true);
+        expect(await status('active')).toMatchObject({
           ok: false,
-          error: { code: 'second-factor.required' },
+          error: {
+            code: 'second-factor.required',
+            actionKey: 'promotions.platform-funding.approve',
+          },
         });
-        expect(freeShipping.sellers.get(SELLER)?.thresholdMinor).toBe(8000n);
-        // Raising a number that was below the default gives less, so it needs no code.
         stepUp.fresh = true;
-        expect((await setSeller(3000n)).ok).toBe(true);
-        expect((await setSeller(4000n)).ok).toBe(true);
-        expect(stepUp.spent).toHaveLength(2);
+        expect((await status('active')).ok).toBe(true);
       });
+    });
 
+    describe('per-seller free delivery in the quote', () => {
       it('gives no free delivery in a real order before the tax ruling', async () => {
-        freeShipping.row = { mode: 'PER_SELLER', sellerDefaultMinor: 100n };
+        freeShipping.row = freeDeliveryOn({ mode: 'PER_SELLER', sellerDefaultMinor: 100n });
         const quoted = await make(QuoteDiscounts).execute(
           system,
           quoteRequest({
@@ -4162,26 +4267,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         expect(quoted.value.shipping[0]!.discount).toBe(rules.gstRulingConfirmed ? 900n : 0n);
       });
 
-      it('refuses a malformed seller or number, and a seller user', async () => {
-        expect(await setSeller(5000n, 'nope')).toMatchObject({
-          ok: false,
-          error: { code: 'validation.failed', fields: [{ path: 'sellerId', code: 'value' }] },
-        });
-        expect(await setSeller(0n)).toMatchObject({
-          ok: false,
-          error: { code: 'validation.failed' },
-        });
-        expect(
-          await make(SetSellerShippingThreshold).execute(seller(), {
-            sellerId: SELLER,
-            thresholdMinor: '1',
-          }),
-        ).toMatchObject({ ok: false });
-        expect(freeShipping.sellers.size).toBe(0);
-      });
-
       it("frees only a seller's own delivery in the quote, from that seller's goods", async () => {
-        freeShipping.row = { mode: 'PER_SELLER', sellerDefaultMinor: 15000n };
+        freeShipping.row = freeDeliveryOn({ mode: 'PER_SELLER', sellerDefaultMinor: 15000n });
         freeShipping.sellers.set(SELLER, {
           id: 'x' as never,
           sellerId: SELLER,
@@ -4220,7 +4307,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           'free-shipping:metro',
         );
         // Whole cart again: the zone's number against the whole order frees both.
-        freeShipping.row = { mode: 'WHOLE_CART', sellerDefaultMinor: 15000n };
+        freeShipping.row = freeDeliveryOn({ sellerDefaultMinor: 15000n });
         thresholds.rows.set('metro', { zoneCode: 'metro', thresholdMinor: 15000n } as never);
         const whole = await make(QuoteDiscounts).execute(system, request);
         expect(whole.ok && whole.value.shipping.map((charge) => charge.discount)).toEqual([

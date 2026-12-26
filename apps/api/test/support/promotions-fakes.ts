@@ -1,3 +1,4 @@
+import type { FreeDeliveryTargets } from '../../src/modules/promotions/application/ports/free-delivery-targets';
 import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
@@ -719,6 +720,41 @@ export class MemoryFreeShipping implements FreeShippingModeRepository {
   }
 }
 
+/** A free-delivery row that is on, for a spec that is not about the settings themselves. */
+export const freeDeliveryOn = (
+  record: Partial<FreeShippingModeRecord> = {},
+): FreeShippingModeRecord => ({
+  mode: 'WHOLE_CART',
+  sellerDefaultMinor: 5000n,
+  enabled: true,
+  defaultThresholdMinor: 5000n,
+  version: 1,
+  ...record,
+});
+
+export class FakeFreeDeliveryTargets implements FreeDeliveryTargets {
+  codes: string[] = ['metro', 'remote'];
+  readonly strangers = new Set<Id<'Seller'>>();
+  sellersFail = false;
+  areasOf() {
+    return Promise.resolve(
+      this.codes.map((code) => ({
+        code,
+        names: { en: code },
+        region: null,
+        deliveryEnabled: code !== 'remote',
+      })),
+    );
+  }
+  unknownSellers(_context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return Promise.resolve(
+      this.sellersFail
+        ? ('unavailable' as const)
+        : sellerIds.filter((id) => this.strangers.has(id)),
+    );
+  }
+}
+
 export class FakeSellerActivity implements SellerActivity {
   readonly since = new Map<Id<'Seller'>, Temporal.Instant>();
   activeSince(_context: CallContext, sellerId: Id<'Seller'>) {
@@ -829,13 +865,16 @@ export class FakeStepUp implements StepUpProofConsumer {
   fresh = false;
   readonly spent: string[] = [];
   constructor(private readonly now: () => Temporal.Instant) {}
-  consume(_context: CallContext, actionKey: string) {
+  /** What each spent proof was for; undefined for an action without a subject. */
+  readonly subjects: (string | undefined)[] = [];
+  consume(_context: CallContext, actionKey: string, subject?: string) {
     if (!this.fresh) {
       const refusal: StepUpRefusal = { code: 'second-factor.required', actionKey };
       return Promise.resolve({ ok: false as const, error: refusal });
     }
     this.fresh = false;
     this.spent.push(actionKey);
+    this.subjects.push(subject);
     const value: ConsumedStepUp = {
       sessionId: '01990000-0000-7000-8000-000000000061' as Id<'Session'>,
       verifiedAt: this.now(),

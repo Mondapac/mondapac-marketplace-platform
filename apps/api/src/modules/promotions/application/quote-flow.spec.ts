@@ -207,6 +207,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
       firstOrder,
       zones: ['city', 'remote'],
       thresholds: new Map([['remote', 12000n]]),
+      freeShipping: {
+        mode: 'WHOLE_CART',
+        defaultMinor: 9100n,
+        sellerDefaultMinor: 5000n,
+        sellers: new Map(),
+      },
       testMode: true,
     });
     expect(result.map((p) => p.id)).toEqual([
@@ -215,11 +221,21 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
       'free-shipping:remote',
     ]);
     expect(result[0]?.firstOrderOnly).toBe(true);
-    expect(result[1]?.minSpend).toBe(settings.freeShippingThresholdMinor);
+    expect(result[1]?.minSpend).toBe(9100n);
     expect(result[2]?.minSpend).toBe(12000n);
+
+    // Free delivery that is switched off gives no rule for any zone.
+    expect(cart([], { zones: ['city'], freeShipping: null, testMode: true })).toEqual([]);
+    expect(cart([], { zones: ['city'], testMode: true })).toEqual([]);
 
     // Off, and held back in a real order while the ruling is open.
     expect(cart([], { firstOrder: { ...firstOrder, enabled: false } })).toEqual([]);
-    expect(cart([], { firstOrder, zones: ['city'] })).toHaveLength(confirmed ? 2 : 0);
+    const freeShipping = {
+      mode: 'WHOLE_CART' as const,
+      defaultMinor: 9100n,
+      sellerDefaultMinor: 5000n,
+      sellers: new Map<string, bigint>(),
+    };
+    expect(cart([], { firstOrder, zones: ['city'], freeShipping })).toHaveLength(confirmed ? 2 : 0);
   });
 });

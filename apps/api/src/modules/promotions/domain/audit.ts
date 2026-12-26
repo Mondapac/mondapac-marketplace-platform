@@ -228,16 +228,26 @@ export const ShippingThresholdChanged = defineAuditAction({
   action: 'promotions.free-shipping-threshold.changed',
   targetType: SHIPPING_THRESHOLD_TARGET,
   actors: ['authenticated'],
-  before: { threshold: auditField.optional(auditField.money()) },
-  after: { threshold: auditField.optional(auditField.money()), ...stepUp },
+  before: { threshold: auditField.optional(auditField.money()), effective: auditField.money() },
+  after: {
+    threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+    ...stepUp,
+  },
 });
 
 const freeShippingMode = {
+  enabled: auditField.boolean(),
   mode: auditField.enumOf(['whole-cart', 'per-seller'] as const),
+  default: auditField.money(),
   sellerDefault: auditField.money(),
+  version: auditField.integer(),
 };
 
-/** An admin changed how free delivery is earned in the Market, or the per-seller default. */
+/**
+ * An admin turned free delivery on or off, or changed how it is earned, the Market's default
+ * amount or the per-seller default.
+ */
 export const FreeShippingModeChanged = defineAuditAction({
   action: 'promotions.free-shipping-mode.changed',
   targetType: FREE_SHIPPING_MODE_TARGET,
@@ -252,10 +262,15 @@ export const SellerShippingThresholdChanged = defineAuditAction({
   action: 'promotions.seller-free-shipping-threshold.changed',
   targetType: SELLER_SHIPPING_THRESHOLD_TARGET,
   actors: ['authenticated'],
-  before: { sellerId: auditField.id(), threshold: auditField.optional(auditField.money()) },
+  before: {
+    sellerId: auditField.id(),
+    threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
+  },
   after: {
     sellerId: auditField.id(),
     threshold: auditField.optional(auditField.money()),
+    effective: auditField.money(),
     ...stepUp,
   },
 });

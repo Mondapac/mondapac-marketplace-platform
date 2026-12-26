@@ -56,7 +56,6 @@ import { ViewPromotionReview } from '../application/use-cases/view-promotion-rev
 import { DecidePromotionReview } from '../application/use-cases/decide-promotion-review.use-case';
 import { EditOwnPromotion } from '../application/use-cases/edit-own-promotion.use-case';
 import { EditPromotion } from '../application/use-cases/edit-promotion.use-case';
-import { ListFreeShippingThresholds } from '../application/use-cases/list-free-shipping-thresholds.use-case';
 import { ListOwnPromotions } from '../application/use-cases/list-own-promotions.use-case';
 import { CountPromotionReviews } from '../application/use-cases/count-promotion-reviews.use-case';
 import { ViewCampaignMembers } from '../application/use-cases/view-campaign-members.use-case';
@@ -72,11 +71,9 @@ import { PreviewQuote } from '../application/use-cases/preview-quote.use-case';
 import { ResumeOwnPromotion } from '../application/use-cases/resume-own-promotion.use-case';
 import { ResumePromotion } from '../application/use-cases/resume-promotion.use-case';
 import { SetCoFundingOptIn } from '../application/use-cases/set-co-funding-opt-in.use-case';
+import { SetFreeDeliverySettings } from '../application/use-cases/set-free-delivery-settings.use-case';
+import { ViewFreeDeliverySettings } from '../application/use-cases/view-free-delivery-settings.use-case';
 import { SetFirstOrderSettings } from '../application/use-cases/set-first-order-settings.use-case';
-import { SetFreeShippingThreshold } from '../application/use-cases/set-free-shipping-threshold.use-case';
-import { SetFreeShippingMode } from '../application/use-cases/set-free-shipping-mode.use-case';
-import { SetSellerShippingThreshold } from '../application/use-cases/set-seller-shipping-threshold.use-case';
-import { ViewFreeShippingMode } from '../application/use-cases/view-free-shipping-mode.use-case';
 import { SetPromotionBudget } from '../application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from '../application/use-cases/view-first-order-settings.use-case';
@@ -140,15 +137,9 @@ import {
   SetSettingsRequest,
   SettingsBody,
   settingsBody,
-  ThresholdRequest,
-  ThresholdResultBody,
-  FreeShippingModeBody,
-  freeShippingModeBody,
-  FreeShippingModeRequest,
-  FreeShippingModeResultBody,
-  SellerShippingThresholdResultBody,
-  ThresholdsBody,
-  thresholdsBody,
+  FreeDeliveryBody,
+  freeDeliveryBody,
+  FreeDeliveryRequest,
   UpcomingCashbackBody,
   upcomingCashbackBody,
 } from './promotions.dto';
@@ -321,11 +312,8 @@ export class AdminPromotionsController {
     private readonly decideReview: DecidePromotionReview,
     private readonly viewFirstOrder: ViewFirstOrderSettings,
     private readonly setFirstOrder: SetFirstOrderSettings,
-    private readonly listThresholds: ListFreeShippingThresholds,
-    private readonly setThreshold: SetFreeShippingThreshold,
-    private readonly viewMode: ViewFreeShippingMode,
-    private readonly setMode: SetFreeShippingMode,
-    private readonly setSellerThreshold: SetSellerShippingThreshold,
+    private readonly viewFreeDelivery: ViewFreeDeliverySettings,
+    private readonly setFreeDelivery: SetFreeDeliverySettings,
     private readonly preview: PreviewQuote,
     private readonly listCredits: ListPromotionCredits,
     private readonly countReviews: CountPromotionReviews,
@@ -1060,150 +1048,68 @@ export class AdminPromotionsController {
     );
   }
 
-  @Get('free-shipping')
+  @Get('free-delivery')
   @ApiOperation({
-    summary: 'Free-shipping thresholds of the Market (admin manager)',
-    description: 'The Market default and the zones with a threshold of their own.',
+    summary: 'The free-delivery settings of the Market (admin manager)',
+    description:
+      'The switch, how free delivery is earned, the default amounts, the zones and sellers with an ' +
+      'amount of their own, and the service areas an amount can be given to.',
   })
-  @ApiOkResponse({ type: ThresholdsBody })
+  @ApiOkResponse({ type: FreeDeliveryBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
-  async getThresholds(
+  async getFreeDelivery(
     @Call() context: CallContext,
     @Res({ passthrough: true }) response: Response,
   ) {
     noStore(response);
-    const result = await this.listThresholds.execute(context, {});
-    return thresholdsBody(
-      settle(this.#logger, 'promotions.list-thresholds-route', context, result, 'read'),
+    const result = await this.viewFreeDelivery.execute(context, {});
+    return freeDeliveryBody(
+      settle(this.#logger, 'promotions.view-free-delivery-route', context, result, 'read'),
     );
   }
 
-  @Put('free-shipping/:zoneCode')
+  @Put('free-delivery')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Set the free-shipping threshold of one zone (admin manager)',
-    description: 'Null returns the zone to the Market default. Audited with before and after.',
+    summary: 'Change the free-delivery settings of the Market (admin manager)',
+    description:
+      'One change set, all or nothing; an absent field stays as it is. Platform-funded: turning ' +
+      'free delivery on, another mode, or a lower amount anywhere needs a fresh two-step code for ' +
+      'promotions.free-delivery.change with the subject free-delivery-<version>. Audited.',
   })
   @ApiHeader(CSRF)
-  @ApiParam({ name: 'zoneCode' })
-  @ApiBody({ type: ThresholdRequest })
-  @ApiOkResponse({ type: ThresholdResultBody })
-  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
-  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
-  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
-  async putThreshold(
-    @Call() context: CallContext,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Param('zoneCode') zoneCode: string,
-    @Body() requestBody: unknown,
-  ) {
-    noStore(response);
-    const { thresholdMinor } = bodyOf(request, requestBody, ['thresholdMinor']);
-    const result = await this.setThreshold.execute(context, { zoneCode, thresholdMinor });
-    const value = settle(this.#logger, 'promotions.set-threshold-route', context, result, 'set');
-    return {
-      zoneCode: value.zoneCode,
-      thresholdMinor: value.thresholdMinor === null ? null : value.thresholdMinor.toString(),
-    };
-  }
-
-  @Get('free-shipping-mode')
-  @ApiOperation({
-    summary: 'How free delivery is earned in the Market (admin manager)',
-    description:
-      'Whole cart (the zone thresholds) or per seller (each seller its own threshold, or the ' +
-      'per-seller default), and the sellers with a number of their own.',
-  })
-  @ApiOkResponse({ type: FreeShippingModeBody })
-  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
-  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
-  async getFreeShippingMode(
-    @Call() context: CallContext,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    noStore(response);
-    const result = await this.viewMode.execute(context, {});
-    return freeShippingModeBody(
-      settle(this.#logger, 'promotions.view-free-shipping-mode-route', context, result, 'read'),
-    );
-  }
-
-  @Put('free-shipping-mode')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Set how free delivery is earned and the per-seller default (admin manager)',
-    description:
-      'Platform-funded: a change of mode, or a lower per-seller default, needs a fresh two-step ' +
-      'code (second-factor.required). Audited with before and after.',
-  })
-  @ApiHeader(CSRF)
-  @ApiBody({ type: FreeShippingModeRequest })
-  @ApiOkResponse({ type: FreeShippingModeResultBody })
+  @ApiBody({ type: FreeDeliveryRequest })
+  @ApiOkResponse({ type: FreeDeliveryBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied, request.csrf or step-up' })
   @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
-  async putFreeShippingMode(
-    @Call() context: CallContext,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Body() requestBody: unknown,
-  ) {
-    noStore(response);
-    const body = bodyOf(request, requestBody, ['mode', 'sellerDefaultMinor']);
-    const result = await this.setMode.execute(context, body);
-    const value = settle(
-      this.#logger,
-      'promotions.set-free-shipping-mode-route',
-      context,
-      result,
-      'set',
-    );
-    return { mode: value.mode, sellerDefaultMinor: value.sellerDefaultMinor.toString() };
-  }
-
-  @Put('free-shipping-mode/sellers/:sellerId')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: "Set a seller's own free-delivery threshold for the per-seller mode (admin manager)",
-    description:
-      'Null returns the seller to the per-seller default. Below the default needs a fresh ' +
-      'two-step code. Audited with before and after.',
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'promotions.free-delivery-changed (read it again) or promotions.invalid-state',
   })
-  @ApiHeader(CSRF)
-  @ApiParam({ name: 'sellerId', format: 'uuid' })
-  @ApiBody({ type: ThresholdRequest })
-  @ApiOkResponse({ type: SellerShippingThresholdResultBody })
-  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
-  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied, request.csrf or step-up' })
-  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
-  async putSellerShippingThreshold(
+  async putFreeDelivery(
     @Call() context: CallContext,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-    @Param('sellerId') sellerId: string,
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const { thresholdMinor } = bodyOf(request, requestBody, ['thresholdMinor']);
-    const result = await this.setSellerThreshold.execute(context, { sellerId, thresholdMinor });
-    const value = settle(
-      this.#logger,
-      'promotions.set-seller-shipping-threshold-route',
-      context,
-      result,
-      'set',
+    const body = bodyOf(request, requestBody, [
+      'expectedVersion',
+      'enabled',
+      'mode',
+      'defaultMinor',
+      'sellerDefaultMinor',
+      'zones',
+      'sellers',
+    ]);
+    const result = await this.setFreeDelivery.execute(context, body);
+    return freeDeliveryBody(
+      settle(this.#logger, 'promotions.set-free-delivery-route', context, result, 'set'),
     );
-    return {
-      sellerId: value.sellerId,
-      thresholdMinor: value.thresholdMinor === null ? null : value.thresholdMinor.toString(),
-    };
   }
 
   @Post('preview-quote')

@@ -3,18 +3,18 @@ import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { PromotionsStatusChanged } from '../domain/audit';
 import { isPromotionsStatus, type PromotionsStatus } from '../domain/market-status';
 import { adminAccountId } from './caller';
-import type { FieldIssue } from './failures';
+import type { PromotionsFailure } from './failures';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { locked, spendPlatformFundingProof } from './shared';
 
 // The promotions switch of a Market: an admin moves it between off and active. Turning it off
 // deletes nothing: use cases refuse with `promotions.disabled`, the calculation returns no
 // discount, and the rows stay. The change is refused in an acting-as session, is audited with
 // before and after, and is idempotent: asking for the state the Market is already in changes
-// nothing and writes no audit row.
+// nothing and writes no audit row. Turning promotions on while free delivery is switched on starts
+// free delivery, so it needs the fresh two-step code of platform money.
 
-export type SettingsFailure =
-  | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
-  | { readonly code: 'access.denied' };
+export type SettingsFailure = Extract<PromotionsFailure, { readonly code: 'access.denied' }>;
 
 export interface SettingsView {
   readonly status: PromotionsStatus;
@@ -41,7 +41,7 @@ export async function setStatus(
   deps: PromotionsDependencies,
   context: CallContext,
   input: { readonly status?: unknown },
-): Promise<Result<SettingsView, SettingsFailure>> {
+): Promise<Result<SettingsView, PromotionsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
   const status = input?.status;
@@ -49,10 +49,18 @@ export async function setStatus(
     return err({ code: 'validation.failed', fields: [{ path: 'status', code: 'value' }] });
   }
   const now = deps.clock.now();
-  return deps.unitOfWork.run<SettingsView, SettingsFailure>(context.market, async () => {
+  return deps.unitOfWork.run<SettingsView, PromotionsFailure>(context.market, async () => {
     const before = await deps.settings.find(context.market);
     const was = before?.status ?? 'off';
     if (was === status) return ok({ status: was, updatedAt: before?.updatedAt ?? null });
+    if (status === 'active') {
+      const freeDelivery = await locked(() => deps.freeShipping.findForUpdate(context.market));
+      if (!freeDelivery.ok) return freeDelivery;
+      if (freeDelivery.value?.enabled === true) {
+        const spent = await spendPlatformFundingProof(deps, context);
+        if (!spent.ok) return spent;
+      }
+    }
     await deps.settings.save(context.market, { status, updatedAt: now, updatedBy: adminId });
     await deps.audit.record(
       context,

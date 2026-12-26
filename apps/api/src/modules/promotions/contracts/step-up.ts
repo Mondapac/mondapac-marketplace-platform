@@ -1,7 +1,7 @@
 import type { StepUpActionDeclaration } from '../../../platform/authz';
 
 /**
- * The step-up actions promotions owns. One admin action: a platform admin presents a fresh
+ * The step-up actions promotions owns. `promotions.platform-funding.approve`: a platform admin presents a fresh
  * two-step code (`POST identity/admin/step-up/verify`) before committing platform money above the
  * Market's threshold (a new budget or a larger one; Market config
  * `promotions.platformBudgetStepUpMinor`), before flagging a special campaign (the commission cap
@@ -16,6 +16,21 @@ export const PROMOTIONS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  {
+    key: 'promotions.free-delivery.change',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
 ];
 
 export const PROMOTIONS_PLATFORM_FUNDING_STEP_UP = 'promotions.platform-funding.approve';
+
+/**
+ * Turning free delivery on, or any change that gives it from a smaller order. The code covers one
+ * version of the settings only ({@link freeDeliverySubject}), so a code given for a coupon or for
+ * settings somebody else has changed since opens nothing here.
+ */
+export const PROMOTIONS_FREE_DELIVERY_STEP_UP = 'promotions.free-delivery.change';
+export const freeDeliverySubject = (version: number): string => `free-delivery-${version}`;

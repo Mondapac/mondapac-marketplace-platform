@@ -325,12 +325,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/fleet-selection/history',
     'wallet/admin/settings/history',
     // The promotions settings page (promotions): the Market switch, the first-order discount and
-    // the free-delivery thresholds, read again after a save.
+    // free delivery (its switch, amounts and service areas), read again after a save.
     'promotions/admin/settings',
     'promotions/admin/first-order',
-    'promotions/admin/free-shipping',
-    // How free delivery is earned (whole cart or per seller) and the sellers' own numbers.
-    'promotions/admin/free-shipping-mode',
+    'promotions/admin/free-delivery',
     // The platform offers a slide may follow (slider PR 1.5): platform-owned, of the kinds a buyer
     // is told in one line, read only (query: `owner`, `type`, `limit`, shaped and strict).
     'promotions/admin/promotions',
@@ -718,12 +716,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // protected, so it may ask a fresh two-step code.
     'ordering/admin/ship-to-retention',
     // The promotions Market switch and the first-order discount (promotions); a monthly budget
-    // above the Market threshold asks a fresh two-step code. The zone thresholds are below.
+    // above the Market threshold asks a fresh two-step code.
     'promotions/admin/settings',
     'promotions/admin/first-order',
-    // How free delivery is earned and the per-seller default (promotions); platform money, so a
-    // change of mode or a lower default asks a fresh two-step code.
-    'promotions/admin/free-shipping-mode',
+    // Free delivery as one set of changes (promotions); platform money, so turning it on, another
+    // way to earn it or any lower amount asks a fresh two-step code.
+    'promotions/admin/free-delivery',
   ]),
   DELETE: new Set([]),
   POST: new Set([
@@ -1440,9 +1438,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // the publish key, the API judges both).
     'storefront/admin/showcases/:id',
     'storefront/admin/showcases/:id/window',
-    // A seller's own free-delivery threshold for the per-seller mode (promotions), or null for the
-    // default; a lower number asks a fresh two-step code.
-    'promotions/admin/free-shipping-mode/sellers/:id',
     // The total budget of a platform promotion; a large one asks a fresh two-step code.
     'promotions/admin/promotions/:id/budget',
     // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1), and
@@ -5912,9 +5907,6 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-/** A delivery zone code as the API takes it (promotions free-shipping threshold of one zone). */
-const ZONE_CODE = /^[A-Za-z0-9_-]{1,64}$/;
-
 /** The {@link PAGE_ROUTES} template a path matches, each segment by its own check. */
 function pageRouteOf(method: string, path: readonly string[]): string | undefined {
   return (PAGE_ROUTES[method] ?? []).find((template) => {
@@ -5950,17 +5942,6 @@ function isAllowed(method: string, path: readonly string[], marketId: string): b
   if (ALLOWED[method]?.has(path.join('/')) === true) return true;
   if (method === 'GET' && isLibraryPicture(path, marketId)) return true;
   if (pageRouteOf(method, path) !== undefined) return true;
-  // The free-delivery threshold of one zone (promotions): the code is not a UUID.
-  if (
-    method === 'PUT' &&
-    path.length === 4 &&
-    path[0] === 'promotions' &&
-    path[1] === 'admin' &&
-    path[2] === 'free-shipping' &&
-    ZONE_CODE.test(path[3] ?? '')
-  ) {
-    return true;
-  }
   return (ALLOWED_WITH_ID[method] ?? []).some((template) => {
     const parts = template.split('/');
     return (
