@@ -536,7 +536,7 @@ function CodeStep({
     </Button>
   );
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
+    <form method="post" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {heading}
       <p id={bodyId} className="text-fg-secondary">
         {t.rich('sign-up.code.body', {
@@ -664,6 +664,7 @@ function PasswordStep({
 
   return (
     <form
+      method="post"
       ref={formRef}
       onSubmit={(event) => void submit(event)}
       noValidate

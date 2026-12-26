@@ -93,6 +93,7 @@ export function ConfirmEmailChange() {
     <Frame>
       <h1 className="ac-ah">{t('title')}</h1>
       <form
+        method="post"
         ref={form}
         className="ac-f"
         onSubmit={(event) => {

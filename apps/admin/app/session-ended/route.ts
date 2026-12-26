@@ -44,3 +44,6 @@ export async function GET(request: Request): Promise<Response> {
   }
   return new Response(null, { status: 303, headers });
 }
+
+/** A form sent before the page's script ran comes here as the POST its page redirected (307). */
+export const POST = GET;

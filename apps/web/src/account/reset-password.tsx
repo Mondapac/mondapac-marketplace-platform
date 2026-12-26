@@ -93,6 +93,7 @@ export function ResetPassword() {
     <Frame>
       <h1 className="ac-ah">{t('title')}</h1>
       <form
+        method="post"
         ref={form}
         className="ac-f"
         noValidate
@@ -188,6 +189,7 @@ function NewLink({ live }: { readonly live: boolean }) {
   >('idle');
   return (
     <form
+      method="post"
       className="ac-f"
       onSubmit={(event) => {
         event.preventDefault();

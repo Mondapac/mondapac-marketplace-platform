@@ -199,6 +199,7 @@ export function InviteOwnerDialog({
       }
     >
       <form
+        method="post"
         id={FORM_ID}
         onSubmit={(event) => void submit(event)}
         noValidate

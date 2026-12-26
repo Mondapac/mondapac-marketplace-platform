@@ -12,7 +12,7 @@ vi.mock('./bff.ts', () => ({
   upstreamHeaders: (request: Request) => new Headers(request.headers),
 }));
 
-import { GET } from '../../app/session-ended/route.ts';
+import { GET, POST } from '../../app/session-ended/route.ts';
 
 const visit = (query: string) =>
   GET(new Request(`http://seller.localhost:3001/session-ended${query}`));
@@ -27,6 +27,20 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('/session-ended', () => {
+  it('answers a repeated form POST with a 303 to sign-in, and never passes its body on', async () => {
+    const response = await POST(
+      new Request('http://seller.localhost:3001/session-ended', {
+        method: 'POST',
+        body: new URLSearchParams({ password: 'not-a-real-password' }),
+      }),
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(
+      'http://seller.localhost:3001/sign-in?notice=session-ended',
+    );
+    expect(mocks.fetch.mock.calls[0]?.[1]).not.toHaveProperty('body');
+  });
+
   it('passes the page asked for on to sign-in with the notice', async () => {
     const response = await visit('?next=%2Forders%3Fview%3Dlate');
     expect(response.status).toBe(303);

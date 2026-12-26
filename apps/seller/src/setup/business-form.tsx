@@ -182,7 +182,7 @@ export function BusinessForm({
     ) : undefined;
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
+    <form method="post" ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {guard.banner}
       {guard.dialog}
       {leaveDialog}
