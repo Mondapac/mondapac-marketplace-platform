@@ -14,7 +14,9 @@ export type LoginReason =
     }
   | { readonly for: 'pay' }
   /** Another way in than the code of the sign-up popup, with the address typed there. */
-  | { readonly for: 'popup'; readonly way: 'login' | 'forgot'; readonly email: string };
+  | { readonly for: 'popup'; readonly way: 'login' | 'forgot'; readonly email: string }
+  /** Google One Tap did not log them in; the address Google named, or empty. */
+  | { readonly for: 'one-tap'; readonly email: string };
 
 /** The place the API counts a code of this dialog under; absent is `other`. */
 export function codeSourceOf(reason: LoginReason | null): EmailCodeSource | undefined {

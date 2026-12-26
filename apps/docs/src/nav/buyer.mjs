@@ -1,1 +1,3 @@
-export const buyer = [];
+export const buyer = [
+  { label: 'Your account', icon: 'user', items: ['buyer/account/quick-google-sign-in'] },
+];

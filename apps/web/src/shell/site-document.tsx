@@ -17,6 +17,8 @@ import { analyticsIdOf } from '../analytics/ga4-config.ts';
 import { nonceOf } from '../security/nonce.ts';
 import { loadLinkCounting } from '../campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../consent/consent.ts';
+import { ONE_TAP_HEADER, clientIdOf } from '../one-tap/document-mark.ts';
+import { loadOneTapAvailable } from '../one-tap/one-tap-source.ts';
 import { fontClassNames } from '../i18n/fonts.ts';
 import { readPublishedLocales } from '../i18n/catalogue-source.ts';
 import { offeredLanguages, pickerRows } from '../i18n/language-choice.ts';
@@ -91,10 +93,16 @@ export const siteViewport = {
  */
 export async function SiteDocument({
   customer: customerRead = null,
+  oneTapAllowed = false,
   children,
 }: {
   /** The signed-in customer when the server reads it for this page (checkout). */
   readonly customer?: Promise<CheckoutCustomer | null> | null;
+  /**
+   * Whether Google One Tap may load in this document, when the proxy marked it too. Only the shop's
+   * root layout sets it; the checkout, with its card fields, never does.
+   */
+  readonly oneTapAllowed?: boolean;
   readonly children: ReactNode;
 }) {
   const [
@@ -116,6 +124,7 @@ export async function SiteDocument({
     site,
     megaMenu,
     campaignsAvailable,
+    googleAvailable,
     published,
     customer,
   ] = await Promise.all([
@@ -137,6 +146,7 @@ export async function SiteDocument({
     loadSiteSeo(),
     loadMegaMenu(),
     loadLinkCounting(),
+    loadOneTapAvailable(),
     readPublishedLocales(),
     customerRead,
   ]);
@@ -149,6 +159,8 @@ export async function SiteDocument({
     ? geoGuessOf(guessConfig, incoming, countryFor(placesDeps(), incoming))
     : null;
   const consent = consentOf(jar.get(CONSENT_COOKIE)?.value);
+  const nonce = nonceOf(incoming.get('content-security-policy'));
+  const oneTapClientId = oneTapAllowed ? clientIdOf(incoming.get(ONE_TAP_HEADER)) : null;
   const lang = languageTag(locale);
   // A staff preview fixes the language of its pages, so it has no picker.
   const languages =
@@ -192,6 +204,8 @@ export async function SiteDocument({
               consent={consent}
               analyticsAvailable={ga4Id !== null}
               campaignsAvailable={campaignsAvailable}
+              googleAvailable={googleAvailable}
+              oneTap={oneTapClientId === null ? null : { clientId: oneTapClientId, nonce }}
               signIn={checkout.customer}
               customer={customer}
               live={storefrontIsLive()}
@@ -205,11 +219,7 @@ export async function SiteDocument({
         </NextIntlClientProvider>
         <RegisterServiceWorker />
         {ga4Id === null ? null : (
-          <Ga4
-            id={ga4Id}
-            nonce={nonceOf(incoming.get('content-security-policy'))}
-            enabled={consent?.analytics === true}
-          />
+          <Ga4 id={ga4Id} nonce={nonce} enabled={consent?.analytics === true} />
         )}
       </body>
     </html>
