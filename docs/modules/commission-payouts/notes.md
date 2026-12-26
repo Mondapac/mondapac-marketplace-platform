@@ -288,8 +288,9 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   a window (at most 400 days), less every later return, by the key `commission-payouts.settlement.view`. It is
   the one read of that facade that is not rule `system`. Served by the partial index of migration 20261225185500.
 - **The lower rates of one shop follow each other.** A second one starts when the first ends, by date, also
-  when the first ran out of its limit earlier. Two grants from different sources at the same moment: the
-  database refuses one, which is tried again in a new unit and starts after the other.
+  when the first ran out of its limit earlier. Two grants from different sources at the same moment: each
+  first takes the shop's advisory lock (`commission-payouts.lock-seller-rewards`, class 1715), so the second
+  reads the end of the first and starts there. The EXCLUDE constraint is the backstop.
 - The seller ledger answers and exports `rewardAmount` ("Reward"); the admin ledger list has it as an
   optional column.
 
@@ -324,3 +325,10 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
 `commission-payouts.count-payouts-to-approve` (`commission-payouts.payout.view`, platform admins
 only) counts the payouts in `awaiting-approval`, overdue once planned more than the queue's age
 limit ago, through `CommissionPayoutsWorkQueueFacade.payoutsToApprove`. Definition: dashboard notes.
+
+## Money to sellers for the dashboard (dashboard plan PR 3, 2026-12-25)
+
+`commission-payouts.view-money-to-sellers` (key `commission-payouts.payout.view`, platform admins only) gives totals:
+on their way, paid in the last 7 days, and the next payout run. Meaning and limits: docs/modules/dashboard/notes.md,
+"Money to sellers and Next 7 days". "Paid in" uses `state_changed_at`, which is right only because `paid` is final:
+a new state after `paid` must keep the moment of payment somewhere else first.

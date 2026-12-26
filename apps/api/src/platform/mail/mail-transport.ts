@@ -1,5 +1,7 @@
 import type { MarketId } from '@mondapac/shared-kernel';
 import type { MailFamily, MarketingTopic } from './layout/email-tokens';
+import type { MailDocument } from './layout/mail-document';
+import type { MailId } from './texts/mail-registry';
 
 export type { MailFamily } from './layout/email-tokens';
 
@@ -19,6 +21,8 @@ export type { MailFamily } from './layout/email-tokens';
  * fixed code only (platform persistence 12.3; identity design 6.6, AC 12).
  */
 export interface MailMessage {
+  /** Which mail this is, from the registry of all mails: a mail that is not in it cannot be sent. */
+  readonly mail: MailId;
   /** The one recipient's address. */
   readonly to: string;
   /** The sender, from the Market's configuration. */
@@ -29,6 +33,11 @@ export interface MailMessage {
    * small print (standard section 5). No markup: the layout escapes every value it puts in HTML.
    */
   readonly text: string;
+  /**
+   * The mail as typed parts (`texts/compose-mail.ts`): the layout then shows these and never reads
+   * `text` for them. Its `body` is `text` without a footer. Absent for a mail without parts yet.
+   */
+  readonly document?: MailDocument;
   /** The standard's family (section 3): the pill of the HTML part. Seller and admin: `account`. */
   readonly family: MailFamily;
   /** The Market whose frame (footer, logo host, HTML switch) the mail gets. */

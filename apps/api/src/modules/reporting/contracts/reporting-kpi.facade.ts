@@ -39,6 +39,8 @@ import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketp
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
 import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
 import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
+import type { TodayOrdersAnswer } from '../application/use-cases/view-marketplace-today-orders.use-case';
+import type { TodaySalesAnswer } from '../application/use-cases/view-marketplace-today-sales.use-case';
 
 export type {
   FinanceKpis,
@@ -110,6 +112,8 @@ export type {
   TopCategoryAnswer,
   DeliveryResultAnswer,
   PaidOrdersAnswer,
+  TodayOrdersAnswer,
+  TodaySalesAnswer,
 };
 export { MIN_COUNT_BASE, rateDelta } from '../domain/admin-kpi';
 export type { Delta } from '../domain/period';
@@ -130,6 +134,7 @@ export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
 export type { OrdersByState, StateShare } from '../domain/orders-by-state';
 export type { OrderStatusCounts, SameDayShare } from '../domain/admin-health';
 export type { InstantWindow } from '../domain/period';
+export type { TodayFigure, TodayWindow } from '../domain/today-so-far';
 
 /**
  * The marketplace KPIs of the admin dashboard (dashboards upgrade, phase 5). Each method runs one
@@ -363,6 +368,16 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
+
+  // The dashboard's "Today so far" (dashboard v3, PR 2): the Market's day up to now against the same
+  // weekday last week up to the same local time; no percentage below five paid seller orders on
+  // either side. Not `period=today`, which compares with the whole of yesterday.
+
+  /** Goods sold today, the amount of the GMV card. Key `commission-payouts.settlement.view`. */
+  marketplaceTodaySales(context: CallContext): Promise<Result<TodaySalesAnswer, AccessDenied>>;
+
+  /** Seller orders paid today and first-time buyers. Key `ordering.order.view`. */
+  marketplaceTodayOrders(context: CallContext): Promise<Result<TodayOrdersAnswer, AccessDenied>>;
 
   /**
    * Mondapac's net revenue of the orders paid in the period and of the period before (net revenue,

@@ -1690,3 +1690,9 @@ Before `shopCustomerGroups` goes on: `FE-20261225-last-order-counts-cancelled-pa
 **Deploy and roll back.** Switch on only when every API and worker node runs this version, API before
 panels and site: an older node skips the two segments but would sell a near-expiry sale without its
 date. To go back, switch both off or pause them, roll back the code only and keep the migration.
+
+## Promotions of the dashboard's Next 7 days (dashboard plan PR 3, 2026-12-25)
+
+`promotions.list-promotions-ahead` lists the platform's own promotions (co-funded ones too) that are `ACTIVE`, not in
+test mode, and start or end in a window; `CART_CODE` and `BATCH_CODE` are coupons. None while promotions are off. Never
+the code, and never a coupon given to one customer. See docs/modules/dashboard/notes.md.

@@ -127,6 +127,7 @@ export class SendBrandProposalMail extends UseCase<
       else {
         const mail = brandProposalMail(facts);
         await deps.mailTransport.send({
+          mail: `catalog.brand-proposal.${facts.outcome}`,
           to,
           from: deps.mailSettings.sender(market),
           subject: mail.subject,

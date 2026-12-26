@@ -957,3 +957,48 @@ already existed. The Work queue menu badge counts them too.
 - A deletion or review date is normally days away, so those two rows stay neutral until the last
   48 hours (`calmBeyondMinutes` in the panel). The other deadline rows are unchanged.
 - wallet, customers and system-requests have a `*WorkQueueFacade` of their own since this PR.
+
+## Today so far and Orders in progress: the read (dashboard v3 PR 2, 2026-12-26)
+
+`GET /dashboard/admin/now`, beside `/dashboard/admin/kpis`, which is unchanged. The card is dashboard v3 PR 4.
+
+- **Three parts, each null without its key.** `todaySales` (`commission-payouts.settlement.view`), `todayOrders`
+  and `ordersInProgress` (both `ordering.order.view`). The owner checks the same key again. A platform admin acting as
+  themselves only. No key of its own (`own-resources`), as the work queue.
+- **It does not follow the period.** `window` says what is compared: `day` up to `until`, with `comparedDay` (the same
+  weekday last week) up to `comparedUntil`. Show the times on `window.timezone` (the
+  Market's), not on the admin's own zone. The rules are in docs/modules/reporting/notes.md, "Today so far".
+- **A failure is `status: error`, never 0.** Each part has 1.5 s of its own. A slow read goes on and later loads join it, so they
+  do not send its queries again. A failure is not kept.
+- **Kept 60 s** per Market, permission set and part (`WorkQueueCache`, one per part, per API process). The two parts about today also carry
+  the Market's day, so yesterday's figure is not shown after midnight. The panel shows `until` and `countedAt`, not the time of the
+  request. `Cache-Control: no-store`.
+- **Time.** 25 to 40 ms for the three uncached on 1M seller orders (local container, 26 December 2026).
+
+## Money to sellers and Next 7 days: `GET dashboard/admin/ahead` (dashboard plan PR 3, 2026-12-25)
+
+API only; the two cards come with PR 4. The existing cards and reads are untouched, and this one takes no `period`.
+
+- **`moneyToSellers`** (key `commission-payouts.payout.view`), from `commissionPayouts.moneyToSellers`, in the Market
+  currency only: `onItsWay` (the Payouts list's Sending view, `PAYOUT_VIEW_STATES.sending`), `paid` (became paid in the
+  7 × 24 hours before now) and `nextRun`: the earliest payout slot of any shop, its Market day and the shops with a slot
+  on the rest of that day. A shop counts even when it will have nothing to be paid; the amount is not known before the
+  run, so none is sent. `next_slot_at` also holds the hourly retries of a shop that is held back (payouts paused,
+  account not ready, a payout still open): those are no payout run and such a shop is not counted (`nextPayoutRun`). A
+  shop whose slot was worked out less than an hour before it (a new shop, changed terms, a hold that just ended) looks
+  the same and is missing until its run. Null when no slot is known. Payouts that wait for approval or are on hold are queues.
+- **`nextDays`**: from now to the end of the seventh Market day, today included. Each owner is asked only behind its key:
+  `marketing.campaignsAhead` (`marketing.campaign.view`), `promotions.promotionsAhead` (`promotions.promotion.view`),
+  `certification.certificatesEnding` (`certification.seller-certificate.view`, one row a Market day with a count).
+- **An end at midnight belongs to the day before**: `at` is the true instant, `day` the Market day to show. A start or a
+  send exactly at the end of the window is out, an end there is in (`platform/work-queue/coming-up.ts`).
+- **Seven rows and `more`.** Each owner answers its first seven and its total, so the merged seven are the right ones.
+- **Failures.** One owner that fails or is late (1.5 s) sets `incomplete` and the rest stands: the panel says that some
+  could not be loaded. All of them failing is `status: error`. A section with no key is null.
+- **No cache.** The page asks once when it opens. Measured on 250,000 payouts, 5,000 shops, 6,000 campaigns and emails,
+  120,000 promotions and 30,000 certificates: every query under 10 ms but `paid`, 76 ms, which reads every paid payout
+  of the Market (`FE-20261225-paid-payouts-index`).
+- **No personal data.** No person, seller, bank detail or coupon code; names are those the admins gave a campaign or
+  promotion. Coupons given to one customer are left out for that reason.
+- **Emails and notifications** are listed only while their channel is `live` in the Market, and never while they wait for a
+  second person (`FE-20261225-campaign-emails-to-approve-queue`).

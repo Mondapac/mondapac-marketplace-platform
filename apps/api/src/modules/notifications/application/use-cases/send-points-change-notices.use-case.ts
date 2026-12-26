@@ -7,7 +7,8 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import type { LoyaltyNoticeFacade, ProgramNotice } from '../../../loyalty';
 import { pointsChangeMail } from '../points-change-mail';
 import { isNoticeDue, nextNoticeTry } from '../../domain/points-change-notice';
-import { buyerTexts, type BuyerTextDependencies } from '../buyer-texts';
+import { buyerLanguage, type BuyerTextDependencies } from '../buyer-texts';
+import { messageOf } from '../typed-mail';
 import type { PointsChangeNoticeRepository } from '../ports/points-change-notice.repository';
 
 /** Buyers read per page. */
@@ -175,18 +176,17 @@ export class SendPointsChangeNotices extends UseCase<
       const to = await identity.contactEmailOf(context, { kind: 'customer', accountId });
       if (!to.ok) return 'failed';
       if (to.value === null) return 'no-address';
-      const { subject, text, family } = pointsChangeMail({
+      const chosen = await buyerLanguage(this.deps, context, accountId);
+      const mail = pointsChangeMail({
         notice,
         pointsUrl,
         locale: policy.formatLocale(context.market),
-        translated: await buyerTexts(this.deps, context, accountId),
+        translated: chosen?.messages,
       });
       await transport.send({
+        ...messageOf(mail, chosen),
         to: to.value,
         from: policy.mailSender(context.market),
-        subject,
-        text,
-        family,
         marketId: context.market.marketId,
       });
       return 'sent';

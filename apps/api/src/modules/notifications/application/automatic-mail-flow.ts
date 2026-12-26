@@ -11,16 +11,14 @@ import {
   mailInstant,
   mailPercent,
   nextTake,
-  renderAutomaticMail,
   WELCOME_FROM_HOURS,
   WELCOME_TO_HOURS,
   WIN_BACK_FROM_HOURS,
   WIN_BACK_TO_HOURS,
   type AutomaticMail,
-  type AutomaticTemplate,
 } from '../domain/automatic-mail';
 import { mailAmount } from '../domain/order-mail';
-import { buyerTexts } from './buyer-texts';
+import { buyerLanguage } from './buyer-texts';
 import {
   sendMarketingMail,
   type MarketingDependencies,
@@ -29,6 +27,7 @@ import {
 import { marketingMailHold } from './marketing-mail-limits-flow';
 import type { AutomaticMailKey, AutomaticMailRepository } from './ports/automatic-mail.repository';
 import type { AutomaticMailSettings } from './ports/notifications-policy';
+import { messageOf, renderMail, type TypedMail } from './typed-mail';
 
 // One automatic email to one customer (marketing plan PR 5.4): who may be due, whether the moment is
 // really there, the row that makes it go out once, and the send through the one rule of every
@@ -105,8 +104,8 @@ const endingWindow = (now: Temporal.Instant) => ({
 interface Moment {
   /** The one thing the message is sent for once. */
   readonly occasion: string;
-  readonly template: AutomaticTemplate;
-  readonly values: Readonly<Record<string, string | null>>;
+  readonly mail: TypedMail['mail'];
+  readonly values: Readonly<Record<string, string>>;
 }
 
 /** The moment of the message for this customer, read now; null when there is none. */
@@ -127,7 +126,7 @@ async function momentOf(
     if (count === 0 || firstEndsAt === null) return null;
     return {
       occasion: firstEndsAt.toString(),
-      template: count === 1 ? 'coupon-ending' : 'coupons-ending',
+      mail: count === 1 ? 'notifications.coupon-ending' : 'notifications.coupons-ending',
       values: {
         rewardsUrl: settings.rewardsPage,
         endsAt: mailInstant(firstEndsAt, locale, deps.policy.marketTimezone(market)),
@@ -145,7 +144,7 @@ async function momentOf(
     if (hours <= WIN_BACK_FROM_HOURS || hours > WIN_BACK_TO_HOURS) return null;
     return {
       occasion: lastOrderAt.toString(),
-      template: 'win-back',
+      mail: 'notifications.win-back',
       values: { shopUrl: settings.shopPage },
     };
   }
@@ -154,18 +153,23 @@ async function momentOf(
   // The welcome promises nothing when the discount cannot be read.
   const offer = read.ok ? read.value : null;
   if (offer === null) {
-    return { occasion: 'first', template: 'welcome', values: { shopUrl: settings.shopPage } };
+    return {
+      occasion: 'first',
+      mail: 'notifications.welcome',
+      values: { shopUrl: settings.shopPage },
+    };
   }
   const { reward, cap, minSpend } = offer;
   return {
     occasion: 'first',
-    template: 'welcome-offer',
+    mail: 'notifications.welcome-offer',
     values: {
       shopUrl: settings.shopPage,
       discount:
         reward.kind === 'fixed' ? mailAmount(reward.amount, locale) : mailPercent(reward.bps),
-      minimum: minSpend === null ? null : mailAmount(minSpend, locale),
-      cap: cap === null ? null : mailAmount(cap, locale),
+      // The mail leaves out the row of a limit the offer does not have.
+      ...(minSpend === null ? {} : { minimum: mailAmount(minSpend, locale) }),
+      ...(cap === null ? {} : { cap: mailAmount(cap, locale) }),
     },
   };
 }
@@ -299,20 +303,15 @@ export async function sendAutomaticMail(
     },
   };
   try {
-    const translated = await buyerTexts(deps, context, accountId);
-    const mail = renderAutomaticMail(
-      moment.template,
-      deps.policy.defaultLocale(market),
-      moment.values,
-      translated,
-    );
+    const chosen = await buyerLanguage(deps, context, accountId);
+    const mail = renderMail(moment.mail, moment.values, chosen?.messages);
     outcome = await sendMarketingMail({ ...deps, transport }, context, {
       accountId,
       kind: 'offers',
       topic: 'offers',
-      translated,
-      subject: mail.subject,
-      text: mail.text,
+      // One language for the whole mail: its footer is translated only when the mail is.
+      translated: mail.translated ? chosen?.messages : undefined,
+      ...messageOf(mail, chosen),
     });
   } catch (error) {
     if (!(error instanceof MailSendError)) {

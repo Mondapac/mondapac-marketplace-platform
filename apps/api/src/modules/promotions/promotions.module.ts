@@ -179,6 +179,7 @@ import type { CouponFiguresDependencies } from './application/coupon-figures-flo
 import type { DiscountUseDependencies } from './application/discount-use-flow';
 import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
 import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
+import { ListPromotionsAhead } from './application/use-cases/list-promotions-ahead.use-case';
 import { CountReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
@@ -919,6 +920,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
     discountUseProvider(CountReferralsToReview),
+    discountUseProvider(ListPromotionsAhead),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
     // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the three counts.
     {
@@ -937,6 +939,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         CountReviewsToDecide,
         CountBudgetsNearLimit,
         CountReferralsToReview,
+        ListPromotionsAhead,
       ],
       useFactory: (
         sumDiscountCost: SumDiscountCost,
@@ -952,6 +955,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
         heldReferrals: CountReferralsToReview,
+        ahead: ListPromotionsAhead,
       ) =>
         new PromotionsReportingFacadeImplementation(
           sumDiscountCost,
@@ -968,6 +972,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
             reviews,
             budgets,
             heldReferrals,
+            ahead,
           },
         ),
     },

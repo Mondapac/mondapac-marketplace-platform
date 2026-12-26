@@ -1,0 +1,627 @@
+import type { MailFamily } from '../layout/email-tokens';
+import type { MailTexts } from './mail-parts';
+import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
+import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
+import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
+import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
+
+// The one list of every mail the platform sends (email texts plan PR 0.1): who gets it, when, what it
+// is about, its states and, for the mails that have them, its typed parts. `MailMessage.mail` takes
+// only an id of this file, so a mail that is not listed does not compile; test/email-standard.spec.ts
+// proves the other way round, that every listed mail is really composed somewhere.
+//
+// The list holds data and no module's code: `identity`, `languages` and `notifications` all read it.
+// A mail's id is also the start of the translation keys of its texts.
+
+export type MailRecipient = 'customer' | 'seller' | 'admin' | 'agent' | 'support';
+export type MailTopic =
+  | 'order'
+  | 'refund'
+  | 'cart'
+  | 'reviews'
+  | 'offers'
+  | 'points'
+  | 'security'
+  | 'account'
+  | 'products'
+  | 'certificates'
+  | 'operations';
+
+/** A version of a mail that says something else, by what happened. */
+export interface MailState {
+  readonly id: string;
+  readonly sentWhen: string;
+}
+
+export interface MailDefinition {
+  /** What people call the mail, in the panel. */
+  readonly name: string;
+  readonly recipient: MailRecipient;
+  readonly topic: MailTopic;
+  /** Completes "Sent …". */
+  readonly sentWhen: string;
+  readonly family: MailFamily;
+  /**
+   * `view-only`: nobody ever edits its text. The security mails of admins: whoever takes over an
+   * admin's account must not be able to disarm the warnings about it.
+   */
+  readonly access: 'editable' | 'view-only';
+  /** Absent: the mail always says the same. */
+  readonly states?: readonly MailState[];
+  /** Null: the mail has no typed parts yet, and its layout is read from its plain text. */
+  readonly texts: MailTexts | null;
+}
+
+type Base = Omit<MailDefinition, 'family' | 'access' | 'texts'> &
+  Partial<Pick<MailDefinition, 'family' | 'access'>>;
+
+/** A mail without typed parts yet. */
+const plain = (base: Base): MailDefinition => ({
+  family: 'account',
+  access: 'editable',
+  ...base,
+  texts: null,
+});
+
+/** A mail with typed parts: they hold its family. */
+const typed = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>): MailDefinition => ({
+  access: 'editable',
+  recipient: 'customer',
+  ...base,
+  family: texts.family,
+  texts,
+});
+
+const customer = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'customer', ...base });
+const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
+const admin = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'admin', ...base });
+const adminSecurity = (base: Omit<Base, 'recipient' | 'topic' | 'access'>) =>
+  admin({ topic: 'security', access: 'view-only', ...base });
+
+const SECOND_FACTOR_STATES: readonly MailState[] = [
+  { id: 'replaced', sentWhen: 'when two-step sign-in moved to another device' },
+  { id: 'reset', sentWhen: 'when two-step sign-in was turned off' },
+  { id: 'locked', sentWhen: 'when too many wrong codes locked the sign-in' },
+];
+
+export const MAILS = {
+  // ---- customers: orders ----
+  'notifications.order-confirmation': typed(ORDER_MAILS['notifications.order-confirmation'], {
+    name: 'Order confirmation',
+    topic: 'order',
+    sentWhen: 'when the payment is received and only some parts are accepted yet',
+  }),
+  'notifications.order-confirmation-accepted': typed(
+    ORDER_MAILS['notifications.order-confirmation-accepted'],
+    {
+      name: 'Order confirmation, accepted at once',
+      topic: 'order',
+      sentWhen: 'when the payment is received and every seller accepts at payment',
+    },
+  ),
+  'notifications.order-confirmation-awaiting': typed(
+    ORDER_MAILS['notifications.order-confirmation-awaiting'],
+    {
+      name: 'Order confirmation, sellers still to accept',
+      topic: 'order',
+      sentWhen: 'when the payment is received and each seller still has to accept',
+    },
+  ),
+  'notifications.order-accepted': typed(ORDER_MAILS['notifications.order-accepted'], {
+    name: 'Order accepted',
+    topic: 'order',
+    sentWhen: 'when a seller accepts its part of an order',
+  }),
+  'notifications.order-ready': typed(ORDER_MAILS['notifications.order-ready'], {
+    name: 'Ready for delivery',
+    topic: 'order',
+    sentWhen: 'when a seller marks a delivery order ready',
+  }),
+  'notifications.order-ready-pickup': typed(ORDER_MAILS['notifications.order-ready-pickup'], {
+    name: 'Ready for pickup',
+    topic: 'order',
+    sentWhen: 'when a seller marks a pickup order ready',
+  }),
+  'notifications.order-shipped': typed(ORDER_MAILS['notifications.order-shipped'], {
+    name: 'Shipped',
+    topic: 'order',
+    sentWhen: 'when a seller records the shipment of its part',
+  }),
+  // ---- customers: refunds ----
+  'notifications.item-unavailable-refund': typed(
+    ORDER_MAILS['notifications.item-unavailable-refund'],
+    {
+      name: 'Item unavailable, refunded',
+      topic: 'refund',
+      sentWhen: 'when units a seller could not supply are refunded',
+    },
+  ),
+  'notifications.order-refunded': typed(ORDER_MAILS['notifications.order-refunded'], {
+    name: 'Order refunded',
+    topic: 'refund',
+    sentWhen: 'when support refunds part of an order',
+  }),
+  'notifications.part-rejected': typed(ORDER_MAILS['notifications.part-rejected'], {
+    name: 'Part rejected by the seller',
+    topic: 'refund',
+    sentWhen: 'when a seller rejects its part and it is refunded',
+  }),
+  'notifications.part-expired': typed(ORDER_MAILS['notifications.part-expired'], {
+    name: 'Part not answered in time',
+    topic: 'refund',
+    sentWhen: 'when a seller does not answer in time and the part is refunded',
+  }),
+  'notifications.part-not-ready': typed(ORDER_MAILS['notifications.part-not-ready'], {
+    name: 'Part not ready in time',
+    topic: 'refund',
+    sentWhen: 'when a seller does not get its part ready in time and it is refunded',
+  }),
+  'notifications.part-not-collected': typed(ORDER_MAILS['notifications.part-not-collected'], {
+    name: 'Pickup not collected',
+    topic: 'refund',
+    sentWhen: 'when a pickup order is not collected in time and is refunded',
+  }),
+  'notifications.part-cancelled-by-customer': typed(
+    ORDER_MAILS['notifications.part-cancelled-by-customer'],
+    {
+      name: 'Part cancelled by the customer',
+      topic: 'refund',
+      sentWhen: 'when the customer cancels a part and it is refunded',
+    },
+  ),
+  'notifications.order-cancelled': typed(ORDER_MAILS['notifications.order-cancelled'], {
+    name: 'Order cancelled',
+    topic: 'refund',
+    sentWhen: 'when support cancels an order and refunds all of it',
+  }),
+  // ---- customers: reminders, reviews, offers and points ----
+  'notifications.cart-reminder-first': typed(REMINDER_MAILS['notifications.cart-reminder-first'], {
+    name: 'Cart reminder',
+    topic: 'cart',
+    sentWhen: 'when a customer leaves items in the cart',
+  }),
+  'notifications.cart-reminder-second': typed(
+    REMINDER_MAILS['notifications.cart-reminder-second'],
+    {
+      name: 'Last cart reminder',
+      topic: 'cart',
+      sentWhen: 'when the items are still in the cart some days after the first reminder',
+    },
+  ),
+  'notifications.review-request-first': typed(
+    REMINDER_MAILS['notifications.review-request-first'],
+    {
+      name: 'Review request',
+      topic: 'reviews',
+      sentWhen: 'a couple of days after an order was delivered',
+    },
+  ),
+  'notifications.review-request-second': typed(
+    REMINDER_MAILS['notifications.review-request-second'],
+    {
+      name: 'Last review request',
+      topic: 'reviews',
+      sentWhen: 'a week after an order was delivered, when there is no review yet',
+    },
+  ),
+  'notifications.welcome': typed(AUTOMATIC_MAILS['notifications.welcome'], {
+    name: 'Welcome',
+    topic: 'offers',
+    sentWhen: 'soon after a customer first agrees to offers',
+  }),
+  'notifications.welcome-offer': typed(AUTOMATIC_MAILS['notifications.welcome-offer'], {
+    name: 'Welcome with a first-order discount',
+    topic: 'offers',
+    sentWhen: 'soon after a customer who gets the first-order discount agrees to offers',
+  }),
+  'notifications.coupon-ending': typed(AUTOMATIC_MAILS['notifications.coupon-ending'], {
+    name: 'Coupon ends soon',
+    topic: 'offers',
+    sentWhen: 'up to three days before a coupon of the customer ends',
+  }),
+  'notifications.coupons-ending': typed(AUTOMATIC_MAILS['notifications.coupons-ending'], {
+    name: 'Coupons end soon',
+    topic: 'offers',
+    sentWhen: 'up to three days before several coupons of the customer end',
+  }),
+  'notifications.win-back': typed(AUTOMATIC_MAILS['notifications.win-back'], {
+    name: 'It has been a while',
+    topic: 'offers',
+    sentWhen: 'once, 60 days after the last order',
+  }),
+  'notifications.points-change': typed(POINTS_MAILS['notifications.points-change'], {
+    name: 'Points program changes',
+    topic: 'points',
+    sentWhen: 'before a change of the points program that takes something away',
+  }),
+  // ---- customers: account and security ----
+  'identity.mail.confirm-email.customer': customer({
+    name: 'Confirm email',
+    topic: 'account',
+    sentWhen: 'when a customer signs up with an email and password',
+  }),
+  'identity.mail.existing-account.customer': customer({
+    name: 'Account already exists',
+    topic: 'account',
+    sentWhen: 'when somebody signs up with the email of an existing customer account',
+  }),
+  'identity.mail.sign-in-code.customer': customer({
+    name: 'Sign-in code',
+    topic: 'security',
+    family: 'security',
+    sentWhen: 'when a customer asks for a sign-in code',
+  }),
+  'identity.mail.credit-confirmation-code.customer': customer({
+    name: 'Store credit code',
+    topic: 'security',
+    family: 'security',
+    sentWhen: 'when a customer has to confirm before spending store credit',
+  }),
+  'identity.mail.reset-password.customer': customer({
+    name: 'Reset password',
+    topic: 'security',
+    family: 'security',
+    sentWhen: 'when a customer asks to reset the password',
+  }),
+  'identity.mail.password-changed.customer': customer({
+    name: 'Password changed',
+    topic: 'security',
+    family: 'security',
+    sentWhen: 'when the password of a customer account was changed',
+  }),
+  'identity.mail.confirm-email-change.customer': customer({
+    name: 'Confirm the new email',
+    topic: 'account',
+    sentWhen: 'to the new address, when a change of the sign-in email was asked for',
+  }),
+  'identity.mail.email-change-requested.customer': customer({
+    name: 'Email change requested',
+    topic: 'security',
+    family: 'security',
+    sentWhen: 'to the current address, when a change of the sign-in email was asked for',
+  }),
+  'identity.mail.email-changed.customer': customer({
+    name: 'Email changed',
+    topic: 'security',
+    family: 'security',
+    sentWhen: 'to the previous address, when the sign-in email was changed',
+  }),
+  // ---- sellers: account and security ----
+  'identity.mail.confirm-email.seller': seller({
+    name: 'Confirm email',
+    topic: 'account',
+    sentWhen: 'when a seller signs up',
+  }),
+  'identity.mail.existing-account.seller': seller({
+    name: 'Account already exists',
+    topic: 'account',
+    sentWhen: 'when somebody signs up with the email of an existing seller account',
+  }),
+  'identity.mail.welcome.seller': seller({
+    name: 'Welcome',
+    topic: 'account',
+    sentWhen: 'when a new seller confirms the email',
+    states: [
+      { id: 'approval', sentWhen: 'when the seller still needs approval' },
+      { id: 'no-approval', sentWhen: 'when the seller needs no approval' },
+    ],
+  }),
+  'identity.mail.reset-password.seller': seller({
+    name: 'Reset password',
+    topic: 'security',
+    sentWhen: 'when a seller asks to reset the password',
+  }),
+  'identity.mail.password-changed.seller': seller({
+    name: 'Password changed',
+    topic: 'security',
+    sentWhen: 'when the password of a seller account was changed',
+  }),
+  'identity.mail.other-sessions-signed-out.seller': seller({
+    name: 'Other devices signed out',
+    topic: 'security',
+    sentWhen: 'when a seller signs out all other devices',
+  }),
+  'identity.mail.second-factor-changed.seller': seller({
+    name: 'Two-step sign-in changed',
+    topic: 'security',
+    sentWhen: 'when two-step sign-in of a seller account changes',
+    states: SECOND_FACTOR_STATES,
+  }),
+  'identity.mail.confirm-second-factor-reset.seller': seller({
+    name: 'Confirm turning off two-step sign-in',
+    topic: 'security',
+    sentWhen: 'when an admin starts to turn off two-step sign-in of a seller owner',
+  }),
+  'identity.mail.invitation.seller': seller({
+    name: 'Invitation to sell',
+    topic: 'account',
+    sentWhen: 'when an admin invites a seller',
+  }),
+  'identity.mail.staff-invitation.seller': seller({
+    name: 'Invitation to a team',
+    topic: 'account',
+    sentWhen: 'when a seller invites somebody to its team',
+  }),
+  'identity.mail.seller-approved.seller': seller({
+    name: 'Store approved',
+    topic: 'account',
+    sentWhen: 'when a seller application is approved',
+  }),
+  'identity.mail.seller-rejected.seller': seller({
+    name: 'Application needs changes',
+    topic: 'account',
+    sentWhen: 'when a seller application is sent back with a reason',
+  }),
+  'identity.mail.seller-suspended.seller': seller({
+    name: 'Account suspended',
+    topic: 'account',
+    sentWhen: 'when a seller account is suspended',
+  }),
+  'identity.mail.seller-reinstated.seller': seller({
+    name: 'Account active again',
+    topic: 'account',
+    sentWhen: 'when a suspended seller account is active again',
+  }),
+  'sellers.application-receipt': seller({
+    name: 'Application received',
+    topic: 'account',
+    sentWhen: 'when a seller submits the application',
+    states: [
+      { id: 'first', sentWhen: 'when the application is submitted for the first time' },
+      { id: 'again', sentWhen: 'when the application is submitted again' },
+    ],
+  }),
+  'sellers.changes-requested': seller({
+    name: 'Changes needed in the application',
+    topic: 'account',
+    sentWhen: 'when an admin asks for changes in an application',
+  }),
+  'sellers.activity-request.approved': seller({
+    name: 'Business activity change approved',
+    topic: 'account',
+    sentWhen: 'when an admin approves a change of business activity',
+  }),
+  'sellers.activity-request.turned-down': seller({
+    name: 'Business activity change turned down',
+    topic: 'account',
+    sentWhen: 'when an admin turns down a change of business activity',
+  }),
+  'sellers.ai-access-enabled': seller({
+    name: 'Write with AI available',
+    topic: 'account',
+    sentWhen: 'when an admin turns on Write with AI for a seller',
+  }),
+  // ---- sellers: orders ----
+  'notifications.seller-new-order': seller({
+    name: 'New order',
+    topic: 'order',
+    sentWhen: 'when an order with its products is paid',
+  }),
+  'notifications.seller-order-disputed': seller({
+    name: 'Payment dispute',
+    topic: 'order',
+    sentWhen: 'when a payment of one of its orders is disputed',
+  }),
+  // ---- sellers: products ----
+  'notifications.seller-first-product-live': seller({
+    name: 'First product live',
+    topic: 'products',
+    sentWhen: 'once, when its first product goes on sale',
+  }),
+  'notifications.seller-no-product-yet': seller({
+    name: 'Add your first product',
+    topic: 'products',
+    sentWhen: 'once, a week after the approval when there is no product yet',
+  }),
+  'catalog.brand-proposal.approved': seller({
+    name: 'Brand approved',
+    topic: 'products',
+    sentWhen: 'when a brand the seller proposed is approved',
+  }),
+  'catalog.brand-proposal.turned-down': seller({
+    name: 'Brand not accepted',
+    topic: 'products',
+    sentWhen: 'when a brand the seller proposed is turned down',
+  }),
+  'catalog.brand-proposal.merged': seller({
+    name: 'Brand joined with another',
+    topic: 'products',
+    sentWhen: 'when a brand the seller proposed is joined with a listed brand',
+  }),
+  'catalog.attribute-suggestion.approved': seller({
+    name: 'Suggested value added',
+    topic: 'products',
+    sentWhen: 'when an attribute value the seller suggested is added',
+  }),
+  'catalog.attribute-suggestion.mapped': seller({
+    name: 'Suggested value already covered',
+    topic: 'products',
+    sentWhen: 'when another value covers the one the seller suggested',
+  }),
+  'catalog.attribute-suggestion.rejected': seller({
+    name: 'Suggested value not added',
+    topic: 'products',
+    sentWhen: 'when an attribute value the seller suggested is turned down',
+  }),
+  'catalog.topic-suggestion.approved': seller({
+    name: 'Suggested tag added',
+    topic: 'products',
+    sentWhen: 'when a tag the seller suggested is added',
+  }),
+  'catalog.topic-suggestion.mapped': seller({
+    name: 'Suggested tag already covered',
+    topic: 'products',
+    sentWhen: 'when another tag covers the one the seller suggested',
+  }),
+  'catalog.topic-suggestion.rejected': seller({
+    name: 'Suggested tag not added',
+    topic: 'products',
+    sentWhen: 'when a tag the seller suggested is turned down',
+  }),
+  'catalog.variant-request.approved': seller({
+    name: 'Requested variant added',
+    topic: 'products',
+    sentWhen: 'when a variant the seller asked for is added',
+  }),
+  'catalog.variant-request.mapped': seller({
+    name: 'Requested variant already there',
+    topic: 'products',
+    sentWhen: 'when the product already has a variant that fits its request',
+  }),
+  'catalog.variant-request.declined': seller({
+    name: 'Requested variant not added',
+    topic: 'products',
+    sentWhen: 'when a variant the seller asked for is turned down',
+  }),
+  'catalog.category-move': seller({
+    name: 'Product moved to another category',
+    topic: 'products',
+    sentWhen: 'when an admin moves its product to another category',
+  }),
+  'catalog.missing-details': seller({
+    name: 'Products with missing details',
+    topic: 'products',
+    sentWhen: 'when its products lack details buyers filter by',
+  }),
+  // ---- sellers: certificates ----
+  'catalog.certificate-expiry': seller({
+    name: 'Products of an expiring certificate',
+    topic: 'certificates',
+    sentWhen: 'before a product certificate its products rely on ends',
+  }),
+  'certification.decision.approved': seller({
+    name: 'Certificate approved',
+    topic: 'certificates',
+    sentWhen: 'when its certificate is approved',
+  }),
+  'certification.decision.changes-requested': seller({
+    name: 'Certificate needs changes',
+    topic: 'certificates',
+    sentWhen: 'when a reviewer asks for changes to its certificate',
+  }),
+  'certification.decision.declined': seller({
+    name: 'Certificate not accepted',
+    topic: 'certificates',
+    sentWhen: 'when its certificate is declined',
+  }),
+  'certification.decision.revoked': seller({
+    name: 'Certificate revoked',
+    topic: 'certificates',
+    sentWhen: 'when its approved certificate is revoked',
+  }),
+  'certification.issuer-request.issuer-added': seller({
+    name: 'Requested issuer listed',
+    topic: 'certificates',
+    sentWhen: 'when an issuer the seller asked about is added',
+  }),
+  'certification.issuer-request.not-accepted': seller({
+    name: 'Requested issuer not listed',
+    topic: 'certificates',
+    sentWhen: 'when an issuer the seller asked about cannot be added',
+  }),
+  'certification.issuer-derecognised': seller({
+    name: 'Issuer no longer recognised',
+    topic: 'certificates',
+    sentWhen: 'when the issuer of its certificate is no longer recognised',
+  }),
+  'certification.expiry.warning': seller({
+    name: 'Certificate expires soon',
+    topic: 'certificates',
+    sentWhen: 'some weeks before its certificate expires',
+  }),
+  'certification.expiry.expired': seller({
+    name: 'Certificate expired',
+    topic: 'certificates',
+    sentWhen: 'when its certificate has expired',
+  }),
+  // ---- agents ----
+  'identity.mail.invitation.agent': plain({
+    name: 'Invitation to become an agent',
+    recipient: 'agent',
+    topic: 'account',
+    sentWhen: 'when an admin invites an agent',
+  }),
+  // ---- admins and support ----
+  'identity.mail.reset-password.admin': adminSecurity({
+    name: 'Reset password',
+    sentWhen: 'when an admin asks to reset the password',
+  }),
+  'identity.mail.password-changed.admin': adminSecurity({
+    name: 'Password changed',
+    sentWhen: 'when the password of an admin account was changed',
+  }),
+  'identity.mail.other-sessions-signed-out.admin': adminSecurity({
+    name: 'Other devices signed out',
+    sentWhen: 'when an admin signs out all other devices',
+  }),
+  'identity.mail.enrol-second-factor.admin': adminSecurity({
+    name: 'Set up two-step sign-in',
+    sentWhen: 'when an admin has to set up two-step sign-in again',
+  }),
+  'identity.mail.invitation.admin': adminSecurity({
+    name: 'Invitation to the admin panel',
+    sentWhen: 'when an admin invites another admin',
+  }),
+  'identity.mail.second-factor-changed.admin': adminSecurity({
+    name: 'Two-step sign-in changed',
+    sentWhen: 'when two-step sign-in of an admin account changes',
+    states: SECOND_FACTOR_STATES,
+  }),
+  'identity.mail.reviewer-notice.admin': admin({
+    name: 'Seller application waiting',
+    topic: 'operations',
+    sentWhen: 'to the admins who may approve, when a seller submits an application',
+  }),
+  'notifications.offer-queue-backlog-alert': admin({
+    name: 'Offer review queue behind',
+    topic: 'operations',
+    sentWhen: 'to the admins who may approve Offers, when the queue goes past a limit',
+  }),
+  'notifications.seo-indexing-changed': admin({
+    name: 'Search engine listing changed',
+    topic: 'operations',
+    sentWhen: 'when the listing in search engines is turned on or off',
+  }),
+  'notifications.support-message': plain({
+    name: 'Message to support',
+    recipient: 'support',
+    topic: 'operations',
+    sentWhen: 'when somebody writes to support from the site',
+  }),
+} as const satisfies Readonly<Record<string, MailDefinition>>;
+
+/**
+ * Mails that are sent and are not among {@link MAILS}, so not on the page where an admin edits
+ * texts, each with the reason.
+ */
+export const OUTSIDE_MAILS = {
+  'notifications.campaign-email': 'An admin writes its text in the campaign itself.',
+  'notifications.campaign-push-sample':
+    'A test tool: it shows an admin the phone notification of a campaign.',
+  'security.alert': 'The technical team only; the event it is about writes the text.',
+} as const satisfies Readonly<Record<string, string>>;
+
+/** Texts that stand in several mails and are no mail of their own, with the reason. */
+export const SHARED_MAIL_TEXTS = {
+  'notifications.marketing-footer':
+    'Locked: the Spam Act 2003 asks for the sender, a contact and a working unsubscribe link.',
+} as const satisfies Readonly<Record<string, string>>;
+
+export type RegisteredMailId = keyof typeof MAILS;
+export type MailId = RegisteredMailId | keyof typeof OUTSIDE_MAILS;
+
+/** The definition of a mail as the common type, whatever its id. */
+export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id];
+
+/** An id put together at run time, checked: null when no mail has it. */
+export const registeredMailId = (id: string): RegisteredMailId | null =>
+  Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
+
+/** The mails that have typed parts, with them. */
+export const TYPED_MAILS = {
+  ...ORDER_MAILS,
+  ...REMINDER_MAILS,
+  ...AUTOMATIC_MAILS,
+  ...POINTS_MAILS,
+} as const;
+export type TypedMailId = keyof typeof TYPED_MAILS;

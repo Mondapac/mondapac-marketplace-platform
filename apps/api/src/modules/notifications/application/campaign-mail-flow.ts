@@ -72,6 +72,7 @@ export async function sendCampaignMail(
       accountId,
       kind: mail.kind,
       topic: mail.kind,
+      mail: 'notifications.campaign-email',
       subject: text.subject,
       text: text.text,
       translated: own === undefined ? undefined : chosen?.messages,
@@ -109,6 +110,7 @@ export async function sendCampaignMailSample(
         : (await deps.languages.translationCatalogue(context, language))?.messages;
     try {
       await deps.transport.send({
+        mail: 'notifications.campaign-email',
         to: to.value,
         from: deps.policy.mailSender(market),
         subject: `[Test] ${subject}`,

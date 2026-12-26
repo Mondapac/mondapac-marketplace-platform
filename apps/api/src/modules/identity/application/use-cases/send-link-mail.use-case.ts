@@ -202,6 +202,7 @@ export class SendLinkMail extends UseCase<
     } as IdentityMail);
     const sender = policy.mailSender(market);
     await this.deps.transport.send({
+      mail: composed.mail,
       to: recipientOf(account!, input.purpose),
       from: sender,
       subject: composed.subject,

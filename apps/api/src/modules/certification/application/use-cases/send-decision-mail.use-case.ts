@@ -140,6 +140,7 @@ export class SendDecisionMail extends UseCase<
                 ? declinedMail({ typeCode: notice.typeCode, reasonLabel })
                 : revokedMail({ typeCode: notice.typeCode, reasonLabel });
         await deps.transport.send({
+          mail: `certification.decision.${input.decision}`,
           to,
           from: deps.mailPolicy.mailSender(market),
           subject: composed.subject,

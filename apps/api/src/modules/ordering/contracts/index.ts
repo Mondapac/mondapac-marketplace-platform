@@ -108,8 +108,10 @@ export {
   type SellerPopularityTier,
 } from './ordering-ranking.facade';
 export {
+  IN_PROGRESS_STAGES,
   ORDERING_WORK_QUEUE_FACADE,
   type OrderingWorkQueueFacade,
+  type OrdersInProgress,
 } from './ordering-work-queue.facade';
 export {
   MAX_COURIER_FACTS,

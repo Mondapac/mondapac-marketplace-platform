@@ -1,6 +1,10 @@
 import { MANIFEST } from '@mondapac/translation-kit/manifest';
 import type { Manifest } from '@mondapac/translation-kit';
-import type { TranslationManifestSource } from '../application/ports/translation-manifest-source';
+import { MAIL_KEY_MOVES } from '../../../platform/mail/texts/body-carry-over';
+import type {
+  KeyMove,
+  TranslationManifestSource,
+} from '../application/ports/translation-manifest-source';
 
 /**
  * The manifest built with the code (`pnpm --filter @mondapac/translation-kit build` writes it next
@@ -14,5 +18,9 @@ export class BuildTranslationManifestSource implements TranslationManifestSource
       throw new Error('translation manifest is empty: build @mondapac/translation-kit');
     }
     return MANIFEST;
+  }
+
+  moves(): readonly KeyMove[] {
+    return MAIL_KEY_MOVES;
   }
 }
