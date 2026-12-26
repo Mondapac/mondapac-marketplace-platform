@@ -1345,7 +1345,7 @@
       "title": "What sellers can do",
       "p1": "A seller can post one public reply under a review, shown with its date. Replies are checked for contact details, links and abusive words, like reviews.",
       "p2": "A seller can report a review that breaks these rules. A report does not hide the review: a person checks it first.",
-      "p4": "Not in use yet: if a review says that a product made someone sick, and the seller tells us that this is not true, we will hide the review until a person on our team has checked it. We will not hide it only because it is negative. Until this starts, the review stays up while we check.",
+      "p4": "Not in use yet: if a review says a product made someone sick and the seller tells us this is not true, we will hide it until a person has checked it. Until this starts, the review stays up while we check.",
       "p3": "Sellers do not see your email address, phone number or delivery address through reviews."
     },
     "report": {

@@ -98,7 +98,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Prices are in Australian dollars and include GST. Delivery fees and any other charges are shown before you pay. If a price is clearly wrong, we or the seller may cancel that item and refund you."
+                    "text": "Prices are in Australian dollars and include any GST. Delivery fees and any other charges are shown before you pay. If a price is clearly wrong, we or the seller may cancel that item and refund you."
                   }
                 ]
               },
@@ -237,7 +237,7 @@
                 "items": [
                   [
                     {
-                      "text": "It is for your first order on Mondapac, once for each person. If you deleted an account and come back, you don't get it again."
+                      "text": "It is for your first order on Mondapac, once for each person. If you deleted an account and come back, you may not get it again."
                     }
                   ],
                   [
@@ -272,7 +272,7 @@
                   ],
                   [
                     {
-                      "text": "If your payment fails or your whole order is cancelled, you can use the coupon again until its end date. If you return products later, the coupon stays used."
+                      "text": "If your payment fails and the order is cancelled, you can use the coupon again until its end date. If you return products later, the coupon stays used. {{Whether a coupon comes back when a paid order is cancelled in full}}"
                     }
                   ]
                 ]
@@ -297,7 +297,7 @@
                   ],
                   [
                     {
-                      "text": "We check every invite. We compare the delivery address, the phone number and the payment card of the orders. If the same card paid for both, there is no reward. If something else is the same, a person on our team decides."
+                      "text": "We check every invite, for example the delivery address, the phone number and the payment card of the orders. We may refuse a reward, or a person on our team may decide."
                     }
                   ],
                   [
@@ -604,7 +604,20 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We may put customers in groups to choose who gets a discount or, if they agreed to marketing, an email. We use the number and dates of your orders, the area we delivered to and the categories you bought from. We keep the area and the categories for one year. We don't use religion, ethnicity, health or your food preferences to make groups."
+                    "text": "We may put customers in groups to choose who gets a discount or, if they agreed to marketing, an email. We use the number and dates of your orders, the area we delivered to and the categories you bought from. We keep the area and the categories for one year. Our team can also add customers by hand. We don't use religion, ethnicity, health or your food preferences to make groups."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Checks of discounts and rewards"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "To stop misuse, our systems check whether a first-order discount or a reward for inviting a friend was already given. For rewards they compare the delivery address, the phone number and the payment card of orders. They can refuse a discount or a reward on their own. You can ask a person to look at it again through Contact support."
                   }
                 ]
               },
@@ -630,7 +643,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Some features use AI, when they are switched on: the shopping assistant, and tools that help sellers and our team write texts and prepare product photos. The AI service then receives what you type to the assistant. We first hide email addresses, phone numbers and card numbers that we find in it. We use only a service that handles the information in Australia, and that does not keep it or use it to train AI."
+                    "text": "Some features use AI, when they are switched on: the shopping assistant, and tools that help sellers and our team write texts and prepare product photos. The AI service then receives what you type or upload to the assistant, including any health detail you write, and what the assistant looks up for you, such as your cart and the status of your orders. We first hide email addresses, phone numbers and card numbers that we find in it. We use only a service that handles the information in Australia, and that does not keep it or use it to train AI."
                   }
                 ]
               },
@@ -643,7 +656,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "The sellers in your order (your name, delivery address and phone, so they can fill it); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in and, if you allow it, analytics); Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
+                    "text": "The sellers in your order (your first name, a customer code and your note to the shop, but not your address, phone or email); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in, the font in our emails and, if you allow it, analytics); the notification service of your browser, such as Google, Apple, Mozilla or Microsoft, if you turn notifications on; Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
                   }
                 ]
               },
@@ -670,7 +683,7 @@
                   ],
                   [
                     {
-                      "text": "Google (sign-in with Google and, if you allow it, analytics): the United States and other countries where Google has servers."
+                      "text": "Google (sign-in with Google, the font in our emails, browser notifications and, if you allow it, analytics): the United States and other countries where Google has servers."
                     }
                   ],
                   [
@@ -685,7 +698,7 @@
                   ],
                   [
                     {
-                      "text": "{{Email, hosting and support providers, with their countries}}"
+                      "text": "{{Courier partners, other browser notification services, and email, hosting and support providers, with their countries}}"
                     }
                   ]
                 ]
@@ -816,7 +829,7 @@
                   ],
                   [
                     {
-                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel until then. Orders stay for the time above but are no longer linked to you."
+                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. If you still have an open order, a refund on its way or store credit, this must be settled first. You can cancel until then. Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
                     }
                   ],
                   [
@@ -826,7 +839,17 @@
                   ],
                   [
                     {
-                      "text": "{{How long we keep referral history, points history, certificate files of a seller who left, and proof of a seller's GST status}}"
+                      "text": "Chats with the shopping assistant: 30 days. If we choose a longer time for signed-in customers, never more than 12 months. This is also so if you delete your account."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Products you view and words you search while signed in, if you allow personalisation: 12 months."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "{{How long we keep the record of your marketing choices, referral history, points history, certificate files of a seller who left, and proof of a seller's GST status}}"
                     }
                   ]
                 ]
@@ -860,7 +883,7 @@
                     "href": "/cookies"
                   },
                   {
-                    "text": ", unsubscribe from marketing in any marketing email, and delete your account."
+                    "text": ", unsubscribe from marketing in any marketing email, and ask us to delete your account: in your account, when this is switched on there, or through support."
                   }
                 ]
               },
@@ -1304,7 +1327,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We can't pay you until your payout account with Stripe is ready. We hold your money for you and never keep it for ourselves. After 30 days without a payout account, new sales stop. After 60 days we contact you and a person on our team reviews your case. After 90 days: {{Where the money goes after day 90, and from which day we count}}. The stop of sales after 30 days and the review after 60 days are not in use yet."
+                    "text": "We can't pay you until your payout account with Stripe is ready. We hold your money for you and never keep it for ourselves. After 30 days without a payout account, new sales stop. After 60 days we contact you, and your payouts stay on hold while a person on our team reviews your case. After 90 days: {{Where the money goes after day 90}}. {{From which day we count the 30, 60 and 90 days}} The stop of sales after 30 days and the review after 60 days are not in use yet."
                   }
                 ]
               },
@@ -1317,7 +1340,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Your GST status must be true and up to date. If it does not match the Australian Business Register, we show you a warning and ask you to correct it. We don't stop your sales for this reason alone."
+                    "text": "Your GST status must be true and up to date. If it does not match the Australian Business Register, we may ask you to correct it or send proof, and we may not approve a new store until this is settled. Once your store is open, we show you a warning, and we don't stop your sales for this reason alone. The warning is not in use yet."
                   }
                 ]
               },
@@ -1377,7 +1400,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You keep ownership of the photos, texts, logos and other content you add. By accepting these terms, you give us permission, free of charge, to use this content to run and promote Mondapac: to show, copy, edit and translate it, to use it in advertising on our site and elsewhere, and to put the Mondapac name or mark on it. You confirm that you have the right to give us this permission."
+                    "text": "You keep ownership of the photos, texts, logos and other content you add. By accepting these terms, you give us permission, free of charge, to use this content to run and promote Mondapac: to show, copy, edit and translate it, to use it in advertising on our site and elsewhere, and to put the Mondapac name or mark on it. You confirm that you have the right to give us this permission. {{What happens to this permission after you stop selling on Mondapac}}"
                   }
                 ]
               },

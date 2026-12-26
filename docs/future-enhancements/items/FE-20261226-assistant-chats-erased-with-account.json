@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-assistant-chats-erased-with-account",
+  "area": "assistant",
+  "title": "Erase the assistant chats of a deleted account",
+  "desc": "The account erasure has no step for the assistant: chats of a deleted account stay until their period ends (30 days, or 12 months with that setting). The AU Privacy draft says so in section 8. Better: erase them with the account, then change the text.",
+  "src": "PR 2595, reviews by Hassan and Hadi, 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "Before account deletion and the shopping assistant are both on for real buyers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

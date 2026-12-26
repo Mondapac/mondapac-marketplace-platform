@@ -1229,16 +1229,21 @@ false until the tax adviser answers in writing. This PR changes neither. The res
   - A clause about something that is not built or is switched off says "not in use yet" or "when it is
     switched on". Whoever switches it on changes the text in the same change, and also the published page.
     Not in use: invoices in the seller's name, the stop of sales 30 days after new Seller terms, the 30 and
-    60 day steps without a payout account, taking back store credit after fraud, hiding a disputed sickness
+    60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud, hiding a disputed sickness
     review.
   - Periods come from the software: 7 and 14 days (`commissionPayouts.payoutTerms`), 730 days
     (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
     fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
     published Privacy policy first.
-  - Gaps still open: the start of the 7 years; how long referral and points history, certificate files and GST
-    proof are kept; Meta's countries; the email, hosting and support providers; fee details; the money after
-    day 90; the seller's own tax invoice; insurance per food group; the shares when food spoils; who pays
-    when a seller does not refund.
+  - Gaps still open: the start of the 7 years; how long marketing choices, referral and points history,
+    certificate files and GST proof are kept; Meta's countries; the courier, notification, email, hosting and
+    support providers; whether a coupon comes back when a paid order is cancelled; fee details; the money
+    after day 90 and the first day of the count; the seller's own tax invoice; the use of content after a
+    seller leaves; insurance per food group; the shares when food spoils; who pays when a seller does not
+    refund.
+  - Countries come from the companies' own pages, read on 26 Dec 2026: Stripe
+    (stripe.com/en-nz/legal/privacy-center), Mapbox (mapbox.com/legal/privacy), Google
+    (policies.google.com/privacy/frameworks). Read them again before publishing.
 - Help pages (footer pages phase 2, 8 Dec 2026): the same file holds AU starting texts of `help`
   (topics list and 11 questions in the `faq` slot), `help-delivery`, `help-returns` and
   `help-contact`. They have no gap and are not legal pages, so one admin publishes each: open it in

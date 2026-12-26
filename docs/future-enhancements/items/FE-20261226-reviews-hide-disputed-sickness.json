@@ -2,7 +2,7 @@
   "id": "FE-20261226-reviews-hide-disputed-sickness",
   "area": "storefront",
   "title": "Hide a disputed \"made me sick\" review until a person has checked it",
-  "desc": "Lawyer answer 15: when a review says a product made someone sick and the seller tells us it is not true, the review is hidden until a person has checked it. Not built: today a report never hides a review. The Review policy text (sellers.p4 in apps/web/messages/en.json) says \"Not in use yet\"; the change that builds it removes these words, corrects sellers.p2 and report.p2, and moves the test in apps/web/test/review-policy.spec.ts.",
+  "desc": "Lawyer answer 15: when a review says a product made someone sick and the seller tells us it is not true, the review is hidden until a person has checked it. Not built: today a report never hides a review. The Review policy text (sellers.p4 in apps/web/messages/en.json) says \"Not in use yet\"; the change that builds it removes these words, corrects honest.p2, sellers.p2 and report.p2, and moves the test in apps/web/test/review-policy.spec.ts.",
   "src": "PR of the legal drafts after the advisers' answers, 26 Dec 2026",
   "date": "2026-12-26",
   "trig": "Before reviews are switched on for real buyers",
