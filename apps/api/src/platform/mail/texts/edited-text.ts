@@ -126,7 +126,7 @@ const NOTHING_AFTER: readonly MailPart['type'][] = [
 function takesParagraphAfter(parts: readonly MailPart[], id: string): boolean {
   const index = parts.findIndex((part) => part.id === id);
   const part = parts[index];
-  if (part === undefined || NOTHING_AFTER.includes(part.type)) return false;
+  if (part === undefined || 'holdsNext' in part || NOTHING_AFTER.includes(part.type)) return false;
   const next = parts[index + 1];
   return next === undefined || (next.gap === undefined && !next.type.endsWith('-note'));
 }

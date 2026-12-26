@@ -29,8 +29,9 @@ export type MailPartType = TextPartType | ValuePartType | NotePartType;
 
 /**
  * Why nobody may edit a part: `data` is the label of a value of the platform, `safety` a sentence
- * that protects the reader, `shared` a sentence that several mails say in the same words, `condition` a
- * promise or a limit that the buyer may hold us to.
+ * that protects the reader, `shared` a sentence that several mails say in the same words, or one
+ * the layout goes by, `condition` a promise or a limit that the buyer may hold us to, or, to a seller, what a certificate
+ * counts for, what happens to a product and what we check.
  */
 export type MailPartLock = 'data' | 'safety' | 'shared' | 'condition';
 
@@ -58,8 +59,12 @@ export interface TextPart extends PartBase {
   readonly type: TextPartType | NotePartType;
   /** The text opens with a greeting before a colon ("Good news: …"), which the preview line leaves out. */
   readonly greeting?: true;
-  /** May be reworded but not left out: a locked part speaks of what it says. */
+  /** May be reworded but not left out: a locked part speaks of it, or the mail makes no sense without it. */
   readonly keep?: true;
+  /** An admin's paragraph may not stand after it: what follows belongs to it. */
+  readonly holdsNext?: true;
+  /** Left out of the mail when a slot it must hold has no value. */
+  readonly optional?: true;
   /**
    * The slot with rows that the platform writes under the text, one a line: always locked, like the
    * value of a value part. A row "Label: value" is shown as a fact, any other as a paragraph.

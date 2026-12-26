@@ -1,5 +1,6 @@
 import type { MailFamily } from '../layout/email-tokens';
 import type { MailTexts } from './mail-parts';
+import { MAIL_PARTS as CATALOG_MAILS } from './english-parts/catalog-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
@@ -64,13 +65,18 @@ const plain = (base: Base): MailDefinition => ({
 });
 
 /** A mail with typed parts: they hold its family. */
-const typed = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>): MailDefinition => ({
+const typed = (
+  texts: MailTexts,
+  base: Omit<Base, 'family' | 'recipient'> & Partial<Pick<Base, 'recipient'>>,
+): MailDefinition => ({
   access: 'editable',
   recipient: 'customer',
   ...base,
   family: texts.family,
   texts,
 });
+const sellerTyped = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>) =>
+  typed(texts, { ...base, recipient: 'seller' });
 
 const customer = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'customer', ...base });
 const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
@@ -413,78 +419,102 @@ export const MAILS = {
     topic: 'products',
     sentWhen: 'once, a week after the approval when there is no product yet',
   }),
-  'catalog.brand-proposal.approved': seller({
+  'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
     name: 'Brand approved',
     topic: 'products',
     sentWhen: 'when a brand the seller proposed is approved',
   }),
-  'catalog.brand-proposal.turned-down': seller({
-    name: 'Brand not accepted',
-    topic: 'products',
-    sentWhen: 'when a brand the seller proposed is turned down',
-  }),
-  'catalog.brand-proposal.merged': seller({
+  'catalog.brand-proposal.turned-down': sellerTyped(
+    CATALOG_MAILS['catalog.brand-proposal.turned-down'],
+    {
+      name: 'Brand not accepted',
+      topic: 'products',
+      sentWhen: 'when a brand the seller proposed is turned down',
+    },
+  ),
+  'catalog.brand-proposal.merged': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.merged'], {
     name: 'Brand joined with another',
     topic: 'products',
     sentWhen: 'when a brand the seller proposed is joined with a listed brand',
   }),
-  'catalog.attribute-suggestion.approved': seller({
-    name: 'Suggested value added',
-    topic: 'products',
-    sentWhen: 'when an attribute value the seller suggested is added',
-  }),
-  'catalog.attribute-suggestion.mapped': seller({
-    name: 'Suggested value already covered',
-    topic: 'products',
-    sentWhen: 'when another value covers the one the seller suggested',
-  }),
-  'catalog.attribute-suggestion.rejected': seller({
-    name: 'Suggested value not added',
-    topic: 'products',
-    sentWhen: 'when an attribute value the seller suggested is turned down',
-  }),
-  'catalog.topic-suggestion.approved': seller({
-    name: 'Suggested tag added',
-    topic: 'products',
-    sentWhen: 'when a tag the seller suggested is added',
-  }),
-  'catalog.topic-suggestion.mapped': seller({
+  'catalog.attribute-suggestion.approved': sellerTyped(
+    CATALOG_MAILS['catalog.attribute-suggestion.approved'],
+    {
+      name: 'Suggested value added',
+      topic: 'products',
+      sentWhen: 'when an attribute value the seller suggested is added',
+    },
+  ),
+  'catalog.attribute-suggestion.mapped': sellerTyped(
+    CATALOG_MAILS['catalog.attribute-suggestion.mapped'],
+    {
+      name: 'Suggested value already covered',
+      topic: 'products',
+      sentWhen: 'when another value covers the one the seller suggested',
+    },
+  ),
+  'catalog.attribute-suggestion.rejected': sellerTyped(
+    CATALOG_MAILS['catalog.attribute-suggestion.rejected'],
+    {
+      name: 'Suggested value not added',
+      topic: 'products',
+      sentWhen: 'when an attribute value the seller suggested is turned down',
+    },
+  ),
+  'catalog.topic-suggestion.approved': sellerTyped(
+    CATALOG_MAILS['catalog.topic-suggestion.approved'],
+    {
+      name: 'Suggested tag added',
+      topic: 'products',
+      sentWhen: 'when a tag the seller suggested is added',
+    },
+  ),
+  'catalog.topic-suggestion.mapped': sellerTyped(CATALOG_MAILS['catalog.topic-suggestion.mapped'], {
     name: 'Suggested tag already covered',
     topic: 'products',
     sentWhen: 'when another tag covers the one the seller suggested',
   }),
-  'catalog.topic-suggestion.rejected': seller({
-    name: 'Suggested tag not added',
-    topic: 'products',
-    sentWhen: 'when a tag the seller suggested is turned down',
-  }),
-  'catalog.variant-request.approved': seller({
-    name: 'Requested variant added',
-    topic: 'products',
-    sentWhen: 'when a variant the seller asked for is added',
-  }),
-  'catalog.variant-request.mapped': seller({
+  'catalog.topic-suggestion.rejected': sellerTyped(
+    CATALOG_MAILS['catalog.topic-suggestion.rejected'],
+    {
+      name: 'Suggested tag not added',
+      topic: 'products',
+      sentWhen: 'when a tag the seller suggested is turned down',
+    },
+  ),
+  'catalog.variant-request.approved': sellerTyped(
+    CATALOG_MAILS['catalog.variant-request.approved'],
+    {
+      name: 'Requested variant added',
+      topic: 'products',
+      sentWhen: 'when a variant the seller asked for is added',
+    },
+  ),
+  'catalog.variant-request.mapped': sellerTyped(CATALOG_MAILS['catalog.variant-request.mapped'], {
     name: 'Requested variant already there',
     topic: 'products',
     sentWhen: 'when the product already has a variant that fits its request',
   }),
-  'catalog.variant-request.declined': seller({
-    name: 'Requested variant not added',
-    topic: 'products',
-    sentWhen: 'when a variant the seller asked for is turned down',
-  }),
-  'catalog.category-move': seller({
+  'catalog.variant-request.declined': sellerTyped(
+    CATALOG_MAILS['catalog.variant-request.declined'],
+    {
+      name: 'Requested variant not added',
+      topic: 'products',
+      sentWhen: 'when a variant the seller asked for is turned down',
+    },
+  ),
+  'catalog.category-move': sellerTyped(CATALOG_MAILS['catalog.category-move'], {
     name: 'Product moved to another category',
     topic: 'products',
     sentWhen: 'when an admin moves its product to another category',
   }),
-  'catalog.missing-details': seller({
+  'catalog.missing-details': sellerTyped(CATALOG_MAILS['catalog.missing-details'], {
     name: 'Products with missing details',
     topic: 'products',
     sentWhen: 'when its products lack details buyers filter by',
   }),
   // ---- sellers: certificates ----
-  'catalog.certificate-expiry': seller({
+  'catalog.certificate-expiry': sellerTyped(CATALOG_MAILS['catalog.certificate-expiry'], {
     name: 'Products of an expiring certificate',
     topic: 'certificates',
     sentWhen: 'before a product certificate its products rely on ends',
@@ -622,11 +652,13 @@ export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id
 export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
-/** The mails that have typed parts, with them. */
-export const TYPED_MAILS = {
+/** The mails with typed parts that are also sent in the customer's language. */
+export const TRANSLATED_MAILS = {
   ...ORDER_MAILS,
   ...REMINDER_MAILS,
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
 } as const;
+/** The mails that have typed parts, with them. */
+export const TYPED_MAILS = { ...TRANSLATED_MAILS, ...CATALOG_MAILS } as const;
 export type TypedMailId = keyof typeof TYPED_MAILS;

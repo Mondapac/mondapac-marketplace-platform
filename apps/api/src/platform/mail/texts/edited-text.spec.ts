@@ -162,6 +162,12 @@ describe('an edited mail text', () => {
         added: [{ id: 'added-1', after: 'refunded', text: 'Words' }],
       }),
     ).toEqual([['paragraph.misplaced', 'added-1']]);
+    expect(
+      codesOf('catalog.missing-details', {
+        ...unchanged('catalog.missing-details'),
+        added: [{ id: 'added-1', after: 'opening', text: 'Words' }],
+      }),
+    ).toEqual([['paragraph.misplaced', 'added-1']]);
   });
 
   it('answers what the store may hold but nobody can read', () => {

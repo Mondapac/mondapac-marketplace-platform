@@ -3,9 +3,10 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { VariantRequest } from '../../domain/variant-request';
-import { variantRequestNoticeMail } from '../../domain/variant-request-notice';
+import { variantRequestMail } from '../seller-mails';
 import type { AttributeDefinitionStore } from '../ports/attribute-definition.store';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { ProductRepository } from '../ports/product.repository';
@@ -43,6 +44,7 @@ export interface SendVariantRequestNoticesDependencies {
   readonly attributeStore: AttributeDefinitionStore;
   readonly ownerContacts: OfferOwnerContact;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailSettings: OfferOwnerMailSettings;
   readonly policy: CatalogMarketPolicy;
   readonly clock: Clock;
@@ -170,19 +172,20 @@ export class SendVariantRequestNotices extends UseCase<
       }
       const status = request.state.status;
       if (status === 'open') throw new Error('variant-request-notices: an open request');
-      const mail = variantRequestNoticeMail({
-        status,
-        productCode: notice.productCode,
-        described: notice.described,
-        reason: request.state.declineReason,
-      });
+      const edited = await deps.mailTexts.inForce(market);
+      const mail = variantRequestMail(
+        {
+          status,
+          productCode: notice.productCode,
+          described: notice.described,
+          reason: request.state.declineReason,
+        },
+        edited,
+      );
       await deps.mailTransport.send({
-        mail: `catalog.variant-request.${status}`,
+        ...mail,
         to,
         from: deps.mailSettings.sender(market),
-        subject: mail.subject,
-        text: mail.text,
-        family: 'account',
         marketId: market.marketId,
       });
     } catch {

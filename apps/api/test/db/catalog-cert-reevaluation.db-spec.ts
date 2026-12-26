@@ -37,6 +37,7 @@ import type { EventDelivery } from '../../src/platform/events/event-delivery';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { HandledOnce, UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import { NO_EDITED_TEXTS } from '../../src/platform/mail/texts/mail-texts-in-force';
 import {
   FakeClaimEvaluator,
   RecordingOutbox,
@@ -933,6 +934,7 @@ describe.each(TEST_MARKETS)(
           unitOfWork: persistence.unitOfWork,
           notices,
           ownerContacts: { emailOf: (_c, sellerId) => Promise.resolve(addressOf(sellerId)) },
+          mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
           mailTransport: {
             send: (message) => {
               if (message.to === failing) return Promise.reject(new Error('smtp'));

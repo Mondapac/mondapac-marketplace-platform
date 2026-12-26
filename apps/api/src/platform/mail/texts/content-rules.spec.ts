@@ -169,16 +169,31 @@ describe('what an edited mail text may say', () => {
     'Only until 25 December',
     'Ends December 25th',
     'Only until 25/12',
+    'Take 20 off your order',
+    'Take 20-percent off',
+    'Take twenty percent off',
+    'AUD 20 for you',
+    '20 pct less',
+    'Everything half off',
+    'Ends Dec. 25',
+    'Ends 25-Dec',
+    'Ends 25Dec',
+    'Ends December the 25th',
+    'Ends on the 25th',
+    'Ends 1 May',
   ])('leaves amounts and dates of an offer to the platform: %s', (subject) => {
     expect(problems(MARKETING, { subject })).toEqual(['content.fixed-offer']);
   });
 
-  it.each(['Two gifts from 3 sellers', 'A discount for 2'])(
-    'lets a marketing mail say "%s"',
-    (subject) => {
-      expect(problems(MARKETING, { subject })).toEqual([]);
-    },
-  );
+  it.each([
+    'Two gifts from 3 sellers',
+    'A discount for 2',
+    'We are here 24/7',
+    'It takes 2-5 business days',
+    'The 2 may arrive apart',
+  ])('lets a marketing mail say "%s"', (subject) => {
+    expect(problems(MARKETING, { subject })).toEqual([]);
+  });
 
   it('names every fault of a text at once, but reads no words above the limit', () => {
     const wrong = { heading: 'See evil.com', reference: 'x' };
