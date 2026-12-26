@@ -73,10 +73,31 @@ test('the one-time reference does not come back when sign-up closes at the last 
   );
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD);
   // The page reads the Market's switch again, through the router.
-  const refreshed = page.waitForResponse((r) => r.request().headers()['rsc'] !== undefined);
+  const refreshed = page.waitForResponse((r) => {
+    const headers = r.request().headers();
+    return (
+      new URL(r.url()).pathname === '/sign-up/code' &&
+      headers['rsc'] !== undefined &&
+      headers['next-router-prefetch'] === undefined
+    );
+  });
   await page.getByRole('button', { name: 'Save and start' }).click();
   await refreshed;
   await expect(page.getByText(/until we open again/)).toBeVisible();
+  // The router writes its own address back a moment after the answer: watched for a second.
+  for (let look = 0; look < 10; look += 1) {
+    expect(page.url()).toBe(`${PANEL}/sign-up/code`);
+    await page.waitForTimeout(100);
+  }
+});
+
+test('Back from "use another email" shows the code step again', async ({ page }) => {
+  await startOnSellPage(page, address('back'));
+  await page.getByRole('link', { name: 'Wrong address? Use another email' }).click();
+  await expect(page).toHaveURL(`${PANEL}/sign-up`);
+  await expect(page.getByRole('button', { name: 'Create my seller account' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
   await expect(page).toHaveURL(`${PANEL}/sign-up/code`);
 });
 

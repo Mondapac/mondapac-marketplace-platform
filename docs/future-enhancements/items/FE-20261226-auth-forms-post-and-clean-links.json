@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-auth-forms-post-and-clean-links",
+  "area": "users",
+  "title": "Sign-in forms must post, and link tokens must stay out of the address bar, in every app",
+  "desc": "Two findings of Hassan outside sign-up PR 1.2. (1) The seller sign-in form (email, password, second-factor code) has no method=post, nor has any form under apps/admin/src/auth or apps/web/src/account: sent before the page's script runs, a password lands in the URL, the history and access logs. Add method=post to every form with credentials, with a test. (2) apps/admin/src/auth/link-token.ts and apps/web/src/account/link-token.ts are copies of the old hook: a router refresh can write the token back into the address bar. Copy the two-step clean and its test from apps/seller/src/auth/link-token.ts.",
+  "src": "seller sign-up PR 1.2, second review by Hassan (N4, N5)",
+  "date": "2026-12-26",
+  "trig": "Before launch; small, can start now",
+  "prio": "پایین",
+  "status": "موکول"
+}

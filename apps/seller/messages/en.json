@@ -718,14 +718,18 @@
         "title": "Let's start again",
         "body": "This sign-up can't go on here. Ask for a new code; it takes a minute.",
         "body-timeout": "The time to choose a password ran out. Nothing was saved. Enter your name and email again and we'll send a new code.",
-        "help": "Just asked for a code? Wait a minute first. If you entered the right code in another window, go on there. If that window is closed, try again in half an hour.",
+        "help": "Just asked for a code? Wait a minute. Entered it in another window? Go on there, or try again in half an hour.",
         "action": "Start again"
       },
       "resume": {
         "page-title": "Continue your sign-up – Seller account – Mondapac",
         "title": "You have a sign-up open",
-        "body": "It is for <b>{email}</b>.",
+        "body": "It is for <b>{email}</b>. Continue only if that is your address.",
         "action": "Continue with this email"
+      },
+      "locked": {
+        "page-title": "Sign-up paused – Seller account – Mondapac",
+        "title": "Sign-up is paused"
       },
       "closed": {
         "page-title": "Seller sign-up is closed – Mondapac",

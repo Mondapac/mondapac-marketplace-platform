@@ -15,6 +15,8 @@ export type PendingSignUp = (
       /** When the code ends and when a new one may be asked for, by this device's clock. */
       readonly codeEndsAt: number;
       readonly resendAt: number;
+      /** A new code was asked for: whether its mail went out is never known. */
+      readonly askedAgain?: true;
     }
   | { readonly step: 'password'; readonly email: string; readonly endsAt: number }
   /** Too many wrong codes for this address: nothing works for it before `until`. */
@@ -40,6 +42,12 @@ export function forgetSignUp(): void {
   }
 }
 
+/** Another sign-up was asked for in this tab: the kept one goes on only when the person says so. */
+export function askBeforeResume(): void {
+  const open = recallSignUp();
+  if (open !== null && open.step !== 'locked') keepSignUp({ ...open, ask: true });
+}
+
 /** The kept sign-up while it can still go on; anything else is removed. */
 export function recallSignUp(now: number = Date.now()): PendingSignUp | null {
   try {
@@ -54,7 +62,14 @@ export function recallSignUp(now: number = Date.now()): PendingSignUp | null {
         typeof resendAt === 'number' &&
         codeEndsAt + RESEND_WINDOW_MS > now
       )
-        return { step, email, codeEndsAt, resendAt, ...ask };
+        return {
+          step,
+          email,
+          codeEndsAt,
+          resendAt,
+          ...(raw['askedAgain'] === true ? { askedAgain: true as const } : {}),
+          ...ask,
+        };
       if (step === 'password' && typeof endsAt === 'number' && endsAt > now)
         return { step, email, endsAt, ...ask };
       if (step === 'locked' && typeof until === 'number' && until > now)
@@ -63,6 +78,7 @@ export function recallSignUp(now: number = Date.now()): PendingSignUp | null {
     forgetSignUp();
     return null;
   } catch {
+    forgetSignUp();
     return null;
   }
 }

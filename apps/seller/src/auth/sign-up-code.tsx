@@ -19,7 +19,13 @@ import { ProblemBanner } from '../setup/problem-banner.tsx';
 import { FocusHeading } from './focus-heading.tsx';
 import { useLinkToken, type LinkToken } from './link-token.ts';
 import { formErrorKey, passwordRuleKey, type ErrorKey } from './messages-for-errors.ts';
-import { forgetSignUp, keepSignUp, recallSignUp, type PendingSignUp } from './pending-sign-up.ts';
+import {
+  askBeforeResume,
+  forgetSignUp,
+  keepSignUp,
+  recallSignUp,
+  type PendingSignUp,
+} from './pending-sign-up.ts';
 import { SignUpClosed } from './sign-up-closed.tsx';
 import { useFocusFirstInvalid } from './use-focus-first-invalid.ts';
 import { useThrottle } from './use-throttle.ts';
@@ -63,6 +69,10 @@ export function SignUpCode({
   const router = useRouter();
   // Read here, so the reference leaves the address bar also while sign-up is closed.
   const link = useLinkToken();
+  useEffect(() => {
+    // Before any answer: a dropped connection and a reload must not resume another address's sign-up.
+    if (link.state === 'present') askBeforeResume();
+  }, [link]);
   const [justClosed, setJustClosed] = useState(false);
   if (rules === null || justClosed) return <SignUpClosed takeFocus={justClosed} />;
   return (
@@ -242,6 +252,7 @@ const confirmed = (open: CodeSignUp | PasswordSignUp): Step =>
         email: open.email,
         codeEndsAt: open.codeEndsAt,
         resendAt: open.resendAt,
+        ...(open.askedAgain ? { askedAgain: true as const } : {}),
       }
     : { step: 'password', email: open.email, endsAt: open.endsAt };
 
@@ -295,12 +306,12 @@ function EndStep({
 function LockedStep({ current }: { readonly current: LockedSignUp }) {
   const t = useTranslations('identity');
   const ref = useRef<HTMLDivElement>(null);
-  useStepTitle(t('sign-up.code.page-title'));
+  useStepTitle(t('sign-up.locked.page-title'));
   useEffect(() => ref.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus(), []);
   const [hours] = useState(() => Math.max(1, Math.ceil((current.until - Date.now()) / 3_600_000)));
   return (
     <div ref={ref} className="flex flex-col gap-5">
-      <FocusHeading takeFocus={false}>{t('sign-up.code.title')}</FocusHeading>
+      <FocusHeading takeFocus={false}>{t('sign-up.locked.title')}</FocusHeading>
       <ProblemBanner message={t('error.email-code.locked', { email: current.email, hours })} />
       <LinkButton href="/sign-up" className="w-full">
         {t('sign-up.code.action.use-another')}
@@ -374,7 +385,8 @@ function CodeStep({
   const [boxes, setBoxes] = useState(0);
   const [checking, setChecking] = useState(false);
   const [sending, setSending] = useState(false);
-  const [resent, setResent] = useState(false);
+  /** The minutes of the code just asked for; fixed, so the status text is announced once. */
+  const [resent, setResent] = useState<number | null>(null);
   /** No try is left for this code, or the API says it ended. */
   const [spent, setSpent] = useState<'exhausted' | 'expired' | null>(null);
   const [problem, setProblem] = useState<ErrorKey>(null);
@@ -409,7 +421,7 @@ function CodeStep({
     busy.current = true;
     setChecking(true);
     setProblem(null);
-    setResent(false);
+    setResent(null);
     const result = await callApi<
       | { code: 'password-required'; email: string; windowSeconds: number }
       | { code: 'account-exists' }
@@ -465,7 +477,7 @@ function CodeStep({
     busy.current = true;
     setSending(true);
     setProblem(null);
-    setResent(false);
+    setResent(null);
     const result = await callApi<{ expiresInSeconds: number; resendAfterSeconds: number }>(
       'POST',
       `${ROUTE}/resend`,
@@ -475,12 +487,13 @@ function CodeStep({
     setSending(false);
     if (result.ok) {
       setSpent(null);
-      setResent(true);
+      setResent(Math.max(1, Math.ceil(result.body.expiresInSeconds / 60)));
       clearBoxes();
       onStep({
         ...current,
         codeEndsAt: inSeconds(result.body.expiresInSeconds),
         resendAt: inSeconds(result.body.resendAfterSeconds),
+        askedAgain: true,
       });
       return;
     }
@@ -499,6 +512,10 @@ function CodeStep({
     void check(code);
   }
 
+  // The code ended while a message about the boxes was shown: the boxes are gone.
+  const stale =
+    ended !== null &&
+    (problem?.key === 'email-code.invalid' || problem?.key === 'email-code.format');
   const minutes = Math.max(1, Math.ceil((current.codeEndsAt - now) / 60_000));
   const heading = (
     // The first box takes the focus on arrival; it is described by the text under this heading.
@@ -528,9 +545,9 @@ function CodeStep({
           b: strong,
         })}{' '}
         {/* After a new request the status text says it: the API never tells that a mail was held. */}
-        {ended === null && !resent ? t('sign-up.code.works', { minutes }) : null}
+        {ended === null && !current.askedAgain ? t('sign-up.code.works', { minutes }) : null}
       </p>
-      {problem ? (
+      {problem && !stale ? (
         <ProblemBanner message={t(`error.${problem.key}`, problem.values)} />
       ) : ended !== null ? (
         <ProblemBanner message={t(`error.email-code.${ended}`)} />
@@ -556,7 +573,7 @@ function CodeStep({
         ) : null}
         {again}
         <div role="status" className="text-sm text-fg-secondary empty:hidden">
-          {resent ? t('sign-up.code.resent', { minutes }) : null}
+          {resent !== null && ended === null ? t('sign-up.code.resent', { minutes: resent }) : null}
         </div>
         <p className="text-sm text-fg-muted">{t('sign-up.code.help')}</p>
         <TextLink href="/sign-up">{t('sign-up.code.action.other-email')}</TextLink>

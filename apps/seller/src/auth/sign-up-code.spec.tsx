@@ -115,6 +115,43 @@ describe('opening the sign-up', () => {
     expect(await screen.findByRole('heading', { name: 'Choose a password' })).toBeTruthy();
   });
 
+  it('asks first also when the new reference got no answer and the page was loaded again', async () => {
+    const first = await toPassword();
+    first.unmount();
+    arrive('sr1_second');
+    call.mockResolvedValueOnce(refused(0, 'network'));
+    const second = show();
+    await screen.findByRole('button', { name: 'Try again' });
+    second.unmount();
+    show();
+    await screen.findByRole('heading', { name: 'You have a sign-up open' });
+    expect(screen.queryByLabelText('Password')).toBeNull();
+  });
+
+  it('asks first also when the new reference came while sign-up was closed', async () => {
+    const first = await toPassword();
+    first.unmount();
+    arrive('sr1_second');
+    const closed = render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <SignUpCode rules={null} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(recallSignUp()?.ask).toBe(true));
+    closed.unmount();
+    show();
+    expect(await screen.findByRole('heading', { name: 'You have a sign-up open' })).toBeTruthy();
+  });
+
+  it.each(['not json', '{"step":"code"}', '{"step":"password","email":1,"endsAt":9e15}'])(
+    'removes a malformed entry (%s)',
+    (entry) => {
+      sessionStorage.setItem('mp.pending-sign-up', entry);
+      expect(recallSignUp()).toBeNull();
+      expect(sessionStorage).toHaveLength(0);
+    },
+  );
+
   it('forgets the open sign-up when the person wants another email', async () => {
     const { unmount } = await toCode();
     unmount();
@@ -264,14 +301,21 @@ describe('the code', () => {
     );
     expect(sentTo(`${CODE}/resend`)).toHaveLength(1);
     expect(button(/^Send a new code in 0:4/).disabled).toBe(true);
+    // Whether the mail went out is not known, also after a reload.
+    expect(document.body.textContent).not.toContain('more minute');
+    expect(recallSignUp()).toMatchObject({ askedAgain: true });
     await waitFor(() => expect(document.activeElement).toBe(box(1)));
   });
 
   it('replaces the boxes when the code ends while the page is open', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await toCode();
+    call.mockResolvedValueOnce(refused(400, 'code.invalid', { attemptsLeft: 4 }));
+    typeCode('111111');
+    await screen.findByText(/4 tries left/);
     await act(() => vi.advanceTimersByTimeAsync(301_000));
     expect(screen.queryByLabelText('Digit 1 of 6')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('This code has ended. Send a new one.');
     call.mockResolvedValueOnce(refused(400, 'code.expired'));
     fireEvent.click(button('Send a new code'));
     expect(await screen.findByRole('heading', { name: "Let's start again" })).toBeTruthy();
