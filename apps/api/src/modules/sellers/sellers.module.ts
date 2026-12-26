@@ -104,6 +104,14 @@ import {
 import { SELLER_MARKET_POLICY } from './application/ports/seller-market-policy';
 import { SHOP_SLUG_REPOSITORY } from './application/ports/shop-slug.repository';
 import { TAX_PROFILE_REPOSITORY } from './application/ports/tax-profile.repository';
+import {
+  BUYING_GATE_POLICY,
+  BUYING_GATE_READER,
+  BUYING_GATE_STATES,
+  UNREGISTERED_SELLERS_TOPIC,
+  type BuyingGatePolicy,
+  type UnregisteredSellersTopic,
+} from './application/ports/buying-gate';
 import { SELLER_PLACED_ORDERS } from './application/ports/seller-placed-orders';
 import {
   TAX_EVIDENCE_INTAKE,
@@ -133,6 +141,10 @@ import type { RegisterCheckRepository } from './application/ports/register-check
 import type { RegisterLookupPolicy } from './application/ports/register-lookup-policy';
 import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
 import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
+import { OwnBuyingStatus } from './application/use-cases/own-buying-status.use-case';
+import { SweepBuyingGate } from './application/use-cases/sweep-buying-gate.use-case';
+import { OwnBuyingStatusController } from './presentation/own-buying-status.controller';
+import { sweepBuyingGateJob } from './presentation/jobs/sweep-buying-gate.job';
 import { TaxReadinessRead } from './application/use-cases/tax-readiness.use-case';
 import {
   SellerTaxReadinessController,
@@ -511,6 +523,10 @@ const PORT = {
   taxEvidencePolicy: TAX_EVIDENCE_POLICY,
   taxReasons: TAX_REASON_CIPHER,
   placedOrders: SELLER_PLACED_ORDERS,
+  buyingGate: BUYING_GATE_READER,
+  buyingGatePolicy: BUYING_GATE_POLICY,
+  buyingGateStates: BUYING_GATE_STATES,
+  unregisteredTopic: UNREGISTERED_SELLERS_TOPIC,
   taxRegistrations: TAX_REGISTRATION_READER,
   setupProgress: SETUP_PROGRESS_READER,
   outbox: OUTBOX_WRITER,
@@ -666,9 +682,18 @@ const ACTIVITY_REQUEST_DECIDE_PORTS = {
   clock: true,
 } as const;
 
-/** The ports of the may-sell contract (slice 9). */
-const SELLING_ELIGIBILITY_PORTS = {
+/** The ports of the buying gate (ADR-0073 decision 3; tax section PR 0.6). */
+const BUYING_GATE_PORTS = {
   unitOfWork: true,
+  buyingGate: true,
+  buyingGatePolicy: true,
+  unregisteredTopic: true,
+  clock: true,
+} as const;
+
+/** The ports of the may-sell contract (slice 9), the buying gate included. */
+const SELLING_ELIGIBILITY_PORTS = {
+  ...BUYING_GATE_PORTS,
   sellingFacts: true,
   accessReader: true,
   policy: true,
@@ -794,6 +819,7 @@ const REVIEW_DECISION_PORTS = {
     ServiceAreaEditorController,
     SellerHealthController,
     OwnSellerHealthController,
+    OwnBuyingStatusController,
     StoreSettingsController,
     OrderAlertsController,
     StoreHoursController,
@@ -1351,6 +1377,8 @@ const REVIEW_DECISION_PORTS = {
         PORT.registerChecks,
         PORT.registerPolicy,
         IDENTITY_FACADE,
+        PORT.buyingGatePolicy,
+        PORT.unregisteredTopic,
         PORT.clock,
       ],
       useFactory: (
@@ -1364,6 +1392,8 @@ const REVIEW_DECISION_PORTS = {
         registerChecks: RegisterCheckRepository,
         registerPolicy: RegisterLookupPolicy,
         identity: IdentityFacade,
+        buyingGatePolicy: BuyingGatePolicy,
+        unregisteredTopic: UnregisteredSellersTopic,
         clock: Clock,
       ) =>
         new TaxRegistrationRead(gate, {
@@ -1376,10 +1406,25 @@ const REVIEW_DECISION_PORTS = {
           registerChecks,
           registerPolicy,
           actors: changeActorSourceOf(identity),
+          buyingGatePolicy,
+          unregisteredTopic,
           clock,
         }),
     },
-    useCaseProvider(TaxReadinessRead, { unitOfWork: true, taxRecords: true, clock: true }),
+    useCaseProvider(TaxReadinessRead, {
+      unitOfWork: true,
+      taxRecords: true,
+      buyingGatePolicy: true,
+      unregisteredTopic: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnBuyingStatus, BUYING_GATE_PORTS),
+    useCaseProvider(SweepBuyingGate, {
+      ...BUYING_GATE_PORTS,
+      buyingGateStates: true,
+      outbox: true,
+      ids: true,
+    }),
     useCaseProvider(TaxRegistrationDraftPrepare, {
       unitOfWork: true,
       revisions: true,
@@ -2389,6 +2434,7 @@ const REVIEW_DECISION_PORTS = {
         RunSellerHealthRequests,
         PurgeSellerHealth,
         PurgeTaxEvidence,
+        SweepBuyingGate,
         SeedSellerCultures,
         SeedServiceAreas,
         FillOperatingPostcodes,
@@ -2402,6 +2448,7 @@ const REVIEW_DECISION_PORTS = {
         healthRequests: RunSellerHealthRequests,
         purgeHealth: PurgeSellerHealth,
         purgeTaxEvidence: PurgeTaxEvidence,
+        sweepBuyingGate: SweepBuyingGate,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
         fillPostcodes: FillOperatingPostcodes,
@@ -2414,6 +2461,7 @@ const REVIEW_DECISION_PORTS = {
         sellerHealthRequestsJob(healthRequests),
         purgeSellerHealthJob(purgeHealth),
         purgeTaxEvidenceJob(purgeTaxEvidence),
+        sweepBuyingGateJob(sweepBuyingGate),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
         fillOperatingPostcodesJob(fillPostcodes),

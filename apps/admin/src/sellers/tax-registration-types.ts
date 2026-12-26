@@ -78,12 +78,30 @@ export interface TaxChange {
   })[];
 }
 
+export const BUYING_REASONS = [
+  'no-answer',
+  'not-settled',
+  'difference-overdue',
+  'not-registered',
+] as const;
+
+/** Whether the answer keeps buyers from buying (ADR-0073 decision 3). */
+export interface TaxBuying {
+  /** False: the Market has the rule off, and `reason` is what would close the shop. */
+  readonly enforced: boolean;
+  readonly reason: (typeof BUYING_REASONS)[number] | null;
+  /** When a difference closes a shop that is open. */
+  readonly closesAt: string | null;
+}
+
 export interface TaxRegistration {
   readonly sellerId: string;
   readonly stage: 'approved' | 'application' | 'none';
   /** The seller's zone, in which the days are read. */
   readonly zone: string | null;
   readonly answer: TaxAnswer | null;
+  /** Null for a seller that is not approved; an older API does not send it. */
+  readonly buying?: TaxBuying | null;
   /** Newest first, corrected ones included. */
   readonly periods: readonly TaxPeriod[];
   readonly lookup: 'configured' | 'none';

@@ -16,6 +16,8 @@ export {
   SellerCultureStatusChanged,
   // Consumed by search: the shop-level "may contain" changed, re-index the seller's Offers (DA2).
   HandledAllergensChangedEvent,
+  // Consumed by search: a seller closed for buying or opened again (tax section PR 0.6).
+  SellerBuyingGateChanged,
 } from '../domain/events';
 export {
   MAP_STATUSES,

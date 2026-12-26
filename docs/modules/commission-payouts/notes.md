@@ -332,3 +332,8 @@ limit ago, through `CommissionPayoutsWorkQueueFacade.payoutsToApprove`. Definiti
 on their way, paid in the last 7 days, and the next payout run. Meaning and limits: docs/modules/dashboard/notes.md,
 "Money to sellers and Next 7 days". "Paid in" uses `state_changed_at`, which is right only because `paid` is final:
 a new state after `paid` must keep the moment of payment somewhere else first.
+
+## A seller closed for buying is still paid (ADR-0073 decision 3.2; tax section PR 0.6, 2026-12-26)
+
+`SellersSellerPayoutAccess.eligible` reads `approved` of `sellingEligibility`, not `eligible`: a seller whose GST status closes it
+for buying keeps getting the money of the orders it has. Suspension, a missing number and a claim conflict still stop a payout.
