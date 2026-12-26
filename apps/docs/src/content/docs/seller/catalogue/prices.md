@@ -10,7 +10,7 @@ sources:
   - apps/seller/src/catalog/variants-table.tsx
 ---
 
-Every size of an offer has its own price. Customers pay this price, and nothing is added at checkout but delivery. If you are registered for GST, the price includes the GST. You decide it, and you can change it whenever you like.
+Every size of an offer has its own price. Customers pay this price, and nothing is added at checkout but delivery. If you are registered for GST, the price includes any GST due on it. You decide it, and you can change it whenever you like.
 
 - <i class="i-tag"></i> **Where:** open an offer and go to **Sizes, prices and stock**.
 - <i class="i-users"></i> **Who can use it:** members of your team whose role lets them change prices. If your store asks for a code for price changes, you also need two-step verification. See [Your profile, security and sessions](/seller/settings/profile-and-security/).
