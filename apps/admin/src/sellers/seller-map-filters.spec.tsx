@@ -33,6 +33,7 @@ const OPTIONS = {
   ],
   postcodeLabel: 'Postcode' as string | null,
   statuses: ['selling', 'not-selling', 'approved', 'waiting', 'suspended'],
+  reasons: ['no-product', 'no-order', 'paused', 'recent'],
 };
 const PAGE = {
   tab: 'all',
@@ -186,6 +187,28 @@ describe('the seller map filters of the Sellers list', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Value' }), { target: { value: '7d' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(last().body['map']).toEqual({ status: 'selling', period: '7d' }));
+  });
+
+  it('takes a reason alone as who is not selling for it, and saves both', async () => {
+    mount();
+    await openPanel();
+    fireEvent.change(field(), { target: { value: 'reason' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Value' }), {
+      target: { value: 'paused' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(last().body['map']).toEqual({ status: 'not-selling', reason: 'paused' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: /Remove.*Why not selling.*Paused by the store/ }),
+    ).toBeTruthy();
+    const filters = { mapStatus: 'not-selling', reason: 'paused' };
+    const saved = payloadOf({ ...DEFAULT_QUERY, filters });
+    expect(saved).toEqual({ v: 1, view: 'all', filters });
+    expect(queryOf(saved).filters).toEqual(filters);
+    // A reason says nothing about another status.
+    expect(mapBody({ mapStatus: 'selling', reason: 'paused' })).toEqual({ status: 'selling' });
   });
 
   it.each(['selling', 'not-selling'])('removes the status %s with its days', async (mapStatus) => {

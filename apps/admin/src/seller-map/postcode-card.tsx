@@ -110,7 +110,10 @@ export function PostcodeList({
                 style={{ background: TONE_COLOUR[seller.status] }}
               />
               <span className="min-w-0">
-                <a className={`${LINK} break-words max-lg:inline-flex max-lg:min-h-8 max-lg:items-center`} href={`/sellers/${seller.sellerId}`}>
+                <a
+                  className={`${LINK} break-words max-lg:inline-flex max-lg:min-h-8 max-lg:items-center`}
+                  href={`/sellers/${seller.sellerId}`}
+                >
                   {seller.storeName ?? t('seller.no-name')}
                 </a>
                 <span className="block text-fg-muted">{detail(seller)}</span>

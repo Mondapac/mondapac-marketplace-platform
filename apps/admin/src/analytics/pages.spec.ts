@@ -144,9 +144,9 @@ describe('the pages of the dashboard highlights', () => {
   it('names a card the page has', () => {
     const highlighted = ANALYTICS_PAGES.filter((page) => page.highlight !== undefined);
     for (const page of highlighted) expect(page.cards).toHaveProperty(page.highlight!);
-    expect(ANALYTICS_PAGES.filter((page) => !highlighted.includes(page)).map(({ id }) => id)).toEqual(
-      ['seller-map'],
-    );
+    expect(
+      ANALYTICS_PAGES.filter((page) => !highlighted.includes(page)).map(({ id }) => id),
+    ).toEqual(['seller-map']);
   });
 });
 
