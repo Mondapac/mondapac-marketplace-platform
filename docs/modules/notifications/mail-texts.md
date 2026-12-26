@@ -141,6 +141,7 @@ the nine. A test pins this. The parts are cut fine enough to open a sentence lat
   catalogue: the API does not start when one is missing, has other slots, or puts a code or a reason in a subject. An edited
   text cannot do that either: the subject of a mail with a code is locked and slots are checked.
 - A value that is missing stops the send, as before: such a mail never leaves with `{url}` in it.
+
 ## What an edited text may say (`content-rules.ts`, PR 1.1)
 
 Only what an admin wrote is checked: a sentence that the default has in the same part always passes. Words are compared after NFKC

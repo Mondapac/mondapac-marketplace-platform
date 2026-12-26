@@ -98,7 +98,6 @@ const sellerTyped = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>)
 const certificate = (texts: MailTexts, base: Pick<Base, 'name' | 'sentWhen'>) =>
   sellerTyped(texts, { ...base, topic: 'certificates', paragraphs: 'fixed' });
 
-const customer = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'customer', ...base });
 const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
 const admin = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'admin', ...base });
 const adminSecurity = (base: Omit<Base, 'recipient' | 'topic' | 'access'>) =>
@@ -729,7 +728,10 @@ export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id
 export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
-/** The mails with typed parts that are also sent in the customer's language. */
+/**
+ * The mails with typed parts whose texts have translation keys: those to a customer. The account mails of
+ * `identity` are sent in the Market's language until email texts plan PR 1.4.
+ */
 export const TRANSLATED_MAILS = {
   ...ORDER_MAILS,
   ...REMINDER_MAILS,

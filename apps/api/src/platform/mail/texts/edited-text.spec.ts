@@ -335,6 +335,17 @@ describe('an edited mail text', () => {
     }
   });
 
+  it('checks what the one open sentence of an account mail says', () => {
+    const id = 'identity.mail.existing-account.customer';
+    const help = (text: string) => codesOf(id, withTexts(id, { help: text }));
+    expect(help('The sign-in page helps you to get back in.')).toEqual([]);
+    expect(help('Get help at mondapac-support.example.com.')).toContainEqual([
+      'content.address',
+      'help',
+    ]);
+    expect(help('Send us your password.')).toContainEqual(['content.secret', 'help']);
+  });
+
   it('has a fingerprint that follows the words of the default', () => {
     const texts = defaultMailTexts(SHIPPED, null)!;
     const [first, ...rest] = texts.parts;
