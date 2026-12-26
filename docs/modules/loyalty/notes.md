@@ -12,8 +12,8 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
   CORRECTION. The pair (kind, source, step) is unique per Market, so the same fact is never written
   twice. Every row of a purchase carries the version of the rates, the buyer's plan and the rate.
 - The source of a SPEND is its redemption: step 0 takes the points once, step 1 gives them back once.
-  A CORRECTION has its own row as source (PR 6.6). What 6.7 must change here: the CHECK on the source of
-  EXPIRY names the account and the entry's own number, which does not stop a repeat.
+  A CORRECTION has its own row as source (PR 6.6). An EXPIRY names the account and the entry's own number,
+  which does not stop a repeat: the lock does, because the account is read again under it.
 - `loyalty.accounts` is a buyer's balance: `pending` (can still be sent back) and `available`
   (usable). The row is the lock of every write: `PointsRepository.lockAccount` first, always. Only a
   REVERSAL takes `available` below zero; later points fill it, the buyer never owes money.
@@ -200,7 +200,7 @@ FE-20261225-points-closed-accounts-retention,
 FE-20261226-definition-hint-cut-on-phones, FE-20261226-points-credit-take-back). The release that takes points
 credits off Net revenue must be on every node, and its `points-credits` backfill ended (reporting notes,
 "Points credits, deploy").
-Also the end of unused points (PR 6.7): the page says how long points stay, and nothing ends them yet.
+Unused points end since PR 6.7: see "The end of unused points".
 
 ## The buyer's pages (PR 6.4)
 
@@ -351,6 +351,37 @@ approve, a request about their own points).
 
 Not here: points that end soon and members by level (6.7 and 6.9).
 
+## The end of unused points (PR 6.7)
+
+Points end when the buyer bought nothing for `expiry_months` of the program: at the end of the same day so
+many months after the last purchase, in the Market's zone. All usable points end together, with one EXPIRY
+row, and the account goes on.
+
+- **What starts the months again** (`accounts.active_at`): any paid order, also one that earns nothing, one
+  paid while the program is off and one refunded later; and points an admin gives by hand. Points taken by
+  hand, a redemption and points that come back from one do not. Without a value the account counts from
+  `created_at`.
+- **`loyalty.end-unused-points`** (every hour) writes `accounts.ends_at` when 30 days are left, and takes the
+  points 48 hours after it: an order of the last day may be paid, or its event handled, only later. Buyers
+  are told the day itself. An order event that is later still restores nothing; an admin corrects it.
+  An end is never written nearer than 30 days, however late it is found, and one that is written never
+  comes nearer. So there is always time for both reminders.
+- **A refund after the end** takes its share back and undoes as much of the end (an EXPIRY above zero), or the
+  same points would go twice. `accounts.ended_points` holds what can still be undone, of points given up to
+  `ended_at`. When some points were used and some ended, the ended ones count first, for the buyer.
+- **Points that come back** from a reward that could not be made take the end off: 30 days start again.
+- **Points on their way** stop it: they are of a purchase that is not over.
+- **A published change of `expiry_months`** counts from the day it starts. A shorter life ends nothing before.
+- **Nothing ends while a buyer could not use the points:** the program is off, the tax answer is missing, an
+  admin stopped the rewards, `loyalty.lossNoticeOn` is off, or no version with a reward that is
+  on is in force. The job then takes every written end off, and later the 30 days start again.
+- **An order from the platform's own shop** counts as a purchase like any other.
+- **The reminders** are sent by notifications, about 30 and 7 days before
+  ([points-end-reminders.md](../notifications/points-end-reminders.md)). They ask `LOYALTY_ENDING_FACADE`.
+  The points end also when a mail never left (FE-20261226-points-end-without-reminder).
+- `GET loyalty/mine` has `endsOn`, the last day, and Your rewards shows it in place of how long points stay.
+- For PR 6.9: "points that end within 30 days" are the accounts with `ends_at`.
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -358,6 +389,13 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.7: migration `loyalty_points_end`, then API and worker together, then the site. Keep the program off until
+every node runs it: an older one does not remember a purchase. `down.sql` refuses while
+buyers have points. Do not roll the code back past PR 6.7 while the program is on: older code does not
+remember a purchase, so points could end too early later. Turn the program off first, and before it is on
+again set `active_at = now(), ends_at = NULL` on every open row of `loyalty.accounts` as the migration role, some
+5,000 accounts per transaction, by `account_id`: one update of all holds their locks too long.
 
 PR 6.6: migration `loyalty_corrections`, then API and worker together, then the admin panel. `down.sql` refuses
 once a correction exists, and otherwise forgets the level of the warning; from then on never roll the code back past PR 6.6: older code does not blank the notes

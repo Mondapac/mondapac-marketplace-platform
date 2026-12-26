@@ -161,6 +161,17 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
     expect(JSON.stringify(audited)).not.toContain('late');
   });
 
+  it('starts the months of unused points again with points given, not with points taken', async () => {
+    await correct();
+    const endsAt = T0.add({ hours: 5 });
+    const old = { ...points.accounts.get(BUYER)!, activeAt: T0.subtract({ hours: 9000 }), endsAt };
+    points.accounts.set(BUYER, old);
+    await correct({ points: -10 });
+    expect(points.accounts.get(BUYER)).toMatchObject({ activeAt: old.activeAt, endsAt });
+    await correct({ points: 10 });
+    expect(points.accounts.get(BUYER)).toMatchObject({ activeAt: T0, endsAt: null });
+  });
+
   it('corrects once for one key, and refuses the key for something else', async () => {
     const requestKey = uuid(1);
     expect(await said({ requestKey })).toBe('done');

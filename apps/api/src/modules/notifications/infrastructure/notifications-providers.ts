@@ -25,6 +25,11 @@ import {
   POINTS_CHANGE_NOTICE_REPOSITORY,
   type PointsChangeNoticeRepository,
 } from '../application/ports/points-change-notice.repository';
+import {
+  POINTS_END_REMINDER_REPOSITORY,
+  type PointsEndReminderRepository,
+} from '../application/ports/points-end-reminder.repository';
+import { PrismaPointsEndReminderRepository } from './prisma-points-end-reminder.repository';
 import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
 import {
   AUTOMATIC_MAIL_REPOSITORY,
@@ -156,6 +161,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PointsChangeNoticeRepository =>
       new PrismaPointsChangeNoticeRepository(prisma),
+  },
+  {
+    provide: POINTS_END_REMINDER_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PointsEndReminderRepository =>
+      new PrismaPointsEndReminderRepository(prisma),
   },
   {
     provide: REVIEW_REQUEST_REPOSITORY,

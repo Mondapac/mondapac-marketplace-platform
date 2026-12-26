@@ -151,11 +151,14 @@ function moveOf(mailId: string, texts: MailTexts): KeyMove {
   };
 }
 
+/** Mails made after the parts: no translation of them was ever one text. */
+const NEVER_ONE_TEXT: readonly string[] = ['notifications.points-ending'];
+
 /**
  * The moves of the translated mails that were one text. The account mails of `identity` were not: a text of
  * theirs that is still whole kept its key, and one that was cut was cut inside a line, where nobody can tell
  * which words of a translation belong to which part.
  */
 export const MAIL_KEY_MOVES: readonly KeyMove[] = Object.entries(TRANSLATED_MAILS)
-  .filter(([id]) => id.startsWith('notifications.'))
+  .filter(([id]) => id.startsWith('notifications.') && !NEVER_ONE_TEXT.includes(id))
   .map(([id, texts]) => moveOf(id, texts));

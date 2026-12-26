@@ -102,6 +102,8 @@ export interface MyPoints {
   /** Sent with a redemption: the prices the buyer saw. */
   readonly version: number;
   readonly expiryMonths: number | null;
+  /** The last day with the usable points, "2027-03-12", once that is near. */
+  readonly endsOn: string | null;
   /** The cheapest first. */
   readonly rewards: readonly PointsReward[];
   /** Null: none is on. */
@@ -111,6 +113,7 @@ export interface MyPoints {
 }
 
 const CURRENCY = /^[A-Z]{3}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DIGITS = /^[0-9]{1,15}$/;
 const BALANCE = /^-?[0-9]{1,15}$/;
 
@@ -199,7 +202,7 @@ function activitiesOf(value: unknown): MyActivities | null {
  * read. A reward that cannot be shown truly is left out, also one of a plan without a name.
  */
 export function pointsOf(json: Record<string, unknown>): MyPoints | 'none' | undefined {
-  const { name, available, pending, programVersion, currency, expiryMonths } = json;
+  const { name, available, pending, programVersion, currency, expiryMonths, endsOn } = json;
   if (typeof available !== 'string' || !BALANCE.test(available)) return undefined;
   if (typeof pending !== 'string' || !DIGITS.test(pending)) return undefined;
   if (programVersion === null) return 'none';
@@ -222,6 +225,8 @@ export function pointsOf(json: Record<string, unknown>): MyPoints | 'none' | und
     pending: Number(pending),
     version: programVersion,
     expiryMonths: isAbove0(expiryMonths) ? expiryMonths : null,
+    // An API of before PR 6.7 does not send it.
+    endsOn: typeof endsOn === 'string' && DAY.test(endsOn) ? endsOn : null,
     rewards,
     activities: activitiesOf(json.activities),
     redemptions: redemptions.flatMap((entry) => redemptionOf(entry, plans) ?? []),

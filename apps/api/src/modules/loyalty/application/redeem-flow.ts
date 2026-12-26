@@ -4,6 +4,7 @@ import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac
 import { leftInMonth, monthOf, myWays, ONCE_KINDS, waysOn, type MyWay } from '../domain/activities';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
+import { lastDayOf } from '../domain/points-life';
 import { rateFor, type ProgramVersion } from '../domain/program-terms';
 import {
   limitReached,
@@ -15,7 +16,8 @@ import {
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
-import type { ProgramSettings } from './ports/loyalty-policy';
+import { announcedEnd, lifeOf } from './points-life-now';
+import { isOpen } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 
@@ -23,10 +25,6 @@ import { reasonOf } from './run-tally';
 // writes down what was promised; `make-reward.ts` makes the reward right after, as the system.
 
 const logger = new Logger('LoyaltyRedeem');
-
-/** Both switches of the Market's config, as for giving points (R12). */
-export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
-  settings !== null && settings.enabled && settings.taxConfirmed;
 
 /**
  * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
@@ -93,6 +91,8 @@ export interface MyPoints {
   readonly rewards: readonly { readonly reward: Reward; readonly standing: RewardStanding }[];
   /** Points end after this many months without a purchase; null before the program begins. */
   readonly expiryMonths: number | null;
+  /** The last day the usable points can be used, once that is near. */
+  readonly endsOn: string | null;
   /** Points beside those of a purchase; null: none is on. */
   readonly activities: MyActivities | null;
   /** The newest first: how a buyer who lost the id of one finds where the points went. */
@@ -166,6 +166,8 @@ export async function viewMyPoints(
       const taken = await deps.redemptions.takenSince(market, accountId, since);
       const { on } = await deps.redemptions.switchState(market);
       const available = account?.available ?? 0n;
+      const life = await lifeOf(deps, market);
+      const endsAt = life && account && announcedEnd(account, life, now);
       const standingOf = (reward: Reward): RewardStanding => {
         if (!on || !offered.has(reward.id)) return 'NOT_AVAILABLE';
         const limit = limitReached(reward, taken, now, settings.timeZone);
@@ -182,6 +184,7 @@ export async function viewMyPoints(
           .sort((a, b) => a.points - b.points)
           .map((reward) => ({ reward, standing: standingOf(reward) })),
         expiryMonths: version?.expiryMonths ?? null,
+        endsOn: endsAt && lastDayOf(endsAt, settings.timeZone),
         activities: await myActivities(deps, market, accountId, terms, now, {
           timeZone: settings.timeZone,
           hasOrdered,

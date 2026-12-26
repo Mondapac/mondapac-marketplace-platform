@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-end-without-reminder",
+  "area": "users",
+  "title": "Points end although no reminder reached the buyer",
+  "desc": "Hold the end of unused points while the reminders fail for a whole Market, or per buyer until a reminder was sent. Or the owner accepts that points end without one.",
+  "src": "marketing PR 6.7 (reviews)",
+  "date": "2026-12-26",
+  "trig": "before loyalty.enabled",
+  "prio": "پایین",
+  "status": "موکول"
+}

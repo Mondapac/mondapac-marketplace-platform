@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { formatDate } from '../../format/date.ts';
 import { formatNumber } from '../../format/number.ts';
 import { ltr } from '../../i18n/bidi.ts';
 import { EarnMore } from './earn-more.tsx';
@@ -143,8 +144,8 @@ export function Points({
   /** The window before points are used is open: the block has to stay until it is closed. */
   readonly onWindow: (isOpen: boolean) => void;
 }) {
-  const { t, nameOf, titleOf, termsOf, limitsOf } = usePointsWords(creditWaits);
-  const { available, pending, expiryMonths, redemptions } = points;
+  const { t, locale, nameOf, titleOf, termsOf, limitsOf } = usePointsWords(creditWaits);
+  const { available, pending, expiryMonths, endsOn, redemptions } = points;
   const [asked, setAsked] = useState<{
     readonly reward: PointsReward;
     readonly points: MyPoints;
@@ -187,11 +188,15 @@ export function Points({
         ) : available === 0 ? (
           <p>{t('none-body')}</p>
         ) : null}
-        {expiryMonths === null ? null : <p>{t('stay', { months: expiryMonths })}</p>}
+        {endsOn !== null ? (
+          <p>{t('end', { day: formatDate(endsOn, locale, { dateStyle: 'long' }) })}</p>
+        ) : expiryMonths === null ? null : (
+          <p>{t('stay', { months: expiryMonths })}</p>
+        )}
       </div>
       <h3>{t('use-title')}</h3>
       {rewards.length === 0 ? (
-        <p className="rw-note">{t('nothing')}</p>
+        <p className="rw-note">{t(endsOn === null ? 'nothing' : 'nothing-now')}</p>
       ) : (
         <ul className="pt-list">
           {rewards.map((reward) => (

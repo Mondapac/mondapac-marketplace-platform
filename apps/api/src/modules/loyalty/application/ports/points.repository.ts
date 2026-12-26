@@ -56,6 +56,16 @@ export interface PointsRepository {
     after: Id<'Account'> | null,
     limit: number,
   ): Promise<readonly Id<'Account'>[]>;
+  /**
+   * The open accounts whose points may end soon, by account id: those with an end written, and with
+   * `activeBefore` also those with usable points and nothing on its way that bought nothing since.
+   */
+  mayEnd(
+    market: MarketContext,
+    activeBefore: Temporal.Instant | null,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly PointsAccount[]>;
   /** Writes an account's new state with the entries that led to it. */
   saveMovement(
     market: MarketContext,

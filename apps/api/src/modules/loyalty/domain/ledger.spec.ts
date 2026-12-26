@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   closeAccount,
+  endPoints,
   giveOrderPoints,
   settleOrderPoints,
   type PartFacts,
@@ -17,6 +18,9 @@ const empty: PointsAccount = {
   available: 0n,
   lastSeq: 0n,
   closedAt: null,
+  activeAt: T0,
+  endsAt: null,
+  ended: null,
 };
 const part = (sellerOrderId: string, given: bigint, goods = 8000n): OrderPoints => ({
   sellerOrderId: sellerOrderId as Id<'SellerOrder'>,
@@ -144,5 +148,34 @@ describe('the points ledger', () => {
       settleOrderPoints(closed, part('a', 60n), facts({ refundedGoods: 1n }), T0).entries,
     ).toEqual([]);
     expect(() => giveOrderPoints(closed, [part('b', 1n)])).toThrow('closed');
+  });
+});
+
+describe('a refund after unused points ended', () => {
+  const later = T0.add({ hours: 24 * 400 });
+  const gave = giveOrderPoints(empty, [part('a', 100n)]).account;
+  const settled = settleOrderPoints(gave, part('a', 100n), facts({ final: true }), T0);
+  const refund = (account: PointsAccount, refundedGoods: bigint, of = settled.part) =>
+    settleOrderPoints(account, of, facts({ refundedGoods, final: true }), later);
+  const deltas = ({ entries }: { entries: readonly { kind: string; availableDelta: bigint }[] }) =>
+    entries.map(({ kind, availableDelta }) => [kind, availableDelta]);
+
+  it('takes nothing a second time, share by share', () => {
+    const ended = endPoints(settled.account, later).account;
+    const half = refund(ended, 4000n);
+    expect(deltas(half)).toEqual([
+      ['REVERSAL', -50n],
+      ['EXPIRY', 50n],
+    ]);
+    expect(half.account).toMatchObject({ available: 0n, ended: { points: 50n } });
+    const all = refund(half.account, 8000n, half.part);
+    expect(all.account).toMatchObject({ available: 0n, ended: { points: 0n } });
+  });
+
+  it('still takes what was used, and all of points given after the end', () => {
+    const used = { ...settled.account, available: 30n };
+    expect(refund(endPoints(used, later).account, 8000n).account.available).toBe(-70n);
+    const old = { ...settled.account, ended: { points: 500n, at: T0.subtract({ hours: 1 }) } };
+    expect(deltas(refund(old, 8000n))).toEqual([['REVERSAL', -100n]]);
   });
 });

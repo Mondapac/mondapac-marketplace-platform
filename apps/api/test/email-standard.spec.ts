@@ -85,6 +85,7 @@ import {
 import { MAIL_PARTS as AUTOMATIC_MAILS } from '../src/platform/mail/texts/parts/automatic-mails';
 import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
@@ -292,6 +293,19 @@ function pointsChangeSamples(): Sample[] {
     locale: 'en-AU',
   });
   return [{ name: 'notifications-points-change', ...mail }];
+}
+
+/** The reminder that unused points end (marketing PR 6.7). */
+function pointsEndingSamples(): Sample[] {
+  const mail = pointsEndingMail({
+    ending: { points: 1240n, endsAt: Temporal.Instant.from('2027-03-12T13:00:00Z'), months: 12 },
+    pointsName: 'Mondapoint',
+    timeZone: 'Australia/Sydney',
+    pointsUrl: 'https://www.mondapac.com.au/account/rewards',
+    edited: NO_EDITED_TEXTS,
+    locale: 'en-AU',
+  });
+  return [{ name: 'notifications-points-ending', ...mail }];
 }
 
 /** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */
@@ -624,6 +638,7 @@ const LISTED: readonly LaterSample[] = [
     ...typedSamples(),
     ...automaticSamples(),
     ...pointsChangeSamples(),
+    ...pointsEndingSamples(),
     ...campaignSamples(),
     ...sellerNoticeSamples(),
   ].map((sample) => [sample.name, () => Promise.resolve(sample)] as const),

@@ -49,6 +49,8 @@ cannot tell buyers cannot publish a loss.
 Migration `notifications_points_change_notices`, then API and worker together. An API that already allows a
 loss beside an older worker would only delay the mails until the worker is new.
 
+Another mail about points: [points-end-reminders.md](points-end-reminders.md).
+
 ## Later
 
 FE-20261225-points-change-cancelled-mail, FE-20261225-points-notice-late-alert,
