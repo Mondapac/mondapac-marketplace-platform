@@ -1,4 +1,9 @@
 import {
+  PLATFORM_DISCOUNT_TAX_RULE,
+  type PlatformDiscountTaxRule,
+} from '../application/ports/platform-discount-tax-rule';
+import { AdviserPlatformDiscountTaxRule } from './adviser-platform-discount-tax-rule';
+import {
   COURIER_DELIVERY_FACTS_READER,
   type CourierDeliveryFactsReader,
 } from '../application/ports/courier-delivery-facts.reader';
@@ -451,6 +456,10 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SHIPPING_FACADE],
     useFactory: (shipping: ShippingFacade): DeliveryMethodPolicy =>
       new ShippingDeliveryMethodPolicy(shipping),
+  },
+  {
+    provide: PLATFORM_DISCOUNT_TAX_RULE,
+    useFactory: (): PlatformDiscountTaxRule => new AdviserPlatformDiscountTaxRule(),
   },
   {
     provide: ORDER_TAX_CATEGORIES,

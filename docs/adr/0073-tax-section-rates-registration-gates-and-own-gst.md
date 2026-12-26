@@ -320,11 +320,14 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
 2. **It also holds** for points turned into a coupon that Mondapac pays for, and for Mondapac's part of a discount shared with
    the seller. A discount the seller pays lowers the taxable amount, as before.
 3. **Where prices exclude tax**, the tax added on top is worked out on the same amount.
-4. **One place.** `ledgerLineAmount` (`ordering`, `domain/discounts.ts`) gives what the seller is paid for a line
-   before commission; checkout taxes it and the ledger books it. `tax` still computes on the amount
-   it is given. A Market whose own adviser answers otherwise needs its own rule there before its
-   topic `platform-discounts` opens.
-5. **Placed orders keep their frozen tax**; nothing is recomputed. No real order has a discount on goods
+4. **A setting, not a constant** (owner, 2026-12-26: a change of the law must need no code). Each Market has a rule:
+   `does-not-reduce` (this answer, the first value) or `reduces`. `ordering` holds both calculations
+   (`taxableLineAmount`, `domain/discounts.ts`) and asks a port for the rule in force, only when an order has such a
+   discount. No answer is no order. `tax` still computes on the amount it is given.
+   The rule and its history belong to the dated rules of `settings`; the topic `platform-discounts` stays the lock.
+   The seller's pay and Mondapac's commission do not depend on the rule.
+5. **Placed orders keep their frozen tax and the rule it was worked out under** (`orders.platform_discount_tax`); nothing is
+   recomputed, and a change of the rule counts for new orders only. No real order has a discount on goods
    that Mondapac paid, because `gstRulingConfirmed` was never on.
 6. **Not answered, so not changed:**
    - free delivery that Mondapac pays (GST $0.00 or $0.90 on a $9.90 delivery): a delivery is still taxed on what the buyer pays;

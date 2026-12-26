@@ -94,6 +94,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   FakeReferences,
   testReference,
@@ -180,6 +181,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
@@ -1018,15 +1020,22 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     },
   );
 
-  it("keeps the seller's sale whole in the tax report when Mondapac pays the discount", async () => {
+  it.each([
+    ['does-not-reduce', "keeps the seller's sale whole"],
+    ['reduces', 'counts only what the buyer paid'],
+  ] as const)('with the rule %s, %s in the tax report', async (rule) => {
     const sellerId = ids.next<'Seller'>();
-    // 3 × 11.00 with 8.00 off: 1.00 paid by the seller and 7.00 by Mondapac. The tax is on 32.00.
-    const [sold, tax, platform] = [3200n, inclusive ? 291n : 480n, 700n];
+    // 3 × 11.00 with 8.00 off: 1.00 paid by the seller and 7.00 by Mondapac. The tax is on 32.00, or on
+    // 25.00 where that discount reduces it.
+    const platform = 700n;
+    const [sold, tax] =
+      rule === 'reduces' ? [2500n, inclusive ? 227n : 375n] : [3200n, inclusive ? 291n : 480n];
     const o = await paidOrder(sellerId, undefined, {
       alter: (order) => {
         const off = 800n + (inclusive ? 0n : lineTax - tax);
         return {
           ...order,
+          platformDiscountTax: rule,
           total: money(order.total.amount - off, currency),
           sellerOrders: order.sellerOrders.map((part) => ({
             ...part,
@@ -1063,7 +1072,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     if (!sales.ok || !refunds.ok) throw new Error('could not read the facts');
 
     const added = inclusive ? 0n : tax;
-    const goods = { amount: sold - platform + added, tax };
+    const goods = { amount: 2500n + added, tax };
     const sumOf = (lines: readonly { readonly goods: { amount: bigint; tax: bigint } }[]) =>
       lines.reduce(
         (sum, line) => ({
