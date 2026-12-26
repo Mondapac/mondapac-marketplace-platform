@@ -297,10 +297,12 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   area." or "We're not in your area yet." The save still decides; no other area is ever named.
 - **Only what was asked (PR 2.5).** When a reviewer asked for changes, S1 starts with "4 things to fix": per part its
   name, the reason, the reviewer's note, and "Fix". "Fix" opens the step with the focus on that field and the same
-  reason above it. Such a step has "Back" and "Save", and both go to S1. A part with another value than the one we
+  reason above it. A step opened that way has "Back" and "Save", and both go to S1; any other way in goes on as always. Where
+  the region has one time, Store time says that it follows the address. Details still missing get a card of their own
+  below the list. A part with another value than the one we
   were sent says "Changed" and its link "Edit"; that never says the new value is right.
 - **Send again.** "Check and send again" opens Check and send; its button is "Send again". Parts that did not change are
-  named there, and never block: the seller may be right. With everything changed the card title is "What we asked you
+  named there, each with a link to its field, and never block: the seller may be right. With everything changed the card title is "What we asked you
   to change". Nobody asks about the parts that were fine, and they stay as sent.
 
 **3.1a S7 Settings card: minimum order (D 18, slice 20; Reza).** Built from existing `Card`, `Field`, `Input`

@@ -185,6 +185,15 @@ export function SetupHub({
       ...(zone === undefined ? {} : { timeZone: zone }),
     });
   const withdrawal = file.latestWithdrawal;
+  const readyAgain = state === 'changes-needed' && canSubmit && allChanged(asked);
+  const continueRow = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <ButtonLink href={stepHref(current)} variant="primary">
+        {t('account.continue', progress)}
+      </ButtonLink>
+      <p className="text-sm text-fg-muted">{t(`steps.${current}`)}</p>
+    </div>
+  );
   return (
     <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
       <RefreshOnFocus />
@@ -192,25 +201,27 @@ export function SetupHub({
         <SetupHeading title={t('account.title')} />
         <Badge tone={BADGE_TONE[state]}>{t(`account.badge.${state}`)}</Badge>
       </div>
-      <Banner tone={BANNER_TONE[state]} title={t(`account.banner.${state}.title`)}>
+      <Banner
+        tone={BANNER_TONE[state]}
+        title={t(readyAgain ? 'asked.banner-done-title' : `account.banner.${state}.title`)}
+      >
         {t(
           state === 'changes-needed' && asked.length > 0
-            ? allChanged(asked)
+            ? readyAgain
               ? 'asked.banner-done'
               : 'asked.banner'
             : `account.banner.${state}.body`,
         )}
       </Banner>
-      {goOn ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ButtonLink href={stepHref(current)} variant="primary">
-            {t('account.continue', progress)}
-          </ButtonLink>
-          <p className="text-sm text-fg-muted">{t(`steps.${current}`)}</p>
-        </div>
-      ) : null}
+      {goOn && asked.length === 0 ? continueRow : null}
       {asked.length > 0 ? (
         <AskedList asked={asked} identifierLabelKey={identifierLabelKey} canSubmit={canSubmit} />
+      ) : null}
+      {goOn && asked.length > 0 ? (
+        <Card title={t('asked.missing-title')}>
+          <p className="text-sm text-fg-muted">{t('asked.missing-body')}</p>
+          {continueRow}
+        </Card>
       ) : null}
       {!waiting && rejectionReason !== null ? (
         <Card title={t('account.rejection.title')}>
@@ -260,7 +271,10 @@ export function SetupHub({
                 : step.key === 'business' && file.registerResult === 'not-matched'
                   ? t('account.detail-number')
                   : askedIn(step.key, asked) > 0
-                    ? t('asked.step', { count: askedIn(step.key, asked) })
+                    ? [
+                        t('asked.step', { count: askedIn(step.key, asked) }),
+                        ...(count === 0 ? [] : [t('account.detail-fields-left', { count })]),
+                      ].join(' · ')
                     : undefined;
             return (
               <Row

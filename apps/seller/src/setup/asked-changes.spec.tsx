@@ -176,6 +176,7 @@ describe('the list on the account page', () => {
   it('stops asking once everything is changed', () => {
     hub(fileWith([ask('phone', { changed: true }), ask('slug', { changed: true })]));
     expect(screen.getByRole('heading', { name: 'What we asked you to change' })).toBeTruthy();
+    expect(screen.getByText('Ready to send again')).toBeTruthy();
     expect(screen.getByText(/You changed everything we asked about/)).toBeTruthy();
     expect(screen.getByText('2 of 2 changed.')).toBeTruthy();
     expect(screen.queryByText(/thing to fix|things to fix/)).toBeNull();
@@ -199,6 +200,8 @@ describe('the list on the account page', () => {
     hub(fileWith([ask('identifier')], { missing: ['identifier'], identifier: null }));
     expect(screen.queryByRole('link', { name: 'Check and send again' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Continue: step 1 of 4' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Some details are missing' })).toBeTruthy();
+    expect(screen.getByText('1 thing to fix · 1 field left')).toBeTruthy();
   });
 
   it('shows no list while the application waits', () => {
@@ -214,7 +217,12 @@ describe('a step opened from the list', () => {
       .getByText(`Text about ${part}`)
       .closest<HTMLElement>(`[data-asked="${part}"]`)!;
     await waitFor(() => expect(box.contains(document.activeElement)).toBe(true));
-    expect(within(box).getByText('We asked you to change this')).toBeTruthy();
+    expect(within(box).getByText(/^We asked you to change: /)).toBeTruthy();
+    expect(
+      screen.getByRole('group', {
+        name: new RegExp(`We asked you to change.*Text about ${part}$`),
+      }),
+    ).toBe(box);
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
@@ -224,6 +232,14 @@ describe('a step opened from the list', () => {
     view.unmount();
     render(step(fileWith([ask('tax-registration')]), 'tax-registration'));
     await waitFor(() => expect(focused()).toBe(screen.getByRole('radio', { name: 'No' })));
+  });
+
+  it('says why there is nothing to choose where the region has one time', async () => {
+    const one = { ...descriptors, timezones: { QLD: ['Australia/Brisbane'] } };
+    const file = fileWith([ask('timezone')], { zoneOptions: ['Australia/Brisbane'] });
+    render(wrap(<AddressForm file={file} descriptors={one} csrfToken="t" fix="timezone" />));
+    await waitFor(() => expect(focused().dataset['asked']).toBe('timezone'));
+    expect(screen.getByText(/Your store time follows your pickup address/)).toBeTruthy();
   });
 
   it('saves only what changed, then goes back to the list', async () => {
@@ -249,6 +265,8 @@ describe('a step opened from the list', () => {
       ),
     );
     expect(document.activeElement).toBe(document.body);
+    // Not opened from the list: the step goes on as always.
+    expect(screen.getByRole('button', { name: 'Save and continue' })).toBeTruthy();
     expect(fixOf('phone')).toBe('phone');
     for (const other of [undefined, 'toString', '"]', ['phone']]) expect(fixOf(other)).toBeNull();
   });
@@ -268,6 +286,9 @@ describe('Check and send, after changes were asked', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Phone']);
+    expect(within(warning).getByRole('link', { name: 'Phone' }).getAttribute('href')).toBe(
+      fixHref('phone'),
+    );
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account-setup');
   });
 

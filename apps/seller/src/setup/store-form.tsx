@@ -63,7 +63,7 @@ export function StoreForm({
   );
 
   const asked = askedOf(file);
-  const fixing = asked.length > 0;
+  const fixing = fix !== null;
   const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'store',
     version: file.version,

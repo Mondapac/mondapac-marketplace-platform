@@ -35,11 +35,12 @@ export const changesRequestedBody = (
 
 export class OwnRequestedChangeBody extends RequestedChangeBody {
   @ApiProperty({
+    required: false,
     description:
       'Whether the draft has another value for the part than the submission had. It does not say ' +
-      'that the new value is right.',
+      'that the new value is right. Left out when the submission cannot be read.',
   })
-  changed!: boolean;
+  changed?: boolean;
 }
 
 /** The request as its own seller reads it. */

@@ -2,7 +2,7 @@ import { Badge, Banner, Button, Card } from '@mondapac/ui';
 import { formatDate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { askedOf } from './asked-changes.ts';
+import { askedOf, fixHref, isAskedPart } from './asked-changes.ts';
 import { useAskedLabel } from './asked-list.tsx';
 import { StepHeader } from './step-header.tsx';
 import { ButtonLink } from './button-link.tsx';
@@ -211,7 +211,15 @@ export function ReviewSubmit({
           <Banner tone="attention" title={t('sellers.asked.unchanged.title')}>
             <ul className="list-disc ps-5">
               {unchanged.map(({ part }) => (
-                <li key={part}>{labelOf(part)}</li>
+                <li key={part}>
+                  {isAskedPart(part) ? (
+                    <Link href={fixHref(part)} className="underline underline-offset-2">
+                      {labelOf(part)}
+                    </Link>
+                  ) : (
+                    labelOf(part)
+                  )}
+                </li>
               ))}
             </ul>
             <p>{t('sellers.asked.unchanged.body')}</p>

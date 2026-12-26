@@ -81,7 +81,7 @@ export function AddressForm({
   const current = JSON.stringify([address, differs ? registered : null, zone]);
   const [savedAs, setSavedAs] = useState(current);
   const asked = askedOf(file);
-  const fixing = asked.length > 0;
+  const fixing = fix !== null;
   const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'address',
     version: file.version,
@@ -117,6 +117,7 @@ export function AddressForm({
   const chosen = zone !== null && zoneChoices.includes(zone) ? zone : null;
   const storeZone = chosen ?? expectedZone(result?.timezone ?? null, zoneChoices, hint ?? null);
   const zoneError = problem?.fields['timezone'];
+  const zoneAsked = asked.some(({ part }) => part === 'timezone');
   const unresolved = result !== null && !result.outside && result.timezone === null;
 
   function renderAddress(
@@ -262,6 +263,9 @@ export function AddressForm({
           {hint === undefined || storeZone === null ? null : (
             <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
           )}
+          {zoneAsked && hint !== undefined && zoneChoices.length <= 1 ? (
+            <p className="text-sm text-fg">{t('sellers.asked.zone-follows')}</p>
+          ) : null}
         </AskedField>
         {result?.outside && current === savedAs ? (
           <Banner tone="attention" title={t('sellers.address.outside-title')}>

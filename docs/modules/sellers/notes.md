@@ -397,7 +397,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 
 - **`changed`.** Each entry of `changesRequested.changes` in `GET /sellers/my-file` says whether the draft now holds
   another value than the submission the reviewer looked at. It is the seller's own read only; the admin's has no such
-  field. It opens the sealed revision of the seller's own file, and only while a request is open.
+  field. It opens the sealed revision of the seller's own file, and only while a request is open. When that revision
+  cannot be read, `changed` is left out and `sellers.asked-parts-not-compared` is logged; the page still opens.
 - **What it compares.** Draft against revision for the details, the addresses, the tax number and the time zone. The
   activities count as changed when they were sent after the request; the store address when the draft's one is no
   longer held by this seller. So those two still say "changed" when the seller goes back to the old value.

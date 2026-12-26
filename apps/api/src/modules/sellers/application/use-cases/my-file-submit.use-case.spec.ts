@@ -1688,6 +1688,13 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       // The old value typed back is the submitted one again.
       await t.saveGeneral.execute(s.context, GENERAL);
       expect(await changed()).toEqual(['activity', 'slug']);
+
+      // An unreadable submission takes only the hint away, never the page.
+      jest.spyOn(t.sealer, 'open').mockRejectedValueOnce(new Error('unreadable'));
+      const blind = await t.read.execute(s.context, {});
+      const changes = blind.ok ? (blind.value.changesRequested?.changes ?? []) : [];
+      expect(changes.map(({ part }) => part)).toEqual(CHANGE_PARTS);
+      expect(changes.some((change) => 'changed' in change)).toBe(false);
     });
 
     it('fails closed when identity cannot answer and for an unknown seller', async () => {

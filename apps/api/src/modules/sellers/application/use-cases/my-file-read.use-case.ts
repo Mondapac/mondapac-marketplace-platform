@@ -25,6 +25,7 @@ import type { TaxAnswer } from '../../domain/tax-answer';
 import type { ZoneState } from '../../domain/zone';
 import {
   draftRequirementsOf,
+  logDraftFailure,
   logDraftOutcome,
   sellerActorOf,
   type DraftAccessDenied,
@@ -64,7 +65,8 @@ export type { ChangesRequestedView };
 /** The request with, for each part, whether the draft has another value than the submission had. */
 export interface OwnChangesRequestedView extends ChangesRequestedView {
   readonly changes: readonly (ChangesRequestedView['changes'][number] & {
-    readonly changed: boolean;
+    /** Left out when the submission cannot be read: the seller still sees what to change. */
+    readonly changed?: boolean;
   })[];
 }
 
@@ -146,8 +148,11 @@ type BaseView = Omit<
 /** An open changes request as the unit of the read loads it. */
 interface LoadedRequest {
   readonly request: ChangesRequest;
-  readonly revision: BusinessFileRevision;
-  readonly sealed: SealedRevisionContent;
+  /** The submission the request is about; null when it cannot be found. */
+  readonly submission: {
+    readonly revision: BusinessFileRevision;
+    readonly sealed: SealedRevisionContent;
+  } | null;
   readonly elsewhere: ChangedElsewhere;
 }
 
@@ -282,7 +287,7 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
       const { pending, latest, asked } = read.value;
       const base = viewed.value;
       const changesRequested =
-        asked === null ? null : await this.openAsked(market, owner.sellerId, asked, base);
+        asked === null ? null : await this.openAsked(context, owner.sellerId, asked, base);
       if (asked !== null && changesRequested === null) {
         return err({ code: 'sellers.unavailable' });
       }
@@ -329,16 +334,12 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
     if (request === null) return null;
     const revision = await revisions.findById(market, sellerId, revisionId);
     const sealed = await revisions.readSealedContent(market, sellerId, revisionId);
-    if (revision === null || sealed === null) {
-      throw new Error('my-file-read: a changes request without its submission');
-    }
     const activity = await activityRequests.find(market, sellerId);
     // The submission holds its slug until another one is saved.
     const holder = draft.slug === null ? null : await slugs.findBySlug(market, draft.slug);
     return {
       request,
-      revision,
-      sealed,
+      submission: revision === null || sealed === null ? null : { revision, sealed },
       elsewhere: {
         activity:
           activity !== null &&
@@ -350,20 +351,20 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
 
   /** The request in clear, outside any unit; null when the seller's key is destroyed. */
   private async openAsked(
-    market: MarketContext,
+    context: CallContext,
     sellerId: Id<'Seller'>,
     asked: LoadedRequest,
     draft: BaseView,
   ): Promise<OwnChangesRequestedView | null> {
+    const { market } = context;
     const view = await openChangesRequest(this.deps.noteCipher, market, sellerId, asked.request);
-    const content = await this.deps.sealer.open(market, sellerId, asked.sealed);
-    if (view === null || !content.ok) return null;
-    const submitted = {
-      ...content.value,
-      identifier: content.value.identifier?.value ?? null,
-      taxRegistration: asked.revision.taxRegistration,
-      operatingTimezone: asked.revision.operatingTimezone,
-    };
+    if (view === null) return null;
+    const submitted = await this.openSubmitted(market, sellerId, asked.submission);
+    if (submitted === null) {
+      // What changed is only a hint: without it the seller can still correct and send again.
+      logDraftFailure('my-file-read', context, sellerId, 'sellers.asked-parts-not-compared');
+      return view;
+    }
     const now = {
       ...draft.general,
       address: draft.address,
@@ -379,6 +380,28 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         changed: partChanged(change.part, submitted, now, asked.elsewhere),
       })),
     };
+  }
+
+  /** What the seller submitted, as the parts are compared; null when it cannot be read. */
+  private async openSubmitted(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    submission: LoadedRequest['submission'],
+  ) {
+    if (submission === null) return null;
+    const { revision, sealed } = submission;
+    try {
+      const content = await this.deps.sealer.open(market, sellerId, sealed);
+      if (!content.ok) return null;
+      return {
+        ...content.value,
+        identifier: content.value.identifier?.value ?? null,
+        taxRegistration: revision.taxRegistration,
+        operatingTimezone: revision.operatingTimezone,
+      };
+    } catch {
+      return null;
+    }
   }
 
   private async view(

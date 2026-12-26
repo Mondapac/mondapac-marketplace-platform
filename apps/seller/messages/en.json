@@ -1466,6 +1466,7 @@
     "asked": {
       "title": "{count, plural, one {# thing to fix} other {# things to fix}}",
       "title-done": "What we asked you to change",
+      "banner-done-title": "Ready to send again",
       "banner-done": "You changed everything we asked about. Check your details, then send them again.",
       "banner": "Fix what's listed below, then send your application again. Everything else stays as you sent it.",
       "fix": "Fix",
@@ -1477,8 +1478,8 @@
       "progress": "{changed} of {total} changed.",
       "progress-help": "If a detail is already right, you can leave it and send again.",
       "step": "{count, plural, one {# thing to fix} other {# things to fix}}",
-      "field": "We asked you to change this",
-      "field-changed": "You changed this after we asked",
+      "field": "We asked you to change: {name}",
+      "field-changed": "You changed this after we asked: {name}",
       "part": {
         "store-name": "Store name",
         "business-name": "Business name",
@@ -1493,6 +1494,11 @@
         "slug": "Your store address"
       },
       "part-unknown": "Another detail",
+      "part-unknown-help": "Reload the page to see which one. If it still isn't clear, contact us.",
+      "note": "From our reviewer:",
+      "zone-follows": "Your store time follows your pickup address. If the address is right, you can send your application again.",
+      "missing-title": "Some details are missing",
+      "missing-body": "Add them as well. Then you can send your application again.",
       "reason": {
         "incomplete": "Something is missing.",
         "incorrect": "This doesn't look right.",

@@ -83,7 +83,7 @@ export function BusinessForm({
   const [savedValues, setSavedValues] = useState(values);
 
   const asked = askedOf(file);
-  const fixing = asked.length > 0;
+  const fixing = fix !== null;
   const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
     step: 'business',
     version: file.version,
@@ -198,7 +198,7 @@ export function BusinessForm({
       {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card>
-        <AskedField part="identifier" asked={asked}>
+        <AskedField part="identifier" asked={asked} name={identifierLabel}>
           <TextField
             name="identifier"
             label={identifierLabel}

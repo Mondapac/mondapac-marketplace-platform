@@ -50,6 +50,7 @@ export function AskedList({
                 {change.changed === true ? <Badge tone="success">{t('changed')}</Badge> : null}
               </div>
               <AskedReason change={change} />
+              {isAskedPart(change.part) ? null : <p>{t('part-unknown-help')}</p>}
             </div>
             {isAskedPart(change.part) ? (
               <Link

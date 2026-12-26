@@ -21,7 +21,7 @@ export function AskedReason({ change }: { readonly change: RequestedChange }) {
       {key === null ? null : <p>{t(key)}</p>}
       {note === null ? null : (
         <p className="break-words whitespace-pre-wrap">
-          <bdi>{note}</bdi>
+          <span className="font-medium">{t('note')}</span> <bdi>{note}</bdi>
         </p>
       )}
     </>
