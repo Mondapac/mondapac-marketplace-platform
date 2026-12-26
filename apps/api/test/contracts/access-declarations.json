@@ -615,6 +615,10 @@
     "rule": "system"
   },
   {
+    "name": "catalog.purge-seller-drafts",
+    "rule": "system"
+  },
+  {
     "name": "catalog.read-offer-review-queue",
     "rule": "system"
   },
@@ -678,6 +682,10 @@
   {
     "name": "catalog.sell-unit-labels",
     "rule": "anonymous"
+  },
+  {
+    "name": "catalog.seller-draft-work",
+    "rule": "system"
   },
   {
     "name": "catalog.seller-product-owners",
@@ -1764,6 +1772,10 @@
     "rule": "system"
   },
   {
+    "name": "identity.seller-last-activity",
+    "rule": "system"
+  },
+  {
     "name": "identity.seller-sign-ups-started-since",
     "rule": "system"
   },
@@ -2082,6 +2094,10 @@
     "name": "legal.accept-seller-documents",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "legal.erase-seller-acceptances",
+    "rule": "system"
   },
   {
     "name": "legal.marketing-email-consent-of",
@@ -3113,6 +3129,10 @@
     "rule": "system"
   },
   {
+    "name": "pricing.purge-seller-prices",
+    "rule": "system"
+  },
+  {
     "name": "pricing.purge-write-refusal-throttles",
     "rule": "system"
   },
@@ -3126,6 +3146,10 @@
   },
   {
     "name": "pricing.retire-series-for-removed-variant",
+    "rule": "system"
+  },
+  {
+    "name": "pricing.seller-draft-work",
     "rule": "system"
   },
   {
@@ -3758,6 +3782,14 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "sellers.erase-purged-seller-acceptances",
+    "rule": "system"
+  },
+  {
+    "name": "sellers.erase-purged-seller-access",
+    "rule": "system"
+  },
+  {
     "name": "sellers.fill-operating-postcodes",
     "rule": "system"
   },
@@ -3937,6 +3969,10 @@
     "rule": "system"
   },
   {
+    "name": "sellers.purge-abandoned-applications",
+    "rule": "system"
+  },
+  {
     "name": "sellers.purge-expired",
     "rule": "system"
   },
@@ -4049,6 +4085,10 @@
   {
     "name": "sellers.seller-tax-registration",
     "rule": "anonymous"
+  },
+  {
+    "name": "sellers.seller-was-purged",
+    "rule": "system"
   },
   {
     "name": "sellers.selling-eligibility",

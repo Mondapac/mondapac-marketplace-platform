@@ -49,6 +49,8 @@ export interface ReportLine {
   readonly goods: ReportAmount;
   /** The tax rate frozen on the line; null when it was placed before tax was recorded (`tax` is 0). */
   readonly taxRateBps: number | null;
+  /** The platform's share of the discount: what the seller was paid above `goods`. The tax is on it too. */
+  readonly platformDiscount: bigint;
 }
 
 /**
@@ -101,6 +103,8 @@ export interface RefundReportLine {
   readonly goods: ReportAmount;
   /** The tax rate frozen on the order line. */
   readonly taxRateBps: number;
+  /** The platform's share of the discount on these units: what the seller was paid above `goods`. */
+  readonly platformDiscount: bigint;
 }
 
 /** One SUCCEEDED refund, with positive totals; `refundedAt` is when Stripe confirmed it. */

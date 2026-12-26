@@ -17,6 +17,11 @@ export interface SellerTaxLine {
   readonly goods: TaxedAmount;
   /** Null when no tax was saved on the line: its tax is unknown, not 0. */
   readonly rateBps: number | null;
+  /**
+   * The part of the discount Mondapac paid. The seller is paid it on top of `goods`, so it is part of
+   * the seller's sale, and the saved tax is on it too (ADR-0073, addendum of 26 Dec 2026).
+   */
+  readonly platformDiscount: bigint;
 }
 
 /** What the owners say of one document's tax, beside its sale or refund fact. */
@@ -43,7 +48,10 @@ export interface SellerTaxDocument {
   readonly occurredAt: Temporal.Instant;
 }
 
-/** The seller's goods on one document, tax included, each amount in exactly one part. */
+/**
+ * The seller's goods on one document, tax included, each amount in exactly one part: what the buyer
+ * paid plus the discounts Mondapac paid, which is what the seller was paid for them.
+ */
 export interface SellerTaxParts {
   /** Taxed at a rate above 0. */
   readonly taxable: bigint;
@@ -78,8 +86,9 @@ const statusOf = (registered: boolean | null): SellerTaxStatus =>
 
 /**
  * The tax fact of one document, from the values frozen on the order: no rate, registration or
- * category is looked up again. The parts add up to the document's goods and its saved tax, or it
- * throws, so a sum of facts equals the sum of the documents to the minor unit.
+ * category is looked up again. The lines add up to the document's goods and its saved tax, or it
+ * throws, so a sum of facts equals the sum of the documents, and of the discounts Mondapac paid on
+ * them, to the minor unit.
  */
 export function sellerTaxFactOf(
   document: SellerTaxDocument,
@@ -92,18 +101,23 @@ export function sellerTaxFactOf(
   let unregistered = 0n;
   let unrecorded = 0n;
   let tax = 0n;
-  for (const { goods, rateBps } of source.lines) {
+  let paid = 0n;
+  for (const { goods, rateBps, platformDiscount } of source.lines) {
+    if (platformDiscount < 0n) {
+      throw new RangeError(
+        `reporting: ${document.kind} ${document.sourceId} has a negative discount`,
+      );
+    }
+    paid += goods.amount;
     tax += goods.tax;
+    const sold = goods.amount + platformDiscount;
     // The rate first: an amount that was taxed is shown as taxed, whatever the status says.
-    if (rateBps === null) unrecorded += goods.amount;
-    else if (rateBps > 0) taxable += goods.amount;
-    else if (status === 'not-registered') unregistered += goods.amount;
-    else taxFree += goods.amount;
+    if (rateBps === null) unrecorded += sold;
+    else if (rateBps > 0) taxable += sold;
+    else if (status === 'not-registered') unregistered += sold;
+    else taxFree += sold;
   }
-  if (
-    taxable + taxFree + unregistered + unrecorded !== document.goods.amount ||
-    tax !== document.goods.tax
-  ) {
+  if (paid !== document.goods.amount || tax !== document.goods.tax) {
     throw new RangeError(
       `reporting: the tax lines of ${document.kind} ${document.sourceId} do not add up to its goods`,
     );

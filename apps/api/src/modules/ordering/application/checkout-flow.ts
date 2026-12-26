@@ -826,7 +826,7 @@ export async function placeOrder<T>(
     isFirstOrder: !history.value,
     giftHints: step.giftHints === true,
   };
-  // The discounts, the tax on what the buyer pays after them, and the totals (package T2).
+  // The discounts, then the tax and the totals (package T2).
   const keepsRefusedCode = step.keepsRefusedCode === true;
   const tried = await priceWithCode(
     deps,

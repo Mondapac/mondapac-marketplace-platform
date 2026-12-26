@@ -30,6 +30,7 @@ interface SourceLine {
   readonly quantity: number;
   readonly goods: ReportAmount;
   readonly taxRateBps: number | null;
+  readonly platformDiscount: bigint;
 }
 
 const unavailable = (cause: string): SourceUnavailable => ({
@@ -229,6 +230,7 @@ const taxLinesOf = (lines: readonly SourceLine[]): SellerTaxLine[] =>
   lines.map((line) => ({
     goods: { amount: line.goods.amount, tax: line.goods.tax },
     rateBps: line.taxRateBps,
+    platformDiscount: line.platformDiscount,
   }));
 
 const sum = (lines: readonly SourceLine[]): ReportAmount =>
@@ -303,7 +305,7 @@ export function refundSource(
   // than the goods are left as they are: the recorder refuses them (goods must add up).
   if (rest.amount >= 0n && rest.tax >= 0n && (rest.amount > 0n || rest.tax > 0n)) {
     goods.push({ categoryId: UNKNOWN_CATEGORY, goods: rest, units: 0 });
-    taxLines.push({ goods: rest, rateBps: null });
+    taxLines.push({ goods: rest, rateBps: null, platformDiscount: 0n });
   }
   return {
     refund: {

@@ -34,7 +34,7 @@ const toRecord = (row: Row): SellerAcceptanceRecord => ({
 });
 
 /**
- * {@link SellerAcceptanceRepository} on the insert-only `legal.seller_acceptances`, scoped by
+ * {@link SellerAcceptanceRepository} on `legal.seller_acceptances`, which is never updated, scoped by
  * `marketId` and the seller in every `where`.
  */
 export class PrismaSellerAcceptanceRepository implements SellerAcceptanceRepository {
@@ -75,5 +75,18 @@ export class PrismaSellerAcceptanceRepository implements SellerAcceptanceReposit
       where: { marketId: market.marketId, sellerId, id: { in: [...ids] } },
     });
     return rows.map(toRecord);
+  }
+
+  async deleteOf(market: MarketContext, sellerId: Id<'Seller'>, at: Temporal.Instant) {
+    const tx = this.prisma.tx(market);
+    const { marketId, tenantId } = market;
+    await tx.legalPurgedSeller.createMany({
+      data: [{ sellerId, marketId, tenantId, purgedAt: toDate(at) }],
+      skipDuplicates: true,
+    });
+    const { count } = await tx.legalSellerAcceptance.deleteMany({
+      where: { marketId: market.marketId, sellerId },
+    });
+    return count;
   }
 }
