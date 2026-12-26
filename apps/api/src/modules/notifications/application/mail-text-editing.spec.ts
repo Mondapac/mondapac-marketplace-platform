@@ -600,10 +600,25 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       const changes = [{ part: 'heading', before: 'x'.repeat(9000), after: 'y' }];
       const { before, after } = reviewValues(row, changes);
       expect(before).toMatchObject({
-        isShortened: true,
         texts: { heading: `${'x'.repeat(400)}… [shortened]` },
       });
+      // On one side only, so that the page shows it as a change.
+      expect(before).not.toHaveProperty('isShortened');
       expect(after).toMatchObject({ isShortened: true, texts: { heading: 'y' } });
+    });
+
+    it('cuts long words around what changed in them', () => {
+      const row = { mailId: SHIPPED, stateId: null, revision: 0 };
+      const same = 'x'.repeat(500);
+      const changes = Array.from({ length: 9 }, (_, n) => ({
+        part: `part-${n}`,
+        before: `${same}old${same}`,
+        after: `${same}new${same}`,
+      }));
+      const { after } = reviewValues(row, changes);
+      expect((after.texts as Record<string, unknown>)['part-8']).toMatch(
+        /^… xxxxxnewx+… \[shortened\]$/,
+      );
     });
   });
 

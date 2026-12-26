@@ -119,7 +119,8 @@ without states.
   while the switch is off; the draft stays. Who rejects needs the publish key too, and the text it puts back counts for that admin's
   hourly limit. Words that do not fit in a review are cut with a mark (`isShortened`): the history has them all. A rejection
   is `changed-since` when other words, or a later default, are in force.
-- **Emergency return**: works while the switch is off, has no hourly limit, empties misfits as well, and keeps the drafts.
+- **Emergency return**: works while the switch is off, has no hourly limit, empties misfits as well, and keeps the drafts. It does not close open reviews: who
+  rejects the review of an earlier reset puts the text before that reset back.
 - **Told**: every admin with the publish key, the author too, gets the mail `notifications.mail-text-changed` (at most once) and a panel notice
   (`admin.mail-text-changed`). The return of every mail is told once. Neither has a word of the text.
 - **Events**: `notifications.mail-text-changed.v1` (one per text, also in a return) and `notifications.mail-texts-returned.v1`. They

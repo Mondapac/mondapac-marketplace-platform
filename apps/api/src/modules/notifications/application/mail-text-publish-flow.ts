@@ -156,10 +156,23 @@ const MAX_REVIEW_TEXT = 500;
 const REVIEW_CUTS = [Infinity, 400, 200, 100, 40, 10, 0];
 const CUT_MARK = '\u2026 [shortened]';
 
-function reviewText(words: string | null, cut: number): string | null | readonly string[] {
+/** Where a cut text starts: a little before the first sign that the other side does not have. */
+function firstChange({ before, after }: ChangedPart): number {
+  const [old, now] = [[...(before ?? '')], [...(after ?? '')]];
+  const at = now.findIndex((sign, n) => sign !== old[n]);
+  return Math.max(0, (at === -1 ? now.length : at) - 5);
+}
+
+function reviewText(
+  words: string | null,
+  cut: number,
+  from: number,
+): string | null | readonly string[] {
   if (words === null) return null;
   const signs = [...words];
-  if (signs.length > cut) return `${signs.slice(0, cut).join('')}${CUT_MARK}`;
+  if (signs.length > cut) {
+    return `${from > 0 ? '\u2026 ' : ''}${signs.slice(from, from + cut).join('')}${CUT_MARK}`;
+  }
   return signs.length <= MAX_REVIEW_TEXT
     ? words
     : [signs.slice(0, MAX_REVIEW_TEXT).join(''), signs.slice(MAX_REVIEW_TEXT).join('')];
@@ -178,9 +191,9 @@ export function reviewValues(
       email: row.mailId,
       state: row.stateId,
       revision,
-      ...(cut === Infinity ? {} : { isShortened: true }),
+      ...(cut === Infinity || words === 'before' ? {} : { isShortened: true }),
       texts: Object.fromEntries(
-        changes.map((change) => [change.part, reviewText(change[words], cut)]),
+        changes.map((change) => [change.part, reviewText(change[words], cut, firstChange(change))]),
       ),
     });
     return { before: side(row.revision, 'before'), after: side(row.revision + 1, 'after') };
