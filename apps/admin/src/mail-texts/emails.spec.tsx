@@ -405,10 +405,11 @@ describe('readSelection', () => {
 
   it('reads in an order that does not move, and a row once', async () => {
     call.mockClear();
-    call.mockImplementation(((_: string, path: string) =>
+    call.mockImplementation((_: string, path: string) =>
       Promise.resolve(
         ok(page([PLAIN], { hasNext: new URLSearchParams(path.split('?')[1]).get('page') === '1' })),
-      )));
+      ),
+    );
     const found = await readSelection(
       { kind: 'all', query: {} as never, total: 2 } as never,
       () => 'view=all&sort=changed&direction=desc',
