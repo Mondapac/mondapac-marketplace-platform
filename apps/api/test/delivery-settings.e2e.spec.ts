@@ -7,6 +7,9 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { CancelMinimumOrderLimit } from '../src/modules/sellers/application/use-cases/cancel-minimum-order-limit.use-case';
+import { ViewMinimumOrderLimitHistory } from '../src/modules/sellers/application/use-cases/view-minimum-order-limit-history.use-case';
+import { ViewDeliveryLimitHistory } from '../src/modules/shipping/application/use-cases/view-delivery-limit-history.use-case';
 import { ChangeMinimumOrderLimit } from '../src/modules/sellers/application/use-cases/change-minimum-order-limit.use-case';
 import { ViewMinimumOrderLimits } from '../src/modules/sellers/application/use-cases/view-minimum-order-limits.use-case';
 import { MINIMUM_ORDER_LIMITS } from '../src/modules/sellers/domain/minimum-order';
@@ -95,7 +98,13 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
           .overrideProvider(ViewMinimumOrderLimits)
           .useValue(stub('minimum-order'))
           .overrideProvider(ChangeMinimumOrderLimit)
-          .useValue(stub('change-minimum-order')),
+          .useValue(stub('change-minimum-order'))
+          .overrideProvider(CancelMinimumOrderLimit)
+          .useValue(stub('cancel-minimum-order'))
+          .overrideProvider(ViewMinimumOrderLimitHistory)
+          .useValue(stub('minimum-order-history'))
+          .overrideProvider(ViewDeliveryLimitHistory)
+          .useValue(stub('limit-history')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'dset-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -403,14 +412,23 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
   });
 
   describe.each([
-    [`${BASE}/delivery-limits`, DELIVERY_LIMITS[0]!, 'limits', 'change-limit'],
+    [
+      `${BASE}/delivery-limits`,
+      DELIVERY_LIMITS[0]!,
+      'limits',
+      'change-limit',
+      'cancel-limit',
+      'limit-history',
+    ],
     [
       '/sellers/admin/minimum-order-limit',
       MINIMUM_ORDER_LIMITS[0],
       'minimum-order',
       'change-minimum-order',
+      'cancel-minimum-order',
+      'minimum-order-history',
     ],
-  ])('the dated limits of %s', (url, definition, viewed, changed) => {
+  ])('the dated limits of %s', (url, definition, viewed, changed, cancelled, history) => {
     const change = {
       setting: definition.setting,
       amount: '2000',
@@ -482,19 +500,54 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
         expect(res.body).toMatchObject({ code: refusal, details: { fields } });
       }
     });
-  });
 
-  it('cancels a change of a delivery limit by its id', async () => {
-    await boot();
-    next = ok({ id: id(0xe2), startsAt: null });
+    it('cancels a change by its id', async () => {
+      await boot();
+      next = ok({ id: id(0xe2), startsAt: null });
 
-    const res = await call('post', 'admin', `${BASE}/delivery-limits/${id(0xe2)}/cancel`, admin(), {
-      reason: 'Not needed any more',
+      const reason = 'Not needed any more';
+      const res = await call('post', 'admin', `${url}/${id(0xe2)}/cancel`, admin(), { reason });
+
+      expect(res.status).toBe(200);
+      expect(calls).toEqual([{ name: cancelled, input: { id: id(0xe2), reason } }]);
     });
 
-    expect(res.status).toBe(200);
-    expect(calls).toEqual([
-      { name: 'cancel-limit', input: { id: id(0xe2), reason: 'Not needed any more' } },
-    ]);
+    it('answers the history with the amount each change replaced', async () => {
+      await boot();
+      const at = Temporal.Instant.from('2026-10-14T10:00:00Z');
+      next = ok([
+        {
+          version: {
+            id: id(0xe2),
+            setting: definition.setting,
+            amount: 2000n,
+            amountBefore: 1500n,
+            supersedesId: null,
+            reason: 'Agreed with finance',
+            requestedAt: at,
+            requestedBy: id(1),
+            needsApproval: false,
+            approvedAt: null,
+            approvedBy: null,
+            startsAt: at,
+            cancelledAt: null,
+            cancelledBy: null,
+            cancelReason: null,
+          },
+          requestedBy: 'Sara',
+          approvedBy: null,
+          cancelledBy: null,
+        },
+      ]);
+
+      const res = await call('get', 'admin', `${url}/history`, admin());
+
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toMatchObject({
+        changes: [{ before: '1500', amount: '2000', requestedBy: 'Sara' }],
+      });
+      expect(calls.map(({ name }) => name)).toEqual([history]);
+    });
   });
 });

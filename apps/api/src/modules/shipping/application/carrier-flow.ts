@@ -292,9 +292,24 @@ export async function bookCarrierDelivery(
   // Read before a courier is booked: a booking is never lost to a limit that cannot be read.
   const limits = await limitsOrUnreadable(deps, context);
   if (limits === UNREADABLE) return err(UNAVAILABLE);
-  const capable = await capableFleets(deps, context, need);
+  const capable = await capableFleets(deps, context, need, limits);
   if (capable === UNREADABLE) return err(UNAVAILABLE);
   if (capable.length === 0) {
+    // A fleet that was asked before and never answered may hold a booking, whatever it can take now.
+    const asked = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.bookings.findAttempt(market, sellerOrderId)),
+      { readOnly: true },
+    );
+    if (!asked.ok) return err(UNAVAILABLE);
+    if (asked.value !== null) {
+      log(context, 'shipping.carrier-booking', {
+        outcome: 'unknown',
+        fleet: asked.value,
+        sellerOrderId,
+      });
+      return ok('unknown');
+    }
     log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
     return ok('no-carrier');
   }
@@ -335,6 +350,7 @@ export async function bookCarrierDelivery(
     need,
     charged: charged.charged?.fleet ?? null,
     exclude,
+    limits,
     request: routedRequest,
   });
   switch (routed.kind) {

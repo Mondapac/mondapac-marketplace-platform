@@ -75,14 +75,14 @@ margin. The seller flat fee is removed.
   (`delivery_quote_*`, `delivery_margin_amount`).
 - A quote sends the postcode, suburb and region of the saved address only, never free text. The
   street, names and phones go to Drive only at booking.
-- A quote outside the Market's `quoteBounds`, in another currency or that fails is no quote for
+- A quote outside the range in force (an admin limit; `quoteBounds` of the Market file is its start), in another currency or that fails is no quote for
   that method; a method with no fleet is shown as unavailable.
 - Drive's `total` includes tax, so the delivery price is always tax-inclusive, with the tax shown
   apart through the Market TaxStrategy.
-- If the router books a fleet other than the charged one, the platform absorbs the difference up
-  to `shipping.fleetFallbackAbsorbCapMinor` (AU 1000). Above the cap, or when the booked price is
-  unknown, `shipping.delivery-fallback-over-cap.v1` raises the admin notice
-  `admin.delivery-fallback-over-cap`. The buyer is never charged more after payment.
+- If the router books a fleet other than the charged one, the platform absorbs the whole difference.
+  Above the limit in force (an admin limit; it starts at `shipping.fleetFallbackAbsorbCapMinor`,
+  AU 1000), or when the booked price is unknown, `shipping.delivery-fallback-over-cap.v1` raises the
+  admin notice `admin.delivery-fallback-over-cap`. The buyer is never charged more after payment.
 - Fees a fleet charges the platform (cancel, waiting, return) go to `shipping.fleet_fees` through
   `ShippingFacade.recordFleetFee`. Drive does not report such fees today, so the Drive adapter
   has no implementation of it; an adapter that learns of one calls the hook with its

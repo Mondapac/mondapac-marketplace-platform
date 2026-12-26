@@ -18052,11 +18052,11 @@
     "review-section": "Review",
     "limits": {
       "title": "Limits for fleets",
-      "description": "The amounts that keep a wrong price or a costly delivery from going through. A riskier amount starts 72 hours after it is confirmed, so there is time to cancel a mistake.",
+      "description": "Limits on what fleets may charge and carry, and when admins are alerted about extra cost. A change that allows more risk, such as a higher maximum or a lower minimum price, starts 72 hours after it is confirmed. Other changes start at once. Each limit is changed on its own, not with Save.",
       "setting": {
         "fallback-cap": {
-          "name": "Extra cost accepted for a dearer fleet",
-          "help": "When another fleet has to take over a paid delivery, Mondapac pays the difference. Above this amount the delivery still goes ahead, and admins get an alert."
+          "name": "Extra delivery cost before admins are alerted",
+          "help": "When a dearer fleet takes over a paid delivery, Mondapac pays the whole difference. Above this amount the delivery still goes ahead, and admins get an alert."
         },
         "quote-min": {
           "name": "Lowest price a fleet may quote",
@@ -18068,25 +18068,25 @@
         },
         "uber-direct-max-order": {
           "name": "Most valuable order for Uber Direct",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         },
         "zoom2u-max-order": {
           "name": "Most valuable order for Zoom2u",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         },
         "doordash-drive-max-order": {
           "name": "Most valuable order for DoorDash Drive",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         },
         "auspost-max-order": {
           "name": "Most valuable order for Australia Post",
-          "help": "An order worth more is not offered to this fleet. Check the maximum in your contract first."
+          "help": "An order worth more is not offered to this fleet. A lower amount also counts for paid orders that are not booked yet. Before you raise it, check the maximum in your contract."
         }
       }
     },
     "minimum-order": {
       "title": "Minimum order of sellers",
-      "description": "Each seller can set a minimum order for their store. This is the highest amount they can choose.",
+      "description": "Each seller can set a minimum order for their store. This is the highest amount they can choose. A higher amount starts 72 hours after it is confirmed, a lower one at once. It is changed on its own, not with Save.",
       "setting": {
         "minimum-order-max": {
           "name": "Highest minimum order",

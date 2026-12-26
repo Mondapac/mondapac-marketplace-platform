@@ -1429,10 +1429,10 @@ const sellersSchema = z
     approvalRequired: z.boolean(),
     /**
      * The largest minimum order a seller may set, in minor units of the Market currency
-     * (sellers design 18 decision 3; cart design 6.4). Required: a Market never defaults it, and
-     * it is checked in the use case, never a database CHECK (the bound depends on the currency).
-     * This is the starting value: an admin changes it in the panel (Settings, Delivery rules). The maximum
-     * here is the hard limit of `modules/sellers/domain/minimum-order.ts`, so a file cannot pass it either.
+     * (sellers design 18 decision 3; cart design 6.4). Required: a Market never defaults it. This is
+     * the starting value: an admin changes it in the panel (Settings, Delivery rules). The maximum here
+     * is the hard limit of `modules/sellers/domain/minimum-order.ts` and of a database CHECK, the same
+     * number of minor units in every Market: look at it again before a Market with another scale opens.
      */
     minimumOrderMax: z.number().int().min(1).max(1_000_000),
     /**

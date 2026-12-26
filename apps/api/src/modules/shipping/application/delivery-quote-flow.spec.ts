@@ -357,6 +357,26 @@ describe.each([
       expect(drive.quoted.length).toBe(before);
     });
 
+    it('reads the delivery limits once for all the prices, and not at all when they are reused', async () => {
+      let reads = 0;
+      const { limits } = deps;
+      deps = {
+        ...deps,
+        limits: {
+          inForce: (of) => {
+            reads += 1;
+            return limits.inForce(of);
+          },
+        },
+      };
+      const first = await ask();
+      const priced = first.ok ? Object.keys(first.value.get(SELLER)!.quotes) : [];
+      expect(priced.length).toBeGreaterThan(1);
+      expect(reads).toBe(1);
+      await ask();
+      expect(reads).toBe(1);
+    });
+
     it('does not use a price outside the Market bounds or in another currency', async () => {
       bounds = { minMinor: 500, maxMinor: 1200 };
       uber.price = money(1100);
