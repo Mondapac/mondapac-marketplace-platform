@@ -99,5 +99,5 @@ name that it refuses. What happens then: "AI drafts" in [notes.md](notes.md).
 | `not-compared` | nobody read it a second time |
 
 A doubt is no verdict: on the 2,128 Persian drafts of 5 December the checks mark 2 in 100, most of them good
-sentences that use another form of the word. It tells the person who approves where to look, and a doubtful text
-is never approved together with others.
+sentences that use another form of the word. It tells the person who approves where to look. When drafts are
+approved together, the dialog says how many of them have a doubt and shows some of them first.

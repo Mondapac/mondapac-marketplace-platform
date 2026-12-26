@@ -1,5 +1,9 @@
 export const adminRest = [
-  { label: 'Content', icon: 'layout', items: ['admin/content/guest-sign-up-form'] },
+  {
+    label: 'Content',
+    icon: 'layout',
+    items: ['admin/content/guest-sign-up-form', 'admin/content/translations'],
+  },
   {
     label: 'Settings',
     icon: 'sliders',

@@ -30,6 +30,7 @@ export const TRANSLATION_FILTER_KEYS = [
   'claim',
   'placeholders',
   'doubt',
+  'unedited',
 ] as const;
 
 /** The optional columns of the export, besides area, English, translation, uses and status. */
@@ -68,6 +69,8 @@ export interface TranslationGroup {
   readonly mine: boolean;
   readonly approvableByYou: boolean;
   readonly aiDraft: AiDraftMarks | null;
+  /** The words of an AI that a person approved and nobody edited since. */
+  readonly aiWords: boolean;
 }
 
 /** One key as the list joins it: the key, its English and its translation (or none). */
@@ -84,6 +87,8 @@ export interface TranslationKeyRow {
   readonly mine: boolean;
   readonly approvableByYou: boolean;
   readonly aiDraft: AiDraftMarks | null;
+  /** The words of an AI that a person approved and nobody edited since. */
+  readonly aiWords: boolean;
 }
 
 /** What the filter panel, the search box and the tab of a request select. */
@@ -98,6 +103,8 @@ export interface TranslationSelector {
   readonly placeholders: boolean;
   /** Only AI drafts with a doubt. */
   readonly doubt: boolean;
+  /** Only live texts that still have the words of an AI: approved, and edited by nobody since. */
+  readonly unedited: boolean;
 }
 
 /** Rows per built-in view. */

@@ -272,7 +272,8 @@ export function englishClaims(english: string): boolean {
 
 /**
  * The warning of a panel text whose translation holds a claim word that its English does not: it is
- * shown to the person who reads the row, and the row is never approved in bulk. True as well when
+ * shown to the person who reads the row. Approving AI drafts together counts it among the certificate
+ * texts; the list's own bulk approval leaves it out. True as well when
  * the check cannot run. Always false for the other kinds, where such a text is never saved.
  */
 export function hasNewClaim(row: {

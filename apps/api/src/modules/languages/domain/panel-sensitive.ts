@@ -166,16 +166,25 @@ export const PANEL_SENSITIVE_RULES = JSON.stringify([
   DELETES.source,
 ]);
 
-/** Whether a panel text needs a second person. False for a key that belongs to no panel. */
-export function isSensitivePanelKey(catalogueKey: string): boolean {
+export type PanelSensitiveReason = keyof (typeof PANEL_SENSITIVE_PREFIXES)[Panel];
+
+/** Why a panel text is sensitive; empty when it is not, and for a key that belongs to no panel. */
+export function panelSensitiveReasons(catalogueKey: string): readonly PanelSensitiveReason[] {
   const panel = panelOfKey(catalogueKey);
-  if (panel === null) return false;
+  if (panel === null) return [];
   const key = catalogueKey.slice(PANEL_KEY_PREFIX[panel].length);
-  if (
-    Object.values(PANEL_SENSITIVE_PREFIXES[panel]).some((list) =>
-      list.some((p) => key.startsWith(p)),
-    )
-  )
-    return true;
-  return DELETES.test(key) && !LIST_CHROME.test(key);
+  const lists = Object.entries(PANEL_SENSITIVE_PREFIXES[panel]) as [
+    PanelSensitiveReason,
+    readonly string[],
+  ][];
+  const reasons = lists.flatMap(([reason, list]) =>
+    list.some((prefix) => key.startsWith(prefix)) ? [reason] : [],
+  );
+  if (!reasons.includes('deletes') && DELETES.test(key) && !LIST_CHROME.test(key))
+    reasons.push('deletes');
+  return reasons;
 }
+
+/** Whether a panel text needs a second person. False for a key that belongs to no panel. */
+export const isSensitivePanelKey = (catalogueKey: string): boolean =>
+  panelSensitiveReasons(catalogueKey).length > 0;

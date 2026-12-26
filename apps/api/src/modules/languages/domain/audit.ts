@@ -114,8 +114,9 @@ export const TranslationCarriedOver = defineAuditAction({
 });
 
 /**
- * A person approved AI drafts of one panel area together, after reading `sample` of them. One row per unit
- * of work; every text has its own `approve` row in the history. The area's name is free text and not here.
+ * A person approved AI drafts together, after reading `sample` of them: of one place (`kind`) or area, or
+ * of the whole language (no `kind`). One row per unit of work; every text has its own `approve` row in the
+ * history. The area's name is free text and not here. `waiting`: a second person approves them too.
  */
 export const TranslationsApprovedInBulk = defineAuditAction({
   action: 'languages.translations.approved-in-bulk',
@@ -124,9 +125,15 @@ export const TranslationsApprovedInBulk = defineAuditAction({
   actors: ['authenticated'],
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
-    kind: auditField.enumOf(KEY_KINDS),
+    kind: auditField.optional(auditField.enumOf(KEY_KINDS)),
     approved: auditField.integer(),
+    waiting: auditField.optional(auditField.integer()),
+    doubtful: auditField.optional(auditField.integer()),
+    sensitive: auditField.optional(auditField.integer()),
     sample: auditField.integer(),
+    /** Set for the unit with the protected texts of the mails, which takes a two-step code. */
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
   },
 });
 

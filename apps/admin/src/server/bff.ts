@@ -2800,6 +2800,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'claim',
     'placeholders',
     'doubt',
+    'unedited',
     'sort',
     'direction',
     'paging',
@@ -2840,6 +2841,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'claim',
     'placeholders',
     'doubt',
+    'unedited',
   ],
   'languages/admin/translation-list/export': [
     'language',
@@ -2854,6 +2856,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'claim',
     'placeholders',
     'doubt',
+    'unedited',
     'sort',
     'direction',
   ],
@@ -4529,7 +4532,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'languages/admin/translations/ai-draft-parts': { language: /^[a-z]{2,3}$/ },
   'languages/admin/translations/ai-draft-sample': {
     language: /^[a-z]{2,3}$/,
-    kind: /^(admin|seller)$/,
+    kind: /^(site|email|page|admin|seller)$/,
     area: /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/,
   },
   'languages/admin/translation-list': {
@@ -4542,6 +4545,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     claim: /^yes$/,
     placeholders: /^yes$/,
     doubt: /^yes$/,
+    unedited: /^yes$/,
     sort: /^(area|uses|updated|english)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
@@ -4588,6 +4592,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     claim: /^yes$/,
     placeholders: /^yes$/,
     doubt: /^yes$/,
+    unedited: /^yes$/,
   },
   'languages/admin/translation-list/export': {
     language: /^[a-z]{2,3}$/,
@@ -4603,6 +4608,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     claim: /^yes$/,
     placeholders: /^yes$/,
     doubt: /^yes$/,
+    unedited: /^yes$/,
     sort: /^(area|uses|updated|english)$/,
     direction: /^(asc|desc)$/,
   },
@@ -5790,6 +5796,8 @@ export const REQUIRED_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = 
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The translator's file: a bad place, area or file number refuses, never makes a wider file.
   'languages/admin/translations/export',
+  // The AI drafts of one approval: without its place or area the sample would be of the whole language.
+  'languages/admin/translations/ai-draft-sample',
   // The platform offers of a slide: a bad owner or type refuses, never lists sellers' promotions.
   'promotions/admin/promotions',
   // The Promotions list, its counts and its file: a bad filter refuses, never widens the answer.

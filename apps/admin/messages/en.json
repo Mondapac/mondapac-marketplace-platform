@@ -32421,6 +32421,7 @@
           "Keys with the same English text and the same translation are one row; the Uses column counts them, and saving writes the translation for all of them.",
           "Click a translation to edit it. Enter saves and moves down, Tab saves and moves to the next empty text, Esc cancels.",
           "A text with a claim word (halal, allergens, gluten free…) or legal wording waits for a second person; the English shows meanwhile.",
+          "Approve AI drafts… approves the drafts of a language, a place or one area together, after you read a sample. The filter “AI text nobody has edited” finds them again for a translator.",
           "Translator file, at the top right, downloads the texts of one area as an Excel file and takes the filled-in file back."
         ],
         "related": [
@@ -36320,24 +36321,45 @@
     "bulk": {
       "open": "Approve AI drafts…",
       "title": "Approve {language} AI drafts together",
-      "body": "For panel texts without a doubt. Choose an area and read the sample. Texts of the site, emails and pages, and money, certificate and delete texts, are approved one by one in the list.",
+      "body": "Choose the whole language, a place or one area, and read the sample. Approved texts are used like any other translation: where the language is published, people see them within seconds. A translator can correct them later.",
       "loading": "Loading the drafts…",
-      "nothing": "No area holds AI drafts that can be approved together.",
-      "area": "Area",
-      "choose": "Choose an area",
-      "one-area": "{panel} · {area} ({count, plural, one {# text} other {# texts}})",
-      "alone": "{count, plural, one {# more draft of this area is sensitive or has a doubt. Approve it} other {# more drafts of this area are sensitive or have a doubt. Approve them}} in the list.",
+      "nothing": "There are no {language} AI drafts to approve.",
+      "area": "What to approve",
+      "choose": "Choose what to approve",
+      "everything": "Everything in {language} ({count, plural, one {# text} other {# texts}})",
+      "one-place": "All of {place} ({count, plural, one {# text} other {# texts}})",
+      "one-area": "{place} · {area} ({count, plural, one {# text} other {# texts}})",
+      "included": "Among these texts:",
+      "count": {
+        "doubt": "{count, number} with a doubt",
+        "money": "{count, number} about money",
+        "certificate": "{count, number} about certificates or claims",
+        "delete": "{count, number} about deleting"
+      },
+      "counted-twice": "One text can count more than once.",
+      "subject": {
+        "doubt": "Doubt",
+        "money": "Money",
+        "certificate": "Certificate or claim",
+        "delete": "Deleting"
+      },
+      "two-people": "{count, plural, one {# text about consent, cookies or reviews needs} other {# texts about consent, cookies or reviews need}} a second person after your approval.",
+      "coded": "{count, plural, one {# email text is} other {# email texts are}} protected. You will be asked for your two-step code.",
+      "refused": "{count, plural, one {# draft is left out because a check refuses it. Correct it} other {# drafts are left out because a check refuses them. Correct them}} in the list.",
       "sample": "{count, plural, one {This is the only text.} other {A sample of {shown, number} of {count, number} texts.}}",
-      "more": "The area has more: approve these {count, number} first, then the rest.",
+      "more": "There are more: approve these {count, number} first, then the rest.",
       "sample-label": "Sample of the drafts",
       "read": "{count, plural, one {I have read this text and it is right} other {I have read these # texts and they are right}}",
-      "changed": "Some drafts of this area changed, so nothing was approved.",
+      "read-sample": "{count, plural, one {I have read this text} other {I have read these # texts}}. The others are approved without being read one by one",
+      "changed": "Some of these drafts changed, so nothing was approved.",
       "again": "Below is a new sample. Read it before you approve.",
       "stopped": "The approval stopped before the end. Some texts may be approved already.",
       "retry": "Try again",
-      "none-left": "No draft of this area can be approved together any more. Approve the ones that are left one by one in the list.",
-      "wrong": "If one is wrong, cancel and correct it in the list: search for its key.",
+      "none-left": "There is no draft left to approve here.",
+      "only-refused": "A check refuses every draft that is left here. Correct them in the list.",
+      "wrong": "To correct a text, before or after the approval, search for its key in the list. The filter “AI text nobody has edited” shows the approved ones.",
       "skipped": "{count, plural, one {# text changed meanwhile and was} other {# texts changed meanwhile and were}} left as before.",
+      "waiting": "{count, plural, one {# text now needs} other {# texts now need}} a second person.",
       "cancel": "Cancel",
       "confirm": "{count, plural, =0 {Approve} one {Approve # text} other {Approve # texts}}",
       "done": "{count, plural, one {# text approved} other {# texts approved}}"
@@ -36364,7 +36386,8 @@
           "claim": "Has a claim word",
           "placeholders": "Has a placeholder, plural or tag",
           "kind": "Where",
-          "doubt": "AI draft with a doubt"
+          "doubt": "AI draft with a doubt",
+          "unedited": "AI text nobody has edited"
         },
         "kind": {
           "site": "Site",

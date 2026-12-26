@@ -1,46 +1,92 @@
 'use client';
 
-import { Banner, Button, CheckboxRow, Dialog, Select, toast } from '@mondapac/ui';
+import { Badge, Banner, Button, CheckboxRow, Dialog, Select, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { languageLabel } from '../shared/intl.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   AI_DRAFT_PARTS_PATH,
   AI_DRAFT_SAMPLE_PATH,
   AI_DRAFTS_APPROVE_PATH,
   placeOf,
+  TRANSLATION_KINDS,
+  type TranslationKind,
   type TranslationLanguage,
 } from './types.ts';
 import { problemOf } from './writes.ts';
 
 interface DraftPart {
-  readonly kind: 'admin' | 'seller';
+  readonly kind: TranslationKind;
   readonly area: string;
-  /** May be approved together. */
   readonly texts: number;
-  /** Sensitive or doubtful: approved one by one in the list. */
-  readonly alone: number;
 }
 
+/** What one approval is about: the whole language (no kind), a place (no area) or one area. */
+interface Choice {
+  readonly id: string;
+  readonly kind?: TranslationKind;
+  readonly area?: string;
+  readonly label: string;
+}
+
+/** `doubt`: a check doubts the words. The others say what a text is about. */
+const SUBJECTS = ['doubt', 'money', 'certificate', 'delete'] as const;
+type Subject = (typeof SUBJECTS)[number];
+
 interface Sample {
+  /** The texts one approval takes. */
   readonly texts: number;
   readonly more: boolean;
+  readonly subjects: Readonly<Record<Subject, number>>;
+  /** Of the texts: a second person approves them after this. */
+  readonly twoPeople: number;
+  /** Of the texts: protected email texts, which take a two-step code. */
+  readonly coded: number;
+  /** Left out: a check refuses them. */
+  readonly refused: number;
   /** Names exactly these texts; the API approves nothing when one of them changed. */
   readonly digest: string;
   readonly sample: readonly {
     readonly key: string;
     readonly english: string;
     readonly text: string;
+    readonly subjects: readonly Subject[];
   }[];
 }
 
-const idOf = (part: DraftPart): string => `${part.kind}:${part.area}`;
+const sum = (parts: readonly DraftPart[]): number =>
+  parts.reduce((total, { texts }) => total + texts, 0);
+
+/** What the person approves without reading it one by one, in numbers. */
+function Included({ sample }: { readonly sample: Sample }) {
+  const t = useTranslations('translations.bulk');
+  const counted = SUBJECTS.filter((subject) => sample.subjects[subject] > 0);
+  return (
+    <>
+      {counted.length === 0 ? null : (
+        <Banner tone="attention">
+          <p>{t('included')}</p>
+          <ul className="list-disc ps-5">
+            {counted.map((subject) => (
+              <li key={subject}>{t(`count.${subject}`, { count: sample.subjects[subject] })}</li>
+            ))}
+          </ul>
+          {counted.length > 1 ? <p>{t('counted-twice')}</p> : null}
+        </Banner>
+      )}
+      {sample.twoPeople > 0 ? <p>{t('two-people', { count: sample.twoPeople })}</p> : null}
+      {sample.coded > 0 ? <p>{t('coded', { count: sample.coded })}</p> : null}
+      {sample.refused > 0 ? <p>{t('refused', { count: sample.refused })}</p> : null}
+    </>
+  );
+}
 
 /**
- * Approves the AI drafts of one area of a panel together (translation plan 2.1): choose the area, read
- * the sample the API picked, say that it is right, approve. Texts of the site, mails and pages, and
- * sensitive or doubtful ones, are never among them: they stay in the list, one by one.
+ * Approves AI drafts together (translation plan 2.1; owner decision of 26 Dec 2026): choose the whole
+ * language, a place or one area, see how many of the texts are doubtful or sensitive, read the sample the
+ * API picked, approve. A translator corrects texts later: the list has a filter for them.
  */
 export function ApproveDraftsDialog({
   language,
@@ -57,6 +103,7 @@ export function ApproveDraftsDialog({
   const locale = useLocale();
   const t = useTranslations('translations.bulk');
   const kinds = useTranslations('translations.list.filter.kind');
+  const guardedCall = useGuardedCall();
   const errors = useTranslations('translations.error');
   const [parts, setParts] = useState<readonly DraftPart[] | null>(null);
   const [chosen, setChosen] = useState('');
@@ -65,14 +112,14 @@ export function ApproveDraftsDialog({
   const [pending, setPending] = useState(false);
   /** A request that failed: a key under `translations.error`. */
   const [problem, setProblem] = useState<string | null>(null);
-  /** Why there is a new sample. It stays until another area is chosen or the approval is done. */
+  /** Why there is a new sample. It stays until another part is chosen or the approval is done. */
   const [notice, setNotice] = useState<'changed' | 'stopped' | null>(null);
   /** Counts the reasons shown: the same one twice takes the focus twice. */
   const [raised, setRaised] = useState(0);
   const cancel = useRef<HTMLButtonElement | null>(null);
   const banner = useRef<HTMLDivElement | null>(null);
   const inFlight = useRef(false);
-  /** The answer of an area that is not chosen any more is dropped. */
+  /** The answer of a part that is not chosen any more is dropped. */
   const asked = useRef('');
 
   const fail = useCallback((failure: ApiFailure) => {
@@ -96,11 +143,30 @@ export function ApproveDraftsDialog({
     void load();
   }, [load]);
 
-  const open = (parts ?? []).filter((part) => part.texts > 0);
-  const part = open.find((each) => idOf(each) === chosen);
+  const name = languageLabel(language, locale);
+  const places = TRANSLATION_KINDS.map((kind) => ({
+    kind,
+    areas: (parts ?? []).filter((each) => each.kind === kind && each.texts > 0),
+  })).filter(({ areas }) => areas.length > 0);
+  const choices: readonly Choice[] = [
+    // With one place, its own line says the same.
+    ...(places.length > 1
+      ? [{ id: 'all', label: t('everything', { language: name, count: sum(parts ?? []) }) }]
+      : []),
+    ...places.flatMap(({ kind, areas }): Choice[] => [
+      { id: kind, kind, label: t('one-place', { place: kinds(kind), count: sum(areas) }) },
+      ...areas.map(({ area, texts }) => ({
+        id: `${kind}:${area}`,
+        kind,
+        area,
+        label: t('one-area', { place: kinds(kind), area: placeOf(area).area, count: texts }),
+      })),
+    ]),
+  ];
+  const part = choices.find((each) => each.id === chosen);
 
-  async function choose(next: DraftPart | undefined): Promise<void> {
-    const id = next === undefined ? '' : idOf(next);
+  async function choose(next: Choice | undefined): Promise<void> {
+    const id = next?.id ?? '';
     asked.current = id;
     setChosen(id);
     if (id !== chosen) setNotice(null);
@@ -108,11 +174,9 @@ export function ApproveDraftsDialog({
     setRead(false);
     setProblem(null);
     if (next === undefined) return;
-    const query = new URLSearchParams({
-      language: language.code,
-      kind: next.kind,
-      area: next.area,
-    });
+    const query = new URLSearchParams({ language: language.code });
+    if (next.kind !== undefined) query.set('kind', next.kind);
+    if (next.area !== undefined) query.set('area', next.area);
     const result = await callApi<Sample>('GET', `${AI_DRAFT_SAMPLE_PATH}?${query.toString()}`);
     if (asked.current !== id) return;
     if (result.ok) setSample(result.body);
@@ -124,7 +188,12 @@ export function ApproveDraftsDialog({
     inFlight.current = true;
     setPending(true);
     setProblem(null);
-    const result = await callApi<{ readonly approved: number; readonly skipped: number }>(
+    // The protected texts of the emails take a two-step code; without one nothing is approved.
+    const result = await guardedCall<{
+      readonly approved: number;
+      readonly waiting: number;
+      readonly skipped: number;
+    }>(
       'POST',
       AI_DRAFTS_APPROVE_PATH,
       { language: language.code, kind: part.kind, area: part.area, digest: sample.digest },
@@ -132,9 +201,11 @@ export function ApproveDraftsDialog({
     );
     inFlight.current = false;
     setPending(false);
+    if (isStepUpCancelled(result)) return;
     if (result.ok) {
-      const { approved, skipped } = result.body;
+      const { approved, waiting, skipped } = result.body;
       if (approved > 0) toast.success(t('done', { count: approved }));
+      if (waiting > 0) toast.info(t('waiting', { count: waiting }));
       if (skipped > 0) toast.info(t('skipped', { count: skipped }));
       onApproved(true);
       return;
@@ -163,7 +234,7 @@ export function ApproveDraftsDialog({
   return (
     <Dialog
       open
-      title={t('title', { language: languageLabel(language, locale) })}
+      title={t('title', { language: name })}
       onClose={pending ? () => undefined : onClose}
       initialFocus={cancel}
       actions={
@@ -196,7 +267,7 @@ export function ApproveDraftsDialog({
                   cancel.current?.focus();
                   setProblem(null);
                   void load();
-                  // An area that left the list has no sample any more; what is known about it stays.
+                  // A part that left the list has no sample any more; what is known about it stays.
                   if (part !== undefined) void choose(part);
                 }}
               >
@@ -212,8 +283,8 @@ export function ApproveDraftsDialog({
             {t('loading')}
           </p>
         ) : null
-      ) : open.length === 0 ? (
-        <p className="mt-4">{t('nothing')}</p>
+      ) : choices.length === 0 ? (
+        <p className="mt-4">{t('nothing', { language: name })}</p>
       ) : (
         <div className="mt-4 flex flex-col gap-4">
           <Select
@@ -222,32 +293,21 @@ export function ApproveDraftsDialog({
             disabled={pending}
             options={[
               { value: '', label: t('choose') },
-              ...open.map((each) => ({
-                value: idOf(each),
-                label: t('one-area', {
-                  panel: kinds(each.kind),
-                  area: placeOf(each.area).area,
-                  count: each.texts,
-                }),
-              })),
+              ...choices.map(({ id, label }) => ({ value: id, label })),
             ]}
-            onChange={(event) =>
-              void choose(open.find((each) => idOf(each) === event.target.value))
-            }
+            onChange={(event) => void choose(choices.find(({ id }) => id === event.target.value))}
           />
-          {part === undefined || part.alone === 0 ? null : (
-            <p className="text-sm text-fg-muted">{t('alone', { count: part.alone })}</p>
-          )}
           {part === undefined || sample !== null || problem !== null ? null : (
             <p className="text-sm text-fg-muted" role="status">
               {t('loading')}
             </p>
           )}
           {sample === null ? null : sample.texts === 0 ? (
-            <p role="status">{t('none-left')}</p>
+            <p role="status">{t(sample.refused > 0 ? 'only-refused' : 'none-left')}</p>
           ) : (
             <>
               {notice === null ? null : <p>{t('again')}</p>}
+              <Included sample={sample} />
               <p role="status">
                 {t('sample', { shown: sample.sample.length, count: sample.texts })}
                 {sample.more ? ` ${t('more', { count: sample.texts })}` : ''}
@@ -257,7 +317,7 @@ export function ApproveDraftsDialog({
                 tabIndex={0}
                 aria-label={t('sample-label')}
               >
-                {sample.sample.map(({ key, english, text }) => (
+                {sample.sample.map(({ key, english, text, subjects }) => (
                   <li key={key} className="wrap-anywhere">
                     <span dir="ltr" lang="en" className="block whitespace-pre-wrap text-fg-muted">
                       {english}
@@ -272,12 +332,23 @@ export function ApproveDraftsDialog({
                     <code dir="ltr" className="block text-sm text-fg-muted">
                       {key}
                     </code>
+                    {subjects.length === 0 ? null : (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {subjects.map((subject) => (
+                          <Badge key={subject} tone={subject === 'doubt' ? 'attention' : 'neutral'}>
+                            {t(`subject.${subject}`)}
+                          </Badge>
+                        ))}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
               <p className="text-sm text-fg-muted">{t('wrong')}</p>
               <CheckboxRow
-                label={t('read', { count: sample.sample.length })}
+                label={t(sample.texts > sample.sample.length ? 'read-sample' : 'read', {
+                  count: sample.sample.length,
+                })}
                 checked={read}
                 disabled={pending}
                 onChange={(event) => setRead(event.target.checked)}
