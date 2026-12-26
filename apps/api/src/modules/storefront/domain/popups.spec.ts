@@ -871,7 +871,8 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
     });
 
     it('wants a change to name the languages too', () => {
-      const { byLanguage: _languages, ...without } = art;
+      const { desktop, phone, description } = art;
+      const without = { desktop, phone, description };
       const named = {
         targeting: { holdoutPercent: 50 },
         timing: { pageNumber: 3, delaySeconds: 5 },
