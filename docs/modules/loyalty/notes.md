@@ -383,7 +383,7 @@ row, and the account goes on.
   ([points-end-reminders.md](../notifications/points-end-reminders.md)). They ask `LOYALTY_ENDING_FACADE`.
   The points end also when a mail never left (FE-20261226-points-end-without-reminder).
 - `GET loyalty/mine` has `endsOn`, the last day, and Your rewards shows it in place of how long points stay. `endIsOver`
-  is true in the 48 hours after it.
+  is true after it until the points are taken.
 - For PR 6.9: "points that end within 30 days" are the accounts with `ends_at`.
 
 ## An erased buyer (R22)
