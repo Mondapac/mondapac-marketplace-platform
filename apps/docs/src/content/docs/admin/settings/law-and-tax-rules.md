@@ -47,7 +47,7 @@ Every order keeps the choice it was placed under, also when it is refunded later
 1. Select **Change** in the row of the rule.
 2. Write the new values or make your choice. Choose a day, or **As soon as I confirm it**.
 3. Select **Check change**. You see the old and the new value, the start and what the change does. Nothing is saved yet.
-4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**.
+4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**, or **Change now** when it starts at once.
 5. Enter your two-step code. It works only for the change you just saw.
 
 A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was.

@@ -47,7 +47,8 @@ in Market configuration).
 2. **Cancelling counts too.** Not letting a longer retention start takes as much away as shortening it: it is possible
    only while the same notice is left before the start. A rule whose cancellation only lets today's answer go on says so
    (`cancelFree`) and is cancelled until the last minute, like `platform-discount-tax`: stopping a mistake matters most
-   there. One admin may do that, also while a second one is required, and every admin is told.
+   there. One admin may do that, also while a second one is required (not when a version cannot be read, point 4), and every
+   admin is told.
 3. What replaces a version that cannot be read needs the longest notice of its rule.
 4. Every admin who may change rules gets a bell notice when one of these is scheduled or cancelled.
    Cancelling where a version cannot be read is possible at once, and counts as one of these.

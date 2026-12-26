@@ -3,7 +3,7 @@ SET lock_timeout = '5s';
 
 -- The rule an order's tax was worked out under when the platform pays a discount on its goods
 -- (ADR-0073, addendum of 26 Dec 2026), frozen at placement: a later change of the rule counts for new
--- orders only. Null without such a discount, so on every order placed before this column; nothing is
+-- orders only. Null without such a discount, and on every order placed before this column; nothing is
 -- backfilled. Adding a nullable column without a default is a catalogue change only (no rewrite).
 ALTER TABLE "ordering"."orders" ADD COLUMN "platform_discount_tax" TEXT;
 
