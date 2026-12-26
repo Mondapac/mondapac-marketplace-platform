@@ -14730,6 +14730,8 @@ button.login {
   min-block-size: 0;
 }
 .gzoom-facts {
+  /* A link that gets the focus stops above the price, which stays at the bottom edge (below). */
+  scroll-padding-block-end: 80px;
   min-block-size: 0;
   overflow-y: auto;
   scrollbar-width: thin;

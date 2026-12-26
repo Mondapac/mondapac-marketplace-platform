@@ -414,6 +414,17 @@ describe('the lightbox', () => {
     expect(scale()).toBeCloseTo(1.9, 1);
   });
 
+  it('pinches from where a finger is, also when a zoom button ended its move', () => {
+    const { dialog, getByRole } = opened();
+    const { stage, frame } = sized(dialog);
+    fireEvent.pointerDown(stage, at('touch', 300, 300, 1));
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    fireEvent.pointerMove(stage, at('touch', 200, 300, 1));
+    fireEvent.pointerDown(stage, at('touch', 400, 300, 2));
+    fireEvent.pointerMove(stage, at('touch', 402, 300, 2));
+    expect(frame.style.transform).toContain('scale(1.51');
+  });
+
   it('zooms with Ctrl and the wheel, not with the wheel alone or the right button', () => {
     const { dialog } = opened();
     const { stage, frame } = sized(dialog);
