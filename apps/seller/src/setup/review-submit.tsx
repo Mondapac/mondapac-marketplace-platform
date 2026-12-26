@@ -203,7 +203,7 @@ export function ReviewSubmit({
   const again = file.status === 'changes-needed' || file.mayApplyAgain === true;
   return (
     <>
-      <StepHeader step="review" />
+      <StepHeader step="review" sent={waiting} />
       <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
         {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
         {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
