@@ -47,8 +47,22 @@ export const ProgramRenamed = defineAuditAction({
   after: { version: auditField.integer() },
 });
 
+/** An admin stopped turning points into rewards, or started it again (then with a two-step code). */
+export const RedemptionSwitched = defineAuditAction({
+  action: 'loyalty.redemption.switched',
+  ...target,
+  before: { on: auditField.boolean() },
+  after: {
+    version: auditField.integer(),
+    on: auditField.boolean(),
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
+  },
+});
+
 export const LOYALTY_AUDIT_ACTIONS = [
   ProgramPublished,
   ProgramChangeCancelled,
   ProgramRenamed,
+  RedemptionSwitched,
 ] as const;

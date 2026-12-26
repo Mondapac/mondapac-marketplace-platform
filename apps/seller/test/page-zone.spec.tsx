@@ -9,7 +9,11 @@ import messages from '../messages/en.json';
 // while the store has one.
 
 const mocks = vi.hoisted(() => ({
-  session: { permissionKeys: [], timezone: null as string | null },
+  session: {
+    permissionKeys: [],
+    sellerAccessState: 'approved',
+    timezone: null as string | null,
+  },
   list: ({ timeZone }: { readonly timeZone: string | null }) => <output>{timeZone}</output>,
 }));
 

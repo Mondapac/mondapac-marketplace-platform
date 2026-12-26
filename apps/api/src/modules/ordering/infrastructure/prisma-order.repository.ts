@@ -95,6 +95,8 @@ interface OrderRow {
     readonly shippingTaxRateBps: number | null;
     readonly shippingTaxAmount: bigint | null;
     readonly shippingTaxInclusive: boolean | null;
+    readonly sellerRegistered: boolean | null;
+    readonly registrationPeriodId: string | null;
     readonly totalAmount: bigint;
     readonly creditAmount: bigint;
     readonly fulfilment: string;
@@ -168,6 +170,8 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
   shippingTaxRateBps: s.shippingTaxRateBps,
   shippingTax: s.shippingTaxAmount,
   shippingTaxInclusive: s.shippingTaxInclusive,
+  sellerRegistered: s.sellerRegistered,
+  registrationPeriodId: s.registrationPeriodId as Id<'TaxRegistrationPeriod'> | null,
   total: s.totalAmount,
   // Absent when there is none, as on the order.
   ...(s.creditAmount === 0n ? {} : { credit: s.creditAmount }),
@@ -451,6 +455,8 @@ export class PrismaOrderRepository implements OrderRepository {
         shippingTaxRateBps: s.shippingTaxRateBps,
         shippingTaxAmount: s.shippingTax,
         shippingTaxInclusive: s.shippingTaxInclusive,
+        sellerRegistered: s.sellerRegistered,
+        registrationPeriodId: s.registrationPeriodId,
         totalAmount: s.total,
         creditAmount: s.credit ?? 0n,
         fulfilment: s.fulfilment,

@@ -261,6 +261,7 @@ import {
 import { PurchaseQuery } from './application/use-cases/purchase.use-case';
 import type { PurchaseIdsDependencies } from './application/purchase-ids-flow';
 import { PurchaseIdsQuery } from './application/use-cases/purchase-ids.use-case';
+import { MoneyOnItsWayBackQuery } from './application/use-cases/money-on-its-way-back.use-case';
 import { RefundedSellerOrderIdsQuery } from './application/use-cases/refunded-seller-order-ids.use-case';
 import { CountLateDeliveries } from './application/use-cases/count-late-deliveries.use-case';
 import { CountPendingRefunds } from './application/use-cases/count-pending-refunds.use-case';
@@ -272,6 +273,7 @@ import { CountAwaitingAcceptance } from './application/use-cases/count-awaiting-
 import { CountPickupsUncollected } from './application/use-cases/count-pickups-uncollected.use-case';
 import { CountDeliveryProblems } from './application/use-cases/count-delivery-problems.use-case';
 import { CountCostOverCap } from './application/use-cases/count-cost-over-cap.use-case';
+import { CountOrdersInProgress } from './application/use-cases/count-orders-in-progress.use-case';
 import { DeliveriesMatchingQuery } from './application/use-cases/deliveries-matching.use-case';
 import { DeliveriesOverCostCapQuery } from './application/use-cases/deliveries-over-cost-cap.use-case';
 import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-labels.use-case';
@@ -311,6 +313,7 @@ import {
   ViewOwnSavings,
   type OwnSavingsDependencies,
 } from './application/use-cases/view-own-savings.use-case';
+import { FirstOrdersPaidBeforeQuery } from './application/use-cases/first-orders-paid-before.use-case';
 import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
 import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
@@ -1365,6 +1368,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountPickupsUncollected,
       CountDeliveryProblems,
       CountCostOverCap,
+      CountOrdersInProgress,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, WORK_QUEUE_COUNT_READER],
@@ -1459,6 +1463,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountPickupsUncollected,
         CountDeliveryProblems,
         CountCostOverCap,
+        CountOrdersInProgress,
       ],
       useFactory: (
         late: CountLateDeliveries,
@@ -1472,6 +1477,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         pickups: CountPickupsUncollected,
         problems: CountDeliveryProblems,
         overCap: CountCostOverCap,
+        inProgress: CountOrdersInProgress,
       ) =>
         new OrderingWorkQueueFacadeImplementation(
           late,
@@ -1485,10 +1491,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           pickups,
           problems,
           overCap,
+          inProgress,
         ),
     },
     // Marketing PR 6.1: what the points of a purchase read.
-    ...[PurchaseIdsQuery, RefundedSellerOrderIdsQuery].map((type) => ({
+    ...[PurchaseIdsQuery, RefundedSellerOrderIdsQuery, MoneyOnItsWayBackQuery].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, PURCHASE_IDS_READER],
       useFactory: (
@@ -1499,15 +1506,22 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     })),
     {
       provide: ORDERING_PURCHASES_FACADE,
-      inject: [PurchaseQuery, PurchaseIdsQuery, RefundedSellerOrderIdsQuery],
+      inject: [
+        PurchaseQuery,
+        PurchaseIdsQuery,
+        RefundedSellerOrderIdsQuery,
+        MoneyOnItsWayBackQuery,
+      ],
       useFactory: (
         purchase: PurchaseQuery,
         ids: PurchaseIdsQuery,
         refunded: RefundedSellerOrderIdsQuery,
+        returning: MoneyOnItsWayBackQuery,
       ): OrderingPurchasesFacade => ({
         purchase: (context, request) => purchase.execute(context, request),
         purchaseIds: (context, request) => ids.execute(context, request),
         refundedSellerOrderIds: (context, request) => refunded.execute(context, request),
+        moneyOnItsWayBack: (context, request) => returning.execute(context, request),
       }),
     },
     // Net revenue PR 1.3: the captured payments whose Stripe fee payments reads.
@@ -1521,7 +1535,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
-    ...[SellerOrdersChangedQuery, RefundsSucceededQuery, CheckoutsStartedQuery].map((type) => ({
+    ...[
+      SellerOrdersChangedQuery,
+      RefundsSucceededQuery,
+      CheckoutsStartedQuery,
+      FirstOrdersPaidBeforeQuery,
+    ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REPORTING_CHANGES_READER],
       useFactory: (
@@ -1625,6 +1644,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OrderNetRevenueFactsQuery,
         OrderDiscountFactsQuery,
         CountRepeatBuyers,
+        FirstOrdersPaidBeforeQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1640,6 +1660,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         netRevenue: OrderNetRevenueFactsQuery,
         discounts: OrderDiscountFactsQuery,
         repeatBuyers: CountRepeatBuyers,
+        firstOrders: FirstOrdersPaidBeforeQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1655,6 +1676,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           netRevenue,
           discounts,
           repeatBuyers,
+          firstOrders,
         ),
     },
     {

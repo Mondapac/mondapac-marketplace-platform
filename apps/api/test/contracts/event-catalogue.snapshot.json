@@ -880,6 +880,14 @@
     }
   },
   {
+    "type": "identity.email-code-cap-alerted.v1",
+    "aggregateType": "email-code-cap-alert",
+    "fields": {
+      "share": "enumOf(market|popup)",
+      "level": "enumOf(half|most|reached)"
+    }
+  },
+  {
     "type": "identity.email-sign-in-code-requested.v1",
     "aggregateType": "email-sign-in-code",
     "fields": {
@@ -1810,6 +1818,13 @@
     "aggregateType": "topic",
     "fields": {
       "topicId": "id"
+    }
+  },
+  {
+    "type": "loyalty.reward-requested.v1",
+    "aggregateType": "redemption",
+    "fields": {
+      "redemptionId": "id"
     }
   }
 ]

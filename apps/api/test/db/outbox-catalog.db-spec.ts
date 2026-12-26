@@ -500,6 +500,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   'ordering.seller_orders_market_id_collect_deadline_open_idx':
     "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The dashboard's Orders in progress: paid parts still to ship, and those on their way.
+  'ordering.seller_orders_market_id_open_to_ship_idx':
+    "CREATE INDEX seller_orders_market_id_open_to_ship_idx ON ordering.seller_orders USING btree (market_id, order_id) INCLUDE (accepted_at, ready_at, delivery_method) WHERE ((fulfilment = 'to-ship'::text) AND (paid_at IS NOT NULL) AND (cancelled_at IS NULL) AND (refunded_in_full = false))",
+  'ordering.seller_orders_market_id_shipped_idx':
+    "CREATE INDEX seller_orders_market_id_shipped_idx ON ordering.seller_orders USING btree (market_id, order_id) WHERE ((fulfilment = 'shipped'::text) AND (paid_at IS NOT NULL))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
@@ -615,6 +620,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Marketing PR 6.1: the points the settling job looks at again, by time.
   'loyalty.order_points_waiting_idx':
     "CREATE INDEX order_points_waiting_idx ON loyalty.order_points USING btree (market_id, check_at, seller_order_id) WHERE (state = 'WAITING'::text)",
+  // Marketing PR 6.3: the relay's claim index, the redemptions tried again by time, one reward each.
+  'loyalty.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON loyalty.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  'loyalty.redemptions_held_idx':
+    "CREATE INDEX redemptions_held_idx ON loyalty.redemptions USING btree (market_id, check_at, id) WHERE (state = 'HELD'::text)",
+  'loyalty.redemptions_made_key':
+    'CREATE UNIQUE INDEX redemptions_made_key ON loyalty.redemptions USING btree (market_id, kind, made_id) WHERE (made_id IS NOT NULL)',
   'marketing.seller_referral_links_one_live_per_seller_key':
     'CREATE UNIQUE INDEX seller_referral_links_one_live_per_seller_key ON marketing.seller_referral_links USING btree (market_id, seller_id) WHERE (revoked_at IS NULL)',
   'marketing.seller_referrals_open_idx':

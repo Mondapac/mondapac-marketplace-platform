@@ -49,6 +49,7 @@ import { MARKETING_POLICY } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
 import { EARLIER_SOURCES } from './application/ports/earlier-sources';
 import { SOURCE_REPOSITORY } from './application/ports/source.repository';
+import { OCCASION_REPOSITORY } from './application/ports/occasion.repository';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
 import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
 import { ApproveCampaignEmail } from './application/use-cases/approve-campaign-email.use-case';
@@ -66,6 +67,10 @@ import { AddCampaignPartner } from './application/use-cases/add-campaign-partner
 import { CheckCampaignBudgets } from './application/use-cases/check-campaign-budgets.use-case';
 import { ClaimOwnAccountSource } from './application/use-cases/claim-own-account-source.use-case';
 import { ClaimOwnSellerSource } from './application/use-cases/claim-own-seller-source.use-case';
+import { AddOccasion } from './application/use-cases/add-occasion.use-case';
+import { EditOccasion } from './application/use-cases/edit-occasion.use-case';
+import { RemoveOccasion } from './application/use-cases/remove-occasion.use-case';
+import { ViewOccasions } from './application/use-cases/view-occasions.use-case';
 import { ConfirmOccasionDates } from './application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from './application/use-cases/count-campaigns.use-case';
 import { CreateCampaignLink } from './application/use-cases/create-campaign-link.use-case';
@@ -118,6 +123,7 @@ import { ViewOwnReferralProgress } from './application/use-cases/view-own-referr
 import { ViewOwnReferralProgram } from './application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferrals } from './application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from './application/use-cases/view-referral-terms.use-case';
+import { ViewShopReferralFigures } from './application/use-cases/view-shop-referral-figures.use-case';
 import { ViewSellerReferral } from './application/use-cases/view-seller-referral.use-case';
 import { CheckSellerReferrals } from './application/use-cases/check-seller-referrals.use-case';
 import type { SellerReferralDependencies } from './application/seller-referral-dependencies';
@@ -154,6 +160,7 @@ import { AdminCampaignLinksController } from './presentation/admin-campaign-link
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
 import { AdminContentCampaignsController } from './presentation/admin-content-campaigns.controller';
+import { AdminOccasionsController } from './presentation/admin-occasions.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
 import { CampaignLinksController } from './presentation/campaign-links.controller';
 import { sendCampaignEmailsJob } from './presentation/jobs/send-campaign-emails.job';
@@ -174,6 +181,7 @@ const PORTS: readonly [keyof CampaignEmailDependencies, InjectionToken][] = [
   ['push', CAMPAIGN_PUSH_REGISTRY],
   ['languages', TEXT_LANGUAGES],
   ['sampleLimit', EMAIL_SAMPLE_LIMIT],
+  ['occasions', OCCASION_REPOSITORY],
   ['occasionDates', OCCASION_DATES_REPOSITORY],
   ['offers', CAMPAIGN_OFFERS],
   ['content', CAMPAIGN_CONTENT],
@@ -290,6 +298,7 @@ function sourceUseCaseProvider<U>(
     AdminCampaignsController,
     AdminContentCampaignsController,
     AdminMarketingCalendarController,
+    AdminOccasionsController,
     AdminCampaignLinksController,
     AdminCampaignEmailsController,
     CampaignLinksController,
@@ -318,6 +327,10 @@ function sourceUseCaseProvider<U>(
       ViewCampaignFormOptions,
       ViewMarketingCalendar,
       ConfirmOccasionDates,
+      ViewOccasions,
+      AddOccasion,
+      EditOccasion,
+      RemoveOccasion,
       CreateCampaign,
       EditCampaign,
       ScheduleCampaign,
@@ -378,12 +391,19 @@ function sourceUseCaseProvider<U>(
     },
     {
       provide: MARKETING_REPORT_FACADE,
-      inject: [ViewCampaignForReport, ViewOrderSourcesForReport, CountShopReferralsToReview],
+      inject: [
+        ViewCampaignForReport,
+        ViewOrderSourcesForReport,
+        CountShopReferralsToReview,
+        ViewShopReferralFigures,
+      ],
       useFactory: (
         view: ViewCampaignForReport,
         orderSources: ViewOrderSourcesForReport,
         heldReferrals: CountShopReferralsToReview,
-      ) => new MarketingReportFacadeImplementation(view, orderSources, heldReferrals),
+        shopReferrals: ViewShopReferralFigures,
+      ) =>
+        new MarketingReportFacadeImplementation(view, orderSources, heldReferrals, shopReferrals),
     },
     {
       provide: CheckCampaignBudgets,
@@ -453,6 +473,7 @@ function sourceUseCaseProvider<U>(
     referralUseCaseProvider(ListShopReferrals),
     referralUseCaseProvider(CountShopReferrals),
     referralUseCaseProvider(CountShopReferralsToReview),
+    referralUseCaseProvider(ViewShopReferralFigures),
     referralUseCaseProvider(ExportShopReferrals),
     referralUseCaseProvider(PublishReferralTerms),
     referralUseCaseProvider(ViewSellerReferral),

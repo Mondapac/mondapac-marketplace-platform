@@ -15,6 +15,7 @@ export const STEP_UP_ACTION_KEYS = [
   'blog.post.self-approve',
   'catalog.business-activity.retire',
   'catalog.category-review.change',
+  'catalog.category-tax.change',
   'catalog.offer-review-stop.change',
   'catalog.offer.delete',
   'catalog.photo-cutout.change',

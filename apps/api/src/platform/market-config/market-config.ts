@@ -13,6 +13,7 @@ import {
 import type { MarketId, Population } from '@mondapac/shared-kernel';
 import { z } from 'zod';
 import { postcodeRegionsSchema } from './postcode-regions';
+import { regionNameIssues, sellerMapSchema } from './seller-map-config';
 
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 const TIME_ZONES = new Set(Intl.supportedValuesOf('timeZone'));
@@ -575,8 +576,10 @@ const identitySchema = z
      * between two codes for one address (45). `signUpWindowMinutes`: how long a correct code for a
      * new address stays good for the "Welcome" step (30). `failedThrottle`: wrong codes per address
      * across codes, at most 10 in a window of at least 24 hours, then a lock of at least 24 hours.
-     * `hourlyCap`: codes mailed per Market per hour, all addresses together. Absent: no sign-in
-     * code in the Market (its routes fail closed).
+     * `hourlyCap`: codes mailed per Market per hour, all addresses together.
+     * `popupSharePercent`: the part of it that codes asked for in the sign-up popup may use; at most
+     * 80, so log-in and checkout always keep codes of their own. Absent: no sign-in code in the
+     * Market (its routes fail closed).
      */
     emailCode: z
       .strictObject({
@@ -596,6 +599,7 @@ const identitySchema = z
             .max(7 * 24 * 60),
         }),
         hourlyCap: z.number().int().min(1).max(1_000_000),
+        popupSharePercent: z.number().int().min(1).max(80),
       })
       .optional(),
     /**
@@ -1662,6 +1666,13 @@ const catalogSchema = z
      */
     maxPendingCategoryProposals: z.number().int().min(1).max(50).optional(),
     /**
+     * The most products a seller may prepare as drafts before its application is approved (ADR-0071
+     * decision 2, point 5; AU 20). Exact: creates of one seller run one after the other under a lock
+     * of their own. Approval ends the limit. Optional: a Market without it lets a seller that is not
+     * approved prepare none (fail closed).
+     */
+    maxProductsBeforeApproval: z.number().int().min(0).max(50).optional(),
+    /**
      * The most variant (option) attributes one product may vary on (attributes plan A2; AU 2). A
      * configurable product whose feature set marks more option attributes is refused by the
      * product type's variant check. Required: a Market never defaults it.
@@ -2566,7 +2577,8 @@ const marketSchema = z
      * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
      * campaigns are unavailable (fail closed). `budgetStepUpMinor`: planning a campaign with a
      * budget above this, or with no limit, needs a fresh two-step code (AU A$2,000). `occasions`:
-     * the ready templates of the occasion calendar. `when` says in words when the occasion usually
+     * the ready templates a Market starts with; admins change and add to them on the Occasions page,
+     * and what they changed there stands in place of the one here. `when` says in words when the occasion usually
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
      * long before the first day the work should start. `overBy` (optional): the last day of a year
      * (`MM-DD`) the occasion can still be on; after it the calendar stops asking for the dates of
@@ -2855,6 +2867,11 @@ const marketSchema = z
     certification: certificationSchema.optional(),
     /** Owned by `shipping`: the real-time carrier (SHP-02/03). Absent: sellers ship themselves. */
     shipping: shippingSchema.optional(),
+    /**
+     * Owned by `dashboard`: the admin panel's seller map (ADR-0074; `seller-map-config.ts`). Absent:
+     * the Market has no seller map.
+     */
+    sellerMap: sellerMapSchema.optional(),
     /** Read by `platform/ai`: residency. Absent: no route is usable (AI off). */
     aiRouting: aiRoutingSchema.optional(),
     /**
@@ -2870,6 +2887,13 @@ const marketSchema = z
   })
   .superRefine(checkOriginsAgainstLinkTargets)
   .superRefine(checkMailLinkOrigins)
+  .superRefine((market, context) => {
+    // Every region a postcode can fall in has a name on the seller map, and no other has.
+    if (market.sellerMap === undefined) return;
+    for (const message of regionNameIssues(market.sellerMap, market.shipping?.postcodeRegions)) {
+      context.addIssue({ code: 'custom', message, path: ['sellerMap', 'regions'] });
+    }
+  })
   .superRefine((market, context) => {
     // A postcode's region must be one the Market's customer addresses know.
     const table = market.shipping?.postcodeRegions;

@@ -3,6 +3,7 @@ import type { Result } from '@mondapac/shared-kernel';
 import {
   areaOf,
   checkTranslation,
+  isHumanOnlyText,
   type Manifest,
   type ManifestKey,
 } from '@mondapac/translation-kit';
@@ -11,7 +12,7 @@ import { isSensitivePanelKey } from './panel-sensitive';
 
 // The rules of the translation store (ADR-0057 decisions 8 and 9; language module design 6.1 and
 // 6.2). Pure: no I/O. A translator saves a text; if the automatic checks pass it is `reviewed` at
-// once and reaches its readers. Only sensitive texts (a claim word, or a legal page; in the panels
+// once and reaches its readers. Only sensitive texts (a claim word; in the panels
 // the list of `panel-sensitive.ts`) wait for a second person. A text whose English changed, or whose
 // key left the code, stops being shown.
 
@@ -82,8 +83,7 @@ export type KeyState = 'active' | 'obsolete';
 
 /**
  * What a key translates: `site` and `email` texts come from the code (the release manifest);
- * `page` texts are the published words of a storefront information page (help, about, the legal
- * pages), synced by storefront when the page is published. A release sync never touches a `page`
+ * `page` texts are the published words of a storefront information page (help, about), synced by storefront when the page is published. A release sync never touches a `page`
  * key, and a page sync never touches a code key. `admin` and `seller` texts are those of the two
  * panels (ADR-0068 decision 3), from the release manifest too.
  */
@@ -93,15 +93,15 @@ export type KeyKind = (typeof KEY_KINDS)[number];
 export const isPanelKind = (kind: KeyKind): boolean => kind === 'admin' || kind === 'seller';
 
 /**
- * The key prefixes a page text may use: `page.<page>.` and, for a legal page, `legal.<page>.`;
+ * The key prefixes a page text may use: `page.<page>.`
  * and `showcase.<showcase id>.` for the admin's own title, subtitle and fallback title of one
  * storefront showcase (showcases phase 2, design v5 section 5), which storefront syncs the same way.
  */
 export const PAGE_KEY_PREFIX =
-  /^(?:(?:page|legal)\.[a-z][a-z0-9-]{0,39}|showcase\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.$/u;
+  /^(?:page\.[a-z][a-z0-9-]{0,39}|showcase\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.$/u;
 /** One page text key: the page prefix, then a placement id and a short path. */
 export const PAGE_KEY =
-  /^(?:(?:page|legal)\.[a-z][a-z0-9-]{0,39}|showcase\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/u;
+  /^(?:page\.[a-z][a-z0-9-]{0,39}|showcase\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/u;
 /** The most page prefixes one read of page texts may name (a storefront page's showcases). */
 export const MAX_PAGE_PREFIXES_READ = 8;
 /** Page keys one "which are Reviewed" read may name: every word of a Market's 500 popups. */
@@ -109,16 +109,6 @@ export const MAX_PAGE_KEYS_READ = 3000;
 /** The most texts one page may sync, and the longest English of one text. */
 export const MAX_PAGE_TEXTS = 2_000;
 export const MAX_PAGE_TEXT_LENGTH = 25_000;
-
-/**
- * Keys that belong to a legal page (terms, privacy, cookies policy) are always sensitive: a second
- * person approves every translation of them. The legal pages are still "coming soon"; when they
- * arrive their texts live under this prefix.
- */
-export const LEGAL_KEY_PREFIXES: readonly string[] = ['legal.'];
-
-export const isLegalKey = (key: string): boolean =>
-  LEGAL_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
 
 /**
  * Texts of the site about consent, cookies and how reviews are checked (coordinator, 25 Dec 2026): two
@@ -138,7 +128,7 @@ export const needsTwoPeople = (key: string): boolean =>
 export interface KeyFacts {
   readonly area: string;
   /**
-   * The English holds a claim word, or the key is a legal page's. Null when the claim check could
+   * The English holds a claim word. Null when the claim check could
    * not run: the list then treats the key as one that holds a claim word.
    */
   readonly claimWord: boolean | null;
@@ -147,7 +137,7 @@ export interface KeyFacts {
 export function keyFacts(key: string, english: string): KeyFacts {
   let claimWord: boolean | null;
   try {
-    claimWord = isLegalKey(key) || hasClaimWord(english);
+    claimWord = hasClaimWord(english);
   } catch {
     claimWord = null;
   }
@@ -184,8 +174,8 @@ export interface SaveInput {
 /**
  * Whether a text may be saved, and in which status. The ICU and character checks come first, then
  * the claim check (it runs on every translation and fails closed, design 6.1): a claim word the
- * English does not have refuses the save; a claim word that the English has, or a legal key, makes
- * the row sensitive. In a panel (ADR-0068 decision 6) such a new claim word is a warning
+ * English does not have refuses the save; a claim word that the English has makes the row
+ * sensitive. In a panel (ADR-0068 decision 6) such a new claim word is a warning
  * ({@link hasNewClaim}), not a refusal, and the key decides whether the row is sensitive.
  */
 export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly SaveProblem[]> {
@@ -203,11 +193,51 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
   if (problems.length > 0) return err(problems);
   const sensitive = panel
     ? isSensitivePanelKey(input.key)
-    : isLegalKey(input.key) || needsTwoPeople(input.key) || inEnglish || inText;
+    : needsTwoPeople(input.key) || inEnglish || inText;
   return ok({
     status: input.asDraft ? 'draft' : sensitive ? 'needs-approval' : 'reviewed',
     sensitive,
   });
+}
+
+/** What becomes of a Reviewed text that may not stay live as it is. */
+export interface TakenBack {
+  readonly status: 'needs-approval' | 'draft';
+  readonly ai: AiSource | null;
+}
+
+/**
+ * Judges a Reviewed text again with the claim words of the running release (ADR-0068 decision 1); null
+ * when it may stay live. A claim that the English does not make takes it back whoever approved it: a
+ * save or an approval of it would be refused today. Any other sensitive text needs an approver, and
+ * stays when it has one, but an AI text of a key that now needs two people, or that only people
+ * translate, does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
+ * ({@link hasNewClaim}). Throws when the claim check cannot run, so nothing counts as judged.
+ */
+export function judgeReviewed(
+  key: { readonly key: string; readonly kind: KeyKind; readonly english: string },
+  row: {
+    readonly language: string;
+    readonly text: string;
+    readonly ai: AiSource | null;
+    readonly approvedByAccountId: string | null;
+  },
+): TakenBack | null {
+  if (isPanelKind(key.kind)) return null;
+  const inEnglish = hasClaimWord(key.english);
+  const inText = hasClaimWordIn(row.language, row.text);
+  const newClaim = inText && !inEnglish;
+  if (row.ai !== null) {
+    if (!newClaim && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
+    const doubts = new Set<DraftDoubt>([
+      ...row.ai.doubts,
+      ...(newClaim ? ['new-claim' as const] : []),
+    ]);
+    return { status: 'draft', ai: { ...row.ai, doubts: [...doubts] } };
+  }
+  const sensitive = inEnglish || inText || needsTwoPeople(key.key);
+  const stays = !sensitive || (!newClaim && row.approvedByAccountId !== null);
+  return stays ? null : { status: 'needs-approval', ai: null };
 }
 
 /** Whether the English claims something: a certificate, an allergen, a diet. True when the check cannot run. */

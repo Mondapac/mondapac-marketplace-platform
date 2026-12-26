@@ -72,6 +72,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('before the approval of the seller', () => {
+  it('shows the regular price of each size and no special price', () => {
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <OfferPrices offerId="o1" view={view} canEdit csrfToken="csrf" specials={false} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(screen.queryByText(/special/i)).toBeNull();
+  });
+});
+
 describe('money', () => {
   it('reads and shows minor units exactly', () => {
     expect(minorOf('19.99', 'AUD')).toBe('1999');

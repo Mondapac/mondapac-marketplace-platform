@@ -65,6 +65,8 @@ describe.each(['AU', 'ZZ'] as const)('platform-product.create in market %s', (co
     const products: ProductRepository = {
       findManyByIds: () => Promise.resolve([]),
       lockAtVersion: () => Promise.resolve(true),
+      lockSellerProducts: () => Promise.resolve(),
+      countOfSeller: () => Promise.resolve(0),
       nextProductCode: () => Promise.resolve(`P${String(stored.length + 1).padStart(8, '0')}`),
       add: (_m, product) => {
         stored.push(product);

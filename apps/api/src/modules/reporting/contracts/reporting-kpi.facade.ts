@@ -24,6 +24,8 @@ import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-mar
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { CampaignLinkSalesAnswer } from '../application/use-cases/view-marketplace-campaign-link-sales.use-case';
+import type { FriendReferralsAnswer } from '../application/use-cases/view-marketplace-friend-referrals.use-case';
+import type { ShopReferralsAnswer } from '../application/use-cases/view-marketplace-shop-referrals.use-case';
 import type { CouponsAnswer } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { RunningDiscountsAnswer } from '../application/use-cases/view-marketplace-running-discounts.use-case';
@@ -37,6 +39,8 @@ import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketp
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
 import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
 import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
+import type { TodayOrdersAnswer } from '../application/use-cases/view-marketplace-today-orders.use-case';
+import type { TodaySalesAnswer } from '../application/use-cases/view-marketplace-today-sales.use-case';
 
 export type {
   FinanceKpis,
@@ -98,6 +102,7 @@ export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figu
 export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
 export type { CampaignLinkSalesAnswer, CouponsAnswer, NewBuyersAnswer, RunningDiscountsAnswer };
+export type { FriendReferralsAnswer, ShopReferralsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type {
@@ -107,6 +112,8 @@ export type {
   TopCategoryAnswer,
   DeliveryResultAnswer,
   PaidOrdersAnswer,
+  TodayOrdersAnswer,
+  TodaySalesAnswer,
 };
 export { MIN_COUNT_BASE, rateDelta } from '../domain/admin-kpi';
 export type { Delta } from '../domain/period';
@@ -114,6 +121,7 @@ export type { AbandonedCarts } from '../domain/abandoned-carts';
 export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buyers';
 export type { RunningFigures } from '../domain/running-discounts';
 export type { CampaignLinkSales, LinkSalesRow } from '../domain/campaign-link-sales';
+export type { FriendReferrals, RewardsGiven, ShopReferrals } from '../domain/referrals';
 export type { CouponUse } from '../domain/coupons';
 export type {
   CostKind,
@@ -126,6 +134,7 @@ export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
 export type { OrdersByState, StateShare } from '../domain/orders-by-state';
 export type { OrderStatusCounts, SameDayShare } from '../domain/admin-health';
 export type { InstantWindow } from '../domain/period';
+export type { TodayFigure, TodayWindow } from '../domain/today-so-far';
 
 /**
  * The marketplace KPIs of the admin dashboard (dashboards upgrade, phase 5). Each method runs one
@@ -270,6 +279,21 @@ export interface ReportingKpiFacade {
   ): Promise<Result<CampaignLinkSalesAnswer, KpiFailure>>;
 
   /**
+   * How friends invited by buyers did (marketing plan PR 3.10). The same keys as the coupons and
+   * `promotions.referral.view`.
+   */
+  marketplaceFriendReferrals(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<FriendReferralsAnswer, KpiFailure>>;
+
+  /** How shops referred by shops did. The same two keys and `marketing.seller-referral.view`. */
+  marketplaceShopReferrals(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<ShopReferralsAnswer, KpiFailure>>;
+
+  /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the
    * totals of the courier deliveries of the orders paid in its Market days whose cost can be told,
    * how many are not in them yet, and whether the older deliveries are all in. Key
@@ -344,6 +368,16 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
+
+  // The dashboard's "Today so far" (dashboard v3, PR 2): the Market's day up to now against the same
+  // weekday last week up to the same local time; no percentage below five paid seller orders on
+  // either side. Not `period=today`, which compares with the whole of yesterday.
+
+  /** Goods sold today, the amount of the GMV card. Key `commission-payouts.settlement.view`. */
+  marketplaceTodaySales(context: CallContext): Promise<Result<TodaySalesAnswer, AccessDenied>>;
+
+  /** Seller orders paid today and first-time buyers. Key `ordering.order.view`. */
+  marketplaceTodayOrders(context: CallContext): Promise<Result<TodayOrdersAnswer, AccessDenied>>;
 
   /**
    * Mondapac's net revenue of the orders paid in the period and of the period before (net revenue,

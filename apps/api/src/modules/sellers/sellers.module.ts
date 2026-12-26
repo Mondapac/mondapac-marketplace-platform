@@ -130,6 +130,7 @@ import type { RegisterLookupPolicy } from './application/ports/register-lookup-p
 import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
 import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
 import { SellerTaxRegistrationController } from './presentation/tax-registration.controller';
+import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
 import { SELLING_FACTS_REPOSITORY } from './application/ports/selling-facts.repository';
@@ -146,6 +147,7 @@ import { CloseDecision } from './application/use-cases/close-decision.use-case';
 import { ReconcileDecisions } from './application/use-cases/reconcile-decisions.use-case';
 import { ReviewApprove } from './application/use-cases/review-approve.use-case';
 import { ReviewReject } from './application/use-cases/review-reject.use-case';
+import { ReviewRequestChanges } from './application/use-cases/review-request-changes.use-case';
 import { ReviewRecordManualCheck } from './application/use-cases/review-record-manual-check.use-case';
 import { ReviewChecklistRead } from './application/use-cases/review-checklist-read.use-case';
 import { AfterSubmission } from './application/use-cases/after-submission.use-case';
@@ -239,6 +241,7 @@ import { STORE_HOURS_LIMITS_POLICY } from './application/ports/store-hours-limit
 import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.repository';
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
+import { StoreBreaks } from './application/use-cases/store-breaks.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreOpeningsRead } from './application/use-cases/store-openings.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
@@ -369,11 +372,17 @@ import type { SellerFileRepository } from './application/ports/seller-file.repos
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
+import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
+import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
 import { SellingEligibility } from './application/use-cases/selling-eligibility.use-case';
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
 import { SELLERS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { APPROVED_SELLER_ZONES } from './contracts/approved-seller-zones.contract';
+import {
+  SELLER_TAX_REGISTRATION,
+  type SellerTaxRegistrationReader,
+} from './contracts/seller-tax-registration.contract';
 import { SELLERS_FACADE } from './contracts/sellers.facade';
 import { SELLER_AI_SWITCH } from '../../platform/ai/seller-ai-switch';
 import { FacadeSellerAiSwitch } from './infrastructure/facade-seller-ai-switch';
@@ -475,6 +484,7 @@ const PORT = {
   taxEvidencePolicy: TAX_EVIDENCE_POLICY,
   taxReasons: TAX_REASON_CIPHER,
   placedOrders: SELLER_PLACED_ORDERS,
+  taxRegistrations: TAX_REGISTRATION_READER,
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
   auditTrail: AUDIT_TRAIL_READER,
@@ -1018,6 +1028,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreOpeningsRead, { ...STORE_SCHEDULE_PORTS, laterMethods: true }),
     useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
     useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
+    useCaseProvider(StoreBreaks, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
     useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
     useCaseProvider(PhoneNotificationsOnSystem, ORDER_ALERTS_READ_PORTS),
@@ -1147,6 +1158,7 @@ const REVIEW_DECISION_PORTS = {
     // Slice 5b: submit, withdraw, the handler that tells the reviewers, and the real zone read.
     useCaseProvider(MyFileDocumentsRead, { documents: true }),
     useCaseProvider(MyFileSubmit, {
+      changesRequests: true,
       documents: true,
       unitOfWork: true,
       files: true,
@@ -1188,6 +1200,7 @@ const REVIEW_DECISION_PORTS = {
       notifier: true,
       clock: true,
     }),
+    useCaseProvider(SellerTaxRegistration, { unitOfWork: true, taxRegistrations: true }),
     useCaseProvider(ApprovedSellerZones, { unitOfWork: true, revisions: true }),
     useCaseProvider(ApprovedSellerZonesSystem, { unitOfWork: true, revisions: true }),
     // Slice 7a-read, the review page (design 6.2, 8.3, 9): decrypts one seller's revisions under
@@ -1377,6 +1390,17 @@ const REVIEW_DECISION_PORTS = {
     // decision events and the reconciliation job.
     useCaseProvider(ReviewApprove, REVIEW_DECISION_PORTS),
     useCaseProvider(ReviewReject, REVIEW_DECISION_PORTS),
+    useCaseProvider(ReviewRequestChanges, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      changesRequests: true,
+      noteCipher: true,
+      accessReader: true,
+      audit: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(ReviewChecklistRead, {
       unitOfWork: true,
       files: true,
@@ -1617,6 +1641,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SellingEligibility, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(SellingEligibilitySystem, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(DraftingEligibilityOwn, DRAFTING_PORTS),
+    useCaseProvider(RequestedBusinessActivitiesOwn, { unitOfWork: true, activityRequests: true }),
     useCaseProvider(AllowedProductTypes, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(AllowedProductTypesSystem, { unitOfWork: true, sellingFacts: true }),
     // The blog switch of a seller (blog package 1): the read pair and the admin's set.
@@ -1942,6 +1967,7 @@ const REVIEW_DECISION_PORTS = {
         SellingEligibility,
         SellingEligibilitySystem,
         DraftingEligibilityOwn,
+        RequestedBusinessActivitiesOwn,
         AllowedProductTypes,
         AllowedProductTypesSystem,
         SellerBusinessActivities,
@@ -1980,6 +2006,7 @@ const REVIEW_DECISION_PORTS = {
         OperatingZonesSystem,
         StoreSchedules,
         StoreSchedulesSystem,
+        StoreBreaks,
         ApplySignupCultures,
         CultureApprovedMembers,
         SellerApprovedCultures,
@@ -1993,6 +2020,7 @@ const REVIEW_DECISION_PORTS = {
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         draftingEligibility: DraftingEligibilityOwn,
+        requestedBusinessActivities: RequestedBusinessActivitiesOwn,
         allowedProductTypes: AllowedProductTypes,
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
@@ -2031,6 +2059,7 @@ const REVIEW_DECISION_PORTS = {
         operatingZonesSystem: OperatingZonesSystem,
         storeSchedules: StoreSchedules,
         storeSchedulesSystem: StoreSchedulesSystem,
+        storeBreaks: StoreBreaks,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
         sellerApprovedCultures: SellerApprovedCultures,
@@ -2044,6 +2073,7 @@ const REVIEW_DECISION_PORTS = {
           sellingEligibility,
           sellingEligibilitySystem,
           draftingEligibility,
+          requestedBusinessActivities,
           allowedProductTypes,
           allowedProductTypesSystem,
           sellerBusinessActivities,
@@ -2082,6 +2112,7 @@ const REVIEW_DECISION_PORTS = {
           operatingZonesSystem,
           storeSchedules,
           storeSchedulesSystem,
+          storeBreaks,
           applySignupCultures,
           cultureApprovedMembers,
           sellerApprovedCultures,
@@ -2110,6 +2141,15 @@ const REVIEW_DECISION_PORTS = {
           approvedSellerZones,
           approvedSellerZonesSystem,
         }),
+    },
+    // Only tax's adapter may import this one (dependency-cruiser; ADR-0073 decision 2.1).
+    {
+      provide: SELLER_TAX_REGISTRATION,
+      inject: [SellerTaxRegistration],
+      useFactory: (registration: SellerTaxRegistration): SellerTaxRegistrationReader => ({
+        taxRegistrationOf: (context, sellerIds, at) =>
+          registration.execute(context, { sellerIds, at }),
+      }),
     },
     useCaseProvider(PurgeExpired, { unitOfWork: true, counters: true, clock: true }),
     useCaseProvider(SweepOrphanStoreImageFiles, {
@@ -2280,6 +2320,7 @@ const REVIEW_DECISION_PORTS = {
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
+    SELLER_TAX_REGISTRATION,
     STORE_TEXT_CLAIM_CHECK,
     BUSINESS_ACTIVITY_DIRECTORY,
     CULTURE_DIRECTORY,

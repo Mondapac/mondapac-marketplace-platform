@@ -114,6 +114,7 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
       axisAdded: true,
     }),
     maxVariantsPerProduct: () => 10,
+    maxProductsBeforeApproval: () => 0,
     maxVariantAttributes: () => 2,
     units: () => [],
     maxCategoryDepth: () => 4,

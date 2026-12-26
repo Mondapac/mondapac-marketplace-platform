@@ -163,10 +163,12 @@ export class MemoryPromotions implements PromotionRepository {
   lastScope: LiveScope | null = null;
 
   insert(_market: MarketContext, record: PromotionRecord) {
-    if (
-      record.code !== null &&
-      [...this.records.values()].some((other) => other.code === record.code)
-    ) {
+    const taken = [...this.records.values()].some(
+      (other) =>
+        (record.code !== null && other.code === record.code) ||
+        (record.systemPurpose != null && other.systemPurpose === record.systemPurpose),
+    );
+    if (taken) {
       return Promise.resolve('duplicate-code' as const);
     }
     this.records.set(record.id, record);
@@ -187,6 +189,11 @@ export class MemoryPromotions implements PromotionRepository {
   }
   findByCode(_market: MarketContext, code: string) {
     return Promise.resolve([...this.records.values()].find((r) => r.code === code) ?? null);
+  }
+  findByPurpose(_market: MarketContext, purpose: PromotionRecord['systemPurpose']) {
+    return Promise.resolve(
+      [...this.records.values()].find((r) => r.systemPurpose === purpose) ?? null,
+    );
   }
   /** Set to make the row lock give up, as the database one does under heavy contention. */
   contended = false;

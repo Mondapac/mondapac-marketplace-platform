@@ -39,7 +39,7 @@ export interface StatusInput {
   readonly registerNegative: boolean;
   /**
    * `identity`'s answer for a rejected seller: no re-application left. False or null (the Market
-   * configures no limit, or the caller does not know) keeps the seller at `changes-needed`.
+   * configures no limit, or the caller does not know) means it may apply again.
    */
   readonly reapplyLimitReached: boolean | null;
   /** The file has an open changes request (ADR-0071 decision 1.8). */
@@ -61,22 +61,21 @@ export function mayApplyAgainOf(
  * The one status of design 3.3. A suspended seller has no panel session; the code is for the
  * admin view. An approved seller with no approved revision is Phase 2 data and stays
  * `file-check-needed` (design 3.1, Ali change 1). For a seller still to be decided on, a pending
- * submission is `awaiting-review` whatever else; otherwise an address outside the areas is shown
- * first, because completing the other parts does not help; a rejected seller then reads
- * `changes-needed` (`not-approved` once no re-application is left), so does a pending one whose
- * reviewer asked for changes, and any other pending one reads `details-incomplete` or
+ * submission is `awaiting-review` whatever else; a rejected seller is `not-approved`, whether or not
+ * it may apply again (ADR-0071 decision 1.8; {@link mayApplyAgainOf} says that); then an address
+ * outside the areas is shown first, because completing the other parts does not help; then
+ * `changes-needed` for a seller whose reviewer asked for changes, and last `details-incomplete` or
  * `ready-to-submit`.
  */
 export function sellerStatusOf(input: StatusInput): SellerStatus {
   if (input.access === 'suspended') return 'suspended';
-  // Nothing the seller can do shows before anything it could fix.
-  if (input.access === 'rejected' && input.reapplyLimitReached === true) return 'not-approved';
   if (input.access === 'approved') {
     return input.hasApprovedRevision ? 'approved' : 'file-check-needed';
   }
   if (input.hasPendingOnboardingRevision) return 'awaiting-review';
+  if (input.access === 'rejected') return 'not-approved';
   if (input.outsideServiceArea === true) return 'outside-service-area';
-  if (input.access === 'rejected' || input.changesRequested) return 'changes-needed';
+  if (input.changesRequested) return 'changes-needed';
   return input.missing.length > 0 ? 'details-incomplete' : 'ready-to-submit';
 }
 

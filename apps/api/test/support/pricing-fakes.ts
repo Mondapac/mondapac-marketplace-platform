@@ -603,16 +603,19 @@ export class FakeOfferSellUnits implements OfferSellUnitsSource {
   put(
     market: MarketContext,
     offerId: Id<'Offer'>,
-    view: Omit<PricedOfferView, 'priceableVariantIds' | 'liveVariantIds'> & {
+    view: Omit<PricedOfferView, 'priceableVariantIds' | 'liveVariantIds' | 'neverPublished'> & {
       readonly priceableVariantIds: readonly Id<'Variant'>[];
       /** The Variants on sale now (R4 reference); none when absent. */
       readonly liveVariantIds?: readonly Id<'Variant'>[];
+      /** A draft product nobody has seen; false when absent. */
+      readonly neverPublished?: boolean;
     },
   ): void {
     this.offers.set(`${market.marketId}|${offerId}`, {
       ...view,
       priceableVariantIds: new Set(view.priceableVariantIds),
       liveVariantIds: new Set(view.liveVariantIds ?? []),
+      neverPublished: view.neverPublished ?? false,
     });
   }
 

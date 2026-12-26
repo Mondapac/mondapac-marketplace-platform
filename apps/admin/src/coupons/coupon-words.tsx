@@ -3,11 +3,10 @@
 import { Badge, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
-import type { Reward } from '../promotions/types.ts';
 import { shortInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
-import type { CouponRow, CouponSource, CouponState, CouponStatus } from './types.ts';
+import type { CouponReward, CouponRow, CouponSource, CouponState, CouponStatus } from './types.ts';
 
 const STATUS_TONE: Readonly<Record<CouponStatus, BadgeTone>> = {
   ACTIVE: 'success',
@@ -68,20 +67,22 @@ export function CouponStateBadges({
   );
 }
 
-/** "15% off" or "$10.00 off". */
-export function useRewardText(): (reward: Reward, currency: string) => string {
+/** "15% off", "$10.00 off" or "Free delivery". */
+export function useRewardText(): (reward: CouponReward, currency: string) => string {
   const t = useTranslations('coupons');
   const locale = useLocale();
   return useCallback(
     (reward, currency) =>
-      t('reward', {
-        value:
-          reward.amountMinor === null
-            ? numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
-                (reward.bps ?? 0) / 10_000,
-              )
-            : formatMinor(reward.amountMinor, currency, locale),
-      }),
+      reward.kind === 'FREE_DELIVERY'
+        ? t('reward-free-delivery')
+        : t('reward', {
+            value:
+              reward.amountMinor === null
+                ? numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
+                    (reward.bps ?? 0) / 10_000,
+                  )
+                : formatMinor(reward.amountMinor, currency, locale),
+          }),
     [t, locale],
   );
 }
@@ -90,7 +91,7 @@ export function useRewardText(): (reward: Reward, currency: string) => string {
 export function useCouponDetail(
   zone: string,
 ): (coupon: {
-  readonly reward: Reward;
+  readonly reward: CouponReward;
   readonly currency: string;
   readonly source: CouponSource;
   readonly givenAt: string;

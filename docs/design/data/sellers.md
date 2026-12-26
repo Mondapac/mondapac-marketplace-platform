@@ -613,6 +613,7 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 | Store name (draft), its search key, the approved store name | `seller_files` | Clear: public once approved, and the list searches it (D 8.1) |
 | Slug | `shop_slugs` | Clear, public |
 | Draft slug | `seller_files.draft_slug` | Clear, not public while a draft (Q-M25) |
+| Operating postcode (`operating_postcode`) | `seller_files`, `business_file_revisions` | Clear, **personal**: shipping and the seller map read it without opening an address (ADR-0060 decision 7, ADR-0074 decision 8) |
 | Business name, phone, contact email, operating and registered address, identifier (draft and live) | `seller_files` | Enc, one column per field (S4) |
 | Revision content (everything the reviewer saw) | `business_file_revisions` | Enc, one column |
 | Store profile texts | `store_profile_revisions` | Enc, one column (D 8.1) |
@@ -747,7 +748,8 @@ Markets, and each one has a named query.
 | A2 | Seller's own file, review page, facades by one id | By `(market_id, seller_id)` | As A1 |
 | A3 | Reviewer queue: pending onboarding revisions, oldest first; the identity-change queue the same with the other kind (7.8, "Awaiting review") | `business_file_revisions WHERE market_id = $1 AND status = 'pending' AND kind = $2 ORDER BY created_at, id` with keyset `(created_at, id) > ($c, $i)`, 26 rows | Partial `(market_id, kind, created_at, id) WHERE status = 'pending'` (slice 5) |
 | A4 | "Incomplete" tab: never approved, no pending revision, most recently changed first (7.8) | `seller_files WHERE market_id = $1 AND approved_revision_id IS NULL AND draft_complete = false` and no pending revision (a Prisma `none` relation filter, served by the pending partial unique), keyset on `(last_changed_at, seller_id)` | Partial `(market_id, last_changed_at, seller_id) WHERE approved_revision_id IS NULL` (slice 6); also the purge (10.1) |
-| A5 | Tabs from `identity` ("Changes needed", "Approved", …): a page of seller ids from R-6, decorated (7.8); `file-check-needed` is an "Approved" row whose `approved_revision_id` is NULL (D 3.3) | As A1 with ≤ 25 ids, plus the held slug: `shop_slugs WHERE market_id = $1 AND seller_id IN (…) AND state = 'held'` | A1; the held partial unique of 3.5 |
+| A4a | "Changes needed" tab (ADR-0071 decision 1.8): files with an open changes request and no pending revision, newest seller first (7.8) | `seller_files WHERE market_id = $1 AND changes_revision_id IS NOT NULL` and no pending revision (as A4), keyset on `seller_id` descending. A4 leaves these files out | Partial on `changes_revision_id IS NOT NULL` (3.1): only the few open requests |
+| A5 | Tabs from `identity` ("Not approved", "Approved", …): a page of seller ids from R-6, decorated (7.8); `file-check-needed` is an "Approved" row whose `approved_revision_id` is NULL (D 3.3) | As A1 with ≤ 25 ids, plus the held slug: `shop_slugs WHERE market_id = $1 AND seller_id IN (…) AND state = 'held'` | A1; the held partial unique of 3.5 |
 | A6 | Store name prefix search (7.8) | `seller_files WHERE market_id = $1 AND store_name_key >= $p AND store_name_key < $p‖U+10FFFF ORDER BY store_name_key LIMIT 26` | `(market_id, store_name_key)` (slice 2). Measured, 12 |
 | A7 | Slug prefix search; slug availability; public read by slug (held only, Hassan M5) | Range or equality on `shop_slugs (market_id, slug)`; the public read adds `state = 'held'` | Unique `(market_id, slug)` |
 | A8 | Exact identifier search; the reviewer's "every seller with this identifier, in any state" (brief s7; D 8.2) | `seller_files WHERE market_id = $1 AND identifier_index = $h`, plus `business_file_revisions` with the same predicate, plus `identifier_claims` by primary key; the seller ids are merged | Partial `(market_id, identifier_index) WHERE identifier_index IS NOT NULL` on `seller_files` (slice 3) and on `business_file_revisions` (slice 7a-read); `identifier_claims_pkey` |
@@ -1067,7 +1069,9 @@ process stops after the `sellers` unit commits: it runs from the purged event (1
 ### 10.4 Erasure of an approved seller (later; CUS-03, D 14.2)
 
 Not in Phase 3. For that design, the columns that destroying the key does **not** make unreadable,
-and which must be deleted or overwritten: `store_name`, `store_name_key`, `public_store_name`, `draft_slug` (clear, personal-adjacent for a sole trader; deleted with the file row), the
+and which must be deleted or overwritten: `store_name`, `store_name_key`, `public_store_name`, `draft_slug` (clear, personal-adjacent for a sole trader; deleted with the file row), `operating_postcode`
+(`seller_files`, `business_file_revisions`; clear and **personal**: for a sole trader who works from home it is where they live;
+ADR-0074 decision 8; overwriting it in a revision needs a new column grant and is the one exception to "never rewritten", after any legal retention), `service_area_code` beside it (both tables), the
 held slug (public trading data, but still about a person for a sole trader), and every
 `identifier_index` (`seller_files`, `business_file_revisions`, `register_checks`,
 `identifier_claims`; S5). Everything else of the seller is ciphertext under the destroyed key.
@@ -1788,7 +1792,8 @@ deferred (FE-20261219-service-area-buyer-address-count): buyer addresses keep no
 
 Sellers follow their postcode, part 1 (ADR-0060 decision 7, phase 4, 2026-12-20): migration
 `20261220030000_sellers_operating_postcode` adds `seller_files.operating_postcode` (TEXT NULL, the
-same CHECK as `business_file_revisions.operating_postcode`) and the index
+same CHECK as `business_file_revisions.operating_postcode`; class: clear, **personal** since ADR-0074 decision 8,
+so never public, never logged and on the erasure list of 10.4) and the index
 `(market_id, operating_postcode)`. The table-level UPDATE grant of slice 1 covers it; no grant
 changes. The address save (`my-file.save-address`) now takes the Market's area-set lock shared as
 the first statement of its write unit, then reads the area of the operating postcode in that unit,

@@ -406,6 +406,10 @@ export class InMemoryRevisions implements BusinessFileRevisionRepository, Snapsh
     );
   }
 
+  saveChangesRequested(market: MarketContext, revision: BusinessFileRevision): Promise<boolean> {
+    return this.saveDecision(market, revision);
+  }
+
   saveDecision(market: MarketContext, revision: BusinessFileRevision): Promise<boolean> {
     const key = `${market.marketId}|${revision.sellerId}|${revision.id}`;
     const row = this.rows.get(key);
@@ -429,12 +433,36 @@ export class InMemoryChangesRequests implements ChangesRequestRepository, Snapsh
     return copyMap(this.rows);
   }
 
+  /** The window whose limit each request raised, by the key of `rows`. */
+  readonly windows = new Map<string, string>();
+
   put(market: MarketContext, sellerId: Id<'Seller'>, request: ChangesRequest): void {
     this.rows.set(`${market.marketId}|${sellerId}|${request.revisionId}`, request);
   }
 
   find(market: MarketContext, sellerId: Id<'Seller'>, revisionId: Id<'BusinessFileRevision'>) {
     return Promise.resolve(this.rows.get(`${market.marketId}|${sellerId}|${revisionId}`) ?? null);
+  }
+
+  add(market: MarketContext, sellerId: Id<'Seller'>, request: ChangesRequest): Promise<void> {
+    if (this.rows.has(`${market.marketId}|${sellerId}|${request.revisionId}`)) {
+      return Promise.reject(new Error('one request per revision'));
+    }
+    this.put(market, sellerId, request);
+    return Promise.resolve();
+  }
+
+  extraSubmissionsIn(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    windowStartedAt: Temporal.Instant,
+  ): Promise<number> {
+    const window = windowStartedAt.toString();
+    const own = [...this.rows.keys()].filter((key) =>
+      key.startsWith(`${market.marketId}|${sellerId}|`),
+    );
+    for (const key of own) if (!this.windows.has(key)) this.windows.set(key, window);
+    return Promise.resolve(own.filter((key) => this.windows.get(key) === window).length);
   }
 }
 

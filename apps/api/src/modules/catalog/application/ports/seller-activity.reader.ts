@@ -20,6 +20,15 @@ export interface SellerActivityReader {
   ): Promise<Result<readonly Id<'BusinessActivity'>[], SellerActivityUnavailable>>;
 
   /**
+   * The activities the acting seller asked for at sign-up, for its drafts before approval (ADR-0071
+   * decision 2, point 6). Never an answer to what it may submit or sell. Any refusal or fault is
+   * `access.unavailable`.
+   */
+  requestedActivityIds(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], SellerActivityUnavailable>>;
+
+  /**
    * How many sellers carry each of these activities (admin callers: the facade answers an admin
    * holding `sellers.business-activity.view`). Any refusal or fault is `access.unavailable`: the
    * caller shows no count rather than a wrong one.

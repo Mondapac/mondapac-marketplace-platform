@@ -39,6 +39,8 @@ describe.each([
     shippingTaxRateBps: null,
     shippingTax: null,
     shippingTaxInclusive: null,
+    sellerRegistered: null,
+    registrationPeriodId: null,
     total: 3500n,
     fulfilment: 'to-ship',
     carrier: null,

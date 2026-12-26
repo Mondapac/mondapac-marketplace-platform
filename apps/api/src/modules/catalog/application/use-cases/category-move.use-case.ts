@@ -1,7 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type AccessDenied,
+  type ConsumedStepUp,
+  type StepUpProofConsumer,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import { CATALOG_CATEGORY_TREE_RESTRUCTURE } from '../../contracts/permissions';
 import { PlatformCategoryMovedAudit } from '../../domain/audit';
 import { planMove } from '../../domain/category-restructure';
@@ -22,7 +29,14 @@ import {
   type RestructureOutput,
   type RestructureSpec,
 } from '../categories/category-restructure';
+import {
+  openTaxDraft,
+  spendTaxDraft,
+  taxDraftIdOf,
+  type CategoryTaxDependencies,
+} from '../categories/category-tax-rules';
 import type { EditableCategory } from '../../domain/category-edit';
+import type { CategoryProbeAnswer, CategoryProbeFailure } from '../categories/category-probe';
 import { categoryParentValues } from '../catalogue-actions';
 import {
   CATEGORY_MOVE_SUBJECT_KIND,
@@ -38,7 +52,24 @@ export interface CategoryMoveInput {
   readonly [key: string]: unknown;
 }
 
-const KEYS = ['categoryId', 'treeVersion', 'parentId', 'reason', 'note'] as const;
+const KEYS = ['categoryId', 'treeVersion', 'parentId', 'reason', 'note', 'taxDraftId'] as const;
+
+export interface CategoryMoveDependencies extends CategoryRestructureRouteDependencies {
+  readonly taxRules: CategoryTaxDependencies['taxRules'];
+  readonly stepUp: StepUpProofConsumer;
+  /** Whether the caller holds `catalog.category-tax.manage` (its own gate). */
+  readonly taxProbe: {
+    execute(
+      context: CallContext,
+      input: Record<string, never>,
+    ): Promise<Result<CategoryProbeAnswer, AccessDenied | CategoryProbeFailure>>;
+  };
+}
+
+/** The draft and the two-step code a move spent because it changes inherited tax. */
+export interface SpentTaxDraft extends ConsumedStepUp {
+  readonly draftId: Id<'CategoryTaxDraft'>;
+}
 
 /**
  * `platform-category.move` (categories package C4a; catalog design 4.6; plan section 4): an admin
@@ -53,6 +84,11 @@ const KEYS = ['categoryId', 'treeVersion', 'parentId', 'reason', 'note'] as cons
  * where the Market reviews the area it needs a `note` (the reason note when none is given), and a
  * rejected or withdrawn move is moved back while the category is still under the new parent
  * (catalogue-structure-reverters.ts).
+ *
+ * A move after which a live category inherits another tax rule needs more (ADR-0073 decision 10.1;
+ * tax section PR 1.3): `taxDraftId`, the draft `category-move-tax-draft` stored for exactly this
+ * move on this tree version, the key `catalog.category-tax.manage`, and the two-step code given for
+ * the draft, spent in the move's unit. Without a draft it is `category.tax-changes`.
  */
 export class CategoryMove extends UseCase<
   CategoryMoveInput,
@@ -68,7 +104,7 @@ export class CategoryMove extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: CategoryRestructureRouteDependencies,
+    private readonly deps: CategoryMoveDependencies,
   ) {
     super(gate);
   }
@@ -109,6 +145,17 @@ export class CategoryMove extends UseCase<
     }
     const reason = reasonOf(body.value['reason']);
     if (!reason.ok) return reason;
+    let taxDraftId: Id<'CategoryTaxDraft'> | null = null;
+    if (body.value['taxDraftId'] !== undefined) {
+      const parsed = taxDraftIdOf(body.value['taxDraftId']);
+      if (!parsed.ok) return parsed;
+      const mayManageTax = await this.deps.taxProbe.execute(context, {});
+      if (!mayManageTax.ok) {
+        const { code } = mayManageTax.error;
+        return err({ code: code === 'access.unavailable' ? code : 'access.denied' });
+      }
+      taxDraftId = parsed.value;
+    }
     const { market } = context;
     const maxDepth = this.deps.policy.maxCategoryDepth(market);
     // Its own read-only unit, before the change's (units do not nest).
@@ -125,6 +172,22 @@ export class CategoryMove extends UseCase<
         reason: reason.value,
         maxDepth,
         requestId: null,
+        confirmTax: async (total) => {
+          if (taxDraftId === null) return err({ code: 'category.tax-changes', total });
+          const draft = await openTaxDraft(this.deps, market, {
+            id: taxDraftId,
+            kind: 'move',
+            categoryId: id.value,
+            accountId,
+          });
+          if (draft === null) return err({ code: 'category.tax-draft-not-found' });
+          // The code covers the move the admin saw: this parent, on this version of the tree.
+          if (draft.parentId !== parentId || draft.treeVersion !== treeVersion.value) {
+            return err({ code: 'conflict.stale' });
+          }
+          const spent = await spendTaxDraft(this.deps, context, draft);
+          return spent.ok ? ok({ draftId: draft.id, ...spent.value }) : spent;
+        },
         // The move is live; its review opens in the same unit (a refusal rolls it back).
         opened: async (target) => {
           const review = await openCatalogueReview(this.deps.review, context, policy, {
@@ -163,12 +226,20 @@ export function moveSpec(
     readonly reason: string;
     readonly maxDepth: number;
     readonly requestId: Id<'SystemRequest'> | null;
+    /**
+     * Lets a move that changes the tax rule `total` live categories inherit pass, with the draft
+     * and code it spent, or refuses it. No move that changes inherited tax goes without a code.
+     */
+    readonly confirmTax: (
+      total: number,
+    ) => Promise<Result<SpentTaxDraft, CategoryRestructureFailure>>;
     readonly opened: (
       target: EditableCategory,
     ) => Promise<Result<CatalogueRequestRef, CategoryRestructureFailure>>;
   },
 ): RestructureSpec {
   const { parentId } = move;
+  let spent: SpentTaxDraft | null = null;
   return {
     accountId: move.accountId,
     targetId: move.targetId,
@@ -177,7 +248,13 @@ export function moveSpec(
     kind: 'move',
     plan: (nodes, target, read) =>
       planMove(nodes, target, parentId, move.maxDepth, read.directProducts),
-    finish: async ({ target, plan, tagsMarked, targetVersion }) => {
+    confirmTax: async (changes) => {
+      const confirmed = await move.confirmTax(changes.length);
+      if (!confirmed.ok) return confirmed;
+      spent = confirmed.value;
+      return ok(undefined);
+    },
+    finish: async ({ target, plan, tagsMarked, targetVersion, taxChanges }) => {
       await deps.audit.record(
         context,
         PlatformCategoryMovedAudit.entry(target.id, {
@@ -189,6 +266,10 @@ export function moveSpec(
             tagsMarked,
             reasonGiven: true,
             requestId: move.requestId,
+            taxCategoriesChanged: taxChanges.length,
+            taxDraftId: spent?.draftId ?? null,
+            stepUpSessionId: spent?.sessionId ?? null,
+            stepUpVerifiedAt: spent?.verifiedAt ?? null,
           },
         }),
       );

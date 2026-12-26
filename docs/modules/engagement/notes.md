@@ -351,3 +351,22 @@ later opt-out as an aggregate.
 - Personal showcases (`for-you`, `recently-viewed`): the shared `search/showcases` answer keeps a place with the look only (`personal: true`, no cards). The site fills it on the server while the page streams (`GET search/showcases/:id/personal`, past the page-read cache, the page itself is `private, no-store`), sending only the session and engagement guest cookies, with the same consent and GPC rules; a guest with no engagement cookie gets no read. A buyer who may get cards (consent, no GPC, a session or engagement guest cookie) gets the place of one row kept as an empty block (`.sc-wait`, no title, so no heading appears and vanishes) while the cards load, so the page does not jump; anyone else gets no place and no read. When the API then shows nothing, the kept place goes (the one shift left, rare). Every storefront page was already rendered per request (the CSP nonce, src/security/storefront-csp.ts; the product page's reads also call `headers()`), so reading `cookies()` there changes neither caching nor what search engines get (no consent cookie: no recorder).
 - Deferred: FE-20261222-web-behaviour-other-events (category views, searches, add-to-cart).
 - SameSite and CORS: the browser never calls the API directly. The relay is same-origin only for a POST (`Sec-Fetch-Site: same-origin` and the host's own `Origin`) and adds no CORS headers; the engagement guest cookie stays `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`, so another site can neither send an event as the buyer nor read the answer. The personal read is server to server.
+
+## Counts of the guest sign-up popup (guest sign-up PR 1.2, 2026-12-25)
+
+- Table `engagement.sign_up_counts` (migration `20261225186750_guest_sign_up_measurement`): one row per Market,
+  UTC day, comparison group (`arm`, `A` or `B`) and screen class (`phone`, `desktop`), with six counters: `reached`,
+  `shown`, `closed`, `code_requested`, `code_confirmed`, `account_created`. No person, address, session, cookie or
+  popup is in it. Kept 13 months (job `engagement.purge-expired-sign-up-counts`).
+- `POST /engagement/sign-up-steps` takes exactly `popupId`, `versionNo`, `arm`, `device` and `step` (`reached`, `shown`,
+  `closed`, `code-requested`, `code-confirmed`, `account-created`). It always answers 204 with `no-store`, counted or
+  not. An unknown field or value is a 400. No session or cookie is read.
+- A step counts only for the version of a **sign-up form** that is live now in this Market
+  (`StorefrontFacade.livePopup`, field `signUpForm`). No sign-up form can be live before PR 1.3, so nothing counts until then.
+- `Sec-GPC: 1` counts nothing, here in the API too, whatever the site does.
+- The numbers are what browsers say, so anyone can add to them; edge bot control is the defence
+  (FE-20261129-edge-waf-bot-control). They pay nobody and decide nothing. The accounts themselves are counted from
+  identity (`docs/modules/reporting/notes.md`, "Guest sign-ups").
+- For PR 1.3: during the test, group B gets no popup and records `shown` and `closed` virtually, at the moments group A
+  would. The relay must let `engagement/sign-up-steps` through with no cookie, keep `Sec-GPC`, and send nothing itself
+  when the browser asks not to be tracked. The group is a random `A` or `B` in localStorage, at most 90 days, never an id.

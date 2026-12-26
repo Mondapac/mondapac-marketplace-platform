@@ -373,9 +373,19 @@ export interface CodeSent {
 const seconds = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
 
-/** `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address. */
-export function startEmailCode(email: string): Promise<ApiResult<CodeSent>> {
-  return call('POST', 'identity/customer/email-code', { email }, (json) =>
+/** Where on the site a code is asked for: the API's closed list. The popup has its own share of codes. */
+export type EmailCodeSource = 'popup' | 'cart' | 'checkout' | 'follow' | 'other';
+
+/**
+ * `POST identity/customer/email-code`: "Continue" with an email. The same answer for every address,
+ * also when no code could go: the screen must not promise one.
+ */
+export function startEmailCode(
+  email: string,
+  source?: EmailCodeSource,
+): Promise<ApiResult<CodeSent>> {
+  const body = source === undefined ? { email } : { email, source };
+  return call('POST', 'identity/customer/email-code', body, (json) =>
     json.code === 'email-code.sent'
       ? {
           expiresInSeconds: seconds(json.expiresInSeconds, 300),
@@ -1263,6 +1273,7 @@ const CODE_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'too-many-attempts',
 ]);
 
@@ -1277,7 +1288,8 @@ function codeAnswerOf(value: unknown): DiscountCodeAnswer | null {
   return {
     status: 'refused',
     reason: CODE_REFUSALS.has(value.reason)
-      ? (value.reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'too-many-attempts')
+      ? (value.reason as
+          'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'too-many-attempts')
       : 'not-usable',
   };
 }
@@ -1286,6 +1298,7 @@ const COUPON_REFUSALS: ReadonlySet<unknown> = new Set([
   'ended',
   'own-limit-reached',
   'no-saving',
+  'delivery-not-chosen',
   'held',
 ]);
 
@@ -1295,6 +1308,7 @@ function couponRewardOf(value: unknown): CartCoupon['reward'] | null {
     const amount = moneyOf(value.amount);
     return amount ? { kind: 'fixed', amount } : null;
   }
+  if (value.kind === 'free-delivery') return { kind: 'free-delivery' };
   const { bps } = value;
   return value.kind === 'percent' && typeof bps === 'number' && bps > 0 && bps <= 10_000
     ? { kind: 'percent', percent: bps / 100 }
@@ -1327,7 +1341,8 @@ function couponsOf(value: unknown): readonly CartCoupon[] {
             : {
                 status: 'refused',
                 reason: COUPON_REFUSALS.has(reason)
-                  ? (reason as 'ended' | 'own-limit-reached' | 'no-saving' | 'held')
+                  ? (reason as
+                      'ended' | 'own-limit-reached' | 'no-saving' | 'delivery-not-chosen' | 'held')
                   : 'not-usable',
               },
       },

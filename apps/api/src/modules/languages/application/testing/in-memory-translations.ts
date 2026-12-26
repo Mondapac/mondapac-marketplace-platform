@@ -23,6 +23,8 @@ import type {
   CatalogueKey,
   KeySyncState,
   RecordedRelease,
+  ReviewedPageQuery,
+  StoredText,
   TranslationChange,
   TranslationFilePart,
   TranslationFileQuery,
@@ -57,6 +59,9 @@ export class InMemoryTranslations implements TranslationRepository {
   readonly releases = new Map<string, RecordedRelease>();
   /** The release whose sync is under way, per Market. */
   readonly syncing = new Map<string, number>();
+  /** The release whose claim words judged the texts, per Market. */
+  readonly claimsJudged = new Map<string, number>();
+  readonly olderSaves = new Map<string, number>();
   /** The stored facts of the keys, by Market and key. */
   readonly facts = new Map<string, KeyFacts>();
   readonly versions = new Map<string, Version>();
@@ -113,6 +118,8 @@ export class InMemoryTranslations implements TranslationRepository {
     return Promise.resolve({
       recorded: this.releases.get(market.marketId) ?? null,
       syncing: this.syncing.get(market.marketId) ?? null,
+      claimsJudged: this.claimsJudged.get(market.marketId) ?? null,
+      olderSaves: this.olderSaves.get(market.marketId) ?? 0,
     });
   }
 
@@ -125,6 +132,38 @@ export class InMemoryTranslations implements TranslationRepository {
     this.releases.set(market.marketId, release);
     this.syncing.delete(market.marketId);
     return Promise.resolve();
+  }
+
+  recordClaimsJudged(market: MarketContext, release: number, olderSaves: number): Promise<boolean> {
+    if ((this.olderSaves.get(market.marketId) ?? 0) !== olderSaves) return Promise.resolve(false);
+    this.claimsJudged.set(market.marketId, release);
+    return Promise.resolve(true);
+  }
+
+  noteOlderSave({ marketId }: MarketContext, release: number): Promise<void> {
+    const newest = Math.max(
+      this.releases.get(marketId)?.release ?? 0,
+      this.syncing.get(marketId) ?? 0,
+    );
+    if (newest > release) {
+      this.claimsJudged.delete(marketId);
+      this.olderSaves.set(marketId, (this.olderSaves.get(marketId) ?? 0) + 1);
+    }
+    return Promise.resolve();
+  }
+
+  async reviewedPage(
+    market: MarketContext,
+    { language, kinds, after, limit }: ReviewedPageQuery,
+  ): Promise<readonly StoredText[]> {
+    const rows = new Map((await this.ofLanguage(market, language)).map((row) => [row.key, row]));
+    return (await this.keys(market, kinds))
+      .flatMap((key) => {
+        const row = rows.get(key.key);
+        const wanted = key.state === 'active' && (after === null || key.key > after);
+        return wanted && row?.status === 'reviewed' ? [{ key, row }] : [];
+      })
+      .slice(0, limit);
   }
 
   async cataloguePage(
@@ -554,7 +593,11 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
-  previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
+  previewTexts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<ReadonlyMap<string, string>> {
     return Promise.resolve(
       new Map(
         [...this.rowsOf(market).values()]
@@ -562,7 +605,7 @@ export class InMemoryTranslations implements TranslationRepository {
             (r) =>
               r.language === language &&
               r.status !== 'obsolete' &&
-              this.isOfKind(market, r.key, CATALOGUE_KINDS),
+              this.isOfKind(market, r.key, kinds),
           )
           .map((r) => [r.key, r.text]),
       ),

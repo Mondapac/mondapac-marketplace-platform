@@ -111,6 +111,12 @@ model OrderingSellerOrder {
   shippingTaxRateBps     Int?                            @map("shipping_tax_rate_bps")
   shippingTaxAmount      BigInt?                         @map("shipping_tax_amount")
   shippingTaxInclusive   Boolean?                        @map("shipping_tax_inclusive")
+  /// Whether the seller was registered for the Market's indirect tax at placement, and the opaque id
+  /// of the registration period that said so (a plain id, no foreign key: `sellers` owns it). Frozen,
+  /// from `tax`'s answer (ADR-0073 decision 2). Null together (CHECK): unknown, because the seller had
+  /// no period or the order was placed before it was recorded; never "not registered", no backfill.
+  sellerRegistered       Boolean?                        @map("seller_registered")
+  registrationPeriodId   String?                         @map("registration_period_id") @db.Uuid
   totalAmount            BigInt                          @map("total_amount")
   /// to-ship, shipped or delivered (CHECK). Moves only forward.
   fulfilment             String
@@ -259,6 +265,9 @@ model OrderingSellerOrder {
   /// deadline job), and the partial index (market_id, ready_at) of the ready pickups still waiting
   /// for their buyer (the pickup deadline job). The two stored deadlines of ADR-0064 have one each,
   /// (market_id, ready_deadline_at) and (market_id, collect_deadline_at), over the same open rows.
+  /// The dashboard's Orders in progress read (market_id, order_id) INCLUDE (accepted_at, ready_at,
+  /// delivery_method) of the paid parts still to ship, not cancelled and not refunded in full, and
+  /// (market_id, order_id) of the paid parts on their way.
   @@map("seller_orders")
   @@schema("ordering")
 }

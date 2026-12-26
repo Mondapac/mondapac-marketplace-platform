@@ -3,6 +3,14 @@
 Short notes on behaviour that the brief and the design do not hold. The approved scope is in `brief.md`,
 the domain design in `docs/design/domain/ordering.md`.
 
+## The seller's tax registration on a seller order (tax section PR 0.4, ADR-0073 decision 2, 2026-12-25)
+
+`seller_orders.seller_registered` and `registration_period_id` hold what `tax` answered at placement:
+both null means unknown (no period, or an order older than the columns), never "not registered". They
+are written by the insert only. Checkout asks `tax` twice for the same lines, deliveries included, and
+places no order when anything but the amounts differs. How the tax follows the registration:
+docs/modules/tax/notes.md.
+
 ## Checkout by the store's own hours (ADR-0064; seller panel upgrade PR 1.2, 2026-12-24)
 
 - **Switch.** The setting `order-acceptance-store-hours` of the Market, off by default, on the admin
@@ -110,3 +118,26 @@ stored and its discounts are redeemed, checkout holds what that quote counted, l
 A hold that is refused, short or slow (1 s for a lock) is a warning in the log and nothing else: the buyer
 pays the same and the seller the full commission. `settle-stale-redemptions` has a third pass that settles
 the rewards of orders that were cancelled without their event.
+
+## First orders of a list of accounts (guest sign-up PR 1.2, 2026-12-25)
+
+`OrderingReportingFacade.firstOrdersPaidBefore` (use case `ordering.first-orders-paid-before`, rule `system`): of at most
+1,000 account ids, which have a paid order before a moment. It answers the ids back and nothing about the orders. Only
+reporting's guest sign-up roll-up may call it (`test/contracts/guest-sign-up-handoff.contract.spec.ts`).
+
+## Orders in progress for the dashboard (dashboard v3 PR 2, 2026-12-26)
+
+`ordersInProgress` of the work-queue facade: orders at awaiting-acceptance, to-prepare, ready, pickup-waiting and shipped,
+each the number on that chip of the Orders list. The chip and the count share one part condition
+(`IN_PROGRESS_PARTS` in `fulfilment-stage-where.ts`), and `ordering-order-stage-list.db-spec.ts` compares them.
+
+- It reads the distinct orders of `seller_orders`, not `countStages`, which counts every chip and every order. An order with parts at two stages is
+  counted at both, so the five do not add up.
+- Two partial indexes hold only open work: `seller_orders_market_id_open_to_ship_idx` (paid, to ship, not cancelled, not refunded
+  in full) and `seller_orders_market_id_shipped_idx` (paid, on its way). On 1M seller orders, awaiting-acceptance and shipped read 19,000
+  and 34,000 pages without them; `ready` would as well once delivered parts carry `ready_at`. With them the five take about 30 ms,
+  one after another on one connection. One order id per open order goes to the API: measure again past about 50,000 shipped orders.
+- Release note: a CONCURRENTLY build that fails leaves an INVALID index and the migration marked failed. Recover with
+  `DROP INDEX CONCURRENTLY IF EXISTS "ordering"."<the index>";`, mark the migration rolled back
+  (`prisma migrate resolve --rolled-back <the migration>`) and deploy again. The migrations are
+  `20261225186770_ordering_seller_orders_open_to_ship_index` and `20261225186780_ordering_seller_orders_shipped_index`.

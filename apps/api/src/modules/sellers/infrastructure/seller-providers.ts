@@ -320,6 +320,11 @@ import { PrismaServiceAreaNamesRepository } from './prisma-service-area-names.re
 import { PrismaSellerListRepository } from './prisma-seller-list.repository';
 import { PrismaShopSlugRepository } from './prisma-shop-slug.repository';
 import { PrismaTaxProfileRepository } from './prisma-tax-profile.repository';
+import {
+  TAX_REGISTRATION_READER,
+  type TaxRegistrationReader,
+} from '../application/ports/tax-registration.reader';
+import { PrismaTaxRegistrationReader } from './prisma-tax-registration.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
   BUSINESS_FILE_REVISION_REPOSITORY,
@@ -481,6 +486,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   // Bound to ordering at start by SellerTaxRegistrationModule.
   { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },
+  {
+    provide: TAX_REGISTRATION_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxRegistrationReader =>
+      new PrismaTaxRegistrationReader(prisma),
+  },
   {
     provide: SELLER_FILE_CIPHER,
     inject: [SUBJECT_KEY_SERVICE],

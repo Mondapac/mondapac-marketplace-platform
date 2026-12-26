@@ -22,6 +22,22 @@ import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../e
 import { ENGAGEMENT_SOURCES, type EngagementSources } from './application/ports/engagement-sources';
 import { ENGAGEMENT_STORE, type EngagementStore } from './application/ports/engagement-store';
 import { SnapshotDailyEngagement } from './application/use-cases/snapshot-daily-engagement.use-case';
+import {
+  GUEST_SIGN_UP_SOURCES,
+  type GuestSignUpSources,
+} from './application/ports/guest-sign-up-sources';
+import {
+  GUEST_SIGN_UP_STORE,
+  type GuestSignUpStore,
+} from './application/ports/guest-sign-up-store';
+import { RollUpGuestSignUps } from './application/use-cases/roll-up-guest-sign-ups.use-case';
+import { FacadeGuestSignUpSources } from './infrastructure/facade-guest-sign-up-sources';
+import { rollUpGuestSignUpsJob } from './presentation/jobs/roll-up-guest-sign-ups.job';
+import { IdentityModule } from '../identity';
+import {
+  IDENTITY_SIGN_UP_SOURCES,
+  type SignUpSourcesFacade,
+} from '../identity/contracts/sign-up-sources.facade';
 import { REVIEW_SOURCES, type ReviewSources } from './application/ports/review-sources';
 import { ViewMarketplaceReviews } from './application/use-cases/view-marketplace-reviews.use-case';
 import { FacadeReviewSources } from './infrastructure/facade-review-sources';
@@ -31,6 +47,9 @@ import { ViewMarketplaceActiveSellers } from './application/use-cases/view-marke
 import { ViewMarketplaceViewersWhoPaid } from './application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ViewMarketplaceTopCategory } from './application/use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceDeliveryResult } from './application/use-cases/view-marketplace-delivery-result.use-case';
+import { ViewMarketplaceTodayOrders } from './application/use-cases/view-marketplace-today-orders.use-case';
+import { ViewMarketplaceTodaySales } from './application/use-cases/view-marketplace-today-sales.use-case';
+import { TODAY_READER, type TodayReader } from './application/ports/today-reader';
 import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketplace-paid-orders.use-case';
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
@@ -49,6 +68,8 @@ import { MARKETING_SOURCES, type MarketingSources } from './application/ports/ma
 import { BackfillDiscountUses } from './application/use-cases/backfill-discount-uses.use-case';
 import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
 import { ViewMarketplaceCampaignLinkSales } from './application/use-cases/view-marketplace-campaign-link-sales.use-case';
+import { ViewMarketplaceFriendReferrals } from './application/use-cases/view-marketplace-friend-referrals.use-case';
+import { ViewMarketplaceShopReferrals } from './application/use-cases/view-marketplace-shop-referrals.use-case';
 import { ViewMarketplaceCoupons } from './application/use-cases/view-marketplace-coupons.use-case';
 import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
 import { ViewMarketplaceRunningDiscounts } from './application/use-cases/view-marketplace-running-discounts.use-case';
@@ -319,6 +340,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     CartModule,
     SellersModule,
     MarketingModule,
+    IdentityModule,
   ],
   controllers: [
     SellerKpisController,
@@ -492,6 +514,17 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       provide: type,
       inject: [USE_CASE_GATE, ADMIN_KPI_DEPENDENCIES],
       useFactory: (gate: UseCaseGate, deps: AdminKpiDependencies) => new type(gate, deps),
+    })),
+    ...[ViewMarketplaceTodaySales, ViewMarketplaceTodayOrders].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, TODAY_READER, MARKET_ZONE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: TodayReader,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new type(gate, { unitOfWork, reader, zone, clock }),
     })),
     // The ledger facts (dashboards v2, phase 1, PR 4).
     {
@@ -870,6 +903,26 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ) => new type(gate, { unitOfWork, store, zone, clock }),
     })),
+    // Guest sign-up PR 1.2: the daily roll-up of where accounts were created.
+    {
+      provide: GUEST_SIGN_UP_SOURCES,
+      inject: [IDENTITY_SIGN_UP_SOURCES, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        identity: SignUpSourcesFacade,
+        ordering: OrderingReportingFacade,
+      ): GuestSignUpSources => new FacadeGuestSignUpSources(identity, ordering),
+    },
+    {
+      provide: RollUpGuestSignUps,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, GUEST_SIGN_UP_STORE, GUEST_SIGN_UP_SOURCES, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        store: GuestSignUpStore,
+        sources: GuestSignUpSources,
+        clock: Clock,
+      ) => new RollUpGuestSignUps(gate, { unitOfWork, store, sources, clock }),
+    },
     // Zero-result searches (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: SEARCH_SOURCES,
@@ -960,6 +1013,36 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         zone: MarketZone,
         clock: Clock,
       ) => new ViewMarketplaceCoupons(gate, { unitOfWork, reader, sources, coupons, zone, clock }),
+    },
+    {
+      provide: ViewMarketplaceFriendReferrals,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        MARKETING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: MarketingSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplaceFriendReferrals(gate, { unitOfWork, reader, sources, zone, clock }),
+    },
+    {
+      provide: ViewMarketplaceShopReferrals,
+      inject: [USE_CASE_GATE, CAMPAIGN_SOURCES, DISCOUNT_SOURCES, MARKET_ZONE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        sources: CampaignSources,
+        rewards: DiscountSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplaceShopReferrals(gate, { sources, rewards, zone, clock }),
     },
     {
       provide: ViewMarketplaceCampaignLinkSales,
@@ -1153,10 +1236,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplacePaidOrders,
         ViewMarketplaceNetRevenueBreakdown,
         ViewMarketplaceCommission,
+        ViewMarketplaceTodaySales,
+        ViewMarketplaceTodayOrders,
         ViewMarketplaceNewBuyers,
         ViewMarketplaceRunningDiscounts,
         ViewMarketplaceCoupons,
         ViewMarketplaceCampaignLinkSales,
+        ViewMarketplaceFriendReferrals,
+        ViewMarketplaceShopReferrals,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1183,10 +1270,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         paidOrders: ViewMarketplacePaidOrders,
         netRevenueBreakdown: ViewMarketplaceNetRevenueBreakdown,
         commission: ViewMarketplaceCommission,
+        todaySales: ViewMarketplaceTodaySales,
+        todayOrders: ViewMarketplaceTodayOrders,
         newBuyers: ViewMarketplaceNewBuyers,
         runningDiscounts: ViewMarketplaceRunningDiscounts,
         coupons: ViewMarketplaceCoupons,
         campaignLinkSales: ViewMarketplaceCampaignLinkSales,
+        friendReferrals: ViewMarketplaceFriendReferrals,
+        shopReferrals: ViewMarketplaceShopReferrals,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1207,7 +1298,15 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { breakdown: netRevenueBreakdown, commission },
-          { newBuyers, runningDiscounts, coupons, campaignLinkSales },
+          { sales: todaySales, orders: todayOrders },
+          {
+            newBuyers,
+            runningDiscounts,
+            coupons,
+            campaignLinkSales,
+            friendReferrals,
+            shopReferrals,
+          },
           { zone, clock },
         ),
     },
@@ -1280,6 +1379,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         backfillNetRevenueJob(backfillNet),
       ],
     ),
+    registerJobsFrom('reporting', [RollUpGuestSignUps], (rollUp: RollUpGuestSignUps) => [
+      rollUpGuestSignUpsJob(rollUp),
+    ]),
   ],
   exports: [REPORTING_KPI_FACADE],
 })

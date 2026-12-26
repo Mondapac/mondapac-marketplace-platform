@@ -358,7 +358,10 @@ export class ProductImageController {
   @ApiHeader(CSRF)
   @ApiOkResponse({ description: '{ deleted: true }' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or seller.not-eligible',
+  })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
   @ApiConflictResponse({ type: ApiErrorBody, description: 'image.in-use' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })

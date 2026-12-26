@@ -285,6 +285,10 @@ describe('seller product routes over HTTP (integration)', () => {
     for (const status of ['200', '400', '403', '404', '409', '422', '429', '503']) {
       expect(submit).toHaveProperty(status);
     }
+    const remove = document.paths['/catalog/seller/products/{productId}']?.delete?.responses;
+    for (const status of ['200', '403', '404', '409', '503']) {
+      expect(remove).toHaveProperty(status);
+    }
     const ownBrand =
       document.paths['/catalog/seller/products/{productId}/own-brand']?.put?.responses;
     for (const status of ['200', '400', '403', '404', '409', '503']) {
@@ -295,6 +299,7 @@ describe('seller product routes over HTTP (integration)', () => {
   it('adds the seller guards to the platform status table', () => {
     expect(OWN_PRODUCT_STATUS).toMatchObject({
       'seller.not-eligible': 403,
+      'product.before-approval-limit': 409,
       'setting.product-creation-off': 422,
       'type.not-allowed': 422,
       'product.not-found': 404,

@@ -12,6 +12,10 @@ import {
 import { Client } from 'pg';
 import request from 'supertest';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
+import {
+  SELLER_TAX_REGISTRATION,
+  type SellerTaxRegistrationReader,
+} from '../../src/modules/sellers/contracts/seller-tax-registration.contract';
 import { SELLERS_FACADE, type SellersFacade } from '../../src/modules/sellers';
 import { BackfillSellerFiles } from '../../src/modules/sellers/application/use-cases/backfill-seller-files.use-case';
 import { MyFileValidateIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-validate-identifier.use-case';
@@ -1981,7 +1985,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
               overrides.market ?? code,
               overrides.tenant ?? 'default',
               sellerId,
-              true,
+              overrides.registered ?? true,
               '2026-01-01',
               overrides.zone ?? SELLER_ZONE,
               from,
@@ -2083,6 +2087,47 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           expect((await periodsOf(sellerId))[0]!.valid_to).toEqual(
             new Date('2027-01-01T00:00:00Z'),
           );
+        });
+
+        it('answers tax who is registered at an instant: the period in force, half-open, or unknown', async () => {
+          const reader = app.get<SellerTaxRegistrationReader>(SELLER_TAX_REGISTRATION);
+          const at = async (instant: string, ...ids: Id<'Seller'>[]) => {
+            const answer = await reader.taxRegistrationOf(
+              anonymousContext(code),
+              ids,
+              Temporal.Instant.from(instant),
+            );
+            if (!answer.ok) throw new Error(answer.error.code);
+            return ids.map((seller) => answer.value.get(seller));
+          };
+          const unknown = { registered: null, periodId: null };
+          const [a, b] = [await registerSeller(code), await registerSeller(code)];
+          const [yes, no] = [randomUUID(), randomUUID()];
+          await insertPeriod(a, '2026-01-01T00:00:00Z', '2026-07-01T00:00:00Z', { id: yes });
+          await insertPeriod(a, '2026-07-01T00:00:00Z', null, { id: no, registered: false });
+
+          // Before the first period and for a seller without one: unknown, never "no".
+          expect(await at('2025-12-31T23:59:59.999Z', a, b)).toEqual([unknown, unknown]);
+          expect(await at('2026-01-01T00:00:00Z', a)).toEqual([
+            { registered: true, periodId: yes },
+          ]);
+          expect(await at('2026-06-30T23:59:59.999Z', a)).toEqual([
+            { registered: true, periodId: yes },
+          ]);
+          expect(await at('2026-07-01T00:00:00Z', a, b)).toEqual([
+            { registered: false, periodId: no },
+            unknown,
+          ]);
+          // A period that starts later does not count yet.
+          await insertPeriod(b, '2027-01-01T00:00:00Z', null);
+          expect(await at('2026-12-31T23:59:59.999Z', b)).toEqual([unknown]);
+          // Another Market sees nothing of this one's sellers.
+          const elsewhere = await reader.taxRegistrationOf(
+            anonymousContext(other),
+            [a],
+            Temporal.Instant.from('2026-02-01T00:00:00Z'),
+          );
+          expect(elsewhere).toEqual(ok(new Map([[a, unknown]])));
         });
 
         it('records a period through the aggregate and repository: closes the open one, as of any instant', async () => {

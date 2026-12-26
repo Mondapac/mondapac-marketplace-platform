@@ -99,13 +99,13 @@ routes, each guarded by `@RequiresStepUp` and spent once by its use case in the 
 (`spendAdminStepUp` over `STEP_UP_CONSUMER_SOURCE`, after every rule of the change, right before
 the write):
 
-| Action key | Route | Use case |
-|---|---|---|
-| `identity.admin-team.invite` | `POST identity/admin/invitations` (also a sensitive role's proposal) | `InviteAdmin` |
-| `identity.admin-team.change-role` | `POST identity/admin/accounts/:id/role` | `AssignAdminRole` |
-| `identity.admin-team.enable` | `POST identity/admin/accounts/:id/enable` | `EnableAdminAccount` |
-| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset` | `ResetOtherAdminSecondFactor` |
-| `identity.platform-roles.change` | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
+| Action key                                | Route                                                                                    | Use case                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------- |
+| `identity.admin-team.invite`              | `POST identity/admin/invitations` (also a sensitive role's proposal)                     | `InviteAdmin`                    |
+| `identity.admin-team.change-role`         | `POST identity/admin/accounts/:id/role`                                                  | `AssignAdminRole`                |
+| `identity.admin-team.enable`              | `POST identity/admin/accounts/:id/enable`                                                | `EnableAdminAccount`             |
+| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset`                                   | `ResetOtherAdminSecondFactor`    |
+| `identity.platform-roles.change`          | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
 
 - **No code on purpose:** disabling an admin (a stop, like a wallet freeze: it must stay fast), the
   re-send of an invitation already issued, and revoking one (both narrow nothing open). The seller
@@ -253,7 +253,7 @@ delete waits for another admin's approval. Area `people`, always high risk.
   `canGrant` applies; `roleIsSensitive` in `roles/granting.ts`, `sensitive` on the role catalogue).
   Every check of the invite runs first (actor, reach, grant, `account.exists`, the mail counters,
   one pending invitation per address); then the unit files the proposal with values `{roleId,
-  roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
+roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
   (`invitations.held_for_approval`): pending, with the address as every pending invitation keeps
   it, but without `identity.invitation-issued.v1`, so the mail handler never sends it and no token
   exists. Audited `identity.invitation.proposed` with `requestId`; `invitation.proposed`, HTTP 202.
@@ -403,7 +403,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Every check of a code writes a sign-in record (`CREDIT_CONFIRMATION_OUTCOMES`) for security. The
   customer's sign-ins in the admin panel leave them out: nobody signed in or failed to.
 - The hourly cap of mailed codes (`email-code.global`) is shared with the sign-in code. Review its
-  number before the switch goes on, or a busy sale could stop sign-in mails.
+  number before the switch goes on, or a busy sale could stop sign-in mails. See "Safer sending of
+  emailed codes" below.
 - Deployment: switch it on only when every API and worker node runs this version. An older node
   does not record a change of the sign-in details, so it would start no lock.
 - The owner approved the text of the code mail and of the sentence about the lock in the "password
@@ -470,3 +471,90 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   `down` leaves an erased seller as one that was never registered. The code that calls the erasure may
   ship only after every API and worker node runs this version: an older node would still list the
   seller, fail on its approval and could store a new invitation for it (Mojtaba M2).
+
+## Where an account was created (guest sign-up PR 1.2, 2026-12-25)
+
+- The three requests that create a customer account take an optional `source` (`popup`, `cart`, `checkout`, `follow`,
+  `other`) and, with it, an optional `arm` (`A`, `B`): `POST identity/customer/sign-up` and
+  `POST identity/customer/email-code/sign-up` in the body, `GET identity/customer/social/:provider/start` in the query.
+  An unknown value, or an `arm` without a `source`, is a 400. They are separate from the `source` of a code request,
+  which is still not stored.
+- For Google and Facebook the values cross in the API's own flow cookie, after the secret: `-<source>` or
+  `-<source>-<arm>`. A part that is not in the lists is ignored. Connecting a provider to an account carries nothing.
+- `Sec-GPC: 1` drops both (at the start and again at the callback). A malformed value is refused either way.
+- Stored in `identity.sign_up_sources`, one row per account, only when the request creates the account, in the same
+  unit. An unconfirmed account that is signed up again, or claimed by its owner, gets what the last sign-up said, or
+  loses its row. No event, log line or facade of `contracts/index.ts` carries it. The answer never tells whether it was kept.
+- The row lives at most 35 days: reporting's roll-up counts the UTC day 30 days later and has it deleted
+  (`contracts/sign-up-sources.facade.ts`); `identity.purge-expired` deletes every row 34 days after its day whatever
+  the roll-up did; erasing the account deletes it by the cascade.
+- That contract is for reporting's roll-up only. dependency-cruiser and
+  `test/contracts/guest-sign-up-handoff.contract.spec.ts` refuse another reader: a place or a group must never feed
+  a reward, a price or targeting. It is not `marketing.account_sources`, which decides rewards.
+- For PR 1.3: the provider start is a GET, so `source` and `arm` are in its address. The site leaves both out under
+  `Sec-GPC`, the relay's `socialQuery` drops them then too and passes only the listed values, and access logs in front
+  of the site and the API must not keep the query.
+- Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
+  flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
+- Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page
+  names the group.
+
+## Safer sending of emailed codes (guest sign-up PR 0.1, 2026-12-25)
+
+- `POST identity/customer/email-code` takes an optional `source`: `popup`, `cart`, `checkout`, `follow`
+  or `other` (absent means `other`). An unknown value is refused (400). It is used for the limits and the
+  log only: it is not stored, not in an event and never changes the answer.
+- One Market has one hourly number of mailed codes, `identity.emailCode.hourlyCap`, for every source and
+  for the store credit confirmation. The popup may use `popupSharePercent` of it (AU 40), so a used up popup
+  leaves the rest to checkout and the log-in page.
+- The browser sends `source`, so a caller can lie. The share protects honest load only. It is no defence
+  against abuse: that is edge bot control (FE-20261129-edge-waf-bot-control). No CAPTCHA (ux.md).
+- The popup's share is counted in the same throttle table under a key that carries the start of the Market
+  counter's window. Both numbers therefore always begin and end together.
+- A code request that sends no mail (the 45 second gap, the hourly number or the popup's share) gives its
+  count back to the address. It stays counted for the network address, so asking without end is still limited.
+  The store credit confirmation does not give its count back.
+- When the limit of the network address refuses a mail, the address is not charged. This holds for every mail
+  with these two counters (codes, sign-up, password reset), so nobody can use up another person's mails
+  after their own network address is stopped.
+- Alerts go to the admins who may see Buyer sign-in settings, in the bell (`admin.email-code-cap`, urgent at
+  launch): at 50% and 80% of the hour's number, at the first refused mail, and when the popup's share is used
+  up; each at most once per window. The event is `identity.email-code-cap-alerted.v1`. A Market whose admins
+  already saved their own list of urgent alerts must add the new kind there.
+- The answer is the same for every address and also when no mail was sent, so the site never promises a code:
+  "If we can send a code…", with the password and Google beside it. When codes are locked for an address the site shows only the ways that work: password, reset, Google.
+- Before the popup is switched on: edge bot control live; `hourlyCap` sized from the expected peak and the
+  mail provider's quota; the privacy
+  policy names the sign-up source and the cookie page the comparison group. Send `source` only when every API node
+  runs this version: an older one ignores it, so the popup would have no share of its own.
+
+## Checkout step 1: the account in the page (guest sign-up PR 2.1, 2026-12-26)
+
+- A guest at checkout types the email, the code and the Welcome step inside the Account step of the page
+  (`AuthForms` with `inline` and `codeSource="checkout"`). The step's title stays "Account". No dialog
+  opens. A session that ends at Pay still opens the log-in dialog, over the same step.
+- One browser has one code request: the code cookie. The site therefore remembers in the tab which address
+  it last asked a code for (`apps/web/src/account/pending-code.ts`, sessionStorage `mp.email-code`: the
+  address and times, never a code). Every form with emailed codes writes it, so checkout goes on with a code
+  asked for in the log-in dialog, in the popup (PR 1.3) or before a reload, and mails nothing again.
+- It lives as long as the code, ten minutes at most, and is removed when the code is accepted (also on Welcome), at sign-in, sign-out, "Change email" and
+  when the API says the request ended (expired, tries used up, locked, account disabled). Only `inline` forms
+  read it. When another form asks for a code or gives its request up, the step in the page starts again
+  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. PR 1.3: closing the popup must not remove it, or checkout cannot go on with the popup's code; the
+  popup keeps its own "open again after a reload" state.
+- Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
+- Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
+
+## Why the log-in dialog opens (guest sign-up PR 2.2, 2026-12-26)
+
+- `setLoginOpen(true, reason)` of the store carries a closed `LoginReason` (`apps/web/src/account/login-reason.ts`):
+  cart, follow (with the store's name), my stores, sellers list, club, assistant, food preferences, deliver to,
+  join (a store's invite), invite (a friend's) and pay. The first step of the dialog takes its title and one line from `account.auth.why.*`; the code,
+  Welcome and password steps keep their own titles. Closing the dialog forgets the reason. A plain Log in has none.
+- `pay` (the session ended at Pay) keeps the general title, because checkout says why behind it.
+- The reason also sets the `source` of the code request: cart, follow and checkout (`pay`); every other one sends
+  none, which the API counts as `other`. Deploy: every API node with PR 0.1 first, then this site.
+- The cart page shows a guest "Shopping on another device later? Save this cart" above Checkout, in place of the
+  old note under it. A request without a session cookie has it from the first paint, so Checkout does not move;
+  with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
+  the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.

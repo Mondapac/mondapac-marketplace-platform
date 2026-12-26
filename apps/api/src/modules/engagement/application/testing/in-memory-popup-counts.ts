@@ -97,4 +97,11 @@ export class FakeLivePopup implements LivePopupVersion {
     this.asked.push(popupId);
     return Promise.resolve(this.live.get(`${context.market.marketId}|${popupId}`) ?? null);
   }
+
+  /** The popups that are a sign-up form; any other answers null there. */
+  readonly signUpForms = new Set<string>();
+
+  ofSignUpForm(context: CallContext, popupId: string) {
+    return this.signUpForms.has(popupId) ? this.of(context, popupId) : Promise.resolve(null);
+  }
 }

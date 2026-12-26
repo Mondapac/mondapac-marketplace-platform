@@ -8,6 +8,7 @@ import {
 import { buildManifest, fingerprintOf, type Manifest } from '@mondapac/translation-kit';
 import ExcelJS from 'exceljs';
 import { Client } from 'pg';
+import { CATALOGUE_KINDS } from '../../src/modules/languages/domain/translation';
 import { fullTranslatorAccess } from '../../src/modules/languages/application/testing/in-memory-translator-scopes';
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
@@ -308,7 +309,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         ok: true,
         value: [
           [...(await deps.translations.reviewedTexts(market, 'fa')).keys()],
-          [...(await deps.translations.previewTexts(market, 'fa')).keys()],
+          [...(await deps.translations.previewTexts(market, 'fa', CATALOGUE_KINDS)).keys()],
         ],
       }),
       { readOnly: true },
@@ -721,6 +722,109 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       { key: 'admin-panel.bulk.three', status: 'draft', approved_by_account_id: null },
       { key: 'admin-panel.bulk.two', status: 'reviewed', approved_by_account_id: writer },
     ]);
+  });
+
+  it('takes a live text back when a release finds a claim in it, and says that it judged', async () => {
+    manifest = manifestOf(BASE + 910, { ...SITE, claims: { one: 'Good food', two: 'Good day' } });
+    ok(await sync(market));
+    for (const key of ['claims.one', 'claims.two']) {
+      ok(await save({ language: 'fa', key, text: 'خوب', expectedVersion: 0 }));
+    }
+    // As if it had gone live before the list held the word.
+    await sql.query(
+      `UPDATE languages.translations SET text = 'غذای حلال'
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.one'`,
+      [market.marketId],
+    );
+    manifest = manifestOf(BASE + 911, { ...SITE, claims: { one: 'Good food', two: 'Good day' } });
+    ok(await sync(market));
+    const rows = await sql.query(
+      `SELECT key, status, sensitive, version FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key LIKE 'claims.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(rows.rows).toEqual([
+      { key: 'claims.one', status: 'needs-approval', sensitive: true, version: 2 },
+      { key: 'claims.two', status: 'reviewed', sensitive: false, version: 1 },
+    ]);
+    const history = await sql.query(
+      `SELECT version, action, status, changed_by_kind, changed_by_account_id
+         FROM languages.translation_revisions WHERE market_id = $1 AND key = 'claims.one'
+        ORDER BY version DESC LIMIT 1`,
+      [market.marketId],
+    );
+    expect(history.rows).toEqual([
+      {
+        version: 2,
+        action: 'rejudge',
+        status: 'needs-approval',
+        changed_by_kind: 'system',
+        changed_by_account_id: null,
+      },
+    ]);
+    const release = await sql.query(
+      `SELECT claims_release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(release.rows).toEqual([{ claims_release: String(BASE + 911) }]);
+    // An AI text that one person approved is a draft again; a node of an older release voids the note.
+    await sql.query(
+      `UPDATE languages.translations SET text = 'غذای حلال', status = 'reviewed', author_kind = 'ai',
+              author_account_id = NULL, ai_model = 'm', ai_run = 'r', approved_by_account_id = $2
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+      [market.marketId, checker],
+    );
+    ok(await sync(market));
+    const draft = await sql.query(
+      `SELECT status, ai_doubts, approved_by_account_id FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+      [market.marketId],
+    );
+    expect(draft.rows).toEqual([
+      { status: 'draft', ai_doubts: ['new-claim'], approved_by_account_id: null },
+    ]);
+    const current = manifest;
+    manifest = { ...current, release: current.release - 1 };
+    ok(await save({ language: 'fa', key: 'claims.one', text: 'خوب', expectedVersion: 2 }));
+    manifest = current;
+    const voided = await sql.query(
+      `SELECT claims_release FROM languages.translation_release WHERE market_id = $1`,
+      [market.marketId],
+    );
+    expect(voided.rows).toEqual([{ claims_release: null }]);
+    // A run that began before that save may not say that it judged everything.
+    const recordAfter = (olderSaves: number) =>
+      db.unitOfWork.run<boolean, never>(market, async () => ({
+        ok: true,
+        value: await deps.translations.recordClaimsJudged(market, current.release, olderSaves),
+      }));
+    expect(await recordAfter(0)).toEqual({ ok: true, value: false });
+    expect(await recordAfter(1)).toEqual({ ok: true, value: true });
+    // The system only takes a text back: it makes none live, and does nothing in a person's name.
+    const insert = (action: string, status: string, kind: string) =>
+      sql.query(
+        `INSERT INTO languages.translation_revisions
+           (id, market_id, tenant_id, translation_id, language, key, version, action, text, status,
+            english_fingerprint, changed_at, changed_by_kind, changed_by_account_id)
+         SELECT $2, market_id, tenant_id, id, language, key, 99, $3, text, $4, english_fingerprint,
+                now(), $5::text, CASE WHEN $5::text = 'person' THEN $6::uuid END
+           FROM languages.translations
+          WHERE market_id = $1 AND language = 'fa' AND key = 'claims.two'`,
+        [market.marketId, ids.next(), action, status, kind, writer],
+      );
+    for (const [action, status, kind] of [
+      ['rejudge', 'reviewed', 'system'],
+      ['approve', 'needs-approval', 'system'],
+      ['rejudge', 'needs-approval', 'person'],
+    ] as const) {
+      await expect(insert(action, status, kind)).rejects.toMatchObject({ code: CHECK });
+    }
+    await expect(
+      sql.query(
+        `UPDATE languages.translation_release SET claims_release = release + 1 WHERE market_id = $1`,
+        [market.marketId],
+      ),
+    ).rejects.toMatchObject({ code: CHECK });
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {

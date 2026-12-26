@@ -16,6 +16,7 @@ import {
   COMMISSION_PAYOUTS_PAYOUT_VIEW,
   COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
 } from '../commission-payouts';
+import { ACCOUNT_DELETION_REQUESTS_VIEW } from '../customers';
 import { ORDERING_ORDER_VIEW, ORDERING_SELLER_ORDER_VIEW } from '../ordering';
 import {
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
@@ -28,6 +29,8 @@ import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../promot
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
 import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../sellers';
+import { SYSTEM_REQUESTS_REQUEST_VIEW } from '../system-requests';
+import { WALLET_CREDIT_VIEW } from '../wallet';
 import { checkWorkQueueSources } from './application/work-queue-source';
 import { workQueueSources, type WorkQueueOwners } from './dashboard.module';
 
@@ -56,8 +59,9 @@ describe('the bound work-queue sources', () => {
       awaitingAcceptance: record('ordering.awaitingAcceptance'),
       pickupsUncollected: record('ordering.pickupsUncollected'),
       deliveryProblems: record('ordering.deliveryProblems'),
-      // The dashboard's delivery costs card, not a queue.
-      costOverCap: () => Promise.reject(new Error('not a queue')),
+      costOverCap: record('ordering.costOverCap'),
+      // The dashboard's "Orders in progress", not a queue.
+      ordersInProgress: () => Promise.reject(new Error('not a queue')),
     },
     catalog: {
       claimsWithoutCertificate: record('catalog.claimsWithoutCertificate'),
@@ -66,6 +70,9 @@ describe('the bound work-queue sources', () => {
       brandMerges: record('catalog.brandMerges'),
       categoryProposals: record('catalog.categoryProposals'),
       photosNeedAttention: record('catalog.photosNeedAttention'),
+      offerChanges: record('catalog.offerChanges'),
+      offerPostReviews: record('catalog.offerPostReviews'),
+      dietReviews: record('catalog.dietReviews'),
       // The system alert's read, not a dashboard queue.
       offerReviewQueue: () => Promise.reject(new Error('not a queue')),
     },
@@ -90,6 +97,7 @@ describe('the bound work-queue sources', () => {
     commissionPayouts: {
       failedPayouts: record('commissionPayouts.failedPayouts'),
       payoutHolds: record('commissionPayouts.payoutHolds'),
+      payoutsToApprove: record('commissionPayouts.payoutsToApprove'),
       disputesDue: record('commissionPayouts.disputesDue'),
       sellerDisputesNeedingReply: record('commissionPayouts.sellerDisputesNeedingReply'),
       sellerPayoutHolds: record('commissionPayouts.sellerPayoutHolds'),
@@ -107,6 +115,9 @@ describe('the bound work-queue sources', () => {
       referralsToReview: record('promotions.referralsToReview'),
     },
     marketing: { referralsToReview: record('marketing.referralsToReview') },
+    wallet: { creditRequests: record('wallet.creditRequests') },
+    customers: { deletionRequests: record('customers.deletionRequests') },
+    systemRequests: { toReview: record('systemRequests.toReview') },
   };
   const sources = workQueueSources(owners);
 
@@ -192,6 +203,20 @@ describe('the bound work-queue sources', () => {
         staleAfterMinutes: 60,
       },
       {
+        key: 'commission-payouts.payouts-to-approve',
+        panel: 'admin',
+        level: 'today',
+        requires: [COMMISSION_PAYOUTS_PAYOUT_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'wallet.credit-requests',
+        panel: 'admin',
+        level: 'today',
+        requires: [WALLET_CREDIT_VIEW.key],
+        live: false,
+      },
+      {
         key: 'ordering.pending-refunds',
         panel: 'admin',
         level: 'today',
@@ -206,6 +231,13 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'ordering.cost-over-cap',
+        panel: 'admin',
+        level: 'today',
+        requires: [ORDERING_ORDER_VIEW.key],
+        live: false,
+      },
+      {
         key: 'sellers.applications',
         panel: 'admin',
         level: 'today',
@@ -214,6 +246,13 @@ describe('the bound work-queue sources', () => {
       },
       {
         key: 'catalog.pending-offers',
+        panel: 'admin',
+        level: 'today',
+        requires: [CATALOG_PRODUCT_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'catalog.offer-changes',
         panel: 'admin',
         level: 'today',
         requires: [CATALOG_PRODUCT_VIEW.key],
@@ -304,6 +343,20 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'catalog.offer-post-reviews',
+        panel: 'admin',
+        level: 'review',
+        requires: [CATALOG_PRODUCT_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'catalog.diet-reviews',
+        panel: 'admin',
+        level: 'review',
+        requires: [CATALOG_PRODUCT_VIEW.key],
+        live: false,
+      },
+      {
         key: 'certification.seller-certificates',
         panel: 'admin',
         level: 'review',
@@ -337,6 +390,20 @@ describe('the bound work-queue sources', () => {
         level: 'review',
         requires: [MARKETING_SELLER_REFERRAL_VIEW.key],
         live: false,
+      },
+      {
+        key: 'customers.deletion-requests',
+        panel: 'admin',
+        level: 'review',
+        requires: [ACCOUNT_DELETION_REQUESTS_VIEW.key],
+        live: false,
+      },
+      {
+        key: 'system-requests.to-review',
+        panel: 'admin',
+        level: 'review',
+        requires: [SYSTEM_REQUESTS_REQUEST_VIEW.key],
+        live: true,
       },
       {
         key: 'ordering.late-orders',
@@ -412,10 +479,14 @@ describe('the bound work-queue sources', () => {
       'ordering.failedPayments',
       'payments.failedWebhooks',
       'commissionPayouts.failedPayouts',
+      'commissionPayouts.payoutsToApprove',
+      'wallet.creditRequests',
       'ordering.pendingRefunds',
       'ordering.pickupsUncollected',
+      'ordering.costOverCap',
       'sellers.applications',
       'catalog.pendingOffers',
+      'catalog.offerChanges',
       'catalog.pendingRevisions',
       'pricing.priceHolds',
       'payments.restrictedAccounts',
@@ -428,11 +499,15 @@ describe('the bound work-queue sources', () => {
       'catalog.brandMerges',
       'catalog.categoryProposals',
       'catalog.photosNeedAttention',
+      'catalog.offerPostReviews',
+      'catalog.dietReviews',
       'certification.sellerCertificates',
       'certification.productCertificates',
       'promotions.reviewsToDecide',
       'promotions.referralsToReview',
       'marketing.referralsToReview',
+      'customers.deletionRequests',
+      'systemRequests.toReview',
       'ordering.sellerLateOrders',
       'ordering.sellerAwaitingAcceptance',
       'commissionPayouts.sellerDisputesNeedingReply',

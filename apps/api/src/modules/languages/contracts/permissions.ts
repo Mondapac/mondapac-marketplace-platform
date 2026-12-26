@@ -32,7 +32,7 @@ export const LANGUAGES_TRANSLATION_EDIT = definePermission('languages', {
 });
 
 /**
- * Approve sensitive translations (claim words, legal text) written by someone else, and sign the
+ * Approve sensitive translations (claim words, sensitive panel texts) written by someone else, and sign the
  * native reviewer sign-off of a language.
  */
 export const LANGUAGES_TRANSLATION_APPROVE = definePermission('languages', {

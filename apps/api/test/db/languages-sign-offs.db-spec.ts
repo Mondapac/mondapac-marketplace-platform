@@ -18,7 +18,7 @@ import {
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The publish gate's sign-offs as the application role, in both Market fixtures (ADR-0057
-// decision 7, build phase 10): the newest lawyer sign-off of each page counts, one native sign-off
+// decision 7, build phase 10): the newest lawyer sign-off of the legal pages counts, one native sign-off
 // per language row, both insert-only (the API can neither change nor delete one), the CHECKs refuse
 // a bad page, name, fingerprint or file size, and another Market sees nothing. The fixed-list
 // counts of catalog and certification run against the same database.
@@ -54,22 +54,19 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
     return result.value;
   };
 
-  const legal = (
-    languageId: Id<'MarketLanguage'>,
-    page: LegalSignOffRecord['page'],
-    at: Temporal.Instant,
-    fingerprint = 'abcdef012345',
-  ): LegalSignOffRecord => {
+  const PAGES = {
+    terms: `sha256:${'a'.repeat(64)}`,
+    privacy: `sha256:${'b'.repeat(64)}`,
+    cookies: `sha256:${'1'.repeat(64)}`,
+    'seller-terms': `sha256:${'2'.repeat(64)}`,
+  };
+  const legal = (at: Temporal.Instant, pages: object = PAGES): LegalSignOffRecord => {
     const id = ids.next<'LegalSignOff'>();
     return {
       id,
-      languageId,
-      language: 'fa',
-      page,
       lawyerName: 'Sara Ahmadi',
       signedOn: Temporal.PlainDate.from('2026-12-01'),
-      englishFingerprint: fingerprint,
-      translationFingerprint: '0123456789ab',
+      pages,
       fileKey: `languages/legal-sign-offs/${market.marketId}/${id}`,
       fileSha256: Buffer.alloc(32, 7),
       fileSize: 1024,
@@ -78,28 +75,18 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
     };
   };
 
-  it('keeps every lawyer sign-off and answers the newest per page, in its own Market only', async () => {
-    const languageId = ids.next<'MarketLanguage'>();
-    const first = legal(languageId, 'terms', T0, '111111111111');
-    const second = legal(languageId, 'terms', T0.add({ minutes: 5 }), '222222222222');
-    const privacy = legal(languageId, 'privacy', T0);
-    for (const record of [first, second, privacy]) {
+  it('keeps every lawyer sign-off and answers the newest, in its own Market only', async () => {
+    const newest = (target: MarketContext) => inUnit(target, () => repo.newestLegal(target));
+    const before = value(await newest(other));
+    const first = legal(T0);
+    const second = legal(T0.add({ minutes: 5 }), { ...PAGES, terms: `sha256:${'3'.repeat(64)}` });
+    for (const record of [second, first]) {
       value(await inUnit(market, () => repo.addLegal(market, record)));
     }
-    const newest = value(await inUnit(market, () => repo.newestLegal(market, languageId)));
-    expect(newest.map((row) => [row.page, row.englishFingerprint]).sort()).toEqual([
-      ['privacy', 'abcdef012345'],
-      ['terms', '222222222222'],
-    ]);
+    expect(value(await newest(market))).toEqual(second);
     const found = value(await inUnit(market, () => repo.findLegal(market, first.id)));
-    expect(found).toMatchObject({
-      page: 'terms',
-      lawyerName: 'Sara Ahmadi',
-      fileSize: 1024,
-    });
-    expect(found?.signedOn.toString()).toBe('2026-12-01');
-    expect(found?.fileSha256.equals(Buffer.alloc(32, 7))).toBe(true);
-    expect(value(await inUnit(other, () => repo.newestLegal(other, languageId)))).toEqual([]);
+    expect(found).toEqual(first);
+    expect(value(await newest(other))).toEqual(before);
     expect(value(await inUnit(other, () => repo.findLegal(other, first.id)))).toBeNull();
   });
 
@@ -126,25 +113,31 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
   });
 
   it('is insert-only for the API and refuses rows the CHECKs do not allow', async () => {
-    const record = legal(ids.next<'MarketLanguage'>(), 'cookies', T0);
+    const record = legal(T0);
     value(await inUnit(market, () => repo.addLegal(market, record)));
     await expect(
-      sql.query(`UPDATE languages.legal_sign_offs SET lawyer_name = 'X' WHERE id = $1`, [
+      sql.query(`UPDATE languages.site_legal_sign_offs SET lawyer_name = 'X' WHERE id = $1`, [
         record.id,
       ]),
     ).rejects.toMatchObject({ code: DENIED });
     await expect(
-      sql.query(`DELETE FROM languages.legal_sign_offs WHERE id = $1`, [record.id]),
+      sql.query(`DELETE FROM languages.site_legal_sign_offs WHERE id = $1`, [record.id]),
     ).rejects.toMatchObject({ code: DENIED });
     await expect(sql.query(`DELETE FROM languages.native_reviews`)).rejects.toMatchObject({
       code: DENIED,
     });
     for (const bad of [
-      { ...legal(record.languageId, 'cookies', T0), page: 'about' },
-      { ...legal(record.languageId, 'cookies', T0), lawyerName: ' padded ' },
-      { ...legal(record.languageId, 'cookies', T0), englishFingerprint: 'NOT-A-PRINT!' },
-      { ...legal(record.languageId, 'cookies', T0), fileSize: 6 * 1024 * 1024 },
-      { ...legal(record.languageId, 'cookies', T0), fileSha256: Buffer.alloc(31) },
+      { ...legal(T0), lawyerName: ' padded ' },
+      { ...legal(T0), fileSize: 6 * 1024 * 1024 },
+      { ...legal(T0), fileSha256: Buffer.alloc(31) },
+      ...[
+        {},
+        { terms: 'sha256:00' },
+        { terms: 7 },
+        { terms: null },
+        { terms: [`sha256:${'a'.repeat(64)}`] },
+        [],
+      ].map((pages) => legal(T0, pages)),
     ] as LegalSignOffRecord[]) {
       const outcome = await inUnit(market, () => repo.addLegal(market, bad)).then(
         (result) => (result.ok ? 'written' : 'refused'),
@@ -157,7 +150,7 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
     await owner.connect();
     try {
       await expect(
-        owner.query(`UPDATE languages.legal_sign_offs SET lawyer_name = 'X' WHERE id = $1`, [
+        owner.query(`UPDATE languages.site_legal_sign_offs SET lawyer_name = 'X' WHERE id = $1`, [
           record.id,
         ]),
       ).rejects.toMatchObject({ code: RESTRICT });

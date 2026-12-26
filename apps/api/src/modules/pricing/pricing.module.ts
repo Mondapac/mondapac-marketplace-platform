@@ -72,6 +72,7 @@ import { SetSpecialPrice } from './application/use-cases/set-special-price.use-c
 import { WithdrawSpecialPrice } from './application/use-cases/withdraw-special-price.use-case';
 import { ViewTypicalPrices } from './application/use-cases/view-typical-prices.use-case';
 import { ViewReceiveEstimates } from './application/use-cases/view-receive-estimates.use-case';
+import { SELLER_DRAFTING_READER } from './application/ports/seller-drafting.reader';
 import { OWN_COMMISSION_SOURCE } from './application/ports/own-commission';
 import { FacadeOwnCommission } from './infrastructure/facade-own-commission';
 import { SellerReceiveEstimatesController } from './presentation/seller-receive-estimates.controller';
@@ -126,6 +127,7 @@ const PORT = {
   specials: SPECIALS_IN_FORCE_READER,
   reference: FIRST_PRICE_REFERENCE,
   ownCommission: OWN_COMMISSION_SOURCE,
+  drafting: SELLER_DRAFTING_READER,
   catalog: CATALOG_FACADE,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -270,6 +272,7 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       throttles: true,
       counters: true,
       offers: true,
+      drafting: true,
       policies: true,
       audit: true,
       outbox: true,
@@ -313,6 +316,7 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       unitOfWork: true,
       series: true,
       offers: true,
+      drafting: true,
       policies: true,
       clock: true,
     }),

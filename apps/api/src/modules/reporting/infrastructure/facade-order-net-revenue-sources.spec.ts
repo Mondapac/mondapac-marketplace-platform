@@ -115,6 +115,9 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
           entry('commission', 1091n, ''),
           entry('refund-commission', 91n, 'r1'),
           entry('cashback-seller', 7n, ''),
+          // Never part of Mondapac's commission (ADR-0073 decision 7).
+          entry('commission-tax', 109n, ''),
+          entry('refund-commission-tax', 9n, 'r1'),
         ]),
         ledgerNetRevenueEntries: perPart('reversals', [
           entry('refund-sale', 8000n, 'r1'),

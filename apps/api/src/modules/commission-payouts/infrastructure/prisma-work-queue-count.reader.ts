@@ -20,6 +20,8 @@ const toInstant = (date: Date | null, count: number): Temporal.Instant | null =>
  *   the window. (market_id, state, created_at, id) finds the failed payouts; the window on
  *   `state_changed_at` is checked on each row, so the read grows with every failed payout the
  *   Market has had (a partial index on state_changed_at WHERE state = 'failed' is the next step).
+ * - Payouts to approve: state `awaiting-approval` (the Payouts list's Awaiting approval view), since
+ *   the payout was planned, on (market_id, state, created_at, id).
  * - Payout holds: every active hold (`released_at IS NULL`, the partial
  *   `payout_holds_active_seller_idx`), since it was placed.
  * - Disputes due: the cases in the `needs-response` bucket whose response is due before
@@ -57,6 +59,21 @@ export class PrismaCommissionPayoutsWorkQueueCountReader implements CommissionPa
     ]);
     const count = all._count._all;
     return { count, overdue, oldestAt: toInstant(all._min.stateChangedAt, count) };
+  }
+
+  async payoutsToApprove(
+    market: MarketContext,
+    _now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const payouts = this.prisma.tx(market).commissionPayoutsPayout;
+    const where = { marketId: market.marketId, state: 'awaiting-approval' };
+    const [all, overdue] = await Promise.all([
+      payouts.aggregate({ where, _count: { _all: true }, _min: { createdAt: true } }),
+      payouts.count({ where: { ...where, createdAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    const count = all._count._all;
+    return { count, overdue, oldestAt: toInstant(all._min.createdAt, count) };
   }
 
   async payoutHolds(

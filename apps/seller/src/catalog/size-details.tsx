@@ -189,7 +189,7 @@ export function SizeDetails({
                     return (
                       <tr key={source.id} className="border-t border-line">
                         <th scope="row" className="py-2 pe-3 text-start font-normal break-words">
-                          {source.name}
+                          <bdi>{source.name}</bdi>
                         </th>
                         <td className="py-2 pe-3 text-end tabular-nums">
                           {cell === undefined ? (

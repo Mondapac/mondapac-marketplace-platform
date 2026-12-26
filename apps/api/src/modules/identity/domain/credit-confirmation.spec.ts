@@ -17,6 +17,7 @@ const POLICY: CreditConfirmationPolicy = {
     signUpWindowMinutes: 15,
     failedThrottle: { limit: 10, windowMinutes: 1440, blockMinutes: 1440 },
     hourlyCap: 1000,
+    popupSharePercent: 40,
   },
   lifetimeMinutes: 1440,
   freshMinutes: 10,

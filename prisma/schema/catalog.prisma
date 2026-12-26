@@ -260,6 +260,9 @@ model CatalogPlatformCategory {
   sellerExceptions              CatalogCategoryException[]     @relation("SellerCategoryException")
   ageRules                      CatalogCategoryAgeRule[]
   allergenPresets               CatalogCategoryAllergenPreset[]
+  taxRule                       CatalogCategoryTaxRule?
+  taxDrafts                     CatalogCategoryTaxDraft[]            @relation("TaxDraftCategory")
+  taxDraftsToParent             CatalogCategoryTaxDraft[]            @relation("TaxDraftParent")
   cultureMarks                  CatalogCultureCategory[]             @relation("CultureCategory")
   slugHistory                   CatalogPlatformCategorySlugHistory[]
   catalogCategoryAttributeLinks CatalogCategoryAttributeLink[]
@@ -3163,6 +3166,76 @@ model CatalogCategoryAllergenPreset {
 
   @@id([marketId, categoryId, allergenCode])
   @@map("category_allergen_presets")
+  @@schema("catalog")
+}
+
+/// The tax rule of a category (ADR-0073 decision 8): the tax category a new product in it starts
+/// with, or "the seller must choose". No row: never set. `parent`: it follows its parent again; the
+/// row stays, so the version only goes up. The CHECKs and the grants are hand-written.
+model CatalogCategoryTaxRule {
+  marketId        String                           @map("market_id") @db.VarChar(8)
+  tenantId        String                           @map("tenant_id")
+  categoryId      String                           @map("category_id") @db.Uuid
+  /// tax-category | seller-chooses | parent.
+  choice          String
+  /// A tax category code of the Market; there exactly with `tax-category` (CHECK).
+  taxCategoryCode String?                          @map("tax_category_code")
+  version         Int
+  createdBy       String                           @map("created_by") @db.Uuid
+  createdAt       DateTime                         @map("created_at") @db.Timestamptz(6)
+  updatedBy       String                           @map("updated_by") @db.Uuid
+  updatedAt       DateTime                         @map("updated_at") @db.Timestamptz(6)
+  category        CatalogPlatformCategory          @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  revisions       CatalogCategoryTaxRuleRevision[]
+
+  @@id([marketId, categoryId])
+  @@map("category_tax_rules")
+  @@schema("catalog")
+}
+
+/// Every version of a category's tax rule, with who, when and why. Insert-only.
+model CatalogCategoryTaxRuleRevision {
+  marketId        String                 @map("market_id") @db.VarChar(8)
+  tenantId        String                 @map("tenant_id")
+  categoryId      String                 @map("category_id") @db.Uuid
+  version         Int
+  choice          String
+  taxCategoryCode String?                @map("tax_category_code")
+  reason          String
+  authorAccountId String                 @map("author_account_id") @db.Uuid
+  createdAt       DateTime               @map("created_at") @db.Timestamptz(6)
+  rule            CatalogCategoryTaxRule @relation(fields: [marketId, categoryId], references: [marketId, categoryId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, categoryId, version])
+  @@map("category_tax_rule_revisions")
+  @@schema("catalog")
+}
+
+/// What an admin is about to confirm with a two-step code (ADR-0073 decision 10.1): a new tax rule,
+/// or a move that changes inherited tax. The code names this row and the tree version, so it covers
+/// exactly what the admin saw. Never updated; deleted when used, replaced or out of time.
+model CatalogCategoryTaxDraft {
+  marketId        String                   @map("market_id") @db.VarChar(8)
+  id              String                   @db.Uuid
+  tenantId        String                   @map("tenant_id")
+  /// rule | move.
+  kind            String
+  categoryId      String                   @map("category_id") @db.Uuid
+  /// rule only.
+  choice          String?
+  taxCategoryCode String?                  @map("tax_category_code")
+  reason          String?
+  /// move only: the new parent; null makes the category a department.
+  parentId        String?                  @map("parent_id") @db.Uuid
+  treeVersion     Int                      @map("tree_version")
+  accountId       String                   @map("account_id") @db.Uuid
+  createdAt       DateTime                 @map("created_at") @db.Timestamptz(6)
+  category        CatalogPlatformCategory  @relation("TaxDraftCategory", fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent          CatalogPlatformCategory? @relation("TaxDraftParent", fields: [marketId, parentId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@index([marketId, createdAt])
+  @@map("category_tax_drafts")
   @@schema("catalog")
 }
 

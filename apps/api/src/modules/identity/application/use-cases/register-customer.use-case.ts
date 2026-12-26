@@ -9,14 +9,17 @@ import { Account } from '../../domain/account';
 import { parseEmailAddress, type EmailAddress } from '../../domain/email-address';
 import { OneTimeLink } from '../../domain/one-time-link';
 import { checkNewPassword, type PasswordRejected } from '../../domain/password-policy';
-import { reservationVerdict } from '../../domain/throttle';
+import type { SignUpSource } from '../../domain/sign-up-source';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { PasswordHasher, PasswordHasherBusy } from '../ports/password-hasher';
+import type { SignUpSourceRepository } from '../ports/sign-up-source.repository';
 import type { ThrottleKeys } from '../ports/session-secrets';
-import type { ThrottleCounter, ThrottleRepository } from '../ports/throttle.repository';
+import type { ThrottleRepository } from '../ports/throttle.repository';
+import { countMailAttempt } from '../sign-up/mail-attempt';
+import { signUpDayOf } from '../sign-up/sign-up-source-days';
 
 /** The request's body. */
 export interface RegisterCustomerRequest {
@@ -30,6 +33,11 @@ export interface RegisterCustomerInput extends RegisterCustomerRequest {
    * (never a forwarded header): the key of the `mail.origin` counter (identity design 6.8).
    */
   readonly origin: string;
+  /**
+   * Where on the site the account is created, as the browser says (guest sign-up PR 1.2); null or
+   * absent when it said nothing or sent Global Privacy Control. Counted only; written only with a new account.
+   */
+  readonly signUpSource?: SignUpSource | null;
 }
 
 /** The one answer for every address, new or known (AC 21; identity design 6.7, 8.6 row 1). */
@@ -59,6 +67,8 @@ export interface RegisterCustomerDependencies {
   readonly policy: IdentityMarketPolicy;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** Where new accounts were created, kept for at most 34 days. */
+  readonly signUpSources: SignUpSourceRepository;
 }
 
 /**
@@ -141,30 +151,18 @@ export class RegisterCustomer extends UseCase<
 
     const now = this.deps.clock.now();
     const noticeHours = policy.existingAccountNoticeHours(market);
-    const mail = policy.mailThrottles(market);
-    const accountKey = this.deps.keys.account(market, 'customer', email.value.normalized);
-    const mailCounters: readonly ThrottleCounter[] = [
-      { kind: 'mail.account', keyHash: accountKey, accountKey, rule: mail.account },
-      {
-        kind: 'mail.origin',
-        keyHash: this.deps.keys.origin(market, input.origin),
-        accountKey: null,
-        rule: mail.origin,
-      },
-    ];
     let stored: Result<void, 'email-taken' | 'invalid'>;
     try {
       // L4: every branch counts the mail, in a short READ COMMITTED unit of its own, so a burst
       // of sign-ups from one origin waits on the counter row instead of failing serialisation.
-      const counted = await this.deps.unitOfWork.run(market, async () => {
-        const reservations = await this.deps.throttles.reserve(market, mailCounters, now);
-        const reserved = reservations.map((reservation, index) => ({
-          reservation,
-          rule: mailCounters[index]!.rule,
-        }));
-        return ok(reservationVerdict(reserved, now).allowed);
-      });
-      const mailAllowed = counted.ok && counted.value;
+      const mailAllowed = await countMailAttempt(
+        this.deps,
+        context,
+        'customer',
+        email.value.normalized,
+        input.origin,
+        now,
+      );
       if (!mailAllowed) {
         this.#logger.log({
           msg: 'identity.register-customer.mail-throttled',
@@ -172,7 +170,15 @@ export class RegisterCustomer extends UseCase<
           correlationId: context.correlationId,
         });
       }
-      stored = await this.store(context, email.value, hashed.value, now, noticeHours, mailAllowed);
+      stored = await this.store(
+        context,
+        email.value,
+        hashed.value,
+        now,
+        noticeHours,
+        mailAllowed,
+        input.signUpSource ?? null,
+      );
     } catch (error) {
       if (error instanceof TransactionConflictError) {
         this.#logger.warn({
@@ -199,9 +205,10 @@ export class RegisterCustomer extends UseCase<
     now: Temporal.Instant,
     noticeHours: number,
     mailAllowed: boolean,
+    signUpSource: SignUpSource | null,
   ): Promise<Result<void, 'email-taken' | 'invalid'>> {
     const { market } = context;
-    const { accounts, links, outbox } = this.deps;
+    const { accounts, links, outbox, signUpSources } = this.deps;
     return this.deps.unitOfWork.run(
       market,
       async (): Promise<Result<void, 'email-taken' | 'invalid'>> => {
@@ -217,6 +224,9 @@ export class RegisterCustomer extends UseCase<
           const added = await accounts.add(market, account);
           if (!added.ok) {
             return err(added.error.code === 'account.email-taken' ? 'email-taken' : 'invalid');
+          }
+          if (signUpSource !== null) {
+            await signUpSources.put(market, account.state.id, signUpSource, signUpDayOf(now));
           }
           const link = OneTimeLink.request({
             id: this.deps.ids.next<'OneTimeLink'>(),
@@ -234,6 +244,8 @@ export class RegisterCustomer extends UseCase<
         await accounts.save(market, existing);
         const events = [...existing.pendingEvents];
         if (outcome === 'unverified-replaced') {
+          // The later password stands, so does what the later sign-up said (or did not say).
+          await signUpSources.put(market, existing.state.id, signUpSource, signUpDayOf(now));
           // 3.2: the older link is void; a new one is requested (no link for a disabled account).
           const notify = mailAllowed && existing.state.status === 'active';
           const found = await links.findFor(market, existing.state.id, 'verify-email');

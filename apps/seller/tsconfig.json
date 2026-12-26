@@ -13,7 +13,10 @@
     "incremental": true,
     "plugins": [{ "name": "next" }],
     "types": ["node"],
-    "paths": { "@mondapac/platform-import": ["../../packages/platform-import/src/index.ts"] }
+    "paths": {
+      "@mondapac/platform-import": ["../../packages/platform-import/src/index.ts"],
+      "@mondapac/translation-kit": ["../../packages/translation-kit/src/index.ts"]
+    }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]

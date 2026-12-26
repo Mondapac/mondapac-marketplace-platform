@@ -54,7 +54,7 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
  * changing and deleting of a saved filter shared with everyone, super list B0-1b; reporting: the
  * daily exports of the dashboards, dashboards v2 PR 5; marketing: the campaign changes and the
  * confirmed occasion dates, marketing plan PR 4.1; loyalty: the published points program and its
- * name, marketing plan PR 6.2).
+ * name, marketing plan PR 6.2, and the stop of redemptions, PR 6.3).
  */
 const AUDITING_MODULES = [
   'AgentsModule',
@@ -231,6 +231,7 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.apology-coupon.requested.after.amount',
   'promotions.coupon.granted.after.amount',
   'promotions.coupon.granted.after.cap',
+  'promotions.coupon.granted.after.minSpend',
   'promotions.first-order-settings.changed.after.amount',
   'promotions.first-order-settings.changed.after.cap',
   'promotions.first-order-settings.changed.after.minSpend',

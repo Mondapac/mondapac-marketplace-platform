@@ -115,6 +115,7 @@ describe('parseListRequest', () => {
     it('round-trips for each tab, bound to the tab', () => {
       for (const cursor of [
         { tab: 'all', sellerId: SELLER },
+        { tab: 'changes-needed', sellerId: SELLER },
         { tab: 'incomplete', changedAt: WHEN, sellerId: SELLER },
         { tab: 'awaiting-review', createdAt: WHEN, revisionId: REVISION },
       ] as const) {
@@ -156,7 +157,7 @@ describe('listStatusOf', () => {
     ['ready-to-submit', {}],
     ['outside-service-area', { outsideServiceArea: true }],
     ['awaiting-review', { pendingKind: 'onboarding' }],
-    ['changes-needed', { access: 'rejected' }],
+    ['not-approved', { access: 'rejected' }],
     ['changes-needed', { changesRequested: true }],
     ['not-approved', { access: 'rejected', reapplyLimitReached: true }],
     ['approved', { access: 'approved', hasApprovedRevision: true }],

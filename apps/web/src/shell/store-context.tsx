@@ -13,6 +13,8 @@ import {
   type SetStateAction,
 } from 'react';
 import * as api from '../account/customer-api.ts';
+import type { LoginReason } from '../account/login-reason.ts';
+import { clearPendingCode, readPendingCode } from '../account/pending-code.ts';
 import { EMPTY_DRAFT, readDraft, writeDraft } from '../checkout/checkout-draft.ts';
 import {
   addMany as addManyUnits,
@@ -122,6 +124,8 @@ interface StoreState {
    * at once in the header, the drawer and the cart page. A no-op on sample data.
    */
   readonly refreshCart: () => Promise<void>;
+  /** Live: the cart shown was read for the signed-in buyer, not as the guest they were before. */
+  readonly accountCart: boolean;
   /**
    * True once the cart on screen is the real one: always on sample data, from the first render when
    * the server read the cart, otherwise after the browser's first read answered.
@@ -217,7 +221,10 @@ interface StoreState {
   readonly deliverGuess: DeliverTo | null;
   /** The log-in dialog (header Log in, the rail's My Account, the Account tab when signed out). */
   readonly loginOpen: boolean;
-  readonly setLoginOpen: (open: boolean) => void;
+  /** `reason` says what the buyer asked for that needs an account; the dialog names it. */
+  readonly setLoginOpen: (open: boolean, reason?: LoginReason) => void;
+  /** Why the dialog is open; null for a plain Log in and while it is closed. */
+  readonly loginReason: LoginReason | null;
   /** The account menu panel of the phone and tablet layout (the Account tab when signed in). */
   readonly accountOpen: boolean;
   readonly setAccountOpen: (open: boolean) => void;
@@ -341,7 +348,12 @@ export function StoreProvider({
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [languageOpen, setLanguageShown] = useState(false);
   const [deliverTo, setDeliverTo] = useState<DeliverTo | null>(initialDeliverTo);
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginOpen, setLoginShown] = useState(false);
+  const [loginReason, setLoginReason] = useState<LoginReason | null>(null);
+  const setLoginOpen = useCallback((open: boolean, reason?: LoginReason) => {
+    setLoginShown(open);
+    setLoginReason(open ? (reason ?? null) : null);
+  }, []);
   const [accountOpen, setAccountOpen] = useState(false);
   // One thing open at a time: an overlay closes the mega menu panel, also for after it closes. (The
   // reverse cannot happen: the header is inert behind an overlay.)
@@ -442,11 +454,16 @@ export function StoreProvider({
     setUnavailable(next.unavailable);
     setCartReady(true);
   }, []);
+  const [accountCart, setAccountCart] = useState(false);
   const readCart = useCallback(async () => {
+    const forAccount = customerRef.current !== null;
     const read = await api.readCart();
     const next = read.kind === 'ok' ? liveCartOf(read.value, photo, departments) : null;
     if (waiting.current > 0) return;
-    if (next !== null) applyCart(next);
+    if (next !== null) {
+      applyCart(next);
+      setAccountCart(forAccount);
+    }
     // The tax figure of an earlier cart stays unknown when the changed cart cannot be read.
     else setSource((current) => ({ ...current, tax: null }));
   }, [photo, departments, applyCart]);
@@ -621,9 +638,14 @@ export function StoreProvider({
     void readCustomer().then((read) => {
       if (!current) return;
       if (read) {
+        // Also back from Google or Facebook, which signs in without this page's forms.
+        clearPendingCode();
         customerRef.current = read;
         setCustomer(read);
         void readSaved();
+      } else {
+        // Still a guest: an address whose code ended while the page was away goes now.
+        readPendingCode();
       }
       setSessionReady(true);
     });
@@ -634,8 +656,10 @@ export function StoreProvider({
   }, [live]);
   // The API has just started a session (sign-in or email confirmation): read who it is.
   const startSession = useCallback(async (): Promise<'ok' | 'failed'> => {
+    clearPendingCode();
     const read = await readCustomer();
     if (!read) return 'failed';
+    setAccountCart(false);
     customerRef.current = read;
     setCustomer(read);
     // The relay moved this browser's guest cart into the account: show the account's cart and
@@ -686,6 +710,8 @@ export function StoreProvider({
     // An invitation kept for this browser's sign-up must not carry over to the next person who
     // signs in on it (a shared computer).
     clearInvite();
+    // Nor the address a sign-in code was asked for.
+    clearPendingCode();
     // Nor a discount code: it may be the account's own. (A session that ran out at Pay keeps it.)
     setDiscount(null);
     setCustomer(null);
@@ -741,6 +767,7 @@ export function StoreProvider({
       moveToCart,
       removeSaved,
       refreshCart,
+      accountCart,
       cartReady,
       discount,
       setDiscount,
@@ -789,6 +816,7 @@ export function StoreProvider({
       deliverGuess,
       loginOpen,
       setLoginOpen,
+      loginReason,
       accountOpen,
       setAccountOpen,
       assistantOpen,
@@ -815,6 +843,7 @@ export function StoreProvider({
       moveToCart,
       removeSaved,
       refreshCart,
+      accountCart,
       cartReady,
       discount,
       codesOn,
@@ -847,6 +876,8 @@ export function StoreProvider({
       deliverTo,
       deliverGuess,
       loginOpen,
+      setLoginOpen,
+      loginReason,
       accountOpen,
       assistantOpen,
       layers,

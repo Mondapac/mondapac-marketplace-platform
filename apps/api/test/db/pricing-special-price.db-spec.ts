@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { PublishSpecialPriceBoundaries } from '../../src/modules/pricing/application/use-cases/publish-special-price-boundaries.use-case';
 import { PRICE_WRITE_LIMITS } from '../../src/modules/pricing/domain/write-rate-limits';
@@ -166,7 +167,7 @@ describe.each(TEST_MARKETS)('special prices in market %s (database integration)'
   it('sets a special, replaces it in order, withdraws it, and audits each step', async () => {
     const s = seller();
     const deps = dependencies();
-    const setRegular = new SetRegularPrice(gate, deps);
+    const setRegular = new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() });
     const setSpecial = new SetSpecialPrice(gate, deps);
     const withdraw = new WithdrawSpecialPrice(gate, deps);
     await setRegular.execute(s.context, s.regular(base, null));
@@ -209,7 +210,10 @@ describe.each(TEST_MARKETS)('special prices in market %s (database integration)'
   it('refuses two specials with overlapping effective periods and a rewrite of content', async () => {
     const s = seller();
     const deps = dependencies();
-    await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+    await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+      s.context,
+      s.regular(base, null),
+    );
     clock.set(clock.now().add({ seconds: 5 }));
     await new SetSpecialPrice(gate, deps).execute(
       s.context,
@@ -241,7 +245,10 @@ describe.each(TEST_MARKETS)('special prices in market %s (database integration)'
   it('finds a record by id and lists a held special in the queue (AU only; ZZ holds only rises)', async () => {
     const s = seller();
     const deps = dependencies();
-    await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+    await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+      s.context,
+      s.regular(base, null),
+    );
     clock.set(clock.now().add({ seconds: 5 }));
     const result = await new SetSpecialPrice(gate, deps).execute(
       s.context,
@@ -297,7 +304,10 @@ describe.each(TEST_MARKETS)('special prices in market %s (database integration)'
     it('announces the start and the end of a special once each, writing the marker first', async () => {
       const s = seller();
       const deps = dependencies();
-      await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+      await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+        s.context,
+        s.regular(base, null),
+      );
       clock.set(clock.now().add({ seconds: 5 }));
       const endsAt = clock.now().add({ hours: 3 });
       const set = await new SetSpecialPrice(gate, deps).execute(
@@ -333,7 +343,10 @@ describe.each(TEST_MARKETS)('special prices in market %s (database integration)'
     it('refuses to change or remove a marker, and to mark a record of another Market', async () => {
       const s = seller();
       const deps = dependencies();
-      await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+      await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+        s.context,
+        s.regular(base, null),
+      );
       clock.set(clock.now().add({ seconds: 5 }));
       await new SetSpecialPrice(gate, deps).execute(
         s.context,

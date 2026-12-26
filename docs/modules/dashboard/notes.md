@@ -499,6 +499,18 @@ when partner codes or invites sold something. Email and push get their rows with
 Deploy: the migration of part 1 and the API first, then the panel; on a rollback the panel first, for
 the same reason as Coupons.
 
+### Referrals (marketing plan PR 3.10)
+
+The sections `friendReferrals` and `shopReferrals` (`?sections=friend-referrals,shop-referrals`): the keys
+of `discountCost` and `promotions.referral.view` or `marketing.seller-referral.view`, null without one of
+them. What they count is in reporting's notes. States: `available` and `off`.
+
+The panel: one card, the last row of the page, with a column for each half from 1024 px. A half that is off
+or has no key is absent and the other takes the width; without both there is no card. A failed half has its
+own "Try again". There is no sum of the two rewards: a held-back half could be worked out from it.
+
+Deploy: the API first, then the panel; on a rollback the panel first, for the same reason as Coupons.
+
 ### Delivery costs (delivery cost report, PR 1.4)
 
 `GET dashboard/admin/kpis` gains the section `deliveryCosts` (key `reporting.delivery-report.view`,
@@ -905,3 +917,60 @@ Panel only (`apps/seller/src/dashboard/get-ready/`): no API change, no migration
   (FE-20261225-get-ready-choice-on-account). Hidden, the card is one line with its progress and Show. An approved
   seller has no page to change the address, so the card links to support.
 - **Markets without approval.** FE-20261225-home-health-before-seller-file, before the first one opens.
+
+## Seller map: Market settings and map files (seller map PR 1, 2026-12-25)
+
+Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; they follow in PRs 2 to 6.
+
+- **Settings.** `sellerMap` of the Market file (`platform/market-config/seller-map-config.ts`): level words, region
+  names, Coverage distances, and Mapbox off unless the Market says so.
+- **Where a postcode lies.** `loadMarketMapFile` (`platform/market-config/market-map-file.ts`) reads
+  `config/market-map/<MARKET>.json`: region, point and council per postcode. No entry = "not on the map".
+- **Shapes for the page.** `/market-map/<MARKET>/outline.json` and one file per region, from the panel's own site.
+  Load a neighbour's file when its `box` meets the view.
+- **Second Market.** `test/fixtures/market-map/ZZ.json` and `test/fixtures/council-areas/ZZ`.
+
+## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)
+
+Eight queues that waited on an admin and were not in the work queue (owner's word: the dashboard
+stays as it is, useful items are only added). No migration, no new permission key; every list
+already existed. The Work queue menu badge counts them too.
+
+| Key | Level | Key needed | Count, overdue and oldest | Link |
+| --- | --- | --- | --- | --- |
+| `commission-payouts.payouts-to-approve` | today | `commission-payouts.payout.view` | Payouts in `awaiting-approval`. Overdue: planned more than 48 hours ago. | `/payouts?status=awaiting-approval` |
+| `wallet.credit-requests` | today | `wallet.credit.view` | Pending credit requests not past their expiry. Overdue: asked for more than 48 hours ago. | `/wallet/credit-requests` |
+| `ordering.cost-over-cap` | today | `ordering.order.view` | The delivery costs card's count of courier costs over the cap. No clock: never overdue, no oldest. | `/orders?tab=cost-over-cap` |
+| `catalog.offer-changes` | today | `catalog.product.view` | Pending edits of live Offers. Overdue: submitted more than 48 hours ago. | `/offer-reviews?tab=edits` |
+| `catalog.offer-post-reviews` | review | `catalog.product.view` | Open checks after publication. Overdue: open for more than 7 days. | `/offer-reviews?tab=after` |
+| `catalog.diet-reviews` | review | `catalog.product.view` | Open diet reviews. Overdue: open for more than 7 days. | `/diet-reviews` |
+| `customers.deletion-requests` | review | `customers.account-deletion-requests.view` | Pending account deletions. Oldest: the nearest scheduled date; overdue once it passed (the hourly job runs them). | `/customers/deletion-requests` |
+| `system-requests.to-review` | review, live | `system-requests.request.view` | The open requests this admin may review, never their own. Oldest: the nearest review date; overdue once it passed. | `/system-requests?view=needs-my-review` |
+
+- `system-requests.to-review` is a number per admin, so it is `live`: the shared cache must never
+  hold it. Its overdue part uses the same filter as its count. The page's own Overdue view counts
+  everybody's requests and would be larger than the count.
+- The three catalog counts and the payouts count read existing indexes on (market_id, status or
+  state, time); wallet and customers read partial indexes on their pending rows.
+- System requests answers an error, never a lower number, when a review key cannot be checked.
+- `ordering.cost-over-cap` counts seller deliveries; its list shows the orders that hold them.
+- A deletion or review date is normally days away, so those two rows stay neutral until the last
+  48 hours (`calmBeyondMinutes` in the panel). The other deadline rows are unchanged.
+- wallet, customers and system-requests have a `*WorkQueueFacade` of their own since this PR.
+
+## Today so far and Orders in progress: the read (dashboard v3 PR 2, 2026-12-26)
+
+`GET /dashboard/admin/now`, beside `/dashboard/admin/kpis`, which is unchanged. The card is dashboard v3 PR 4.
+
+- **Three parts, each null without its key.** `todaySales` (`commission-payouts.settlement.view`), `todayOrders`
+  and `ordersInProgress` (both `ordering.order.view`). The owner checks the same key again. A platform admin acting as
+  themselves only. No key of its own (`own-resources`), as the work queue.
+- **It does not follow the period.** `window` says what is compared: `day` up to `until`, with `comparedDay` (the same
+  weekday last week) up to `comparedUntil`. Show the times on `window.timezone` (the
+  Market's), not on the admin's own zone. The rules are in docs/modules/reporting/notes.md, "Today so far".
+- **A failure is `status: error`, never 0.** Each part has 1.5 s of its own. A slow read goes on and later loads join it, so they
+  do not send its queries again. A failure is not kept.
+- **Kept 60 s** per Market, permission set and part (`WorkQueueCache`, one per part, per API process). The two parts about today also carry
+  the Market's day, so yesterday's figure is not shown after midnight. The panel shows `until` and `countedAt`, not the time of the
+  request. `Cache-Control: no-store`.
+- **Time.** 25 to 40 ms for the three uncached on 1M seller orders (local container, 26 December 2026).

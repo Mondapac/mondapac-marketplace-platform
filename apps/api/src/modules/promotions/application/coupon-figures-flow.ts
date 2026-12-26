@@ -34,7 +34,7 @@ export interface CodePromotionsInput {
 }
 
 /** A failure of the store is `promotions.unavailable`, logged by its class. */
-async function answered<T>(
+export async function answered<T>(
   name: string,
   context: CallContext,
   read: () => Promise<Result<T, DiscountCostFailure>>,

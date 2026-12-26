@@ -441,11 +441,10 @@ export function isTranslationImportUploadRequest(
 }
 
 /**
- * An admin's lawyer sign-off of a legal page (language module phase 10):
- * `POST /languages/admin/languages/<language>/legal-sign-offs`, a base64 PDF of at most 5 MiB.
+ * An admin's record of the lawyer's sign-off of the legal pages (translation plan 3.3):
+ * `POST /languages/admin/legal-sign-offs`, a base64 PDF of at most 5 MiB.
  */
-const LEGAL_SIGN_OFF_PATH =
-  /^\/languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs\/?(?:\?.*)?$/;
+const LEGAL_SIGN_OFF_PATH = /^\/languages\/admin\/legal-sign-offs\/?(?:\?.*)?$/;
 /** A 5 MiB file in base64 (6.7 MiB) plus the other fields. */
 const LEGAL_SIGN_OFF_BODY_LIMIT = '7200kb';
 

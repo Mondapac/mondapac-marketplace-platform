@@ -669,6 +669,14 @@ Foreign key `(market_id, account_id)` to `accounts` with `ON DELETE CASCADE`: th
 their account (purge, erasure). Written once, never updated; no email is stored here (the account
 holds it). Only verified customer accounts get a row.
 
+### 3.13 `identity.sign_up_sources` (guest sign-up PR 1.2, 25 Dec 2026)
+
+Where on the site a customer account was created. Columns: `market_id`, `tenant_id`, `account_id`, `source`
+(CHECK: `popup`, `cart`, `checkout`, `follow`, `other`), `arm` (`A`, `B` or null; CHECK), `created_day` (UTC). Primary
+key `(market_id, account_id)`. Foreign key to `accounts` with `ON DELETE CASCADE`. Index
+`(market_id, created_day, account_id)`: the days that are due, one day's accounts by key, and the purge. A row lives at
+most 35 days. No time of day, address or cookie is stored.
+
 ## 4. What is never stored
 
 | Never in the database | Instead |
@@ -795,6 +803,7 @@ function and gets no grant.
 | `identity.sign_in_records` | `SELECT, INSERT, DELETE` | Append-only with retention |
 | `identity.access_decisions` | `SELECT, INSERT` | Append-only |
 | `identity.external_identities` | `SELECT, INSERT` | Written once; removed only by the cascade from its account |
+| `identity.sign_up_sources` | `SELECT, INSERT, DELETE`, `UPDATE (source, arm, created_day)` | Replaced or removed when an unconfirmed account is signed up again; deleted by the roll-up and the purge |
 | `identity.role_permissions` | `SELECT, INSERT, DELETE` | A key row is never edited |
 | `identity.role_access_additions` | `SELECT, INSERT, DELETE` | Written by the seed; a row is never edited |
 | `identity.seller_team_access` | `SELECT, INSERT` | Append-only: who confirmed what stays; removed only by the cascade from its seller |
@@ -918,6 +927,7 @@ measured; at these row counts every table is far below the point where partition
 | `sign_in_records` | 10³ to 10⁴ a day, so at most about 10⁶ at 90 days | Daily-slice deletes. Revisit at 5 × 10⁷ rows: monthly range partitions on `occurred_at`, dropped whole |
 | `sign_in_throttles` | One row per key and window: hundreds normally; under attack one per address or IPv6 /64 tried, for 48 hours | Hourly purge; an index `(market_id, window_started_at)` once it passes 10⁶ rows |
 | `sign_in_challenges` | Hundreds, short-lived | Hourly purge |
+| `sign_up_sources` | New customers of the last 30 days: 10³ to 10⁴ | Deleted once counted (day 30), at the latest by the hourly purge 34 days after its day |
 | `one_time_links`, `invitations` | At most four per account; open invitations | Hourly purge of consumed, expired and decided rows (except accepted `admin` invitations, kept for the people review), and of never-dispatched invitations older than their kind's lifetime |
 | `outbox` | A few events per account plus admin actions: 10⁵ to 10⁶ a year | Kept (P 6.5); pruning or partitioning is decided at 10⁶ rows |
 | `event_delivery`, `inbox` | The mail-causing events times their subscribers | The platform prune job, before the first deployed environment (P 7) |

@@ -217,8 +217,13 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         pageSize: 25,
         paging: 'pages',
         hasNext: false,
-        counts: { awaitingReview: { onboarding: 1, identityChange: 0 }, incomplete: 1, all: 3 },
-        stateCounts: { changesNeeded: 0, notApproved: 0, approved: 1, suspended: 0 },
+        counts: {
+          awaitingReview: { onboarding: 1, identityChange: 0 },
+          changesNeeded: 0,
+          incomplete: 1,
+          all: 3,
+        },
+        stateCounts: { notApproved: 0, approved: 1, suspended: 0 },
         areas: [{ code: 'open-area', name: 'Open Area' }],
         healthUnavailable: false,
       });
@@ -302,6 +307,27 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         await t.idsOf({ view: 'incomplete', direction: 'asc', areaCode: 'open-area' }),
       ).toEqual([inside]);
       expect((await t.ask({ view: 'incomplete' })).total).toBe(4);
+    });
+
+    it('changes needed: asked sellers with nothing waiting, newest first, with filters and no identity key', async () => {
+      const t = setUp();
+      const first = t.add({ changesRequested: true, storeName: 'Zed' });
+      const second = t.add({ changesRequested: true, draftComplete: false, storeName: 'Abe' });
+      t.add({ changesRequested: true, pending: t.pending(9) });
+      t.add({}, 'rejected');
+
+      const page = await t.ask({ view: 'changes-needed' });
+      expect(page.items.map((row) => [row.sellerId, row.status])).toEqual([
+        [second, 'changes-needed'],
+        [first, 'changes-needed'],
+      ]);
+      expect(page).toMatchObject({ total: 2, counts: { changesNeeded: 2, incomplete: 0 } });
+      expect(await t.idsOf({ view: 'changes-needed', sort: 'name' })).toEqual([second, first]);
+      expect(await t.idsOf({ view: 'changes-needed', areaCode: 'other' })).toEqual([]);
+      expect(await t.idsOf({ view: 'changes-needed' }, t.admin({ status: false }))).toEqual([
+        second,
+        first,
+      ]);
     });
 
     it('filters by business activity or none, and shows the main activity on the row', async () => {
@@ -452,7 +478,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
     it('refuses every state tab without the key, before identity is asked', async () => {
       const t = setUp();
       t.add({}, 'approved');
-      for (const view of ['changes-needed', 'not-approved', 'approved', 'suspended']) {
+      for (const view of ['not-approved', 'approved', 'suspended']) {
         expect(await t.query.execute(t.admin({ status: false }), { view })).toEqual({
           ok: false,
           error: { code: 'access.denied' },
@@ -486,11 +512,11 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
   });
 
   describe('identity state tabs', () => {
-    it('lists each state newest first with its count, the two rejected tabs apart', async () => {
+    it('lists each state newest first with its count, every rejected seller under Not approved', async () => {
       const t = setUp();
       const old = t.add({ hasApprovedRevision: true }, 'approved');
       const recent = t.add({ hasApprovedRevision: true }, 'approved');
-      const changes = t.add({}, 'rejected');
+      const again = t.add({}, 'rejected');
       const done = t.add({}, 'rejected');
       t.access.set(done, 'rejected', true);
       t.add({}, 'suspended');
@@ -501,11 +527,11 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         tab: 'approved',
         total: 2,
         hasNext: false,
-        stateCounts: { approved: 2, changesNeeded: 1, notApproved: 1, suspended: 1 },
+        stateCounts: { approved: 2, notApproved: 2, suspended: 1 },
       });
       expect(approved.items[0]).toMatchObject({ status: 'approved', actions: ['open'] });
-      expect(await t.idsOf({ view: 'changes-needed' })).toEqual([changes]);
-      expect(await t.idsOf({ view: 'not-approved' })).toEqual([done]);
+      expect(await t.idsOf({ view: 'changes-needed' })).toEqual([]);
+      expect(await t.idsOf({ view: 'not-approved' })).toEqual([done, again]);
       expect(await t.idsOf({ view: 'approved', sort: 'queue', direction: 'desc' })).toEqual([
         recent,
         old,

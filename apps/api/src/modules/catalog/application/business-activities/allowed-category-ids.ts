@@ -107,16 +107,45 @@ export class SellerCategoryScope {
     context: CallContext,
     sellerId: Id<'Seller'>,
   ): Promise<Result<AllowedCategoryIds, AllowedCategoryIdsUnavailable>> {
+    return this.#idsFor(
+      context,
+      sellerId,
+      await this.deps.sellerActivities.activityIdsOf(context, sellerId),
+    );
+  }
+
+  /**
+   * The same scope from the activities the acting seller ASKED for, for the category picker of a
+   * seller that drafts before approval (ADR-0071 decision 2, point 6). Only a caller whom the
+   * drafting contract answered `drafting` uses it; the submit always asks
+   * {@link allowedCategoryIdsForSeller}, so a category outside the approved activities is refused
+   * there. Fail closed and outside any unit, as above.
+   */
+  async requestedCategoryIdsForSeller(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<AllowedCategoryIds, AllowedCategoryIdsUnavailable>> {
+    return this.#idsFor(
+      context,
+      sellerId,
+      await this.deps.sellerActivities.requestedActivityIds(context),
+    );
+  }
+
+  async #idsFor(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    activityIds: Result<readonly Id<'BusinessActivity'>[], AllowedCategoryIdsUnavailable>,
+  ): Promise<Result<AllowedCategoryIds, AllowedCategoryIdsUnavailable>> {
     const unavailable = err({ code: 'access.unavailable' as const });
-    const assigned = await this.deps.sellerActivities.activityIdsOf(context, sellerId);
-    if (!assigned.ok) return unavailable;
+    if (!activityIds.ok) return unavailable;
     const { market } = context;
     try {
       const read = await this.deps.unitOfWork.run(
         market,
         async () => {
           const linked = new Set<Id<'Category'>>();
-          for (const activityId of new Set(assigned.value)) {
+          for (const activityId of new Set(activityIds.value)) {
             const activity = await this.deps.activities.findById(market, activityId);
             // An unknown activity, another Market's and an inactive one all add nothing.
             if (activity === null || activity.status !== 'active') continue;

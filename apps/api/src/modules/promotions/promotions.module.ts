@@ -60,6 +60,9 @@ import { APOLOGY_ORDERS } from './application/ports/apology-orders';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
 import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
+import { REFERRAL_FIGURES_READER } from './application/ports/referral-figures.reader';
+import type { ReferralFiguresDependencies } from './application/referral-figures-flow';
+import { ViewReferralFigures } from './application/use-cases/view-referral-figures.use-case';
 import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
 import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
 import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
@@ -230,6 +233,8 @@ import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
 import { CountEndingCoupons } from './application/use-cases/count-ending-coupons.use-case';
 import { ListEndingCouponOwners } from './application/use-cases/list-ending-coupon-owners.use-case';
 import { ViewFirstOrderOfferOf } from './application/use-cases/view-first-order-offer-of.use-case';
+import { CheckPointsCoupons } from './application/use-cases/check-points-coupons.use-case';
+import { MakePointsCoupon } from './application/use-cases/make-points-coupon.use-case';
 import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
 import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
@@ -251,6 +256,8 @@ import {
   type PromotionsFacade,
   PROMOTIONS_MESSAGES_FACADE,
   type PromotionsMessagesFacade,
+  PROMOTIONS_POINTS_FACADE,
+  type PromotionsPointsFacade,
   PROMOTIONS_PRIVACY_FACADE,
   type PromotionsPrivacyFacade,
   PROMOTIONS_REPORTING_FACADE,
@@ -410,6 +417,23 @@ function discountUseProvider<U>(
       }),
   };
 }
+
+/** The figures of friends' invites (marketing plan PR 3.10): the shared ports and one reader. */
+const REFERRAL_FIGURES_PROVIDER: FactoryProvider<ViewReferralFigures> = {
+  provide: ViewReferralFigures,
+  inject: [USE_CASE_GATE, REFERRAL_FIGURES_READER, ...PORTS.map(([, token]) => token)],
+  useFactory: (
+    gate: UseCaseGate,
+    reader: ReferralFiguresDependencies['referralFigures'],
+    ...values: unknown[]
+  ) =>
+    new ViewReferralFigures(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as PromotionsDependencies),
+      referralFigures: reader,
+    }),
+};
 
 /** The figures of the coupons (marketing plan PR 1.6): the shared ports, two readers, one probe. */
 function couponFiguresProvider<U>(
@@ -650,6 +674,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListCustomerCoupons,
       ListCouponOffers,
       ForgetCouponOwner,
+      CheckPointsCoupons,
+      MakePointsCoupon,
       ListEndingCouponOwners,
       CountEndingCoupons,
       ViewFirstOrderOfferOf,
@@ -810,6 +836,15 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
       }),
     },
+    // The coupons loyalty makes from points (marketing plan PR 6.3).
+    {
+      provide: PROMOTIONS_POINTS_FACADE,
+      inject: [CheckPointsCoupons, MakePointsCoupon],
+      useFactory: (check: CheckPointsCoupons, make: MakePointsCoupon): PromotionsPointsFacade => ({
+        canGive: (context, gifts) => check.execute(context, gifts),
+        makeCoupon: (context, input) => make.execute(context, input),
+      }),
+    },
     // What the automatic emails to customers ask of promotions (marketing plan PR 5.4).
     {
       provide: PROMOTIONS_MESSAGES_FACADE,
@@ -880,6 +915,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(ListRunningDiscounts),
     couponFiguresProvider(ListCodePromotions),
     couponFiguresProvider(ViewCouponFigures),
+    REFERRAL_FIGURES_PROVIDER,
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
     discountUseProvider(CountReferralsToReview),
@@ -897,6 +933,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListRunningDiscounts,
         ListCodePromotions,
         ViewCouponFigures,
+        ViewReferralFigures,
         CountReviewsToDecide,
         CountBudgetsNearLimit,
         CountReferralsToReview,
@@ -911,6 +948,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         running: ListRunningDiscounts,
         codePromotions: ListCodePromotions,
         coupons: ViewCouponFigures,
+        invites: ViewReferralFigures,
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
         heldReferrals: CountReferralsToReview,
@@ -926,6 +964,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
             running,
             codePromotions,
             coupons,
+            invites,
             reviews,
             budgets,
             heldReferrals,
@@ -938,6 +977,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   exports: [
     PROMOTIONS_FACADE,
     PROMOTIONS_MESSAGES_FACADE,
+    PROMOTIONS_POINTS_FACADE,
     PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
     PROMOTIONS_REFERRAL_FACADE,

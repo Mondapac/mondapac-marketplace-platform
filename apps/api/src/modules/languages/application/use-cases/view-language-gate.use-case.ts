@@ -10,7 +10,7 @@ import {
 
 export type { LanguageGateView } from '../gate-flow';
 
-/** `languages.view-language-gate`: the publish gate of one language the Market has added (design 5.2): the six checks with their progress, the fixed lists per list, each legal page's sign-off and whether the English voided it, and the native reviewer's sign-off. Rule `permissions [languages.language.view]`. */
+/** `languages.view-language-gate`: the publish gate of one language the Market has added (design 5.2): the six checks with their progress, the fixed lists per list, the lawyer's sign-off of the English legal pages (one for the Market) and which page's English voided it, and the native reviewer's sign-off. Rule `permissions [languages.language.view]`. */
 export class ViewLanguageGate extends UseCase<
   { readonly language?: unknown },
   LanguageGateView,

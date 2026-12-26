@@ -157,7 +157,8 @@ model LanguagesTranslationKey {
   /// Dotted key, 1 to 200 characters (CHECK).
   key          String   @db.VarChar(200)
   /// `site` or `email` (from the code), `page` (a storefront page text), or `admin` or `seller` (a
-  /// panel text, private; its key starts with `admin-panel.` or `seller-panel.`) (CHECKs).
+  /// panel text, private; its key starts with `admin-panel.` or `seller-panel.`) (CHECKs). A key
+  /// that starts with `legal.` is from before ADR-0068 decision 7 and always obsolete (CHECK).
   kind         String   @db.VarChar(8)
   english      String
   /// First 12 hex digits of the SHA-256 of the English; a translation remembers the one it follows.
@@ -192,6 +193,12 @@ model LanguagesTranslationRelease {
   /// The release whose batched sync started last; above `release` while it is under way. Only that
   /// release's worker writes keys.
   syncingRelease BigInt?  @map("syncing_release")
+  /// The release whose claim words last judged every Reviewed text of the Market; null: none yet. The
+  /// publish gate waits until it is the running release.
+  claimsRelease  BigInt?  @map("claims_release")
+  /// Site texts saved by a node of an older release than this one: a run that judges the texts sees
+  /// that one came in meanwhile.
+  olderSaves     Int      @default(0) @map("older_saves")
 
   @@map("translation_release")
   @@schema("languages")
@@ -248,13 +255,13 @@ model LanguagesTranslationRevision {
   language           String   @db.VarChar(3)
   key                String   @db.VarChar(200)
   version            Int
-  /// `save`, `approve` (CHECK).
+  /// `save`, `approve`, or `rejudge`: a release found a claim word in a live text (CHECK).
   action             String   @db.VarChar(8)
   text               String
   status             String   @db.VarChar(16)
   englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  /// `person` or `ai` (CHECK), as on the translation.
+  /// `person` or `ai`, as on the translation; `system` for a `rejudge` (CHECK).
   changedByKind      String   @default("person") @map("changed_by_kind") @db.VarChar(8)
   changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
   aiModel            String?  @map("ai_model") @db.VarChar(64)
@@ -318,6 +325,8 @@ model LanguagesPreviewSession {
   tenantId       String    @map("tenant_id")
   /// Bare language code (CHECK); never the Market's default language.
   language       String    @db.VarChar(3)
+  /// Where the preview is shown: `site`, `seller-panel` or `admin-panel` (CHECK).
+  surface        String    @default("site") @db.VarChar(16)
   adminAccountId String    @map("admin_account_id") @db.Uuid
   /// The admin session that started the preview (an id, never the token).
   adminSessionId String    @map("admin_session_id") @db.Uuid
@@ -342,6 +351,8 @@ model LanguagesPreviewSession {
 
 // ---- Publish gate sign-offs (ADR-0057 decision 7; language module build phase 10) ----
 
+/// Not read or written any more: legal pages are shown in English only (ADR-0068 decision 7), see
+/// `site_legal_sign_offs`. Kept for its rows (FE-20261225-drop-translated-legal-sign-offs).
 /// A lawyer's sign-off of the translation of one legal page into one language of the Market,
 /// insert-only: a new sign-off is a new row, the newest one counts. It holds the fingerprint of the
 /// page's English it was signed against, so a change of that English voids it (the gate asks for a
@@ -376,6 +387,35 @@ model LanguagesLegalSignOff {
 
   @@index([marketId, languageId, page, createdAt(sort: Desc)])
   @@map("legal_sign_offs")
+  @@schema("languages")
+}
+
+/// The lawyer's sign-off of the Market's legal pages, whose English every language shows (ADR-0068
+/// decision 7): one for the whole site, insert-only, the newest one counts. It names the English of
+/// every page it was signed for, so a change of one of them voids it. The approval file is kept in
+/// object storage under `file_key`.
+model LanguagesSiteLegalSignOff {
+  /// UUIDv7.
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// The lawyer's name as the admin typed it, 1 to 120 trimmed characters (CHECK).
+  lawyerName         String   @map("lawyer_name")
+  /// The date on the lawyer's approval.
+  signedOn           DateTime @map("signed_on") @db.Date
+  /// `{"<page>": "<hash>"}`: the published content of each legal page when it was signed (CHECK).
+  pages              Json
+  /// Object key of the approval file (a PDF), built by code.
+  fileKey            String   @map("file_key")
+  /// SHA-256 of the file (32 bytes, CHECK).
+  fileSha256         Bytes    @map("file_sha256") @db.ByteA
+  /// Bytes, 1 to 5 MiB (CHECK).
+  fileSize           Int      @map("file_size")
+  createdAt          DateTime @map("created_at") @db.Timestamptz(6)
+  createdByAccountId String   @map("created_by_account_id") @db.Uuid
+
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("site_legal_sign_offs")
   @@schema("languages")
 }
 

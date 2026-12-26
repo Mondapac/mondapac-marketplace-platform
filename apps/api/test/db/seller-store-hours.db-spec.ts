@@ -289,6 +289,40 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       ]).toEqual(['2027-02-01', '2027-02-03']);
     });
 
+    it('reads the open rows of many stores at once, never an ended one or another Market', async () => {
+      const [both, ended, none] = [
+        await insertSeller(),
+        await insertSeller(),
+        await insertSeller(),
+      ];
+      const [short, days, old] = [paused(), closed(), paused()];
+      const replaced = paused();
+      await set(both, replaced);
+      await set(both, short, replaced.id);
+      await set(both, days);
+      await set(ended, old);
+      const read = async (target: typeof market) => {
+        const found = await persistence.unitOfWork.run(
+          target,
+          async () => {
+            const asked = [both, ended, none];
+            return { ok: true as const, value: await store.openStatuses(target, asked) };
+          },
+          { readOnly: true },
+        );
+        if (!found.ok) throw new Error('not read');
+        return found.value;
+      };
+      expect([...(await read(market)).keys()].sort()).toEqual([both, ended].sort());
+      await persistence.unitOfWork.run(market, async () => ({
+        ok: true as const,
+        value: await store.endStatus(market, ended, old.id, { by, at: AT }),
+      }));
+      const { shortStatus, closedDays } = (await find(both))!;
+      expect(await read(market)).toEqual(new Map([[both, { shortStatus, closedDays }]]));
+      expect(await read(other)).toEqual(new Map());
+    });
+
     it('keeps the replaced row as history and holds one open row of a kind', async () => {
       const seller = await insertSeller();
       const [first, second] = [paused(), paused()];

@@ -385,6 +385,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'marketing/admin/seller-referral-list/counts',
     'marketing/admin/seller-referral-list/export',
     'marketing/admin/calendar',
+    // The occasions of the Market with their days in one year.
+    'marketing/admin/occasions',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -750,6 +752,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/cancel',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
+    // A new occasion of the Market.
+    'marketing/admin/occasions',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
     'catalog/admin/photo-studio/reprocess',
@@ -1291,6 +1295,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Move, merge and archive a platform category (catalog, categories C4a: protected key
     // `catalog.category-tree.restructure`), each with the tree version and a reason note.
     'catalog/admin/categories/:id/move',
+    // The tax rule of a category (catalog, tax section 1.3: protected key
+    // `catalog.category-tax.manage`): a stored draft, then the change with a two-step code for it;
+    // and the draft of a move that changes inherited tax.
+    'catalog/admin/categories/:id/tax-rule/drafts',
+    'catalog/admin/categories/:id/tax-rule',
+    'catalog/admin/categories/:id/move/tax-draft',
     'catalog/admin/categories/:id/merge',
     'catalog/admin/categories/:id/archive',
     // Move all the products of a category to another one (catalog, categories C5a: protected key
@@ -1670,6 +1680,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/age-rules',
     // The allergen preset of one category, its own and inherited (diet and allergen plan, DA3 5b).
     'catalog/admin/categories/:id/allergen-preset',
+    // The tax rule of one category and its versions (catalog, tax section 1.3).
+    'catalog/admin/categories/:id/tax-rule',
+    'catalog/admin/categories/:id/tax-rule/history',
     // The state and counts of the jobs that move a category's products (catalog, categories C5a).
     'catalog/admin/categories/:id/move-products',
     // One seller's shelves, every status (catalog, categories C9a), read-only.
@@ -2490,6 +2503,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'ids',
   ],
   'marketing/admin/calendar': ['from', 'to'],
+  'marketing/admin/occasions': ['year'],
   'promotions/admin/list/counts': ['q', 'type', 'owner', 'funding', 'status', 'budget'],
   // The same for the Coupons super list.
   'promotions/admin/coupons/list': [
@@ -3376,7 +3390,7 @@ const UUID_LIST_200 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
 /** The filters of the seller page's ledger list: the API validates them again. */
 const LEDGER_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
-  kind: /^(sale|shipping|commission|refund-sale|refund-shipping|refund-commission|dispute-debit|dispute-reinstate|cashback-seller)$/,
+  kind: /^(sale|shipping|commission|refund-sale|refund-shipping|refund-commission|dispute-debit|dispute-reinstate|cashback-seller|refund-cashback-seller|commission-tax|refund-commission-tax)$/,
   side: /^(credit|debit)$/,
   // An order or seller order id.
   q: UUID,
@@ -3742,6 +3756,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
   },
+  'marketing/admin/occasions': { year: /^[0-9]{4}$/ },
   'promotions/admin/list/export': {
     ...PROMOTION_LIST_SHAPES,
     format: /^(csv|xlsx)$/,
@@ -5440,6 +5455,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/platform-imports/:id/report': ['kind'],
   'catalog/admin/business-activities/:id/revisions': ['after', 'limit'],
+  'catalog/admin/categories/:id/tax-rule/history': ['after', 'limit'],
   'catalog/admin/categories/:id/impact': ['action', 'targetId'],
   'wallet/admin/customers/:id/history': ['cursor', 'limit'],
   'promotions/admin/customers/:id/credits': ['limit', 'cursor'],
@@ -5479,6 +5495,7 @@ const DELETE_QUERY_KEYS_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<s
     'storefront/admin/pages/:page/slots/:slot/modules/:placement': {
       layoutRevision: /^[0-9]{1,9}$/,
     },
+    'marketing/admin/occasions/:occasion': { expectedVersion: /^[0-9]{1,9}$/ },
   };
 const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
@@ -5618,6 +5635,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'marketing/admin/campaign-list/counts',
   'marketing/admin/campaign-list/export',
   'marketing/admin/calendar',
+  'marketing/admin/occasions',
   // A bad id or kind refuses: a hidden popup never reads as shown because it was not asked about.
   'marketing/admin/content-campaigns',
   'promotions/admin/reviews/list',
@@ -5819,7 +5837,7 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':translator': (value) => UUID.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
   ':signOff': (value) => UUID.test(value),
-  // An occasion template of the Market and one of its years (marketing plan PR 4.1).
+  // An occasion of the Market and one of its years (marketing plan PR 4.1).
   ':occasion': (value) => /^[a-z][a-z0-9-]{0,39}$/.test(value),
   ':year': (value) => /^2[01][0-9]{2}$/.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
@@ -5838,7 +5856,7 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/panels/:panelSurface/gate',
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
     'languages/admin/languages/:language/turn-off-impact',
-    'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
+    'languages/admin/legal-sign-offs/:signOff/file',
     // One service area as the Edit area form loads it (sellers, ADR-0060 phase 3).
     'sellers/admin/service-areas/:area/form',
     // The sellers an archive would move (sellers, ADR-0060 phase 3); writes nothing.
@@ -5861,6 +5879,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The days of an occasion in one year, as an admin confirmed them (marketing plan PR 4.1).
     'marketing/admin/occasions/:occasion/:year',
   ],
+  // The terms of an occasion, with the version seen.
+  PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
     // A module added to a slot.
     'storefront/admin/pages/:page/slots/:slot/modules',
@@ -5884,11 +5904,11 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
     // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a
-    // language, a lawyer's sign-off of one legal page (a PDF as base64, its own body cap) and the
-    // native reviewer's sign-off (languages, phase 10). The API judges the keys.
+    // language, the lawyer's one sign-off of the site's legal pages (a PDF as base64, its own body
+    // cap; ADR-0068) and the native reviewer's sign-off (languages, phase 10). The API judges the keys.
     'languages/admin/languages/:language/publish',
     'languages/admin/languages/:language/turn-off',
-    'languages/admin/languages/:language/legal-sign-offs',
+    'languages/admin/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
     // The same for one panel (languages, ADR-0068): "pages seen", publish (two-step code) and turn
     // off (a reason); and what a translator's account may work on, set or taken away.
@@ -5910,6 +5930,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/schedules/:schedule',
     // A saved page layout deleted (storefront.page-layout.manage, PR 3.1).
     'storefront/admin/page-layouts/:layout',
+    // An occasion no campaign has, taken off the list with the version seen.
+    'marketing/admin/occasions/:occasion',
   ],
 };
 
@@ -6104,10 +6126,10 @@ const MAX_EMAIL_CHANGE_BODY_BYTES = 1024;
 const GROUP_MEMBERS_PATH = /^customers\/admin\/groups\/[0-9a-f-]{36}\/members\/(add|remove)$/i;
 
 /**
- * A lawyer's sign-off of a legal page (languages, phase 10) carries a PDF of at most 5 MiB as base64
+ * The lawyer's sign-off of the legal pages (languages, ADR-0068) carries a PDF of at most 5 MiB as base64
  * (about 7 MB). The API accepts 7200 kB for this one route and checks the real size itself.
  */
-const LEGAL_SIGN_OFF_PATH = /^languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs$/;
+const LEGAL_SIGN_OFF_PATH = 'languages/admin/legal-sign-offs';
 const MAX_SIGN_OFF_BODY_BYTES = 7_200 * 1024;
 
 /** A fleet's invoice file (shipping): at most 5 MiB as base64, the same cap as the API's routes. */
@@ -6153,7 +6175,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && SEO_IMAGE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
-  if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && target === LEGAL_SIGN_OFF_PATH) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && TAX_EVIDENCE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && COURIER_INVOICE_FILE_PATHS.has(target)) {
     return MAX_COURIER_INVOICE_BODY_BYTES;

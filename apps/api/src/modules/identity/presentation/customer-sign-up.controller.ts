@@ -28,6 +28,7 @@ import {
   CustomerSignUpAccepted,
   CustomerSignUpRequest,
 } from './customer-sign-up.dto';
+import { splitSignUpSource } from './sign-up-source.request';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 
 const FIELDS = ['email', 'password'] as const;
@@ -178,7 +179,9 @@ export class CustomerSignUpController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const input = parseSignUpBody(body);
+    const split = splitSignUpSource(body, request);
+    if (!split.ok) return fail(400, 'validation.failed', { fields: split.fields });
+    const input = parseSignUpBody(split.rest);
     if (Array.isArray(input)) return fail(400, 'validation.failed', { fields: input });
     // The origin of the mail counter, from the resolved client address (ADR-0037; never a
     // forwarded header, HF3).
@@ -188,6 +191,7 @@ export class CustomerSignUpController {
     const result = await this.registerCustomer.execute(context, {
       ...(input as RegisterCustomerRequest),
       origin,
+      signUpSource: split.signUpSource,
     });
     if (result.ok) return result.value;
     const error = result.error;

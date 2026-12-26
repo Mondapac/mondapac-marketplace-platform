@@ -163,6 +163,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['account_id', 'expires_at'],
     },
+    // Guest sign-up 1.2: replaced when an unconfirmed account is claimed, purged by day 34; the totals
+    // of a day are written once; the counts are added to by the upsert.
+    'identity.sign_up_sources': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['arm', 'created_day', 'source'],
+    },
+    'reporting.guest_sign_up_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'engagement.sign_up_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'account_created',
+        'closed',
+        'code_confirmed',
+        'code_requested',
+        'reached',
+        'shown',
+        'updated_at',
+      ],
+    },
     'platform.audit_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/platform.md 11.6 (identity slice 6a): append-only like the audit log;
     // INSERT moves to a worker-only group before the hardening trigger (11.6, PA 13).
@@ -1855,7 +1874,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'languages.translation_release': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['manifest_hash', 'release', 'synced_at', 'syncing_release'],
+      columnUpdate: [
+        'claims_release',
+        'manifest_hash',
+        'older_saves',
+        'release',
+        'synced_at',
+        'syncing_release',
+      ],
     },
     'languages.translations': {
       table: ['INSERT', 'SELECT'],
@@ -1912,6 +1938,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.site_legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'languages.native_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Memberships M1 (seller assistant build phase M): a plan's entitlement and a seller's plan
     // change in place and are never deleted; an override is only ended early, never deleted.
@@ -2093,6 +2120,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['check_at', 'reversed', 'settled_at', 'state'],
     },
+    // Marketing PR 6.3: what was promised never changes; a stop or a start is a new row.
+    'loyalty.redemptions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'check_at',
+        'made_id',
+        'refusal',
+        'sent_at',
+        'settled_at',
+        'state',
+      ],
+    },
+    'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
       table: ['INSERT', 'SELECT'],
@@ -2177,6 +2219,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    // A removed occasion keeps its row, so nothing deletes one.
+    'marketing.occasions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'categories',
+        'lead_weeks',
+        'name',
+        'over_by',
+        'removed_at',
+        'shown',
+        'suggested_text',
+        'updated_at',
+        'usually',
+        'version',
+      ],
+    },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],
@@ -2800,6 +2858,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['mark', 'updated_at', 'updated_by'],
     },
+    // Tax section 1.3 (ADR-0073 decision 8): a rule is never deleted, its versions are insert-only
+    // and a draft is written once and deleted.
+    'catalog.category_tax_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['choice', 'tax_category_code', 'updated_at', 'updated_by', 'version'],
+    },
+    'catalog.category_tax_rule_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.category_tax_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],

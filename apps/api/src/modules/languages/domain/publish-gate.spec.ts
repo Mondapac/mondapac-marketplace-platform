@@ -12,13 +12,9 @@ const base = (over: Partial<GateInput> = {}): GateInput => ({
     { list: 'tags', total: 0, translated: 0 },
   ],
   claimWordsCovered: true,
-  legalEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3' },
-  legalTranslation: { terms: 't1', privacy: 't2', cookies: 't3' },
-  legalSignOffs: [
-    { page: 'terms', englishFingerprint: 'e1', translationFingerprint: 't1' },
-    { page: 'privacy', englishFingerprint: 'e2', translationFingerprint: 't2' },
-    { page: 'cookies', englishFingerprint: 'e3', translationFingerprint: 't3' },
-  ],
+  claimsJudged: true,
+  legalEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3', 'seller-terms': 'e4' },
+  signedEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3', 'seller-terms': 'e4' },
   nativeReviewSigned: true,
   everPublished: false,
   ...over,
@@ -59,38 +55,54 @@ describe('evaluateGate', () => {
     expect(evaluateGate(base({ expectedLists: [] })).checks[2]?.done).toBe(false);
   });
 
-  it('needs the claim words covered', () => {
-    expect(evaluateGate(base({ claimWordsCovered: false })).checks[3]).toEqual({
-      id: 'claim-words',
-      done: false,
-      progress: null,
-    });
-  });
+  it.each([{ claimWordsCovered: false }, { claimsJudged: false }])(
+    'needs the claim words covered, and every stored text judged with them (%j)',
+    (missing) => {
+      expect(evaluateGate(base(missing)).checks[3]).toEqual({
+        id: 'claim-words',
+        done: false,
+        progress: null,
+      });
+    },
+  );
 
-  it('voids a legal sign-off whose English changed, and asks for English first', () => {
+  it('voids the legal sign-off when one page changed, and asks for English first', () => {
     const answer = evaluateGate(
-      base({ legalEnglish: { terms: 'e1-new', privacy: null, cookies: 'e3' } }),
+      base({
+        legalEnglish: { terms: 'e1-new', privacy: null, cookies: 'e3', 'seller-terms': 'e4' },
+      }),
     );
     expect(answer.legalPages).toEqual([
       { page: 'terms', status: 'english-changed' },
       { page: 'privacy', status: 'english-missing' },
       { page: 'cookies', status: 'signed' },
+      { page: 'seller-terms', status: 'signed' },
     ]);
     expect(answer.checks[4]).toEqual({
       id: 'legal-pages',
       done: false,
-      progress: { done: 1, total: 3 },
+      progress: { done: 2, total: 4 },
     });
-    expect(legalPageStatus('e', 't', undefined)).toBe('not-signed');
+    expect(answer.ready).toBe(false);
   });
 
-  it('voids a legal sign-off when the page translation was edited after it', () => {
+  it('asks for a new sign-off when a legal page was not on the list that was signed', () => {
     const answer = evaluateGate(
-      base({ legalTranslation: { terms: 't1', privacy: 't2-edited', cookies: 't3' } }),
+      base({ signedEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3' } }),
     );
-    expect(answer.legalPages[1]).toEqual({ page: 'privacy', status: 'translation-changed' });
-    expect(answer.checks[4]).toMatchObject({ done: false, progress: { done: 2, total: 3 } });
-    expect(answer.ready).toBe(false);
+    expect(answer.legalPages[3]).toEqual({ page: 'seller-terms', status: 'not-signed' });
+    expect(answer.checks[4]?.done).toBe(false);
+    expect(evaluateGate(base({ signedEnglish: null })).checks[4]?.progress).toEqual({
+      done: 0,
+      total: 4,
+    });
+    expect(legalPageStatus('e', undefined)).toBe('not-signed');
+  });
+
+  it('is not done when the published legal pages could not be read', () => {
+    const answer = evaluateGate(base({ legalEnglish: null }));
+    expect(answer.checks[4]).toEqual({ id: 'legal-pages', done: false, progress: null });
+    expect(answer.legalPages[0]).toEqual({ page: 'terms', status: 'unavailable' });
   });
 
   it('asks the native reviewer once: a language published before needs no new sign-off', () => {

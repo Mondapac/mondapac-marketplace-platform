@@ -36,6 +36,7 @@ import { ListProgramVersions } from '../application/use-cases/list-program-versi
 import { PreviewProgram } from '../application/use-cases/preview-program.use-case';
 import { PublishProgram } from '../application/use-cases/publish-program.use-case';
 import { RenameProgram } from '../application/use-cases/rename-program.use-case';
+import { SwitchRedemption } from '../application/use-cases/switch-redemption.use-case';
 import { ViewProgram } from '../application/use-cases/view-program.use-case';
 import {
   CancelProgramChangeRequest,
@@ -46,12 +47,15 @@ import {
   ProgramPreviewBody,
   ProgramVersionBody,
   PublishProgramRequest,
+  RedemptionSwitchBody,
   RenameProgramRequest,
+  SwitchRedemptionRequest,
   programBody,
   programHistoryBody,
   programNameBody,
   programPreviewBody,
   programVersionBody,
+  redemptionSwitchBody,
 } from './admin-program.dto';
 import { closed, closedBody, settle } from './http-answers';
 
@@ -92,6 +96,7 @@ export class AdminProgramController {
     private readonly publish: PublishProgram,
     private readonly cancel: CancelProgramChange,
     private readonly rename: RenameProgram,
+    private readonly redemption: SwitchRedemption,
   ) {}
 
   @Get()
@@ -222,5 +227,33 @@ export class AdminProgramController {
     const input = closedBody(request, body, ['name', 'expectedVersion']);
     const result = await this.rename.execute(context, input);
     return programNameBody(settle(this.#logger, 'loyalty.program-name-route', context, result));
+  }
+
+  @Put('redemption')
+  @Header(...NO_STORE)
+  @ApiOperation({
+    summary: 'Stop buyers from turning points into rewards, or let them again (admin)',
+    description:
+      'Needs loyalty.program.publish; refused in an acting-as session. A stop holds at once and ' +
+      'asks for no code; starting again needs a fresh two-step code. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: SwitchRedemptionRequest })
+  @ApiOkResponse({ type: RedemptionSwitchBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(CODE_DENIED)
+  @ApiConflictResponse({ ...ERROR, description: 'loyalty.program-changed: read it again' })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  async switchRedemption(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Body() body: unknown,
+  ) {
+    const input = closedBody(request, body, ['on', 'expectedVersion']);
+    const result = await this.redemption.execute(context, input);
+    return redemptionSwitchBody(
+      settle(this.#logger, 'loyalty.redemption-switch-route', context, result),
+    );
   }
 }

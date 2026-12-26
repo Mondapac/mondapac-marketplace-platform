@@ -79,6 +79,8 @@ The brief requires that several small changes in a row whose sum exceeds T are c
 
 W is a business number: `P7D` for AU (owner, Q1), held in pricing's per-Market policy (4.6).
 
+**Before the seller's approval (seller sign-up PR 3.1c, 2026-12-25; ADR-0071 decision 2).** A seller that prepares its store sets the regular price of an own draft product nobody has seen. Nobody can buy it, so such a price is accepted without an anchor (stored as none) and never held: a hold would put a private draft in the admin queue and leave a typing mistake in force. A priced record without an anchor starts the history again: later prices are measured only from it onwards, so the prices tried before never anchor one. In any other series only the first priced record has no anchor, so nothing changes for it. The first-price check (ADR-0051, R4) is still stored and audited; it raises no `offer-post-review-flagged`, and its audit row says so (`postReview` false). Two conditions before drafting is switched on (PR 0.6b): that flag at submit (FE-20261225-price-review-flag-of-drafts-before-approval), and a was-price that counts no day before the first publication (FE-20261225-was-price-counts-unpublished-days).
+
 ## 3. State machines
 
 Every transition is one use case with one read-write unit of work (PE 3.1, T1 option A) and takes its instant from `Clock`. A transition that is not listed is forbidden.
@@ -86,7 +88,7 @@ Every transition is one use case with one read-write unit of work (PE 3.1, T1 op
 ### 3.1 Regular price record
 | From → to | Trigger and guard | Effects | Serves |
 |---|---|---|---|
-| (none) → `ACCEPTED` | Seller sets a price. Guards: 5.2 ownership, `PriceAmount`, the amount is strictly above any running or scheduled special (`ACCEPTED` or `APPROVED`, not ended, not withdrawn; Q2, owner 2026-10-07: otherwise `pricing.regular-not-above-special`, and the seller edits or ends the special first), and either no accepted or approved record exists yet (first price, never held) or `JumpPolicy` says `within`. Any existing pending regular record becomes `SUPERSEDED` in the same unit | `effectiveFrom = max(now, previous effectiveFrom + 1 ms)` (9); the previous effective period closes there; event `effective-price-changed` | CAT-16, brief s4 flows 2–3, AC 9 |
+| (none) → `ACCEPTED` | Seller sets a price. Guards: 5.2 ownership, `PriceAmount`, the amount is strictly above any running or scheduled special (`ACCEPTED` or `APPROVED`, not ended, not withdrawn; Q2, owner 2026-10-07: otherwise `pricing.regular-not-above-special`, and the seller edits or ends the special first), and either no accepted or approved record exists yet (first price, never held), or the seller waits for its approval and prices an own draft (2.4), or `JumpPolicy` says `within`. Any existing pending regular record becomes `SUPERSEDED` in the same unit | `effectiveFrom = max(now, previous effectiveFrom + 1 ms)` (9); the previous effective period closes there; event `effective-price-changed` | CAT-16, brief s4 flows 2–3, AC 9 |
 | (none) → `PENDING_REVIEW` | Seller sets a price that `JumpPolicy` holds (the other guards of the row above apply, Q2 included). Any existing pending regular record → `SUPERSEDED` | Anchor id, amount and direction stored; the previous price stays effective; event `price-hold-opened`; audit | VER-03, Q2, Q9, AC 10, 11 |
 | `PENDING_REVIEW` → `APPROVED` | Admin with `pricing.price-hold.decide`, naming this record id (the record the screen showed). The decider is never the account that submitted the record (H4). Re-checked: still pending, series not retired, `PriceLimits` under the **current** policy, still strictly above any running or scheduled special (Q2 applied when the price would take effect; otherwise `pricing.regular-not-above-special`, and the admin rejects instead) | `effectiveFrom = max(now, previous + 1 ms)`, so it is effective from **approval**, not submission (brief s5); becomes the new jump anchor; events `price-hold-decided` (approved) and `effective-price-changed`; audit | AC 10 |
 | `PENDING_REVIEW` → `REJECTED` | Same permission and the same decider rule (H4); a reason code is required (brief s9) | The previous price is untouched; the seller sees the reason code and the optional note (Q4, owner 2026-10-07; Jafar writes the wording); event `price-hold-decided` (rejected); audit | AC 10 |
@@ -171,9 +173,9 @@ There is no admin key for Cost: no admin path reads Cost (brief s5: not in the q
 
 | Use case | Access rule | When the seller is not approved | Ownership |
 |---|---|---|---|
-| `pricing.set-regular-price` | `permissions: [pricing.price.edit]` | deny | As above |
+| `pricing.set-regular-price` | `permissions: [pricing.price.edit]` | `seller.not-eligible`, unless the seller prepares its store (`draftingEligibility`, ADR-0071): then only an own Offer never published | As above |
 | `pricing.set-special-price`, `pricing.withdraw-special-price` | `permissions: [pricing.price.edit]` | deny | As above |
-| `pricing.view-offer-pricing` (seller panel) | `permissions: [pricing.price.view]` | deny | As above; batch for the Offer list, at most 200 Offer ids per `offerSellUnits` call (a larger call is refused whole, so a page is never larger) |
+| `pricing.view-offer-pricing` (seller panel) | `permissions: [pricing.price.view]` | deny; the read of one Offer (`pricing.view-offer-prices`) as the row of `pricing.set-regular-price` | As above; batch for the Offer list, at most 200 Offer ids per `offerSellUnits` call (a larger call is refused whole, so a page is never larger) |
 | `pricing.set-cost` | `allOf: [pricing.price.edit, pricing.cost.view]` (decided by Hassan, H1: nobody overwrites a Cost they cannot see; no new key) | deny | As above |
 | `pricing.view-cost` | `permissions: [pricing.cost.view]` | deny | As above |
 | `pricing.list-price-holds`, `pricing.view-price-hold` | `permissions: [pricing.price-hold.view]` | — | Market from context; queue oldest first |
@@ -183,7 +185,7 @@ There is no admin key for Cost: no admin path reads Cost (brief s5: not in the q
 | `pricing.retire-series-for-removed-offer`, `pricing.retire-series-for-removed-variant`, `pricing.rekey-series-for-moved-offer` | `system` (event) | — | Market from the envelope |
 | `pricing.publish-special-price-boundaries` | `system` (job) | — | Per hosted Market |
 
-"Deny when not approved" follows the catalog brief: every seller action comes after approval. No pricing use case joins the allow-list of ID 5.2. *Amended by ADR-0071 decision 2 (2026-12-25): the price of a product draft is also open before approval.*
+"Deny when not approved" follows the catalog brief: every seller action comes after approval. No pricing use case joins the allow-list of ID 5.2. *Amended by ADR-0071 decision 2 (2026-12-25): the price of a product draft is also open before approval: `pricing.set-regular-price` and `pricing.view-offer-prices` only (3.1c, section 2.4). Special prices, Cost, estimates, typical prices, previews and the batch read stay closed.*
 
 ### 5.3 Default roles (decided by the owner 2026-10-07 as proposed; Q5)
 Identity's design leaves each module to say which default roles receive its keys (ID 5.6, R10).

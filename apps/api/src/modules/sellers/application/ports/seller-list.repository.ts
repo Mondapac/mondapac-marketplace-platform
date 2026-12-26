@@ -63,6 +63,8 @@ export interface ListPageQuery {
 
 export interface ListCounts {
   readonly awaitingReview: { readonly onboarding: number; readonly identityChange: number };
+  /** Files with an open changes request and no newer submission waiting. */
+  readonly changesNeeded: number;
   readonly incomplete: number;
   readonly all: number;
 }
@@ -83,8 +85,14 @@ export interface SellerListRepository {
   awaitingReview(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]>;
 
   /**
-   * "Incomplete": never approved, no pending submission, draft not complete, most recently
-   * changed first (A4).
+   * "Changes needed": a reviewer asked for changes and no newer submission waits, newest seller
+   * first (ADR-0071 decision 1.8).
+   */
+  changesNeeded(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]>;
+
+  /**
+   * "Incomplete": never approved, no pending submission, no open changes request, draft not
+   * complete, most recently changed first (A4).
    */
   incomplete(market: MarketContext, query: ListPageQuery): Promise<readonly ListedSeller[]>;
 

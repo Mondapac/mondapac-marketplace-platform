@@ -13,7 +13,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `daily_seller_sales` | `(market_id, market_day, seller_id, currency)` | one per active seller per day | about 365 × active sellers (100 sellers: 36.5k) |
 | `daily_category_sales` | `(market_id, market_day, seller_id, category_id, currency)` | one per seller, category and day with sales | about 2 × `daily_seller_sales` |
 | `inbox` | `(event_id, handler)` | one per consumed event and handler | about 6 per seller order (600k) |
-| `ledger_entries` | `(market_id, entry_id)` | one per commission, refund-commission and seller-cashback ledger row (PR 4 of dashboards v2) | about 160k (1.5 lines per seller order, plus refunds and cashback) |
+| `ledger_entries` | `(market_id, entry_id)` | one per commission, refund-commission, seller-cashback and commission tax ledger row (PR 4 of dashboards v2; the tax kinds since tax section PR 3.3, none written yet) | about 160k (1.5 lines per seller order, plus refunds and cashback) |
 | `daily_ledger` | `(market_id, market_day, seller_id, currency, kind)` | one per active seller, day and ledger kind | about 1.2 × `daily_seller_sales` (commission every day, the other kinds rarely) |
 | `daily_engagement` | `(market_id, market_day)` | one per Market day (dashboards v2, phase 2: the shopping funnel) | 365 per Market |
 | `search_snapshot_days` | `(market_id, market_day)` | one per Market day whose zero-result searches were written (dashboards v2, phase 2) | 365 per Market |
@@ -162,6 +162,11 @@ the goals (no backfill brings them back).
   elapsed is exact: early in a day it reads slightly low (L4).
 - Growth: about one row per seller per month a goal is set; past months are never deleted (L5).
 
+`guest_sign_up_days` (migration `20261225186750_guest_sign_up_measurement`, guest sign-up PR 1.2): primary
+key `(market_id, created_day, source, arm)`, `signed_up` (above zero), `ordered` (0 to `signed_up`), `recorded_at`. At most
+15 rows a day. Written once per day by the roll-up; the application role has SELECT, INSERT and DELETE, no UPDATE.
+Read by ranges of the primary key.
+
 All rows are small (under 200 bytes), so even 10x this volume stays under a few GB with indexes.
 
 ## Access paths
@@ -224,6 +229,8 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
 - `daily_abandoned_carts` is NOT rebuildable either: a cart's state at a past day's end cannot be
   read again (carts change and are purged: guests after 7 days, signed-in after 90). Aggregate only,
   kept as long as the dashboards show history; a down migration loses all past days.
+- `guest_sign_up_days` is NOT rebuildable: identity deletes the rows behind a day once it is counted. Kept 13
+  months, purged by the same job; a down migration loses all of it.
 - `inbox` rows have no purge yet, the same as the other modules' inboxes; the shared inbox
   retention, when it is added, covers this one too.
 - Revisit partitioning `sales_entries` and the rollups by `market_day` when a table passes about

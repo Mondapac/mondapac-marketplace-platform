@@ -14,11 +14,12 @@ import {
   MAX_KEYWORDS,
   MAX_KEYWORD_CHARS,
   MAX_NOTE_CHARS,
-  WRITER_COPY as C,
+  WRITER_COPY,
   WRITER_LENGTHS,
   WRITER_TONES,
   leftOutLine,
   type LeftOut,
+  type WriterCopy,
   type WriterDetail,
   type WriterLength,
   type WriterTone,
@@ -45,6 +46,8 @@ export interface AiWriterModalProps {
   readonly onOff: () => void;
   /** Reports a draft being written, for the button's own "Writing…" state. */
   readonly onWriting?: (writing: boolean) => void;
+  /** The modal's words; English without it. */
+  readonly copy?: WriterCopy;
 }
 
 type Phase =
@@ -107,6 +110,7 @@ function WriterBody({
   onUse,
   onOff,
   onWriting,
+  copy: C = WRITER_COPY,
   titleId,
   keywordsRef,
   closeRef,
@@ -308,9 +312,10 @@ function WriterBody({
               <div className="flex flex-col gap-1.5 rounded-md bg-subtle p-3 text-sm">
                 <p className="font-semibold text-fg-muted">{C.usedHeading}</p>
                 <dl className="flex flex-col gap-1.5">
-                  <UsedRow label={C.usedTitle} value={formTitle.trim()} missing />
-                  <UsedRow label={C.usedCategory} value={formCategory.trim()} missing />
+                  <UsedRow copy={C} label={C.usedTitle} value={formTitle.trim()} missing />
+                  <UsedRow copy={C} label={C.usedCategory} value={formCategory.trim()} missing />
                   <UsedRow
+                    copy={C}
                     label={C.usedDetails}
                     value={details.map((d) => d.value).join(' · ')}
                     missing={false}
@@ -347,7 +352,7 @@ function WriterBody({
         {phase.kind === 'withheld' ? (
           <Banner tone="attention" title={C.withheldTitle}>
             <p>{C.withheldBody}</p>
-            <LeftOutLine leftOut={phase.leftOut} />
+            <LeftOutLine copy={C} leftOut={phase.leftOut} />
           </Banner>
         ) : null}
         {phase.kind === 'ready' ? (
@@ -361,7 +366,7 @@ function WriterBody({
                 </p>
               ))}
             </div>
-            <LeftOutLine leftOut={phase.leftOut} />
+            <LeftOutLine copy={C} leftOut={phase.leftOut} />
             {hasText ? (
               <RadioGroup
                 legend={C.existing}
@@ -447,10 +452,12 @@ function WriterBody({
 }
 
 function UsedRow({
+  copy: C,
   label,
   value,
   missing,
 }: {
+  readonly copy: WriterCopy;
   readonly label: string;
   readonly value: string;
   readonly missing: boolean;
@@ -466,7 +473,7 @@ function UsedRow({
   );
 }
 
-function LeftOutLine({ leftOut }: { readonly leftOut: LeftOut }) {
-  const line = leftOutLine(leftOut);
+function LeftOutLine({ copy, leftOut }: { readonly copy: WriterCopy; readonly leftOut: LeftOut }) {
+  const line = leftOutLine(leftOut, copy);
   return line === null ? null : <p className="text-sm text-attention-fg">{line}</p>;
 }

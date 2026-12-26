@@ -1327,6 +1327,19 @@ never filled, and "None" is never written. Nothing is saved until the seller sav
 Codes the Market no longer offers are left out of both views. No product revision or category
 version changes.
 
+## Category tax rule (tax section PR 1.3, ADR-0073 decisions 8 and 10, 2026-12-25)
+
+- What a new product in a category starts with: a tax category code of the Market, "seller must choose", or the parent's value. The nearest category up the chain with its own choice wins (like the allergen preset, not the age rule); no choice anywhere is "not set" and means the seller must choose. `catalog` knows codes, never a rate. A code the Market no longer offers reads as "seller must choose".
+- It is a starting value. No product, revision or order changes when a rule changes; the page only counts the published products (by primary category) that carry another tax. Products read the rule from PR 1.4 on; until then the rule is stored and shown only.
+- Keys: read `catalog.category-tree.view`, change `catalog.category-tax.manage` (protected). Refused in an acting-as session.
+- A change is a draft, a code, then the change. `POST .../tax-rule/drafts` stores the choice and reason (30 minutes, own account; a new one replaces the older one of that category and kind) and answers a `subject` (`<draft id>:<tree version>`); the code (action `catalog.category-tax.change`) is given for that subject; `POST .../tax-rule {draftId}` spends it inside the unit. Every rule change raises the tree version, so any change of the tree or of a rule voids every open draft and code.
+- "Use parent category" keeps the row with choice `parent`, so versions never go back. `category_tax_rule_revisions` is insert-only and holds the reason; the audit entry says only that one was given, with the version that leads to the revision.
+- Moving a category so that a live category in it inherits another tax is refused with `category.tax-changes` until the move brings a draft of `POST .../move/tax-draft` and its code. The impact read shows the effect. A merge that would do the same, for a subcategory or for the merged category itself (its value against the target's), is always refused: give the categories fitting choices first. "Not set" and "seller must choose" count as equal.
+- ADR-0073 decision 10.3 reading (Ali, 2026-12-25): the audit row may give a tax category code by reference, as category id plus rule version, only while that version is an insert-only revision holding the code, written in the same unit; version 0 means never set. A later protected tax change without such a revision holds its values in the audit row. Accepted limit: the revision is outside the audit hash chain.
+- Undoing a move (Admin Inbox > System requests) never changes inherited tax: a decision carries no code, so it answers `not-permitted`, in `check` and again under the tree lock. The admin moves the category back on its page, with a draft and a code, and then closes the request.
+- Panel: `category-tax-rule.tsx` on the Product rules tab, `category-tax-history.tsx`, and the tax part of `restructure-dialog.tsx`. Pictures: `apps/admin/test/category-tax-shots`.
+- No starting values are seeded. A proposal waits for the owner and the tax adviser: FE-20261225-category-tax-starting-values.
+
 ## Picked related products (related products phase 5, 2026-12-22)
 
 An admin hand-picks up to 12 related products for a PLATFORM product's page, in order
@@ -1423,3 +1436,59 @@ FE-20261222-related-products-picked-follow-match.
 - `GET search/product-detail/:productId` answers the same list as `variantTypes`, cut to the options of the Variants on sale, and each unit has `axes: {typeCode, optionCode}[]`. When the options do not name every sold Variant exactly once, the list is empty and the page keeps the picker of labels.
 - The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
 - Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.
+
+## Active Offers per seller in bulk (seller map PR 3, 2026-12-25)
+
+- `CatalogSellerOffersFacade.activeOfferCounts(context, sellerIds)` (token `CATALOG_SELLER_OFFERS_FACADE`), up to 5,000 ids: the number of listed Offers of each seller, 0 for none. A seller has one open Offer per product, so it is also the number of products on sale. Rule `sellers.seller.view`; contract only, no HTTP route. For the admin seller map, composed in `dashboard`.
+- Listed is catalog's own state: published without an off-sale cause. Stock, price, culture, switched-off Variants and whether the seller may sell now are not read; the caller joins the seller's status.
+- One grouped count. Measured with 500,000 Offers of 5,000 sellers: about 0.15 s for all of them, 10 ms for 100, so no new index.
+- Future item: FE-20261225-active-offer-count-switched-off-variants.
+
+## Product drafts before approval (ADR-0071 decision 2; seller sign-up PR 3.1b, 2026-12-25)
+
+- **Who.** A seller whose application waits for a decision, when `SellersFacade.draftingEligibility`
+  answers `drafting`. Catalog asks through its own port, `SellerDraftingReader`; it never reads the
+  seller's state. `sellingEligibility` does not change, and an eligible seller is never asked.
+- **What it opens.** `own-product-create`, `own-product-save-draft`, `own-product-image-upload`,
+  `own-product-image-delete` and `own-product-delete`. Their gate rule is now
+  `whenSellerNotApproved: 'allow'` and the use case itself refuses with `seller.not-eligible` (403), so a
+  waiting seller with the switch off reads that code instead of the gate's `access.seller-not-approved`.
+  The category picker offers the categories of the activities the seller **asked for**; a submit still
+  checks the approved ones. Submit, Offer edits, own brand, Add sizes, proposals, the AI writer and label
+  reader, background removal, studio choice and import stay `deny`.
+- **The cap.** `catalog.maxProductsBeforeApproval` (Market configuration; missing means none). The create
+  counts the seller's products that are not discarded or withdrawn, in its own unit, under the lock
+  `catalog.lock-seller-products` (advisory class 1714, per Market and seller). At the cap the answer is
+  `product.before-approval-limit` (409, `max`). An eligible seller takes no lock and has no cap.
+- **Delete.** `DELETE catalog/seller/products/:productId` (design 4.1, `own-product.delete`) is new for every
+  seller. Only a product never submitted: in one unit it becomes `discarded`, its draft content is deleted, its
+  Offer is `deleted` and frees its SKU and its variant SKUs; its photos go with their files after the unit.
+  Anything else is `product.not-a-draft` (409). `SaveWorkingCopy` now locks the product's row at the version
+  it read before it writes the draft, so a save that lost to a delete is `conflict.stale` and brings nothing back.
+- **Photos.** A drafting seller's photo keeps its private master but gets no studio job. That job also finds the
+  quality flags and the copied-photo hint, so a seller's submit queues the ordinary upload job for every photo
+  of the revision that has a master and never had a job (`UncheckedPhotoQueue`), in the submit unit.
+- **The panel's signal.** `GET catalog/seller/products/options` answers `beforeApproval`
+  (`products`, `maxProducts`) while the seller may draft, else null. `/products`, `/products/new` and `/products/:id` open for
+  a waiting seller only then. Nothing links to them yet: that is the waiting page (PR 3.2).
+- **Nothing is public.** A draft has no revision, so the site, search, feeds and the review queue, which
+  read published or pending revisions, never see it. One admin number does: the impact of retiring an
+  attribute counts every working copy, also these, because the change would touch them.
+- **Future items.** FE-20261225-platform-discard-keeps-draft-content, FE-20261225-offer-delete-frees-variant-skus,
+  FE-20261225-copied-photo-hint-skips-waiting-sellers (a condition of PR 0.6b while the studio is on).
+- **Its price (PR 3.1c)** belongs to `pricing` (docs/design/domain/pricing.md 2.4): the regular price of an
+  Offer never published, read and set through `GET .../prices` and `PUT .../regular-price`. The panel opens
+  `/offers/:id/prices` from the Status card of the draft. Before the switch goes on: PR 0.6b purges these
+  price series too (their records and first-price checks have no-delete triggers and no DELETE grant, so that
+  needs a migration and a handler in `pricing`), FE-20261225-price-review-flag-of-drafts-before-approval and
+  FE-20261225-was-price-counts-unpublished-days.
+- **After a rejection** the drafts stay readable and cannot be changed or deleted; PR 0.6b purges them.
+- **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
+  drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).
+
+## Offer edits, checks after publication and diet reviews in the dashboard's work queue (dashboard added cards PR 1, 2026-12-25)
+
+`CatalogWorkQueueFacade` has three more counts, all `catalog.product.view` and platform admins only:
+`offerChanges` (pending edits of live Offers), `offerPostReviews` (open checks after publication)
+and `dietReviews` (open diet reviews). Each counts what its list's open rows are. Definitions:
+dashboard notes.

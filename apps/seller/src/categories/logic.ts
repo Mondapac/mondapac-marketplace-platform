@@ -1,19 +1,6 @@
+import { localizedEntry } from '../shared/localized.ts';
 import type { ApiFailure } from '../api/client.ts';
 import type { CategoryLocales, ParentCategory, ShelfText } from './types.ts';
-
-/** Persian, Arabic, Hebrew and Urdu inputs read right to left. */
-export function isRtl(locale: string): boolean {
-  return /^(fa|ar|he|ur)(-|$)/i.test(locale);
-}
-
-/** The language name in English ("Persian"); the code itself when the runtime does not know it. */
-export function localeName(locale: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
-}
 
 /** The locales to offer: the default first (required), then the other supported ones. */
 export function orderedLocales(locales: CategoryLocales): readonly string[] {
@@ -29,17 +16,17 @@ export function nameOf(texts: readonly ShelfText[], defaultLocale: string): stri
 /** "Grocery / Pantry / Oils" for every category, sorted by that label. */
 export function parentOptions(
   categories: readonly ParentCategory[],
-  defaultLocale: string,
+  locale: string,
 ): readonly { readonly value: string; readonly label: string }[] {
   const byId = new Map(categories.map((category) => [category.categoryId, category]));
   const label = (category: ParentCategory, depth = 0): string => {
-    const own = category.names[defaultLocale] ?? Object.values(category.names)[0] ?? '';
+    const own = localizedEntry(category.names, locale)?.text ?? '';
     const parent = category.parentId === null ? undefined : byId.get(category.parentId);
     return parent === undefined || depth > 8 ? own : `${label(parent, depth + 1)} / ${own}`;
   };
   return categories
     .map((category) => ({ value: category.categoryId, label: label(category) }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'en'));
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
 }
 
 export interface FilledText {

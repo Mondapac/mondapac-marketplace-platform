@@ -190,6 +190,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'inventory.retire-on-variant-removed',
       // Marketing PR 6.1: the points of a purchase, off in AU.
       'loyalty.earn-on-order-paid',
+      // Marketing PR 6.3: the reward of points a buyer turned in, off in AU.
+      'loyalty.make-reward-on-request',
       'loyalty.settle-on-dispute-decided',
       'loyalty.settle-on-refund',
       // Marketing plan PR 3.6: a closed shop referral loses what is left of its rewards.
@@ -206,6 +208,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
+      // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
+      'notifications.admin-email-code-cap-notice',
       'notifications.admin-language-turned-off-notice',
       // Page editor PR 4.1: a page schedule that ran late, failed or skipped its return.
       // Marketing 3.1b: the store credit of a refund or a payment waits for a person.

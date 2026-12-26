@@ -3,7 +3,12 @@ import { headers } from 'next/headers';
 import { catalogStateFor } from '../../../src/catalog/catalog-states.tsx';
 import { ProductsList } from '../../../src/catalog/products-list.tsx';
 import type { CategoryTree, ListPagingMode } from '../../../src/catalog/products-list-types.ts';
-import { EDIT_PERMISSION, type ProductOptions } from '../../../src/catalog/types.ts';
+import { productsBeforeApproval } from '../../../src/catalog/products-before-approval.tsx';
+import {
+  EDIT_PERMISSION,
+  VIEW_PERMISSION,
+  type ProductOptions,
+} from '../../../src/catalog/types.ts';
 import { panelHostFor } from '../../../src/server/bff.ts';
 import { catalogGate } from '../../../src/server/catalog-page.ts';
 import { panelConfig } from '../../../src/server/config.ts';
@@ -25,9 +30,12 @@ export async function generateMetadata() {
 export default async function ProductsPage() {
   const t = await getTranslations();
   const title = t('catalog.products.title');
-  const gate = await catalogGate();
+  const gate = await catalogGate(VIEW_PERMISSION, { whileWaiting: true });
   if (gate.kind !== 'ok') return catalogStateFor(gate, 's_products', title);
   const { session } = gate;
+  if (session.sellerAccessState !== 'approved') {
+    return productsBeforeApproval(title, session);
+  }
   const canEdit = session.permissionKeys.includes(EDIT_PERMISSION);
   const [tree, options, listPaging] = await Promise.all([
     serverGet<CategoryTree>('catalog/categories'),

@@ -66,7 +66,7 @@ export function OffersTable({
   const content = (column: OfferColumn, offer: OfferListRow): ReactNode => {
     switch (column) {
       case 'sku':
-        return <span className="break-words">{offer.sellerSku}</span>;
+        return <span className="whitespace-nowrap">{offer.sellerSku}</span>;
       case 'listed':
         return offer.listed ? t('listed.yes') : t('listed.no');
       case 'submitted':

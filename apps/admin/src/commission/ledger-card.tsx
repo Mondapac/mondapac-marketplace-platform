@@ -67,8 +67,8 @@ type Totals = Ledger['totals'];
 
 /**
  * The totals tiles: what was sold and charged, what refunds took back (goods and delivery fees),
- * the commission returned on them, disputes (only once there are any) and the balance, which may
- * be negative.
+ * the commission returned on them, disputes, cashback and the tax on the commission (each only once
+ * there is any) and the balance, which may be negative.
  */
 function totalItems(
   totals: Totals,
@@ -77,6 +77,7 @@ function totalItems(
 ): LedgerTotalItem[] {
   const refunds = BigInt(totals.refundedSales) + BigInt(totals.refundedShipping);
   const disputes = BigInt(totals.disputeDebits) - BigInt(totals.disputeReinstated);
+  const { commissionTax = '0', refundedCommissionTax = '0' } = totals;
   return [
     { id: 'sales', label: t('totals.sales'), value: money(totals.sales) },
     { id: 'shipping', label: t('totals.shipping'), value: money(totals.shipping) },
@@ -97,6 +98,20 @@ function totalItems(
             id: 'seller-cashback',
             label: t('totals.seller-cashback'),
             value: money(totals.sellerCashback),
+          },
+        ]),
+    ...(commissionTax === '0' && refundedCommissionTax === '0'
+      ? []
+      : [
+          {
+            id: 'commission-tax',
+            label: t('totals.commission-tax'),
+            value: money(commissionTax),
+          },
+          {
+            id: 'refunded-commission-tax',
+            label: t('totals.refunded-commission-tax'),
+            value: money(refundedCommissionTax),
           },
         ]),
     {
