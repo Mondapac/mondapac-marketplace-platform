@@ -45,6 +45,7 @@ The form is never hidden because of its discount. Within about a minute, guests 
 | What happened | What guests see | What you do |
 | --- | --- | --- |
 | The month's budget is used up | The form without the discount | Nothing. It comes back by itself next month |
+| The monthly budget is less than one discount | The form without the discount | Raise the budget in **Settings › Promotions** |
 | The discount is off, or waits for the GST ruling | The form without the discount | Nothing. It comes back when the same discount runs again |
 | The amount, the least spend or the cap was changed | The form without the discount | Check the texts and pictures, select **Save with the new discount** and send the form for approval |
 

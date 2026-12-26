@@ -7855,7 +7855,7 @@
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
           "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, that the buyer site shows those pages, and that a linked offer still exists and has not ended. If something is wrong, nothing is approved and it says what.",
-          "checks-sign-up": "A linked first-order discount must also be running, and be the one the form was saved with. The system does not read the texts: check that the headline, the text and the benefits name no amount or discount, because they stay when the discount stops.",
+          "checks-sign-up": "A linked first-order discount must also be the one the form was saved with, and be running or only waiting for next month’s budget. The system does not read the texts: check that the headline, the text and the benefits name no amount or discount, because they stay when the discount stops.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
           "preview": "Preview",

@@ -829,6 +829,18 @@ describe.each([
         expect(saved.signUpOfferChanged).toBe(false);
       });
 
+      it('is not approved when this draft was not there yet while its offer was read', async () => {
+        const popup = await submitted(editor, text);
+        // The reads before the unit find no popup; the unit itself finds the draft it was given.
+        const before = jest
+          .spyOn(popups, 'findPopup')
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(null);
+        expect(await errorOf(approve(popup))).toEqual(refusal('unverifiable'));
+        before.mockRestore();
+        await value(approve(popup));
+      });
+
       it('shows the discount and its picture while both are the approved ones', async () => {
         const popup = await value<PopupDetailView>(approve(await submitted(editor, picture)));
         expect(popup.attention).toEqual([]);
