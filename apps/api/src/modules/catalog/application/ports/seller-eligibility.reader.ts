@@ -1,8 +1,8 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 
 /**
- * The catalog's one question to `sellers`: may this seller sell? (it asks `sellingEligibility`,
- * the one may-sell contract; ADR-0022). A fault answers false (fail closed).
+ * The catalog's one question to `sellers`: may this seller do business? (it asks `approved` of
+ * `sellingEligibility`, the one may-sell contract; ADR-0022, ADR-0073 decision 3.2). A fault answers false (fail closed).
  */
 export interface SellerEligibilityReader {
   isEligible(context: CallContext, sellerId: Id<'Seller'>): Promise<boolean>;

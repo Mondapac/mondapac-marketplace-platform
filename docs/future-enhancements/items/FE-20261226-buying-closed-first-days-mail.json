@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-buying-closed-first-days-mail",
+  "area": "seller",
+  "title": "First-days reminder for a seller closed for buying",
+  "desc": "notifications reads eligible for the reminder 'add your first product', so a seller that its GST status closes for buying never gets it, although it may prepare products. Reading approved there extends the closed list of ADR-0073 decision 3.2 and needs the CTO's yes; the mail about the first live product stays on eligible.",
+  "src": "Reviews of tax section PR 0.6 (PR 2563), apps/api/src/modules/notifications/application/seller-first-days-flow.ts",
+  "date": "2026-12-26",
+  "trig": "Before sellers.taxRegistrationGate.enforced is turned on in a Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

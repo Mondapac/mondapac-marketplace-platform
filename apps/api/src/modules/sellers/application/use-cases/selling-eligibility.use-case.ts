@@ -1,8 +1,10 @@
+import { Logger } from '@nestjs/common';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { err, ok } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { AccessState } from '../../domain/seller-status';
+import { readBuyingGate, type BuyingGateDependencies } from '../buying-gate/read-buying-gate';
+import type { UnregisteredSellersTopic } from '../ports/buying-gate';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 import type {
@@ -16,15 +18,22 @@ export interface SellingEligibilityInput {
 }
 
 /** One answer per requested seller. No reason code leaves the facade (sellers design 7.2 row 6). */
-export type SellingEligibilityAnswer = ReadonlyMap<Id<'Seller'>, { readonly eligible: boolean }>;
+export type SellingEligibilityAnswer = ReadonlyMap<
+  Id<'Seller'>,
+  {
+    /** May sell now: `approved` and not closed for buying. The field to read. */
+    readonly eligible: boolean;
+    /** The same without the tax registration conditions (ADR-0073 decision 3.2). */
+    readonly approved: boolean;
+  }
+>;
 
 export type SellingEligibilityFailure = SellerIdsRefused;
 
 /** The system pair's answer when a read fails: a retried delivery, never a false "no". */
 export type SellingEligibilityUnavailable = { readonly code: 'sellers.unavailable' };
 
-export interface SellingEligibilityDependencies {
-  readonly unitOfWork: UnitOfWork;
+export interface SellingEligibilityDependencies extends BuyingGateDependencies {
   readonly sellingFacts: SellingFactsRepository;
   readonly accessReader: SellerAccessReader;
   readonly policy: SellerMarketPolicy;
@@ -51,6 +60,36 @@ export function mayAnswerYes(
   return !facts.openClaimConflict;
 }
 
+const logger = new Logger('SellingEligibility');
+
+/** Names the fault and the Market, never a seller or a reason. */
+function logGateFault(
+  context: CallContext,
+  what: 'read-failed' | 'topic-failed',
+  error: unknown,
+): void {
+  logger.error({
+    msg: `sellers.buying-gate.${what}`,
+    error: error instanceof Error ? error.name : 'unknown',
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+}
+
+/** The adviser's topic, "not open" when it cannot be read (ADR-0073 decision 4.3). */
+const topicOrClosed = (
+  deps: Pick<SellingEligibilityDependencies, 'unregisteredTopic'>,
+): UnregisteredSellersTopic => ({
+  isOpen: async (context) => {
+    try {
+      return await deps.unregisteredTopic.isOpen(context);
+    } catch (error) {
+      logGateFault(context, 'topic-failed', error);
+      return false;
+    }
+  },
+});
+
 /**
  * The may-sell contract (sellers design 7.2), the one query function behind both use cases of the
  * pair. The actor is not a parameter, so the answer is the same for every caller. Order (row 3):
@@ -61,6 +100,12 @@ export function mayAnswerYes(
  * With `faults: 'unavailable'` (the system pair only) a failed read, policy or `identity` call is
  * `sellers.unavailable` instead, so an event handler or job retries rather than acting on a "no"
  * it never got (seller operations P-D: search would otherwise drop sellers who may sell).
+ *
+ * All of that is `approved`. `eligible` also needs the buying gate to be open (ADR-0073 decision 3),
+ * in a Market that enforces it: read last, in a unit of its own, for approved sellers only. When that
+ * read fails a request actor gets `eligible: false` and keeps `approved`. When only the adviser's
+ * topic cannot be read, a request actor gets "not open", so registered sellers go on selling (decision
+ * 4.3). Both are logged: they would otherwise look like shops that closed.
  */
 export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
@@ -86,8 +131,19 @@ export async function sellingEligibilityFor(
   const ids = parseSellerIds(sellerIds);
   if (!ids.ok) return ids;
   const distinct = [...ids.value];
-  const answer = (yes: ReadonlySet<Id<'Seller'>>): SellingEligibilityAnswer =>
-    new Map(distinct.map((sellerId) => [sellerId, { eligible: yes.has(sellerId) }] as const));
+  const answer = (
+    approved: ReadonlySet<Id<'Seller'>>,
+    eligible: ReadonlySet<Id<'Seller'>> = approved,
+  ): SellingEligibilityAnswer =>
+    new Map(
+      distinct.map((sellerId) => {
+        const isApproved = approved.has(sellerId);
+        return [
+          sellerId,
+          { eligible: isApproved && eligible.has(sellerId), approved: isApproved },
+        ] as const;
+      }),
+    );
   if (distinct.length === 0) return ok(answer(new Set()));
   const { market } = context;
   const fault = () =>
@@ -124,15 +180,24 @@ export async function sellingEligibilityFor(
   } catch {
     return fault();
   }
-  return ok(
-    answer(
-      new Set(
-        candidates.filter((sellerId) =>
-          mayAnswerYes(access.get(sellerId), facts.get(sellerId), identifierRequired),
-        ),
-      ),
-    ),
+  const approved = candidates.filter((sellerId) =>
+    mayAnswerYes(access.get(sellerId), facts.get(sellerId), identifierRequired),
   );
+  try {
+    if (!deps.buyingGatePolicy.enforced(market)) return ok(answer(new Set(approved)));
+    const gate = await readBuyingGate(
+      options === undefined ? { ...deps, unregisteredTopic: topicOrClosed(deps) } : deps,
+      context,
+      approved,
+    );
+    const open = approved.filter((sellerId) => gate.get(sellerId)?.reason === null);
+    return ok(answer(new Set(approved), new Set(open)));
+  } catch (error) {
+    logGateFault(context, 'read-failed', error);
+    return options === undefined
+      ? ok(answer(new Set(approved), new Set()))
+      : err({ code: 'sellers.unavailable' });
+  }
 }
 
 /** `sellingEligibility` for request actors: rule `anonymous`; its pair is the `system` case. */

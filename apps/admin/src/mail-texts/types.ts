@@ -62,15 +62,21 @@ export interface EmailsAnswer extends PagedAnswer<EmailRow> {
   readonly editors: readonly { readonly id: string; readonly name: string }[];
 }
 
+/** The name of an email in an address: a letter first and at least one dot, as the panel server relays it. */
+export const isMailId = (mail: string): boolean =>
+  mail.length <= 100 && /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){1,5}$/u.test(mail);
+
+/** The id of a stored text. */
+export const isTextId = (textId: string): boolean =>
+  /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(textId);
+
 /** The page of one email in one of its states. */
 export const emailTextHref = ({ mail, state }: Pick<EmailRow, 'mail' | 'state'>): string =>
   `${EMAILS_HREF}/${mail}${state === null ? '' : `?state=${encodeURIComponent(state)}`}`;
 
 /** The page of an email by the id of its stored text: all that a notice and a System request know. */
 export const emailOfTextHref = (textId: string | undefined): string =>
-  textId !== undefined && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(textId)
-    ? `${EMAILS_HREF}/open/${textId}`
-    : EMAILS_HREF;
+  textId !== undefined && isTextId(textId) ? `${EMAILS_HREF}/open/${textId}` : EMAILS_HREF;
 
 /** The most emails one test request takes. */
 export const MAX_TESTS = 10;

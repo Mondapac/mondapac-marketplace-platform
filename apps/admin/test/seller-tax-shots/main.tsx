@@ -135,6 +135,28 @@ const views: Record<string, TaxRegistration | null> = {
     },
     checks: [],
   },
+  closed: {
+    ...base,
+    answer: {
+      ...base.answer!,
+      state: 'settled',
+      settledBy: 'register',
+      differsSince: null,
+      deadline: null,
+      lastCheck: { result: 'matches', at: '2026-12-25T03:00:00Z' },
+    },
+    checks: [{ ...base.checks[0]!, registered: false, registeredFrom: null }],
+    buying: { enforced: true, reason: 'not-registered', closesAt: null },
+  },
+  'closed-differs': {
+    ...base,
+    buying: { enforced: true, reason: 'not-settled', closesAt: null },
+  },
+  'closed-off': { ...base, buying: { enforced: false, reason: 'not-settled', closesAt: null } },
+  closing: {
+    ...base,
+    buying: { enforced: true, reason: null, closesAt: '2027-01-08T03:00:00Z' },
+  },
   failed: null,
 };
 const flags = new URLSearchParams(location.search);

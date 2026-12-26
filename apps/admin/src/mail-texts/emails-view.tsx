@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, LinkButton } from '@mondapac/ui';
+import { ActionMenu, Banner, LinkButton } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import {
@@ -10,9 +10,10 @@ import {
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ResetEmailsDialog, TestEmailsDialog } from './email-dialogs.tsx';
 import { EmailsList, type EmailTask } from './emails-list.tsx';
-import { EMAIL_TEXTS_EDIT, type EmailsAnswer } from './types.ts';
+import { ReturnAllDialog } from './return-all-dialog.tsx';
+import { EMAIL_TEXTS_EDIT, EMAIL_TEXTS_PUBLISH, type EmailsAnswer } from './types.ts';
 
-/** Settings › Messages › Emails: the list with its two dialogs, and whether edited texts can be published. */
+/** Settings › Messages › Emails: the list with its dialogs, and whether edited texts can be published. */
 export function EmailsView({
   permissionKeys,
   csrfToken,
@@ -36,11 +37,13 @@ export function EmailsView({
   const [task, setTask] = useState<EmailTask | null>(null);
   const [isEditingOn, setEditingOn] = useState(true);
   const [isStateKnown, setStateKnown] = useState(true);
+  const [isReturning, setReturning] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const onAnswer = useCallback((answer: EmailsAnswer) => {
     setEditingOn(answer.isEditingOn);
     setStateKnown(answer.isTranslationStateKnown);
   }, []);
+  const readAgain = () => setRefresh((value) => value + 1);
   const shared = task === null ? null : { task, csrfToken, onClose: () => setTask(null) };
 
   return (
@@ -58,24 +61,43 @@ export function EmailsView({
         onAnswer={onAnswer}
         refreshKey={refresh}
         heading={
-          permissionKeys.includes(AUTOMATIC_EMAILS_VIEW) ? (
-            <LinkButton variant="secondary" href={AUTOMATIC_EMAILS_HREF}>
-              {t('automatic')}
-            </LinkButton>
-          ) : null
+          <>
+            {permissionKeys.includes(AUTOMATIC_EMAILS_VIEW) ? (
+              <LinkButton variant="secondary" href={AUTOMATIC_EMAILS_HREF}>
+                {t('automatic')}
+              </LinkButton>
+            ) : null}
+            {/* It works while editing is switched off too: edited texts may still be in force. */}
+            {permissionKeys.includes(EMAIL_TEXTS_PUBLISH) ? (
+              <ActionMenu
+                label={t('more')}
+                items={[
+                  {
+                    id: 'return-all',
+                    label: t('return-all.action'),
+                    tone: 'critical',
+                    onSelect: () => setReturning(true),
+                  },
+                ]}
+              />
+            ) : null}
+          </>
         }
         dialogs={
           shared === null ? null : shared.task.kind === 'test' ? (
             <TestEmailsDialog {...shared} address={address} zone={zone} />
           ) : (
-            <ResetEmailsDialog
-              {...shared}
-              isEditingOn={isEditingOn}
-              onChanged={() => setRefresh((value) => value + 1)}
-            />
+            <ResetEmailsDialog {...shared} isEditingOn={isEditingOn} onChanged={readAgain} />
           )
         }
       />
+      {isReturning ? (
+        <ReturnAllDialog
+          csrfToken={csrfToken}
+          onClose={() => setReturning(false)}
+          onReturned={readAgain}
+        />
+      ) : null}
     </div>
   );
 }

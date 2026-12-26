@@ -275,7 +275,7 @@ export class MailTextBody {
     type: Number,
     nullable: true,
     description:
-      'In how many added languages the email has a translation. Null: it is sent in the default language only, or they cannot be counted now.',
+      'In how many added languages the email has a translation. 0: it is sent in the default language only. Null: they cannot be counted now.',
   })
   translationLanguages!: number | null;
 }

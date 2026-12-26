@@ -17,6 +17,8 @@ import {
   standingAfterCheck,
   standingAfterConfirmation,
 } from '../../src/modules/sellers/domain/tax-registration-standing';
+import { PrismaBuyingGateReader } from '../../src/modules/sellers/infrastructure/prisma-buying-gate.reader';
+import { PrismaBuyingGateStateRepository } from '../../src/modules/sellers/infrastructure/prisma-buying-gate-states.repository';
 import { PrismaAdminFlagRepository } from '../../src/modules/sellers/infrastructure/prisma-admin-flag.repository';
 import { PrismaRegisterCheckRepository } from '../../src/modules/sellers/infrastructure/prisma-register-check.repository';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
@@ -445,7 +447,8 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
   });
 
   it('counts approved sellers by where the answer in force stands for their number', async () => {
-    const readiness = () => inUnit(() => store.readiness(market, NOW));
+    const readiness = (unregisteredMaySell = false) =>
+      inUnit(() => store.readiness(market, NOW, unregisteredMaySell));
     const before = await readiness();
     // Not approved: never counted.
     await newSeller();
@@ -479,16 +482,76 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       const next = standingAfterCheck(newStanding(await period(sellerId), index), check, NOW, 14);
       expect(await inUnit(() => store.saveStanding(market, sellerId, next))).toBe(true);
     };
-    await approved(); // no answer at all
-    await period(await approved()); // an answer nobody checked
-    await standing(await approved(), true);
-    await standing(await approved(), false);
+    const silent = await approved(); // no answer at all
+    const unchecked = await approved(); // an answer nobody checked
+    await period(unchecked);
+    const agrees = await approved();
+    await standing(agrees, true);
+    const differing = await approved();
+    await standing(differing, false);
     // Settled for another number than the seller has now: not settled.
-    await standing(await approved(), true, identifierIndexKeyOf(new Uint8Array(32).fill(77)));
+    const renumbered = await approved();
+    await standing(renumbered, true, identifierIndexKeyOf(new Uint8Array(32).fill(77)));
     expect(await readiness()).toEqual({
       approved: before.approved + 5,
       differs: before.differs + 1,
       notChecked: before.notChecked + 3,
+      // Everybody but the seller whose answer agrees. The difference has no settled answer behind it.
+      closed: before.closed + 4,
     });
+
+    // The gate reads the same facts, one row per seller with a period in force.
+    const applicant = await newSeller();
+    const all = [silent, unchecked, agrees, differing, renumbered, applicant];
+    const gate = new PrismaBuyingGateReader(db.service);
+    const facts = await inUnit(() => gate.factsAt(market, all, NOW));
+    expect([...facts.keys()].sort()).toEqual([unchecked, agrees, differing, renumbered].sort());
+    const settled = (sellerId: Id<'Seller'>) => facts.get(sellerId)?.standing?.settled ?? null;
+    expect(settled(agrees)).toMatchObject({ by: 'register' });
+    expect([unchecked, differing, renumbered].map(settled)).toEqual([null, null, null]);
+    expect(facts.get(differing)?.standing?.difference).not.toBeNull();
+    // Before the period started nobody had answered yet.
+    const early = Temporal.Instant.from('2026-01-01T00:00:00Z');
+    expect((await inUnit(() => gate.factsAt(market, all, early))).size).toBe(0);
+    // Another Market's context sees none of them.
+    const elsewhere = await db.unitOfWork.run(other, async () =>
+      ok(await gate.factsAt(other, all, NOW)),
+    );
+    expect(elsewhere).toMatchObject({ ok: true, value: new Map() });
+
+    // The sweep walks the approved sellers in id order, a page at a time.
+    const states = new PrismaBuyingGateStateRepository(db.service);
+    const walked: Id<'Seller'>[] = [];
+    for (;;) {
+      const page = await inUnit(() => states.approvedAfter(market, walked.at(-1) ?? null, 2));
+      walked.push(...page);
+      if (page.length < 2) break;
+    }
+    expect(walked).toHaveLength(before.approved + 5);
+    expect(walked).toEqual(expect.arrayContaining(all.slice(0, 5)));
+    expect(walked).not.toContain(applicant);
+  });
+
+  it('keeps one state of the buying gate per seller, and the first of two runs wins', async () => {
+    const states = new PrismaBuyingGateStateRepository(db.service);
+    const sellerId = await newSeller();
+    const read = () => inUnit(() => states.statesOf(market, [sellerId]));
+    const save = (reason: 'no-answer' | 'not-settled' | null, version: number) =>
+      inUnit(() => states.save(market, sellerId, { reason, version }, NOW));
+    expect((await read()).size).toBe(0);
+    expect(await save('no-answer', 1)).toBe(true);
+    expect(await save('not-settled', 1)).toBe(false);
+    expect((await read()).get(sellerId)).toEqual({ reason: 'no-answer', version: 1 });
+    expect(await save(null, 2)).toBe(true);
+    expect(await save('not-settled', 2)).toBe(false);
+    expect((await read()).get(sellerId)).toEqual({ reason: null, version: 2 });
+
+    const table = 'sellers.buying_gate_states';
+    await expect(
+      owner.query(`UPDATE ${table} SET closed_reason = 'bored' WHERE seller_id = $1`, [sellerId]),
+    ).rejects.toMatchObject({ constraint: 'buying_gate_states_closed_reason_check' });
+    await expect(
+      sql.query(`DELETE FROM ${table} WHERE seller_id = $1`, [sellerId]),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 });

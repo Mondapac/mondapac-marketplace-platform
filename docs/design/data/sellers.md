@@ -355,6 +355,7 @@ An admin's change of a registration (tax section PR 0.5) adds five tables, all u
 | `tax_registration_drafts` | The change a two-step code covers, with the profile version, the standing's version and the time of the last register check the admin saw: 30 minutes, one use, then deleted | `SELECT, INSERT, DELETE` |
 | `tax_registration_changes` | What was done: kind, periods, orders in the changed time, the reason sealed under the seller's key, the account. Never updated or deleted, for any role | `SELECT, INSERT` |
 | `tax_evidence_files` | One row per file: object key, sealed data key, hash, type, size. A row a change names is never deleted; only `purged_at` is set once, when its retention ends | `SELECT, INSERT, DELETE`, `UPDATE (change_id, purged_at)` |
+| `buying_gate_states` (PR 0.6) | Per approved seller the reason the last sweep saw, or none, to know when to tell `search`. No direct identifier, but `not-registered` with a seller id says something of a sole trader: an erasure must clear `closed_reason` or drop the row | `SELECT, INSERT`, `UPDATE` of the state columns |
 
 - Half-open ranges: a period that ends at the instant the next one starts is accepted; an overlap
   is refused (measured, 12). The equality on `market_id` and `seller_id` inside a GiST index needs
