@@ -153,12 +153,12 @@ describe('Sellers list: rows and views', () => {
     expect(screen.getByText('Sorted by List order: Newest first')).toBeTruthy();
   });
 
-  it('opens on the review view with the oldest submission first', async () => {
+  it('opens on the review view with the soonest answer due first', async () => {
     serve(() => pageOf([row(1)]));
     mount({ initialTab: 'awaiting-review' });
     await screen.findByText('Store 1');
     expect(lastBody()).toMatchObject({ view: 'awaiting-review', direction: 'asc' });
-    expect(screen.getByText('Sorted by List order: Oldest first')).toBeTruthy();
+    expect(screen.getByText('Sorted by List order: Answer due soonest first')).toBeTruthy();
   });
 
   it('shows the main business activity with a count of the others, or None', async () => {
@@ -194,6 +194,7 @@ describe('Sellers list: rows and views', () => {
       'Store',
       'Owner',
       'Status',
+      'Answer due',
       'Health',
       'Service area',
       'Business activity',
@@ -212,6 +213,27 @@ describe('Sellers list: rows and views', () => {
     expect(screen.getAllByText('Greater Brisbane').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'No store name yet' })).toBeTruthy();
     expect(screen.getAllByText('Not given').length).toBeGreaterThan(0);
+  });
+
+  it('shows the promised day in the zone of the store, and marks one that is over', async () => {
+    serve(() =>
+      pageOf([
+        // 23:30 on 12 October in Brisbane, already the 13th in Auckland.
+        row(1, { reviewDueAt: '2026-10-12T13:30:00.000Z', answerLate: true }),
+        row(2, {
+          reviewDueAt: '2026-10-12T13:30:00.000Z',
+          answerLate: false,
+          timezone: 'Pacific/Auckland',
+        }),
+      ]),
+    );
+    mount();
+    const late = (await screen.findByText('Store 1')).closest('tr')!;
+    expect(within(late).getByText('12 Oct 2026')).toBeTruthy();
+    expect(within(late).getByText('Late')).toBeTruthy();
+    const inTime = screen.getByText('Store 2').closest('tr')!;
+    expect(within(inTime).getByText('13 Oct 2026')).toBeTruthy();
+    expect(within(inTime).queryByText('Late')).toBeNull();
   });
 
   it('shows the seven views with their counts and sends the view', async () => {

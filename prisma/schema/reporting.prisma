@@ -689,3 +689,35 @@ model ReportingDiscountUse {
   @@map("discount_uses")
   @@schema("reporting")
 }
+
+/// One sign-up of a seller with an emailed code and when it first reached each step, for the funnel of
+/// Analytics > Sellers (seller sign-up 4.2). Written by a job of its own from identity, sellers,
+/// catalog and reporting's own sales; it outlives the sign-up and the seller's file. Ids and times
+/// only: no name, address or account. NULL = not reached. Kept 14 months.
+model ReportingSellerSignUp {
+  marketId       String    @map("market_id") @db.VarChar(8)
+  tenantId       String    @map("tenant_id")
+  /// identity's id of the sign-up.
+  signUpId       String    @map("sign_up_id") @db.Uuid
+  /// NULL until there is an account. A plain id: it stays when the seller's file is deleted.
+  sellerId       String?   @map("seller_id") @db.Uuid
+  startedAt      DateTime  @map("started_at") @db.Timestamptz(6)
+  emailProvenAt  DateTime? @map("email_proven_at") @db.Timestamptz(6)
+  businessAt     DateTime? @map("business_at") @db.Timestamptz(6)
+  storeAt        DateTime? @map("store_at") @db.Timestamptz(6)
+  addressAt      DateTime? @map("address_at") @db.Timestamptz(6)
+  /// The first time the details were sent for review.
+  submittedAt    DateTime? @map("submitted_at") @db.Timestamptz(6)
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(6)
+  /// The first product on sale.
+  firstProductAt DateTime? @map("first_product_at") @db.Timestamptz(6)
+  /// The first paid order.
+  firstSaleAt    DateTime? @map("first_sale_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, signUpId])
+  @@unique([marketId, sellerId])
+  @@index([marketId, startedAt, signUpId])
+  @@map("seller_sign_ups")
+  @@schema("reporting")
+}

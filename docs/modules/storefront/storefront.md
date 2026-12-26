@@ -438,7 +438,7 @@ platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-spec
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
-  `first-order-off`, `tax-ruling`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
+  `first-order-off`, `tax-ruling`, `budget-too-small`, `budget-used-up`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
   writes them. A popup's detail and every command answer carry the same for its draft and live
   version in `offers`, so an admin with only the read key sees the linked offer too.
 - One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`
@@ -1063,9 +1063,9 @@ second person approves it, and it must not be approved before the list at the en
   words; only `picture-text` may. A change of a draft names `look`, `art` and `art.byLanguage`, so an older
   panel cannot drop them unseen. A form saved before reads as `text`. No migration: the content CHECK
   names no key of it, and `art` counts in the 8 KB of a version.
-- **No offer**: `offer` stays refused. The panel warns about an amount in a description, and the approver
-  confirms that no picture promises one; nothing can read a picture, so that check is a person's. Offers
-  are PR 3.1 and need the owner's word.
+- **No offer** in this PR. The panel warns about an amount in a description, and the approver confirms
+  that no picture promises one; nothing can read a picture, so that check is a person's. Offers came with
+  PR 3.1, below.
 - **Language**: a buyer sees the picture of their own language. Without one: the default language's only
   when it has no words, else the text look. The descriptions are typed beside their picture and are not
   in the translation store.
@@ -1081,6 +1081,45 @@ second person approves it, and it must not be approved before the list at the en
 - **Deploy**: all API nodes, then site and admin. **Rollback**: pause the sign-up forms first
   and approve none until rolled forward, as an older API has no switch; it also
   cannot read a form that has `look` or `art`.
+
+## Guest sign-up PR 3.1a: the first-order discount in the form (26 Dec 2026)
+
+A sign-up form may promise the first-order discount, in words and on its picture. **It is off in
+Australia, twice**: `guestSignUpForms.enabled` is false, and so is `promotions.gstRulingConfirmed`, which stays
+false until the tax adviser answers in writing. This PR changes neither. The result card is PR 3.1b.
+
+- **Content**: `offer` is null or `{kind: 'first-order'}`; every other kind is refused
+  (`content.offer: not-allowed-here`). Beside it the server writes `offerFacts` (reward, cap, minimum
+  spend) at every save and every preview of an unsaved form, read from promotions before the unit opens
+  (`popup-sign-up-offer.ts`). A client that sends `offerFacts` is refused (`unknown-field`). A held discount
+  is written too, so a form can be prepared while it waits. A save is refused when promotions does not
+  answer (`unverifiable`), has no plain first-order discount (`not-found`) or one in percent without a cap
+  (`no-cap`: the end of a month's budget could pay less than the form says). A copy and a restored
+  version keep the facts of their source.
+- **Approval** (`storefront.popup-target-invalid`, `content.offer`): refused when the discount does not run,
+  with the reason (`tax-ruling`, `first-order-off`, `promotions-off`, `budget-too-small`), when it is another one than the kept
+  one (`changed`), and when it cannot be read (`unverifiable`). Only `budget-used-up` passes: the same
+  discount is back with the next month.
+- **Public answer**: the form never hides with its discount. While the discount does not run, or differs in
+  one cent from the kept one, the answer has the text look, no offer and no picture (`withoutDiscount`), and
+  returns to the approved look by itself when both are equal again. It is one more lookup, beside those of
+  the promotions, and asks for a fresh answer after 30 s at most; an unreadable discount gives the text
+  look, uncached. An open form does not change.
+- **Whether it may run** is only ever what promotions answers (`describeOffer`, `describeSiteOffers`).
+  Storefront reads no tax setting, so moving the ruling to its topic (tax PR 1.7) changes nothing here.
+- **Budget**: promotions now holds the first-order discount once what is left of the month's budget is less
+  than what a page promises (`budget-used-up`, `firstOrderBudgetLeft`, shared with My rewards). This also
+  hides an ordinary popup and a slide that follow the discount until the next month.
+- **Attention**: a live form that is shown without its discount says `sign-up-without-offer`. The detail's
+  `signUpOfferChanged` says that the form was saved with another discount; the panel then offers to save it
+  again as it is, which takes the discount of now.
+- **Buyer site**: the amount as a badge with the terms right under it, both written by the server. Beside
+  a designed picture one small line has both. A browser somebody logged in on before is promised nothing.
+- **Panel**: Offer has None and First-order discount. It says what guests see in each state, warns about an
+  amount typed in a text that stays, and gives the approver the exact words to compare the pictures with.
+- **No migration**: the content CHECK names no key of it, and the facts count in the 8 KB of a version.
+- **Deploy**: all API nodes, then site and admin. **Rollback**: pause forms with an offer first and approve
+  none until rolled forward; an older API cannot read a form that has one, and an older site drops it.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
@@ -1972,3 +2011,40 @@ and the rules are in docs/modules/memberships/notes.md, "The buyer's own club ca
 - `/s/<slug>` has an Offers tab when the store has a live offer: its lines, its first 24 products that
   cost less, and a link to `/offers?store=<slug>`. No offer, or a failed read, means no tab.
 - Deploy the API before the site: without the route the page says it could not load.
+
+## Checkout is a document of its own (guest sign-up PR 4.1a, 26 Dec 2026)
+
+A script that a shop page loaded must never run beside the card fields (PCI DSS 6.4.3). So the site has two
+root layouts and no `app/layout.tsx`: `app/(shop)` and `app/(checkout)`. Next.js loads a full page between two
+root layouts, whatever the way: a link, `router.push`, Back, Forward or the assistant. The addresses are the same.
+
+- **Where a page goes.** Every page with card fields, and what follows a payment, is under `app/(checkout)`; all
+  others, the cart too, are under `app/(shop)`. Both draw `src/shell/site-document.tsx`. **Never add
+  `app/layout.tsx`**: it would join the two again (`test/two-documents.spec.ts`). A shared component must not
+  load a script by itself on checkout either: put it in the shop's layout or page.
+- **An unknown address** is answered by `app/global-not-found.tsx` (`experimental.globalNotFound`), because no
+  layout is above both groups. It is a document of its own too.
+- **Analytics.** GA4 still loads on checkout after the buyer's analytics consent, as before (FE-20261226-checkout-analytics-script).
+- **What a page load forgets, and what keeps it.** The API has the cart, the log-in and an account's saved items.
+  In this tab only (`sessionStorage`): `sf-checkout-draft` (delivery, notes, code), `mp.email-code` (a mailed code
+  on its way) and, new in `src/shell/tab-state.ts`, `sf-stock-changes` (what Pay lowered for stock),
+  `sf-guest-lists` (a guest's saved items), `sf-placed-order` (id, time and line units of the last order) and
+  `sf-cart-moving` (a cart change was on its way). Never an address, an email, a token or anything of the card.
+- **A cart change on its way.** Checkout's server reads the cart, so the buttons to checkout wait for the API's
+  answer first (`whenCartSent`, at most 4 seconds; the button is busy, and a click, Escape or Back drops the
+  move). A request already sent goes on with `keepalive` when the page leaves, and the next page reads the cart
+  again; changes queued behind it are lost.
+- **The wait for the new page.** After the press the old page stays until checkout's document comes. Until then the
+  button is busy and the top bar shows (`openingCheckout`, `src/shell/shell-progress.tsx`), 15 seconds at most.
+- **After Pay** the API empties the cart when Stripe's event arrives. Until then (10 minutes at most) the site
+  shows an empty cart, only while the API's cart is exactly that order. Never one line hidden beside others: the
+  API prices its whole cart. A change by the buyer, or an order that was not paid, shows the API's cart again.
+  Back to the confirmation, or a reload of it, shows the order's number and state, not its lines.
+- **Signed-in buyers** see the address step at once: the checkout layout reads the session and the address book
+  on the server (`src/storefront/customer-source.ts`), only when the browser has a session cookie.
+- **No `loading.tsx` under `app/(checkout)`.** The layout already waits for what checkout reads, so it saves no
+  time (`/checkout/success` reads one order more, 3 seconds at most). With one, the page arrives hidden and the store's first update can make React draw it a second time
+  beside the hidden copy (`test/loading-boundaries.spec.ts`).
+- **Different for the buyer:** a page load on the way in and out, and an open assistant chat closes. The pages
+  look the same.
+- Real browser test: `packages/storefront-e2e/checkout-document.e2e.ts`.

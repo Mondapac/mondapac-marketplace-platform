@@ -310,7 +310,7 @@ export function SellersSortPanel({
       }))}
       defaultDirection={(value) => defaultDirection(value as Sort, view)}
       orderLabels={(value) => {
-        const kind = value === 'name' ? 'name' : view === 'awaiting-review' ? 'oldest' : 'newest';
+        const kind = value === 'name' ? 'name' : view === 'awaiting-review' ? 'due' : 'newest';
         return [t(`${kind}.first`), t(`${kind}.second`)];
       }}
       labels={{ by: t('by'), order: t('order') }}

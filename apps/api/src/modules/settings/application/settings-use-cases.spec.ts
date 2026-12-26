@@ -116,6 +116,7 @@ import { ChangeSocialMediaSettings } from './use-cases/change-social-media-setti
 import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
 import { ChangeBusinessDetails } from './use-cases/change-business-details.use-case';
 import { ChangeSellerSignUpSetting } from './use-cases/change-seller-sign-up-setting.use-case';
+import { ReadSellerAnswerDays } from './use-cases/read-seller-answer-days.use-case';
 import { ViewSellerSignUpSetting } from './use-cases/view-seller-sign-up-setting.use-case';
 import { sellerSignUpDefaultOf } from './seller-sign-up-switch';
 import { ViewBusinessDetails } from './use-cases/view-business-details.use-case';
@@ -3952,13 +3953,18 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
 
   describe('Seller sign-up (seller sign-up journey PR 0.4)', () => {
     // Open from the Market's config in ZZ, closed in AU.
-    const defaults = sellerSignUpDefaultOf((m) => m.marketId === 'ZZ');
+    const startDays = code === 'ZZ' ? 3 : 2;
+    const defaults = sellerSignUpDefaultOf(
+      (m) => m.marketId === 'ZZ',
+      () => startDays,
+    );
     const start = code === 'ZZ' ? 'on' : 'off';
     const other = code === 'ZZ' ? 'off' : 'on';
     const view = async () => {
       const read = await new ViewSellerSignUpSetting(gate, deps, defaults).execute(adminCtx(), {});
-      return read.ok && read.value.map((row) => [row.code, row.value, row.version]);
+      return read.ok ? read.value.map((row) => [row.code, row.value, row.version]) : [];
     };
+    const switchRow = async () => (await view()).filter(([name]) => name === 'seller-sign-up');
     const save = (value: string, expectedVersion: number, context = adminCtx()) =>
       new ChangeSellerSignUpSetting(gate, deps, defaults).execute(context, {
         changes: [{ code: 'seller-sign-up', value, expectedVersion }],
@@ -3966,11 +3972,11 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       });
 
     it('starts from the config, then keeps the change with one audit row and one proof', async () => {
-      expect(await view()).toEqual([['seller-sign-up', start, 0]]);
+      expect(await switchRow()).toEqual([['seller-sign-up', start, 0]]);
 
       expect((await save(other, 0)).ok).toBe(true);
 
-      expect(await view()).toEqual([['seller-sign-up', other, 1]]);
+      expect(await switchRow()).toEqual([['seller-sign-up', other, 1]]);
       expect(spentProofs).toEqual(['settings.seller-sign-up.change']);
       expect(audit.entries).toHaveLength(1);
       expect(audit.entries[0]).toMatchObject({
@@ -4008,11 +4014,11 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect((await save(other, 0)).ok).toBe(true);
       if (other === 'on') expect((await save('off', 1)).ok).toBe(true);
       expect(await revert('on', 'off')).toBe('not-permitted');
-      expect(await view()).toMatchObject([['seller-sign-up', 'off', expect.any(Number)]]);
+      expect(await switchRow()).toMatchObject([['seller-sign-up', 'off', expect.any(Number)]]);
       const { version } = store.rows.get(`${code}/seller-sign-up`)!;
       expect((await save('on', version)).ok).toBe(true);
       expect(await revert('off', 'on')).toBe('reverted');
-      expect(await view()).toEqual([['seller-sign-up', 'off', version + 2]]);
+      expect(await switchRow()).toEqual([['seller-sign-up', 'off', version + 2]]);
     });
 
     it('shows a stored value it does not know as closed, and saves over it', async () => {
@@ -4023,10 +4029,62 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         updatedAt: T0,
         updatedBy: ADMIN,
       });
-      expect(await view()).toEqual([['seller-sign-up', 'off', 3]]);
+      expect(await switchRow()).toEqual([['seller-sign-up', 'off', 3]]);
       expect((await save('off', 3)).ok).toBe(true);
       expect(store.rows.get(`${code}/seller-sign-up`)!.value).toBe('off');
       expect(audit.entries[0]).toMatchObject({ before: { value: 'off' }, after: { value: 'off' } });
+    });
+
+    describe('the days to answer an application (ADR-0071 decision 5)', () => {
+      const CODE = 'seller-application-answer-days';
+      const saveDays = (value: string, expectedVersion: number) =>
+        new ChangeSellerSignUpSetting(gate, deps, defaults).execute(adminCtx(), {
+          changes: [{ code: CODE, value, expectedVersion }],
+          note: 'We are more people now',
+        });
+      const read = (atStart: number | undefined) =>
+        new ReadSellerAnswerDays(gate, deps, () => atStart).execute(
+          testCallContext(market, 'anonymous'),
+          {},
+        );
+
+      it('start from the config, then are what the admin saved, audited as a number', async () => {
+        expect(await view()).toContainEqual([CODE, String(startDays), 0]);
+        expect(await read(startDays)).toEqual({ ok: true, value: startDays });
+
+        expect((await saveDays('5', 0)).ok).toBe(true);
+
+        expect(await view()).toContainEqual([CODE, '5', 1]);
+        expect(await read(startDays)).toEqual({ ok: true, value: 5 });
+        expect(spentProofs).toEqual(['settings.seller-sign-up.change']);
+        expect(audit.entries).toMatchObject([
+          {
+            action: 'settings.market-setting.number-changed',
+            targetId: CODE,
+            before: { value: startDays },
+            after: { value: 5, version: 1 },
+          },
+        ]);
+      });
+
+      it.each(['0', '11', '1.5', 'two'])('refuse %s', async (value) => {
+        expect(await saveDays(value, 0)).toMatchObject({ error: { code: 'validation.failed' } });
+        expect(store.rows.size).toBe(0);
+      });
+
+      it('are never guessed: without a config value, or for a stored value not allowed', async () => {
+        const unknown = { ok: false, error: { code: 'settings.unavailable' } };
+        expect(await read(undefined)).toEqual(unknown);
+        store.rows.set(`${code}/${CODE}`, {
+          code: CODE,
+          value: '99',
+          version: 3,
+          updatedAt: T0,
+          updatedBy: ADMIN,
+        });
+        expect(await read(startDays)).toEqual(unknown);
+        expect(await view()).toContainEqual([CODE, '2', 3]);
+      });
     });
 
     it('has its own view and manage keys', () => {

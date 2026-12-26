@@ -116,6 +116,7 @@ function setUp(options: {
       sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }),
       signInPage: () => null,
       dateTime: () => '',
+      day: () => '',
     },
   });
   return { useCase, sent, input: { delivery, requestId, sellerId } };

@@ -8,6 +8,7 @@ pnpm --filter "@mondapac/docs..." build    # the API first, then the site
 pnpm --filter @mondapac/docs start         # http://localhost:3005 (team edition)
 pnpm --filter @mondapac/docs start public  # what sellers and buyers may see
 pnpm --filter @mondapac/docs dev           # live reload while you write
+pnpm --filter @mondapac/docs check:layout  # every page in Chrome, desktop to phone (build first)
 pnpm docs:touched                          # pages your change makes out of date
 ```
 

@@ -237,7 +237,7 @@ describe('seller sign-up card', () => {
 
 describe('seller sign-in redirect', () => {
   it('sends the footer link to the seller panel sign-in from the Market setup', async () => {
-    const { GET } = await import('../app/sell/sign-in/route.ts');
+    const { GET } = await import('../app/(shop)/sell/sign-in/route.ts');
     const answer = await GET();
     expect(answer.status).toBe(307);
     expect(answer.headers.get('location')).toBe((await loadSellerSignUp()).sellerSignInUrl);

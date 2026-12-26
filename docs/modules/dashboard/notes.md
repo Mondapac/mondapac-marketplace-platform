@@ -1143,3 +1143,9 @@ The two cards: "The added cards in the panel" below. The existing cards and read
 The section `guestSignUps` (`?sections=guest-sign-ups`, keys `ordering.order.view` and `storefront.popup.read`) is read only
 by name: Analytics > Customers shows it, the dashboard does not. It covers its own 12 weeks, whatever the period. What it
 counts and hides is in `docs/modules/reporting/notes.md`, "The result card".
+
+## The section `seller-sign-ups` (seller sign-up PR 4.2, 2026-12-26)
+
+`GET dashboard/admin/kpis?sections=seller-sign-ups` answers `sellerSignUps`, read only when named, so the dashboard itself does
+not pay for it. Null without `sellers.seller.view` or `identity.seller-access.view`. Definitions: docs/modules/reporting/notes.md,
+"The seller sign-up funnel".

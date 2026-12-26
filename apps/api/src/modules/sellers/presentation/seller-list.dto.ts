@@ -176,6 +176,20 @@ export class SellerListRowView {
   })
   submittedAt!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO instant by which the pending submission is answered; null when none is pending or no ' +
+      'time was promised.',
+  })
+  reviewDueAt!: string | null;
+
+  @ApiProperty({
+    description: 'Whether that day is over in the zone of the seller, on the server clock.',
+  })
+  answerLate!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   serviceAreaCode!: string | null;
 

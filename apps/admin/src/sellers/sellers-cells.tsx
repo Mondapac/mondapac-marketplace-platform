@@ -1,6 +1,13 @@
 import { Badge, type BadgeTone } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
-import { KINDS, STATUSES, type HEALTH_BANDS, type SellerRowHealth } from './types.ts';
+import { useLocale, useTranslations } from 'next-intl';
+import { dayInZone } from '../shared/format.ts';
+import {
+  KINDS,
+  STATUSES,
+  type HEALTH_BANDS,
+  type SellerRow,
+  type SellerRowHealth,
+} from './types.ts';
 import { known } from './format.ts';
 
 /** The badge tone of a seller status; a status not listed is neutral. */
@@ -40,6 +47,23 @@ export function HealthCell({
     <Badge tone={HEALTH_TONE[health.band]}>
       {t(`band.${health.band}`)} · {health.score}
     </Badge>
+  );
+}
+
+/**
+ * The day an application is to be answered by, as the seller was told it: in the store's own zone.
+ * Whether that day is over is the API's word.
+ */
+export function DueCell({ row, zone }: { readonly row: SellerRow; readonly zone: string }) {
+  const t = useTranslations('sellers.list');
+  const locale = useLocale();
+  const dueAt = row.reviewDueAt ?? null;
+  if (dueAt === null) return <span className="text-fg-muted">{t('not-given')}</span>;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <span className="whitespace-nowrap">{dayInZone(dueAt, locale, row.timezone ?? zone)}</span>
+      {row.answerLate === true ? <Badge tone="critical">{t('late')}</Badge> : null}
+    </span>
   );
 }
 

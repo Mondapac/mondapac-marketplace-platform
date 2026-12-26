@@ -1,4 +1,5 @@
 import { queryByRole, screen } from '@testing-library/dom';
+import { beforeEach } from 'vitest';
 
 // The first by-role query of a test file is far slower than the next ones: jsdom sets up its styles
 // on the first `getComputedStyle`, and the first miss loads the printer of the page. `findBy` spends
@@ -17,3 +18,9 @@ if (typeof document !== 'undefined') {
   }
   box.remove();
 }
+
+// Every test starts as a new browser tab: the store keeps some of its state there for the page
+// loads between the shop and checkout (src/shell/tab-state.ts).
+beforeEach(() => {
+  if (typeof window !== 'undefined') window.sessionStorage.clear();
+});

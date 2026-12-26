@@ -18,7 +18,7 @@ export const isKpiPeriod = (value: unknown): value is KpiPeriod =>
 /**
  * The sections `GET dashboard/admin/kpis?sections=` takes (the API's closed set, ADMIN_KPI_SECTIONS;
  * any other name is a 400). A section not asked for is null, like one without its key. The
- * `highlight-` names, `net-revenue` and `commission` are read only when named.
+ * `highlight-` names, `net-revenue`, `commission` and `seller-sign-ups` are read only when named.
  */
 export type KpiSectionName =
   | 'operations'
@@ -41,6 +41,7 @@ export type KpiSectionName =
   | 'abandoned-carts'
   | 'reviews'
   | 'guest-sign-ups'
+  | 'seller-sign-ups'
   | 'top-sellers'
   | 'top-categories'
   | 'uncertified-listings'
@@ -123,6 +124,8 @@ export interface KpiAllowed {
    * `promotions.promotion.manage`, all three. With the money key alone the commission shows instead.
    */
   readonly netRevenue: boolean;
+  /** The seller sign-ups: the sellers key and that of their access state. */
+  readonly sellerSignUps: boolean;
   /** The dispute rate: `commission-payouts.dispute.view` and the orders key. */
   readonly disputes: boolean;
 }
@@ -143,6 +146,7 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     guestSignUps: keys.has(KPI_ORDERS_PERMISSION) && keys.has(KPI_POPUPS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
+    sellerSignUps: keys.has(KPI_SELLERS_PERMISSION) && keys.has(SELLER_ACCESS_PERMISSION),
     netRevenue: [
       KPI_MONEY_PERMISSION,
       KPI_DELIVERY_COSTS_PERMISSION,
@@ -499,6 +503,34 @@ export interface ShoppingFunnelKpis {
   readonly paid?: FunnelStepKpi;
   readonly recordedDays: number;
   readonly periodDays: number;
+}
+
+/** The stages of a seller sign-up, in order (the API's own names). */
+export type SellerSignUpStage =
+  | 'started'
+  | 'emailProven'
+  | 'business'
+  | 'store'
+  | 'address'
+  | 'submitted'
+  | 'approved'
+  | 'firstProduct'
+  | 'firstSale';
+
+export interface SellerSignUpStageKpi {
+  readonly stage: SellerSignUpStage;
+  /** Sign-ups of the period that reached this stage and every one before it. */
+  readonly count: number;
+  /** Null with fewer than five to divide by. */
+  readonly ofStartedBp: number | null;
+  readonly ofPreviousBp: number | null;
+  /** The median time from the stage before; null with fewer than five. */
+  readonly medianSeconds: number | null;
+}
+
+export interface SellerSignUpsKpis {
+  readonly stages: readonly SellerSignUpStageKpi[];
+  readonly startToSubmittedSeconds: number | null;
 }
 
 export interface ZeroResultQuery {
@@ -938,6 +970,7 @@ export interface AdminKpis {
   readonly friendReferrals?: KpiSection<FriendReferralsKpis> | null;
   readonly shopReferrals?: KpiSection<ShopReferralsKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
+  readonly sellerSignUps?: KpiSection<SellerSignUpsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;
   /** Read only by name; over its own 12 weeks, whatever period the page shows. */

@@ -43,8 +43,9 @@ export const PLATFORM_ROLES_SEED: readonly SeededRole[] = [
     // `sellers.seller-health.recalculate` (seller health: the admin's "Recalculate now" queues a
     // recount of one seller; owner decision 5 Nov 2026). Version 9 adds
     // `sellers.seller-settings.edit` (sellers design 6.1: the "May propose categories" switch,
-    // SEL-26; Hassan I4 on #705).
-    seedVersion: 9,
+    // SEL-26; Hassan I4 on #705). Version 10 adds `legal.seller-acceptance.view` (seller sign-up
+    // journey PR 2.4b): the review page shows which documents the seller agreed to, and when.
+    seedVersion: 10,
     nameKey: 'identity.role.onboarding-compliance',
     permissionKeys: [
       'identity.seller-access.view',
@@ -60,6 +61,7 @@ export const PLATFORM_ROLES_SEED: readonly SeededRole[] = [
       'certification.type.view',
       'sellers.seller-health.recalculate',
       'sellers.seller-settings.edit',
+      'legal.seller-acceptance.view',
     ],
   },
   {

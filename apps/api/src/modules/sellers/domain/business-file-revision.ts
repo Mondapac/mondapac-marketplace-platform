@@ -315,6 +315,11 @@ export interface BusinessFileRevision extends SubmissionSnapshot {
   readonly operatingPostcode: string | null;
   /** What the seller agreed to when sending it (VER-11). Null only in a revision older than that. */
   readonly agreement: SubmissionAgreement | null;
+  /**
+   * By when it is answered (ADR-0071 decision 5): set at submission and never moved. Null when no time
+   * was promised, and in a revision older than that. A time that has passed decides nothing.
+   */
+  readonly reviewDueAt: Temporal.Instant | null;
   readonly createdAt: Temporal.Instant;
   readonly statusChangedAt: Temporal.Instant;
   readonly decidedAt: Temporal.Instant | null;
@@ -358,6 +363,8 @@ export interface NewPendingRevisionInput {
   /** The operating address's postcode, opened from the draft at submission. */
   readonly operatingPostcode: string;
   readonly agreement: SubmissionAgreement;
+  /** `reviewDueAt` of review-due-time.ts for `now`; null when no time is promised. */
+  readonly reviewDueAt: Temporal.Instant | null;
   readonly now: Temporal.Instant;
 }
 
@@ -401,6 +408,7 @@ export function newPendingRevision(input: NewPendingRevisionInput): BusinessFile
     register,
     operatingPostcode: input.operatingPostcode,
     agreement: input.agreement,
+    reviewDueAt: input.reviewDueAt,
     createdAt: input.now,
     statusChangedAt: input.now,
     decidedAt: null,

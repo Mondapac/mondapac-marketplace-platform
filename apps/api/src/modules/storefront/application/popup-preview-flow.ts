@@ -19,6 +19,7 @@ import {
 } from '../domain/popup-preview';
 import { adminOf } from './page-flow';
 import { libraryImageProblems, popupIdOf } from './popup-flow';
+import { isApprovedOffer, keptOffer, offerToSave, withOfferFacts } from './popup-sign-up-offer';
 import type {
   PagePreviewSite,
   PagePreviewStaffCheck,
@@ -114,6 +115,14 @@ async function offerOf(
   const found = await deps.offers
     .describe(context, content.offer)
     .catch(() => ({ status: 'unavailable' }) as const);
+  const { offerFacts } = content;
+  if (offerFacts !== null) {
+    // A sign-up form is previewed as it was saved, with that discount; buyers get it only while the
+    // running one is the same.
+    const facts = keptOffer(offerFacts);
+    if (found.status !== 'found') return { state: found.status, facts };
+    return { state: isApprovedOffer(offerFacts, found.offer) ? 'live' : 'hidden', facts };
+  }
   if (found.status !== 'found') return { state: found.status, facts: null };
   const { live, endsAt } = found.offer;
   const over = endsAt !== null && deps.clock.now().epochMilliseconds >= endsAt.epochMilliseconds;
@@ -268,7 +277,9 @@ export async function startPopupFormPreview(
   }
   const parsed = parseNewPopup(input?.draft);
   if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
-  const { content, format } = parsed.value;
+  const priced = withOfferFacts(parsed.value, await offerToSave(deps, context, input?.draft));
+  if (!priced.ok) return err({ code: 'validation.failed', fields: priced.problems });
+  const { content, format } = priced.value;
   const origin = deps.previewSite.originOf(context.market);
   if (origin === null) return err({ code: 'storefront.preview-unavailable' });
   const checked = await deps.unitOfWork.run(

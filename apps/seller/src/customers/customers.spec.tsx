@@ -23,9 +23,9 @@ import {
   displayStatus,
   exclusiveOf,
   problemOf,
-  promotionBody,
   type OwnPromotion,
 } from './exclusive-perks.tsx';
+import { promotionBody } from './perk-bodies.ts';
 import { InviteCustomers, inviteUrl } from './invite-customers.tsx';
 import { DEFAULT_QUERY, filterCount, listBody, searchIsValid, selectorOf } from './query.ts';
 import type { InviteLinkAnswer, SellerCustomerPage, SellerCustomerRow } from './types.ts';
@@ -485,12 +485,13 @@ describe('ExclusivePerks', () => {
     expect(call.mock.calls.find((c) => c[0] === 'POST')).toEqual([
       'POST',
       'promotions/seller/promotions',
-      expect.objectContaining({
+      {
         type: 'CUSTOMER_GROUP',
+        name: 'Friends',
         funding: 'SELLER',
         segment: { kind: 'SELLER_EXCLUSIVE' },
         reward: { kind: 'PERCENT', bps: 9000 },
-      }),
+      },
       'csrf',
     ]);
   });

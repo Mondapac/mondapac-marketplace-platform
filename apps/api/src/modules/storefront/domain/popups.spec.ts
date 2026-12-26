@@ -29,6 +29,7 @@ import {
   isStoredSignUp,
   partsFit,
   draftOfVersion,
+  withoutDiscount,
 } from './popups';
 
 const T0 = Temporal.Instant.from('2026-12-01T00:00:00Z');
@@ -643,7 +644,16 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
   it.each([
     ['a button', { content: { ctaLabel: 'Go' } }, 'content.ctaLabel:not-allowed-here'],
     ['a button path', { content: { ctaPath: '/' } }, 'content.ctaPath:not-allowed-here'],
-    ['an offer', { content: { offer: { kind: 'first-order' } } }, 'content.offer:not-allowed-here'],
+    [
+      'another offer than the first-order discount',
+      { content: { offer: { kind: 'promotion', id: '01930000-0000-7000-8000-000000000001' } } },
+      'content.offer:not-allowed-here',
+    ],
+    [
+      'the terms of its discount from a client',
+      { content: { offer: { kind: 'first-order' }, offerFacts: null } },
+      'content.offerFacts:unknown-field',
+    ],
     ['a picture', { content: { image: { ref: 'x' } } }, 'content.image:not-allowed-here'],
     ['no title', { content: { headline: undefined } }, 'content.headline:required'],
     ['four benefits', { content: { benefits: ['a', 'b', 'c', 'd'] } }, 'content.benefits:count'],
@@ -881,6 +891,54 @@ describe('a sign-up form (guest sign-up PR 1.1)', () => {
       expect(problemsOf(form({ ...named, content }), 'modal')).toEqual([
         'content.art.byLanguage:required',
       ]);
+    });
+  });
+
+  describe('its first-order discount (guest sign-up PR 3.1)', () => {
+    const offer = { kind: 'first-order' };
+    const offerFacts = {
+      reward: { kind: 'percent', bps: 1000 },
+      cap: { amount: '2000', currency: 'AUD' },
+      minSpend: null,
+    };
+    const art = {
+      desktop: { ref: '01990000-0000-7000-8000-000000000001' },
+      phone: null,
+      description: '10% off',
+      byLanguage: {},
+    };
+
+    it('is asked for by the client and stored with what the server read', () => {
+      const parsed = parseNewPopup(form({ content: { offer } }));
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+      expect(parsed.value.content).toMatchObject({ offer, offerFacts: null });
+      const content = { ...parsed.value.content, offerFacts } as typeof parsed.value.content;
+      expect(readContent(storedContent(content))).toEqual(content);
+    });
+
+    it.each([
+      ['without its facts', { offer }],
+      ['with facts of no offer', { offerFacts }],
+      ['with a cap of no currency', { offer, offerFacts: { ...offerFacts, cap: { amount: '1' } } }],
+      ['with one fact missing', { offer, offerFacts: { reward: offerFacts.reward, cap: null } }],
+      [
+        'with a reward nobody knows',
+        { offer, offerFacts: { ...offerFacts, reward: { kind: 'x' } } },
+      ],
+    ])('cannot be read back %s', (_what, extra) => {
+      expect(readContent({ ...signUp, ...extra })).toBeNull();
+    });
+
+    it('leaves the same words and nothing of the discount when it is taken away', () => {
+      const parsed = parseNewPopup(form({ content: { offer, look: 'designed', art } }));
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+      expect(withoutDiscount(parsed.value.content)).toEqual({
+        ...parsed.value.content,
+        look: 'text',
+        art: null,
+        offer: null,
+        offerFacts: null,
+      });
     });
   });
 

@@ -1,0 +1,114 @@
+---
+title: One order, step by step
+description: Follow one order from the cart to the payout, and see which module does what.
+reviewed: 2026-12-26
+sources:
+  - apps/api/src/modules/ordering/application/card-payment-flow.ts
+  - apps/api/src/modules/ordering/application/use-cases/confirm-payment.use-case.ts
+  - apps/api/src/modules/ordering/presentation/subscribers/*.ts
+---
+
+import Sequence from '../../../../components/diagrams/Sequence.astro';
+
+An order uses more modules than anything else, so it shows best how the parts work together. Our example: Sara buys rice from one store and tea from another, in one checkout, for $42.50.
+
+## 1. Sara pays
+
+<Sequence
+  caption="Nothing is taken from the card before the stock is certain."
+  parties={['Buyer site', 'ordering', 'Other modules', 'Stripe']}
+  steps={[
+    { from: 'Buyer site', to: 'ordering', text: 'Pay $42.50 for this cart' },
+    {
+      from: 'ordering',
+      to: 'Other modules',
+      text: 'cart (with today’s prices), promotions, shipping and tax: what is the total today?',
+    },
+    { from: 'ordering', text: 'Stops here if the total is not the one Sara saw' },
+    { from: 'ordering', to: 'Other modules', text: 'inventory: hold the rice and the tea' },
+    { from: 'ordering', to: 'Stripe', text: 'payments: hold $42.50 on the card' },
+    { from: 'Stripe', to: 'ordering', text: 'A signed message: the money is held' },
+    { from: 'ordering', to: 'Other modules', text: 'inventory: take the goods out of the stock' },
+    { from: 'ordering', to: 'Stripe', text: 'Now take the money' },
+    { from: 'ordering', text: 'The order is confirmed: event “order paid”' },
+  ]}
+/>
+
+The browser is never believed. A price from the browser is only compared, and the order is paid when Stripe says so with a signed message, not when Sara's page says so.
+
+**If a step fails, the steps before it are undone.** If the tea is sold out, the rice is not held either, and nothing is held on the card. If the card is refused, the goods go back on sale.
+
+## 2. The event starts the rest
+
+<Sequence
+  caption="Each module reacts by itself. If one fails, the others go on and it tries again."
+  parties={['ordering', 'Worker', 'Listeners']}
+  steps={[
+    { from: 'ordering', to: 'Worker', text: 'Order paid' },
+    { from: 'Worker', to: 'Listeners', text: 'notifications: emails to Sara and to both stores' },
+    {
+      from: 'Worker',
+      to: 'Listeners',
+      text: 'promotions and loyalty: settle the coupon, count the points',
+    },
+    {
+      from: 'Worker',
+      to: 'Listeners',
+      text: 'customers and reporting: update the customer page and the numbers',
+    },
+  ]}
+/>
+
+## 3. Each store sends its part
+
+Sara has one order. Each store has its own part of it, a **seller order**, and sees only that.
+
+<Sequence
+  caption="The way of one seller order."
+  parties={['Seller', 'ordering', 'shipping', 'Courier']}
+  steps={[
+    { from: 'Seller', to: 'ordering', text: 'Accepts the order' },
+    { from: 'Seller', to: 'ordering', text: 'Marks it ready' },
+    {
+      from: 'ordering',
+      to: 'shipping',
+      text: 'After its own event “seller order ready”: book the courier',
+    },
+    { from: 'shipping', to: 'Courier', text: 'Collect at the store, bring it to Sara' },
+    { from: 'Courier', to: 'shipping', text: 'Collected, then delivered' },
+    { from: 'shipping', to: 'ordering', text: 'Event: the delivery has moved on' },
+    { from: 'ordering', text: 'The seller order is delivered' },
+  ]}
+/>
+
+If the store does not answer in time, a timed job cancels its part and gives Sara the money for it back. The other store's part goes on. A delivery for a chosen day is booked when the store accepts, not when it is ready.
+
+## 4. The stores are paid
+
+<Sequence
+  caption="The commission stays with Mondapac, the rest goes to the store."
+  parties={['ordering', 'commission-payouts', 'payments', 'Stripe']}
+  steps={[
+    { from: 'ordering', to: 'commission-payouts', text: 'Writes the sale into the seller ledger' },
+    {
+      from: 'ordering',
+      to: 'commission-payouts',
+      text: 'Delivered: the waiting time of the payout starts',
+    },
+    { from: 'commission-payouts', text: 'A timed job finds what is due, less the commission' },
+    { from: 'commission-payouts', to: 'payments', text: 'Send this amount to this store' },
+    { from: 'payments', to: 'Stripe', text: 'Transfer to the store’s account' },
+  ]}
+/>
+
+In Australia a person approves the first payout of a new store. The next ones go by themselves.
+
+## Where to look in the code
+
+| Part                 | Start here                                                              |
+| -------------------- | ----------------------------------------------------------------------- |
+| Checkout and payment | `modules/ordering/application/checkout-flow.ts`, `card-payment-flow.ts` |
+| Timed jobs of orders | `modules/ordering/presentation/jobs`                                    |
+| Couriers             | `modules/shipping/infrastructure`                                       |
+| Payouts              | `modules/commission-payouts/presentation/jobs`                          |
+| What the seller sees | [Orders](/seller/sales/orders/) in the seller guide                     |

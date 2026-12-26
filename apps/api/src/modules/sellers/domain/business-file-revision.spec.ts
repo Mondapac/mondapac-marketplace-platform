@@ -359,6 +359,7 @@ describe.each(FIXTURES)('revision status rules in $marketId', (f) => {
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
       agreement: TEST_AGREEMENT,
+      reviewDueAt: null,
       now: T0,
       ...overrides,
     });

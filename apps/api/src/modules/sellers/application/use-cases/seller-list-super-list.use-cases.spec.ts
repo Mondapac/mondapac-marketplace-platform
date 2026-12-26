@@ -176,6 +176,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       kind,
       revisionNo: 1,
       submittedAt: START.add({ seconds }),
+      reviewDueAt: null,
     });
 
     const ask = async (input: unknown, context: CallContext = admin()) => {
@@ -635,7 +636,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       expect(done.value.filename).toBe('sellers-2026-11-10.csv');
       const rows = await lines(done.value);
       expect(rows[0]).toBe(
-        'Store,Slug,Status,Kind,Submitted,Service area,Timezone,Created,' +
+        'Store,Slug,Status,Kind,Submitted,Answer due,Service area,Timezone,Created,' +
           'Last changed,Health band,Health score,Seller ID',
       );
       expect(rows).toHaveLength(3);

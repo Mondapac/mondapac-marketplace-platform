@@ -10,6 +10,7 @@ import {
 } from './net-revenue.dto';
 import type { WorkQueueAnswer } from '../application/use-cases/view-admin-work-queue.use-case';
 import type { AdminKpisAnswer } from '../application/use-cases/view-admin-kpis.use-case';
+import { SELLER_SIGN_UP_STAGES } from '../../reporting';
 import type {
   FinanceAnswer,
   FinanceKpis,
@@ -389,6 +390,51 @@ export class ShoppingFunnelKpiBody {
 export class ShoppingFunnelSectionBody {
   @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
   @ApiProperty({ required: false, type: ShoppingFunnelKpiBody }) kpis?: ShoppingFunnelKpiBody;
+}
+
+export class SellerSignUpStageBody {
+  @ApiProperty({ enum: SELLER_SIGN_UP_STAGES }) stage!: string;
+  @ApiProperty({
+    description: 'Sign-ups of the period that reached this stage and every stage before it.',
+  })
+  count!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Of all that started, basis points; null with fewer than five started.',
+  })
+  ofStartedBp!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Of the stage before, basis points; null for `started` and with fewer than five there.',
+  })
+  ofPreviousBp!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Median seconds from the stage before; null for `started` and with fewer than five here.',
+  })
+  medianSeconds!: number | null;
+}
+
+export class SellerSignUpsKpiBody {
+  @ApiProperty({ type: [SellerSignUpStageBody], description: 'All nine stages, in order.' })
+  stages!: SellerSignUpStageBody[];
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Median seconds from the start to the details sent for review; null with fewer than five.',
+  })
+  startToSubmittedSeconds!: number | null;
+}
+
+export class SellerSignUpsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: SellerSignUpsKpiBody }) kpis?: SellerSignUpsKpiBody;
 }
 
 export class ZeroResultQueryBody {
@@ -1578,6 +1624,14 @@ export class AdminKpisBody {
   })
   commission!: CommissionSectionBody | null;
   @ApiProperty({
+    type: SellerSignUpsSectionBody,
+    nullable: true,
+    description:
+      'Null unless `sections` names `seller-sign-ups`, and without `sellers.seller.view` and ' +
+      '`identity.seller-access.view`.',
+  })
+  sellerSignUps!: SellerSignUpsSectionBody | null;
+  @ApiProperty({
     type: AbandonedCartsSectionBody,
     nullable: true,
     description: 'Null without `ordering.order.view`: leave the card out.',
@@ -1747,6 +1801,18 @@ function marketTargetSection(
       perDayToGo: minorText(figures.perDayToGo),
       refreshedAt: refreshedAt === null ? null : refreshedAt.toString(),
     },
+  };
+}
+
+function sellerSignUpsSection(
+  section: AdminKpisAnswer['sellerSignUps'],
+): SellerSignUpsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { stages, startToSubmittedSeconds } = section.value.funnel;
+  return {
+    status: 'ok',
+    kpis: { stages: stages.map((stage) => ({ ...stage })), startToSubmittedSeconds },
   };
 }
 
@@ -2179,6 +2245,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.deliveryCosts,
     answer.netRevenue,
     answer.commission,
+    answer.sellerSignUps,
     answer.abandonedCarts,
     answer.topSellers,
     answer.topCategories,
@@ -2215,6 +2282,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     netRevenue: netRevenueSection(answer.netRevenue),
     commission: commissionSection(answer.commission),
+    sellerSignUps: sellerSignUpsSection(answer.sellerSignUps),
     abandonedCarts: abandonedCartsSection(answer.abandonedCarts),
     reviews: reviewsSection(answer.reviews),
     guestSignUps: guestSignUpsSection(answer.guestSignUps),

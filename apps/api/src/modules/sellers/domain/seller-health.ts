@@ -14,6 +14,10 @@
 /** v2 (30 Nov 2026): late acceptance joins the metrics (seller accept flow, owner decision). */
 export const SELLER_HEALTH_FORMULA_VERSION = 'v2';
 
+/**
+ * The CHECK `seller_health_snapshots_metric_check` repeats this list: a new metric needs a migration
+ * that adds it there too, or no score it sets can be saved (sellers-health-store.db-spec.ts).
+ */
 export const SELLER_HEALTH_METRICS = [
   'seller-cancellations',
   'late-ready',

@@ -41,6 +41,7 @@ import type {
   PeriodRequest,
   ReportingKpiFacade,
   RunningDiscountsAnswer,
+  SellerSignUpsAnswer,
   ShopReferralsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
@@ -167,7 +168,8 @@ export interface AdminKpisInput {
   readonly period: PeriodRequest;
   /**
    * Only these sections are read, the others answer null; absent or null: every section but the
-   * highlights, the net revenue, the commission and the guest sign-ups, which are read only by name.
+   * highlights, the net revenue, the commission and the guest and seller sign-ups, read only by
+   * name.
    */
   readonly sections?: ReadonlySet<AdminKpiSectionName> | null;
 }
@@ -263,6 +265,11 @@ export interface AdminKpisAnswer {
    * period. Null without the delivery costs or `ordering.order.view`.
    */
   readonly deliveryCostsToCheck: HealthCount | null;
+  /**
+   * How far the sellers got who signed up in the period; null unless asked for by name and without
+   * `sellers.seller.view` and `identity.seller-access.view`.
+   */
+  readonly sellerSignUps: KpiSection<SellerSignUpsAnswer> | null;
   /** Null without `commission-payouts.settlement.view` (it shows each seller's money). */
   readonly topSellers: KpiSection<NamedTopSellers> | null;
   /** Null without `commission-payouts.settlement.view` (it shows money). */
@@ -379,6 +386,7 @@ export class ViewAdminKpis extends UseCase<
       deliveryCostsToCheck,
       netRevenue,
       commission,
+      sellerSignUps,
       highlights,
     ] = await Promise.all([
       ask('operations', () => reporting.marketplaceOperations(context, input)),
@@ -409,6 +417,7 @@ export class ViewAdminKpis extends UseCase<
         : null,
       ask('net-revenue', () => reporting.marketplaceNetRevenueBreakdown(context, input)),
       ask('commission', () => reporting.marketplaceCommission(context, input)),
+      ask('seller-sign-ups', () => reporting.marketplaceSellerSignUps(context, input)),
       readAnalyticsHighlights(this.deps, context, input, may),
     ]);
     return ok({
@@ -435,6 +444,7 @@ export class ViewAdminKpis extends UseCase<
       deliveryCostsToCheck,
       netRevenue,
       commission,
+      sellerSignUps,
       topSellers,
       topCategories,
       health,

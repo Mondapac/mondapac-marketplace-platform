@@ -187,6 +187,8 @@ async function callOnce<T>(
         credentials: 'same-origin',
         headers,
         cache: 'no-store',
+        // Checkout is a document of its own: a cart change on its way must outlive this page.
+        ...(method !== 'GET' && path.startsWith('cart/') ? { keepalive: true } : {}),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch (error) {
@@ -341,23 +343,28 @@ function paletteOrNull(value: unknown): Palette | null {
 /** `GET identity/customer/session`: who is signed in; also keeps the session's CSRF token. */
 export function readSession(): Promise<ApiResult<SessionView>> {
   return call('GET', 'identity/customer/session', undefined, (json) => {
-    const email = text(json.email);
-    if (email === undefined) return undefined;
-    takeToken(json);
-    const look = isRecord(json.appearance) ? json.appearance : null;
-    return {
-      email,
-      displayName: orNull(json.displayName),
-      appearance: look
-        ? {
-            palette: paletteOrNull(look.palette),
-            textSize: TEXT_SIZES.includes(String(look.textSize))
-              ? (look.textSize as TextSize)
-              : null,
-          }
-        : null,
-    };
+    const session = customerSessionOf(json);
+    if (session !== undefined) takeToken(json);
+    return session;
   });
+}
+
+/** The session of a `GET identity/customer/session` body, without its token; undefined for none. */
+export function customerSessionOf(json: unknown): SessionView | undefined {
+  if (!isRecord(json)) return undefined;
+  const email = text(json.email);
+  if (email === undefined) return undefined;
+  const look = isRecord(json.appearance) ? json.appearance : null;
+  return {
+    email,
+    displayName: orNull(json.displayName),
+    appearance: look
+      ? {
+          palette: paletteOrNull(look.palette),
+          textSize: TEXT_SIZES.includes(String(look.textSize)) ? (look.textSize as TextSize) : null,
+        }
+      : null,
+  };
 }
 
 export function signIn(email: string, password: string): Promise<ApiResult<true>> {
@@ -704,6 +711,10 @@ function addressOf(json: unknown): SavedAddress | undefined {
     isDefault: json.isDefault === true,
   };
 }
+
+/** The address book of a `GET customers/me/addresses` body; undefined for anything else. */
+export const savedAddressesOf = (json: unknown): readonly SavedAddress[] | undefined =>
+  isRecord(json) ? bookOf(json) : undefined;
 
 function bookOf(json: Record<string, unknown>): readonly SavedAddress[] | undefined {
   if (!Array.isArray(json.addresses)) return undefined;

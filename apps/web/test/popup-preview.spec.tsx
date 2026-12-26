@@ -43,11 +43,11 @@ vi.mock('../src/shell/store-context.tsx', () => ({
   useStore: () => ({ layers: {}, setDialogOpen: site.setDialogOpen }),
 }));
 // The page behind the popup is drawn by its own route, which has its own tests.
-vi.mock('../app/(home)/page.tsx', () => ({ default: () => <p>home page</p> }));
-vi.mock('../app/c/[slug]/page.tsx', () => ({ default: () => <p>category page</p> }));
-vi.mock('../app/p/[id]/page.tsx', () => ({ default: () => <p>product page</p> }));
+vi.mock('../app/(shop)/(home)/page.tsx', () => ({ default: () => <p>home page</p> }));
+vi.mock('../app/(shop)/c/[slug]/page.tsx', () => ({ default: () => <p>category page</p> }));
+vi.mock('../app/(shop)/p/[id]/page.tsx', () => ({ default: () => <p>product page</p> }));
 
-import PopupPreviewRoute from '../app/popup-preview/page.tsx';
+import PopupPreviewRoute from '../app/(shop)/popup-preview/page.tsx';
 import { PopupPreviewStage } from '../src/popup/popup-preview-stage.tsx';
 import { popupAnswerOf } from '../src/popup/popup-answer.ts';
 import { popupPreviewFrom, popupPreviewToken, previewBackdrop } from '../src/popup/preview-read.ts';
@@ -274,6 +274,28 @@ describe('the popup preview on the page', () => {
       expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(
         'The log-in window opens here',
       );
+    });
+
+    it('has its discount with the terms under it, and says how buyers get it without', () => {
+      const answer = read({ ...form, offerText: '$10 off', terms: 'First order only.' });
+      if (answer.kind !== 'popup') throw new Error('not a popup');
+      for (const [offer, said] of [
+        ['hidden', 'or it is not the approved one'],
+        ['missing', 'The first-order discount is off'],
+        ['unavailable', 'could not be read just now'],
+      ] as const) {
+        stage({ popup: answer.popup, offer });
+        expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(said);
+        cleanup();
+      }
+      stage({ popup: answer.popup, offer: 'live' });
+      const dialog = screen.getByRole('dialog', { name: 'Make your next shop easier' });
+      const words = (dialog.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((each) => document.getElementById(each)?.textContent);
+      expect(words).toEqual(['$10 off', 'First order only.']);
+      press('Email me a code');
+      expect(screen.getByRole('dialog').textContent).not.toContain('$10 off');
     });
 
     it('is checked like any popup, for the preview and for buyers', () => {

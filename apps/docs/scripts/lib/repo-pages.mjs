@@ -2,9 +2,10 @@
 // list of decision records.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { moduleUses } from './architecture.mjs';
 import { readEnvExample } from './env-file.mjs';
 import { cellCode, cellName, code, page, plain, table } from './markdown.mjs';
-import { REPO, walk } from './repo.mjs';
+import { REPO } from './repo.mjs';
 
 const read = (path) => readFileSync(join(REPO, path), 'utf8');
 
@@ -93,36 +94,22 @@ export function permissionsPage(permissions) {
   };
 }
 
-export const moduleNames = () =>
-  readdirSync(join(REPO, 'apps/api/src/modules'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-
 export function modulesPage({ openApi, permissions }) {
   const addresses = new Map();
   for (const item of Object.values(openApi.paths))
     for (const operation of Object.values(item))
       for (const tag of operation?.tags ?? []) addresses.set(tag, (addresses.get(tag) ?? 0) + 1);
-  const rows = moduleNames().map((name) => {
+  const rows = [...moduleUses()].map(([name, uses]) => {
     const schema = `prisma/schema/${name}.prisma`;
     const tables = existsSync(join(REPO, schema))
       ? (read(schema).match(/^model /gm)?.length ?? 0)
       : 0;
-    const uses = new Set();
-    for (const file of walk(join(REPO, 'apps/api/src/modules', name))) {
-      if (!file.endsWith('.ts') || file.endsWith('.spec.ts')) continue;
-      for (const [, other] of readFileSync(file, 'utf8').matchAll(
-        /from '(?:\.\.\/)+([a-z-]+)(?:\/index)?'/g,
-      ))
-        if (other !== name && moduleNamesSet().has(other)) uses.add(other);
-    }
     return [
       cellName(name),
       String(tables),
       String(addresses.get(name) ?? 0),
       String(permissions.filter((one) => one.module === name).length),
-      [...uses].sort().join(', ') || 'none',
+      uses.join(', ') || 'none',
     ];
   });
   return {
@@ -133,6 +120,3 @@ export function modulesPage({ openApi, permissions }) {
     ),
   };
 }
-
-let names;
-const moduleNamesSet = () => (names ??= new Set(moduleNames()));

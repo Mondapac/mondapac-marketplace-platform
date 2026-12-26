@@ -247,6 +247,7 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
   const receipt = {
     resubmission: false,
     submittedAt: '25 December 2026 at 11:00 am AEST',
+    answerBy: null,
     signInPage: `${PANEL}/sign-in`,
   };
   const activity = { main: 'Grocery', others: ['Butcher', 'Bakery'], reason: null };
@@ -289,6 +290,10 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
     'store.application-receipt': applicationReceiptMail(receipt, NONE),
     'store.application-receipt:no-page': applicationReceiptMail(
       { ...receipt, signInPage: null },
+      NONE,
+    ),
+    'store.application-receipt:answer-by': applicationReceiptMail(
+      { ...receipt, answerBy: 'Wednesday 30 December (AEST)' },
       NONE,
     ),
     'store.application-receipt:again': applicationReceiptMail(

@@ -13,6 +13,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'seller-access.wrong-state': 'wrong-state',
   'seller-access.reason-required': 'reason-required',
   'file.decision-in-progress': 'in-progress',
+  // Ask for changes: the file changed, or another request won, after the page was opened.
+  'conflict.stale': 'stale',
   'file.not-found': 'not-found',
   'access.denied': 'denied',
   'request.throttled': 'throttled',
@@ -27,6 +29,8 @@ export interface DecisionProblem {
   /** True when the screen is stale and the reviewer should read the application again. */
   readonly reload: boolean;
   readonly reasonInvalid: boolean;
+  /** Ask for changes: the places in `changes` whose note the API refused. */
+  readonly notesInvalid: readonly number[];
 }
 
 export function decisionProblemOf(failure: ApiFailure): DecisionProblem {
@@ -47,7 +51,18 @@ export function decisionProblemOf(failure: ApiFailure): DecisionProblem {
             : 'unknown';
   return {
     key: `sellers.decision.error.${key}`,
-    reload: ['not-current', 'wrong-state', 'in-progress', 'not-found', 'tax-differs'].includes(key),
+    reload: [
+      'not-current',
+      'stale',
+      'wrong-state',
+      'in-progress',
+      'not-found',
+      'tax-differs',
+    ].includes(key),
     reasonInvalid,
+    notesInvalid: (failure.details?.fields ?? []).flatMap((field) => {
+      const at = /^changes\.(\d+)\.note$/.exec(field.path)?.[1];
+      return at === undefined ? [] : [Number(at)];
+    }),
   };
 }

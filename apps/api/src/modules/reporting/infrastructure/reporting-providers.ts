@@ -94,6 +94,11 @@ import {
   GUEST_SIGN_UP_STORE,
   type GuestSignUpStore,
 } from '../application/ports/guest-sign-up-store';
+import {
+  SELLER_SIGN_UP_STORE,
+  type SellerSignUpStore,
+} from '../application/ports/seller-sign-up-store';
+import { PrismaSellerSignUpStore } from './prisma-seller-sign-up-store';
 import { PrismaGuestSignUpStore } from './prisma-guest-sign-up-store';
 import { SEARCH_STORE, type SearchStore } from '../application/ports/search-store';
 import { PrismaSearchStore } from './prisma-search-store';
@@ -264,6 +269,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: ENGAGEMENT_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): EngagementStore => new PrismaEngagementStore(prisma),
+  },
+  {
+    provide: SELLER_SIGN_UP_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerSignUpStore => new PrismaSellerSignUpStore(prisma),
   },
   {
     provide: GUEST_SIGN_UP_STORE,

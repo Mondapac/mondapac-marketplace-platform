@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateMetadata } from '../app/c/[slug]/page.tsx';
-import OldCategoryPath from '../app/c/[slug]/[sub]/page.tsx';
+import { generateMetadata } from '../app/(shop)/c/[slug]/page.tsx';
+import OldCategoryPath from '../app/(shop)/c/[slug]/[sub]/page.tsx';
 
 // The category route's path rules (categories C6): one segment names a category at any depth, an
 // unknown one is the 404 page. The old two-level address checks the subcategory first, then the

@@ -191,6 +191,12 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   names without a date, for days whose date moves: the store enters it. AU holds Queensland (launch area,
   source: https://www.qld.gov.au/recreation/travel/holidays/public, read 2026-12-24, until 26 Jan
   2028); stores of other states see the occasions only (FE-20261224-store-hours-other-states-holidays).
+- `reviewAnswer` (required; ADR-0071 decision 5): when an application is answered. `days` business days
+  (AU 2; a starting value, an admin changes it in Settings › Sellers › Seller sign-up), the `weekdays`
+  reviewers work (1 is Monday) and the `cutOff` on the clock of the Market: on a business day, an
+  application sent then or later counts as sent the next day. The holidays are those of
+  `specialDayCalendar` for the Market's own `timezone`. **After the last one listed no answer time is
+  promised**, because a holiday nobody entered would count as a business day: add the next year in time.
 - `approvalRequired` (required; sellers slice 1): `true` makes a self-registered seller start
   `pending` until an admin approves it, `false` makes it start `approved`; true for AU
   (identity design 3.3, SEL-03). It moved here from `identity.sellerApprovalRequired`, which no

@@ -206,6 +206,7 @@ function revision(
     register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
     operatingPostcode,
     agreement: TEST_AGREEMENT,
+    reviewDueAt: null,
     now: NOW,
   });
   const market = testMarketContext(code, 'default');

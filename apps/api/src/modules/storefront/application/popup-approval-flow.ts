@@ -17,7 +17,7 @@ import {
   unservedParts,
   windowProblems,
   offerEndAt,
-  type PopupOfferRef,
+  type PopupContent,
   type PopupWindow,
 } from '../domain/popups';
 import { offerStateAt } from '../domain/slider-offers';
@@ -25,6 +25,7 @@ import { slideOfferKey } from '../domain/sliders';
 import { signUpFormsOn } from './guest-sign-up-forms';
 import { adminOf } from './page-flow';
 import { popupOfferAnswers } from './popup-offer-flow';
+import { signUpOfferRefusal } from './popup-sign-up-offer';
 import {
   detailOf,
   invalidField,
@@ -113,6 +114,8 @@ async function liveTargetsOfDraft(
 /**
  * The offer the draft version `versionNo` advertises must be one that can be advertised and not be
  * over; asked before the approving unit opens (its owner runs its own read-only unit).
+ * Of a sign-up form it must run, and be the very discount the form was saved with
+ * ({@link signUpOfferRefusal}).
  * A read that fails is `unverifiable`, which fails closed. `endsAt`: the offer's end, for a draft
  * that ends with it.
  */
@@ -126,7 +129,7 @@ async function offerOfDraft(
   const none = { problems: [], endsAt: null };
   const id = popupIdOf(popupInput);
   if (id === null) return none;
-  const read = await deps.unitOfWork.run<PopupOfferRef | null, never>(
+  const read = await deps.unitOfWork.run<PopupContent | null | undefined, never>(
     context.market,
     async () => {
       const popup = await deps.popups.findPopup(context.market, id);
@@ -134,15 +137,23 @@ async function offerOfDraft(
         popup === null || popup.draftVersionId === null
           ? null
           : await deps.popups.findVersion(context.market, popup.id, popup.draftVersionId);
-      if (popup === null || draft === null || draft.versionNo !== versionNo) return ok(null);
-      return ok(readContent(draft.content)?.offer ?? null);
+      if (popup === null || draft === null || draft.versionNo !== versionNo) {
+        // The unit says so; should the draft be this one by then, nobody read its offer.
+        return ok(undefined);
+      }
+      return ok(readContent(draft.content));
     },
     { readOnly: true },
   );
-  if (!read.ok) return refused('unverifiable');
-  if (read.value === null) return none;
-  const answers = await popupOfferAnswers(deps, context, [read.value]);
-  const answer = answers.get(slideOfferKey(read.value));
+  if (!read.ok || read.value === undefined) return refused('unverifiable');
+  const ref = read.value?.offer ?? null;
+  if (read.value === null || ref === null) return none;
+  const answers = await popupOfferAnswers(deps, context, [ref]);
+  const answer = answers.get(slideOfferKey(ref));
+  if (read.value.layout === 'sign-up') {
+    const why = signUpOfferRefusal(read.value.offerFacts, answer, deps.clock.now());
+    return why === null ? none : refused(why);
+  }
   if (answer?.status === 'missing') return refused('not-found');
   // Over for good (its end, its budget, a rejection) cannot be advertised; one that is held or has
   // not started yet can: the popup waits for it.
@@ -150,10 +161,10 @@ async function offerOfDraft(
   if (state === 'unknown') return refused('unverifiable');
   if (state === 'ended') return refused('ended');
   const endsAt = answer?.status === 'found' ? answer.offer.endsAt : null;
-  if (read.value.kind !== 'product-special') return { problems: [], endsAt };
+  if (ref.kind !== 'product-special') return { problems: [], endsAt };
   // A product with no special now and one that buyers do not see both read as `waiting`: only
   // catalog tells them apart, as for a page the popup is aimed at.
-  const product: SlideTarget = { type: 'product', id: read.value.productId };
+  const product: SlideTarget = { type: 'product', id: ref.productId };
   const live = await deps.targets.live(context, [product]);
   if (live === null) return refused('unverifiable');
   return live.has(targetKey(product)) ? { problems: [], endsAt } : refused('not-found');

@@ -1,8 +1,9 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { SELLER_ACCEPTANCE_FACADE } from '../src/modules/legal';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -45,6 +46,7 @@ import { TEST_AGREEMENT } from './support/seller-agreement';
 // so the row of a read is visible here.
 
 const START = Temporal.Instant.from('2026-10-09T10:00:00Z');
+const DUE = START.add({ hours: 72 });
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
 
 const id = <T extends string>(text: string): Id<T> => {
@@ -72,6 +74,13 @@ const CONTENT: BusinessFileContent = {
   identifier: { scheme: 'abn', value: '51824753556' },
   registeredForIndirectTax: true,
 };
+
+const acceptance = (versionNo: number) => ({
+  versionNo,
+  acceptedAt: START,
+  acceptedBy: accountId(9),
+});
+const ACCEPTED = { sellerTerms: acceptance(3), licenceStatement: acceptance(2) };
 
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
@@ -111,7 +120,9 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
           .overrideProvider(SELLER_ACCOUNT_DIRECTORY)
           .useValue(new FakeDirectory(access))
           .overrideProvider(REVIEW_CHECK_REPOSITORY)
-          .useValue(new InMemoryReviewChecks()),
+          .useValue(new InMemoryReviewChecks())
+          .overrideProvider(SELLER_ACCEPTANCE_FACADE)
+          .useValue({ sellerAcceptanceOf: () => Promise.resolve(ok(ACCEPTED)) }),
     }));
   }
 
@@ -189,6 +200,7 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
         agreement: TEST_AGREEMENT,
+        reviewDueAt: DUE,
         now: START,
       }),
       sealed.value,
@@ -279,11 +291,20 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
         current: {
           kind: 'onboarding',
           status: 'pending',
+          reviewDueAt: DUE.toString(),
+          answerLate: false,
           content: { storeName: 'Al Noor Grocer', phone: '+61 7 3000 0000' },
         },
         // The fixture's revision carries no business number: the register guard has nothing to
         // check (slice 7a-decide answers blocksApproval from the approval's own guard).
         register: { blocksApproval: false, manualCheck: null },
+        // The versions and the days, never the member who accepted.
+        agreement: {
+          state: 'recorded',
+          sellerTerms: { versionNo: 3, acceptedAt: START.toString() },
+          licenceStatement: { versionNo: 2, acceptedAt: START.toString() },
+          detailsStatementVersionNo: 1,
+        },
         decisionInProgress: false,
       });
       const rows = fakes.audits.filter((a) => a.action === 'sellers.business-details.viewed');

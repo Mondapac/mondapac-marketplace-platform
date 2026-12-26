@@ -5,6 +5,7 @@ reviewed: 2026-12-26
 sources:
   - apps/docs/scripts/touched.mjs
   - apps/docs/scripts/check-docs.mjs
+  - apps/docs/scripts/check-layout.mjs
   - apps/docs/scripts/lib/sources.mjs
 ---
 
@@ -41,8 +42,26 @@ You correct the name in the steps, take the picture again, and the check is gree
 | Every screen has a page | A screen or a module has no page and is not in `apps/docs/pending/` |
 | Sources exist | A page names a file that was moved or removed |
 | Links | A link leads nowhere, or a public page links to a team page |
+| Layout | A page or a table scrolls sideways, or a table column is squeezed, on a desktop, a laptop or a phone |
 
 A page that was checked today or yesterday is not asked for again.
+
+## Look at your pages
+
+The layout check finds what can be measured. It does not see an ugly page, so look at every page you wrote or changed, on a wide window and at the width of a phone, before you ask for a review. To run the check on your computer, build the site first:
+
+```bash
+pnpm --filter "@mondapac/docs..." build
+pnpm --filter @mondapac/docs check:layout
+```
+
+To check only some pages, add a part of their address:
+
+```bash
+pnpm --filter @mondapac/docs check:layout seller/sales
+```
+
+It opens the pages in Chrome. With another Chromium, put its path in `DOCS_BROWSER`.
 
 ## Choose good sources
 

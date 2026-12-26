@@ -1,0 +1,216 @@
+---
+title: How the platform grows
+description: How new countries, new kinds of business and new features are added without rebuilding the core.
+reviewed: 2026-12-26
+sources:
+  - docs/adr/0001-*.md
+  - docs/adr/0002-*.md
+  - docs/adr/0003-*.md
+  - docs/adr/0043-*.md
+  - config/markets/AU.json
+---
+
+import Layers from '../../../../components/diagrams/Layers.astro';
+
+Mondapac starts with certified products in Australia, and is made to grow in three directions. In each one the same rule holds: the core stays as it is, and the new part plugs in.
+
+**Planned** in a diagram means that the place for it is prepared, but the part itself is not built.
+
+## Direction 1: a new country
+
+A country is a **Market**. What is different in a country is a setting, or an adapter at a fixed place. It is never an `if` in the core.
+
+<Layers
+  caption="One code for all countries. Each region runs its own copy with its own data."
+  layers={[
+    {
+      title: 'One code base',
+      boxes: [
+        {
+          icon: 'layout',
+          title: 'The same apps and API',
+          tone: 'main',
+          text: 'No line of the core asks: is this Australia?',
+        },
+      ],
+      arrow: 'started once for each region',
+    },
+    {
+      title: 'Regions: apps, API, database and files of their own',
+      boxes: [
+        {
+          icon: 'globe',
+          title: 'Sydney',
+          text: 'The first region, for Australia. New Zealand can join it',
+        },
+        { icon: 'globe', title: 'Asia', tone: 'planned', text: 'Malaysia' },
+        {
+          icon: 'globe',
+          title: 'Europe',
+          tone: 'planned',
+          text: 'Data of buyers in the EU stays in the EU',
+        },
+        { icon: 'globe', title: 'North America', tone: 'planned', text: 'United States' },
+      ],
+      arrow: 'each Market has its own',
+    },
+    {
+      title: 'Settings of a Market: config/markets/AU.json and the admin panel',
+      boxes: [
+        { icon: 'wallet', title: 'Currency', text: 'AUD' },
+        { icon: 'receipt', title: 'Tax', text: 'GST 10%, in the price' },
+        { icon: 'info', title: 'Languages', text: 'Which ones buyers can choose' },
+        { icon: 'map-pin', title: 'Delivery areas', text: 'City by city, starting with Brisbane' },
+        {
+          icon: 'shield-check',
+          title: 'Certificate issuers',
+          text: 'Who is trusted in this country',
+        },
+        { icon: 'package', title: 'Couriers', text: 'Who delivers here' },
+      ],
+    },
+  ]}
+/>
+
+How we know it works: the tests also run for a made-up country with another currency, tax and language. A test that passes only for Australia is a bug.
+
+To open a new country: legal checks first, then the Market file, the translations, the issuers and couriers, the region, and a start with a few stores.
+
+## Direction 2: a new kind of business
+
+A new line of business, for example restaurants or tools for trades, is a **vertical**. It registers its own behaviour at fixed places, and lives in `apps/api/src/verticals`, which is empty today.
+
+<Layers
+  caption="The core knows the places, never the name of a vertical."
+  layers={[
+    {
+      title: 'Verticals',
+      boxes: [
+        { icon: 'store', title: 'Shops', text: 'Today: what the core does by itself' },
+        {
+          icon: 'clock',
+          title: 'Restaurants',
+          tone: 'planned',
+          text: 'Dishes with options, live delivery',
+        },
+        {
+          icon: 'briefcase',
+          title: 'Trade and tools',
+          tone: 'planned',
+          text: 'Prices on request, freight',
+        },
+      ],
+      arrow: 'plug in at',
+    },
+    {
+      title: 'Fixed places of the core',
+      boxes: [
+        {
+          icon: 'package',
+          title: 'Kind of product',
+          text: 'Built: simple products and products with variants use it',
+        },
+        {
+          icon: 'list-checks',
+          title: 'Attributes',
+          text: 'Built: each category has its own fields',
+        },
+        {
+          icon: 'map-pin',
+          title: 'Way of delivery',
+          text: 'Couriers plug in today; other kinds are planned',
+        },
+        {
+          icon: 'tag',
+          title: 'Way of pricing',
+          tone: 'planned',
+          text: 'For example a price on request',
+        },
+        {
+          icon: 'clipboard',
+          title: 'Extra steps of an order',
+          tone: 'planned',
+          text: 'For example “in the kitchen”',
+        },
+      ],
+      arrow: 'inside',
+    },
+    {
+      title: 'The core',
+      boxes: [
+        {
+          icon: 'layout',
+          title: 'Sellers, products, orders, payments, certificates',
+          tone: 'main',
+          text: 'The same for every vertical',
+        },
+      ],
+    },
+  ]}
+/>
+
+The buyer keeps one site. A new vertical becomes a section of the buyer site, not a second website.
+
+## Direction 3: more load
+
+The platform is one application because that is the simplest way to run it. Its walls make it possible to take a module out later.
+
+<Layers
+  caption="Each step is taken only when there is a real need, and needs a new decision record."
+  layers={[
+    {
+      title: 'Today',
+      boxes: [
+        {
+          icon: 'layout',
+          title: 'One application',
+          tone: 'main',
+          text: 'More copies of the API and the worker can run side by side',
+        },
+      ],
+      arrow: 'when there is a real need',
+    },
+    {
+      title: 'Later, if needed',
+      boxes: [
+        {
+          icon: 'search',
+          title: 'A search engine',
+          tone: 'planned',
+          text: 'Behind the search module; search uses PostgreSQL today',
+        },
+        {
+          icon: 'bell',
+          title: 'A message broker',
+          tone: 'planned',
+          text: 'Behind the event bus; the outbox stays',
+        },
+        {
+          icon: 'package',
+          title: 'A module as a service',
+          tone: 'planned',
+          text: 'It already has its own tables and one public door',
+        },
+      ],
+    },
+  ]}
+/>
+
+## I want to add something. Where does it go?
+
+| You want to add                      | Where                                                                                                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A country                            | A file in `config/markets`, its texts in `config/locales`, its delivery areas and starting data in the other `config` folders, and adapters where needed |
+| A language                           | The Languages page of the admin panel. No release is needed for one the platform supports                                                                |
+| A type of certificate                | The certificate types of the admin panel. Only a new badge drawing needs a release                                                                       |
+| A field of a product                 | The attributes of the admin panel. No code                                                                                                               |
+| A courier                            | An adapter in `modules/shipping/infrastructure`                                                                                                          |
+| A tax rule                           | The `tax` module, never a calculation in another module                                                                                                  |
+| A reaction to something that happens | A subscriber in the module that reacts. The publisher does not change                                                                                    |
+| An AI feature                        | The module it belongs to. The model is called only through `platform/ai`                                                                                 |
+| A new part of the business           | [A new module](/developers/architecture/domains/#when-you-add-a-module)                                                                                  |
+| A new line of business               | A folder in `apps/api/src/verticals`, never an `if` in the core                                                                                          |
+
+## Before a big change
+
+A decision that touches more than one module gets a decision record in `docs/adr`: what was decided, why, and what follows. Look at the [list](/developers/architecture/reference/decision-records/) first; the question may be answered already.

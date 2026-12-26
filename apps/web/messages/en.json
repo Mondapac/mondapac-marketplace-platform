@@ -2147,6 +2147,7 @@
     "no-order": "There is no recent order to show.",
     "hosted-done-title": "Thank you. We are confirming your payment.",
     "hosted-done-body": "Order {reference} shows in your orders once your payment is confirmed, and a confirmation is sent by email. If the payment does not go through, nothing is charged.",
+    "kept-confirmed": "{has, select, yes {Order {reference}} other {Your order}} is confirmed. Follow it in your orders.",
     "hosted-done-body-plain": "Your order shows in your orders once your payment is confirmed, and a confirmation is sent by email. If the payment does not go through, nothing is charged.",
     "summary-toggle": "Order summary",
     "summary-items": "{count, plural, one {# item} other {# items}}",
@@ -3237,7 +3238,12 @@
       "code": "Preview: no email was sent. Any 6 digits go on; {code} shows a wrong code.",
       "welcome": "Preview: no account is made.",
       "password": "The log-in window opens here for a buyer.",
-      "created": "The buyer now has an account and is logged in. The preview made none."
+      "created": "The buyer now has an account and is logged in. The preview made none.",
+      "offer": {
+        "hidden": "This first-order discount is not running, or it is not the approved one. Guests see this form as text only, without the discount and the picture.",
+        "missing": "The first-order discount is off, so guests see this form as text only, without the discount and the picture.",
+        "unavailable": "The discount could not be read just now. This is how it was when the form was saved."
+      }
     }
   },
   "popup": {

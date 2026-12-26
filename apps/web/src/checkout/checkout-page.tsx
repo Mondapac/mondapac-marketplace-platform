@@ -112,7 +112,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setLeftWith,
     limitLines,
     setStockChanges,
-    clearCart,
+    cartOrdered,
+    cartNotOrdered,
+    cartReady,
+    tabRead,
     noteCodeAnswer,
     setPlacedOrder,
     live,
@@ -307,10 +310,29 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setPaying(busy);
   };
   const blocked = !view || view.blocked.length > 0;
+  // An empty cart counts once it was read: when the server could not, the browser still asks.
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (blocked && !placed.current) router.replace('/cart');
-  }, [blocked, router]);
-  if (!view || blocked) return null;
+    if (cartReady) return;
+    const timer = setTimeout(() => setWaited(true), SESSION_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [cartReady]);
+  const known = tabRead && (cartReady || waited);
+  useEffect(() => {
+    if (blocked && known && !placed.current) router.replace('/cart');
+  }, [blocked, known, router]);
+  const title = (
+    <div className="ctitle">
+      <h1>{t('title')}</h1>
+    </div>
+  );
+  if (!view || blocked) {
+    return known ? null : (
+      <div className="cwrap" aria-busy>
+        {title}
+      </div>
+    );
+  }
 
   const addressLine = saved
     ? recipientLine(saved, locale)
@@ -361,7 +383,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       });
       // The credit page and the Rewards page read the new balance.
       if (split !== null) forgetWallet();
-      clearCart();
+      cartOrdered(answer.orderId);
       router.push('/checkout/confirmation');
       return;
     }
@@ -401,6 +423,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // The session ended: the log-in dialog opens; the cart is kept and merged at log-in.
       setAsking(false);
       setCustomer(null);
+      cartNotOrdered();
       setLoginOpen(true, { for: 'pay' });
       setNotice(answer);
     } else if (answer.kind === 'total-changed') {
@@ -542,11 +565,6 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setFresh({ ...EMPTY_ADDRESS, mode: 'manual' });
     setSavingNew('idle');
   };
-  const title = (
-    <div className="ctitle">
-      <h1>{t('title')}</h1>
-    </div>
-  );
   if (!customer)
     return (
       <div className="cwrap">

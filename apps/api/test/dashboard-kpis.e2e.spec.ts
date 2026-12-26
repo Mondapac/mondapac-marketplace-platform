@@ -136,6 +136,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       deliveryCostsToCheck: null,
       netRevenue: null,
       commission: null,
+      sellerSignUps: null,
       abandonedCarts: null,
       ordersByStatus: {
         status: 'ok',
@@ -203,6 +204,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       highlights: null,
       netRevenue: null,
       commission: null,
+      sellerSignUps: null,
       marketTarget: null,
       reviews: null,
       guestSignUps: null,
@@ -266,6 +268,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       shopReferrals: { status: 'error' },
       deliveryCosts: { status: 'error' },
       netRevenue: { status: 'error' },
+      sellerSignUps: { status: 'error' },
       commission: { status: 'error' },
       deliveryCostsToCheck: null,
       abandonedCarts: { status: 'error' },
@@ -288,6 +291,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       zeroResultSearches: { status: 'error' },
       deliveryCosts: { status: 'error' },
       netRevenue: { status: 'error' },
+      sellerSignUps: { status: 'error' },
       commission: { status: 'error' },
       discountCost: { status: 'error' },
       newBuyers: { status: 'error' },
@@ -340,6 +344,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       deliveryCostsToCheck: null,
       netRevenue: null,
       commission: null,
+      sellerSignUps: null,
       discountCost: {
         status: 'ok',
         value: {
@@ -417,6 +422,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       deliveryCostsToCheck: null,
       netRevenue: null,
       commission: null,
+      sellerSignUps: null,
       discountCost: {
         status: 'ok',
         value: {

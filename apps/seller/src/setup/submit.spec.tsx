@@ -343,6 +343,36 @@ describe('S1 while waiting and after a withdrawal', () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
   });
 
+  it('says by which day it is answered, in the zone of the store, and says sorry when late', () => {
+    // 23:59:59 on Tuesday 29 December in Brisbane.
+    const waiting = (submission: Partial<NonNullable<MyFile['submission']>>) => {
+      cleanup();
+      render(
+        wrap(
+          <SetupHub
+            file={{
+              ...file,
+              status: 'awaiting-review',
+              submission: { revisionNo: 1, submittedAt: '2026-12-24T02:00:00Z', ...submission },
+            }}
+            csrfToken="csrf-1"
+          />,
+        ),
+      );
+    };
+    waiting({ reviewDueAt: '2026-12-29T13:59:59Z', reviewLate: false });
+    expect(screen.getByText("We'll answer by Tuesday 29 December (Brisbane time).")).toBeTruthy();
+    waiting({ reviewDueAt: '2026-12-29T13:59:59Z', reviewLate: true });
+    expect(screen.getByText("This is taking longer than we said. We're sorry.")).toBeTruthy();
+    expect(screen.queryByText(/We'll answer by/)).toBeNull();
+    // No time was promised, or an older API does not say it.
+    for (const none of [{ reviewDueAt: null, reviewLate: false }, {}]) {
+      waiting(none);
+      expect(screen.queryByText(/We'll answer by|taking longer/)).toBeNull();
+      expect(screen.getByText(/Sent on/)).toBeTruthy();
+    }
+  });
+
   it('says who withdrew and when, and offers the submit step again', () => {
     render(
       wrap(

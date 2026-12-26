@@ -34,6 +34,7 @@ import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/vie
 import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
 import type { ViewMarketplaceSellerOrders } from '../application/use-cases/view-marketplace-seller-orders.use-case';
 import type { ViewMarketplaceSellerSales } from '../application/use-cases/view-marketplace-seller-sales.use-case';
+import type { ViewMarketplaceSellerSignUps } from '../application/use-cases/view-marketplace-seller-sign-ups.use-case';
 import type { ViewMarketplaceTodayOrders } from '../application/use-cases/view-marketplace-today-orders.use-case';
 import type { ViewMarketplaceTodaySales } from '../application/use-cases/view-marketplace-today-sales.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
@@ -99,6 +100,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly today: TodayReads,
     private readonly marketing: MarketingSections,
     private readonly perSeller: PerSellerReads,
+    private readonly sellerSignUps: ViewMarketplaceSellerSignUps,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -121,6 +123,10 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceSellerSales(context: CallContext, input: KpiPeriodInput) {
     return this.perSeller.sales.execute(context, input);
+  }
+
+  marketplaceSellerSignUps(context: CallContext, input: KpiPeriodInput) {
+    return this.sellerSignUps.execute(context, input);
   }
 
   marketplaceOrderStatus(context: CallContext, input: KpiPeriodInput) {

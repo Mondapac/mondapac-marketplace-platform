@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-cart-clear-ordered-quantity",
+  "area": "orders",
+  "title": "An item bought again before the payment event leaves the cart",
+  "desc": "When Stripe's event confirms an order, clearOrdered (cart-operations.ts) removes the ordered items from the account's cart whatever their quantity. A buyer who adds the same item again in the seconds between Pay and the event loses it without a message. Nothing is charged for it. Subtract the ordered quantity instead, and keep a line that was changed since.",
+  "src": "guest sign-up PR 4.1a, review by Sajad",
+  "date": "2026-12-26",
+  "trig": "With the next change of the cart module",
+  "prio": "پایین",
+  "status": "موکول"
+}

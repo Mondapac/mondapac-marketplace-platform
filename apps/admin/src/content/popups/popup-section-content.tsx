@@ -102,8 +102,9 @@ export function PopupContentSection({
       </ContentCard>
     );
   }
-  // No offer can be linked to a sign-up form, so its warning about a typed amount says so.
-  const numbers = form.layout === 'sign-up' ? 'no-offer' : 'offer';
+  // These words stay when a sign-up form is shown without its discount.
+  const numbers =
+    form.layout !== 'sign-up' ? 'offer' : form.offer === null ? 'sign-up' : 'sign-up-offer';
   const headline = (
     <TextField
       label={t('headline')}

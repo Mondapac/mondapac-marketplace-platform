@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-checkout-discount-box-late",
+  "area": "orders",
+  "title": "The discount code box of checkout comes late and moves the page",
+  "desc": "On a slow connection the box for a discount code shows only after the browser's read (about 3 seconds after the page). It then moves the delivery address about 120 px down on a phone and the Pay button about 90 px on a computer. Reserve its height from the first paint, or read on the server whether codes are on.",
+  "src": "guest sign-up PR 4.1a, review by Reza",
+  "date": "2026-12-26",
+  "trig": "With the next change of the checkout page",
+  "prio": "پایین",
+  "status": "موکول"
+}

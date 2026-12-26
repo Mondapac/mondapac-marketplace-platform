@@ -785,7 +785,7 @@ contact email (brief s5), read from `identity` (R-4).
 
 | Template | Trigger |
 |---|---|
-| Receipt of a submitted application (seller sign-up journey PR 0.1, 2026-12-25; handler `sellers.application-receipt-mail`): fixed text in English only (docs/design/email-standard.md), without a value of the seller's file and without a promised answer time; it tells when the application was submitted, in the seller's operating zone, and a resubmission has its own heading and subject ("We have your application again"); a button to the seller sign-in page | `business-file-submitted` of kind `onboarding` with author `seller`, while the revision is still pending. A submission Mondapac makes for a seller sends nothing (14.3) |
+| Receipt of a submitted application (seller sign-up journey PR 0.1, 2026-12-25; handler `sellers.application-receipt-mail`): fixed text in English only (docs/design/email-standard.md), without a value of the seller's file and, since PR 2.4a, with the day it is answered by when a due time is stored and still ahead; it tells when the application was submitted, in the seller's operating zone, and a resubmission has its own heading and subject ("We have your application again"); a button to the seller sign-in page | `business-file-submitted` of kind `onboarding` with author `seller`, while the revision is still pending. A submission Mondapac makes for a seller sends nothing (14.3) |
 | Identity change requested | `business-file-submitted` of kind `identity-change` |
 | Identity change approved, not approved (with the reason code's text) | The two events of 7.4 |
 | Business identity edited by an admin | `business-identity-edited` |
@@ -913,7 +913,7 @@ has the measured pace of identity's slices.
 - `POST /sellers/admin/:sellerId/review/request-changes` `{ revisionId, changes: [{ part, reason, note? }] }`, with the key of a rejection. The reviewer names the revision they read; a change of the file since then loses the version compare-and-set under the row lock, as for approve and reject, and answers `conflict.stale`. The unit ends the revision (`UPDATE … WHERE status = 'pending'`), stores the request, writes the audit row and appends the event. The same request sent again by the same reviewer, also a click at the same moment, is answered as done and writes nothing; another one is `conflict.stale`. `identity` is only read. A decision of `identity` that arrives late for that revision is logged as `sellers.decision-orphaned` and moves nothing.
 - The mail to the Seller Owner says that changes are needed, never which or why. `not-confirmed` is the one reason the server takes for the part `identifier`: no code may say that another seller holds it. A reviewer's free text is not checked for that; the form warns (PR 2.4b).
 - **The daily limit.** Each request adds one submission to the 24-hour window in which the seller next submits: the first attempt after it writes that window on the request (`extra_submission_window_at`), in the unit that counts the attempt.
-- The admin panel's server does not forward the route yet: PR 2.4b adds it with the button. **Condition for that:** the seller panel already shows the marks (PR 2.5, or a plain read-only list before it). Without it the mail sends the seller to a page that does not say what to change, and the seller spends the extra submission blind.
+- The admin panel has the button since PR 2.4b. **Condition for its release:** the seller panel already shows the marks (PR 2.5). Without it the mail sends the seller to a page that does not say what to change, and the seller spends the extra submission blind.
 - **Two releases.** Release 1: the tables, every reader, the mail handler, both panels accepting both shapes. Release 2: the use case that writes a request, and the change of meaning (3.3: every rejected seller is `not-approved`). Release 2 starts only when every API node, every worker node and both panels run release 1: an older node cannot read the status `changes-requested`, and an older seller panel tells a rejected seller who may apply again that no application is left.
 
 ### 11.11 An admin's change of the tax registration (ADR-0073 decisions 2.6, 2.7, 3.1, 3.3, 10; tax section PR 0.5)
@@ -924,6 +924,13 @@ has the measured pace of identity's slices.
 - **Sign-up.** While the register gives another answer than the application, `review.approve` is `review.tax-registration-differs`. It runs the same rule as `register.taxHold` of `review.read`. A confirmation before the approval is kept under the revision's id, which the first period then takes.
 - **Evidence.** PDF or picture, 5 MiB, scanned first (no scanner, no upload). A picture is decoded and written again. Sealed under the seller's key in private storage; served only as an attachment, audited first. Unused files go after a day, used ones after `sellers.taxEvidenceRetentionDays` of the Market.
 - Permissions `sellers.tax-registration.view` and `.manage` are protected; refused in an acting-as session.
+
+### 11.12 By when an application is answered (ADR-0071 decision 5; seller sign-up PR 2.4a)
+- `BusinessFileRevision.reviewDueAt` is set once by `submitForReview`, from N business days (admin setting, read before the write unit) and the Market's weekdays, cut-off, holidays and zone (`reviewDueAt` in `domain/review-due-time.ts`). It never moves; it ends with the revision.
+- A setting or calendar that cannot be read, or a day after the last listed holiday, gives null: the submission succeeds and nothing is promised.
+- `my-file.read` answers `submission.reviewDueAt` and `reviewLate`: the day the seller was told, in the store's zone, is over (the server's clock). The super list answers `reviewDueAt` and its `queue` order is by it, null first.
+- The holidays are the Market's `sellers.specialDayCalendar` for its own zone. It stands in for the `HolidayCalendar` ADR-0071 names, which is not built.
+- A missed due time decides nothing.
 
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
 | Need | Standard library? | Recommendation |
@@ -1073,7 +1080,7 @@ owner and, where marked, a mini-review of the identity brief (ADR-0013 decision 
 | # | Question, in plain words | Team recommendation |
 |---|---|---|
 | 1 | If we stop taking new sellers in an area (for example a suburb), should sellers already approved there keep selling? | Yes. The switch is about onboarding; stopping existing shops needs its own decision (suspension exists for that). The answer is read at approval time, not every day. **Owner answered 2026-10-07: yes (keep selling; checked at approval time). G2 blocker closed** |
-| 2 | Does the "waiting for review" page promise a review time, and who reviews at launch? (asked at G2 by the brief, with the page text) | No promised time at launch; name the reviewer and a back-up before the first real seller |
+| 2 | Does the "waiting for review" page promise a review time, and who reviews at launch? (asked at G2 by the brief, with the page text) | *Superseded: ADR-0071 decision 5 promises two business days (built in seller sign-up PR 2.4a).* No promised time at launch; name the reviewer and a back-up before the first real seller |
 | 3 | How long do we keep the data of applicants who never finish or are finally not approved? | Ask counsel; Hassan's view for counsel (G2): 6 months for applications never submitted, 12 months for finally rejected ones. Nothing is purged until the answer and 14.2 exist, and the purge must exist before seller sign-up opens in a real environment |
 
 Told, not asked: slugs are held from the first submission (T1); a submission MondaPac makes for a seller shows on the seller's page, with no mail; a seller who reached the

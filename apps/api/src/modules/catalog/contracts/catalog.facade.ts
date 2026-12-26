@@ -5,6 +5,7 @@ import type {
   NetQuantity,
   Result,
   StorageTemperature,
+  Temporal,
 } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
@@ -738,6 +739,21 @@ export interface CatalogFacade {
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<
     Result<ReadonlySet<Id<'Seller'>>, AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge>
+  >;
+
+  /**
+   * When each of the requested sellers first had a product on sale, also when it is off sale or
+   * deleted now; a seller that never had one is absent. At most 200, refused whole above. Rule
+   * `system`: for reporting's seller sign-up funnel (seller sign-up 4.2). In-process only.
+   */
+  sellersFirstOnSale(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Seller'>, Temporal.Instant>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
   >;
 
   /**

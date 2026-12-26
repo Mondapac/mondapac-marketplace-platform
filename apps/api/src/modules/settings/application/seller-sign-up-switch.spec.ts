@@ -72,7 +72,10 @@ describe('SettingsSellerSignUpSwitch', () => {
   });
 
   it('shows the admin page the same starting value, and is off by definition', () => {
-    const defaults = sellerSignUpDefaultOf((market) => market.marketId === 'ZZ');
+    const defaults = sellerSignUpDefaultOf(
+      (market) => market.marketId === 'ZZ',
+      () => 2,
+    );
     const of = (market: typeof AU) => defaults(ask(market))(SELLER_SIGN_UP_CODE);
     expect([of(AU), of(ZZ)]).toEqual(['off', 'on']);
     expect(findDefinition(SELLER_SIGN_UP_CODE)).toMatchObject({

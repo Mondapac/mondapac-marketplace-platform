@@ -703,6 +703,9 @@ model SellersBusinessFileRevision {
   sellerTermsAcceptanceId String?               @map("seller_terms_acceptance_id") @db.Uuid
   licenceStatementAcceptanceId String?          @map("licence_statement_acceptance_id") @db.Uuid
   detailsStatementVersionNo Int?                @map("details_statement_version_no")
+  /// ADR-0071 decision 5. By when the application is answered: the end of the last business day, worked
+  /// out at submission (CHECK: after created_at). NULL when no time was promised. Never updated.
+  reviewDueAt          DateTime?                @map("review_due_at") @db.Timestamptz(6)
   /// Clear IANA zone derived from the operating address only, copied at submit; NULL for a
   /// backfill revision (fail closed for the claim path).
   addressTimezone      String?                  @map("address_timezone")

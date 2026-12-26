@@ -1,6 +1,6 @@
 // Turns the OpenAPI document of the API into pages: one page for each module and kind of caller,
 // split again by the next part of the address when it would be too long to read.
-import { cellCode, code, page, plain, table } from './markdown.mjs';
+import { breakable, cellCode, cellName, code, page, plain, table } from './markdown.mjs';
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 const LONG_PAGE = 70;
@@ -91,8 +91,8 @@ function fields(schema) {
   return table(
     ['Field', 'Type', 'Required', 'Meaning'],
     Object.entries(schema.properties).map(([name, field]) => [
-      cellCode(name),
-      plain(typeOf(field)),
+      cellName(name),
+      breakable(plain(typeOf(field))),
       required.has(name) ? 'yes' : 'no',
       `${plain(field.description)}${allowed(field)}`.trim(),
     ]),
@@ -134,7 +134,7 @@ function operationBlock({ method, path, operation }, schemas) {
       table(
         ['Parameter', 'In', 'Required', 'Meaning'],
         parameters.map((one) => [
-          cellCode(one.name),
+          cellName(one.name),
           one.in,
           one.required ? 'yes' : 'no',
           `${plain(one.description)}${allowed(one.schema)}`.trim(),

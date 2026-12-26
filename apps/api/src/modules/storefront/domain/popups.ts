@@ -22,6 +22,7 @@ import {
   type SlideStatus,
   type StateFacts,
 } from './slides';
+import { parseSignUpOfferFacts, type SignUpOfferFacts } from './sign-up-offer';
 
 // The promotion popup (john, 3 Dec; design promo-popup-design-fa v2): a modal or a top bar the buyer
 // site shows by audience, page, device and timing. Content is data: plain text, one internal site
@@ -162,8 +163,8 @@ export interface SignUpArt extends SignUpPictures {
 /**
  * With the `card` layout `headline`, `ctaLabel` and `ctaPath` are always there and `picture` is
  * null; with `picture` it is the other way round, and `eyebrow`, `body` and `image` are null too. A
- * `sign-up` has a `headline`, maybe a `body`, and `benefits`, and nothing else but `dismissLabel`:
- * its button and its small print are the site's own.
+ * `sign-up` has a `headline`, maybe a `body`, `benefits` and an `offer`, and nothing else but
+ * `dismissLabel`: its button and its small print are the site's own.
  */
 export interface PopupContent {
   /** Left out of stored content while it is `card`. */
@@ -186,6 +187,11 @@ export interface PopupContent {
   readonly picture: PopupPicture | null;
   /** The offer the popup advertises: its terms line is built from the offer itself; null: none. */
   readonly offer: PopupOfferRef | null;
+  /**
+   * Of a sign-up form with an offer, which is always the first-order discount: the discount it was
+   * saved with. Written by the server ({@link withOfferFacts}) and refused from a client; null else.
+   */
+  readonly offerFacts: SignUpOfferFacts | null;
   /** Of a top bar; left out of stored content while it is `center`. */
   readonly alignment: PopupAlignment;
 }
@@ -463,7 +469,7 @@ function parsePicture(problems: Problems, path: string, value: unknown): PopupPi
 const CARD_FIELDS = ['eyebrow', 'headline', 'body', 'ctaLabel', 'ctaPath', 'image'] as const;
 
 /** The fields a sign-up form does not have: its button, small print and pages are the site's own. */
-const NOT_SIGN_UP = ['eyebrow', 'ctaLabel', 'ctaPath', 'image', 'picture', 'offer'] as const;
+const NOT_SIGN_UP = ['eyebrow', 'ctaLabel', 'ctaPath', 'image', 'picture'] as const;
 
 function parseBenefits(problems: Problems, path: string, value: unknown): string[] | null {
   if (value === undefined) return [];
@@ -565,7 +571,13 @@ export function jsonbBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
 }
 
-function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
+/** `stored`: a row of our own, which alone has the facts the server wrote (`offerFacts`). */
+function parseContent(
+  problems: Problems,
+  path: string,
+  value: unknown,
+  stored = false,
+): PopupContent | null {
   const before = problems.length;
   if (
     !closedObject(problems, path, value, [
@@ -583,6 +595,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'picture',
       'offer',
       'alignment',
+      ...(stored ? ['offerFacts'] : []),
     ])
   ) {
     return null;
@@ -604,6 +617,19 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     const label = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
     const look = oneOf(problems, at(path, 'look'), value.look ?? 'text', SIGN_UP_LOOKS);
     const art = look === null ? null : parseArt(problems, at(path, 'art'), value.art, look);
+    const offer = parseOffer(problems, at(path, 'offer'), value.offer);
+    // The only discount of somebody who makes an account: any other is for everyone, or not for them.
+    if (offer !== null && offer.kind !== 'first-order') {
+      problem(problems, at(path, 'offer'), 'not-allowed-here');
+    }
+    const factsPath = at(path, 'offerFacts');
+    let offerFacts: SignUpOfferFacts | null = null;
+    if (stored && value.offerFacts !== undefined) {
+      offerFacts = parseSignUpOfferFacts(problems, factsPath, value.offerFacts);
+    }
+    if (stored && (offer === null) !== (offerFacts === null)) {
+      problem(problems, factsPath, offer === null ? 'not-allowed-here' : 'required');
+    }
     if (problems.length > before || headline === null || benefits === null) return null;
     return {
       layout,
@@ -618,11 +644,12 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       dismissLabel: label,
       image: null,
       picture: null,
-      offer: null,
+      offer,
+      offerFacts,
       alignment: 'center',
     };
   }
-  for (const field of ['look', 'art'] as const) {
+  for (const field of ['look', 'art', 'offerFacts'] as const) {
     if (value[field] !== undefined && value[field] !== null) {
       problem(problems, at(path, field), 'not-allowed-here');
     }
@@ -664,6 +691,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       image: null,
       picture,
       offer,
+      offerFacts: null,
       alignment,
     };
   }
@@ -702,6 +730,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     image,
     picture: null,
     offer,
+    offerFacts: null,
     alignment,
   };
 }
@@ -1010,14 +1039,7 @@ export function parseDraft(
       }
     }
   }
-  // Long descriptions in many languages: said here, not by the database.
-  if (
-    content !== null &&
-    content.art !== null &&
-    jsonbBytes(storedContent(content)) > CONTENT_BYTES_MAX
-  ) {
-    problem(problems, 'content.art', 'too-large');
-  }
+  if (content !== null && isTooLarge(content)) problem(problems, 'content.art', 'too-large');
   if (format === 'top-bar' && content !== null && content.layout !== 'card') {
     problem(problems, 'content.layout', 'not-allowed-here');
   }
@@ -1144,10 +1166,30 @@ export const storedTiming = (timing: PopupTiming): Record<string, unknown> => ({
   maxViews: timing.maxViews,
 });
 
+/** Long descriptions in many languages: said here, not by the database. */
+export const isTooLarge = (content: PopupContent): boolean =>
+  content.art !== null && jsonbBytes(storedContent(content)) > CONTENT_BYTES_MAX;
+
+/** A sign-up form without its discount: the text look, since a picture may have the amount on it. */
+export const withoutDiscount = (content: PopupContent): PopupContent => ({
+  ...content,
+  look: 'text',
+  art: null,
+  offer: null,
+  offerFacts: null,
+});
+
+/** Whether a body asks for a sign-up form with an offer, whose facts are read before it is saved. */
+export const asksSignUpOffer = (body: unknown): boolean =>
+  isRecord(body) &&
+  isRecord(body.content) &&
+  body.content.layout === 'sign-up' &&
+  body.content.offer != null;
+
 /** Reads stored JSON back through the same checks; a row that no longer passes is not served. */
 export function readContent(stored: unknown): PopupContent | null {
   const problems: Problems = [];
-  const content = parseContent(problems, 'content', stored);
+  const content = parseContent(problems, 'content', stored, true);
   return problems.length === 0 ? content : null;
 }
 export function readTargeting(stored: unknown): PopupTargeting | null {

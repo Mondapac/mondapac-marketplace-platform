@@ -20,6 +20,7 @@ import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { PasswordHasher, PasswordHasherBusy } from '../ports/password-hasher';
 import type { SecondFactorRepository } from '../ports/second-factor.repository';
+import type { SellerSignUpJourneyRepository } from '../ports/seller-sign-up-journey.repository';
 import type { SellerSignUpRequestRepository } from '../ports/seller-sign-up-request.repository';
 import type { SellerSignUpSecrets } from '../ports/seller-sign-up-secrets';
 import type { RoleRepository } from '../ports/seller-team.repository';
@@ -59,6 +60,7 @@ export interface CompleteSellerSignUpDependencies
   extends FoundSellerDependencies, SellerSignInDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly sellerSignUps: SellerSignUpRequestRepository;
+  readonly sellerSignUpJourneys: SellerSignUpJourneyRepository;
   readonly sellerSignUpSecrets: SellerSignUpSecrets;
   readonly signUpSwitch: SellerSignUpSwitch;
   readonly roles: RoleRepository;
@@ -132,7 +134,7 @@ export class CompleteSellerSignUp extends UseCase<
     input: CompleteSellerSignUpInput,
   ): Promise<Result<CompleteSellerSignUpOutput, CompleteSellerSignUpFailure>> {
     const { market } = context;
-    const { policy, unitOfWork, sellerSignUps } = this.deps;
+    const { policy, unitOfWork, sellerSignUps, sellerSignUpJourneys } = this.deps;
     if (!(await this.deps.signUpSwitch.isOpen(context))) {
       return err({ code: 'seller-sign-up.closed' });
     }
@@ -203,8 +205,13 @@ export class CompleteSellerSignUp extends UseCase<
             existing === null
               ? await this.create(context, request, hashed.value, now)
               : await this.claim(context, input.client, existing, request, hashed.value, now);
-          if (!done.ok || done.value.kind === 'refused') return done;
+          if (!done.ok) return done;
+          if (done.value.kind === 'refused') {
+            await sellerSignUpJourneys.hadAccount(market, request.id);
+            return done;
+          }
           const { accountId, seller } = done.value;
+          await sellerSignUpJourneys.accountMade(market, request.id, seller.state.sellerId);
           await recordSellerFounding(this.deps, context, seller, accountId);
           await this.openSellerSession(
             context,

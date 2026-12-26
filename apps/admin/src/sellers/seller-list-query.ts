@@ -41,7 +41,8 @@ export interface Query {
   readonly pageSize: number;
 }
 
-/** The direction of a tab's own order: awaiting review oldest first, the rest newest first. */
+/** The direction of a tab's own order: awaiting review the soonest answer due first, the rest newest
+ * first. */
 export const queueDirection = (view: Tab): Direction =>
   view === 'awaiting-review' ? 'asc' : 'desc';
 
@@ -146,6 +147,7 @@ export function listBody(query: Query, paging: 'pages' | 'prev-next'): Record<st
 export const OPTIONAL_COLUMNS = [
   'owner',
   'status',
+  'due',
   'health',
   'area',
   'activity',
@@ -157,6 +159,7 @@ export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
   'owner',
   'status',
+  'due',
   'health',
   'area',
   'activity',

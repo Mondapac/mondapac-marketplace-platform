@@ -671,3 +671,14 @@ the API: the test data loaders use them, and links in mails already sent must wo
 - When the session has ended meanwhile, the page's redirect repeats the POST, so `/session-ended` answers POST too.
 - `scripts/check-credential-forms.mjs` (part of `pnpm boundaries`) enforces it. It reads each file by itself, so a
   field drawn by another file still needs a reviewer's eye.
+
+## How far a seller sign-up got (seller sign-up PR 4.2, 2026-12-26)
+
+- `identity.seller_sign_up_journeys` holds one row per sign-up with an emailed code: when it started, when the email was
+  proven, the seller that came of it, and whether the address had an account. No address, name, code or token.
+  `seller_sign_up_requests` cannot answer this: its rows live about an hour.
+- The rows are written in the unit of the step itself, so an attempt that is rolled back leaves none. A new code of a sign-up
+  still under way keeps the first start.
+- Whether the address had an account is written only once the right code is entered, and is in no answer to a visitor.
+- Reporting reads them through `IDENTITY_SELLER_SIGN_UP_JOURNEYS` (rule `system`, ids and times only).
+  `identity.purge-expired` deletes them after 35 days.

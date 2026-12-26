@@ -151,8 +151,8 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 ### F15. Rejection and submitting again (brief 4-B step 4; AC 11)
 | # | Step | Branch |
 |---|---|---|
-| 1 | After a reject, the next sign-in lands on S1 "Not approved" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
-| 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). When a reviewer asked for changes, S1 lists the asked parts and marks the changed ones (3.1b, PR 2.5); after a rejection nothing is marked | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
+| 1 | After a reject, the next sign-in lands on S1 "Not approved" (never "Changes needed", which means that a reviewer asked for changes) with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
+| 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). When a reviewer asked for changes, S1 lists the asked parts and marks the changed ones (3.1b, PR 2.5); after a rejection nothing is marked | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route. That is the only `not-approved` without one: `mayApplyAgain` is false (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
 | 3 | After submit again: S1 "Awaiting review". The previous reason stays readable on S1 until the new decision | |
 
 ### F16. Admin queue and one decision (brief 4-B; DD 7.3)
@@ -163,6 +163,8 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 | 3 | The reviewer reads the details against the register, records the named checks (and can set a recorded check back with "Undo": it counts as missing again), re-looks-up or records a manual register check where needed | `request.throttled` or `lookup.limit` on re-lookup (30 re-lookups per admin per 24 hours): inline message |
 | 4 | **Approve** (D3). Enabled only when the API's allowed-actions say so; a disabled button names the missing item beside it (3.2 P3) | Each refusal has one code and one text (5): `review.not-current-revision` ("This isn't the current submission."), `review.checks-missing`, `review.register-blocks`, `review.identifier-held` ("Another approved or suspended seller already holds this number. Open that seller", with a link; a **reviewer-only** message, the seller's answer never differs, brief s7). Also `seller-access.wrong-state`, `conflict.stale`. P3 refreshes and says what changed |
 | 5 | **Reject** opens D4 in "Application" mode: required reason text, optional prepared reason | `seller-access.reason-required` (also checked before submit) |
+| 5b | **Ask for changes** (seller sign-up PR 2.4b), between Approve and Reject, also while the register or the GST answer holds the approval. The form lists the 11 parts of `CHANGE_PARTS`; a ticked part asks for a reason and takes a note of up to 500 characters (needed for "Another reason"). The business number has one fixed reason. A standing warning says that the seller reads every word, and never to write what the register shows or that another seller has the number | `conflict.stale`: "This application changed after this page was opened. Read it again before you decide." A refused note is marked on its field; what was typed stays |
+| 5c | After the request P3 shows "Waiting for the seller" with the parts, reasons and notes, and the Decision card says that the decision waits. When the seller sends the application again, the same list stands above it as "Changes requested earlier" | |
 | 6 | Toast (the identity toasts, "Seller approved. We've emailed them." and "Application rejected. We've emailed the seller your reason.") and the next step: back to P1 on the same tab and page. P3 keeps E4 and E5 | `file.decision-in-progress`: "A decision is being recorded for this seller. Refresh in a moment." |
 
 ### F17. Bulk approve and reject (SEL-03, AC 22)
@@ -411,6 +413,12 @@ admin sees the same words; "Changes needed" and "Not approved" are two tabs.
 No review time is promised (Open 1). *ADR-0071, 2026-12-25: an answer within two business days is promised
 (decision 5). `changes-needed` means only that a reviewer asked for changes, and every rejected seller
 reads `not-approved`; `mayApplyAgain` says whether they may apply again (decision 1.8, built in PR 2.3).*
+*Seller sign-up PR 2.4a, 2026-12-26: S1 in `awaiting-review` says "We'll answer by {weekday day month} ({city} time)."
+above "Sent on …", in the store's own zone. Once that time has passed it says "This is taking longer than we said.
+We're sorry." instead. A submission without a due time shows neither line.*
+*Seller sign-up PR 2.4b, 2026-12-26: the admin sees the same day, in the store's zone, on P3 ("Answer promised by {day},
+store time ({zone})") and in the "Answer due" column of the Sellers list and its export, with a "Late" badge once that day is over.
+P3 also warns when the area takes no new sellers now (the approval stays open) and shows which documents the seller agreed to.*
 
 **Proposed S1 states, missing from the table above (finding 7b; pending Jafar/owner approval).** The 1.9.0
 frames show a time zone that cannot be resolved (S3, S6 Blocked) and a negative register result (S4, S6
@@ -676,7 +684,7 @@ sections 3.1 F13 notes and 3.2 P3); "Submitted by MondaPac" on S1 (Jafar accepte
 
 **Still open**
 1. **Review time (owner question 16.1-2).** *Answered by the owner on 2026-12-25: two business days
-   (ADR-0071 decision 5).* The spec follows the team recommendation: no promised time, and
+   (ADR-0071 decision 5; built in seller sign-up PR 2.4a).* The spec follows the team recommendation: no promised time, and
    S1 and emails say none. If the owner answers otherwise, only the `sellers.status.awaiting-review` body
    and the identity keys change. Who reviews at launch is the owner's call; the UI shows nobody's name.
 2. **Support contact (ID-UX 7.4; Jafar 6).** S1, S2 to S6 and S6's blocked rows ("Contact us"), A10 and

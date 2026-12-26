@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-sellers-first-on-sale-index",
+  "area": "catalog",
+  "title": "Index for the first time a seller had a product on sale",
+  "desc": "sellersFirstOnSale also reads deleted Offers, which no index by seller covers, so it scans the offers table once an hour per 100 sellers without a sale (25 ms at 200,000 Offers). Add (market_id, seller_id, first_published_at) WHERE first_published_at IS NOT NULL, CONCURRENTLY, in a migration of its own.",
+  "src": "docs/modules/catalog/notes.md",
+  "date": "2026-12-26",
+  "trig": "catalog.offers passes about 100,000 rows",
+  "prio": "پایین",
+  "status": "موکول"
+}

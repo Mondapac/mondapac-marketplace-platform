@@ -86,6 +86,27 @@ describe('the published Seller terms', () => {
     ]);
   });
 
+  it('shows the Show all link of a titled section, to a page of the site only', () => {
+    const section = (more: object) => [{ id: 's', columns: [{ modules: ['a'] }], ...more }];
+    const blocksOf = (more: object) =>
+      sellerTermsOf(laidOut(section(more), [words('a')]), SITE)!.blocks.map((block) => block.type);
+    expect(
+      sellerTermsOf(
+        laidOut(section({ title: 'Fees', seeAll: { path: '/sell/plans' } }), [words('a')]),
+        SITE,
+      )!.blocks,
+    ).toEqual([
+      { type: 'heading', level: 2, text: 'Fees' },
+      { type: 'show-all', title: 'Fees', href: `${SITE}/sell/plans` },
+      { type: 'heading', level: 3, text: 'a' },
+    ]);
+    // As on the site: no title, no link; never another site.
+    expect(blocksOf({ title: null, seeAll: { path: '/sell/plans' } })).toEqual(['heading']);
+    for (const seeAll of [null, { path: 'https://other.example' }, { path: '//other.example' }]) {
+      expect(blocksOf({ title: 'Fees', seeAll })).toEqual(['heading', 'heading']);
+    }
+  });
+
   it.each([
     ['leaves a module out', [{ id: 's', columns: [{ modules: ['a'] }] }]],
     ['names an unknown module', [{ id: 's', columns: [{ modules: ['a', 'b', 'x'] }] }]],

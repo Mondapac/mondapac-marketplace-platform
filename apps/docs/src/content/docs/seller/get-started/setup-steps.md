@@ -1,0 +1,81 @@
+---
+title: The setup steps
+description: Tell us about your business, your store and where you work.
+reviewed: 2026-12-26
+covers:
+  - seller:/account-setup
+  - seller:/account-setup/continue
+  - seller:/account-setup/business-details
+  - seller:/account-setup/store
+  - seller:/account-setup/address
+sources:
+  - apps/seller/messages/en.json#sellers
+  - apps/seller/src/setup/**
+---
+
+After you create your account, you see **Your seller account** with four steps. The first three ask for details. The fourth sends them to us.
+
+- <i class="i-briefcase"></i> **Where:** sign in to the seller panel. Until your store is approved, this page is your start page.
+- <i class="i-users"></i> **Who can use it:** the owner of the store.
+
+![The page Your seller account with the four steps: Your business, Your store, Where you work, and Check and send](../../../../assets/seller/account-setup.webp)
+
+## What to have ready
+
+- <i class="i-briefcase"></i> Your ABN, 11 digits, and the legal name of your business.
+- <i class="i-receipt"></i> If you are registered for GST, the date the registration started.
+- <i class="i-map-pin"></i> The address where couriers pick up your orders.
+- <i class="i-store"></i> A name for your store.
+
+You can do the steps in more than one sitting. **Save and continue** keeps your details, and **Continue** takes you back to the first step that is not finished.
+
+## Step 1: Your business
+
+![The step Your business. Fields for the ABN, the GST question, the business name and the phone number](../../../../assets/seller/setup-business.webp)
+
+1. Type your **ABN**. We check it with the Australian Business Register before we approve your store.
+2. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you.
+3. Type the **Business name**: the legal name, as on the register.
+4. Type the **Phone** number on which we can reach you. Couriers may also call it about a pickup.
+
+## Step 2: Your store
+
+1. Type the **Store name**. Customers see it. Do not copy another brand, and do not use words that claim a certificate, such as "halal".
+2. Check **Your store address**, the last part of the web address of your shop. We suggest one from the name. Choose with care: later you can change it only by asking Mondapac.
+3. Under **What do you mainly sell?**, choose one activity. It opens the right product categories for you.
+4. Add others under **Anything else?** if you need them.
+
+## Step 3: Where you work
+
+1. Start to type the street under **Search for your address** and choose your address from the list. Or select **Enter the address myself**.
+2. Add the unit or shop number if you have one.
+3. If the registered address of your business is another one, tick **My registered business address is different** and type it too.
+4. Read what the page says about your area and your **Store time**. We use this time for the cut-offs of your orders.
+
+Your full address is not on your store page. But a customer who orders for **pickup** sees your pickup address, and so does the courier. If you work from home, think about this before you choose the address.
+
+If we are not in your area yet, your details are saved. You can send your application once we open there.
+
+## Prepare your first products
+
+While you wait for an answer, you can already [add products](/seller/catalogue/add-a-product/) as drafts. Customers cannot see them. You send them for review after we approve your store.
+
+## Example: a honey maker
+
+Aisha works from home in Sunnybank and sells honey at markets.
+
+1. She types her ABN and checks it against her papers.
+2. She is not registered for GST and selects **No**.
+3. Her store name is "Aisha's Honey", and the store address becomes `aishas-honey`.
+4. She chooses the activity for honey and spreads.
+5. She picks her address from the list. The page says "We take new stores in your area."
+
+All three steps say **Done**. She goes on to [send her application](/seller/get-started/submit/).
+
+## If something goes wrong
+
+| You see                                                               | Why                                                     | What to do                                                                    |
+| --------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| "A store name with "…" in it needs our approval"                      | The name claims a certificate                           | Choose another name for now                                                   |
+| "We can't search addresses right now."                                | The address search is not available                     | Type the address yourself                                                     |
+| "We're not in your area yet."                                         | We open city by city                                    | Save your details and come back when we open there                             |

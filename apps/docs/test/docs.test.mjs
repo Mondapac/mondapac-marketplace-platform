@@ -7,7 +7,15 @@ import { contentPatterns, readAudience } from '../audience.mjs';
 import { withSwitchesOn } from '../pictures/switches.mjs';
 import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs.mjs';
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
+import {
+  areaProblems,
+  eventsIn,
+  eventWords,
+  subscriptionsIn,
+} from '../scripts/lib/architecture.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
+import { markLeadIcons } from '../scripts/lib/lead-icons.mjs';
+import { linkPictures } from '../scripts/lib/link-pictures.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
 import { cellName, plain } from '../scripts/lib/markdown.mjs';
 import { iconStyles, iconsIn, panelIcons } from '../scripts/lib/panel-icons.mjs';
@@ -15,6 +23,7 @@ import { commentOfKey } from '../scripts/lib/repo-pages.mjs';
 import { REPO } from '../scripts/lib/repo.mjs';
 import { touchedSources } from '../scripts/lib/sources.mjs';
 import { routeOf } from '../scripts/lib/subjects.mjs';
+import { labelTables } from '../scripts/lib/tables.mjs';
 import { outOfDate } from '../scripts/touched.mjs';
 
 const change = (files, before = {}, after = {}) => ({
@@ -187,6 +196,25 @@ test('every icon of the panels can stand in a page', () => {
   assert.deepEqual(iconsIn('- <i class="i-map-pin"></i> **Where:**'), ['map-pin']);
 });
 
+test('only an icon that opens a list item or a cell takes the place of the bullet', () => {
+  const first = '<li><i class="i-map-pin"></i> <strong>Delivery</strong></li>';
+  const cell = '<td align="left"> <i class="i-check"></i> Ready</td>';
+  const inside = '<li>Select <i class="i-sliders"></i> <strong>Filter</strong></li>';
+  assert.equal(markLeadIcons(first), first.replace('i-map-pin', 'i-map-pin lead'));
+  assert.equal(markLeadIcons(cell), cell.replace('i-check', 'i-check lead'));
+  assert.equal(markLeadIcons(inside), inside);
+});
+
+test('a picture that stands alone is a link to its own file, any other is left as it is', () => {
+  const alone = '<p><img alt="The page" src="/_astro/a.webp" width="1280"></p>';
+  assert.equal(
+    linkPictures(alone),
+    '<p><a class="picture" href="/_astro/a.webp"><img alt="The page" src="/_astro/a.webp" width="1280"></a></p>',
+  );
+  const inText = '<p>See <img src="/a.webp"> here</p>';
+  assert.equal(linkPictures(inText), inText);
+});
+
 test('the comment above a permission is found, and only its own', () => {
   const source =
     "/** See it. */\nexport const A = definePermission('m', { key: 'm.a.view' });\nexport const B = definePermission('m', { key: 'm.b.view' });\n";
@@ -222,7 +250,7 @@ test('the API reference: one page for each module and caller, with fields and er
     ['api/reference/wallet/admin.md', 'api/reference/wallet/site.md'],
   );
   assert.match(pages[0].text, /### Issue credit\n\n`POST \/wallet\/admin\/credits`/);
-  assert.match(pages[0].text, /\| `amount` \| integer \| yes \|/);
+  assert.match(pages[0].text, /\| <code>amount<\/code> \| integer \| yes \|/);
   assert.match(pages[0].text, /\| 403 \| access\.denied \|/);
   assert.doesNotMatch(pages[0].text, /x-market-id/);
   assert.equal(typeOf({ type: 'array', items: { type: 'string' } }), 'list of string');
@@ -233,4 +261,57 @@ test('the switches of the picture stack still exist in the Market file, and only
   const on = withSwitchesOn(config);
   assert.equal(on.loyalty.enabled, true);
   assert.throws(() => withSwitchesOn(config, ['loyalty.gone']), /not a switch/);
+});
+
+test('a table knows its kind, and each cell the name of its column', () => {
+  const tableOf = (heads, cells) =>
+    `<table><thead><tr>${heads.map((one) => `<th>${one}</th>`).join('')}</tr></thead>` +
+    `<tbody><tr>${cells.map((one) => `<td>${one}</td>`).join('')}</tr></tbody></table>`;
+
+  const wide = labelTables(
+    tableOf(['Module', 'Tables', 'Uses <b>"it"</b>'], ['<code>cart</code>', '4', 'tax']),
+  );
+  assert.match(wide, /class="mp-table-wide" style="--mp-name:4"/);
+  assert.match(wide, /<td role="cell" data-label="Tables">4<\/td>/);
+  assert.match(wide, /data-label="Uses &quot;it&quot;">tax/);
+  assert.match(wide, /<thead role="rowgroup"><tr role="row"><th role="columnheader">Module/);
+
+  assert.match(
+    labelTables(tableOf(['Name', 'Meaning'], ['<code>A</code>', 'b'])),
+    /mp-table-names"/,
+  );
+  assert.match(labelTables(tableOf(['Status', 'When'], ['200', 'Done'])), /mp-table-plain"/);
+  assert.equal(labelTables('<p>No table</p>'), '<p>No table</p>');
+});
+
+test('a long name may go to a new line only where a word of it starts', () => {
+  assert.equal(cellName('priceBeforeTax'), '<code>price<wbr>Before<wbr>Tax</code>');
+  assert.equal(cellName('a<wbr>'), '<code>a&lt;wbr></code>');
+});
+
+test('every module of the API has its place on the map of the modules', () => {
+  assert.deepEqual(areaProblems(), []);
+  const areas = [{ modules: { cart: '', gone: '' } }, { modules: { cart: '' } }];
+  assert.deepEqual(areaProblems(['cart', 'tax'], areas), [
+    'tax is in no area',
+    'gone is no module',
+    'cart is twice',
+  ]);
+});
+
+test('the map of the events reads what a module listens to, also through a helper or a list', () => {
+  const file = `
+    import { OrderPaid, type OrderView, CardRefunded } from '../../../ordering';
+    import { SpendCapReached as CapReached } from '../../../assistant/contracts/notice';
+    subscription({ name: 'a', event: OrderPaid }), mail(CapReached)
+    // CardRefunded is for later
+    handle(event: DomainEvent)`;
+  const events = eventsIn([
+    ...['OrderPaid', 'CardRefunded', 'SpendCapReachedEvent'].map(
+      (name) => `export const ${name} = defineEvent({ version: 1 });`,
+    ),
+    "export { SpendCapReachedEvent as SpendCapReached } from '../domain/events';",
+  ]);
+  assert.deepEqual(subscriptionsIn(file, events), ['OrderPaid', 'SpendCapReached']);
+  assert.equal(eventWords('SeoIndexingChangedV2Event'), 'seo indexing changed');
 });

@@ -16,9 +16,9 @@ import { PopupEditor } from './popup-editor.tsx';
 import { formOf, mapProblems, requestOf, validate } from './popup-form.ts';
 import { PopupNew } from './popup-new.tsx';
 import { PopupReviewDialog } from './popup-review-dialog.tsx';
-import type { PopupDetail, PopupVersion } from './popup-types.ts';
+import type { PopupDetail, PopupOfferView, PopupVersion } from './popup-types.ts';
 
-// The sign-up form as a popup (guest sign-up PR 1.1): its own sections, no offer, guests only, a
+// The sign-up form as a popup (guest sign-up PR 1.1): its own sections, the first-order discount or none, guests only, a
 // page of the visit it opens from, and maybe no end date.
 
 const call = vi.mocked(callApi);
@@ -128,7 +128,7 @@ describe('a sign-up form in the editor', () => {
     for (const label of ['Button label', 'Small line above the headline', 'Upload a picture']) {
       expect(screen.queryByLabelText(new RegExp(`^${label}`, 'u'))).toBeNull();
     }
-    expect(screen.getByText('A sign-up form has no offer.')).toBeTruthy();
+    expect(screen.getByText('The form promises no discount.')).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'After a few seconds' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'End with the offer' })).toBeNull();
     expect(screen.getByText('Only guests see it: people who are not logged in.')).toBeTruthy();
@@ -320,5 +320,141 @@ describe('a sign-up form in the review', () => {
     expect(messageOf(refused('content.layout'))).toBe('sign-up-not-served');
     expect(messageOf(refused('content.layout', 'switched-off'))).toBe('sign-up-off');
     expect(messageOf(refused('targeting.areas[0]'))).toBe('target-not-served');
+  });
+});
+
+describe('its first-order discount (guest sign-up PR 3.1)', () => {
+  const ref = { kind: 'first-order' } as const;
+  const discount = (patch: Partial<PopupOfferView> = {}): PopupOfferView => ({
+    ref,
+    status: 'found',
+    state: 'live',
+    heldBy: null,
+    label: null,
+    startsAt: null,
+    endsAt: null,
+    timeZone: ZONE,
+    offerText: '$10 off',
+    terms: 'First order only · Min. spend $35.',
+    ...patch,
+  });
+  const PICTURE = '01990000-0000-7000-8000-000000000001';
+  const withOffer = (view: PopupOfferView, patch: Partial<PopupDetail> = {}, art = false) => {
+    const draft = version();
+    const picture = { desktop: { ref: PICTURE }, phone: null, description: '$10 off' };
+    const look = art ? { look: 'designed' as const, art: { ...picture, byLanguage: {} } } : {};
+    return detail({
+      draft: { ...draft, content: { ...draft.content!, ...look, offer: ref } },
+      offers: { 'first-order': view },
+      ...patch,
+    });
+  };
+  const approval = (popup: PopupDetail) => {
+    show(
+      <PopupReviewDialog
+        open
+        popup={popup}
+        zone={ZONE}
+        categories={{ rowOf: () => null, pathOf: () => [] } as never}
+        marketId="AU"
+        csrfToken="csrf-1"
+        onClose={() => {}}
+        onDone={() => {}}
+        onStale={() => {}}
+      />,
+    );
+    return within(screen.getByRole('dialog'));
+  };
+
+  it('is the only offer to choose, and is sent without its amount', async () => {
+    editor(detail({ pending: false }));
+    const kinds = within(screen.getByRole('radiogroup', { name: 'Offer to advertise' }));
+    expect(kinds.getAllByRole('radio').map((each) => each.textContent)).toEqual([
+      'None',
+      'First-order discount',
+    ]);
+    fireEvent.click(kinds.getByRole('radio', { name: 'First-order discount' }));
+    expect(screen.getByText(/guests see the form as text only, without it\.$/u)).toBeTruthy();
+    fill(/^Headline/u, 'Get $10 off');
+    expect(screen.getByText(/this text stays when the discount stops/u)).toBeTruthy();
+    press('Save to draft');
+    await waitFor(() => expect(sent('PUT')).toBeDefined());
+    const { content, endsWithOffer } = sent('PUT') as Record<string, object>;
+    expect(content).toMatchObject({ offer: ref });
+    expect(content).not.toHaveProperty('offerFacts');
+    expect(endsWithOffer).toBe(false);
+  });
+
+  it.each([
+    ['tax-ruling', /wait for the GST ruling.*It can be approved after the ruling/u],
+    ['budget-used-up', /budget of the discount is used up.*You can approve the form now/u],
+    ['first-order-off', /cannot be approved now/u],
+  ])(
+    'says what guests see while it is held by %s, in the editor and the approval',
+    (heldBy, words) => {
+      const popup = withOffer(discount({ state: 'held', heldBy }));
+      editor(popup);
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(screen.queryByText(/Hidden on the site/u)).toBeNull();
+      cleanup();
+      expect(approval(popup).getByText(words)).toBeTruthy();
+    },
+  );
+
+  it('is saved again as it is when the discount was changed', async () => {
+    const popup = withOffer(discount(), { signUpOfferChanged: true, pending: false });
+    const asked = approval(popup);
+    expect(asked.getByText(/was changed after this form was saved, so/u)).toBeTruthy();
+    expect(asked.queryByText('The discount is running.')).toBeNull();
+    expect(asked.getByText(/The system does not read the texts/u)).toBeTruthy();
+    cleanup();
+    editor(popup);
+    press('Save with the new discount');
+    await waitFor(() => expect(sent('PUT')).toMatchObject({ content: { offer: ref } }));
+  });
+
+  it('says why no discount can be linked while promotions are off', async () => {
+    const off = discount({ state: 'held', heldBy: 'promotions-off' });
+    const body = { promotions: 'off', firstOrder: off, platform: [], more: false, chosen: null };
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        (path.includes('/popups/offers')
+          ? { ok: true, status: 200, body }
+          : { ok: false, failure: { status: 503, code: 'network' } }) as never,
+      ),
+    );
+    editor(detail({ pending: false }));
+    expect(await screen.findByText(/so no discount can be linked/u)).toBeTruthy();
+  });
+
+  it('says that a live form is shown without it', () => {
+    const live = withOffer(discount({ state: 'held', heldBy: 'tax-ruling' })).draft;
+    editor(detail({ draft: null, live, attention: ['sign-up-without-offer'] }));
+    expect(screen.getByText('Guests see this form without its discount')).toBeTruthy();
+  });
+
+  it('gives the approver the amount to compare the pictures with', () => {
+    expect(
+      approval(withOffer(discount(), {}, true)).getByText(
+        /exactly this one: \$10 off\. First order only · Min\. spend \$35\./u,
+      ),
+    ).toBeTruthy();
+    cleanup();
+    const unread = discount({ status: 'unavailable', state: 'unknown', offerText: null });
+    expect(
+      approval(withOffer(unread, {}, true)).getByText(/cannot be checked against it/u),
+    ).toBeTruthy();
+  });
+
+  it('says why an approval is refused', () => {
+    const refused = (code: string): ApiFailure => ({
+      status: 422,
+      code: 'storefront.popup-target-invalid',
+      details: { fields: [{ path: 'content.offer', code }] },
+    });
+    expect(messageOf(refused('tax-ruling'))).toBe('offer-tax-ruling');
+    expect(messageOf(refused('changed'))).toBe('offer-changed');
+    expect(messageOf(refused('first-order-off'))).toBe('offer-held');
+    expect(messageOf(refused('not-found'))).toBe('offer-invalid');
   });
 });

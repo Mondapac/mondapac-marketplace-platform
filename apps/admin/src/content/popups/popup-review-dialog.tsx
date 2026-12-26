@@ -162,6 +162,13 @@ export function PopupReviewDialog({
                 art={art}
                 marketId={marketId}
                 phones={draft.targeting?.devices !== 'desktop'}
+                offer={
+                  draftRef === null
+                    ? null
+                    : draftOffer?.offerText == null
+                      ? 'unknown'
+                      : `${draftOffer.offerText}. ${draftOffer.terms ?? ''}`
+                }
               />
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
@@ -190,12 +197,20 @@ export function PopupReviewDialog({
               categories={categories}
               csrfToken={csrfToken}
             />
-            {draftOffer === undefined ? null : <PopupOfferState view={draftOffer} zone={zone} />}
+            {draftOffer === undefined ? null : (
+              <PopupOfferState
+                view={draftOffer}
+                zone={zone}
+                signUp={signUp}
+                changed={popup.signUpOfferChanged === true}
+              />
+            )}
             <section aria-labelledby={checksId} className="flex flex-col gap-2">
               <h3 id={checksId} className="text-sm font-semibold text-fg">
                 {t('checks')}
               </h3>
               <p className="text-sm">{t('checks-body')}</p>
+              {signUp ? <p className="text-sm">{t('checks-sign-up')}</p> : null}
             </section>
             {signUp ? (
               <Banner tone="attention" title={t(off ? 'sign-up-off-title' : 'sign-up-first-title')}>
@@ -257,11 +272,14 @@ function PopupReviewArt({
   art,
   marketId,
   phones,
+  offer,
 }: {
   readonly art: SignUpArt;
   readonly marketId: string;
   /** The form shows on phones at all. */
   readonly phones: boolean;
+  /** The discount the pictures may promise, with its terms; null: none. */
+  readonly offer: 'unknown' | (string & {}) | null;
 }) {
   const t = useTranslations('content.popups.dialog.approve');
   const tr = useTranslations('content.popups.review');
@@ -317,7 +335,13 @@ function PopupReviewArt({
           </section>
         );
       })}
-      <p className="m-0 text-sm text-fg">{t('art-words')}</p>
+      <p className="m-0 text-sm text-fg">
+        {offer === null
+          ? t('art-words')
+          : offer === 'unknown'
+            ? t('art-words-offer-unknown')
+            : t('art-words-offer', { offer })}
+      </p>
     </div>
   );
 }

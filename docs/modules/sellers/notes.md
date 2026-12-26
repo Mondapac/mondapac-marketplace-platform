@@ -348,7 +348,7 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   layout. If it cannot draw a part of it, it offers no ticks and nobody can submit: keep pictures and modules
   other than text and questions out of the Seller terms. New words for the details statement need a new number (`domain/submission-agreement.ts`).
 - **Older applications.** A revision from before has no agreement and can still be approved.
-- **Not shown to an admin yet.** The reviewer's page shows it in PR 2.4b (`legal`'s `sellerAcceptanceOf`).
+- **Shown to the reviewer** since PR 2.4b, see "The reviewer's page" below.
 - **Deploy.** Publish the Seller terms, then migration, API and worker, then the seller panel at once: the panel
   from before cannot submit.
 
@@ -390,8 +390,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **Release 2 changes a meaning.** Every rejected seller is under "Not approved"; `mayApplyAgain` says who may
   submit again. "Changes needed" holds only sellers a reviewer asked, is read from the seller files and needs no
   `identity.seller-access.view`. Its count is in `counts`, no longer in `stateCounts`.
-- **No button yet.** The admin panel's server forwards the route from PR 2.4b on. That waits until the seller panel
-  shows the marks (PR 2.5, or a plain list before it): the mail says "sign in to see what to change".
+- **The button** is in the admin panel since PR 2.4b. It goes live only after the seller panel that shows the marks
+  (PR 2.5): the mail says "sign in to see what to change".
 
 ## The seller fixes only what was asked (ADR-0071 decision 1; seller sign-up PR 2.5, 2026-12-26)
 
@@ -406,6 +406,22 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **Panel.** `src/setup/asked-changes.ts` maps a part to its step; `?fix=<part>` opens the step on the field. A part
   the panel does not know shows as "Another detail" with its note and no link. An API without `changed` shows the list without marks or a count.
 - **Release.** API and worker, then the seller panel; no migration. After that the admin button (PR 2.4b) may go live.
+
+## The reviewer's page: Ask for changes, the promised day, the agreement (seller sign-up PR 2.4b, 2026-12-26)
+
+- **Ask for changes.** `apps/admin/src/sellers/ask-changes-form.tsx`, third button of the Decision card; `ux.md` F16. The
+  card shows only for a `pending` submission: one sent back waits for the seller. The part `identifier` has no choice of reason.
+- **The promised day.** `review.read` answers `reviewDueAt` and `answerLate` for a pending revision; the Sellers lists answer
+  `answerLate` beside `reviewDueAt`, and the export has "Answer due" (UTC, like its other times). Late is always `isAnswerLate`.
+- **A closed area** (`serviceAreaClosed`: the postcode's area takes no new sellers now) warns and blocks nothing. A postcode
+  in no area still refuses the approval.
+- **What the seller agreed to** (`agreement`) comes from `legal` under the reviewer's own key `legal.seller-acceptance.view`,
+  which Onboarding and Compliance holds since version 10 of the role. States: `recorded`, `none` (older than the question),
+  `hidden` (no key), `unavailable`, `missing`. `missing` is a fault: the revision names a record that is not there; it is
+  logged as `sellers.review-read.agreement` and shown as critical. No state keeps the page from opening.
+- **The Seller terms.** The page editor warns when the page holds a picture or a module the seller panel cannot draw, and the
+  seller's terms dialog now has a section's "Show all" link.
+- **Release:** API and worker (they seed the role), then the seller and admin panels; no migration. The panel works with an older API.
 
 ## The GST card of the admin seller page (ADR-0073; tax section PR 0.5, 2026-12-25)
 
@@ -454,6 +470,28 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **Deploy:** the migration, API and worker, then the seller panel: an older API refuses `expectedVersion` as an unknown
   field. Rolling the panel back is safe.
 
+## By when an application is answered (ADR-0071 decision 5; seller sign-up PR 2.4a, 2026-12-26)
+
+- **The rule** is `domain/review-due-time.ts`: N business days in the Market's zone. The day of the submission does not
+  count, and a submission from the cut-off on, on a business day, counts as one of the next calendar day. The due time is
+  23:59:59 local time of the last day, so daylight saving never shifts the day.
+- **Where the parts come from.** N is the admin setting `seller-application-answer-days` (1 to 10; Settings > Sellers >
+  Seller sign-up), whose start value is `sellers.reviewAnswer.days` of the Market configuration. Weekdays and cut-off come from
+  `sellers.reviewAnswer`, holidays from the Market's holiday list, all in configuration.
+- **Stored once** as `review_due_at` of the revision, at submit. Nothing moves it: not a new setting, not a new holiday.
+  A withdrawal, a request for changes or a decision ends it with the revision, and the next submission gets its own.
+- **No promise when it cannot be kept.** When the setting cannot be read, or the count runs past the last holiday on the
+  list, the submission succeeds with NULL and the log says `sellers.my-file-submit.no-answer-time`. Then no page and no mail
+  names a day. **Add the holidays of the next year before the list ends**, or promises stop by themselves.
+- **Shown** on the seller's home and in the receipt mail, in the zone of the store, which is named. The mail leaves the day
+  out if it is already past when the mail is sent. Late is decided on the server's clock, once that whole day is over in
+  the zone of the store (`isAnswerLate`), so a store ahead of the Market is not told "late" on the promised day.
+- **The admin queue** of the super list sorts by the due time: soonest first with "no due time" at the top: those are
+  older than the column, or nothing was promised, and must not be lost behind the others. The older cursor list keeps the order of submission.
+- **A missed due time decides nothing.** The reminder to the reviewers (decision 5.4) is
+  `FE-20261226-seller-answer-overdue-reminder`; the reviewer's page shows the due time (PR 2.4b).
+- **Deploy:** the migration, API and worker, then the panels. Each panel also works with an older API.
+
 ## The address search of the setup (seller sign-up PR 1.6, 2026-12-26)
 
 - **Screens:** `ux.md` 3.1b. The search is the buyer site's (Mapbox Geocoding); the URLs, the mapping and the limiter
@@ -471,3 +509,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **Switch:** `MAPBOX_SEARCH_TOKEN` and `MAPBOX_COUNTRIES` of the panel (`SELLER_MAPBOX_*` in production), a token of its
   own; a public token (`pk.`) with the default scopes is enough. **Set the usage alert in the Mapbox account before
   the token.** Empty: no search, and the page is a form to type in. A malformed value stops the panel at start-up.
+
+## When a seller reached each setup step (seller sign-up PR 4.2, 2026-12-26)
+
+`SELLER_SETUP_PROGRESS` (rule `system`, at most 100 ids) answers when a seller completed each setup step, sent the file for
+the first time and was first approved. Only for reporting's sign-up funnel: ids and times, nothing of the file.

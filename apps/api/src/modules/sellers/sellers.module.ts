@@ -138,6 +138,7 @@ import {
   SellerTaxReadinessController,
   SellerTaxRegistrationController,
 } from './presentation/tax-registration.controller';
+import { SETUP_PROGRESS_READER } from './application/ports/setup-progress.reader';
 import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
@@ -256,6 +257,7 @@ import { ViewOfferReviewFlagsUseCase } from './application/use-cases/view-offer-
 import { SellerOfferReviewFlagsController } from './presentation/offer-review-flags.controller';
 import { SettingsModule } from '../settings';
 import { MARKET_HOURS_SOURCE } from './application/ports/market-hours';
+import { REVIEW_ANSWER_POLICY } from './application/ports/review-answer-policy';
 import { STORE_HOURS_LIMITS_POLICY } from './application/ports/store-hours-limits-policy';
 import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.repository';
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
@@ -391,6 +393,7 @@ import type { SellerFileRepository } from './application/ports/seller-file.repos
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
+import { SellerSetupProgressQuery } from './application/use-cases/seller-setup-progress.use-case';
 import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
 import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
@@ -398,6 +401,10 @@ import { SellingEligibility } from './application/use-cases/selling-eligibility.
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
 import { SELLERS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { APPROVED_SELLER_ZONES } from './contracts/approved-seller-zones.contract';
+import {
+  SELLER_SETUP_PROGRESS,
+  type SellerSetupProgressReader,
+} from './contracts/seller-setup-progress.contract';
 import {
   SELLER_TAX_REGISTRATION,
   type SellerTaxRegistrationReader,
@@ -505,6 +512,7 @@ const PORT = {
   taxReasons: TAX_REASON_CIPHER,
   placedOrders: SELLER_PLACED_ORDERS,
   taxRegistrations: TAX_REGISTRATION_READER,
+  setupProgress: SETUP_PROGRESS_READER,
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
   auditTrail: AUDIT_TRAIL_READER,
@@ -532,6 +540,7 @@ const PORT = {
   platformOrderAlerts: PLATFORM_ORDER_ALERTS,
   storeHours: STORE_HOURS_REPOSITORY,
   storeHoursLimits: STORE_HOURS_LIMITS_POLICY,
+  reviewAnswer: REVIEW_ANSWER_POLICY,
   marketHours: MARKET_HOURS_SOURCE,
   openOrders: STORE_OPEN_ORDERS,
   laterMethods: LATER_ORDER_METHODS,
@@ -579,6 +588,7 @@ const PORT = {
   serviceAreaSeeds: ServiceAreaSeeds,
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
   documents: SELLER_ACCEPTANCE_FACADE,
+  acceptances: SELLER_ACCEPTANCE_FACADE,
   sellerCounts: AREA_SELLER_COUNTS,
   areaStamps: SELLER_AREA_STAMPS,
   serviceAreaRules: SERVICE_AREA_RULES,
@@ -1205,6 +1215,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(MyFileSubmit, {
       changesRequests: true,
       documents: true,
+      reviewAnswer: true,
       unitOfWork: true,
       files: true,
       slugs: true,
@@ -1246,6 +1257,7 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(SellerTaxRegistration, { unitOfWork: true, taxRegistrations: true }),
+    useCaseProvider(SellerSetupProgressQuery, { unitOfWork: true, setupProgress: true }),
     useCaseProvider(ApprovedSellerZones, { unitOfWork: true, revisions: true }),
     useCaseProvider(ApprovedSellerZonesSystem, { unitOfWork: true, revisions: true }),
     // Slice 7a-read, the review page (design 6.2, 8.3, 9): decrypts one seller's revisions under
@@ -1261,6 +1273,7 @@ const REVIEW_DECISION_PORTS = {
       registerPolicy: true,
       taxRecords: true,
       reviewChecks: true,
+      acceptances: true,
       accessReader: true,
       identifierSchemes: true,
       onboardingAreas: true,
@@ -1797,6 +1810,7 @@ const REVIEW_DECISION_PORTS = {
       transport: true,
       mailTexts: true,
       mailPolicy: true,
+      clock: true,
     }),
     // ADR-0071 decision 1.7: changes are needed, never which or why.
     useCaseProvider(SendChangesRequestedMail, {
@@ -2274,6 +2288,13 @@ const REVIEW_DECISION_PORTS = {
           registration.execute(context, { sellerIds, at }),
       }),
     },
+    {
+      provide: SELLER_SETUP_PROGRESS,
+      inject: [SellerSetupProgressQuery],
+      useFactory: (progress: SellerSetupProgressQuery): SellerSetupProgressReader => ({
+        setupProgressOf: (context, sellerIds) => progress.execute(context, { sellerIds }),
+      }),
+    },
     useCaseProvider(PurgeExpired, { unitOfWork: true, counters: true, clock: true }),
     useCaseProvider(SweepOrphanStoreImageFiles, {
       unitOfWork: true,
@@ -2444,6 +2465,7 @@ const REVIEW_DECISION_PORTS = {
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
     SELLER_TAX_REGISTRATION,
+    SELLER_SETUP_PROGRESS,
     STORE_TEXT_CLAIM_CHECK,
     BUSINESS_ACTIVITY_DIRECTORY,
     CULTURE_DIRECTORY,

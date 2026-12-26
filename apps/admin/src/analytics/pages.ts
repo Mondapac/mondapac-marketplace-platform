@@ -94,6 +94,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'top-sellers': money,
       'access-state': { allOf: [SELLER_ACCESS_PERMISSION, KPI_SELLERS_PERMISSION] },
       'at-risk': KPI_SELLERS_PERMISSION,
+      'sign-ups': { allOf: [SELLER_ACCESS_PERMISSION, KPI_SELLERS_PERMISSION] },
     },
     highlight: 'with-orders',
     ready: true,

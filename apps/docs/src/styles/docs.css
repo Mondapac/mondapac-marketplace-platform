@@ -189,38 +189,79 @@ header.header > div:first-child {
   overflow-wrap: anywhere;
 }
 
-/* A name with its meaning: the table always fits the page, and is a list on a phone. */
-.sl-markdown-content table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child) {
+/* Tables. src/middleware.js puts the classes and the labels on them; scripts/check-layout.mjs measures
+   every table of the built site. Wide page: a column is as wide as its content needs. Narrow page: a
+   table of three or more columns, or of names with their meaning, is a list with one block a row. */
+.sl-markdown-content {
+  container-type: inline-size;
+}
+.sl-markdown-content table[class^='mp-table'] {
   display: table;
-  table-layout: fixed;
   width: 100%;
 }
-.sl-markdown-content table:has(td:first-child > code:first-child) th:first-child {
-  width: 40%;
-  min-width: 10rem;
+.sl-markdown-content .mp-table-names {
+  table-layout: fixed;
 }
-@media (max-width: 50rem) {
-  .sl-markdown-content
-    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
-    :is(tbody, tr, td) {
+.sl-markdown-content .mp-table-names th:first-child {
+  width: 40%;
+}
+/* A short code stays whole; a long name breaks only where its parts end. */
+.sl-markdown-content .mp-table-wide td:first-child code {
+  overflow-wrap: break-word;
+}
+/* --mp-name is the length of the longest name of the column, at most 22 characters. */
+.sl-markdown-content .mp-table-wide[style] td:first-child {
+  min-width: calc(var(--mp-name) * 0.52rem + 1.75rem);
+}
+.sl-markdown-content .mp-table-wide td:last-child {
+  min-width: 11rem;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content .mp-table-wide td[data-label='Type'] {
+  min-width: 8rem;
+}
+@container (max-width: 40rem) {
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names),
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names) :is(tbody, tr, td) {
     display: block;
   }
-  .sl-markdown-content
-    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
-    thead {
-    display: none;
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .sl-markdown-content
-    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
-    td {
-    border: 0;
-    padding: 0.25rem 0;
-  }
-  .sl-markdown-content
-    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
-    tr {
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names) tr {
+    margin: 0;
     padding-block: 0.75rem;
     border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names) td[role] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    margin: 0;
+    padding: 0.2rem 0;
+    border: 0;
+  }
+  .sl-markdown-content .mp-table-wide td:first-child {
+    font-weight: 600;
+  }
+  .sl-markdown-content .mp-table-wide td[role]:not(:first-child) {
+    position: relative;
+    min-height: 1.75em;
+    padding-inline-start: 7.5rem;
+  }
+  .sl-markdown-content .mp-table-wide td:not(:first-child)::before {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 7rem;
+    color: var(--sl-color-gray-3);
+    content: attr(data-label);
+    content: attr(data-label) / '';
+  }
+  .sl-markdown-content .mp-table-wide td:empty {
+    display: none;
   }
 }
 
@@ -234,19 +275,30 @@ i[class^='i-'] {
   background: currentcolor;
   mask: var(--icon) center / contain no-repeat;
 }
-.sl-markdown-content :is(li, td) > i[class^='i-']:first-child {
+/* Starlight puts space under the last element of a list item; under an icon it breaks the line. */
+.sl-markdown-content i[class^='i-'] {
+  margin-block: 0;
+}
+.sl-markdown-content :is(li, td) > i.lead {
   margin-inline-end: 0.35em;
   color: var(--sl-color-text-accent);
 }
 /* In a narrow cell the words wrap beside the icon, not under it. */
-.sl-markdown-content td:has(> i[class^='i-']:first-child) {
+.sl-markdown-content td:has(> i.lead) {
   position: relative;
   padding-inline-start: 1.7em;
 }
-.sl-markdown-content td > i[class^='i-']:first-child {
+.sl-markdown-content td > i.lead {
   position: absolute;
   inset-inline-start: 0;
   margin: 0.25em 0 0;
+}
+/* A table shown as a list of blocks has no narrow cells: there the icon stands in the line. */
+@container (max-width: 40rem) {
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names) td > i.lead {
+    position: static;
+    margin: 0 0.35em 0 0;
+  }
 }
 /* Windows high contrast replaces backgrounds, and the background is the icon. */
 @media (forced-colors: active) {
@@ -258,15 +310,15 @@ i[class^='i-'] {
     background: LinkText;
   }
 }
-/* An icon takes the place of the bullet. */
-.sl-markdown-content ul > li:has(> i[class^='i-']:first-child) {
+/* An icon that opens the item takes the place of the bullet (scripts/lib/lead-icons.mjs). */
+.sl-markdown-content ul > li:has(> i.lead) {
   list-style: none;
 }
-.sl-markdown-content ul:has(> li > i[class^='i-']:first-child) {
+.sl-markdown-content ul:has(> li > i.lead) {
   padding-inline-start: 1.7em;
 }
-.sl-markdown-content ul > li > i[class^='i-']:first-child {
-  margin-inline: -1.7em 0.5em;
+.sl-markdown-content ul > li > i.lead {
+  margin-inline: -1.7em 0.25em;
 }
 .sidebar-content .large i,
 .mp-guides i {

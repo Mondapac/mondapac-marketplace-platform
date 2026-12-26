@@ -19,17 +19,28 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { DraftProgressRead } from '../application/use-cases/draft-progress-read.use-case';
-import { ReviewRead, type ReviewRevisionView } from '../application/use-cases/review-read.use-case';
+import {
+  ReviewRead,
+  type ReviewAcceptance,
+  type ReviewAgreementView,
+  type ReviewRevisionView,
+} from '../application/use-cases/review-read.use-case';
 import { ReviewChecklistRead } from '../application/use-cases/review-checklist-read.use-case';
 import { DraftProgressBody } from './draft-progress.dto';
 import { changesRequestedBody } from './changes-requested.dto';
 import { errorOf } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
-import { ReviewChecklistBody, ReviewReadBody, ReviewRevisionBody } from './review-read.dto';
+import {
+  ReviewAgreementBody,
+  ReviewChecklistBody,
+  ReviewReadBody,
+  ReviewRevisionBody,
+} from './review-read.dto';
 
 const revisionBody = (view: ReviewRevisionView): ReviewRevisionBody => ({
   ...view,
   createdAt: view.createdAt.toString(),
+  reviewDueAt: view.reviewDueAt?.toString() ?? null,
   taxRegistration:
     view.taxRegistration === null
       ? null
@@ -42,6 +53,27 @@ const revisionBody = (view: ReviewRevisionView): ReviewRevisionBody => ({
     checkedAt: view.registerAtSubmission.checkedAt?.toString() ?? null,
   },
 });
+
+function agreementBody(view: ReviewAgreementView): ReviewAgreementBody {
+  if (view.state !== 'recorded') {
+    return {
+      state: view.state,
+      sellerTerms: null,
+      licenceStatement: null,
+      detailsStatementVersionNo: null,
+    };
+  }
+  const body = ({ versionNo, acceptedAt }: ReviewAcceptance) => ({
+    versionNo,
+    acceptedAt: acceptedAt.toString(),
+  });
+  return {
+    state: view.state,
+    sellerTerms: body(view.sellerTerms),
+    licenceStatement: body(view.licenceStatement),
+    detailsStatementVersionNo: view.detailsStatementVersionNo,
+  };
+}
 
 /**
  * The review page of one seller over HTTP (sellers design 6.2 `review.read`, 8.3; slice 7a-read).
@@ -235,6 +267,7 @@ export class ReviewReadController {
                 recordedAt: view.register.manualCheck.recordedAt.toString(),
               },
       },
+      agreement: agreementBody(view.agreement),
       decisionInProgress: view.decisionInProgress,
       changesRequested: changesRequestedBody(view.changesRequested),
     };
