@@ -34,6 +34,7 @@ import type {
   OrdersByStateAnswer,
   RunningDiscountsAnswer,
   SellerSignUpsAnswer,
+  PointsProgramAnswer,
   ShopReferralsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
@@ -72,6 +73,7 @@ const PROMO_MANAGE = 'promotions.promotion.manage' as PermissionKey;
 const CAMPAIGN_VIEW = 'marketing.campaign.view' as PermissionKey;
 const FRIENDS_VIEW = 'promotions.referral.view' as PermissionKey;
 const SHOPS_VIEW = 'marketing.seller-referral.view' as PermissionKey;
+const POINTS_VIEW = 'loyalty.program.view' as PermissionKey;
 const DELIVERY = 'reporting.delivery-report.view' as PermissionKey;
 const TARGET = 'settings.monthly-revenue-target.view' as PermissionKey;
 
@@ -338,6 +340,25 @@ const shopReferrals: ShopReferralsAnswer = {
     reached: 3,
     held: 1,
     rewards: { count: 3, amount: null },
+  },
+};
+const pointsProgram: PointsProgramAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  points: {
+    status: 'available',
+    name: 'Mondapoint',
+    open: true,
+    given: 96_200n,
+    used: 42_000n,
+    usedBp: 4366,
+    owed: { points: 318_400n, amount: 318_400n, passed: false },
+    pending: 18_900n,
+    ending: { days: 30, members: 3, points: null },
+    members: 2_338,
+    levels: [{ programId: 'c1', programName: 'Club', name: 'Gold', members: 88 }],
+    withoutLevel: 2_250,
   },
 };
 const campaignLinkSales: CampaignLinkSalesAnswer = {
@@ -754,6 +775,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('shop-referrals');
         return Promise.resolve(ok(shopReferrals));
       },
+      marketplacePointsProgram: () => {
+        asked.push('points-program');
+        return Promise.resolve(ok(pointsProgram));
+      },
       marketplaceOperations: (_context, input) => {
         asked.push('operations');
         inputs.push(input);
@@ -841,6 +866,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'campaign-link-sales': { at: (a) => a.campaignLinkSales, reads: ['campaign-link-sales'] },
       'friend-referrals': { at: (a) => a.friendReferrals, reads: ['friend-referrals'] },
       'shop-referrals': { at: (a) => a.shopReferrals, reads: ['shop-referrals'] },
+      'points-program': { at: (a) => a.pointsProgram, reads: ['points-program'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
       'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
       commission: { at: (a) => a.commission, reads: ['commission'] },
@@ -911,6 +937,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         'net-revenue',
         'commission',
         'guest-sign-ups',
+        'points-program',
         'seller-sign-ups',
       ];
       const usual = NAMES.filter((name) => !byName.includes(name));
@@ -920,6 +947,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       for (const name of usual) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
       expect([answer.highlights, answer.netRevenue, answer.commission]).toEqual([null, null, null]);
       expect(answer.sellerSignUps).toBeNull();
+      expect(answer.pointsProgram).toBeNull();
       expect(adminKpisBody({ ...answer, operations: null })).toMatchObject({
         highlights: null,
         netRevenue: null,
@@ -1786,6 +1814,57 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const failed = adminKpisBody(await answerOf(every));
     expect(failed.shopReferrals).toEqual({ status: 'error' });
     expect(failed.friendReferrals?.status).toBe('ok');
+  });
+
+  it('maps the points program, asked for by name with all three keys only', async () => {
+    const every = [MONEY, PROMO_MANAGE, POINTS_VIEW];
+    const sections = new Set(['points-program'] as const);
+    const answerOf = async (keys: readonly PermissionKey[], named = true) => {
+      const out = await build(keys).execute(admin, {
+        period: '7d',
+        ...(named ? { sections } : {}),
+      });
+      if (!out.ok) throw new Error('expected an answer');
+      return out.value;
+    };
+    const full = await answerOf(every);
+    expect(adminKpisBody(full).pointsProgram).toEqual({
+      status: 'ok',
+      kpis: {
+        status: 'available',
+        name: 'Mondapoint',
+        open: true,
+        given: '96200',
+        used: '42000',
+        usedBp: 4366,
+        owed: {
+          points: '318400',
+          amount: { amountMinor: '318400', currency: 'AUD' },
+          passed: false,
+        },
+        pending: '18900',
+        ending: { days: 30, members: 3, points: null },
+        members: 2_338,
+        levels: [{ programId: 'c1', programName: 'Club', name: 'Gold', members: 88 }],
+        withoutLevel: 2_250,
+      },
+    });
+    const off = { status: 'off' as const };
+    expect(
+      adminKpisBody({
+        ...full,
+        pointsProgram: { status: 'ok', value: { ...pointsProgram, points: off } },
+      }).pointsProgram,
+    ).toEqual({ status: 'ok', kpis: off });
+    asked.length = 0;
+    expect((await answerOf(every, false)).pointsProgram).toBeNull();
+    for (const missing of every) {
+      const none = await answerOf(every.filter((key) => key !== missing));
+      expect(none.pointsProgram).toBeNull();
+    }
+    expect(asked).not.toContain('points-program');
+    facade.marketplacePointsProgram = () => Promise.reject(new TypeError('boom'));
+    expect(adminKpisBody(await answerOf(every)).pointsProgram).toEqual({ status: 'error' });
   });
 
   it('maps the zero-result searches section: queries, not-enough-data, error, and null without the catalogue key', async () => {

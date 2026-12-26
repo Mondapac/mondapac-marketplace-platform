@@ -1,4 +1,5 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { PointsLevel } from '../../contracts/loyalty-report.facade';
 import type { PlanColumn } from '../../domain/program-draft';
 
 /** What the admin side of the points program needs from memberships, reporting and identity. */
@@ -17,6 +18,14 @@ export interface ProgramPeers {
   planNames(
     context: CallContext,
   ): Promise<ReadonlyMap<string, { readonly name: string; readonly known: boolean }> | null>;
+  /**
+   * How many of these buyers are on each plan of the club; plans nobody of them is on are left out. Null
+   * when the admin may not see the plans of members, and when they cannot be read.
+   */
+  memberLevels(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<readonly PointsLevel[] | null>;
   /** The names of these admins; one that cannot be named is absent. */
   adminNames(
     context: CallContext,

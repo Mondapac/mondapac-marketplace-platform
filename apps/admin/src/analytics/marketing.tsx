@@ -8,6 +8,7 @@ import { PROMOTIONS_VIEW } from '../promotions/types.ts';
 import { CampaignLinkSalesCard } from './campaign-link-sales.tsx';
 import { CouponsCard } from './coupons.tsx';
 import { NewBuyersCard } from './new-buyers.tsx';
+import { POINTS_MEMBER_VIEW, PointsProgramCard } from './points-program.tsx';
 import { ReferralsCard } from './referrals.tsx';
 import { RunningDiscountsCard } from './running-discounts.tsx';
 
@@ -20,12 +21,13 @@ export const MARKETING_SECTIONS = [
   'campaign-link-sales',
   'friend-referrals',
   'shop-referrals',
+  'points-program',
 ] as const satisfies readonly KpiSectionName[];
 
 /**
  * The cards of Analytics > Marketing. They all have the page's two keys, the sales by campaign link
- * also the campaigns key, and each half of Referrals the key of its page; a link shows only with the
- * key of the page it opens.
+ * also the campaigns key, each half of Referrals the key of its page and the points program that of
+ * its report; a link shows only with the key of the page it opens.
  */
 export function MarketingCards({
   permissionKeys,
@@ -71,6 +73,15 @@ export function MarketingCards({
       {cards.allowed.friendReferrals || cards.allowed.shopReferrals ? (
         <GridItem span={12}>
           <ReferralsCard source={cards.source} allowed={cards.allowed} />
+        </GridItem>
+      ) : null}
+      {cards.allowed.pointsProgram ? (
+        <GridItem span={12}>
+          <PointsProgramCard
+            source={cards.source}
+            allowed={cards.allowed}
+            canOpenMembers={permissionKeys.includes(POINTS_MEMBER_VIEW)}
+          />
         </GridItem>
       ) : null}
     </>

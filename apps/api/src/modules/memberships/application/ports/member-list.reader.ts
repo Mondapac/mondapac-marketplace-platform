@@ -22,6 +22,11 @@ export interface MemberListReader {
   /** The members of the keys that are there, in no order. */
   byKeys(market: MarketContext, keys: readonly MemberKey[]): Promise<readonly MemberRecord[]>;
   planCounts(market: MarketContext): Promise<readonly PlanCount[]>;
+  /** How many of these members are on each plan now, by plan id; a paused one is on none. */
+  onPlans(
+    market: MarketContext,
+    memberIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>>;
 }
 
 export const MEMBER_LIST_READER = Symbol('MEMBER_LIST_READER');

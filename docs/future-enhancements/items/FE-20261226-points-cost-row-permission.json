@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-cost-row-permission",
+  "area": "admin",
+  "title": "Points rewards row of Marketing cost: key and hold-back",
+  "desc": "The row shows without loyalty.program.view, is held back by rewards and not by buyers, and one held-back row can be worked out from the total. Gate it by the key of the points program and hold back a second row or the total.",
+  "src": "Marketing PR 6.9, security review",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -57,6 +57,7 @@ import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use
 import { CountClubOrder } from './application/use-cases/count-club-order.use-case';
 import { EndOverride } from './application/use-cases/end-override.use-case';
 import { EvaluateBuyer } from './application/use-cases/evaluate-buyer.use-case';
+import { CountBuyersOnPlans } from './application/use-cases/count-buyers-on-plans.use-case';
 import { ExportMembers } from './application/use-cases/export-members.use-case';
 import { GrantMember } from './application/use-cases/grant-member.use-case';
 import { ListMemberMoves } from './application/use-cases/list-member-moves.use-case';
@@ -380,6 +381,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ListProgramChoices,
         ReadBuyerPlans,
         ReadBuyersOnPlan,
+        CountBuyersOnPlans,
         ReadBuyerPlanAt,
         ReadBuyerPlanNames,
       ],
@@ -395,6 +397,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         choices: ListProgramChoices,
         buyerPlans: ReadBuyerPlans,
         buyersOnPlan: ReadBuyersOnPlan,
+        buyerCounts: CountBuyersOnPlans,
         planAt: ReadBuyerPlanAt,
         planNames: ReadBuyerPlanNames,
       ) =>
@@ -410,6 +413,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           choices,
           buyerPlans,
           buyersOnPlan,
+          buyerCounts,
           planAt,
           planNames,
         }),
@@ -431,6 +435,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PauseMember,
       ReadBuyerPlans,
       ReadBuyersOnPlan,
+      CountBuyersOnPlans,
     ].map((type) =>
       memberUseCaseProvider(type as new (gate: UseCaseGate, deps: MembersDependencies) => unknown),
     ),
