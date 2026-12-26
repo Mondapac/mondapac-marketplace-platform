@@ -1440,6 +1440,19 @@ const sellersSchema = z
      */
     taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
     /**
+     * How long the application of a seller that was never approved is kept after its last change
+     * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
+     * `unfinishedDays`: never sent, withdrawn, or sent back for changes. `rejectedDays`: finally
+     * rejected. A kind left out is never purged, and so is everything while the section is left out:
+     * the periods are a legal decision (docs/modules/sellers/notes.md). 30 days to 10 years.
+     */
+    applicationRetention: z
+      .strictObject({
+        unfinishedDays: z.number().int().min(30).max(3653).optional(),
+        rejectedDays: z.number().int().min(30).max(3653).optional(),
+      })
+      .optional(),
+    /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >

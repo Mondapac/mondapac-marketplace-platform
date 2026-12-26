@@ -76,6 +76,18 @@ model LegalSellerAcceptance {
   @@schema("legal")
 }
 
+/// The sellers whose application was purged before it was ever approved (seller sign-up PR 0.6b): the
+/// database deletes an acceptance only for one of them. Insert-only by privilege.
+model LegalPurgedSeller {
+  sellerId String   @id @map("seller_id") @db.Uuid
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  purgedAt DateTime @map("purged_at") @db.Timestamptz(6)
+
+  @@map("purged_sellers")
+  @@schema("legal")
+}
+
 /// Legal's outbox (customers management phase 2b, part 4): `legal.marketing-consent-changed.v1`,
 /// the account and the channel of a consent change, never its value or source. Every outbox of
 /// every module has exactly these fields.

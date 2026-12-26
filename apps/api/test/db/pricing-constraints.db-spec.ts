@@ -163,7 +163,7 @@ describe.each(TEST_MARKETS)('pricing constraints in market %s (database integrat
       expect(await insert(app, 'price_series', seriesRow(overrides))).toBe('23514');
     });
 
-    it('lets the application change only version and retirement (42501 otherwise, no DELETE)', async () => {
+    it('lets the application change only version and retirement (42501), and no DELETE without the mark of a purge (23001)', async () => {
       const id = await newSeries();
       const where = `WHERE market_id = '${code}' AND id = $1`;
       expect(
@@ -187,7 +187,7 @@ describe.each(TEST_MARKETS)('pricing constraints in market %s (database integrat
       expect(
         await sqlState(app, `UPDATE pricing.price_series SET currency = 'XXX' ${where}`, [id]),
       ).toBe('42501');
-      expect(await sqlState(app, `DELETE FROM pricing.price_series ${where}`, [id])).toBe('42501');
+      expect(await sqlState(app, `DELETE FROM pricing.price_series ${where}`, [id])).toBe('23001');
     });
   });
 
@@ -484,11 +484,11 @@ describe.each(TEST_MARKETS)('pricing constraints in market %s (database integrat
       ).toBe('23001');
     });
 
-    it('refuses DELETE and TRUNCATE: 42501 for the application, 23001 for the owner', async () => {
+    it('refuses DELETE for both (23001: only a purged seller has the mark) and TRUNCATE', async () => {
       const where = `WHERE market_id = '${code}' AND id = $1`;
       expect(
         await sqlState(app, `DELETE FROM pricing.regular_price_records ${where}`, [open]),
-      ).toBe('42501');
+      ).toBe('23001');
       expect(
         await sqlState(owner, `DELETE FROM pricing.regular_price_records ${where}`, [open]),
       ).toBe('23001');
