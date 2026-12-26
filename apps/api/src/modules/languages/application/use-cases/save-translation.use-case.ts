@@ -9,7 +9,7 @@ import {
   type TranslationsFailure,
 } from '../translations-flow';
 
-/** `languages.save-translation`: a translator saves the text of one key in one language of the Market. The ICU and character checks and the claim check decide its status: Reviewed at once (buyers see it within seconds), Needs approval when it is sensitive (a claim word, or a legal page), or Draft when asked. Refused in acting-as; `expectedVersion` is the version the translator saw (0 for none). Rule `permissions [languages.translation.edit]`. */
+/** `languages.save-translation`: a translator saves the text of one key in one language of the Market. The ICU and character checks and the claim check decide its status: Reviewed at once (buyers see it within seconds), Needs approval when it is sensitive (a claim word, or a sensitive panel text), or Draft when asked. Refused in acting-as; `expectedVersion` is the version the translator saw (0 for none). Rule `permissions [languages.translation.edit]`. */
 export class SaveTranslation extends UseCase<
   SaveTranslationInput,
   { readonly row: TranslationRowView },

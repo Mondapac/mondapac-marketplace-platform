@@ -17,7 +17,7 @@ import {
   type MenuItem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../sales/cursor-paging.ts';
 import { stepStack } from '../sales/cursor-paging.ts';
@@ -147,7 +147,7 @@ export function RequestsList({
 
   // One task later than the dialog that closed with the refusal: it gives the focus back to its
   // opener in a timeout of its own, and the message takes it after that.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (notice === null) return;
     const timer = setTimeout(() => noticeRef.current?.focus(), 0);
     return () => clearTimeout(timer);

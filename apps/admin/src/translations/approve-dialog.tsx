@@ -9,7 +9,7 @@ import { isPanelKind, type TranslationRow } from './types.ts';
 import { approveRow } from './writes.ts';
 
 /**
- * A second person approves sensitive texts (a claim word, a legal page, a sensitive panel text), and a
+ * A second person approves sensitive texts (a claim word, a sensitive panel text), and a
  * person approves a text that AI wrote: one confirmation for the chosen rows. It shows the words of each text,
  * and the doubts of an AI draft, so that nobody approves them unread. Each row is written in turn; a row the API refuses (it is the approver's own text,
  * or it changed meanwhile) is counted and left as it was.

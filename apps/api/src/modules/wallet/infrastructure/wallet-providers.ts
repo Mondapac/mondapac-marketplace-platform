@@ -1,4 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
+import {
+  WALLET_WORK_QUEUE_COUNT_READER,
+  type WalletWorkQueueCountReader,
+} from '../application/ports/work-queue-count.reader';
+import { PrismaWalletWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import type { IdGenerator } from '@mondapac/shared-kernel';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -33,6 +38,12 @@ import { PrismaWalletRepository } from './prisma-wallet.repository';
 
 /** Binds the ports of wallet. Only this layer may reach `PrismaService`. */
 export const walletProviders: readonly FactoryProvider[] = [
+  {
+    provide: WALLET_WORK_QUEUE_COUNT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): WalletWorkQueueCountReader =>
+      new PrismaWalletWorkQueueCountReader(prisma),
+  },
   {
     provide: WALLET_REPOSITORY,
     inject: [PrismaService, ID_GENERATOR],

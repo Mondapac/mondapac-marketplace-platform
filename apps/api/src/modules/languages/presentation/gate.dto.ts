@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { FIXED_LISTS } from '../../../platform/languages/fixed-list-coverage';
 import type { LegalSignOffView } from '../application/use-cases/add-legal-sign-off.use-case';
 import type { LanguageGateView } from '../application/use-cases/view-language-gate.use-case';
-import { GATE_CHECKS, LEGAL_PAGES } from '../domain/publish-gate';
+import { GATE_CHECKS, LEGAL_PAGE_STATUSES, LEGAL_PAGES } from '../domain/publish-gate';
 import { LANGUAGE_STATES } from '../domain/market-language';
 
 export class GateProgressBody {
@@ -39,16 +39,18 @@ export class LegalSignOffBody {
 export class LegalPageBody {
   @ApiProperty({ enum: LEGAL_PAGES }) page!: string;
   @ApiProperty({
-    enum: ['signed', 'english-missing', 'not-signed', 'english-changed', 'translation-changed'],
+    enum: LEGAL_PAGE_STATUSES,
+    description: 'Against the newest sign-off, which counts only when every page is signed',
   })
   status!: string;
   @ApiProperty({
-    type: LegalSignOffBody,
+    type: Number,
     nullable: true,
-    description:
-      'The newest sign-off, even one a later change of the English or the translation voided',
+    description: 'The version people read now; null when none is published or it could not be read',
   })
-  signOff!: LegalSignOffBody | null;
+  versionNo!: number | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  publishedAt!: string | null;
 }
 
 export class NativeReviewBody {
@@ -70,12 +72,32 @@ export class LanguageGateBody {
     description: 'Null when the fixed lists could not be counted',
   })
   fixedLists!: FixedListCountBody[] | null;
-  @ApiProperty({ type: [LegalPageBody] }) legalPages!: LegalPageBody[];
+  @ApiProperty({
+    type: [LegalPageBody],
+    description: 'The legal pages, English in every language: the same for every language',
+  })
+  legalPages!: LegalPageBody[];
+  @ApiProperty({
+    type: LegalSignOffBody,
+    nullable: true,
+    description:
+      "The Market's newest lawyer sign-off of them, even one a later change of a page voided",
+  })
+  legalSignOff!: LegalSignOffBody | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Names the English of the legal pages now, to send back with a sign-off; null while a page ' +
+      'is not published',
+  })
+  legalVersion!: string | null;
   @ApiProperty({ type: NativeReviewBody, nullable: true }) nativeReview!: NativeReviewBody | null;
 }
 
 export class AddLegalSignOffRequest {
-  @ApiProperty({ enum: LEGAL_PAGES }) page!: string;
+  @ApiProperty({ description: 'The legalVersion of the gate the admin was shown' })
+  legalVersion!: string;
   @ApiProperty({ description: "The lawyer's name, 1 to 120 characters" }) lawyerName!: string;
   @ApiProperty({ format: 'date', description: 'The date on the approval; not in the future' })
   signedOn!: string;
@@ -120,8 +142,11 @@ export const languageGateBody = (view: LanguageGateView): LanguageGateBody => ({
   legalPages: view.legalPages.map((entry) => ({
     page: entry.page,
     status: entry.status,
-    signOff: entry.signOff === null ? null : legalSignOffBody(entry.signOff),
+    versionNo: entry.versionNo,
+    publishedAt: entry.publishedAt?.toString() ?? null,
   })),
+  legalSignOff: view.legalSignOff === null ? null : legalSignOffBody(view.legalSignOff),
+  legalVersion: view.legalVersion,
   nativeReview:
     view.nativeReview === null
       ? null

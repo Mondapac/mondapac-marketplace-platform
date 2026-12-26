@@ -558,7 +558,7 @@ const q = (key: string, level: string, count: number, overdue: number, hours: nu
   limitMinutes: LIMIT[level],
   countedAt: NOW,
 });
-// Needs action v2 scenarios: `na-clear` (nothing waits), `na-busy` (more than six queues, one
+// Needs action v2 scenarios: `na-clear` (nothing waits), `na-added` (below), `na-busy` (more than six queues, one
 // that could not be read, all of them overdue).
 const busy = [
   { key: 'security.open-alerts', level: 'critical', status: 'error' },
@@ -573,6 +573,19 @@ const busy = [
   q('ordering.pending-refunds', 'review', 4, 0, 9),
   q('catalog.pending-offers', 'review', 128, 0, 24),
 ];
+// `na-added`: the queues that joined the card with the added cards (PR 1), among older ones.
+const added = [
+  q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
+  q('commission-payouts.payouts-to-approve', 'today', 6, 2, 61),
+  q('wallet.credit-requests', 'today', 2, 0, 9),
+  { ...q('ordering.cost-over-cap', 'today', 3, 0, 0), oldestAt: null },
+  q('sellers.applications', 'today', 17, 0, 40),
+  q('catalog.offer-changes', 'today', 14, 0, 20),
+  q('catalog.offer-post-reviews', 'review', 32, 0, 90),
+  q('catalog.diet-reviews', 'review', 5, 1, 9 * 24),
+  q('customers.deletion-requests', 'review', 4, 0, -5 * 24),
+  q('system-requests.to-review', 'review', 2, 0, -30),
+];
 const clear = [
   q('catalog.claims-without-certificate', 'critical', 0, 0, 0),
   q('ordering.failed-payments', 'today', 0, 0, 0),
@@ -584,19 +597,21 @@ const queue = {
   queues:
     scenario === 'na-busy'
       ? busy
-      : scenario === 'na-clear'
-        ? clear
-        : [
-            q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
-            q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
-            q('ordering.failed-payments', 'today', 2, 0, 3),
-            q('ordering.late-deliveries', 'today', 11, 0, 48),
-            q('reviews.held', 'today', 6, 2, 61),
-            q('reviews.reported', 'today', 3, 0, 20),
-            q('sellers.applications', 'review', 17, 0, 72),
-            q('ordering.pending-refunds', 'review', 4, 0, 9),
-            q('catalog.pending-offers', 'review', 128, 0, 24),
-          ],
+      : scenario === 'na-added'
+        ? added
+        : scenario === 'na-clear'
+          ? clear
+          : [
+              q('catalog.claims-without-certificate', 'critical', 2, 2, 5),
+              q('commission-payouts.disputes-due', 'critical', 2, 0, -6),
+              q('ordering.failed-payments', 'today', 2, 0, 3),
+              q('ordering.late-deliveries', 'today', 11, 0, 48),
+              q('reviews.held', 'today', 6, 2, 61),
+              q('reviews.reported', 'today', 3, 0, 20),
+              q('sellers.applications', 'review', 17, 0, 72),
+              q('ordering.pending-refunds', 'review', 4, 0, 9),
+              q('catalog.pending-offers', 'review', 128, 0, 24),
+            ],
 } as unknown as WorkQueueAnswer;
 const EVERY_KEY = [
   'ordering.order.view',

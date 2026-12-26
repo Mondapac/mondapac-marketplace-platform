@@ -6,7 +6,6 @@ import {
   sectionTitleKey,
   translatedLayout,
   translatedSlots,
-  pageTextPrefix,
   plainOf,
   readMessage,
   spansFrom,
@@ -57,11 +56,6 @@ describe('information page texts as translatable messages', () => {
     expect(readMessage("a '{b}' c''d '<'x'>'")).toEqual([{ text: "a {b} c'd <x>", tag: null }]);
     expect(readMessage('a < b')).toEqual([{ text: 'a < b', tag: null }]);
     expect(plainOf('<l0>x</l0>')).toBeNull();
-  });
-
-  it('puts a legal page under the legal prefix', () => {
-    expect(pageTextPrefix('terms', true)).toBe('legal.terms.');
-    expect(pageTextPrefix('help', false)).toBe('page.help.');
   });
 
   describe('home and landing page texts (page editor PR 5.1)', () => {

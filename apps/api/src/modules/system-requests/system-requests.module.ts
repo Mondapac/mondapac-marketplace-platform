@@ -51,6 +51,7 @@ import { ChangeAreaReviewPolicy } from './application/use-cases/change-area-revi
 import { ChangeReviewDueDays } from './application/use-cases/change-review-due-days.use-case';
 import { CommentOnSystemRequest } from './application/use-cases/comment-on-system-request.use-case';
 import { CountSystemRequests } from './application/use-cases/count-system-requests.use-case';
+import { CountRequestsToReview } from './application/use-cases/count-requests-to-review.use-case';
 import { ExportSystemRequests } from './application/use-cases/export-system-requests.use-case';
 import { ListSystemRequests } from './application/use-cases/list-system-requests.use-case';
 import { RemindOverdueSystemRequests } from './application/use-cases/remind-overdue-system-requests.use-case';
@@ -65,7 +66,9 @@ import {
   SYSTEM_REQUESTS_AUDIT_ACTIONS,
   SYSTEM_REQUESTS_PERMISSIONS,
   SYSTEM_REQUESTS_STEP_UP_ACTIONS,
+  SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
 } from './contracts';
+import { SystemRequestsWorkQueueFacadeImplementation } from './presentation/system-requests-work-queue.facade';
 import { SYSTEM_REQUESTS_EVENTS } from './domain/events';
 import { RegistryMarketZone } from './infrastructure/registry-market-zone';
 import { systemRequestsProviders } from './infrastructure/system-requests-providers';
@@ -201,6 +204,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[
       ListSystemRequests,
       CountSystemRequests,
+      CountRequestsToReview,
       ViewSystemRequest,
       CommentOnSystemRequest,
       ApproveSystemRequest,
@@ -212,6 +216,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChangeAreaReviewPolicy,
       ChangeReviewDueDays,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    {
+      provide: SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
+      inject: [CountRequestsToReview],
+      useFactory: (toReview: CountRequestsToReview) =>
+        new SystemRequestsWorkQueueFacadeImplementation(toReview),
+    },
     {
       provide: SYSTEM_REQUEST_RECORDER,
       inject: [DEPENDENCIES],
@@ -242,7 +252,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       },
     },
   ],
-  exports: [SYSTEM_REQUEST_RECORDER, SYSTEM_ACTION_PROPOSER, SYSTEM_CHANGE_REVERTERS],
+  exports: [
+    SYSTEM_REQUEST_RECORDER,
+    SYSTEM_ACTION_PROPOSER,
+    SYSTEM_CHANGE_REVERTERS,
+    SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
+  ],
 })
 export class SystemRequestsModule implements OnApplicationBootstrap {
   constructor(@Inject(REVERTER_REGISTRY) private readonly reverters: ReverterRegistry) {}

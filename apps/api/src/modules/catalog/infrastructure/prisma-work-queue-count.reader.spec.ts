@@ -46,6 +46,9 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
       catalogBrandMergeCandidate: delegate('brandMerge'),
       catalogCategoryProposal: delegate('proposal'),
       catalogProductImageQuality: delegate('quality'),
+      catalogOfferPendingChange: delegate('offerChanges'),
+      catalogOfferPostReview: delegate('offerPostReviews'),
+      catalogProductDietReview: delegate('dietReviews'),
     }),
   } as unknown as PrismaService;
   const reader = new PrismaCatalogWorkQueueCountReader(prisma);
@@ -76,6 +79,32 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
           _count: { _all: true },
           _min: { validUntil: true },
         },
+      },
+    ]);
+  });
+
+  it.each([
+    ['offerChanges', 'pending', 'submittedAt'],
+    ['offerPostReviews', 'open', 'openedAt'],
+    ['dietReviews', 'open', 'openedAt'],
+  ] as const)('counts %s in status %s, by %s', async (method, status, column) => {
+    min = { [column]: OLDEST };
+    expect(await reader[method](market, NOW, STALE)).toEqual({
+      count: 3,
+      overdue: 1,
+      oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
+    });
+    const where = { marketId: market.marketId, status };
+    expect(calls).toEqual([
+      {
+        model: method,
+        op: 'aggregate',
+        args: { where, _count: { _all: true }, _min: { [column]: true } },
+      },
+      {
+        model: method,
+        op: 'count',
+        args: { where: { ...where, [column]: { lt: new Date(STALE.epochMilliseconds) } } },
       },
     ]);
   });

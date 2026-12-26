@@ -84,6 +84,7 @@ export function CategorySummary({
   tree,
   canEdit,
   canRestructure = false,
+  canManageTax = false,
   csrfToken = '',
   storefrontOrigin = null,
   onChanged,
@@ -94,6 +95,8 @@ export function CategorySummary({
   readonly canEdit: boolean;
   /** `catalog.category-tree.restructure`: Move, Merge and Archive. */
   readonly canRestructure?: boolean;
+  /** `catalog.category-tax.manage`: a move that changes inherited tax. */
+  readonly canManageTax?: boolean;
   readonly csrfToken?: string;
   /** The storefront's address, for View on site; null where it is not configured. */
   readonly storefrontOrigin?: string | null;
@@ -419,6 +422,7 @@ export function CategorySummary({
           rows={tree.categories}
           locale={locale}
           maxDepth={tree.maxDepth}
+          canManageTax={canManageTax}
           csrfToken={csrfToken}
           onClose={() => setOpen(null)}
           onDone={(result) => done(t(`toolbar.note-${open}`), undefined, result ?? undefined)}
