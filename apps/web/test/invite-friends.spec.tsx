@@ -554,7 +554,7 @@ describe('/account/invite', () => {
     const share = await region('Your friend gets 500 points, you get A$10 and 1 point');
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.click(within(share).getByRole('button', { name: 'WhatsApp' }));
-    expect(decodeURIComponent(String(open.mock.calls[0]?.[0]))).toContain('get 500 points in');
+    expect(decodeURIComponent(String(open.mock.calls[0]?.[0]))).toContain('get 500 points after');
     open.mockRestore();
     const how = await region('How it works');
     expect(within(how).getByText('500 points')).toBeTruthy();

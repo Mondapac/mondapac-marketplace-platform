@@ -1224,6 +1224,7 @@
         "failed": "We could not copy it. Select it and copy it yourself."
       },
       "message": "Join me on {store} and get {amount} in rewards after your first order is delivered. Conditions apply.",
+      "message-points": "Join me on {store} and get {amount} after your first order is delivered. Conditions apply.",
       "subject": "An invite to {store}",
       "qr": "QR code of your invite link",
       "yours": "Your invites",
@@ -3210,6 +3211,7 @@
     "friend": {
       "title": "A friend invited you to {store}",
       "lead": "Get {amount} in rewards after your first order is delivered.",
+      "lead-points": "Get {amount} after your first order is delivered.",
       "how": "How it works",
       "step-account": "Create your account and choose to use the invite.",
       "within": "{days, plural, one {It must be delivered within # day of using the invite.} other {It must be delivered within # days of using the invite.}}",

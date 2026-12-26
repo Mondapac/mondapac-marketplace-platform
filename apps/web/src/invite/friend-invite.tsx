@@ -41,7 +41,11 @@ export function FriendInvite({
           <Icon name="gift" />
         </span>
         <h1 id="invf-h">{t('friend.title', { store })}</h1>
-        <p className="invf-lead">{t('friend.lead', { amount: worthOf(offer.reward) })}</p>
+        <p className="invf-lead">
+          {t(offer.reward.points === null ? 'friend.lead' : 'friend.lead-points', {
+            amount: worthOf(offer.reward),
+          })}
+        </p>
         {signedIn && live ? (
           <FriendPanel code={code} />
         ) : (

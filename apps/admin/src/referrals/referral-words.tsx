@@ -16,7 +16,7 @@ import {
   type TermsDraft,
 } from './types.ts';
 
-/** "$10.00 store credit, $5.00 coupon, good for 30 days and 500 points". */
+/** "$10.00 store credit, 500 points and $5.00 coupon, good for 30 days": the coupon last, as its days follow it. */
 export function useRewardWords(): (reward: RewardTerms, currency: string) => string {
   const t = useTranslations('buyer-referral.reward');
   const locale = useLocale();
@@ -33,7 +33,7 @@ export function useRewardWords(): (reward: RewardTerms, currency: string) => str
               amount: formatMinor(coupon.amountMinor, currency, locale),
               count: coupon.days ?? 0,
             });
-      const parts = [credit, given, points === null ? null : t('points', { count: points })].filter(
+      const parts = [credit, points === null ? null : t('points', { count: points }), given].filter(
         (part) => part !== null,
       );
       return parts.length === 0 ? '—' : andText(parts, locale);

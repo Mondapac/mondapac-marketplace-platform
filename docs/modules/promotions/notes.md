@@ -1200,7 +1200,8 @@ says whether new invites are taken.
 - The rows of `promotions.referral_points` (insert only, one a side) and the event
   `promotions.referral-points-earned.v1` are written in the unit that marks the referral rewarded.
   Loyalty gives the points from the event.
-- The site shows points as a number with their name, never as money: "Get A$5 and 200 Mondapoints".
+- The site shows points as a number, never as money: "A$5 and 200 points", and below
+  it what the points are called.
   `referral/me` has `earnedPoints` beside `earnedMinor`.
 
 **The return period.** A real reward is not given at the delivery. The referral becomes `WAITING` with the seller

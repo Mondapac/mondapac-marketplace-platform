@@ -39518,7 +39518,7 @@
       "switch-caption": "Changes at once, after you confirm",
       "test": {
         "label": "Test mode",
-        "help": "Rewards are recorded but not paid. Nobody gets credit or a coupon.",
+        "help": "Rewards are recorded but not paid. Nobody gets credit, a coupon or points.",
         "locked": "Stays on until the tax ruling. Rewards are recorded but not paid."
       },
       "publish": "Publish changes",
