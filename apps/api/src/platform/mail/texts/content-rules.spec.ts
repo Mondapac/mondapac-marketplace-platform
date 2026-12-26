@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
 import {
   mailDefinition,
@@ -8,6 +10,7 @@ import {
   type TypedMailId,
 } from './mail-registry';
 
+const SHIPPED_MARKETS = resolve(__dirname, '../../../../../../config/markets');
 const SHIPPED = 'notifications.order-shipped';
 const PICKUP = 'notifications.order-ready-pickup';
 const MARKETING = 'notifications.cart-reminder-first';
@@ -240,4 +243,15 @@ describe('what an edited mail text may say', () => {
       { code: 'content.promotional', part: 'opening' },
     ]);
   });
+});
+
+// These rules do not refuse "Pay the review fee", nor words that imitate "The reason from Mondapac", in an open
+// sentence of a seller's account mail. No Market publishes edited texts before they do:
+// FE-20261226-account-mail-content-rules (Hassan, PR 2510). Take this test out together with that work.
+const marketFiles = readdirSync(SHIPPED_MARKETS).filter((file) => file.endsWith('.json'));
+it.each(marketFiles)('keeps publishing edited texts off in %s', (file) => {
+  const config = JSON.parse(readFileSync(join(SHIPPED_MARKETS, file), 'utf8')) as {
+    notifications?: { mailTexts?: { editing?: boolean } };
+  };
+  expect(config.notifications?.mailTexts?.editing ?? false).toBe(false);
 });
