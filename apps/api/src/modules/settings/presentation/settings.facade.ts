@@ -58,12 +58,12 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
     private readonly readStoreHoursLimits?: ReadStoreHoursLimits,
     private readonly readSignInMethods?: ReadSignInMethods,
+    private readonly readSellerAnswerDays?: ReadSellerAnswerDays,
     private readonly readTax?: {
       readonly days: ReadTaxDifferenceDays;
       readonly daysSystem: ReadTaxDifferenceDaysSystem;
       readonly secondAdmin: ReadTaxSecondAdmin;
     },
-    private readonly readSellerAnswerDays?: ReadSellerAnswerDays,
   ) {}
 
   async taxDifferenceDays(context: CallContext) {
