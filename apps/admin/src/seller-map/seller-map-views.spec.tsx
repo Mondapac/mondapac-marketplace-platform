@@ -131,7 +131,7 @@ const FILES: Record<string, object> = {
 };
 
 const page = (keys: { products?: boolean; money?: boolean } = {}, market = 'ZZ') => (
-  <NextIntlClientProvider locale="en-ZA" messages={messages}>
+  <NextIntlClientProvider locale="en-GB" messages={messages}>
     <SellerMapPage
       title="Seller map"
       csrfToken="csrf-1"
@@ -218,11 +218,11 @@ describe('the Sales view', () => {
     await waitFor(() => expect(paints()).toEqual(['sales-4', 'sales-none', 'sales-none']));
     const legend = screen.getByRole('list', { name: 'Sales by colour' });
     expect(legend.textContent).toMatch(
-      /No sales.*Under R.2.000R.2.000 to R.4.000R.4.000 to R.6.000R.6.000 or more/,
+      /No sales.*Under ZAR.2,000ZAR.2,000 to ZAR.4,000ZAR.4,000 to ZAR.6,000ZAR.6,000 or more/,
     );
     const card = screen.getByRole('heading', { name: 'Highest sales' }).parentElement!;
     expect(within(card).getAllByRole('row')).toHaveLength(2);
-    expect(within(card).getByRole('row', { name: /^Z1/ }).textContent).toMatch(/3.*6.000/);
+    expect(within(card).getByRole('row', { name: /^Z1/ }).textContent).toMatch(/3.*6,000/);
     expect(within(card).getByRole('link', { name: 'Show all 1' }).getAttribute('href')).toBe(
       '/analytics/seller-map/postcodes?period=30d&tab=sales&region=ZR&area=zed-city',
     );
@@ -252,7 +252,7 @@ describe('the Sales view', () => {
     const row = (name: string) => within(table).getByRole('row', { name: new RegExp(`^${name}`) });
     expect(row('South').textContent).toContain('In \u201cOther places\u201d');
     expect(row('West').textContent).toContain('Too few sellers to show');
-    expect(row('Other places').textContent).toMatch(/2.000/);
+    expect(row('Other places').textContent).toMatch(/2,000/);
     expect(screen.getByRole('button', { name: 'West: Too few sellers to show' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^West/ }).getAttribute('data-paint')).toBe(
       'unknown',
@@ -302,7 +302,7 @@ describe('the Sales view of an area with councils', () => {
     };
     render(page());
     await waitFor(() => expect(paints()).toEqual(['sales-4', 'sales-none', 'sales-none']));
-    expect(screen.getByText(/^Sellers not on the map: R.2.000/)).toBeTruthy();
+    expect(screen.getByText(/^Sellers not on the map: ZAR.2,000/)).toBeTruthy();
   });
 });
 
@@ -371,7 +371,7 @@ describe('the Coverage view', () => {
       within(card)
         .getAllByRole('row')
         .map((row) => row.textContent),
-    ).toEqual(['Zip codeNearest seller (Butcher)', 'Z331 mi', 'Z27,4 mi']);
+    ).toEqual(['Zip codeNearest seller (Butcher)', 'Z331 mi', 'Z27.4 mi']);
     expect(within(card).getByRole('link', { name: 'Show all 2' }).getAttribute('href')).toBe(
       `/analytics/seller-map/postcodes?period=30d&tab=far&region=ZR&area=zed-city&activity=${ACTIVITY}`,
     );
