@@ -104,6 +104,7 @@ it('maps every refusal code of the settings routes to its exact status', () => {
     'settings.law-rule-not-found': 404,
     'settings.law-rule-started': 409,
     'settings.law-rule-followed': 409,
+    'settings.law-rule-cancel-notice': 409,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'ai.evaluation-not-found': 404,
