@@ -39,6 +39,11 @@ const views = [
   ['first', 'first', 'You have no invite code yet.', nothing, true],
   ['closed', 'closed', 'closed to new shops now', nothing, true],
   ['off', 'off', 'Refer a seller is not available', nothing, true],
+  ['sign-up', 'sign-up', 'Nundah Greens invited you', nothing, true],
+  ['sign-up-bad', 'sign-up-bad', "code doesn't work", nothing, true],
+  ['step-1', 'step-1', 'Nundah Greens invited you', nothing, true],
+  ['step-1-bad', 'step-1-bad', "code doesn't work", nothing, true],
+  ['step-1-joined', 'step-1-joined', 'Your invite code is added', nothing, true],
   ['new-code', 'full', 'Your store was invited', open('New code…'), false],
 ];
 const only = process.argv[3]?.split(',');

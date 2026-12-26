@@ -1083,6 +1083,11 @@
   { "name": "marketing.view-content-times-system", "rule": "system" },
   { "name": "marketing.view-link-counting", "rule": "anonymous" },
   {
+    "name": "marketing.view-own-referral-program",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "marketing.view-own-referral-progress",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"

@@ -11,6 +11,7 @@ covers:
 sources:
   - apps/seller/messages/en.json#sellers
   - apps/seller/src/setup/**
+  - apps/seller/src/referrals/invite-code-card.tsx
 ---
 
 After you create your account, you see **Your seller account** with four steps. The first three ask for details. The fourth sends them to us.
@@ -37,6 +38,18 @@ You can do the steps in more than one sitting. **Save and continue** keeps your 
 2. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you.
 3. Type the **Business name**: the legal name, as on the register.
 4. Type the **Phone** number on which we can reach you. Couriers may also call it about a pickup.
+
+### Who told you about us?
+
+**Off by default.** You see this part only while Mondapac runs the program in which shops invite shops.
+
+If another shop invited you, type its **Invite code**, or paste its invite link. The page then shows the name of the shop, what you get and the goal. Read it, and select **Save and continue** to add the code.
+
+- The code is optional. Leave the field empty if nobody invited you.
+- You can add a code until your store is approved. After you have added one, you cannot change it.
+- Adding a code does not take back an application that you already sent.
+
+See [Refer a seller](/seller/marketing/refer-a-seller/) for how the program works.
 
 ## Step 2: Your store
 
@@ -77,5 +90,6 @@ All three steps say **Done**. She goes on to [send her application](/seller/get-
 | You see                                                               | Why                                                     | What to do                                                                    |
 | --------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | "A store name with "…" in it needs our approval"                      | The name claims a certificate                           | Choose another name for now                                                   |
+| "Your store can't use this invite code"                               | Your store already has an invitation, or it is approved | Leave the field empty and go on                                               |
 | "We can't search addresses right now."                                | The address search is not available                     | Type the address yourself                                                     |
 | "We're not in your area yet."                                         | We open city by city                                    | Save your details and come back when we open there                             |

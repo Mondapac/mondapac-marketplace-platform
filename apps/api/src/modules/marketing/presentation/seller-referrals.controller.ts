@@ -59,7 +59,7 @@ export class SellerReferralsController {
   @Get('referral-program')
   @ApiOperation({
     summary: 'Whether the shop has anything to see of the referral program (seller)',
-    description: `${KEY} An approved shop only. Off, or closed and never used, is \`shown: false\`.`,
+    description: `${KEY} Also before the shop is approved. Off, or closed and never used, is \`shown: false\`.`,
   })
   @ApiOkResponse({ type: OwnReferralProgramBody })
   @ApiUnauthorizedResponse(DOCS.unauthenticated)
