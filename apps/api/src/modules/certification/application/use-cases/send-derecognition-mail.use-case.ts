@@ -119,6 +119,7 @@ export class SendDerecognitionMail extends UseCase<
             continue;
           }
           await deps.transport.send({
+            mail: 'certification.issuer-derecognised',
             to,
             from,
             subject: composed.subject,

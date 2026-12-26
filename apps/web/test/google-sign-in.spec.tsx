@@ -4,15 +4,19 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import messages from '../messages/en.json';
 import { AccountArea } from '../src/account/account-area.tsx';
+import { BEEN_HERE_KEY } from '../src/account/been-here.ts';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { forgetPasswordRules } from '../src/account/password-rules.ts';
 import { browser, forgetSignInProviders } from '../src/account/social-sign-in.tsx';
+import { SocialReturnNote } from '../src/account/social-return.tsx';
+import { clearSignUpMarker, keepSignUpMarker } from '../src/popup/sign-up-marker.ts';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { loadAccount } from '../src/storefront/source.ts';
 
 const replace = vi.fn();
+const path = vi.hoisted(() => ({ now: '/account' }));
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/account',
+  usePathname: () => path.now,
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: () => undefined, replace, refresh: () => undefined }),
 }));
@@ -51,6 +55,7 @@ let assign: MockInstance<(url: string) => void>;
 
 beforeEach(() => {
   signedIn = false;
+  path.now = '/account';
   answers = {
     'GET identity/customer/session': () =>
       signedIn ? SESSION : { status: 401, body: { code: 'session.invalid' } },
@@ -163,6 +168,41 @@ describe('Continue with Google', () => {
     expect(window.sessionStorage.getItem('mp.social-return')).toBeNull();
   });
 
+  it.each([
+    ['signed-in', true, true],
+    ['signed-up', true, true],
+    // Nobody logged in: the session was already there, or could not be read.
+    ['linked', true, false],
+    ['cancelled', true, false],
+    ['signed-in', false, false],
+  ])('%s, signed in %s: remembers a log-in here: %s', async (outcome, member, kept) => {
+    window.localStorage.removeItem(BEEN_HERE_KEY);
+    signedIn = member;
+    window.history.replaceState(null, '', `/account?social=${outcome}`);
+    renderLive();
+    if (member) await screen.findByText('the account');
+    await settle();
+    expect(window.localStorage.getItem(BEEN_HERE_KEY) !== null).toBe(kept);
+  });
+
+  it('counts the account a guest made at Google after the sign-up popup, once', async () => {
+    const popup = { id: '0f8fad5b-d9cb-469f-a165-70867728950e', versionNo: 4 };
+    keepSignUpMarker(popup, 'B', 'away');
+    signedIn = true;
+    window.history.replaceState(null, '', '/account?social=signed-up');
+    renderLive();
+    await screen.findByText('the account');
+    await settle();
+    const sent = fetchMock.mock.calls.filter(([url]) => url === '/api/popup/sign-up-step');
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]![1]!.body as string)).toMatchObject({
+      popupId: popup.id,
+      arm: 'B',
+      step: 'account-created',
+    });
+    clearSignUpMarker();
+  });
+
   it('never goes back to a path that leaves the site', async () => {
     window.sessionStorage.setItem(
       'mp.social-return',
@@ -202,6 +242,40 @@ describe('Continue with Google', () => {
     // The outcome leaves the address: a reload does not repeat it.
     expect(window.location.search).toBe('');
   });
+
+  it.each([
+    ['cancelled', 'Google sign-in was cancelled'],
+    ['failed', 'could not log you in with Google'],
+  ])(
+    '%s: a guest is back on the page they pressed it on, which says so',
+    async (outcome, words) => {
+      answers['GET identity/customer/social/providers'] = GOOGLE;
+      window.history.replaceState(null, '', '/checkout');
+      renderLive();
+      await logInPage();
+      fireEvent.click(await within(main()).findByRole('button', { name: 'Continue with Google' }));
+      cleanup();
+      window.history.replaceState(null, '', `/account?social=${outcome}&via=google`);
+      renderLive();
+      await logInPage();
+      expect(replace).toHaveBeenCalledWith('/checkout');
+      // Said once, on the page they are back on.
+      expect(screen.queryByRole('alert')).toBeNull();
+      cleanup();
+      path.now = '/checkout';
+      const note = () =>
+        render(
+          <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+            <SocialReturnNote />
+          </NextIntlClientProvider>,
+        );
+      note();
+      expect(screen.getByRole('alert').textContent).toContain(words);
+      cleanup();
+      note();
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
   it('link-required: log in with a code first, then connect Google to the account', async () => {
     window.history.replaceState(null, '', '/account?social=link-required');

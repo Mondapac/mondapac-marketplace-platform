@@ -3,8 +3,8 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CartReminderFacade, IdleCart } from '../../../cart';
-import { renderTemplate, type TemplateId } from '../../domain/message-templates';
-import { buyerTexts } from '../buyer-texts';
+import type { TypedMailId } from '../../../../platform/mail/texts/mail-registry';
+import { buyerLanguage } from '../buyer-texts';
 import {
   noMarketingMailOutcomes,
   sendMarketingMail,
@@ -12,6 +12,7 @@ import {
   type MarketingMailOutcome,
 } from '../marketing-mail-flow';
 import { marketingMailHold, type MarketingMailHold } from '../marketing-mail-limits-flow';
+import { messageOf, renderMail } from '../typed-mail';
 import type { CartReminderRepository } from '../ports/cart-reminder.repository';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -22,13 +23,13 @@ const HOUR_MS = 60 * 60 * 1000;
  * a cart idle longer than 72 hours gets nothing more.
  */
 export const CART_REMINDER_STAGES = [
-  { stage: 1, fromHours: 4, toHours: 12, template: 'cart-reminder-first' },
-  { stage: 2, fromHours: 24, toHours: 72, template: 'cart-reminder-second' },
+  { stage: 1, fromHours: 4, toHours: 12, mail: 'notifications.cart-reminder-first' },
+  { stage: 2, fromHours: 24, toHours: 72, mail: 'notifications.cart-reminder-second' },
 ] as const satisfies readonly {
   stage: 1 | 2;
   fromHours: number;
   toHours: number;
-  template: TemplateId;
+  mail: TypedMailId;
 }[];
 
 /** Carts read per page, and pages per stage and run; the next run continues. */
@@ -188,19 +189,19 @@ export class SendCartReminders extends UseCase<
         return 'failed';
       }
       if (!taken.value) return 'taken-before';
-      const translated = await buyerTexts(this.deps, context, cart.accountId);
-      const mail = renderTemplate(
-        stage.template,
-        this.deps.policy.defaultLocale(context.market),
+      const chosen = await buyerLanguage(this.deps, context, cart.accountId);
+      const mail = renderMail(
+        stage.mail,
         { lineCount: String(cart.lineCount), cartUrl: cartPage },
-        translated,
+        chosen?.messages,
+        await this.deps.mailTexts.inForce(context.market),
       );
       return await sendMarketingMail(this.deps, context, {
         accountId: cart.accountId,
         kind: 'cart-reminders',
-        translated,
-        subject: mail.subject,
-        text: mail.text,
+        // One language for the whole mail: its footer is translated only when the mail is.
+        translated: mail.translated ? chosen?.messages : undefined,
+        ...messageOf(mail, chosen),
       });
     } catch (error) {
       // The error's class only: its message may carry an address.

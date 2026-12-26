@@ -540,8 +540,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - It lives as long as the code, ten minutes at most, and is removed when the code is accepted (also on Welcome), at sign-in, sign-out, "Change email" and
   when the API says the request ended (expired, tries used up, locked, account disabled). Only `inline` forms
   read it. When another form asks for a code or gives its request up, the step in the page starts again
-  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. PR 1.3: closing the popup must not remove it, or checkout cannot go on with the popup's code; the
-  popup keeps its own "open again after a reload" state.
+  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. Closing the sign-up popup
+  leaves it too; the popup keeps its own "open again after a reload" note.
 - Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
 
@@ -563,3 +563,19 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 
 - `SellerAccessContract.sellerAccessStates`: id, state and since when, of every registered seller of the Market that is
   not rejected. Key `identity.seller-access.view`, checked again in the read. No name or address. For `sellers` only.
+
+## Signing up in the popup, and where an account came from (guest sign-up PR 1.3, 2026-12-26)
+
+- The code steps are one hook, `apps/web/src/account/use-email-code.ts`; the log-in form and the sign-up popup
+  draw it (`docs/modules/storefront/storefront.md`, "Guest sign-up PR 1.3").
+- `source` and `arm` of a new account (`account/sign-up-origin.ts`) go with every way to make one: code,
+  password, Google and Facebook. The site sends them **only from a browser in a comparison group**, so nothing
+  is sent before a sign-up popup runs and the privacy policy says so, with Global Privacy Control, or where
+  somebody logged in before. The relay passes only listed values on a provider's start, and none with `Sec-GPC`.
+  The `source` of a code request is separate and as before.
+- `mp-been-here` (localStorage): a yes that somebody logged in on this browser, written by a log-in (code, password,
+  Google, Facebook), 90 days,
+  deleted at log-out and when the account's deletion is asked for. It only changes the popup's title and leaves
+  the browser out of the comparison; it is never sent.
+- A log-in at Google or Facebook that was cancelled, came too late or failed takes a guest back to the page they
+  pressed the button on (checkout too), with a line that says so (`account/social-return.tsx`).

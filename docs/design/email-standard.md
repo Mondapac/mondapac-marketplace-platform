@@ -11,6 +11,11 @@ later, follows this standard**: customer, seller and admin, transactional and ma
   parts (section 5 below), wraps the plain text in the MONDAPAC frame (section 7) and, when the
   Market's `mailLayout.html` is on, adds the HTML part (sections 2, 4 and 9) as
   multipart/alternative. A module never builds a frame or markup itself.
+- A customer order mail, cart reminder or review request brings its own document, made from its typed
+  parts (`docs/modules/notifications/mail-texts.md`), so its layout never depends on English words. The mapping rules of section 5
+  are for the mails that have only a text.
+- `MailMessage.mail` names the mail in the registry (`platform/mail/texts/mail-registry.ts`); a mail that is
+  not registered does not compile.
 - `MailMessage.family` (section 3) and `MailMessage.marketId` are required, so a new mail cannot be
   sent without choosing its family. Seller and admin mails are `account` (and English only, john
   11 Nov 2026).
@@ -34,7 +39,8 @@ later, follows this standard**: customer, seller and admin, transactional and ma
 
 ## Definition of done of a new or changed mail
 
-1. Family chosen (section 3) and passed as `family`; seller and admin mails `account`.
+1. Registered in `mail-registry.ts` and its id passed as `mail`; family chosen (section 3) and passed
+   as `family`; seller and admin mails `account`. A new customer mail gets typed parts.
 2. Text written to the mapping rules (section 5): one heading, at most one action, small print
    last; brand spelled "Mondapac"; subject without personal data, code, amount or reason.
 3. Sent through `MAIL_TRANSPORT` only (never an adapter); no markup in the text.

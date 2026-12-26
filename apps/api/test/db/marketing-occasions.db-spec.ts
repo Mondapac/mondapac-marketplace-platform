@@ -53,7 +53,9 @@ describe.each(TEST_MARKETS)('the occasions of market %s (database)', (code) => {
     return testCallContext(context, actor, 'marketing-occasions-1');
   };
   const admin = adminOf(code);
-  const run = Date.now().toString(36);
+  // With the Market code: both Markets can get here in the same millisecond, and each looks for its
+  // own occasion in the other.
+  const run = `${Date.now().toString(36)}${code.toLowerCase()}`;
   const template = {
     key: `feast-${run}`,
     name: `Feast ${run}`,

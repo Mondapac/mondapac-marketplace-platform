@@ -172,6 +172,7 @@ export class SendTopicSuggestionNotices extends UseCase<
         reason: suggestion.state.rejectReason,
       });
       await deps.mailTransport.send({
+        mail: `catalog.topic-suggestion.${status}`,
         to,
         from: deps.mailSettings.sender(market),
         subject: mail.subject,

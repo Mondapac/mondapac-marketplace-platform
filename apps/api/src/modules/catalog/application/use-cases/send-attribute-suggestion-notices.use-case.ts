@@ -175,6 +175,7 @@ export class SendAttributeSuggestionNotices extends UseCase<
         reason: suggestion.state.rejectReason,
       });
       await deps.mailTransport.send({
+        mail: `catalog.attribute-suggestion.${status}`,
         to,
         from: deps.mailSettings.sender(market),
         subject: mail.subject,

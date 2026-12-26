@@ -36,6 +36,7 @@ read only when the session holds `ordering.seller-order.view`:
 Tracked in the central register (FE-066 to FE-081), among them: overdue thresholds editable in admin
 Settings, and counts from a read model if the work queue's p95 grows. Also FE-095: a delivery-by
 promise for instant and same-day orders once shipped (today only their ready-by time is a promise).
+
 - A queue's count and its overdue part are two statements, so a row settled between them
   can leave overdue above count for one read, which the composer refuses as malformed
   (FE-20261225-work-queue-count-one-snapshot).
@@ -145,16 +146,16 @@ never from input. A customer or an admin acting as themselves is `access.denied`
 that carries the acting-as marker (Login as Seller, SEL-08) is allowed, as the seller reads are.
 Counts are cached per seller and access state, except the live queues.
 
-| Key                                       | Level          | Key needed                         | Definition                                                                                                                                                                                                                                            |
-| ----------------------------------------- | -------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ordering.late-orders`                    | critical, live | `ordering.seller-order.view`       | The admin late-delivery rule for this seller only. Overdue: past the promise by more than 1 hour.                                                                                                                                                     |
-| `ordering.awaiting-acceptance` | critical, live | `ordering.seller-order.view` | Paid orders the seller has not accepted or rejected yet (confirmed, `to-ship`, not cancelled, not refunded in full). They have no ready-by time yet, so none is also late (no double count). Overdue: the acceptance deadline has passed; `oldestAt`: earliest payment. |
-| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: the seller's own deadline passed; `oldestAt`: the nearest one (never the bank's date; commission-payouts notes, "What a seller sees of a dispute").                                                                           |
-| `payments.payouts-blocked`                | critical       | `payments.payout-account.view`     | 0 or 1: the seller's account is `restricted` or `payouts_enabled` is false (onboarding not finished counts too). No account: 0. Overdue 0; `oldestAt`: the account's last update.                                                                     |
+| Key                                       | Level          | Key needed                         | Definition                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------- | -------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ordering.late-orders`                    | critical, live | `ordering.seller-order.view`       | The admin late-delivery rule for this seller only. Overdue: past the promise by more than 1 hour.                                                                                                                                                                                                   |
+| `ordering.awaiting-acceptance`            | critical, live | `ordering.seller-order.view`       | Paid orders the seller has not accepted or rejected yet (confirmed, `to-ship`, not cancelled, not refunded in full). They have no ready-by time yet, so none is also late (no double count). Overdue: the acceptance deadline has passed; `oldestAt`: earliest payment.                             |
+| `commission-payouts.dispute-reply-needed` | critical, live | `commission-payouts.earnings.view` | Cases in `needs-response` whose dispute holds one of the seller's orders (active dispute holds). Overdue: the seller's own deadline passed; `oldestAt`: the nearest one (never the bank's date; commission-payouts notes, "What a seller sees of a dispute").                                       |
+| `payments.payouts-blocked`                | critical       | `payments.payout-account.view`     | 0 or 1: the seller's account is `restricted` or `payouts_enabled` is false (onboarding not finished counts too). No account: 0. Overdue 0; `oldestAt`: the account's last update.                                                                                                                   |
 | `ordering.to-ship-today`                  | today          | `ordering.seller-order.view`       | Paid, `to-ship`, not marked ready, not refunded in full; accepted with a ready-by (acceptance plus the minutes) from now to the end of the seller's local day, or a scheduled window that starts that day and has not ended. Never late (no double count). Overdue 0; `oldestAt`: earliest payment. |
-| `ordering.pickups-uncollected`            | today          | `ordering.seller-order.view`       | Pickup orders marked ready, not collected. Overdue: ready since before 48 hours; `oldestAt`: earliest ready time.                                                                                                                                     |
-| `commission-payouts.payout-holds`         | today          | `commission-payouts.earnings.view` | The seller's active payout holds (dispute holds included). Overdue: placed before 48 hours.                                                                                                                                                           |
-| `reviews.unanswered`                      | review         | `reviews.seller.view`              | The Reviews list's `unanswered` view: published reviews without a published reply of the shop. Overdue: published before 7 days.                                                                                                                      |
+| `ordering.pickups-uncollected`            | today          | `ordering.seller-order.view`       | Pickup orders marked ready, not collected. Overdue: ready since before 48 hours; `oldestAt`: earliest ready time.                                                                                                                                                                                   |
+| `commission-payouts.payout-holds`         | today          | `commission-payouts.earnings.view` | The seller's active payout holds (dispute holds included). Overdue: placed before 48 hours.                                                                                                                                                                                                         |
+| `reviews.unanswered`                      | review         | `reviews.seller.view`              | The Reviews list's `unanswered` view: published reviews without a published reply of the shop. Overdue: published before 7 days.                                                                                                                                                                    |
 
 - The seller's day is the seller's approved operating zone (sellers `operatingZones`, read before
   the unit); before the seller has an approved file it falls back to the Market's zone.
@@ -251,7 +252,6 @@ number of days of the previous month, cut at its end).
 - Deferred: "Published but out of stock" (FE-113), the folded low-stock, changes-requested and
   certificate tasks (FE-114), the ready-by time of today's orders (FE-123), the Reviews page
   opening on "Unanswered" from the task (FE-124).
-
 
 ## Admin KPIs (phase 5)
 
@@ -363,7 +363,6 @@ never be worked out (two overlapping custom ranges can recover one day's small c
 accepted, `docs/modules/reporting/notes.md`).
 The seller's "Product funnel" card has no API yet (FE-20261125-dashboards-seller-product-funnel), so
 the seller KPI endpoint is unchanged. The card is built in the phase 2 cards PR.
-
 
 ### Reviews of the last 30 days (dashboards v2, phase 2)
 
@@ -679,16 +678,16 @@ One figure of each Analytics page and the one before it, for the dashboard's "An
 `highlights: null`. Each is `{ status, kpis }`, under its own 1.5 s limit, so one fails alone; null
 without the keys. No new key: a tile shows with the key of its own figure.
 
-| Name | Field | Figure | Keys | Read |
-|---|---|---|---|---|
-| `highlight-sales` | `sales` | The top category's share of sales, its sales and name | `commission-payouts.settlement.view` | `reporting.view-marketplace-top-category` |
-| `highlight-orders` | `orders` | Shipped on time | `ordering.order.view` | `reporting.view-marketplace-on-time-rate` |
-| `highlight-delivery-costs` | `deliveryCosts` | Delivery result | `reporting.delivery-report.view` | `reporting.view-marketplace-delivery-result` |
-| `highlight-sellers` | `sellers` | Sellers with orders | `ordering.order.view` | `reporting.view-marketplace-active-sellers` |
-| `highlight-catalogue` | `catalogue` | Listings out of stock, now | `catalog.product.view` | `search.count-live-listings` |
-| `highlight-customers` | `customers` | Viewers who paid (paid ÷ viewed) | `ordering.order.view` | `reporting.view-marketplace-viewers-who-paid` |
-| `highlight-marketing` | `marketing` | Marketing cost | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost` |
-| `highlight-finance` | `finance` | Dispute rate | `commission-payouts.dispute.view` and `ordering.order.view` | `reporting.view-marketplace-paid-orders`, `commissionPayouts.disputesOpened` |
+| Name                       | Field           | Figure                                                | Keys                                                                   | Read                                                                         |
+| -------------------------- | --------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `highlight-sales`          | `sales`         | The top category's share of sales, its sales and name | `commission-payouts.settlement.view`                                   | `reporting.view-marketplace-top-category`                                    |
+| `highlight-orders`         | `orders`        | Shipped on time                                       | `ordering.order.view`                                                  | `reporting.view-marketplace-on-time-rate`                                    |
+| `highlight-delivery-costs` | `deliveryCosts` | Delivery result                                       | `reporting.delivery-report.view`                                       | `reporting.view-marketplace-delivery-result`                                 |
+| `highlight-sellers`        | `sellers`       | Sellers with orders                                   | `ordering.order.view`                                                  | `reporting.view-marketplace-active-sellers`                                  |
+| `highlight-catalogue`      | `catalogue`     | Listings out of stock, now                            | `catalog.product.view`                                                 | `search.count-live-listings`                                                 |
+| `highlight-customers`      | `customers`     | Viewers who paid (paid ÷ viewed)                      | `ordering.order.view`                                                  | `reporting.view-marketplace-viewers-who-paid`                                |
+| `highlight-marketing`      | `marketing`     | Marketing cost                                        | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost`                                   |
+| `highlight-finance`        | `finance`       | Dispute rate                                          | `commission-payouts.dispute.view` and `ordering.order.view`            | `reporting.view-marketplace-paid-orders`, `commissionPayouts.disputesOpened` |
 
 - Each figure is the same number as its full card, with the same minimums: `not-enough-data` below 5
   orders (sales, marketing) or 20 viewers (customers); a null rate when nothing was shipped or paid,
@@ -796,10 +795,10 @@ Measured 24 Dec 2026 (Mojtaba's condition): PostgreSQL 16 with default settings 
 `delivery_costs`, 200,000 redemptions, 50,000 listings; the use case with its real permission reads, warm
 cache, pool of 10. Median of the runs after the first:
 
-| Read | 30 days | 13 months (the longest range) |
-|---|---|---|
-| The dashboard: 3 sections and 8 highlights | 122 ms | 624 to 696 ms |
-| The dashboard before this change (every section) | 130 ms | 961 ms |
+| Read                                             | 30 days | 13 months (the longest range) |
+| ------------------------------------------------ | ------- | ----------------------------- |
+| The dashboard: 3 sections and 8 highlights       | 122 ms  | 624 to 696 ms                 |
+| The dashboard before this change (every section) | 130 ms  | 961 ms                        |
 
 The slowest highlight alone is `highlight-sales` (184 ms at 13 months). `categorySales` and
 `paidSellerOrders` use the `(market_id, market_day, category_id)` and `(market_id, paid_day, seller_id)`
@@ -819,17 +818,17 @@ takes (`status`, `fulfilment`, `paymentState`, `placed`, `from`/`to` as real yyy
 the list's constants), drops any other value and a backwards range, and encodes with
 `URLSearchParams`. No text from an answer and no id of a person reaches an address.
 
-| Element | Opens |
-|---|---|
-| GMV and Seller orders paid cards | `/orders?from=<period from>&to=<period to>` |
-| Orders by status: Delivered, Shipped, To ship (legend row and table row) | `/orders?fulfilment=<delivered\|shipped\|to-ship>&from=&to=` |
-| Orders by status: Cancelled | `/orders?status=cancelled&from=&to=` |
-| Orders by status: card action "Orders" | `/orders?from=&to=` |
-| Revenue chart, GMV and Orders measures: a day (pointer column, Enter on the focused chart, table row) | `/orders?from=<day>&to=<day>` |
-| Revenue chart action "View orders" | `/orders?from=&to=` |
-| Work queue: Failed customer payments | `/orders?status=cancelled` |
-| Delivery costs: "View report" | `/analytics/delivery-costs?period=<preset>`, or `period=custom&from=&to=` (`analyticsHref`) |
-| Delivery costs: Higher courier costs to check (above 0) | `/delivery-costs?tab=cost-over-cap` |
+| Element                                                                                               | Opens                                                                                       |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| GMV and Seller orders paid cards                                                                      | `/orders?from=<period from>&to=<period to>`                                                 |
+| Orders by status: Delivered, Shipped, To ship (legend row and table row)                              | `/orders?fulfilment=<delivered\|shipped\|to-ship>&from=&to=`                                |
+| Orders by status: Cancelled                                                                           | `/orders?status=cancelled&from=&to=`                                                        |
+| Orders by status: card action "Orders"                                                                | `/orders?from=&to=`                                                                         |
+| Revenue chart, GMV and Orders measures: a day (pointer column, Enter on the focused chart, table row) | `/orders?from=<day>&to=<day>`                                                               |
+| Revenue chart action "View orders"                                                                    | `/orders?from=&to=`                                                                         |
+| Work queue: Failed customer payments                                                                  | `/orders?status=cancelled`                                                                  |
+| Delivery costs: "View report"                                                                         | `/analytics/delivery-costs?period=<preset>`, or `period=custom&from=&to=` (`analyticsHref`) |
+| Delivery costs: Higher courier costs to check (above 0)                                               | `/delivery-costs?tab=cost-over-cap`                                                         |
 
 How it is built: `ShareBar` (packages/ui) takes `href` and `linkLabel` per part; a linked legend
 row is an `<a>` with the same grid, so the layout does not move. `LineAreaChart` takes `href` and
@@ -872,11 +871,11 @@ the old `/shipments?tab=awaiting-acceptance|pickup-waiting|attention` links redi
 being the `courier-problems` chip), all behind `ordering.order.view`, counted by ordering over the to-ship set for every
 seller of the Market:
 
-| Key | Level | Signal | Count, overdue and oldest |
-| --- | --- | --- | --- |
+| Key                            | Level          | Signal   | Count, overdue and oldest                                                                                                                                                                                               |
+| ------------------------------ | -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ordering.awaiting-acceptance` | critical, live | deadline | Paid orders no seller answered yet (the seller task's rule). Overdue: the acceptance deadline is at or before now (the expiry job cancels them at its next run); oldest: the nearest deadline. Tab Awaiting acceptance. |
-| `ordering.delivery-problems` | critical, live | incident | Paid seller orders with `delivery_attention` set (no courier found, carrier state unknown, cancel not confirmed). Every one is overdue; the order keeps no time the problem started, so no oldest. Tab Needs attention. |
-| `ordering.pickups-uncollected` | today | age | Ready pickups not collected, not cancelled (the seller task's rule). Overdue: ready for more than 48 hours. Tab Pickup waiting. |
+| `ordering.delivery-problems`   | critical, live | incident | Paid seller orders with `delivery_attention` set (no courier found, carrier state unknown, cancel not confirmed). Every one is overdue; the order keeps no time the problem started, so no oldest. Tab Needs attention. |
+| `ordering.pickups-uncollected` | today          | age      | Ready pickups not collected, not cancelled (the seller task's rule). Overdue: ready for more than 48 hours. Tab Pickup waiting.                                                                                         |
 
 The Shipments menu item (Sales) shows the sum of the three as its badge, read with the Inbox
 badges from the same work-queue answer (`inbox-badges.ts`), critical when any is overdue.
@@ -886,9 +885,9 @@ badges from the same work-queue answer (`inbox-badges.ts`), critical when any is
 Two admin work-queue rows, both level `today`, key `reviews.moderation.queue` (platform admins
 only; an acting-as session is refused), counts only (no text, buyer or seller):
 
-| Key                | Counts                                                                                           | Overdue                                         | Opens                              |
-| ------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------- |
-| `reviews.held`     | Reviews in status `held` (the moderation list's Held tab).                                       | Held since before the age limit (48 h).         | `/reviews/moderation?view=held`     |
+| Key                | Counts                                                                                          | Overdue                                         | Opens                               |
+| ------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
+| `reviews.held`     | Reviews in status `held` (the moderation list's Held tab).                                      | Held since before the age limit (48 h).         | `/reviews/moderation?view=held`     |
 | `reviews.reported` | Reviews with at least one open report, once each (the Reported tab: published, held or hidden). | Its oldest open report is older than the limit. | `/reviews/moderation?view=reported` |
 
 - The moderation page reads `?view=held|reported` (anything else opens All).
@@ -961,16 +960,16 @@ Eight queues that waited on an admin and were not in the work queue (owner's wor
 stays as it is, useful items are only added). No migration, no new permission key; every list
 already existed. The Work queue menu badge counts them too.
 
-| Key | Level | Key needed | Count, overdue and oldest | Link |
-| --- | --- | --- | --- | --- |
-| `commission-payouts.payouts-to-approve` | today | `commission-payouts.payout.view` | Payouts in `awaiting-approval`. Overdue: planned more than 48 hours ago. | `/payouts?status=awaiting-approval` |
-| `wallet.credit-requests` | today | `wallet.credit.view` | Pending credit requests not past their expiry. Overdue: asked for more than 48 hours ago. | `/wallet/credit-requests` |
-| `ordering.cost-over-cap` | today | `ordering.order.view` | The delivery costs card's count of courier costs over the cap. No clock: never overdue, no oldest. | `/orders?tab=cost-over-cap` |
-| `catalog.offer-changes` | today | `catalog.product.view` | Pending edits of live Offers. Overdue: submitted more than 48 hours ago. | `/offer-reviews?tab=edits` |
-| `catalog.offer-post-reviews` | review | `catalog.product.view` | Open checks after publication. Overdue: open for more than 7 days. | `/offer-reviews?tab=after` |
-| `catalog.diet-reviews` | review | `catalog.product.view` | Open diet reviews. Overdue: open for more than 7 days. | `/diet-reviews` |
-| `customers.deletion-requests` | review | `customers.account-deletion-requests.view` | Pending account deletions. Oldest: the nearest scheduled date; overdue once it passed (the hourly job runs them). | `/customers/deletion-requests` |
-| `system-requests.to-review` | review, live | `system-requests.request.view` | The open requests this admin may review, never their own. Oldest: the nearest review date; overdue once it passed. | `/system-requests?view=needs-my-review` |
+| Key                                     | Level        | Key needed                                 | Count, overdue and oldest                                                                                          | Link                                    |
+| --------------------------------------- | ------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `commission-payouts.payouts-to-approve` | today        | `commission-payouts.payout.view`           | Payouts in `awaiting-approval`. Overdue: planned more than 48 hours ago.                                           | `/payouts?status=awaiting-approval`     |
+| `wallet.credit-requests`                | today        | `wallet.credit.view`                       | Pending credit requests not past their expiry. Overdue: asked for more than 48 hours ago.                          | `/wallet/credit-requests`               |
+| `ordering.cost-over-cap`                | today        | `ordering.order.view`                      | The delivery costs card's count of courier costs over the cap. No clock: never overdue, no oldest.                 | `/orders?tab=cost-over-cap`             |
+| `catalog.offer-changes`                 | today        | `catalog.product.view`                     | Pending edits of live Offers. Overdue: submitted more than 48 hours ago.                                           | `/offer-reviews?tab=edits`              |
+| `catalog.offer-post-reviews`            | review       | `catalog.product.view`                     | Open checks after publication. Overdue: open for more than 7 days.                                                 | `/offer-reviews?tab=after`              |
+| `catalog.diet-reviews`                  | review       | `catalog.product.view`                     | Open diet reviews. Overdue: open for more than 7 days.                                                             | `/diet-reviews`                         |
+| `customers.deletion-requests`           | review       | `customers.account-deletion-requests.view` | Pending account deletions. Oldest: the nearest scheduled date; overdue once it passed (the hourly job runs them).  | `/customers/deletion-requests`          |
+| `system-requests.to-review`             | review, live | `system-requests.request.view`             | The open requests this admin may review, never their own. Oldest: the nearest review date; overdue once it passed. | `/system-requests?view=needs-my-review` |
 
 - `system-requests.to-review` is a number per admin, so it is `live`: the shared cache must never
   hold it. Its overdue part uses the same filter as its count. The page's own Overdue view counts
@@ -985,7 +984,7 @@ already existed. The Work queue menu badge counts them too.
 
 ## Today so far and Orders in progress: the read (dashboard v3 PR 2, 2026-12-26)
 
-`GET /dashboard/admin/now`, beside `/dashboard/admin/kpis`, which is unchanged. The card is dashboard v3 PR 4.
+`GET /dashboard/admin/now`, beside `/dashboard/admin/kpis`, which is unchanged. The cards: "The added cards in the panel" below.
 
 - **Three parts, each null without its key.** `todaySales` (`commission-payouts.settlement.view`), `todayOrders`
   and `ordersInProgress` (both `ordering.order.view`). The owner checks the same key again. A platform admin acting as
@@ -1002,7 +1001,7 @@ already existed. The Work queue menu badge counts them too.
 
 ## Money to sellers and Next 7 days: `GET dashboard/admin/ahead` (dashboard plan PR 3, 2026-12-25)
 
-API only; the two cards come with PR 4. The existing cards and reads are untouched, and this one takes no `period`.
+The two cards: "The added cards in the panel" below. The existing cards and reads are untouched, and this one takes no `period`.
 
 - **`moneyToSellers`** (key `commission-payouts.payout.view`), from `commissionPayouts.moneyToSellers`, in the Market
   currency only: `onItsWay` (the Payouts list's Sending view, `PAYOUT_VIEW_STATES.sending`), `paid` (became paid in the
@@ -1027,3 +1026,24 @@ API only; the two cards come with PR 4. The existing cards and reads are untouch
   promotion. Coupons given to one customer are left out for that reason.
 - **Emails and notifications** are listed only while their channel is `live` in the Market, and never while they wait for a
   second person (`FE-20261225-campaign-emails-to-approve-queue`).
+
+## The added cards in the panel (dashboard v3 PR 4, 2026-12-26)
+
+`apps/admin/src/dashboard/added-cards.tsx`, below the last row of the dashboard. Nothing above them changed.
+
+- **Order.** Today so far, Orders in progress and Money to sellers in one row from `xl`, then Next 7 days over the full
+  width. On a phone one under another in the same order.
+- **They do not follow the period switch**, so they stand outside it. Days and times are on the Market's clock.
+- **Two reads of their own** (`dashboard/admin/now`, `dashboard/admin/ahead`), each asked only with a key that opens one of its
+  cards and each behind its own Suspense, so the older cards do not wait. A session with none of the older cards still gets these.
+- **Failures stay in place**: a whole card says so with Try again; one part of Today so far, or one owner of Next 7 days, says so
+  beside the rest. "Nothing starts, ends or goes out" is never shown for an answer that is incomplete.
+- **No percentage** gives its reason: too early (under 5 orders on a side) or last week too small.
+- **The stages overlap**: a ready pickup is in Ready and in Ready for pickup, so Ready says "For the courier or pickup" and
+  no total is shown.
+- **Links.** One promotion's page needs `promotions.promotion.manage`; with the view key alone the row opens the list. A kind
+  of coming item the panel does not know is counted in "more".
+- **Certificates that expire** open Analytics > Catalogue: the Certificates list holds only what waits for a decision
+  (`FE-20261226-certificates-ending-list`).
+- **Left for later:** `FE-20261226-net-sales-in-analytics`, `FE-20261226-system-requests-count-abort`,
+  `FE-20261226-work-queue-cost-over-cap-limit`, `FE-20261226-work-queue-due-soon-order`.

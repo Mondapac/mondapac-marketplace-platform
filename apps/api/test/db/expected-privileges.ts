@@ -2389,6 +2389,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Phase 6 package 1: the order emails. Ordering writes `ordering.order-paid.v1` (the relay marks
     // it published); notifications records each event it handled, once per handler.
     'notifications.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Email texts PR 0.2 (ADR-0075): the module's own events; the edited texts, whose mail and state
+    // never change and whose row is never deleted; and their append-only history.
+    'notifications.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    'notifications.mail_texts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'changed_at',
+        'changed_by_account_id',
+        'draft_base_fingerprint',
+        'draft_parts',
+        'published_base_fingerprint',
+        'published_parts',
+        'revision',
+        'version',
+      ],
+    },
+    'notifications.mail_text_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Buyer assistant settings: insert-only versions, like the support contact.
     'assistant.settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

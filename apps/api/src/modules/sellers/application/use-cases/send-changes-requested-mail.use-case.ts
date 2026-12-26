@@ -129,6 +129,7 @@ export class SendChangesRequestedMail extends UseCase<
       from: deps.mailPolicy.sender(market),
       subject: composed.subject,
       text: composed.text,
+      mail: 'sellers.changes-requested',
       family: 'account',
       marketId: market.marketId,
     });
