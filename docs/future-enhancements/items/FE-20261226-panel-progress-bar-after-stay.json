@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-panel-progress-bar-after-stay",
+  "area": "seller",
+  "title": "End the page progress bar when the leave question is answered with Stay",
+  "desc": "In both panels a click on a link starts the thin progress bar at the top. When the page asks 'Leave without saving?' and the person selects Stay, no navigation follows and the bar runs until its 15 second limit. The guard should end it (packages/ui loading/navigation-progress.tsx, settings/unsaved-changes-guard.tsx).",
+  "src": "Browser try of the full-page setup steps, 2026-12-26",
+  "date": "2026-12-26",
+  "trig": "The next change of the leave question or the progress bar",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -33,7 +33,8 @@ import {
   type OwnPayoutSortKey,
 } from '../domain/own-payout-list';
 import { isKnownZone } from '../domain/payout-schedule';
-import { PAYOUT_STATES, type Payout, type PayoutState } from '../domain/payout';
+import { LISTED_STATES, type ListedState } from '../domain/admin-payout-list';
+import type { Payout } from '../domain/payout';
 import { decimalOf } from './admin-payout-list-flow';
 import {
   ownView,
@@ -82,14 +83,14 @@ export const OWN_PAYOUT_STATUSES: readonly SellerPayoutState[] = [
 ];
 
 /** The payout states behind each status the seller sees. */
-const STATUS_STATES: Readonly<Record<SellerPayoutState, readonly PayoutState[]>> =
+const STATUS_STATES: Readonly<Record<SellerPayoutState, readonly ListedState[]>> =
   Object.fromEntries(
     OWN_PAYOUT_STATUSES.map((status) => [
       status,
-      PAYOUT_STATES.filter((state) => SELLER_STATUS[state] === status),
+      LISTED_STATES.filter((state) => SELLER_STATUS[state] === status),
     ]),
-  ) as unknown as Record<SellerPayoutState, readonly PayoutState[]>;
-const SHOWN_STATES: readonly PayoutState[] = PAYOUT_STATES.filter(
+  ) as unknown as Record<SellerPayoutState, readonly ListedState[]>;
+const SHOWN_STATES: readonly ListedState[] = LISTED_STATES.filter(
   (state) => SELLER_STATUS[state] !== null,
 );
 

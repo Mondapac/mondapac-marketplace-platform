@@ -48,6 +48,7 @@ const TRANSLATIONS: ListDefinition = {
           claim: value.claim ? 'yes' : null,
           placeholders: value.placeholders ? 'yes' : null,
           doubt: value.doubt ? 'yes' : null,
+          unedited: value.unedited ? 'yes' : null,
         }),
       };
     },

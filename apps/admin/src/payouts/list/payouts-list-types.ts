@@ -66,7 +66,8 @@ export type ApprovalModeFilter = (typeof APPROVAL_MODES)[number];
  */
 export const VIEW_STATES: Readonly<Record<Exclude<View, 'all'>, readonly PayoutState[]>> = {
   'awaiting-approval': ['awaiting-approval'],
-  sending: ['approved', 'instructing', 'instructed'],
+  // A later part of an approved payout is on its way too.
+  sending: ['queued', 'approved', 'instructing', 'instructed'],
   paid: ['paid'],
   failed: ['failed'],
   'not-sent': ['not-sent'],

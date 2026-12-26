@@ -11,6 +11,7 @@ covers:
 sources:
   - apps/seller/messages/en.json#sellers
   - apps/seller/src/setup/**
+  - apps/seller/src/referrals/invite-code-card.tsx
 ---
 
 After you create your account, you see **Your seller account** with four steps. The first three ask for details. The fourth sends them to us.
@@ -27,21 +28,37 @@ After you create your account, you see **Your seller account** with four steps. 
 - <i class="i-map-pin"></i> The address where couriers pick up your orders.
 - <i class="i-store"></i> A name for your store.
 
+## Find your way
+
+Each step opens on a page of its own. On a computer the list of the four steps is at the side, and it says for each step whether it is done or how many fields are left. Select a step to go to it. On a phone you see "Step 1 of 4" at the top. Select **All steps** to go back to **Your seller account**.
+
 You can do the steps in more than one sitting. **Save and continue** keeps your details, and **Continue** takes you back to the first step that is not finished.
 
 ## Step 1: Your business
 
-![The step Your business. Fields for the ABN, the GST question, the business name and the phone number](../../../../assets/seller/setup-business.webp)
+![The step Your business. The list of the four steps at the side, and fields for the ABN, the business name, the GST question and the phone number](../../../../assets/seller/setup-business.webp)
 
 1. Type your **ABN**. We check it with the Australian Business Register before we approve your store.
-2. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you. See [Your GST status and buying](/seller/accounting/gst-status/).
-3. Type the **Business name**: the legal name, as on the register.
+2. Type the **Business name**: the legal name, as on the register.
+3. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you. See [Your GST status and buying](/seller/accounting/gst-status/).
 4. Type the **Phone** number on which we can reach you. Couriers may also call it about a pickup.
+
+### Who told you about us?
+
+**Off by default.** You see this part only while Mondapac runs the program in which shops invite shops.
+
+If another shop invited you, type its **Invite code**, or paste its invite link. The page then shows the name of the shop, what you get and the goal. Read it, and select **Save and continue** to add the code.
+
+- The code is optional. Leave the field empty if nobody invited you.
+- You can add a code until your store is approved. After you have added one, you cannot change it.
+- Adding a code does not take back an application that you already sent.
+
+See [Refer a seller](/seller/marketing/refer-a-seller/) for how the program works.
 
 ## Step 2: Your store
 
 1. Type the **Store name**. Customers see it. Do not copy another brand, and do not use words that claim a certificate, such as "halal".
-2. Check **Your store address**, the last part of the web address of your shop. We suggest one from the name. Choose with care: later you can change it only by asking Mondapac.
+2. Check **Your store address**, the last part of the web address of your shop. We suggest one from the name. Choose with care: later you can change it only by asking Mondapac. **How customers see it** shows the name and the address while you type.
 3. Under **What do you mainly sell?**, choose one activity. It opens the right product categories for you.
 4. Add others under **Anything else?** if you need them.
 
@@ -81,5 +98,7 @@ All three steps say **Done**. She goes on to [send her application](/seller/get-
 | You see                                                               | Why                                                     | What to do                                                                    |
 | --------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | "A store name with "…" in it needs our approval"                      | The name claims a certificate                           | Choose another name for now                                                   |
+| "Your store can't use this invite code"                               | Your store already has an invitation, or it is approved | Clear the field and go on                                                     |
+| "We can't check invite codes right now."                              | The check is not available for a moment                 | Save again: the page tries once more and goes on. You can add the code later  |
 | "We can't search addresses right now."                                | The address search is not available                     | Type the address yourself                                                     |
 | "We're not in your area yet."                                         | We open city by city                                    | Save your details and come back when we open there                             |

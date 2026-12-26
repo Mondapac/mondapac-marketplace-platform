@@ -10,7 +10,12 @@ import type { OwnHeldView } from '../application/use-cases/list-own-payout-holds
 import type { OwnPayoutView } from '../application/use-cases/list-own-payouts.use-case';
 import type { NextPayoutView } from '../application/use-cases/view-next-payout.use-case';
 import type { PayoutDetailView } from '../application/use-cases/view-payout.use-case';
-import { BLOCK_REASONS, PAYOUT_STATES } from '../domain/payout';
+import {
+  ABOVE_LIMIT_REASONS,
+  APPROVAL_REASONS,
+  BLOCK_REASONS,
+  PAYOUT_STATES,
+} from '../domain/payout';
 import { OWN_PAYOUT_ROW_ACTIONS } from '../domain/own-payout-list';
 import type { OwnPayoutListPage } from '../application/use-cases/list-own-payouts.use-case';
 
@@ -36,6 +41,13 @@ const instant = (value: { toString(): string }): string => value.toString();
 // ---------------------------------------------------------------------------------------------
 // Admin
 
+class PayoutSplitBody {
+  @ApiProperty({ description: 'Which part this payout is, from 1.' }) partNo!: number;
+  @ApiProperty({ description: 'How many parts there are.' }) partCount!: number;
+  @ApiProperty({ type: MoneyBody, description: 'What all parts transfer: the amount to approve.' })
+  total!: MoneyBody;
+}
+
 class PayoutRowBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
@@ -47,12 +59,18 @@ class PayoutRowBody {
   @ApiProperty({ type: MoneyBody, description: 'What is transferred: gross less netted.' })
   transfer!: MoneyBody;
   @ApiProperty({ enum: ['AUTO', 'MANUAL'] }) approvalMode!: string;
-  @ApiProperty({ enum: ['first-payout', 'terms'], nullable: true, type: String })
+  @ApiProperty({ enum: APPROVAL_REASONS, nullable: true, type: String })
   approvalReason!: string | null;
   @ApiProperty({ format: 'date-time' }) slotAt!: string;
   @ApiProperty({ nullable: true, type: String }) outcomeCode!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) stateChangedAt!: string;
+  @ApiProperty({
+    type: PayoutSplitBody,
+    nullable: true,
+    description: 'Set when the seller is owed more than one transfer may carry.',
+  })
+  split!: PayoutSplitBody | null;
 }
 
 class PayoutListRowBody extends PayoutRowBody {
@@ -108,10 +126,24 @@ class PayoutItemBody {
   @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
 }
 
+class PayoutPartBody {
+  @ApiProperty({ format: 'uuid' }) payoutId!: string;
+  @ApiProperty() partNo!: number;
+  @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
+  @ApiProperty({ type: MoneyBody }) transfer!: MoneyBody;
+  @ApiProperty({ description: 'The seller orders in this part.' }) orderCount!: number;
+  @ApiProperty({
+    description: 'One seller order above the limit per transfer: approving needs aboveLimitReason.',
+  })
+  aboveLimit!: boolean;
+  @ApiProperty({ enum: ABOVE_LIMIT_REASONS, nullable: true, type: String })
+  aboveLimitReason!: string | null;
+}
+
 class PayoutApprovalBody {
   @ApiProperty({ format: 'uuid' }) approvedBy!: string;
   @ApiProperty({ format: 'date-time' }) approvedAt!: string;
-  @ApiProperty({ type: MoneyBody, description: 'The amount the admin saw and echoed.' })
+  @ApiProperty({ type: MoneyBody, description: "This payout's own part of the approved amount." })
   approvedTransfer!: MoneyBody;
 }
 
@@ -122,10 +154,12 @@ class PayoutLimitsBody {
   todayTotal!: MoneyBody;
   @ApiProperty({ type: MoneyBody, description: 'Above this daily total the platform alerts.' })
   dailyAlertLevel!: MoneyBody;
-  @ApiProperty({ description: "Today's total with this transfer would be above the alert level." })
+  @ApiProperty({
+    description: "Today's total with this transfer (or all parts) would be above the alert level.",
+  })
   overDailyAlertLevel!: boolean;
   @ApiProperty({
-    description: 'This transfer is above the per-transfer limit: payments refuses it.',
+    description: 'This transfer is above the per-transfer limit: it goes only with a reason.',
   })
   transferAboveLimit!: boolean;
 }
@@ -142,18 +176,32 @@ export class PayoutDetailBody extends PayoutRowBody {
     format: 'date-time',
     nullable: true,
     type: String,
-    description: 'Always null until payments gives the instant of the last bank change.',
+    description: 'When the payout account last changed; null when never, or see bankChangeKnown.',
   })
   lastBankChangeAt!: string | null;
+  @ApiProperty({
+    description: 'False when it is not known now, or the caller may not see payout accounts.',
+  })
+  bankChangeKnown!: boolean;
+  @ApiProperty({ type: [PayoutPartBody], description: 'Empty for a payout of one transfer.' })
+  parts!: PayoutPartBody[];
   @ApiProperty({ type: PayoutLimitsBody, nullable: true }) limits!: PayoutLimitsBody | null;
 }
 
 export class ApprovePayoutRequest {
   @ApiProperty({
-    description: 'The transfer amount the admin saw, in minor units as a string. Must equal it.',
+    description:
+      'The amount the admin saw, in minor units as a string: the transfer, or the total of all ' +
+      'parts. Must equal it.',
     example: '12500',
   })
   amountMinor!: string;
+  @ApiProperty({
+    enum: ABOVE_LIMIT_REASONS,
+    required: false,
+    description: 'What was checked; only, and always, when a part is above the limit.',
+  })
+  aboveLimitReason?: string;
 }
 
 export class ApprovedPayoutBody {
@@ -178,6 +226,14 @@ const rowBody = (row: PayoutRowView): PayoutRowBody => ({
   outcomeCode: row.outcomeCode,
   createdAt: instant(row.createdAt),
   stateChangedAt: instant(row.stateChangedAt),
+  split:
+    row.split === null
+      ? null
+      : {
+          partNo: row.split.partNo,
+          partCount: row.split.partCount,
+          total: money(row.split.total),
+        },
 });
 
 const listRowBody = (row: AdminPayoutRow): PayoutListRowBody => ({
@@ -212,6 +268,8 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   })),
   accountReadiness: view.accountReadiness,
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
+  bankChangeKnown: view.bankChangeKnown,
+  parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
   limits:
     view.limits === null
       ? null

@@ -14,7 +14,7 @@ export class ViewOwnReferralProgram extends UseCase<void, OwnReferralProgram, Ma
   static override readonly access: AccessDeclaration = {
     name: 'marketing.view-own-referral-program',
     rule: { kind: 'permissions', allOf: [MARKETING_OWN_SELLER_REFERRAL_MANAGE.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   constructor(

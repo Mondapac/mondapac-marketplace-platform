@@ -1161,7 +1161,7 @@
       "banner": {
         "details-incomplete": {
           "title": "Finish your details",
-          "body": "Complete the steps below, then send them to us."
+          "body": "Complete the steps, then send them to us."
         },
         "ready": {
           "title": "Your details are ready",
@@ -1205,7 +1205,12 @@
     },
     "step": {
       "counter": "Step {current} of {total}",
-      "back": "Back to your seller account"
+      "back": "Back to your seller account",
+      "setup": "Set up your store",
+      "all": "All steps",
+      "in-progress": "In progress",
+      "opens-later": "Opens when the other steps are done",
+      "saved-note": "Each step is saved when you select Save and continue. You can stop and come back."
     },
     "action": {
       "save-continue": "Save and continue",
@@ -1264,7 +1269,22 @@
         "effective-from-help": "If your registration starts later, choose No for now.",
         "required": "Choose Yes or No."
       },
-      "claim-word": "A store name with “{word}” in it needs our approval, for example with an approved certificate. Choose another name for now."
+      "claim-word": "A store name with “{word}” in it needs our approval, for example with an approved certificate. Choose another name for now.",
+      "cards": {
+        "details": "Business details",
+        "contact": "Contact"
+      },
+      "ready": {
+        "title": "Have these ready",
+        "folded": "What you need for this step",
+        "number": "Your {identifierLabel}",
+        "tax": "The date your GST registration started, if you are registered",
+        "phone": "A phone number we can reach you on"
+      },
+      "next": {
+        "title": "What happens next",
+        "body": "You finish the four steps and send them to us. We check your details and email you when we have an answer."
+      }
     },
     "address": {
       "title": "Pickup address",
@@ -1309,7 +1329,11 @@
       "outside-before-save": "You can still save your details, and send your application once we open there.",
       "unresolved-title": "We couldn't work out your time zone from this address.",
       "unresolved-body": "Check the address, or contact us.",
-      "change-zone": "Change"
+      "change-zone": "Change",
+      "why": {
+        "title": "Why we ask",
+        "body": "Orders are collected from this address. It also tells us if we are open in your area."
+      }
     },
     "number": {
       "title": "Business number",
@@ -1492,7 +1516,7 @@
       "title-done": "What we asked you to change",
       "banner-done-title": "Ready to send again",
       "banner-done": "You changed everything we asked about. Check your details, then send them again.",
-      "banner": "Fix what's listed below, then send your application again. Everything else stays as you sent it.",
+      "banner": "Fix what's listed, then send your application again. Everything else stays as you sent it.",
       "fix": "Fix",
       "fix-label": "Fix {name}",
       "edit": "Edit",
@@ -1582,6 +1606,17 @@
         "about": "To correct something, select Change beside it. If you save a change, your application is withdrawn and you send it again. We ask you first."
       },
       "not-checked": "Not checked"
+    },
+    "store": {
+      "cards": {
+        "name": "Store name and web address",
+        "sells": "What you sell"
+      },
+      "preview": {
+        "title": "How customers see it",
+        "no-name": "Your store name",
+        "later": "You add your logo and a short text later."
+      }
     }
   },
   "catalog": {
@@ -6668,7 +6703,7 @@
       "note": "The amount can change before payout day if an order is refunded or disputed.",
       "block": {
         "below-minimum": "Your balance is under the minimum payout, so it moves to next week.",
-        "awaiting-approval": "Your first payout is waiting for a check by Mondapac.",
+        "awaiting-approval": "Your payout is waiting for a check by Mondapac.",
         "account-not-ready": "Your payout account is not ready, so nothing can be paid out yet.",
         "cooling-off": "You changed your bank account recently. Payouts start again once the waiting period ends.",
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
@@ -6733,7 +6768,7 @@
         "settled": "Settled",
         "unknown": "Unknown"
       },
-      "first-note": "First payout, checked by our team.",
+      "check-note": "Our team checks it before it is sent.",
       "not-sent-note": "Nothing was sent. It is proposed again.",
       "failed-note": "We will contact you.",
       "settled-note": "{amount} kept against what you owed.",
@@ -10163,6 +10198,37 @@
       "confirm": "Create new code",
       "cancel": "Cancel"
     },
-    "intro-closed": "The program is closed to new shops now."
+    "intro-closed": "The program is closed to new shops now.",
+    "join": {
+      "title": "Who told you about us?",
+      "code": "Invite code",
+      "optional": "optional",
+      "help": "Did another shop invite you? Type its code or paste its link. You can add it until your store is approved.",
+      "checking": "Checking the code…",
+      "invited-by": "{store} invited you to sell on Mondapac.",
+      "on-save": "It is added when you save, and you can't change it after that.",
+      "read-first": "Read what you get below, then save again.",
+      "offer-goal": "When you reach a sales goal, you get:",
+      "offer-approval": "After your store is approved, or when you reach a sales goal, you get:",
+      "kept": "Create your account in this browser tab, and we fill in the invite code in step 1. Keep the link in case you change device.",
+      "link-unavailable": "We can't show your invite right now. You can still create your account.",
+      "joined": "Your invite code is added. It can't be changed.",
+      "you-get": "You get",
+      "goal": "The goal",
+      "goal-text": "Deliver {goal} of sales within {days, plural, one {# day} other {# days}} of your approval. Refunded sales and sales that can still be returned don't count.",
+      "start": "When it starts",
+      "start-goal": "When you reach the goal",
+      "start-approval": "Your lower commission starts after your store is approved. Everything else starts at the goal.",
+      "link-not-found": {
+        "title": "This invite code doesn't work",
+        "body": "You can still create your account. Ask the shop that invited you for its new link."
+      },
+      "error": {
+        "format": "An invite code has 12 letters and numbers. Check it, or clear this field to go on.",
+        "not-found": "This invite code doesn't work. Check it, or clear this field to go on.",
+        "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
+        "unavailable": "We can't check invite codes right now. Save again: we try once more, and you go on either way. You can add the code until your store is approved."
+      }
+    }
   }
 }

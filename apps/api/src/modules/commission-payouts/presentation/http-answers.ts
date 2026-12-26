@@ -26,6 +26,9 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.payout-not-found': 404,
   'commission-payouts.payout.not-awaiting-approval': 409,
   'commission-payouts.payout.amount-changed': 409,
+  'commission-payouts.payout.above-limit-reason-required': 409,
+  'commission-payouts.payout.above-limit-not-allowed': 403,
+  'commission-payouts.payout.account-not-ready': 409,
   'commission-payouts.search-unavailable': 503,
   'batch.too-large': 413,
   'second-factor.required': 403,
@@ -93,9 +96,12 @@ export function refusal(
       ...(typeof error.total === 'number' ? { total: error.total } : {}),
     });
   }
-  // A refused step-up says which action the panel must present a code for.
+  // A refused step-up says which action the panel must present a code for, and for which subject.
   if (typeof error.actionKey === 'string') {
-    return fail(status, error.code, { actionKey: error.actionKey });
+    return fail(status, error.code, {
+      actionKey: error.actionKey,
+      ...(typeof error.subject === 'string' ? { subject: error.subject } : {}),
+    });
   }
   return fail(status, error.code);
 }

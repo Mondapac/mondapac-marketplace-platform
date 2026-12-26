@@ -95,7 +95,7 @@ export function PreparingAccount({ supportEmail }: { readonly supportEmail: stri
   }
 
   return (
-    <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-(--mp-size-form-max) flex-col gap-5 px-4 py-6 md:py-12">
       <PageHeader title={t('title')} />
       <Card>
         {/* The one live region of the page: what changes is said once. */}

@@ -819,6 +819,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         error: {
           code: 'second-factor.required',
           actionKey: 'commission-payouts.payout.approve',
+          // What the code must be given for: this payout, this amount, no reason.
+          subject: `${payout.id}:20000:none`,
         },
       });
       expect(refusing.calls).toBe(1);

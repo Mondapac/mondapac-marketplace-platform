@@ -125,6 +125,10 @@ body {
   html {
     scroll-padding-bottom: calc(var(--mp-savebar-offset) + 5rem);
   }
+  /* The bar of a full-page step is always at the bottom of the screen, so its height is known. */
+  html:has([data-step-bar]) {
+    --mp-savebar-offset: calc(var(--mp-size-control) + 1.5rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* Native controls (checkboxes, selects, date pickers) follow the panel theme, not the browser's. */

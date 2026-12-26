@@ -2249,10 +2249,44 @@
       "state": "enumOf(awaiting-approval)"
     },
     "after": {
-      "approvalReason": "enumOf(first-payout|terms)",
+      "aboveLimitReason": "optional(enumOf(order-checked|buyer-confirmed|seller-confirmed))",
+      "approvalReason": "enumOf(first-payout|terms|above-limit)",
+      "limit": "optional(money)",
+      "partAmounts": "listOf(money, max 24)",
+      "partCount": "optional(integer)",
+      "partIds": "listOf(id, max 24)",
       "sellerId": "id",
+      "splitId": "optional(id)",
       "state": "enumOf(approved)",
+      "stepUpVerifiedAt": "instant",
       "transfer": "money"
+    }
+  },
+  {
+    "action": "commission-payouts.payout-part.released",
+    "targetType": "commission-payouts.payout",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "afterPayoutId": "id",
+      "partNo": "integer",
+      "sellerId": "id",
+      "splitId": "id"
+    }
+  },
+  {
+    "action": "commission-payouts.payout-split.stopped",
+    "targetType": "commission-payouts.payout",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "partNo": "integer",
+      "partsVoided": "integer",
+      "sellerId": "id",
+      "splitId": "id",
+      "state": "enumOf(voided|not-sent|failed)"
     }
   },
   {
@@ -3399,9 +3433,15 @@
     "before": null,
     "after": {
       "approved": "integer",
-      "kind": "enumOf(site|email|page|admin|seller)",
+      "doubtful": "optional(integer)",
+      "kind": "optional(enumOf(site|email|page|admin|seller))",
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
-      "sample": "integer"
+      "oneArea": "optional(boolean)",
+      "sample": "integer",
+      "sensitive": "optional(integer)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "waiting": "optional(integer)"
     }
   },
   {
@@ -4752,6 +4792,19 @@
     "before": null,
     "after": {
       "changeId": "id"
+    }
+  },
+  {
+    "action": "payments.transfer-permit.granted",
+    "targetType": "payments.transfer-permit",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "amount": "money",
+      "payoutId": "id",
+      "reason": "enumOf(order-checked|buyer-confirmed|seller-confirmed)",
+      "sellerId": "id"
     }
   },
   {

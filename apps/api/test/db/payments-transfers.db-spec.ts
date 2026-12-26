@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import type { TransferRecord } from '../../src/modules/payments/application/ports/transfer-store';
 import { PrismaConnectedAccountStore } from '../../src/modules/payments/infrastructure/prisma-connected-account-store';
 import { PrismaStripeEventInbox } from '../../src/modules/payments/infrastructure/prisma-stripe-event-inbox';
+import { PrismaTransferPermitStore } from '../../src/modules/payments/infrastructure/prisma-transfer-permit-store';
 import { PrismaTransferStore } from '../../src/modules/payments/infrastructure/prisma-transfer-store';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -171,6 +172,47 @@ describe.each(TEST_MARKETS)('transfer executions in market %s (database)', (code
       updatedAt: t1,
       version: 2,
     });
+  });
+
+  it('adds permits above the limit, reads the newest of a key, and never changes one', async () => {
+    const permits = new PrismaTransferPermitStore(db.service);
+    const permit = {
+      id: randomUUID(),
+      instructionKey: randomUUID(),
+      sellerId: randomUUID(),
+      amountMinor: 700_000n,
+      currency,
+      limitMinor: 500_000n,
+      reason: 'order-checked' as const,
+      accountRef: next('acct_test'),
+      externalAccountHmac: HMAC_A,
+      grantedBy: randomUUID(),
+      grantedAt: T0,
+    };
+    const again = {
+      ...permit,
+      id: randomUUID(),
+      externalAccountHmac: HMAC_B,
+      grantedAt: T0.add({ minutes: 1 }),
+    };
+    const newest = (target: MarketContext) =>
+      value(target, () => permits.newestOf(target, permit.instructionKey));
+    expect(await newest(market)).toBeNull();
+    await value(market, () => permits.insert(market, permit));
+    expect(await newest(market)).toEqual(permit);
+    await value(market, () => permits.insert(market, again));
+    expect(await newest(market)).toEqual(again);
+    expect(await newest(other)).toBeNull();
+    // Within the limit there is nothing to permit.
+    const within = { ...permit, id: randomUUID(), amountMinor: 500_000n };
+    await expect(value(market, () => permits.insert(market, within))).rejects.toThrow();
+    const where = `WHERE market_id = '${code}' AND id = '${permit.id}'`;
+    const raise = `UPDATE payments.transfer_permits SET amount_minor = 900000 ${where}`;
+    const remove = `DELETE FROM payments.transfer_permits ${where}`;
+    for (const statement of [raise, remove]) {
+      expect(await codeOf(sql.query(statement))).toBe(NO_PRIVILEGE);
+      expect(await codeOf(owner.query(statement))).toBe(RESTRICT);
+    }
   });
 
   it('stores a tombstone of a key, which blocks a later command with that key', async () => {

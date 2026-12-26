@@ -25,7 +25,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { ApproveAiDrafts, BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case';
+import { ApproveAiDrafts } from '../application/use-cases/approve-ai-drafts.use-case';
 import { ListAiDraftParts } from '../application/use-cases/list-ai-draft-parts.use-case';
 import { SampleAiDrafts } from '../application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../application/use-cases/approve-translation.use-case';
@@ -393,10 +393,10 @@ export class AdminTranslationsController {
 
   @Get('ai-draft-parts')
   @ApiOperation({
-    summary: 'The panel areas that hold AI drafts of a language (admin)',
+    summary: 'The places and areas that hold AI drafts of a language (admin)',
     description:
-      'Needs languages.translation.approve. Query: language. Per panel and area: how many drafts may be ' +
-      'approved together, and how many a person reads one by one.',
+      'Needs languages.translation.approve. Query: language. Per place (site, email, page, admin or ' +
+      'seller) and area: how many AI drafts there are.',
   })
   @ApiQuery({ name: 'language', required: true })
   @ApiOkResponse({ type: AiDraftPartsBody })
@@ -422,13 +422,13 @@ export class AdminTranslationsController {
   @ApiOperation({
     summary: 'A sample of the AI drafts one approval takes (admin)',
     description:
-      'Needs languages.translation.approve. Query: language, kind (admin or seller) and area. At most ' +
-      '1,000 drafts, none sensitive or doubtful, and 20 of them to read. The digest names exactly these ' +
-      'texts at their versions.',
+      'Needs languages.translation.approve. Query: language, kind (absent: every place) and area ' +
+      '(absent: all of the place). At most 5,000 drafts, how many of them are doubtful or about money, ' +
+      'certificates or deleting, and 20 of them to read. The digest names exactly these texts at their versions.',
   })
   @ApiQuery({ name: 'language', required: true })
-  @ApiQuery({ name: 'kind', required: true, enum: BULK_KINDS })
-  @ApiQuery({ name: 'area', required: true })
+  @ApiQuery({ name: 'kind', required: false, enum: KEY_KINDS })
+  @ApiQuery({ name: 'area', required: false })
   @ApiOkResponse({ type: AiDraftSampleBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
@@ -451,12 +451,14 @@ export class AdminTranslationsController {
   @Post('approve-ai-drafts')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Approve the AI drafts of one panel area together (admin)',
+    summary: 'Approve the AI drafts of a language, a place or an area together (admin)',
     description:
       'Needs languages.translation.approve; refused in an acting-as session. Only the texts that the ' +
       'digest of the sample names: when one of them changed, or another joined, nothing is approved (409 ' +
-      'translations.conflict). The checks run again. Texts of the site, mails and pages, sensitive and ' +
-      'doubtful ones are never among them.',
+      'translations.conflict). The checks run again. A text that needs two people then ' +
+      'waits for the second. Protected texts of the emails take a two-step code for the action ' +
+      'languages.mail-translation.approve: 403 second-factor.required names its subject, and nothing is ' +
+      'approved without it.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ApproveAiDraftsRequest })
@@ -479,7 +481,7 @@ export class AdminTranslationsController {
     const outcome = result.ok ? 'approved' : result.error.code;
     logRoute(this.#logger, 'languages.approve-ai-drafts-route', context, outcome);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return { approved: result.value.approved, skipped: result.value.skipped };
+    return { ...result.value };
   }
 
   @Post('import')

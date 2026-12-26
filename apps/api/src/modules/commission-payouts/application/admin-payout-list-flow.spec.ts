@@ -136,6 +136,8 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Payouts list in market %s', 
       createdAt: at,
       stateChangedAt: at,
       version: 1,
+      split: null,
+      aboveLimitReason: null,
       ...fields,
     };
     payouts.rows.set(`${m.marketId}:${payout.id}`, payout);
@@ -557,6 +559,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Payouts list in market %s', 
       const words: Record<Payout['state'], string> = {
         pending: 'Planned',
         'awaiting-approval': 'Awaiting approval',
+        queued: 'Waiting for the part before',
         approved: 'Approved',
         instructing: 'Sending',
         instructed: 'Sent',
@@ -576,7 +579,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Payouts list in market %s', 
       expect(lines[0]).toBe('Payout ID,Store,Status,Transfer,Currency,Created,Seller ID,Gross');
       expect(lines.slice(1).map((line) => line.split(',')[2])).toEqual(Object.values(words));
       expect(lines[1]!.split(',').slice(6)).toEqual([SELLER_A, code === 'AU' ? '100.00' : '10000']);
-      expect(made).toHaveLength(10);
+      expect(made).toHaveLength(11);
     });
 
     it('names a store it cannot read by its seller id', async () => {

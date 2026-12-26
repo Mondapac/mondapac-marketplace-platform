@@ -313,6 +313,33 @@ second. The down refuses while a row of either kind exists. `standard_rate_bps`,
 `reward_amount` are always null on both kinds (the existing CHECKs). The database ties neither the amount to
 the rate nor the row to its commission: the writer (PR 3.4) must.
 
+### 3.14 Payouts above the limit per transfer (accounting 0.4; migrations 20261225188310, 20261225188320)
+
+Domain: D 4.13. New columns of `payouts`, all null on a payout of one transfer: `split_id`, `part_no`,
+`part_count`, `split_total_minor`, `limit_minor` (written once, at INSERT) and `above_limit_reason`
+(written once, with the approval; the only new column the application role may UPDATE).
+
+| Object | Rule |
+|---|---|
+| `payouts_state_check`, `payouts_approval_reason_check`, `payouts_approval_check` | the state `queued` and the reason `above-limit`; a queued part may have its approval already |
+| `payouts_minimum_check` | the minimum holds for the total of a split, not for each part |
+| `payouts_split_check` | the five columns come together; always MANUAL; netting on part 1 only; only a later part is `queued` |
+| `payouts_above_limit_reason_check` | a reason exactly when an approved part is above its limit |
+| `payouts_market_id_split_id_part_no_key` | one row per part (partial, `split_id IS NOT NULL`) |
+| `payouts_market_id_seller_id_queued_tail_key` | one split in progress per seller, also between two parts |
+| `payouts_market_id_voided_parts_idx` | `(market_id, state_changed_at, id)` of voided parts: the keys the reconcile job gives up at payments |
+| `payouts_guard_update`, `payouts_guard_insert` | `queued -> approved` only after its approval and a `paid` part before it; no other payout while parts wait |
+| `payouts_split` (deferred, at COMMIT) | the parts are complete, add up to the total, share one plan and one approval, at most one is open, and none is once a part was voided, not sent or failed |
+
+The checks are added `NOT VALID` and validated in the second migration. `payouts_market_id_seller_id_live_key`
+(one live payout per seller) is unchanged: `queued` is not in it. The down refuses while a split
+payout or a permit exists.
+
+`payments.transfer_permits` (PK `(market_id, id)`, index on `(market_id, instruction_key, granted_at DESC, id
+DESC)`): one row per permit an admin gave; append-only for every role, the newest of a key counts. A key can
+have more than one when the bank account or the limit changed before the approval, so the key is not the
+primary key. It holds the keyed hash of the bank account, never its number.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |
@@ -406,7 +433,42 @@ Index sizes at 3.1 × 10⁶ entries: heap 427 MB, balance index 118 MB, list ind
 - An index on `journal_entries (market_id, transaction_id)` beyond the line key (the line key serves it).
 - Indexes on in-schema FK referencing columns of the journal refs: parents are never deleted.
 - An index by `invoice_id` on entries: assessments are found by invoice through their unique key.
-- **Sort indexes for the admin Payouts list** (super list 21, 2026-11-15, Mojtaba on #927). The default newest-first sort and its keyset cursor use `payouts_market_id_created_at_id_idx`; one state uses the state index, the awaiting-approval view the partial open index, seller and store search the seller index. The amount, slot and state-changed sorts scan the Market's rows and sort them (milliseconds at thousands of payouts); an index on `state_changed_at` would also cost a write on every transition. When a Market passes about 50k payouts, run EXPLAIN (ANALYZE, BUFFERS) on page 400 × 25 sorted by amount, and add `(market_id, transfer_minor DESC, id DESC)` CONCURRENTLY if the sort spills or p95 exceeds 50 ms. The export fixes its ids with an id-only read, then reads rows by id in chunks of 500.
+- **Sort indexes for the admin Payouts list** (super list 21, 2026-11-15, Mojtaba on #927). The default newest-first sort and its keyset cursor use `payouts_market_id_created_at_id_idx`; one state uses the state index, the awaiting-approval view the partial open index, seller and store search the seller index. The amount, slot and state-changed sorts scan the Market's rows and sort them (milliseconds at thousands of payouts); an index on `state_changed_at` would also cost a write on every transition. Measured on 2026-12-26 and still not added: numbers and the size at which to look again in 6.3 (a sort that spills is no reason by itself: page 400 spills at 25k rows and takes about 20 ms). The export fixes its ids with an id-only read, then reads rows by id in chunks of 500.
+
+### 6.3 The accounting lists, measured (accounting 0.6, 2026-12-26, Mojtaba)
+
+Synthetic data in one Market: 2,000 sellers (one with a tenth of the orders), 250,000 payouts (about five years), 830,000 payout items, 2.5 million ledger rows, 50,000 disputes, 90,000 holds, 200,000 credit requests, 20,000 connected accounts, and a second Market of about 7%. PostgreSQL 16 on 4 cores, warm cache, through the real Prisma readers with the payouts-above-the-limit and order-reference changes in. Times are median / slowest in ms.
+
+**Added:** `dispute_cases_market_id_order_id_idx (market_id, order_id)` (2 MB). The seller filter and the store search of the Disputes list walk the disputed orders in chunks of 1,000; each chunk read and sorted every case.
+
+| Read | Before | After |
+|---|---|---|
+| Disputes of the biggest seller | 704 / 769 | 314 / 346 |
+| Disputes of a store search that finds 50 sellers | 672 / 756 | 308 / 320 |
+| Disputes by order id | 4.8 / 8.8 | 0.8 / 1.0 |
+| Disputes by order reference | 4.2 / 6.1 | 0.7 / 0.9 |
+
+What is left of the first two is the ledger half of the 50 chunks.
+
+**Fast enough, nothing added.** Look again at the size named, per Market, and add the index CONCURRENTLY if p95 of page 1 or 400 is over 50 ms. The sorts ran with parallel workers; without them page 400 takes 140 by payout day, 108 by amount and 82 for credit requests, so the sizes are set with that in mind.
+
+| Read | Measured | Index not added | With it | Look again at |
+|---|---|---|---|---|
+| Payouts, newest first: page 1 / 400 / last | 2 / 3 / 29 | none needed | | |
+| Payouts by payout day, page 400 | 53 to 70 / 86 | `(market_id, slot_at DESC, id DESC)` | 2 | 75,000 payouts |
+| Payouts by amount, page 400 | 46 / 47 | `(market_id, transfer_minor DESC, id DESC)` | 5 | 100,000 payouts |
+| Payouts by last change, page 1 | 22 / 31 | `(market_id, state_changed_at DESC, id DESC)` | 2 | 250,000 payouts |
+| Disputes, All view, page 400 | 19 / 25 | `(market_id, opened_at DESC, dispute_id DESC)` | 2 | 100,000 cases |
+| Credit requests, All view, page 400 | 37 / 45 | `wallet.admin_credit_requests (market_id, requested_at DESC, id DESC)` | 2 | 90,000 requests |
+| Seller accounts, every sort and count | up to 12 / 17 | none needed | | |
+| View counts and filtered counts of the lists | up to 26 / 38 | none needed | | |
+| Menu badges and work queues | up to 3 / 4 | none needed | | |
+| One seller's ledger, first page / all sums, biggest seller | 1 / 87 | none (a balance cache, 6.2) | | |
+| Active holds of the Market, newest first (the coming Held money page) | 1 / 2 | none needed | | |
+
+**For the Market-wide Ledger page (accounting 2.3): the index ships with that page.** No code reads the ledger across sellers by record time yet, and every ledger insert would pay for the index (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
+
+**Fault found:** `PrismaPayoutRepository.position` reads a seller's payout items with their payout through a relation on four columns; PostgreSQL's limit of query parameters refuses it (`P2029`) at 10,922 items of one seller (10,900 still work). See FE-20261226-payout-position-parameter-limit. The nets of the biggest seller take 658 / 828 ms per plan, a typical seller 2.5 ms.
 
 ## 7. Grants
 

@@ -20,7 +20,7 @@ export interface TextFieldProps extends Omit<
   readonly prefix?: string;
   /** With a prefix: one soft, shadowed frame round prefix and input together (a price box); the focus ring goes round the whole frame. */
   readonly framedPrefix?: boolean;
-  /** With a prefix: on a phone it gets a line of its own above the input, so a long one leaves the value its whole width. */
+  /** With a prefix: where the field is narrow (under 384 px) it gets a line of its own above the input, so a long one leaves the value its whole width. */
   readonly stackedPrefix?: boolean;
   /** A status line under the control (a `FieldStatus`); it is part of the field's description. */
   readonly status?: ReactNode;
@@ -74,7 +74,7 @@ export function TextField({
     .filter(Boolean)
     .join(' ');
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={`flex flex-col gap-1.5 ${prefix && stackedPrefix ? '@container' : ''}`}>
       {headAction ? (
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={id} className="text-sm font-medium text-fg">
@@ -103,7 +103,7 @@ export function TextField({
                 bad ? 'border-critical-solid' : 'border-line-input',
               ].join(' ')
             : prefix && stackedPrefix
-              ? 'relative flex flex-col sm:flex-row sm:items-center'
+              ? 'relative flex flex-col @sm:flex-row @sm:items-center'
               : 'relative flex items-center'
         }
       >
@@ -115,7 +115,7 @@ export function TextField({
           <span
             className={
               stackedPrefix
-                ? 'flex min-h-(--mp-size-control-sm) items-center rounded-t-md border border-b-0 border-line-input bg-subtle px-3 break-all text-fg-muted sm:h-(--mp-size-control) sm:rounded-s-md sm:rounded-e-none sm:border-e-0 sm:border-b sm:break-normal'
+                ? 'flex min-h-(--mp-size-control-sm) items-center rounded-t-md border border-b-0 border-line-input bg-subtle px-3 break-all text-fg-muted @sm:h-(--mp-size-control) @sm:rounded-s-md @sm:rounded-e-none @sm:border-e-0 @sm:border-b @sm:break-normal'
                 : 'flex h-(--mp-size-control) items-center rounded-s-md border border-e-0 border-line-input bg-subtle px-3 text-fg-muted'
             }
           >
@@ -135,7 +135,7 @@ export function TextField({
                   'border',
                   prefix
                     ? stackedPrefix
-                      ? 'shrink-0 rounded-b-md sm:shrink sm:rounded-s-none sm:rounded-e-md'
+                      ? 'shrink-0 rounded-b-md @sm:shrink @sm:rounded-s-none @sm:rounded-e-md'
                       : 'rounded-e-md'
                     : 'rounded-md',
                   bad ? 'border-critical-solid' : 'border-line-input',

@@ -33,6 +33,7 @@ import {
   MemoryDisputeStore,
   MemoryFeeStore,
   MemoryInbox,
+  MemoryTransferPermitStore,
   MemoryTransferStore,
   RecordingPaymentsAudit,
   RecordingPaymentsOutbox,
@@ -110,6 +111,7 @@ export function buildTransferHarness(
   const units = new TrackingUnitOfWork();
   const accounts = new MemoryAccountStore();
   const transfers = new MemoryTransferStore();
+  const permits = new MemoryTransferPermitStore();
   const transferGateway = new FakeTransferGateway();
   const connect = new FakeConnectGateway();
   const inbox = new MemoryInbox();
@@ -144,6 +146,7 @@ export function buildTransferHarness(
     accounts,
     connect,
     transfers,
+    permits,
     transferGateway,
     keyring: testKeyring(),
     policy: policyOf === undefined ? realPolicy : policyOf(realPolicy),
@@ -255,6 +258,7 @@ export function buildTransferHarness(
     deps,
     accounts,
     transfers,
+    permits,
     transferGateway,
     connect,
     inbox,
