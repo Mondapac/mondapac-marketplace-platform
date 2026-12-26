@@ -125,6 +125,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Every page of the documentation in the runner's Chrome at three widths: nothing scrolls
+      # sideways and no table column is squeezed (owner report 2026-12-26). About half a minute.
+      - name: Layout of the documentation
+        run: pnpm --filter @mondapac/docs check:layout
+
       - name: Apply migrations
         run: pnpm db:migrate
         env:
