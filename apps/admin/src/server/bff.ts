@@ -379,6 +379,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The points program: its rates, rewards and name, and its versions (loyalty, marketing plan PR 6.2).
     'loyalty/admin/program',
     'loyalty/admin/program/versions',
+    // The members of the program and what is owed in points (marketing plan PR 6.6; protected key
+    // loyalty.member.view for the members, loyalty.program.view for the report).
+    'loyalty/admin/members',
+    'loyalty/admin/liability',
     // The automatic emails to customers, their switches and counts (notifications, marketing plan
     // PR 5.4).
     'notifications/admin/automatic-emails',
@@ -609,6 +613,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   PUT: new Set([
     // The name of the points (loyalty, marketing plan PR 6.2).
     'loyalty/admin/program/name',
+    // The amount owed from which the pages warn (PR 6.6; loyalty.program.publish).
+    'loyalty/admin/liability/alert',
     // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
     // version seen (notifications, marketing plan PR 5.4). A closed list, each path spelled out.
     'notifications/admin/automatic-emails/welcome',
@@ -781,6 +787,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/preview',
     'loyalty/admin/program/publish',
     'loyalty/admin/program/cancel',
+    // The file of the members (PR 6.6; loyalty.member.export, a fresh two-step code).
+    'loyalty/admin/members/export',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
     // A new occasion of the Market.
@@ -1121,6 +1129,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One buyer: a plan until a date (two-step code), the club paused (no code) or started again
     // (code). A bulk change taken back, with a code (protected key memberships.member.grant).
     'memberships/admin/members/:id/grant',
+    // Points given to one buyer or taken (loyalty, marketing plan PR 6.6; loyalty.points.correct, a
+    // fresh two-step code).
+    'loyalty/admin/members/:id/corrections',
     'memberships/admin/members/:id/pause',
     'memberships/admin/members/bulk-moves/:id/undo',
     // A program turned on or off, and a plan's draft published now or at a set time (protected key
@@ -1716,6 +1727,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'memberships/admin/programs/:id',
     // One member with its plans and what gives them: the Club card of the customer page.
     'memberships/admin/members/:id',
+    // One member of the points program with its ledger (loyalty, marketing plan PR 6.6).
+    'loyalty/admin/members/:id',
     // What publishing a plan's draft would change, and the versions of the plan.
     'memberships/admin/plans/:id/publish-check',
     'memberships/admin/plans/:id/versions',
@@ -1920,6 +1933,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An id, or the shape of an order reference as people type it (`MP-7K3D-9QXA-2`); the API reads it. */
+const UUID_OR_ORDER_REFERENCE =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(MP[ -]{0,3})?[0-9A-Z]{4}[ -]?[0-9A-Z]{4}([ -]{1,3}[1-9][0-9]{0,2})?)$/i;
 /** An opaque API cursor (base64url or dotted ids): URL-safe characters only. */
 const CURSOR = /^[A-Za-z0-9._~:=-]{1,256}$/;
 /** The only GET paths whose query string crosses to the API, and the keys that may cross. */
@@ -2619,6 +2635,20 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   // The same for the buyer referrals; the versions of the reward go by page.
   'promotions/admin/referral-program/versions': ['before'],
   'loyalty/admin/program/versions': ['before'],
+  'loyalty/admin/members': [
+    'view',
+    'q',
+    'minPoints',
+    'maxPoints',
+    'minPending',
+    'joinedFrom',
+    'joinedTo',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
   'promotions/admin/referrals': [
     'view',
     'q',
@@ -3864,6 +3894,21 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'promotions/admin/referral-program/versions': { before: /^[1-9][0-9]{0,8}$/ },
   'loyalty/admin/program/versions': { before: /^[1-9][0-9]{0,8}$/ },
+  'loyalty/admin/members/:id': { before: /^[1-9][0-9]{0,17}$/ },
+  'loyalty/admin/members': {
+    view: /^(all|usable|waiting|short|closed)$/,
+    q: SEARCH_TEXT,
+    minPoints: /^-?[0-9]{1,12}$/,
+    maxPoints: /^-?[0-9]{1,12}$/,
+    minPending: /^[0-9]{1,12}$/,
+    joinedFrom: ISO_INSTANT,
+    joinedTo: ISO_INSTANT,
+    sort: /^(available|pending|joined)$/,
+    direction: /^(asc|desc)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^[0-9]{1,3}$/,
+    paging: /^(pages|prev-next)$/,
+  },
   'promotions/admin/referrals': {
     ...REFERRAL_LIST_SHAPES,
     page: PAGE_NUMBER,
@@ -4490,8 +4535,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
-    // A dispute id or an order id, exact.
-    q: UUID,
+    // A dispute id or an order id, exact, or an order reference.
+    q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,
     // ISO instants: the opening (`to` excluded) and the evidence deadline.
     from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
@@ -4518,8 +4563,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
-    // A dispute id or an order id, exact.
-    q: UUID,
+    // A dispute id or an order id, exact, or an order reference.
+    q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,
     // ISO instants: the opening (`to` excluded) and the evidence deadline.
     from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
@@ -5513,6 +5558,8 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // One member of a program: which kind the id is.
   'memberships/admin/members/:id': ['audience'],
+  // One member of the points program: the next page of its ledger.
+  'loyalty/admin/members/:id': ['before'],
   // The studio version of a product photo, for the before and after view (photo studio 1d).
   'catalog/admin/products/:id/images/:id/thumb': ['version'],
   'catalog/admin/products/:id/images/:id/large': ['version'],
@@ -5833,6 +5880,10 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The buyer referrals: the same; and an unknown `before` would answer the newest versions.
   'promotions/admin/referral-program/versions',
   'loyalty/admin/program/versions',
+  // The members of the points program: a filter that is not understood must never show them all, nor
+  // an unknown `before` the newest page of a ledger again.
+  'loyalty/admin/members',
+  'loyalty/admin/members/:id',
   'promotions/admin/referrals',
   'promotions/admin/referrals/counts',
   'promotions/admin/referrals/export',

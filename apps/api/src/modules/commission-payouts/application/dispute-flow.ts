@@ -353,6 +353,8 @@ const moneyView = (value: Money): MoneyView => ({
 export interface DisputeRowView {
   readonly disputeId: Id<'Dispute'>;
   readonly orderId: Id<'Order'>;
+  /** `MP-7K3D-9QXA`; null when the admin may not see orders or it cannot be read. */
+  readonly orderReference: string | null;
   readonly sellers: readonly {
     readonly sellerId: Id<'Seller'>;
     readonly storeName: string | null;
@@ -382,17 +384,22 @@ export interface DecisionView {
   readonly amount: MoneyView | null;
   readonly reasonCode: DecisionReasonCode;
   readonly decidedBy: Id<'Account'>;
+  /** The admin's display name; null when it cannot be read. */
+  readonly decidedByName: string | null;
   readonly decidedAt: Temporal.Instant;
   /** The reversal of a seller decision (needs-review only), or null. */
   readonly reversal: {
     readonly reasonCode: DecisionReasonCode;
     readonly decidedBy: Id<'Account'>;
+    readonly decidedByName: string | null;
     readonly decidedAt: Temporal.Instant;
   } | null;
 }
 
 export interface DisputeSellerOrderView {
   readonly sellerOrderId: Id<'SellerOrder'>;
+  /** `MP-7K3D-9QXA-2`; null like the order's. */
+  readonly reference: string | null;
   readonly sellerId: Id<'Seller'>;
   readonly storeName: string | null;
   /** The seller's unreversed share of the seller order, before any dispute recovery. */
@@ -417,6 +424,8 @@ export interface TimelineView {
 export interface DisputeDetailView {
   readonly disputeId: Id<'Dispute'>;
   readonly orderId: Id<'Order'>;
+  /** `MP-7K3D-9QXA`; null when the admin may not see orders or it cannot be read. */
+  readonly orderReference: string | null;
   readonly providerDisputeId: string;
   readonly amount: MoneyView;
   readonly status: DisputeCase['status'];
@@ -433,11 +442,15 @@ export interface DisputeDetailView {
   readonly timeline: readonly TimelineView[];
 }
 
-const decisionView = (d: SellerOrderDecision): DecisionView => ({
+const decisionView = (
+  d: SellerOrderDecision,
+  admins: ReadonlyMap<string, string>,
+): DecisionView => ({
   bearer: d.first.bearer,
   amount: d.first.amount === null ? null : moneyView(d.first.amount),
   reasonCode: d.first.reasonCode,
   decidedBy: d.first.decidedBy,
+  decidedByName: admins.get(d.first.decidedBy) ?? null,
   decidedAt: d.first.decidedAt,
   reversal:
     d.reversal === null
@@ -445,6 +458,7 @@ const decisionView = (d: SellerOrderDecision): DecisionView => ({
       : {
           reasonCode: d.reversal.reasonCode,
           decidedBy: d.reversal.decidedBy,
+          decidedByName: admins.get(d.reversal.decidedBy) ?? null,
           decidedAt: d.reversal.decidedAt,
         },
 });
@@ -495,7 +509,17 @@ export async function viewDispute(
   );
   if (!loaded.ok) return loaded;
   const { c, sellerOrders, entries, decisions, activeHolds } = loaded.value;
-  const names = await namesOf(deps, context, [...new Set(sellerOrders.map((s) => s.sellerId))]);
+  const [names, labels, admins] = await Promise.all([
+    namesOf(deps, context, [...new Set(sellerOrders.map((s) => s.sellerId))]),
+    deps.orderLabels.labelsOf(context, {
+      orderIds: [c.orderId],
+      sellerOrderIds: sellerOrders.map((s) => s.sellerOrderId),
+    }),
+    deps.adminNames.namesOf(
+      context,
+      decisions.map((d) => d.decidedBy),
+    ),
+  ]);
   const bySellerOrder = decisionsBySellerOrder(decisions);
   const currency = c.amount.currency;
   const sellerOrderViews: DisputeSellerOrderView[] = sellerOrders.map((sellerOrder) => {
@@ -504,6 +528,7 @@ export async function viewDispute(
     const rule = decisionRule(c, decided, 'platform');
     return {
       sellerOrderId: sellerOrder.sellerOrderId,
+      reference: labels.sellerOrders.get(sellerOrder.sellerOrderId)?.reference ?? null,
       sellerId: sellerOrder.sellerId,
       storeName: names.get(sellerOrder.sellerId) ?? null,
       sellerShare: { amountMinor: sellerShareOf(rows), currency },
@@ -514,7 +539,7 @@ export async function viewDispute(
           ? 'reversal-allowed'
           : 'allowed'
         : 'not-allowed',
-      decided: decided === undefined ? null : decisionView(decided),
+      decided: decided === undefined ? null : decisionView(decided, admins),
     };
   });
   const timeline: TimelineView[] = [{ kind: 'opened', at: c.openedAt, sellerOrderId: null }];
@@ -536,6 +561,7 @@ export async function viewDispute(
   return ok({
     disputeId: c.disputeId,
     orderId: c.orderId,
+    orderReference: labels.orders.get(c.orderId) ?? null,
     providerDisputeId: c.providerDisputeId,
     amount: moneyView(c.amount),
     status: c.status,

@@ -18,11 +18,31 @@ export interface ReferralCouponReward {
   readonly days: number | null;
 }
 
-/** What one side gets: at least one of the two. */
+/** Points of the points program (marketing PR 6.7). */
+export interface ReferralPointsReward {
+  readonly count: number;
+  /** What they are worth at most when every buyer takes the reward that gives the most money. */
+  readonly worthMinor: bigint;
+}
+
+/** What one side gets: at least one of the three. */
 export interface ReferralReward {
   readonly creditMinor: bigint | null;
   readonly coupon: ReferralCouponReward | null;
+  readonly points: ReferralPointsReward | null;
 }
+
+/** The money reward of the points program that gives the most for its points: the price of a point. */
+export interface PointsPrice {
+  readonly points: number;
+  readonly amountMinor: bigint;
+}
+
+const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
+
+/** What a number of points is worth, rounded up. */
+export const pointsWorth = (count: number, price: PointsPrice): bigint =>
+  ceilDiv(BigInt(count) * price.amountMinor, BigInt(price.points));
 
 /** What an admin sets. */
 export interface ReferralTermsDraft {
@@ -60,6 +80,8 @@ export const REFERRAL_DRAFT_FIELDS = [
 ] as const;
 
 const COUPON_DAYS_MAX = 365;
+/** The most points one side can be given; the hard cap in money comes on top. */
+export const REFERRAL_POINTS_MAX = 1_000_000;
 
 /** The issue key of the coupon one side of a referral gets: asking twice gives it once. */
 export const referralCouponKey = (referralId: Id<'Referral'>, side: ReferralSide): string =>
@@ -67,8 +89,11 @@ export const referralCouponKey = (referralId: Id<'Referral'>, side: ReferralSide
 /** How the key of every referrer's coupon ends. */
 export const REFERRER_COUPON_KEY_END = ':referrer';
 
-/** What a side's reward is worth at most, credit and coupon together. */
+/** What a side's reward is worth at most: credit, coupon and points together. */
 export const rewardValue = (reward: ReferralReward): bigint =>
+  moneyValue(reward) + (reward.points?.worthMinor ?? 0n);
+/** The money a buyer is told of: credit and coupon together. Points are told as points. */
+export const moneyValue = (reward: Pick<ReferralReward, 'creditMinor' | 'coupon'>): bigint =>
   (reward.creditMinor ?? 0n) + (reward.coupon?.amountMinor ?? 0n);
 
 /** What both rewards of one referral can cost at most. */
@@ -80,11 +105,13 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * The terms of a request with every problem found, in the Market's limits: no side may get more than
- * `maxRewardMinor` (the hard cap of the Market's config), credit and coupon together.
+ * `maxRewardMinor` (the hard cap of the Market's config), credit, coupon and points together. `price`:
+ * what points are worth now; null when they have no price, and then none can be given.
  */
 export function readReferralTerms(
   input: unknown,
   limits: ReferralRules,
+  price: PointsPrice | null,
 ):
   | { readonly ok: true; readonly value: ReferralTermsDraft }
   | { readonly ok: false; readonly fields: readonly FieldIssue[] } {
@@ -130,22 +157,31 @@ export function readReferralTerms(
     const read = days === null ? null : whole(days, `${path}.days`, COUPON_DAYS_MAX);
     return id !== null && id.ok ? { promotionId: id.value, amountMinor, days: read } : null;
   };
+  const points = (value: unknown, path: string): ReferralPointsReward => {
+    const before = fields.length;
+    const count = whole(value, path, REFERRAL_POINTS_MAX);
+    if (fields.length === before && price === null) fields.push({ path, code: 'no-price' });
+    return { count, worthMinor: price === null ? 0n : pointsWorth(count, price) };
+  };
   const side = (path: ReferralSide): ReferralReward => {
     const value = body[path];
     if (!isObject(value)) {
       fields.push({ path, code: 'type' });
-      return { creditMinor: null, coupon: null };
+      return { creditMinor: null, coupon: null, points: null };
     }
     const before = fields.length;
-    closed(value, path, ['creditMinor', 'coupon']);
+    closed(value, path, ['creditMinor', 'coupon', 'points']);
     const credit = value['creditMinor'] ?? null;
     const given = value['coupon'] ?? null;
+    const count = value['points'] ?? null;
     const reward: ReferralReward = {
       creditMinor: credit === null ? null : amount(credit, `${path}.creditMinor`, 1n),
       coupon: given === null ? null : coupon(given, `${path}.coupon`),
+      points: count === null ? null : points(count, `${path}.points`),
     };
     if (fields.length > before) return reward;
-    if (credit === null && given === null) fields.push({ path, code: 'required' });
+    if (credit === null && given === null && count === null)
+      fields.push({ path, code: 'required' });
     else if (rewardValue(reward) > limits.maxRewardMinor) fields.push({ path, code: 'too-much' });
     return reward;
   };
@@ -184,8 +220,10 @@ export interface OrderMargin {
 export const REFERRAL_COST_KINDS = [
   'REFERRER_CREDIT',
   'REFERRER_COUPON',
+  'REFERRER_POINTS',
   'REFEREE_CREDIT',
   'REFEREE_COUPON',
+  'REFEREE_POINTS',
   'FIRST_ORDER_DISCOUNT',
 ] as const;
 export type ReferralCostKind = (typeof REFERRAL_COST_KINDS)[number];
@@ -206,11 +244,10 @@ export interface ReferralCost {
   } | null;
 }
 
-const ceilDiv = (a: bigint, b: bigint): bigint => (a + b - 1n) / b;
 const roundedShare = (amount: bigint, bps: number): bigint =>
   (amount * BigInt(bps) + 5000n) / 10000n;
 
-/** The cost check of a program (R17). Other rewards add their own line when they come. */
+/** The cost check of a program (R17). */
 export function referralCost(
   terms: Pick<ReferralTermsDraft, ReferralSide | 'monthlyBudgetMinor'>,
   firstOrderDiscountMinor: bigint,
@@ -220,8 +257,10 @@ export function referralCost(
   const amounts: Readonly<Record<ReferralCostKind, bigint>> = {
     REFERRER_CREDIT: terms.referrer.creditMinor ?? 0n,
     REFERRER_COUPON: terms.referrer.coupon?.amountMinor ?? 0n,
+    REFERRER_POINTS: terms.referrer.points?.worthMinor ?? 0n,
     REFEREE_CREDIT: terms.referee.creditMinor ?? 0n,
     REFEREE_COUPON: terms.referee.coupon?.amountMinor ?? 0n,
+    REFEREE_POINTS: terms.referee.points?.worthMinor ?? 0n,
     FIRST_ORDER_DISCOUNT: firstOrderDiscountMinor,
   };
   const lines = REFERRAL_COST_KINDS.flatMap((kind) =>
@@ -248,13 +287,37 @@ export function referralCost(
 export const monthStart = (now: Temporal.Instant, timeZone: string): Temporal.Instant =>
   now.toZonedDateTimeISO(timeZone).with({ day: 1 }).startOfDay().toInstant();
 
-/** A side's reward in the Market's hard cap as it is now: a version made under a wider one is cut. */
-export function cappedReward(reward: ReferralReward, maxRewardMinor: bigint): ReferralReward {
+/**
+ * A side's reward in the Market's hard cap as it is now: a version made under a wider one is cut, the
+ * credit last and the points first. `price`: what points are worth now, because a cheaper reward of the
+ * points program makes them worth more than at publishing; null: as at publishing.
+ */
+export function cappedReward(
+  reward: ReferralReward,
+  maxRewardMinor: bigint,
+  price: PointsPrice | null,
+): ReferralReward {
   const least = (a: bigint, b: bigint): bigint => (a < b ? a : b);
   const credit = least(reward.creditMinor ?? 0n, maxRewardMinor);
   const left = least(reward.coupon?.amountMinor ?? 0n, maxRewardMinor - credit);
   return {
     creditMinor: credit > 0n ? credit : null,
     coupon: reward.coupon !== null && left > 0n ? { ...reward.coupon, amountMinor: left } : null,
+    points:
+      reward.points === null
+        ? null
+        : cappedPoints(reward.points, maxRewardMinor - credit - left, price),
   };
+}
+
+function cappedPoints(
+  { count, worthMinor }: ReferralPointsReward,
+  mostMinor: bigint,
+  price: PointsPrice | null,
+): ReferralPointsReward | null {
+  const now = price ?? { points: count, amountMinor: worthMinor };
+  const worth = pointsWorth(count, now);
+  if (worth <= mostMinor) return { count, worthMinor: worth };
+  const fits = Number((mostMinor * BigInt(now.points)) / now.amountMinor);
+  return fits === 0 ? null : { count: fits, worthMinor: pointsWorth(fits, now) };
 }

@@ -17,6 +17,7 @@ export function exportParams(input: {
   readonly query: Query;
   readonly paging: ListPagingMode;
   readonly zone: string;
+  readonly canSeeOrders: boolean;
   readonly format: string;
   readonly columns: readonly OptionalColumn[];
   readonly selection: ExportSelection;
@@ -29,6 +30,7 @@ export function exportParams(input: {
       paging: input.paging,
       zone: input.zone,
       now: input.now ?? new Date(),
+      canSeeOrders: input.canSeeOrders,
     })) {
       params.set(key, value);
     }
@@ -54,6 +56,7 @@ export function DisputesBulk({
   query,
   paging,
   zone,
+  canSeeOrders,
   columns,
   now,
 }: {
@@ -61,6 +64,7 @@ export function DisputesBulk({
   readonly query: Query;
   readonly paging: ListPagingMode;
   readonly zone: string;
+  readonly canSeeOrders: boolean;
   readonly columns: readonly OptionalColumn[];
   /** When the rows on show were read; the date presets of "all matching" use this clock. */
   readonly now?: Date;
@@ -75,7 +79,8 @@ export function DisputesBulk({
     columns,
     zone,
     selection,
-    buildQuery: (format) => exportParams({ query, paging, zone, format, columns, selection, now }),
+    buildQuery: (format) =>
+      exportParams({ query, paging, zone, canSeeOrders, format, columns, selection, now }),
   });
   return (
     <>

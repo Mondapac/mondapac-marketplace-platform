@@ -9,7 +9,7 @@ import type { RewardDraft } from './rewards';
 const up = (value: bigint, by: bigint) => (value + by - 1n) / by;
 
 /** The best money reward that is on: `amountMinor` for `points`. Null without one. */
-function bestReward(rewards: readonly RewardDraft[]) {
+export function bestReward(rewards: readonly RewardDraft[]) {
   let best: { readonly amountMinor: bigint; readonly points: bigint } | null = null;
   for (const { on, points, benefit } of rewards) {
     if (!on || !('amountMinor' in benefit)) continue;

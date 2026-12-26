@@ -4951,6 +4951,30 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
+  it('passes an order reference as the Disputes search, on the list and the export', async () => {
+    for (const path of ['', '/export']) {
+      const url = `http://api.test/commission-payouts/admin/disputes${path}`;
+      for (const good of ['MP-7K3D-9QXA', 'MP-7K3D-9QXA-2', '7K3D-9QXA']) {
+        const sent = await run(
+          'GET',
+          `commission-payouts/admin/disputes${path}?q=${good}`,
+          readHeaders,
+        );
+        expect(sent.upstream.mock.calls[0]?.[0]).toBe(`${url}?q=${good}`);
+      }
+      for (const bad of ['MP-7K3D', 'MP-7K3D-9QXA-1234', 'MP-7K3D-9QXA%27', 'MP-7K3D-9QXA%0A']) {
+        const sent = await run(
+          'GET',
+          `commission-payouts/admin/disputes${path}?q=${bad}`,
+          readHeaders,
+        );
+        // The list drops a malformed key; the export refuses the file instead of widening it.
+        if (path === '') expect(sent.upstream.mock.calls[0]?.[0]).toBe(url);
+        else expect(sent.response.status).toBe(400);
+      }
+    }
+  });
+
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',
@@ -8268,6 +8292,32 @@ describe('relay of the points program (marketing plan PR 6.2)', () => {
     expect(address).toMatch(new RegExp(`/${target.replace('?', '[?]')}$`));
   });
 
+  const buyer = '01990000-0000-7000-8000-0000000000a1';
+  const members = 'loyalty/admin/members';
+  it.each([
+    ['GET', `${members}?view=short&q=sara&minPoints=-20&sort=pending&direction=asc&page=2`],
+    ['GET', `${members}/${buyer}?before=40`],
+    ['POST', `${members}/export`],
+    ['POST', `${members}/${buyer}/corrections`],
+    ['GET', 'loyalty/admin/liability'],
+    ['PUT', 'loyalty/admin/liability/alert'],
+  ])('passes the members and what is owed: %s %s', async (method, target) => {
+    const { status, address } = await send(method, target);
+    expect(status).toBe(200);
+    expect(address).toEqual(expect.stringMatching(new RegExp(`/${target.replace('?', '[?]')}$`)));
+  });
+
+  it.each([
+    `${members}?view=everyone`,
+    `${members}?minPoints=many`,
+    `${members}/${buyer}?before=x`,
+  ])(
+    'refuses a filter it cannot read, so it never answers more than was asked: %s',
+    async (target) => {
+      expect((await send('GET', target)).address).toBeUndefined();
+    },
+  );
+
   it('refuses a page of versions it cannot read', async () => {
     expect((await send('GET', `${program}/versions?before=x`)).address).toBeUndefined();
   });
@@ -8277,6 +8327,10 @@ describe('relay of the points program (marketing plan PR 6.2)', () => {
     ['DELETE', `${program}/versions`],
     ['POST', `${program}/name`],
     ['GET', `${program}/publish`],
+    ['GET', 'loyalty/admin/members/export'],
+    ['POST', 'loyalty/admin/members/all/corrections'],
+    ['DELETE', 'loyalty/admin/members/01990000-0000-7000-8000-0000000000a1'],
+    ['POST', 'loyalty/admin/liability/alert'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });

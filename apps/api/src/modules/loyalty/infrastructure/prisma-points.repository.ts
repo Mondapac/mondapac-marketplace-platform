@@ -7,7 +7,12 @@ import type {
   OrderDecision,
   PointsRepository,
 } from '../application/ports/points.repository';
-import type { PointEntry, PointsAccount } from '../domain/ledger';
+import {
+  INVITE_SIDES,
+  type InviteSide,
+  type PointEntry,
+  type PointsAccount,
+} from '../domain/ledger';
 import type { GivenAt, OrderPoints, OrderPointsState } from '../domain/order-points';
 import { parseActivities } from '../domain/activities';
 import { parseRateRows } from '../domain/program-terms';
@@ -63,11 +68,12 @@ const givenAtColumns = ({ programVersion, plan, rate }: GivenAt) => ({
 });
 
 function sourceColumns(entry: PointEntry) {
-  const { purchase, redemptionId, awardId, correctionId, accountId } = entry;
+  const { purchase, redemptionId, awardId, correctionId, invite, accountId } = entry;
   if (purchase !== null) return { sourceKind: 'SELLER_ORDER', sourceId: purchase.sellerOrderId };
   if (redemptionId !== null) return { sourceKind: 'REDEMPTION', sourceId: redemptionId };
   if (awardId !== null) return { sourceKind: 'ACTIVITY', sourceId: awardId };
   if (correctionId !== null) return { sourceKind: 'CORRECTION', sourceId: correctionId };
+  if (invite !== null) return { sourceKind: 'INVITE', sourceId: invite.referralId };
   return { sourceKind: 'ACCOUNT', sourceId: accountId };
 }
 
@@ -156,6 +162,20 @@ export class PrismaPointsRepository implements PointsRepository {
       where: { marketId: market.marketId, accountId },
     });
     return row && accountOf(row);
+  }
+
+  async hasInvite(market: MarketContext, referralId: Id<'Referral'>, side: InviteSide) {
+    const row = await this.prisma.tx(market).loyaltyPointEntry.findFirst({
+      where: {
+        marketId: market.marketId,
+        sourceKind: 'INVITE',
+        sourceId: referralId,
+        kind: 'FINAL',
+        sourceStep: BigInt(INVITE_SIDES.indexOf(side)),
+      },
+      select: { id: true },
+    });
+    return row !== null;
   }
 
   async saveMovement(

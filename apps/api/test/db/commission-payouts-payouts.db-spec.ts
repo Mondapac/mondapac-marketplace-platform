@@ -10,6 +10,8 @@ import { Client } from 'pg';
 import type { AuditEntry } from '@mondapac/shared-kernel';
 import { AllowingStepUp } from '../support/commission-payouts-fakes';
 import {
+  FakeAdminNames,
+  FakeOrderLabels,
   FakeSellerNames,
   RecordingSecurityEvents,
 } from '../support/commission-payouts-dispute-fakes';
@@ -1294,6 +1296,8 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         prerequisites: new ScriptedPrerequisites(),
         payments,
         sellerNames: new FakeSellerNames(),
+        orderLabels: new FakeOrderLabels(),
+        adminNames: new FakeAdminNames(),
         securityEvents: security,
         stepUp,
         audit,
@@ -1495,6 +1499,75 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         });
       }
       expect((await parts()).map((part) => part.state)).toEqual(['paid', 'paid', 'paid']);
+    });
+
+    it('pays a seller who was already paid for more orders than one query can name', async () => {
+      // Prisma refuses a query with more than 32,766 parameters; a read that names each item or
+      // each item's payout broke at 10,922 paid orders (P2029).
+      const { sellerId, sellerOrderId } = await seller(20000n);
+      const settled = Array.from({ length: 111 }, () => ids.next<'Payout'>());
+      const perPayout = 100;
+      await sql.query(
+        `WITH made AS (INSERT INTO commission_payouts.payouts
+           (id, market_id, tenant_id, seller_id, currency, gross_minor, netted_minor, transfer_minor,
+            approval_mode, minimum_minor, slot_at, state, created_at, state_changed_at, version)
+         SELECT p, $2, $3, $4, $5, $6, $6, 0, 'AUTO', $7, $8, 'settled-by-netting', $8, $8, 1
+           FROM unnest($1::uuid[]) AS p
+         RETURNING id)
+         INSERT INTO commission_payouts.payout_items
+           (market_id, payout_id, seller_order_id, tenant_id, seller_id, currency, amount_minor)
+         SELECT $2, made.id, gen_random_uuid(), $3, $4, $5, 1000
+           FROM made, generate_series(1, $9::int)`,
+        [
+          settled,
+          market.marketId,
+          market.tenantId,
+          sellerId,
+          currency,
+          1000 * perPayout,
+          fixture.minimum,
+          new Date(T0.epochMilliseconds),
+          perPayout,
+        ],
+      );
+      const position = await value(market, () => payouts.position(market, sellerId));
+      expect(position.itemAmounts.size).toBe(settled.length * perPayout);
+      expect(position.takenAmounts.size).toBe(settled.length * perPayout);
+      expect(position.nettedTotal).toBe(BigInt(1000 * perPayout * settled.length));
+
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 0 } });
+      const next = (await liveOf(sellerId)).find((payout) => !settled.includes(payout.id));
+      expect(next).toMatchObject({ gross: 20000n, netted: 0n, transfer: 20000n });
+      expect((await value(market, () => payouts.findWithItems(market, next!.id)))?.items).toEqual([
+        { sellerOrderId, amount: 20000n },
+      ]);
+    });
+
+    it('goes on to the next seller when one cannot be worked out, and pays that one an hour later', async () => {
+      const broken = await seller(20000n);
+      const healthy = await seller(30000n);
+      const position = jest
+        .spyOn(payouts, 'position')
+        .mockImplementation((target, sellerId) =>
+          sellerId === broken.sellerId
+            ? Promise.reject(new Error('P2029'))
+            : PrismaPayoutRepository.prototype.position.call(payouts, target, sellerId),
+        );
+      try {
+        expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 1 } });
+      } finally {
+        position.mockRestore();
+      }
+      expect(await liveOf(broken.sellerId)).toEqual([]);
+      expect(await liveOf(healthy.sellerId)).toHaveLength(1);
+      expect(security.events.map((event) => event.payload)).toEqual([
+        { sellerId: broken.sellerId, reason: 'run-failed' },
+      ]);
+
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { failed: 0 } });
+      expect(await liveOf(broken.sellerId)).toHaveLength(1);
+      expect(await liveOf(healthy.sellerId)).toHaveLength(1);
     });
 
     it('makes one payout when two runs race for the same seller', async () => {

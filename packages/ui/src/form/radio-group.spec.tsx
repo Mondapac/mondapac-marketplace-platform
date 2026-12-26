@@ -69,4 +69,14 @@ describe('RadioGroup', () => {
     expect(html.match(/aria-invalid="true"/g)).toHaveLength(1);
     expect(render()).not.toContain('aria-invalid');
   });
+
+  it('draws short answers as boxes, keeps every text tied, and says which box is wrong by words', () => {
+    const html = render({ boxed: true, describedBy: 'outside', error: 'Choose one' });
+    expect(html).toContain('grid-cols-2');
+    // The whole box is the label's target.
+    expect(html.match(/after:absolute after:inset-0/g)).toHaveLength(2);
+    expect(html).toMatch(/<fieldset[^>]*aria-describedby="outside [^"]+-error"/);
+    expect(html.match(/aria-invalid="true"/g)).toHaveLength(1);
+    expect(render()).not.toContain('grid-cols-2');
+  });
 });

@@ -16,6 +16,8 @@ import type {
 } from './ports/payout-gateways';
 import type { PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { PayoutRepository } from './ports/payout.repository';
+import type { AdminNames } from './ports/admin-names';
+import type { OrderLabels } from './ports/order-labels';
 import type { SellerNames } from './ports/seller-names';
 
 /** What the payout use cases need (package 6d); built from the same ports as the others. */
@@ -33,6 +35,9 @@ export interface PayoutDependencies {
   readonly prerequisites: PayoutPrerequisites;
   readonly payments: PaymentsPayouts;
   readonly sellerNames: SellerNames;
+  /** Ordering's references of the orders on an admin page. */
+  readonly orderLabels: OrderLabels;
+  readonly adminNames: AdminNames;
   readonly securityEvents: SecurityEvents;
   /** Spends the admin step-up of an approval once, in the approval's own unit. */
   readonly stepUp: StepUpProofConsumer;

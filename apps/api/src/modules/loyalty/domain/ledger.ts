@@ -25,6 +25,16 @@ export interface PointsAccount {
   readonly ended: { readonly points: bigint; readonly at: Temporal.Instant } | null;
 }
 
+/** The two sides of an invite: who invited, and the friend. Their place is the `sourceStep`. */
+export const INVITE_SIDES = ['referrer', 'friend'] as const;
+export type InviteSide = (typeof INVITE_SIDES)[number];
+
+/** Where the points of an invite come from: a rewarded referral of promotions. */
+export interface InviteSource {
+  readonly referralId: Id<'Referral'>;
+  readonly side: InviteSide;
+}
+
 /** Where an entry of a purchase comes from. */
 export interface PurchaseSource extends GivenAt {
   readonly orderId: Id<'Order'>;
@@ -41,7 +51,7 @@ export interface PointEntry {
   readonly availableAfter: bigint;
   /** Tells entries of one kind and source apart, so the same fact is never written twice. */
   readonly sourceStep: bigint;
-  /** Null, with no redemption, award or correction either: the account itself. */
+  /** Null, with no redemption, award, correction or invite either: the account itself. */
   readonly purchase: PurchaseSource | null;
   /** Of a SPEND only: what the points were turned into. */
   readonly redemptionId: Id<'LoyaltyRedemption'> | null;
@@ -49,6 +59,8 @@ export interface PointEntry {
   readonly awardId: Id<'LoyaltyActivityAward'> | null;
   /** Of a CORRECTION: what an admin did by hand. */
   readonly correctionId: Id<'LoyaltyPointCorrection'> | null;
+  /** Of a PENDING and its FINAL: one side of a rewarded invite. */
+  readonly invite: InviteSource | null;
 }
 
 interface Change {
@@ -61,6 +73,7 @@ interface Change {
   readonly redemptionId?: Id<'LoyaltyRedemption'>;
   readonly awardId?: Id<'LoyaltyActivityAward'>;
   readonly correctionId?: Id<'LoyaltyPointCorrection'>;
+  readonly invite?: InviteSource;
 }
 
 export interface Movement {
@@ -98,6 +111,7 @@ function append({ account, entries }: Movement, change: Change): Movement {
         redemptionId: change.redemptionId ?? null,
         awardId: change.awardId ?? null,
         correctionId: change.correctionId ?? null,
+        invite: change.invite ?? null,
       },
     ],
   };
@@ -272,6 +286,24 @@ export const correctPoints = (
     { account, entries: [] },
     { kind: 'CORRECTION', available: BigInt(points), step: 0n, correctionId: id },
   );
+
+/**
+ * The points of one side of a rewarded invite, usable at once: the order they rest on can no longer be
+ * returned, so nothing takes them back.
+ */
+export function giveInvitePoints(
+  account: PointsAccount,
+  { referralId, side, points }: InviteSource & { readonly points: number },
+): Movement {
+  const given = BigInt(points);
+  const source = { step: BigInt(INVITE_SIDES.indexOf(side)), invite: { referralId, side } };
+  return append(append({ account, entries: [] }, { kind: 'PENDING', pending: given, ...source }), {
+    kind: 'FINAL',
+    pending: -given,
+    available: given,
+    ...source,
+  });
+}
 
 /** Nothing was bought for too long: the usable points end, and the account goes on. */
 export function endPoints(account: PointsAccount, now: Temporal.Instant): Movement {

@@ -5,20 +5,23 @@
 
 import type { ListPagingMode } from '../../sales/cursor-paging.ts';
 import { presetRange } from '../../sales/date-presets.ts';
-import { isUuid } from '../../sales/search-route.ts';
+import { isOrderReference, isUuid } from '../../sales/search-route.ts';
 import { SEARCH_MAX, SEARCH_MIN, dueBeforeOf, type Query } from './disputes-list-types.ts';
 
 /**
- * The one search box fills one of two API inputs: a full dispute or order id is matched exactly (`q`), other
- * text is a part of the store name (`search`, 2 to 80 characters). One character asks for nothing.
+ * The one search box fills one of two API inputs: a full dispute or order id, or an order reference,
+ * is matched exactly (`q`); other text is a part of the store name (`search`, 2 to 80 characters).
+ * One character asks for nothing. An admin who may not see orders has no reference search: the API
+ * would refuse it, so the text is a store name.
  */
 export type DisputeSearch =
   | { readonly kind: 'none' }
   | { readonly kind: 'too-short' }
   | { readonly kind: 'id'; readonly value: string }
+  | { readonly kind: 'reference'; readonly value: string }
   | { readonly kind: 'store'; readonly value: string };
 
-export function disputeSearchRoute(text: string): DisputeSearch {
+export function disputeSearchRoute(text: string, canSeeOrders: boolean): DisputeSearch {
   // A pasted tab or line break is a space: the API (and the BFF's value check) take printable text.
   // eslint-disable-next-line no-control-regex
   const value = Array.from(text.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim())
@@ -26,6 +29,9 @@ export function disputeSearchRoute(text: string): DisputeSearch {
     .join('');
   if (value === '') return { kind: 'none' };
   if (isUuid(value)) return { kind: 'id', value: value.toLowerCase() };
+  if (canSeeOrders && isOrderReference(value)) {
+    return { kind: 'reference', value: value.toUpperCase().replace(/[\s-]+/gu, '-') };
+  }
   if (Array.from(value).length < SEARCH_MIN) return { kind: 'too-short' };
   return { kind: 'store', value };
 }
@@ -35,14 +41,16 @@ export interface QueryContext {
   /** The IANA zone of the table's times; the date presets are read on its clock (ADR-0005). */
   readonly zone: string;
   readonly now: Date;
+  /** The admin holds ordering.order.view: an order reference can be searched. */
+  readonly canSeeOrders: boolean;
 }
 
 /** The keys that choose which rows the list holds (an export of "all matching" sends these). */
 export function selectorParams(query: Query, context: QueryContext): URLSearchParams {
   const params = new URLSearchParams();
   if (query.view !== 'all') params.set('view', query.view);
-  const route = disputeSearchRoute(query.q);
-  if (route.kind === 'id') params.set('q', route.value);
+  const route = disputeSearchRoute(query.q, context.canSeeOrders);
+  if (route.kind === 'id' || route.kind === 'reference') params.set('q', route.value);
   if (route.kind === 'store') params.set('search', route.value);
   if (query.sellerId !== null) params.set('sellerId', query.sellerId);
   const { filters } = query;

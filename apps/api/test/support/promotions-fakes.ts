@@ -60,6 +60,14 @@ import type {
   ReferralListReader,
   ReferralListWindow,
 } from '../../src/modules/promotions/application/ports/referral-list.reader';
+import type {
+  InvitePoints,
+  InvitePointsNow,
+} from '../../src/modules/promotions/application/ports/invite-points';
+import type {
+  ReferralPointsRecord,
+  ReferralPointsRepository,
+} from '../../src/modules/promotions/application/ports/referral-points.repository';
 import type { ReferralTermsRepository } from '../../src/modules/promotions/application/ports/referral-terms.repository';
 import type { ReferralTermsRecord } from '../../src/modules/promotions/domain/referral-terms';
 import type {
@@ -2591,6 +2599,36 @@ export class MemoryReferralTerms implements ReferralTermsRepository {
   }
 }
 
+export class MemoryReferralPoints implements ReferralPointsRepository {
+  readonly rows: ReferralPointsRecord[] = [];
+  insert(_market: MarketContext, record: ReferralPointsRecord) {
+    if (this.rows.some((r) => r.referralId === record.referralId && r.side === record.side)) {
+      return Promise.resolve('duplicate' as const);
+    }
+    this.rows.push(record);
+    return Promise.resolve('inserted' as const);
+  }
+  pointsOf(_market: MarketContext, referralId: Id<'Referral'>, side: string) {
+    const row = this.rows.find((r) => r.referralId === referralId && r.side === side);
+    return Promise.resolve(row?.points ?? null);
+  }
+  earnedByReferrer(_market: MarketContext, accountId: Id<'Account'>) {
+    return Promise.resolve(
+      this.rows
+        .filter((r) => r.side === 'referrer' && r.accountId === accountId)
+        .reduce((sum, r) => sum + r.points, 0),
+    );
+  }
+}
+
+/** The points program, closed until a test opens it. */
+export class FakeInvitePoints implements InvitePoints {
+  answer: InvitePointsNow = { known: true, open: false, name: null, price: null };
+  now() {
+    return Promise.resolve(this.answer);
+  }
+}
+
 /** The list of referrals over the rows in memory. */
 export class MemoryReferralList implements ReferralListReader {
   constructor(private readonly referrals: () => MemoryReferrals) {}
@@ -2678,6 +2716,8 @@ export function phase3Fakes() {
     credits: new MemoryCredits(),
     referrals: new MemoryReferrals(),
     referralTerms: new MemoryReferralTerms(),
+    referralPoints: new MemoryReferralPoints(),
+    invitePoints: new FakeInvitePoints(),
     redemptions: new MemoryRedemptions(),
     outbox: new RecordingModuleOutbox(PROMOTIONS_EVENTS),
   };
