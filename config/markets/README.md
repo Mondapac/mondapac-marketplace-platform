@@ -394,6 +394,15 @@ delivery address sharing one count; a further attempt answers 429 `request.throt
 records a security event, kept as one live security-centre alert per admin (`admin-bulk-pii-reveal`). Each 1 to 1000. Without the
 section those admin actions answer `access.unavailable` (503).
 
+## `guestSignUpForms` section (optional)
+
+Owned by `storefront`. `enabled`: whether sign-up forms (a popup that lets a guest make an account)
+may be shown in this Market. Off (false or absent) approving and resuming one are refused, one approved
+before is hidden, and the panel says why; writing, previewing and sending one for approval still work. AU:
+`false`. Turn it on only after everything under "Before a sign-up form is approved" in
+`docs/modules/storefront/storefront.md` is done: bot control at the edge, the hourly cap of code mails,
+the Privacy policy text and the Cookie policy text.
+
 ## `search` section (optional)
 
 Owned by `search`. One key: `textSearchConfig`, the built-in PostgreSQL text search configuration
@@ -589,7 +598,9 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
   text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold
   the origin of every identity link page and every `notifications` page, or the Market fails
-  validation. AU sends the
+  validation. `trackingHosts` (optional) lists the hosts of delivery companies, each with its
+  subdomains (so never a public suffix such as `com.au`): only the tracking button of the shipped mail may link there, over https. Add the host of
+  a new carrier when it is switched on; without it the HTML part has no tracking button and the plain text keeps the link. AU sends the
   HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
   line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.
 - `sellerMap` (optional section; ADR-0074 decision 2, owned by `dashboard`): the admin panel's seller

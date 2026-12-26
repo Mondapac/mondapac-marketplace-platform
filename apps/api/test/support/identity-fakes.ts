@@ -776,6 +776,14 @@ export class IdentityFakes {
       }
       return Promise.resolve(counts);
     },
+    statesNotRejected: (market) =>
+      Promise.resolve(
+        [...this.sellerAccess.values()].flatMap((a) =>
+          a.marketId === market.marketId && isRegisteredSeller(a) && a.state !== 'rejected'
+            ? [{ sellerId: a.sellerId, state: a.state, stateChangedAt: a.stateChangedAt }]
+            : [],
+        ),
+      ),
     sellersOfAddress: (market, emailNormalized) => {
       const account = [...this.accounts.values()].find(
         (a) =>

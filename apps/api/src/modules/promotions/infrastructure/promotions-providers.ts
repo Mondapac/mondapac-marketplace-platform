@@ -86,6 +86,15 @@ import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/selle
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PRODUCT_NAMES, type ProductNames } from '../application/ports/product-names';
 import { PUBLIC_STORES, type PublicStores } from '../application/ports/public-stores';
+import {
+  FREE_DELIVERY_TARGETS,
+  type FreeDeliveryTargets,
+} from '../application/ports/free-delivery-targets';
+import { FacadeFreeDeliveryTargets } from './facade-free-delivery-targets';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../../platform/market-config/service-area-reader';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import { FacadeGoodsGroups } from './facade-goods-groups';
 import { FacadeProductNames } from './facade-product-names';
@@ -315,6 +324,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: PUBLIC_STORES,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): PublicStores => new FacadePublicStores(sellers),
+  },
+  {
+    provide: FREE_DELIVERY_TARGETS,
+    inject: [SERVICE_AREA_READER, SELLERS_FACADE],
+    useFactory: (areas: ServiceAreaReader, sellers: SellersFacade): FreeDeliveryTargets =>
+      new FacadeFreeDeliveryTargets(areas, sellers),
   },
   {
     provide: SELLER_NAMES,

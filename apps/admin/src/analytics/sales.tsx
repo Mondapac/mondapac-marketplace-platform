@@ -160,14 +160,14 @@ function CategoryTable({
             <th scope="col" className={`${head} text-start`}>
               {t('col.name')}
             </th>
-            <th scope="col" className={`${head} text-end`}>
+            <th scope="col" className={`${head} text-end rtl:text-start`}>
               {t('col.sales')}
             </th>
             {/* A phone has no room for four columns; the donut's centre still says each share. */}
-            <th scope="col" className={`${head} text-end max-sm:hidden`}>
+            <th scope="col" className={`${head} text-end rtl:text-start max-sm:hidden`}>
               {t('col.share')}
             </th>
-            <th scope="col" className={`${head} text-end`}>
+            <th scope="col" className={`${head} text-end rtl:text-start`}>
               {t('col.change')}
               <span className="sr-only"> {comparedWith}</span>
             </th>
@@ -182,20 +182,24 @@ function CategoryTable({
                     aria-hidden="true"
                     className={`size-3 shrink-0 rounded-full ${colorClasses(line.colorKey).bg}`}
                   />
-                  <span className="min-w-0 break-words">{line.name}</span>
+                  <span className="min-w-0 break-words">
+                    <bdi>{line.name}</bdi>
+                  </span>
                 </span>
               </th>
-              <td className={`${cell} text-end text-fg tabular-nums`}>
+              <td className={`${cell} text-end rtl:text-start text-fg tabular-nums`}>
                 {kpiMoney(line.now, locale)}
               </td>
-              <td className={`${cell} text-end text-fg-muted tabular-nums max-sm:hidden`}>
+              <td
+                className={`${cell} text-end rtl:text-start text-fg-muted tabular-nums max-sm:hidden`}
+              >
                 {total === 0n
                   ? '-'
                   : share.format(
                       Number((BigInt(line.now.amountMinor) * 100_000n) / total) / 100_000,
                     )}
               </td>
-              <td className={`${cell} text-end tabular-nums`}>
+              <td className={`${cell} text-end rtl:text-start tabular-nums`}>
                 <Change now={line.now} before={line.before} />
               </td>
             </tr>

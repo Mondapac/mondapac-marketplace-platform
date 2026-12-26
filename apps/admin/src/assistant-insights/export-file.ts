@@ -19,9 +19,12 @@ function xmlValid(code: number): boolean {
     : code === 9 || code === 10 || code === 13;
 }
 
-/** The text without the characters a workbook cannot hold. */
+/** The invisible marks that keep a value whole on a right-to-left page: not for a file. */
+const ISOLATES = /[\u2066-\u2069]/gu;
+
+/** The text without the characters a workbook cannot hold, or that only a page needs. */
 export function xmlSafe(value: string): string {
-  return Array.from(value)
+  return Array.from(value.replace(ISOLATES, ''))
     .filter((char) => xmlValid(char.codePointAt(0) ?? 0))
     .join('');
 }

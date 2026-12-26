@@ -213,6 +213,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Guest sign-up PR 0.1: the hourly cap of mailed codes fills up.
       'notifications.admin-email-code-cap-notice',
       'notifications.admin-language-turned-off-notice',
+      // Email texts plan PR 1.1: the text of an email changed, or every one went back to its default.
+      'notifications.admin-mail-text-changed-notice',
+      'notifications.admin-mail-texts-returned-notice',
       // Page editor PR 4.1: a page schedule that ran late, failed or skipped its return.
       // Marketing 3.1b: the store credit of a refund or a payment waits for a person.
       'notifications.admin-order-credit-notice',
@@ -237,6 +240,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.customer-review-notice',
       'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',
+      'notifications.mail-text-changed-mail',
+      'notifications.mail-text-translations',
+      'notifications.mail-texts-returned-mail',
       'notifications.new-order-push',
       'notifications.order-accepted-mail',
       'notifications.order-confirmation-mail',

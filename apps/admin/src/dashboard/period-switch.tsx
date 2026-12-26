@@ -265,6 +265,7 @@ export function PeriodSwitch({
   const [problems, setProblems] = useState<readonly RangeField[]>(fields);
 
   const tp = useTranslations('dashboard.kpis.period');
+  const t = useTranslations('dashboard.kpis.range');
   const locale = useLocale();
   // A refused range in the address shows no figures, so there is nothing to say is "shown".
   const refused =
@@ -273,7 +274,10 @@ export function PeriodSwitch({
   const showing = refused
     ? null
     : selection.id === 'custom'
-      ? `${longDay(selection.from, locale)} to ${longDay(selection.to, locale)}`
+      ? t('days', {
+          from: longDay(selection.from, locale),
+          to: longDay(selection.to, locale),
+        })
       : tp(PERIOD_KEY[selection.id] as 'today');
 
   const apply = () => {

@@ -152,28 +152,35 @@ model LanguagesOutbox {
 
 /// One translatable key of the Market, with the English of the release that last synced it.
 model LanguagesTranslationKey {
-  marketId     String   @map("market_id") @db.VarChar(8)
-  tenantId     String   @map("tenant_id")
+  marketId        String   @map("market_id") @db.VarChar(8)
+  tenantId        String   @map("tenant_id")
   /// Dotted key, 1 to 200 characters (CHECK).
-  key          String   @db.VarChar(200)
+  key             String   @db.VarChar(200)
   /// `site` or `email` (from the code), `page` (a storefront page text), or `admin` or `seller` (a
   /// panel text, private; its key starts with `admin-panel.` or `seller-panel.`) (CHECKs). A key
   /// that starts with `legal.` is from before ADR-0068 decision 7 and always obsolete (CHECK).
-  kind         String   @db.VarChar(8)
-  english      String
+  kind            String   @db.VarChar(8)
+  english         String
   /// First 12 hex digits of the SHA-256 of the English; a translation remembers the one it follows.
-  fingerprint  String   @db.VarChar(12)
+  fingerprint     String   @db.VarChar(12)
   /// `active`, or `obsolete` once a release no longer has the key (CHECK).
-  state        String   @db.VarChar(8)
+  state           String   @db.VarChar(8)
   /// Release ordinals (the commit time in seconds): the release that added the key, and the one of its last change.
-  firstRelease BigInt   @map("first_release")
-  lastRelease  BigInt   @map("last_release")
-  updatedAt    DateTime @map("updated_at") @db.Timestamptz(6)
+  firstRelease    BigInt   @map("first_release")
+  lastRelease     BigInt   @map("last_release")
+  updatedAt       DateTime @map("updated_at") @db.Timestamptz(6)
   /// The area the list groups the key under (`areaOf`), written by the key sync; null until worked out.
-  area         String?  @db.VarChar(200)
+  area            String?  @db.VarChar(200)
   /// The English holds a claim word, or the key is a legal page's (the list's filter), written by the
   /// key sync; null until worked out.
-  claimWord    Boolean? @map("claim_word")
+  claimWord       Boolean? @map("claim_word")
+  /// The text of a mail that an admin put in force (CHECK: `email` and active): `english` and
+  /// `fingerprint` are the admin's, and a release writes only the two columns below.
+  edited          Boolean  @default(false)
+  /// The code's own English while the key is edited; null for one that the code does not have, such
+  /// as a paragraph the admin added (CHECK: both or neither, and only when edited).
+  codeEnglish     String?  @map("code_english")
+  codeFingerprint String?  @map("code_fingerprint") @db.VarChar(12)
 
   translations LanguagesTranslation[]
 
@@ -255,13 +262,14 @@ model LanguagesTranslationRevision {
   language           String   @db.VarChar(3)
   key                String   @db.VarChar(200)
   version            Int
-  /// `save`, `approve`, or `rejudge`: a release found a claim word in a live text (CHECK).
+  /// `save`, `approve`, `rejudge`: a release found a claim word in a live text, or `follow`: a small fix
+  /// of a mail's English kept the text (CHECK).
   action             String   @db.VarChar(8)
   text               String
   status             String   @db.VarChar(16)
   englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  /// `person` or `ai`, as on the translation; `system` for a `rejudge` (CHECK).
+  /// `person` or `ai`, as on the translation; `system` for a `rejudge` and a `follow` (CHECK).
   changedByKind      String   @default("person") @map("changed_by_kind") @db.VarChar(8)
   changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
   aiModel            String?  @map("ai_model") @db.VarChar(64)
@@ -272,6 +280,23 @@ model LanguagesTranslationRevision {
   @@unique([marketId, translationId, version])
   @@index([marketId, language, changedByAccountId, changedAt(sort: Desc)])
   @@map("translation_revisions")
+  @@schema("languages")
+}
+
+/// The last revision of a mail's edited text that the translation keys follow, per Market. Events of
+/// `notifications` come in any order: an older revision than this one changes nothing.
+model LanguagesMailTextSync {
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  /// What the keys of the mail start with: `<mail id>`, or `<mail id>.<state id>`.
+  mail     String   @db.VarChar(140)
+  revision Int
+  /// False: the text of that revision did not fit the code, so the default was sent.
+  inForce  Boolean  @map("in_force")
+  syncedAt DateTime @map("synced_at") @db.Timestamptz(6)
+
+  @@id([marketId, mail])
+  @@map("mail_text_syncs")
   @@schema("languages")
 }
 

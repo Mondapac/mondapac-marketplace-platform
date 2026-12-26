@@ -48,6 +48,7 @@ import { applicationReceiptMailSubscriptions } from './presentation/subscribers/
 import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { REVISION_CONTENT_SEALER } from './application/ports/revision-content-sealer';
 import { SELLER_HEALTH_POLICY } from './application/ports/seller-health-policy';
 import { SELLER_HEALTH_REQUEST_STORE } from './application/ports/seller-health-request.store';
@@ -73,7 +74,10 @@ import { sellerHealthRequestsJob } from './presentation/jobs/seller-health-reque
 import { sellerHealthJob } from './presentation/jobs/seller-health.job';
 import { DRAFTING_SWITCH } from './application/ports/drafting-switch';
 import { SELLER_ACCESS_READER } from './application/ports/seller-access-reader';
-import { SELLER_ACCOUNT_DIRECTORY } from './application/ports/seller-account-directory';
+import {
+  SELLER_ACCESS_STATE_SOURCE,
+  SELLER_ACCOUNT_DIRECTORY,
+} from './application/ports/seller-account-directory';
 import { TEAM_MEMBER_LABEL_SOURCE } from './application/ports/team-member-labels';
 import { BUSINESS_IDENTIFIER_SCHEMES } from './application/ports/business-identifier-scheme';
 import { BUSINESS_REGISTER_LOOKUPS } from './application/ports/business-register-lookup';
@@ -200,7 +204,11 @@ import {
 } from './application/use-cases/service-area-names-list.use-case';
 import { ServiceAreaEditProbe } from './application/use-cases/service-area-edit-probe.use-case';
 import { SellerSummariesSystem } from './application/use-cases/seller-summaries-system.use-case';
+import { ListApprovedStoreNames } from './application/use-cases/list-approved-store-names.use-case';
 import { SearchStoreNames } from './application/use-cases/search-store-names.use-case';
+import { SELLER_MAP_READER } from './application/ports/seller-map.reader';
+import { OpenSellerMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
+import { SellerMapSellers } from './application/use-cases/seller-map-sellers.use-case';
 import { AdminSellerNames } from './application/use-cases/admin-seller-names.use-case';
 import {
   ADMIN_STORE_NAMES_READER,
@@ -495,6 +503,7 @@ const PORT = {
   accessReader: SELLER_ACCESS_READER,
   draftingSwitch: DRAFTING_SWITCH,
   directory: SELLER_ACCOUNT_DIRECTORY,
+  accessStates: SELLER_ACCESS_STATE_SOURCE,
   authorisation: AUTHORISATION_CHECK,
   notifier: REVIEWER_NOTIFIER,
   reviewChecks: REVIEW_CHECK_REPOSITORY,
@@ -516,6 +525,7 @@ const PORT = {
   laterMethods: LATER_ORDER_METHODS,
   contacts: SELLER_OWNER_CONTACT,
   transport: MAIL_TRANSPORT,
+  mailTexts: MAIL_TEXTS,
   mailPolicy: SELLER_MAIL_POLICY,
   offerReviewFlags: OFFER_REVIEW_FLAGS_REPOSITORY,
   stepUp: STEP_UP_CONSUMER,
@@ -532,6 +542,7 @@ const PORT = {
   storeCertificates: STORE_CERTIFICATE_LABELS,
   storeProfiles: STORE_PROFILE_REPOSITORY,
   adminStoreNames: ADMIN_STORE_NAMES_READER,
+  sellerMap: SELLER_MAP_READER,
   publishedStores: PUBLISHED_STORE_REPOSITORY,
   minimumOrderPolicy: MINIMUM_ORDER_POLICY,
   storeContent: STORE_PROFILE_CONTENT_REPOSITORY,
@@ -861,7 +872,24 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       storeProfiles: true,
     }),
+    useCaseProvider(ListApprovedStoreNames, { unitOfWork: true, storeProfiles: true }),
     useCaseProvider(AdminSellerNames, { unitOfWork: true, adminStoreNames: true }),
+    useCaseProvider(SellerMapSellers, {
+      unitOfWork: true,
+      accessStates: true,
+      sellerMap: true,
+      onboardingAreas: true,
+      areaNames: true,
+    }),
+    useCaseProvider(OpenSellerMapPostcode, {
+      unitOfWork: true,
+      accessStates: true,
+      sellerMap: true,
+      addressFormats: true,
+      onboardingAreas: true,
+      areaNames: true,
+      audit: true,
+    }),
     useCaseProvider(SellerSummaries, {
       unitOfWork: true,
       files: true,
@@ -1672,6 +1700,7 @@ const REVIEW_DECISION_PORTS = {
       aiAccessSetting: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     useCaseProvider(SendActivityRequestResultMail, {
@@ -1681,6 +1710,7 @@ const REVIEW_DECISION_PORTS = {
       activityLabels: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     // Seller sign-up journey PR 0.1: the receipt of a submitted application.
@@ -1689,6 +1719,7 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     // ADR-0071 decision 1.7: changes are needed, never which or why.
@@ -1698,6 +1729,7 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     useCaseProvider(ViewAiAccessUseCase, { unitOfWork: true, aiAccessSetting: true }),
@@ -1963,7 +1995,10 @@ const REVIEW_DECISION_PORTS = {
         SellerSummaries,
         SellerSummariesSystem,
         SearchStoreNames,
+        ListApprovedStoreNames,
         AdminSellerNames,
+        SellerMapSellers,
+        OpenSellerMapPostcode,
         SellingEligibility,
         SellingEligibilitySystem,
         DraftingEligibilityOwn,
@@ -2016,7 +2051,10 @@ const REVIEW_DECISION_PORTS = {
         sellerSummaries: SellerSummaries,
         sellerSummariesSystem: SellerSummariesSystem,
         searchStoreNames: SearchStoreNames,
+        approvedStoreNames: ListApprovedStoreNames,
         adminSellerNames: AdminSellerNames,
+        sellerMapSellers: SellerMapSellers,
+        openSellerMapPostcode: OpenSellerMapPostcode,
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         draftingEligibility: DraftingEligibilityOwn,
@@ -2069,7 +2107,10 @@ const REVIEW_DECISION_PORTS = {
           sellerSummaries,
           sellerSummariesSystem,
           searchStoreNames,
+          approvedStoreNames,
           adminSellerNames,
+          sellerMapSellers,
+          openSellerMapPostcode,
           sellingEligibility,
           sellingEligibilitySystem,
           draftingEligibility,

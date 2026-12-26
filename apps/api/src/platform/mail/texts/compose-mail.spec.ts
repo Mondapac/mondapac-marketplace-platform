@@ -1,3 +1,4 @@
+import { followingTexts } from '../../../../test/support/followed-texts';
 import { composeMail, isValuePart, partKey, withFooterLines } from './compose-mail';
 import {
   NOTE_PART_TYPES,
@@ -6,7 +7,7 @@ import {
   type MailPart,
   type MailTexts,
 } from './mail-parts';
-import { TYPED_MAILS } from './mail-registry';
+import { MAILS_WITH_PARTS, mailTextsOf, stateIdsOf, TYPED_MAILS } from './mail-registry';
 
 const ID = 'test.every-part';
 const part = (id: string, type: string, text: string, extra: object = {}): MailPart =>
@@ -151,7 +152,7 @@ describe('a mail made of typed parts', () => {
         entry.type === 'subject' ? 'دربارهٔ {reference}' : `متن ${entry.id}`,
       ]),
     );
-    const translated = composeMail(ID, EVERY, VALUES, own);
+    const translated = composeMail(ID, EVERY, VALUES, followingTexts(ID, EVERY, own));
     expect(translated.translated).toBe(true);
     expect(translated.document.blocks.map(({ kind }) => kind)).toEqual(
       mail.document.blocks.map(({ kind }) => kind),
@@ -180,16 +181,29 @@ describe('a mail made of typed parts', () => {
     ['a slot in a paragraph that has none', { opening: 'Hello {code}' }],
     ['a required slot left out', { subject: 'About your order' }],
   ])('sends the default text for a translation with %s', (_name, changed) => {
-    expect(composeMail(ID, EVERY, VALUES, texts(changed))).toEqual(mail);
+    expect(composeMail(ID, EVERY, VALUES, followingTexts(ID, EVERY, texts(changed)))).toEqual(mail);
   });
 
   it('takes a translation that uses the slots of its part', () => {
     const own = texts({ subject: '{lines} x {reference}' });
-    expect(composeMail(ID, EVERY, VALUES, own)).toMatchObject({
+    expect(composeMail(ID, EVERY, VALUES, followingTexts(ID, EVERY, own))).toMatchObject({
       subject: '3 x MP-1',
       translated: true,
     });
   });
+
+  it.each(['subject', 'opening', 'footer'])(
+    'sends the default text when the translation of %s was made from other English',
+    (part) => {
+      const own = followingTexts(ID, EVERY, texts({}));
+      const follows = { ...own.follows, [`${ID}.${part}`]: '0123456789ab' };
+      expect(composeMail(ID, EVERY, VALUES, own).translated).toBe(true);
+      expect(composeMail(ID, EVERY, VALUES, { ...own, follows })).toEqual(mail);
+      const others = Object.entries(own.follows).filter(([key]) => key !== `${ID}.${part}`);
+      const rest = Object.fromEntries(others);
+      expect(composeMail(ID, EVERY, VALUES, { ...own, follows: rest })).toEqual(mail);
+    },
+  );
 
   it('takes no slot from the prototype of the values', () => {
     const { subject } = composeMail(
@@ -220,7 +234,9 @@ describe('a mail made of typed parts', () => {
         entry.type === 'button-note' ? note : entry.text,
       ]),
     );
-    expect(composeMail(ID, EVERY, VALUES, own).document.actions[0]?.note).toBe(sentence);
+    expect(
+      composeMail(ID, EVERY, VALUES, followingTexts(ID, EVERY, own)).document.actions[0]?.note,
+    ).toBe(sentence);
   });
 
   it('goes on with a paragraph in the same line, and starts another one otherwise', () => {
@@ -275,7 +291,7 @@ describe('a mail made of typed parts', () => {
     );
 
     it('gives the phrases in the language of the mail', () => {
-      const mail = composeMail(ID, listed, rows, keyed(own));
+      const mail = composeMail(ID, listed, rows, followingTexts(ID, listed, keyed(own)));
       expect(mail.translated).toBe(true);
       expect(mail.text).toContain('Gold: بهتر');
     });
@@ -284,7 +300,8 @@ describe('a mail made of typed parts', () => {
       ['missing', { subject: 'م', opening: 'تغییر:' }],
       ['without its value', { ...own, better: 'بهتر' }],
     ])('is English when a phrase is %s', (_name, texts) => {
-      expect(composeMail(ID, listed, rows, keyed(texts))).toEqual(composeMail(ID, listed, rows));
+      const translated = followingTexts(ID, listed, keyed(texts));
+      expect(composeMail(ID, listed, rows, translated)).toEqual(composeMail(ID, listed, rows));
     });
   });
 
@@ -293,6 +310,47 @@ describe('a mail made of typed parts', () => {
       ...mail.document,
       marketingFooter: ['You agreed.', 'Stop: https://u.test'],
     });
+  });
+});
+
+describe('an optional text and a value of several lines', () => {
+  const texts: MailTexts = {
+    family: 'account',
+    parts: [
+      part('subject', 'subject', 'S'),
+      part('why', 'paragraph', 'Reason: {why}', {
+        slots: { allowed: ['why'], required: ['why'] },
+        optional: true,
+      }),
+      part('list', 'paragraph', '{list}', { slots: { allowed: ['list'], required: ['list'] } }),
+    ],
+    samples: {},
+  };
+  const compose = (values: Record<string, string>) => composeMail(ID, texts, values);
+
+  it('leaves the text out without its value, missing or empty', () => {
+    expect(compose({ list: 'a' }).text).toBe('a\n');
+    expect(compose({ why: '', list: 'a' }).text).toBe('a\n');
+    expect(compose({ why: 'b', list: 'a' }).text).toBe('Reason: b\n\na\n');
+  });
+
+  it('keeps the forgotten value of any other text visible', () => {
+    expect(compose({}).text).toBe('{list}\n');
+  });
+
+  it('shows every line as a paragraph of its own', () => {
+    const mail = compose({ list: 'a\nb' });
+    expect(mail.text).toBe('a\nb\n');
+    expect(mail.document.blocks).toEqual([
+      { kind: 'paragraph', text: 'a' },
+      { kind: 'paragraph', text: 'b' },
+    ]);
+  });
+
+  it('does not end the preview line at a number or a symbol of a name', () => {
+    expect(compose({ list: 'The brand "No. 5" is listed. Open it.' }).document.preheader).toBe(
+      'The brand "No. 5" is listed.',
+    );
   });
 });
 
@@ -325,7 +383,11 @@ it.each([
   expect(Object.fromEntries(locked.map((entry) => [entry.id, entry.lock]))).toEqual(locks);
 });
 
-describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
+const ALL_TEXTS = MAILS_WITH_PARTS.flatMap((id) =>
+  stateIdsOf(id).map((stateId) => [id, stateId, mailTextsOf(id, stateId)!] as const),
+);
+
+describe.each(ALL_TEXTS)('the parts of %s (state %s)', (_id, _state, texts) => {
   it('have one subject, at most one heading, and ids of their own', () => {
     const { phrases = [] }: MailTexts = texts;
     const ids = [...texts.parts, ...phrases].map(({ id }) => id);

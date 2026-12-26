@@ -116,7 +116,9 @@ export function SellerPicker({
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-fg">{label}</span>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="wrap-anywhere">{name ?? t('unknown', { id: shortId(value) })}</span>
+          <span className="wrap-anywhere">
+            <bdi>{name ?? t('unknown', { id: shortId(value) })}</bdi>
+          </span>
           <Button variant="link" size="sm" onClick={() => setChanging(true)}>
             {t('change')}
           </Button>

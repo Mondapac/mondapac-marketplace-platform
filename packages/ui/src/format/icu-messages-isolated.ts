@@ -9,6 +9,8 @@ import formatMessage from './icu-messages.ts';
 
 /** `{state, select, …}` compares the value itself. */
 const SELECTS = /\{\s*([\w-]+)\s*,\s*select\s*,/g;
+/** A sign written before a number ("+{count} more") stays with it. */
+const SIGNED = /[+\u2212]\{\s*[\w-]+\s*(?:,\s*number\s*)?\}%?/gu;
 const LATIN = /[A-Za-z0-9]/;
 const LATIN_LETTER = /\p{Script=Latin}/u;
 const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
@@ -19,7 +21,7 @@ const isolated: typeof formatMessage = (key, message, values, options) => {
   if (typeof message !== 'string' || directionOf(options.locale) === 'ltr') {
     return formatMessage(key, message, values, options);
   }
-  const text = message.replaceAll('→', '←');
+  const text = message.replaceAll('→', '←').replace(SIGNED, '\u2066$&\u2069');
   if (values === undefined) return formatMessage(key, text, values, options);
   const compared = new Set([...text.matchAll(SELECTS)].map((match) => match[1]));
   const own = Object.fromEntries(

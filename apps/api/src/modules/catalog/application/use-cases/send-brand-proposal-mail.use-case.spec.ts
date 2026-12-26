@@ -9,6 +9,7 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { SendBrandProposalMail } from './send-brand-proposal-mail.use-case';
 
 // The result mail of a seller's brand proposal (brands v2 phase 4), on both Market fixtures: the
@@ -41,6 +42,7 @@ describe.each(['AU', 'ZZ'] as const)('brand proposal mail, Market %s', (code) =>
       },
       brands,
       ownerContacts: { emailOf: () => Promise.resolve(email) },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       mailTransport: {
         send: (message) => {
           sent.push(message);

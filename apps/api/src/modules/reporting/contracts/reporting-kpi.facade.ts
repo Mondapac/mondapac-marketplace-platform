@@ -34,6 +34,8 @@ import type { AbandonedCartsAnswer } from '../application/use-cases/view-marketp
 import type { OrderStatusAnswer } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { MonthlyTargetAnswer } from '../application/use-cases/view-marketplace-monthly-target.use-case';
 import type { OnTimeRateAnswer } from '../application/use-cases/view-marketplace-on-time-rate.use-case';
+import type { SellerOrdersAnswer } from '../application/use-cases/view-marketplace-seller-orders.use-case';
+import type { SellerSalesAnswer } from '../application/use-cases/view-marketplace-seller-sales.use-case';
 import type { ActiveSellersAnswer } from '../application/use-cases/view-marketplace-active-sellers.use-case';
 import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
@@ -112,6 +114,8 @@ export type {
   TopCategoryAnswer,
   DeliveryResultAnswer,
   PaidOrdersAnswer,
+  SellerOrdersAnswer,
+  SellerSalesAnswer,
   TodayOrdersAnswer,
   TodaySalesAnswer,
 };
@@ -405,6 +409,25 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<MarketplaceCommissionAnswer, KpiFailure>>;
+
+  /**
+   * The paid orders of every seller in the period (seller map, ADR-0074 decision 6), without a
+   * limit. Key `ordering.order.view`, platform admin only.
+   */
+  marketplaceSellerOrders(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<SellerOrdersAnswer, KpiFailure>>;
+
+  /**
+   * The GMV of every seller in the period, without a limit; the caller answers no seller's own
+   * figure and keeps the small-group rule of ADR-0074 decision 7. Key
+   * `commission-payouts.settlement.view`, platform admin only.
+   */
+  marketplaceSellerSales(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<SellerSalesAnswer, KpiFailure>>;
 
   /**
    * The session seller's own net earnings of a range of Market days, without GST; null until the

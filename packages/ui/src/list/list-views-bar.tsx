@@ -101,7 +101,10 @@ function arrowKeys(
   const target = ids[(next + ids.length) % ids.length];
   if (target === undefined) return;
   select(target);
-  document.getElementById(domId(target))?.focus();
+  const button = document.getElementById(domId(target));
+  button?.focus();
+  // Whole, also in a row that scrolls.
+  button?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
 }
 
 function GroupedViewsBar({
@@ -166,7 +169,7 @@ function GroupedViewsBar({
           onKeyDown={(event) =>
             arrowKeys(event, groupIds, open?.id ?? groupIds[0] ?? '', groups.onSelect, groupId)
           }
-          className="grid min-w-0 grid-cols-[1.45fr_1.25fr_1fr_0.6fr] gap-1 border-b border-line sm:flex sm:flex-1 sm:gap-6 sm:border-b-0"
+          className="grid min-w-0 grid-cols-[minmax(min-content,1.45fr)_minmax(min-content,1.25fr)_minmax(min-content,1fr)_minmax(min-content,0.6fr)] gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] sm:flex sm:overflow-visible sm:flex-1 sm:gap-6 sm:border-b-0"
         >
           {groups.groups.map((group) => {
             const active = open?.id === group.id;
@@ -180,7 +183,7 @@ function GroupedViewsBar({
                 aria-selected={active}
                 tabIndex={active || (open === null && group === groups.groups[0]) ? 0 : -1}
                 onClick={() => groups.onSelect(group.id)}
-                className={`flex min-h-12 min-w-11 flex-col items-center justify-center whitespace-nowrap border-b-2 px-0.5 text-sm sm:flex-row sm:gap-1.5 sm:px-1 sm:text-base ${FOCUS} ${
+                className={`flex min-h-12 min-w-11 flex-col items-center justify-center whitespace-nowrap border-b-2 px-0.5 text-sm sm:flex-row sm:gap-1.5 sm:px-1 sm:text-base ${FOCUS} max-sm:-outline-offset-2! ${
                   active
                     ? 'border-accent font-medium text-fg'
                     : 'border-transparent text-fg-muted hover:text-fg'

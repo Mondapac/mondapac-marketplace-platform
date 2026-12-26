@@ -932,7 +932,7 @@ describe('Shipments filters', () => {
     expect(
       screen.queryByText(/(Times|Dates)( and days)?( are shown)?( are)? in [A-Z]/u),
     ).toBeNull();
-    expect(screen.getByText(/125,50\s€/)).toBeTruthy();
+    expect(screen.getByText('€125.50')).toBeTruthy();
     expect(screen.queryByText(/\$/)).toBeNull();
     await applyFilter('paid', 'today');
     // 16 Nov 20:30 UTC is 16 Nov 21:30 in Berlin (UTC+1): today runs from 23:00 UTC on the 15th.

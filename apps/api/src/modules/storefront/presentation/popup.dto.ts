@@ -45,6 +45,7 @@ export class PopupSummaryBody {
     type: [String],
     enum: [
       'target-not-served',
+      'sign-up-off',
       'target-gone',
       'offer-missing',
       'offer-ended',
@@ -57,7 +58,7 @@ export class PopupSummaryBody {
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at a delivery area saved before areas ' +
-      'had codes, which the buyer site cannot use. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
+      'had codes, which the buyer site cannot use. sign-up-off: a sign-up form while the Market has them turned off, so nobody sees it. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
       'over, or on hold, not started or without a special now, so it is hidden. ' +
       'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
       'has no Reviewed translation in a Published language, whose buyers read it in English. Only in the list ' +
@@ -198,7 +199,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ layout: "card" | "picture" | "sign-up", eyebrow, headline, body, benefits: string[], ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image; a sign-up form (modal only) has a headline, maybe a body, up to 3 benefits and nothing else but dismissLabel.',
+      '{ layout: "card" | "picture" | "sign-up", eyebrow, headline, body, look: "text" | "picture-text" | "designed" | null, art: { desktop: { ref }, phone: { ref } | null, description | null, byLanguage: { [language]: { desktop, phone, description } } } | null, benefits: string[], ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image; a sign-up form (modal only) has a headline, maybe a body, up to 3 benefits, a look, with art unless it is text, and nothing else but dismissLabel. The art is for the default language and byLanguage (at most 8) for the others, whose buyers else see the text look; a null description says that the picture is decorative and has no words (picture-text only), and then it serves every language.',
   })
   content!: object | null;
   @ApiProperty({
@@ -251,6 +252,13 @@ export class PopupDetailBody extends PopupSummaryBody {
       'Fields of the draft with a blocked word (a warning; the draft is saved all the same).',
   })
   blockedFields!: string[];
+  @ApiProperty({
+    description:
+      'Whether this Market may show sign-up forms (Market configuration). False: approve and resume ' +
+      'refuse one (storefront.popup-target-not-served, `content.layout`: `switched-off`) and ' +
+      'buyers see none.',
+  })
+  signUpForms!: boolean;
   @ApiProperty({ description: 'The draft was sent for approval.' }) pending!: boolean;
   @ApiProperty({
     type: Object,
@@ -284,7 +292,7 @@ export class PopupRequest {
   @ApiProperty({
     type: Object,
     description:
-      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none), and one of a sign-up form its benefits, holdoutPercent, pageNumber and delaySeconds. A popup never turns into a sign-up form or out of one (`fixed`).',
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none), and one of a sign-up form its look, art (null: none; with byLanguage), benefits, holdoutPercent, pageNumber and delaySeconds. `art.desktop` must be a library image with `hasMobile` (the tall 4:5 one), `art.phone` one uploaded wide alone (`shape`). A popup never turns into a sign-up form or out of one (`fixed`).',
   })
   content!: object;
   @ApiProperty({ type: Object }) targeting!: object;
@@ -479,6 +487,7 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     draft: view.draft === null ? null : popupVersionBody(view.draft),
     live: view.live === null ? null : popupVersionBody(view.live),
     blockedFields: [...view.blockedFields],
+    signUpForms: view.signUpForms,
     pending: view.pending,
     offers: Object.fromEntries(
       Object.entries(view.offers).map(([key, offer]) => [key, popupOfferBody(offer)]),
@@ -540,7 +549,39 @@ export class PublishedPopupPictureBody {
   description!: string;
 }
 
+export class PublishedArtPictureBody {
+  @ApiProperty({ description: 'The id of a library picture.' }) key!: string;
+  @ApiProperty() url!: string;
+  @ApiProperty({ description: 'The same at half the size.' }) smallUrl!: string;
+}
+
+export class PublishedSignUpArtBody {
+  @ApiProperty({ type: PublishedArtPictureBody, description: 'Tall (4:5), beside the form.' })
+  desktop!: PublishedArtPictureBody;
+  @ApiPropertyOptional({
+    type: PublishedArtPictureBody,
+    description: 'Wide (8:3), above the form on phones; absent: phones show the text look.',
+  })
+  phone?: PublishedArtPictureBody;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The words and message of the picture, its alt; null: decorative.',
+  })
+  description!: string | null;
+}
+
 export class PublishedSignUpBody {
+  @ApiProperty({
+    enum: ['text', 'picture-text', 'designed'],
+    description: 'text also where the language asked for has no picture.',
+  })
+  look!: string;
+  @ApiPropertyOptional({
+    type: PublishedSignUpArtBody,
+    description: 'The pictures in the language asked for; absent with the text look.',
+  })
+  art?: PublishedSignUpArtBody;
   @ApiProperty({ type: [String], description: 'Up to 3 lines.' }) benefits!: readonly string[];
   @ApiProperty({ description: 'From which page of the visit on it may open, 2 to 10.' })
   pageNumber!: number;

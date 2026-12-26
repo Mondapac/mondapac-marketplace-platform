@@ -41,6 +41,8 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.referral-not-eligible' }
   /** Somebody published the buyer referral reward since the caller read it: read it again. */
   | { readonly code: 'promotions.referral-program-changed' }
+  /** Somebody changed the free-delivery settings since the caller read them: read them again. */
+  | { readonly code: 'promotions.free-delivery-changed' }
   /** The held referral was looked at again since the caller read it: what was found must be seen. */
   | { readonly code: 'promotions.referral-changed' }
   /** The held referral was released or refused before. */

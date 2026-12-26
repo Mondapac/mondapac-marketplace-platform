@@ -13,11 +13,13 @@ vi.mock('next/navigation', () => ({
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { GuardedCallContext, STEP_UP_CANCELLED, type GuardedCall } from '../step-up/step-up.tsx';
 import { ApproveDialog } from './approve-dialog.tsx';
 import { createRowStore } from './row-store.ts';
 import { TranslationCell } from './translation-cell.tsx';
 import { TranslationsView } from './translations-view.tsx';
 import {
+  isReadAlone,
   placeOf,
   TRANSLATION_APPROVE_PERMISSION,
   TRANSLATION_EDIT_PERMISSION,
@@ -465,6 +467,83 @@ describe('Approve dialog', () => {
     await waitFor(() =>
       expect(call.mock.calls[0]?.[2]).toMatchObject({ key: 'header.cart', text: 'سبد خرید' }),
     );
+  });
+
+  describe('of an email', () => {
+    const email = row('notifications.order-shipped.sign-in', {
+      kind: 'email',
+      status: 'needs-approval',
+      sensitive: true,
+      text: 'وارد شوید',
+      keys: [
+        { key: 'notifications.order-ready.button-note', version: 2 },
+        { key: 'notifications.order-shipped.button-note', version: 5 },
+      ],
+    });
+    const open = (guarded: GuardedCall) => {
+      const store = createRowStore();
+      const finished = vi.fn();
+      render(
+        <NextIntlClientProvider locale="en-AU" messages={messages}>
+          <GuardedCallContext value={guarded}>
+            <ApproveDialog
+              rows={[email]}
+              leftOut={0}
+              language="fa"
+              languageName="Persian"
+              store={store}
+              csrfToken="csrf-1"
+              onClose={() => undefined}
+              onFinished={finished}
+            />
+          </GuardedCallContext>
+        </NextIntlClientProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Approve 1 text' }));
+      return { store, finished };
+    };
+
+    it('approves every key of the row in one guarded call', async () => {
+      const rows = email.keys.map(({ key, version }) => saved(key, version + 1, 'x').body.row);
+      const guarded = vi.fn().mockResolvedValue({ ok: true, status: 200, body: { rows } });
+      const { store, finished } = open(guarded);
+      await waitFor(() =>
+        expect(finished).toHaveBeenCalledWith({ approved: 1, refused: 0, waiting: 0 }),
+      );
+      expect(guarded.mock.calls).toEqual([
+        [
+          'POST',
+          'languages/admin/translations/approve',
+          {
+            language: 'fa',
+            keys: [
+              { key: 'notifications.order-ready.button-note', expectedVersion: 2 },
+              { key: 'notifications.order-shipped.button-note', expectedVersion: 5 },
+            ],
+          },
+          'csrf-1',
+        ],
+      ]);
+      expect(store.get(email.id)?.keys.map(({ version }) => version)).toEqual([3, 6]);
+    });
+
+    it('stays open, with nothing counted, when the two-step code is cancelled', async () => {
+      const cancelled = { ok: false, failure: { status: 0, code: STEP_UP_CANCELLED } };
+      const { store, finished } = open(vi.fn().mockResolvedValue(cancelled));
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLButtonElement>('button', { name: 'Approve 1 text' }).disabled,
+        ).toBe(false),
+      );
+      expect(finished).not.toHaveBeenCalled();
+      expect(store.get(email.id)).toBeUndefined();
+    });
+
+    it('is left out of a bulk approval while it is protected', () => {
+      expect(isReadAlone(email)).toBe(true);
+      expect(isReadAlone({ ...email, sensitive: false })).toBe(false);
+      expect(isReadAlone({ ...email, kind: 'site' })).toBe(false);
+    });
   });
 
   it('shows an AI draft with its doubts before it is approved, and says when a second person is needed', async () => {

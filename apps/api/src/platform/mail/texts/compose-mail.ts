@@ -1,3 +1,4 @@
+import { fingerprintOf } from '@mondapac/translation-kit';
 import type { MailAction, MailBlock, MailDocument } from '../layout/mail-document';
 import type { MailPart, MailPhrase, MailTexts, TextPart, ValuePart } from './mail-parts';
 
@@ -8,6 +9,13 @@ import type { MailPart, MailPhrase, MailTexts, TextPart, ValuePart } from './mai
 
 /** Texts of a language by translation key (`<mail id>.<part id>`). */
 export type PartTexts = Readonly<Record<string, string>>;
+
+/** The translations of a language, each with the English it was written or approved for. */
+export interface FollowedTexts {
+  readonly messages: PartTexts;
+  /** The fingerprint of that English, by the same key. */
+  readonly follows: PartTexts;
+}
 
 /** The value of each slot; from the phrases' texts, when the mail has phrases. */
 export type MailValues =
@@ -42,6 +50,11 @@ const fillSlots = (part: MailPart, text: string, values: Readonly<Record<string,
       : slot,
   );
 
+/** An optional text without the value it is about; a value that was forgotten in any other stays visible. */
+const isLeftOut = (part: TextPart, values: Readonly<Record<string, string>>): boolean =>
+  part.optional === true &&
+  (part.slots?.required ?? []).some((name) => !Object.hasOwn(values, name) || values[name] === '');
+
 /** Whether an edited or translated text has only slots its part may use, and each one it must have. */
 export function keepsSlots({ slots }: MailPhrase, text: string): boolean {
   const used = [...text.matchAll(SLOT)].map(([, name]) => name!);
@@ -52,20 +65,23 @@ export function keepsSlots({ slots }: MailPhrase, text: string): boolean {
 }
 
 /**
- * The translated text of every part and phrase by its id, or null when one of them is missing, blank or
- * has other slots than it may: the whole mail is then the default one, so a mail never mixes two languages.
+ * The translated text of every part and phrase by its id, or null when one of them is missing, blank, has
+ * other slots than it may or follows other English than the mail has: the whole mail is then in English, so
+ * a mail never mixes two languages, and never says something else than the English in force.
  */
 function translatedTexts(
   mailId: string,
   { parts, phrases = [] }: MailTexts,
-  translated: PartTexts | undefined,
+  translated: FollowedTexts | undefined,
 ): ReadonlyMap<string, string> | null {
   if (translated === undefined) return null;
   const texts = new Map<string, string>();
   for (const part of [...parts, ...phrases]) {
     const key = partKey(mailId, part);
-    const text = Object.hasOwn(translated, key) ? oneLine(translated[key]!) : '';
+    const { messages, follows } = translated;
+    const text = Object.hasOwn(messages, key) ? oneLine(messages[key]!) : '';
     if (text === '' || !keepsSlots(part, text)) return null;
+    if (!Object.hasOwn(follows, key) || follows[key] !== fingerprintOf(part.text)) return null;
     texts.set(part.id, text);
   }
   return texts;
@@ -158,7 +174,7 @@ function asSentence(text: string): string {
 /** The hidden preview line: the first sentence of the first paragraph, without its greeting. */
 function previewOf(lead: Filled | undefined, heading: string): string {
   if (lead === undefined) return heading;
-  const first = lead.text.split(/(?<=[.!?؟।])\s+(?!\p{Ll})|(?<=[。！？])/u)[0]!;
+  const first = lead.text.split(/(?<=[.!?؟।])\s+(?=[\p{Lu}\p{Lo}"'(«“])|(?<=[。！？])/u)[0]!;
   const greeting = 'greeting' in lead.part && lead.part.greeting === true;
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
 }
@@ -175,7 +191,14 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
       const { text } = entry;
       switch (entry.part.type) {
         case 'paragraph':
-          pushParagraph(blocks, text, entry.part.gap);
+          // A value may have line breaks (a reason somebody typed): each line is a paragraph, never read.
+          text
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((line) => line !== '')
+            .forEach((line, at) => {
+              pushParagraph(blocks, line, at === 0 ? entry.part.gap : undefined);
+            });
           break;
         case 'info':
         case 'security':
@@ -222,7 +245,12 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         break;
       case 'button': {
         const note = noteOf(next, 'button-note');
-        actions.push({ label, url: value, ...(note ? { note: asSentence(note.text) } : {}) });
+        actions.push({
+          label,
+          url: value,
+          ...(note ? { note: asSentence(note.text) } : {}),
+          ...(entry.part.tracking === true ? { tracking: true } : {}),
+        });
         break;
       }
     }
@@ -246,14 +274,15 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
 
 /**
  * Composes a mail. `values` fills the slots of the texts and of the value parts; an optional part
- * whose slot has no value is left out. `translated` is used only when it has every part and phrase. A
+ * without its value is left out. `translated` is used only when it has every part and phrase, each for the
+ * English of `texts`. A
  * mail with phrases gives `values` as a function: it gets their texts, by id, in the mail's language.
  */
 export function composeMail(
   mailId: string,
   texts: MailTexts,
   given: MailValues,
-  translated?: PartTexts,
+  translated?: FollowedTexts,
 ): ComposedParts {
   const own = translatedTexts(mailId, texts, translated);
   const wordOf = ({ id, text }: MailPhrase): string => own?.get(id) ?? text;
@@ -269,6 +298,7 @@ export function composeMail(
   const entries = texts.parts.flatMap((part): Filled[] => {
     const text = fillSlots(part, wordOf(part), values);
     if (!isValuePart(part)) {
+      if (isLeftOut(part, values)) return [];
       return [{ part, text, ...(part.rows === undefined ? {} : { rows: valueOf(part.rows) }) }];
     }
     if (part.optional === true && (!Object.hasOwn(values, part.value) || values[part.value] === ''))

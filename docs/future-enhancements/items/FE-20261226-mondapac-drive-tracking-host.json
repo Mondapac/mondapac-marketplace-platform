@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-mondapac-drive-tracking-host",
+  "area": "orders",
+  "title": "Tracking host of Mondapac Drive in the shipped mail",
+  "desc": "The shipped mail's tracking button links only to hosts in mailLayout.trackingHosts, and Mondapac Drive's tracking address is not known yet, so its mails have no button in the HTML (the plain text has the link). Add the host to the Market configuration, and give mondapac-drive-carrier.ts a host allow-list as the other carriers have.",
+  "src": "Tracking button fix, reviews by Mohammad and Hassan",
+  "date": "2026-12-26",
+  "trig": "Before the first Mondapac Drive delivery",
+  "prio": "بالا",
+  "status": "موکول"
+}

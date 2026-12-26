@@ -230,12 +230,13 @@ export async function runningDiscounts(
       async () => {
         const live = await deps.discountUses.liveDiscounts(context.market, now);
         const firstOrder = await firstOrderRow(deps, context, settings, now);
+        const freeDelivery = (await deps.freeShipping.find(context.market))?.enabled === true;
         return ok([
           ...live
             .filter((one) => displayStatusOf({ ...one, status: 'ACTIVE' }, now) === 'ACTIVE')
             .map(promotionRow),
           ...(firstOrder === null ? [] : [firstOrder]),
-          ...(settings.rules.gstRulingConfirmed ? [FREE_DELIVERY] : []),
+          ...(settings.rules.gstRulingConfirmed && freeDelivery ? [FREE_DELIVERY] : []),
         ]);
       },
       { readOnly: true },

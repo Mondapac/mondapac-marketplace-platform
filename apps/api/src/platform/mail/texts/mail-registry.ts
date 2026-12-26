@@ -1,5 +1,11 @@
 import type { MailFamily } from '../layout/email-tokens';
 import type { MailTexts } from './mail-parts';
+import { MAIL_PARTS as CATALOG_MAILS } from './english-parts/catalog-mails';
+import { MAIL_PARTS as CERTIFICATE_MAILS } from './english-parts/certificate-mails';
+import {
+  MAIL_PARTS as STORE_MAILS,
+  STATE_PARTS as STORE_STATES,
+} from './english-parts/store-mails';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from './parts/automatic-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as POINTS_MAILS } from './parts/points-mails';
@@ -31,6 +37,8 @@ export type MailTopic =
 export interface MailState {
   readonly id: string;
   readonly sentWhen: string;
+  /** Its own typed parts, when the mail has them. */
+  readonly texts?: MailTexts;
 }
 
 export interface MailDefinition {
@@ -46,9 +54,18 @@ export interface MailDefinition {
    * admin's account must not be able to disarm the warnings about it.
    */
   readonly access: 'editable' | 'view-only';
+  /**
+   * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail says what a certificate
+   * counts for, or tells about an application, where we give no reason and no answer time. A mail with the
+   * topic `security` never does.
+   */
+  readonly paragraphs?: 'fixed';
   /** Absent: the mail always says the same. */
   readonly states?: readonly MailState[];
-  /** Null: the mail has no typed parts yet, and its layout is read from its plain text. */
+  /**
+   * Null: the mail has no typed parts yet, and its layout is read from its plain text; or each of its
+   * states has its own. Ask {@link mailTextsOf}.
+   */
   readonly texts: MailTexts | null;
 }
 
@@ -64,13 +81,21 @@ const plain = (base: Base): MailDefinition => ({
 });
 
 /** A mail with typed parts: they hold its family. */
-const typed = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>): MailDefinition => ({
+const typed = (
+  texts: MailTexts,
+  base: Omit<Base, 'family' | 'recipient'> & Partial<Pick<Base, 'recipient'>>,
+): MailDefinition => ({
   access: 'editable',
   recipient: 'customer',
   ...base,
   family: texts.family,
   texts,
 });
+const sellerTyped = (texts: MailTexts, base: Omit<Base, 'family' | 'recipient'>) =>
+  typed(texts, { ...base, recipient: 'seller' });
+/** A certificate mail of `certification`. */
+const certificate = (texts: MailTexts, base: Pick<Base, 'name' | 'sentWhen'>) =>
+  sellerTyped(texts, { ...base, topic: 'certificates', paragraphs: 'fixed' });
 
 const customer = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'customer', ...base });
 const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
@@ -371,27 +396,43 @@ export const MAILS = {
     name: 'Application received',
     topic: 'account',
     sentWhen: 'when a seller submits the application',
+    paragraphs: 'fixed',
     states: [
-      { id: 'first', sentWhen: 'when the application is submitted for the first time' },
-      { id: 'again', sentWhen: 'when the application is submitted again' },
+      {
+        id: 'first',
+        sentWhen: 'when the application is submitted for the first time',
+        texts: STORE_STATES['sellers.application-receipt'].first,
+      },
+      {
+        id: 'again',
+        sentWhen: 'when the application is submitted again',
+        texts: STORE_STATES['sellers.application-receipt'].again,
+      },
     ],
   }),
-  'sellers.changes-requested': seller({
+  'sellers.changes-requested': sellerTyped(STORE_MAILS['sellers.changes-requested'], {
     name: 'Changes needed in the application',
     topic: 'account',
     sentWhen: 'when an admin asks for changes in an application',
+    paragraphs: 'fixed',
   }),
-  'sellers.activity-request.approved': seller({
-    name: 'Business activity change approved',
-    topic: 'account',
-    sentWhen: 'when an admin approves a change of business activity',
-  }),
-  'sellers.activity-request.turned-down': seller({
-    name: 'Business activity change turned down',
-    topic: 'account',
-    sentWhen: 'when an admin turns down a change of business activity',
-  }),
-  'sellers.ai-access-enabled': seller({
+  'sellers.activity-request.approved': sellerTyped(
+    STORE_MAILS['sellers.activity-request.approved'],
+    {
+      name: 'Business activity change approved',
+      topic: 'account',
+      sentWhen: 'when an admin approves a change of business activity',
+    },
+  ),
+  'sellers.activity-request.turned-down': sellerTyped(
+    STORE_MAILS['sellers.activity-request.turned-down'],
+    {
+      name: 'Business activity change turned down',
+      topic: 'account',
+      sentWhen: 'when an admin turns down a change of business activity',
+    },
+  ),
+  'sellers.ai-access-enabled': sellerTyped(STORE_MAILS['sellers.ai-access-enabled'], {
     name: 'Write with AI available',
     topic: 'account',
     sentWhen: 'when an admin turns on Write with AI for a seller',
@@ -418,125 +459,162 @@ export const MAILS = {
     topic: 'products',
     sentWhen: 'once, a week after the approval when there is no product yet',
   }),
-  'catalog.brand-proposal.approved': seller({
+  'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
     name: 'Brand approved',
     topic: 'products',
     sentWhen: 'when a brand the seller proposed is approved',
   }),
-  'catalog.brand-proposal.turned-down': seller({
-    name: 'Brand not accepted',
-    topic: 'products',
-    sentWhen: 'when a brand the seller proposed is turned down',
-  }),
-  'catalog.brand-proposal.merged': seller({
+  'catalog.brand-proposal.turned-down': sellerTyped(
+    CATALOG_MAILS['catalog.brand-proposal.turned-down'],
+    {
+      name: 'Brand not accepted',
+      topic: 'products',
+      sentWhen: 'when a brand the seller proposed is turned down',
+    },
+  ),
+  'catalog.brand-proposal.merged': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.merged'], {
     name: 'Brand joined with another',
     topic: 'products',
     sentWhen: 'when a brand the seller proposed is joined with a listed brand',
   }),
-  'catalog.attribute-suggestion.approved': seller({
-    name: 'Suggested value added',
-    topic: 'products',
-    sentWhen: 'when an attribute value the seller suggested is added',
-  }),
-  'catalog.attribute-suggestion.mapped': seller({
-    name: 'Suggested value already covered',
-    topic: 'products',
-    sentWhen: 'when another value covers the one the seller suggested',
-  }),
-  'catalog.attribute-suggestion.rejected': seller({
-    name: 'Suggested value not added',
-    topic: 'products',
-    sentWhen: 'when an attribute value the seller suggested is turned down',
-  }),
-  'catalog.topic-suggestion.approved': seller({
-    name: 'Suggested tag added',
-    topic: 'products',
-    sentWhen: 'when a tag the seller suggested is added',
-  }),
-  'catalog.topic-suggestion.mapped': seller({
+  'catalog.attribute-suggestion.approved': sellerTyped(
+    CATALOG_MAILS['catalog.attribute-suggestion.approved'],
+    {
+      name: 'Suggested value added',
+      topic: 'products',
+      sentWhen: 'when an attribute value the seller suggested is added',
+    },
+  ),
+  'catalog.attribute-suggestion.mapped': sellerTyped(
+    CATALOG_MAILS['catalog.attribute-suggestion.mapped'],
+    {
+      name: 'Suggested value already covered',
+      topic: 'products',
+      sentWhen: 'when another value covers the one the seller suggested',
+    },
+  ),
+  'catalog.attribute-suggestion.rejected': sellerTyped(
+    CATALOG_MAILS['catalog.attribute-suggestion.rejected'],
+    {
+      name: 'Suggested value not added',
+      topic: 'products',
+      sentWhen: 'when an attribute value the seller suggested is turned down',
+    },
+  ),
+  'catalog.topic-suggestion.approved': sellerTyped(
+    CATALOG_MAILS['catalog.topic-suggestion.approved'],
+    {
+      name: 'Suggested tag added',
+      topic: 'products',
+      sentWhen: 'when a tag the seller suggested is added',
+    },
+  ),
+  'catalog.topic-suggestion.mapped': sellerTyped(CATALOG_MAILS['catalog.topic-suggestion.mapped'], {
     name: 'Suggested tag already covered',
     topic: 'products',
     sentWhen: 'when another tag covers the one the seller suggested',
   }),
-  'catalog.topic-suggestion.rejected': seller({
-    name: 'Suggested tag not added',
-    topic: 'products',
-    sentWhen: 'when a tag the seller suggested is turned down',
-  }),
-  'catalog.variant-request.approved': seller({
-    name: 'Requested variant added',
-    topic: 'products',
-    sentWhen: 'when a variant the seller asked for is added',
-  }),
-  'catalog.variant-request.mapped': seller({
+  'catalog.topic-suggestion.rejected': sellerTyped(
+    CATALOG_MAILS['catalog.topic-suggestion.rejected'],
+    {
+      name: 'Suggested tag not added',
+      topic: 'products',
+      sentWhen: 'when a tag the seller suggested is turned down',
+    },
+  ),
+  'catalog.variant-request.approved': sellerTyped(
+    CATALOG_MAILS['catalog.variant-request.approved'],
+    {
+      name: 'Requested variant added',
+      topic: 'products',
+      sentWhen: 'when a variant the seller asked for is added',
+    },
+  ),
+  'catalog.variant-request.mapped': sellerTyped(CATALOG_MAILS['catalog.variant-request.mapped'], {
     name: 'Requested variant already there',
     topic: 'products',
     sentWhen: 'when the product already has a variant that fits its request',
   }),
-  'catalog.variant-request.declined': seller({
-    name: 'Requested variant not added',
-    topic: 'products',
-    sentWhen: 'when a variant the seller asked for is turned down',
-  }),
-  'catalog.category-move': seller({
+  'catalog.variant-request.declined': sellerTyped(
+    CATALOG_MAILS['catalog.variant-request.declined'],
+    {
+      name: 'Requested variant not added',
+      topic: 'products',
+      sentWhen: 'when a variant the seller asked for is turned down',
+    },
+  ),
+  'catalog.category-move': sellerTyped(CATALOG_MAILS['catalog.category-move'], {
     name: 'Product moved to another category',
     topic: 'products',
     sentWhen: 'when an admin moves its product to another category',
   }),
-  'catalog.missing-details': seller({
+  'catalog.missing-details': sellerTyped(CATALOG_MAILS['catalog.missing-details'], {
     name: 'Products with missing details',
     topic: 'products',
     sentWhen: 'when its products lack details buyers filter by',
   }),
   // ---- sellers: certificates ----
-  'catalog.certificate-expiry': seller({
+  'catalog.certificate-expiry': sellerTyped(CATALOG_MAILS['catalog.certificate-expiry'], {
     name: 'Products of an expiring certificate',
     topic: 'certificates',
+    paragraphs: 'fixed',
     sentWhen: 'before a product certificate its products rely on ends',
   }),
-  'certification.decision.approved': seller({
-    name: 'Certificate approved',
-    topic: 'certificates',
-    sentWhen: 'when its certificate is approved',
-  }),
-  'certification.decision.changes-requested': seller({
-    name: 'Certificate needs changes',
-    topic: 'certificates',
-    sentWhen: 'when a reviewer asks for changes to its certificate',
-  }),
-  'certification.decision.declined': seller({
-    name: 'Certificate not accepted',
-    topic: 'certificates',
-    sentWhen: 'when its certificate is declined',
-  }),
-  'certification.decision.revoked': seller({
-    name: 'Certificate revoked',
-    topic: 'certificates',
-    sentWhen: 'when its approved certificate is revoked',
-  }),
-  'certification.issuer-request.issuer-added': seller({
-    name: 'Requested issuer listed',
-    topic: 'certificates',
-    sentWhen: 'when an issuer the seller asked about is added',
-  }),
-  'certification.issuer-request.not-accepted': seller({
-    name: 'Requested issuer not listed',
-    topic: 'certificates',
-    sentWhen: 'when an issuer the seller asked about cannot be added',
-  }),
-  'certification.issuer-derecognised': seller({
-    name: 'Issuer no longer recognised',
-    topic: 'certificates',
-    sentWhen: 'when the issuer of its certificate is no longer recognised',
-  }),
-  'certification.expiry.warning': seller({
+  'certification.decision.approved': certificate(
+    CERTIFICATE_MAILS['certification.decision.approved'],
+    {
+      name: 'Certificate approved',
+      sentWhen: 'when its certificate is approved',
+    },
+  ),
+  'certification.decision.changes-requested': certificate(
+    CERTIFICATE_MAILS['certification.decision.changes-requested'],
+    {
+      name: 'Certificate needs changes',
+      sentWhen: 'when a reviewer asks for changes to its certificate',
+    },
+  ),
+  'certification.decision.declined': certificate(
+    CERTIFICATE_MAILS['certification.decision.declined'],
+    {
+      name: 'Certificate not accepted',
+      sentWhen: 'when its certificate is declined',
+    },
+  ),
+  'certification.decision.revoked': certificate(
+    CERTIFICATE_MAILS['certification.decision.revoked'],
+    {
+      name: 'Certificate revoked',
+      sentWhen: 'when its approved certificate is revoked',
+    },
+  ),
+  'certification.issuer-request.issuer-added': certificate(
+    CERTIFICATE_MAILS['certification.issuer-request.issuer-added'],
+    {
+      name: 'Requested issuer listed',
+      sentWhen: 'when an issuer the seller asked about is added',
+    },
+  ),
+  'certification.issuer-request.not-accepted': certificate(
+    CERTIFICATE_MAILS['certification.issuer-request.not-accepted'],
+    {
+      name: 'Requested issuer not listed',
+      sentWhen: 'when an issuer the seller asked about cannot be added',
+    },
+  ),
+  'certification.issuer-derecognised': certificate(
+    CERTIFICATE_MAILS['certification.issuer-derecognised'],
+    {
+      name: 'Issuer no longer recognised',
+      sentWhen: 'when the issuer of its certificate is no longer recognised',
+    },
+  ),
+  'certification.expiry.warning': certificate(CERTIFICATE_MAILS['certification.expiry.warning'], {
     name: 'Certificate expires soon',
-    topic: 'certificates',
     sentWhen: 'some weeks before its certificate expires',
   }),
-  'certification.expiry.expired': seller({
+  'certification.expiry.expired': certificate(CERTIFICATE_MAILS['certification.expiry.expired'], {
     name: 'Certificate expired',
-    topic: 'certificates',
     sentWhen: 'when its certificate has expired',
   }),
   // ---- agents ----
@@ -587,6 +665,11 @@ export const MAILS = {
     topic: 'operations',
     sentWhen: 'when the listing in search engines is turned on or off',
   }),
+  'notifications.mail-text-changed': adminSecurity({
+    name: 'Email text changed',
+    family: 'security',
+    sentWhen: 'to the admins who may publish email texts, when one of them changes a text',
+  }),
   'notifications.support-message': plain({
     name: 'Message to support',
     recipient: 'support',
@@ -622,11 +705,40 @@ export const mailDefinition = (id: RegisteredMailId): MailDefinition => MAILS[id
 export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
-/** The mails that have typed parts, with them. */
-export const TYPED_MAILS = {
+/** The mails with typed parts that are also sent in the customer's language. */
+export const TRANSLATED_MAILS = {
   ...ORDER_MAILS,
   ...REMINDER_MAILS,
   ...AUTOMATIC_MAILS,
   ...POINTS_MAILS,
 } as const;
+/** The mails that have typed parts and always say the same, with them. */
+export const TYPED_MAILS = {
+  ...TRANSLATED_MAILS,
+  ...CATALOG_MAILS,
+  ...CERTIFICATE_MAILS,
+  ...STORE_MAILS,
+} as const;
 export type TypedMailId = keyof typeof TYPED_MAILS;
+
+/** A mail that is composed from its parts: one text, or one for each of its states. */
+export type MailWithPartsId = TypedMailId | keyof typeof STORE_STATES;
+
+/** The states of a mail; a single null for a mail without states. */
+export const stateIdsOf = (id: RegisteredMailId): readonly (string | null)[] =>
+  mailDefinition(id).states?.map((state) => state.id) ?? [null];
+
+/** The typed parts of a mail in one of its states; null when it has no such state, or no parts. */
+export function mailTextsOf(id: RegisteredMailId, stateId: string | null): MailTexts | null {
+  const { states, texts } = mailDefinition(id);
+  if (stateId === null) return states === undefined ? texts : null;
+  const state = states?.find((candidate) => candidate.id === stateId);
+  return state === undefined ? null : (state.texts ?? texts);
+}
+
+/** Every mail that is composed from its parts, in the order of the registry. */
+export const MAILS_WITH_PARTS: readonly MailWithPartsId[] = (
+  Object.keys(MAILS) as RegisteredMailId[]
+).filter((id): id is MailWithPartsId =>
+  stateIdsOf(id).every((stateId) => mailTextsOf(id, stateId) !== null),
+);

@@ -324,7 +324,11 @@ export function AttributionsList({
             >
               {attributionTitleOf(row)}
             </a>
-            {named ? <span className="text-fg-muted wrap-anywhere">{row.email}</span> : null}
+            {named ? (
+              <span className="text-fg-muted wrap-anywhere">
+                <bdi>{row.email}</bdi>
+              </span>
+            ) : null}
           </div>
         );
       },

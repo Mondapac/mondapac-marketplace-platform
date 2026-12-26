@@ -32,10 +32,16 @@ interface Shown {
   readonly now?: AdminDashboardSources['now'];
   readonly ahead?: AdminDashboardSources['ahead'];
   readonly keys?: readonly string[];
+  readonly locale?: string;
 }
-const show = ({ now = ok(DASHBOARD_NOW), ahead = ok(DASHBOARD_AHEAD), keys = KEYS }: Shown = {}) =>
+const show = ({
+  now = ok(DASHBOARD_NOW),
+  ahead = ok(DASHBOARD_AHEAD),
+  keys = KEYS,
+  locale = 'en-AU',
+}: Shown = {}) =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={messages}>
       <AddedCards data={{ now, ahead }} permissionKeys={keys} zone="Australia/Brisbane" />
     </NextIntlClientProvider>,
   );
@@ -86,6 +92,17 @@ describe('the added cards', () => {
     expect(href('Today so far', 'Sales')).toBe('/analytics/sales?period=today');
     expect(href('Today so far', 'Seller orders')).toBe('/orders');
     expect(href('Today so far', 'First-time buyers')).toBe('/orders');
+  });
+
+  it('keeps signs, days and times whole on a right-to-left page', () => {
+    show({ locale: 'fa-AU' });
+    const [sales, , first] = rows('Today so far');
+    expect(sales).toMatch(/\u2066\+\u2066?8\.4.*\u2069/u);
+    expect(first).toMatch(/\u2066−\u2066?12\.5.*\u2069/u);
+    // The day and the time of a campaign email are one island each.
+    expect(rows('Next 7 days').some((row) => /^\u2068.+\u2069 \u2068.+\u2069/u.test(row))).toBe(
+      true,
+    );
   });
 
   it('says why there is no percentage', () => {

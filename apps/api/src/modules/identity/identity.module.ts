@@ -169,6 +169,7 @@ import { ADMIN_ACCOUNT_READER } from './application/ports/admin-account-reader';
 import { adminAccountReaderProvider } from './infrastructure/admin-team/prisma-admin-account-reader';
 import { ListSellerAccounts } from './application/use-cases/list-seller-accounts.use-case';
 import { SellerAccountSummaries } from './application/use-cases/seller-account-summaries.use-case';
+import { SellerAccessStates } from './application/use-cases/seller-access-states.use-case';
 import { SellerIdsByState } from './application/use-cases/seller-ids-by-state.use-case';
 import { SELLER_ACCOUNT_READER } from './application/ports/seller-account-reader';
 import { sellerAccountReaderProvider } from './infrastructure/sellers/prisma-seller-account-reader';
@@ -236,6 +237,7 @@ import { OfferReviewAlertRecipients } from './application/use-cases/offer-review
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
+import { MailTextAlert } from './application/use-cases/mail-text-alert.use-case';
 import { OwnAdminEmail } from './application/use-cases/own-admin-email.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountErased } from './application/use-cases/customer-account-erased.use-case';
@@ -1516,6 +1518,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(MailTextAlert, { keyHolders: true, unitOfWork: true, accounts: true }),
     useCaseProvider(CustomerPushSessions, { unitOfWork: true, sessions: true, accounts: true }),
     useCaseProvider(OrderAlertSessions, {
       unitOfWork: true,
@@ -2620,6 +2623,13 @@ function useCaseProvider<D, U>(
       policy: true,
     }),
     // Sellers slice 6b: the admin part of R-6, ids by state and counts (contract below).
+    useCaseProvider(SellerAccessStates, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      sellerAccounts: true,
+    }),
     useCaseProvider(SellerIdsByState, {
       unitOfWork: true,
       accounts: true,
@@ -2805,6 +2815,7 @@ function useCaseProvider<D, U>(
         CustomerLanguageOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
+        MailTextAlert,
         OrderAlertSessions,
         CustomerPushSessions,
         OwnOwnerEmail,
@@ -2853,6 +2864,7 @@ function useCaseProvider<D, U>(
         customerLanguageOf: CustomerLanguageOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
+        mailTextAlert: MailTextAlert,
         orderAlertSessions: OrderAlertSessions,
         customerPushSessions: CustomerPushSessions,
         ownOwnerEmail: OwnOwnerEmail,
@@ -2901,6 +2913,7 @@ function useCaseProvider<D, U>(
           customerLanguageOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
+          mailTextAlert,
           orderAlertSessions,
           customerPushSessions,
           ownOwnerEmail,
@@ -2951,6 +2964,7 @@ function useCaseProvider<D, U>(
         SellerAccessOfSystem,
         SellerAccountSummaries,
         SellerIdsByState,
+        SellerAccessStates,
         ListRegisteredSellers,
         NotifyAccessReviewers,
         ApproveSellerAccess,
@@ -2966,6 +2980,7 @@ function useCaseProvider<D, U>(
         sellerAccessOfSystem: SellerAccessOfSystem,
         sellerAccountSummaries: SellerAccountSummaries,
         sellerIdsByState: SellerIdsByState,
+        sellerAccessStates: SellerAccessStates,
         listRegisteredSellers: ListRegisteredSellers,
         notifyAccessReviewers: NotifyAccessReviewers,
         approveSellerAccess: ApproveSellerAccess,
@@ -2981,6 +2996,7 @@ function useCaseProvider<D, U>(
           sellerAccessOfSystem,
           sellerAccountSummaries,
           sellerIdsByState,
+          sellerAccessStates,
           listRegisteredSellers,
           notifyAccessReviewers,
           approveSellerAccess,

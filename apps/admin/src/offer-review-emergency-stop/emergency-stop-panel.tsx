@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, Dialog, SettingsPage, SettingsSection, TextAreaField } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { EMERGENCY_STOP_PATH, MAX_REASON, emergencyStopOf, type EmergencyStop } from './types.ts';
 
 type Problem = 'reason' | 'conflict' | 'denied' | 'unknown';
@@ -27,7 +28,7 @@ export function EmergencyStopPanel({
   readonly zone: string;
 }) {
   const t = useTranslations('emergency-stop.page');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const guarded = useGuardedCall();
   const [stop, setStop] = useState(initial);
   const [reason, setReason] = useState('');

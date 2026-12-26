@@ -1,4 +1,5 @@
 import { callApi, type ApiFailure } from '../api/client.ts';
+import { isStepUpCancelled, type GuardedCall } from '../step-up/step-up.tsx';
 import type { RowChange } from './row-store.ts';
 import {
   TRANSLATIONS_APPROVE_PATH,
@@ -6,12 +7,14 @@ import {
   type TranslationKey,
   type TranslationKeyAnswer,
   type TranslationRow,
+  type TranslationsApprovedAnswer,
   type TranslationStatus,
 } from './types.ts';
 
 // The writes of the list: a row holds every key that shares its English text, so saving or
 // approving a row writes each key in turn. A refusal stops at the first key; the keys written
-// before it keep their new version, so a second try starts from where the first stopped.
+// before it keep their new version, so a second try starts from where the first stopped. The texts of an
+// email are approved together, all or none: one two-step code then covers the row.
 
 export type WriteOutcome =
   | { readonly ok: true; readonly change: RowChange }
@@ -59,6 +62,31 @@ const ORDER: readonly TranslationStatus[] = [
 const worst = (statuses: readonly TranslationStatus[]): TranslationStatus =>
   ORDER.find((status) => statuses.includes(status)) ?? 'reviewed';
 
+type Written = ReadonlyMap<string, TranslationKeyAnswer['row']>;
+
+function changeOf(row: TranslationRow, done: Written): RowChange {
+  const rows = [...done.values()];
+  return {
+    text: rows[0]?.text ?? row.text,
+    status: worst(rows.map((each) => each.status)),
+    keys: row.keys.map((key) => ({
+      key: key.key,
+      version: done.get(key.key)?.version ?? key.version,
+    })),
+    approvableByYou: rows.some((each) => each.approvableByYou),
+    mine: rows.some((each) => each.mine),
+    newClaim: rows.some((each) => each.newClaim),
+    aiDraft: rows.find((each) => each.aiDraft !== null)?.aiDraft ?? null,
+  };
+}
+
+const refusedWith = (failure: ApiFailure, change: RowChange | null): WriteOutcome => ({
+  ok: false,
+  problem: problemOf(failure),
+  problems: failure.details?.problems ?? [],
+  change,
+});
+
 async function writeKeys(
   row: TranslationRow,
   keysOf: readonly TranslationKey[],
@@ -70,34 +98,14 @@ async function writeKeys(
   >,
 ): Promise<WriteOutcome> {
   const done = new Map<string, TranslationKeyAnswer['row']>();
-  const changeOf = (): RowChange => {
-    const rows = [...done.values()];
-    return {
-      text: rows[0]?.text ?? row.text,
-      status: worst(rows.map((each) => each.status)),
-      keys: row.keys.map((key) => ({
-        key: key.key,
-        version: done.get(key.key)?.version ?? key.version,
-      })),
-      approvableByYou: rows.some((each) => each.approvableByYou),
-      mine: rows.some((each) => each.mine),
-      newClaim: rows.some((each) => each.newClaim),
-      aiDraft: rows.find((each) => each.aiDraft !== null)?.aiDraft ?? null,
-    };
-  };
   for (const key of keysOf) {
     const result = await send(key);
     if (!result.ok) {
-      return {
-        ok: false,
-        problem: problemOf(result.failure),
-        problems: result.failure.details?.problems ?? [],
-        change: done.size === 0 ? null : changeOf(),
-      };
+      return refusedWith(result.failure, done.size === 0 ? null : changeOf(row, done));
     }
     done.set(key.key, result.body.row);
   }
-  return { ok: true, change: changeOf() };
+  return { ok: true, change: changeOf(row, done) };
 }
 
 export function saveRow(
@@ -116,11 +124,28 @@ export function saveRow(
   );
 }
 
-export function approveRow(
+/** `cancelled`: the admin closed the dialog of the two-step code, and nothing was approved. */
+export async function approveRow(
   language: string,
   row: TranslationRow,
   csrfToken: string,
-): Promise<WriteOutcome> {
+  guardedCall: GuardedCall,
+): Promise<WriteOutcome | 'cancelled'> {
+  if (row.kind === 'email') {
+    const result = await guardedCall<TranslationsApprovedAnswer>(
+      'POST',
+      TRANSLATIONS_APPROVE_PATH,
+      {
+        language,
+        keys: row.keys.map(({ key, version }) => ({ key, expectedVersion: version })),
+      },
+      csrfToken,
+    );
+    if (isStepUpCancelled(result)) return 'cancelled';
+    if (!result.ok) return refusedWith(result.failure, null);
+    const done = new Map(result.body.rows.map((each) => [each.key, each]));
+    return { ok: true, change: changeOf(row, done) };
+  }
   return writeKeys(row, row.keys, (key) =>
     callApi<TranslationKeyAnswer>(
       'POST',

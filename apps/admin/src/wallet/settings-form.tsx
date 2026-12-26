@@ -19,12 +19,13 @@ import {
   type BadgeTone,
   useDelayedLoading,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi } from '../api/client.ts';
 import { useChangeHistory, useWinnerTitle } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { midSentence } from '../shared/intl.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import {
   isNoteFailure,
@@ -63,6 +64,7 @@ export function SettingsForm({
 }) {
   const t = useTranslations('wallet');
   const root = useTranslations();
+  const locale = useLocale();
   const instant = useInstant();
   const guarded = useGuardedCall();
   const chrome = useSettingsChrome();
@@ -204,7 +206,7 @@ export function SettingsForm({
       setNote('');
       const kind = before === chosen ? 'already' : 'changed';
       const text = t(`settings.notice.${kind}`, {
-        state: t(`state.${result.body.status}`).toLowerCase(),
+        state: midSentence(t(`state.${result.body.status}`), locale),
       });
       if (kind === 'changed') toast.success(text);
       else toast.info(text);

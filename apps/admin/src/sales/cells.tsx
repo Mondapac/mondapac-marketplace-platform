@@ -52,7 +52,7 @@ export function StoreCell({
     <FallbackId id={sellerId} />
   ) : (
     <span className="min-w-0 [overflow-wrap:anywhere]" title={name}>
-      {name}
+      <bdi>{name}</bdi>
     </span>
   );
 }

@@ -136,6 +136,8 @@ beforeEach(() => {
     [MINE]: mine([]),
     [WALLET]: { status: 404, body: { code: 'wallet.disabled' } },
     [CLUB]: { status: 404, body: { code: 'memberships.club-closed' } },
+    // The points have their own spec (rewards-points.spec.tsx).
+    'GET loyalty/mine': { status: 404, body: { code: 'loyalty.disabled' } },
     // The invites have their own spec (invite-friends.spec.tsx).
     'GET promotions/referral/me': { status: 404, body: { code: 'promotions.not-found' } },
     'GET promotions/referral/invite': { status: 200, body: { canJoin: false, invite: null } },

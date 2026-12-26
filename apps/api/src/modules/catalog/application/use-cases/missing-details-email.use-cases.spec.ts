@@ -20,6 +20,7 @@ import type { MailMessage } from '../../../../platform/mail/mail-transport';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { ConfigCatalogMarketPolicy } from '../../infrastructure/config-catalog-market-policy';
 import type { ProductFamilyResolver } from '../attributes/product-family-resolver';
 import type { AttributeAdminReader } from '../ports/attribute-admin.reader';
@@ -260,6 +261,7 @@ describe.each(['AU', 'ZZ'] as const)('Email sellers in market %s', (code) => {
       ownerContacts: {
         emailOf: () => Promise.resolve(address),
       },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       mailTransport: {
         send: (message: MailMessage) => {
           if (sendFails) return Promise.reject(new Error('smtp down'));

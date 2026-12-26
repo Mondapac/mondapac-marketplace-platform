@@ -26,6 +26,7 @@ import {
   PERIOD_KEY,
 } from '../../../dashboard/kpi-format.ts';
 import type { KpiSelection } from '../../../dashboard/kpi-range.ts';
+import { listText, midSentenceStart } from '../../../shared/intl.ts';
 import type { ListLink } from '../list-link.ts';
 import { IN_RESULT, reportHref, rowsHref } from './report-href.ts';
 import { ReportBreakdown } from './report-breakdown.tsx';
@@ -156,7 +157,7 @@ function Kpis({
         { amountMinor: previous[field], currency },
       ) ?? changes[field];
     return {
-      value: kpiDelta(delta, 'percent', locale),
+      value: kpiDelta(delta, 'percent', locale, (points) => k('delta.points', { points })),
       direction: delta.direction,
       // Free delivery is a choice and cost follows orders: up or down is neither good nor bad.
       sentiment: 'neutral',
@@ -402,11 +403,13 @@ function LossesCard({
         : null;
   // "Free delivery, courier changed": the reasons after the first start in lower case.
   const reasons = (codes: readonly string[]) =>
-    codes
-      .map((code) => t(`reason.${LOSS_REASONS.find((known) => known === code) ?? 'other'}`))
-      .map((text, i) => (i === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1)))
-      .join(', ');
-  const figure = `${CARD_TABLE.labelled} whitespace-nowrap tabular-nums lg:text-end`;
+    listText(
+      codes
+        .map((code) => t(`reason.${LOSS_REASONS.find((known) => known === code) ?? 'other'}`))
+        .map((text, i) => (i === 0 ? text : midSentenceStart(text, locale))),
+      locale,
+    );
+  const figure = `${CARD_TABLE.labelled} whitespace-nowrap tabular-nums lg:text-end lg:rtl:text-start`;
   const heads = ['order', 'store', 'reason', 'buyer-paid', 'cost', 'result'] as const;
   return (
     <DashboardCard
@@ -429,7 +432,7 @@ function LossesCard({
                   <th
                     key={head}
                     scope="col"
-                    className={`px-4 py-3 font-medium ${i > 2 ? 'text-end' : 'text-start'}`}
+                    className={`px-4 py-3 font-medium ${i > 2 ? 'text-end rtl:text-start' : 'text-start'}`}
                   >
                     {t(`col.${head}`)}
                   </th>
@@ -450,14 +453,16 @@ function LossesCard({
                           className="inline-flex min-h-11 items-center text-link underline lg:min-h-0"
                           href={`/orders/${encodeURIComponent(row.orderId)}`}
                         >
-                          {name}
+                          <bdi>{name}</bdi>
                         </a>
                       ) : (
                         name
                       )}
                     </th>
                     <td data-label={t('col.store')} className={CARD_TABLE.labelled}>
-                      <span className="break-words">{row.storeName ?? unnamed}</span>
+                      <span className="break-words">
+                        <bdi>{row.storeName ?? unnamed}</bdi>
+                      </span>
                     </td>
                     <td data-label={t('col.reason')} className={CARD_TABLE.labelled}>
                       <span>{reasons(row.reasons)}</span>

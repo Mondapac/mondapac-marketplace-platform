@@ -27,13 +27,18 @@ import {
   type TypedMail,
 } from '../src/modules/notifications/application/typed-mail';
 import { renderTemplate } from '../src/modules/notifications/domain/message-templates';
+import { AUSPOST_TRACKING_URL } from '../src/modules/shipping/infrastructure/auspost-carrier';
+import { DOORDASH_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/doordash-drive-carrier';
+import { UBER_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/uber-direct-carrier';
+import { ZOOM2U_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/zoom2u-carrier';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import { readMailText } from '../src/platform/mail/layout/mail-document';
 import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transport';
 import { MAIL_KEY_MOVES } from '../src/platform/mail/texts/body-carry-over';
-import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { type FollowedTexts, withFooterLines } from '../src/platform/mail/texts/compose-mail';
 import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
-import { TYPED_MAILS } from '../src/platform/mail/texts/mail-registry';
+import { TRANSLATED_MAILS } from '../src/platform/mail/texts/mail-registry';
+import { followingDefaults } from './support/followed-texts';
 
 const fixture = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'buyer-mail-bodies-fa.json'), 'utf8'),
@@ -117,10 +122,7 @@ const ALL_CHANGES: readonly NoticeChange[] = [
   { kind: 'LIFE', before: 12, after: 1 },
 ];
 
-const pointsMail = (
-  changes: readonly NoticeChange[],
-  translated: Record<string, string> | undefined,
-) =>
+const pointsMail = (changes: readonly NoticeChange[], translated: FollowedTexts | undefined) =>
   pointsChangeMail({
     notice: {
       version: 2,
@@ -140,7 +142,8 @@ const pointsMail = (
     edited: NO_EDITED_TEXTS,
   });
 
-function mails(translated?: Record<string, string>): Readonly<Record<string, TypedMail>> {
+function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMail>> {
+  const translated = texts === undefined ? undefined : followingDefaults(texts);
   const order = {
     reference: 'MP-24F7-K9Q2',
     orderUrl: `${SITE}/account/orders/1`,
@@ -241,7 +244,7 @@ function mails(translated?: Record<string, string>): Readonly<Record<string, Typ
 function messageFor(mail: TypedMail, texts?: Record<string, string>): MailMessage {
   const own = messageOf(
     mail,
-    texts === undefined ? undefined : { language: 'fa', messages: texts },
+    texts === undefined ? undefined : { language: 'fa', ...followingDefaults(texts) },
   );
   const message = {
     ...own,
@@ -284,6 +287,7 @@ async function layOut(message: MailMessage): Promise<OutgoingMail> {
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [SITE],
+      trackingHosts: ['t.example'],
     }),
   ).send(message);
   return sent[0]!;
@@ -303,8 +307,24 @@ const pinned = async (message: MailMessage) => {
   };
 };
 
-it('covers every mail with typed parts', () => {
-  expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(new Set(Object.keys(TYPED_MAILS)));
+it("lets the shipped mail link to the tracking page of each of the Market's fleets", () => {
+  const { mailLayout } = JSON.parse(
+    readFileSync(join(__dirname, '../../../config/markets/AU.json'), 'utf8'),
+  ) as { mailLayout: { trackingHosts: string[] } };
+  expect(mailLayout.trackingHosts).toEqual(
+    expect.arrayContaining([
+      new URL(AUSPOST_TRACKING_URL('AP1')).hostname,
+      DOORDASH_TRACKING_HOSTS.exact,
+      UBER_TRACKING_HOSTS.exact,
+      ZOOM2U_TRACKING_HOSTS.exact,
+    ]),
+  );
+});
+
+it('covers every translated mail with typed parts', () => {
+  expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(
+    new Set(Object.keys(TRANSLATED_MAILS)),
+  );
 });
 
 describe.each(ENGLISH)('%s in English', (_name, mail) => {
@@ -317,7 +337,16 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     expect(document).toBeDefined();
     const { family, subject, text } = message;
     expect(document!.body).toBe(readMailText(text, family, subject).body);
-    expect(await layOut({ ...message, document })).toEqual(await layOut(message));
+    const typed = await layOut({ ...message, document });
+    const read = await layOut(message);
+    expect(typed.text).toBe(read.text);
+    // Only a typed part may link to a delivery company; a text that is read never does.
+    if (document!.actions.some(({ tracking }) => tracking)) {
+      expect(typed.html).toContain('href="https://t.example/x"');
+      expect(read.html).not.toContain('href="https://t.example/x"');
+    } else {
+      expect(typed.html).toBe(read.html);
+    }
   });
 });
 

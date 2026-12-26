@@ -125,11 +125,11 @@ export function InvoicesByOrder({
                     <span className="col-start-2 text-sm md:col-auto">
                       <TimeCell at={row.issuedAt} zone={zone} />
                     </span>
-                    <span className="col-start-2 md:col-auto md:text-end">
+                    <span className="col-start-2 md:col-auto md:text-end md:rtl:text-start">
                       <MoneyCell money={row.total} strong />
                     </span>
                     {actionsOn ? (
-                      <span className="col-start-2 flex gap-4 md:col-auto">
+                      <span className="col-start-2 flex flex-wrap gap-x-4 gap-y-1 md:col-auto">
                         {credit ? (
                           <a className={LINK} href={order}>
                             {t('by-order.view-order')}

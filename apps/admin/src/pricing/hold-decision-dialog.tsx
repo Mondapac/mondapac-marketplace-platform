@@ -4,6 +4,7 @@ import { Banner, Button, Dialog, Select, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { dateFormat } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMoney } from './format.ts';
 import { holdProblemOf } from './hold-errors.ts';
@@ -125,12 +126,12 @@ export function HoldDecisionDialog({
         {row.window === undefined ? null : (
           <p className="text-sm text-fg-muted">
             {t('dialog.window', {
-              from: new Intl.DateTimeFormat(locale, {
+              from: dateFormat(locale, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: 'UTC',
               }).format(new Date(row.window.startsAt)),
-              to: new Intl.DateTimeFormat(locale, {
+              to: dateFormat(locale, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: 'UTC',

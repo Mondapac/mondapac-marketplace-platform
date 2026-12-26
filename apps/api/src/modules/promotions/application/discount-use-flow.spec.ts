@@ -3,6 +3,7 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
+  freeDeliveryOn,
   MemoryFirstOrder,
   MemoryPromotionsSetting,
 } from '../../../../test/support/promotions-fakes';
@@ -79,7 +80,10 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     ...over,
   });
 
+  let freeShippingRow: ReturnType<typeof freeDeliveryOn> | null;
+
   beforeEach(() => {
+    freeShippingRow = freeDeliveryOn();
     taxRuling = true;
     settings = new MemoryPromotionsSetting();
     settings.row = { status: 'active' } as never;
@@ -105,6 +109,7 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
       policy,
       settings,
       firstOrder,
+      freeShipping: { find: () => Promise.resolve(freeShippingRow) },
       clock: new FixedClock(NOW),
       promotions: { runningBudgets: () => Promise.resolve(budgets) },
       credits: { reservedTotal: () => Promise.resolve(0n) },
@@ -187,6 +192,13 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     expect(await running()).toMatchObject({
       value: { running: 2, firstOrderOn: false, freeDeliveryOn: false },
     });
+  });
+
+  it('has no free delivery while its own switch is off', async () => {
+    freeShippingRow = freeDeliveryOn({ enabled: false });
+    expect(await running()).toMatchObject({ value: { running: 3, freeDeliveryOn: false } });
+    freeShippingRow = null;
+    expect(await running()).toMatchObject({ value: { running: 3, freeDeliveryOn: false } });
   });
 
   it('has nothing running and empty queues while promotions are off', async () => {

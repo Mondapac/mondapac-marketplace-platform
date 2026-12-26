@@ -13,6 +13,8 @@ export type CheckResult = (typeof CHECK_RESULTS)[number];
 
 export const DECISION_OUTCOMES = ['approved', 'changes-requested', 'declined'] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
+/** A review decision on a submission, or the revoke of the record (CERT-16: "the seller is told"). */
+export type MailedDecision = DecisionOutcome | 'revoked';
 export type NegativeOutcome = Exclude<DecisionOutcome, 'approved'>;
 
 /**

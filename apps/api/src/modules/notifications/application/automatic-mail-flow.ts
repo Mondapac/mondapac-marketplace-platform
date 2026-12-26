@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import { MailSendError } from '../../../platform/mail/mail-transport';
+import type { TypedMailId } from '../../../platform/mail/texts/mail-registry';
 import type { CustomerGroupAudienceFacade, CustomersReadFacade } from '../../customers';
 import type { PromotionsMessagesFacade } from '../../promotions';
 import {
@@ -27,7 +28,7 @@ import {
 import { marketingMailHold } from './marketing-mail-limits-flow';
 import type { AutomaticMailKey, AutomaticMailRepository } from './ports/automatic-mail.repository';
 import type { AutomaticMailSettings } from './ports/notifications-policy';
-import { messageOf, renderMail, type TypedMail } from './typed-mail';
+import { messageOf, renderMail } from './typed-mail';
 
 // One automatic email to one customer (marketing plan PR 5.4): who may be due, whether the moment is
 // really there, the row that makes it go out once, and the send through the one rule of every
@@ -104,7 +105,7 @@ const endingWindow = (now: Temporal.Instant) => ({
 interface Moment {
   /** The one thing the message is sent for once. */
   readonly occasion: string;
-  readonly mail: TypedMail['mail'];
+  readonly mail: TypedMailId;
   readonly values: Readonly<Record<string, string>>;
 }
 
@@ -307,7 +308,7 @@ export async function sendAutomaticMail(
     const mail = renderMail(
       moment.mail,
       moment.values,
-      chosen?.messages,
+      chosen,
       await deps.mailTexts.inForce(market),
     );
     outcome = await sendMarketingMail({ ...deps, transport }, context, {

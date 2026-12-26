@@ -2,6 +2,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { AdminSellerName, SellerSummary } from '../domain/seller-summary';
+import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
 import type { StoreBreakAnswer, StoreScheduleAnswer } from '../domain/store-schedule-answer';
 import type {
   PublishedStore,
@@ -174,6 +175,33 @@ export interface SellersFacade {
   >;
 
   /**
+   * Every seller on the Market's seller map (ADR-0074 decision 6), unpaged, with its standing and
+   * postcode, and the names of the service areas; `activityId` only marks who carries the activity.
+   * For the totals `dashboard` works out. Needs `sellers.seller.view` and, checked by `identity`,
+   * `identity.seller-access.view`. The caller never answers one seller's postcode without
+   * `sellers.business-details.view` (decision 7) and never logs one. Not exposed over HTTP.
+   */
+  sellerMapSellers(
+    context: CallContext,
+    query: { readonly activityId: string | null },
+  ): Promise<
+    Result<SellerMapSellersAnswer, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * The sellers of one postcode, and one page of at most {@link SELLER_MAP_PAGE_SIZE} of them with
+   * names (ADR-0074 decision 7): also needs `sellers.business-details.view`. Every answer writes one
+   * audit row with the postcode and the number of names; when it cannot be written the answer is
+   * `sellers.unavailable`. Not exposed over HTTP.
+   */
+  openSellerMapPostcode(
+    context: CallContext,
+    query: { readonly postcode: string; readonly activityId: string | null; readonly page: number },
+  ): Promise<
+    Result<OpenedSellerMapPostcode, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
    * The sellers whose approved public store name contains `term` (2 to 80 characters after
    * trimming; case insensitive), at most 200, for a list that filters by store name. `capped` is
    * true when more matched. Only the store name the public sees: never a draft or the legal name.
@@ -188,6 +216,18 @@ export interface SellersFacade {
       AccessDenied | SellersValidationFailed | SellersUnavailable
     >
   >;
+
+  /**
+   * `approvedStoreNames` (free delivery by seller): the approved public store name of every seller
+   * of the Market, for an admin list of another module that is searched and sorted by store name.
+   * Also stores that are approved but may not sell now, so any other actor than an admin is
+   * `access.denied`; the caller checks its own permission first. More than
+   * {@link MAX_BULK_SELLER_IDS} sellers, or a failed read, is `sellers.unavailable`: never a cut or
+   * an empty list. Not exposed over HTTP.
+   */
+  approvedStoreNames(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, AccessDenied | SellersUnavailable>>;
 
   /**
    * The may-sell contract (sellers design 7.2): per distinct requested id, `eligible`. Yes only

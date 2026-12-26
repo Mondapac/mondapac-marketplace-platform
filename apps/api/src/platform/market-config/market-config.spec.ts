@@ -3258,3 +3258,32 @@ describe('the emails of campaigns (marketing PR 5.3)', () => {
     expect(() => load(elsewhere)).toThrow(/elsewhere\.test/);
   });
 });
+
+describe('mailLayout.trackingHosts', () => {
+  const load = (config: object) =>
+    loadMarketConfigs([directoryWith({ 'QQ.json': config })], [QQ]).get(QQ)!;
+  const layout = (trackingHosts?: readonly string[]) => ({
+    ...VALID,
+    mailLayout: {
+      html: true,
+      assetBaseUrl: 'https://shop.qq.test/email',
+      linkOrigins: ['https://shop.qq.test'],
+      ...(trackingHosts === undefined ? {} : { trackingHosts }),
+    },
+  });
+
+  it('are host names, and may be absent', () => {
+    expect(load(layout(['uber.com', 'track.zoom-2u.com'])).mailLayout!.trackingHosts).toEqual([
+      'uber.com',
+      'track.zoom-2u.com',
+    ]);
+    expect(load(layout()).mailLayout!.trackingHosts).toBeUndefined();
+  });
+
+  it.each(['https://uber.com', 'uber.com:443', 'uber.com/x', 'Uber.com', '*.uber.com', 'com', ''])(
+    'refuse %p',
+    (host) => {
+      expect(() => load(layout([host]))).toThrow(InvalidMarketConfigError);
+    },
+  );
+});

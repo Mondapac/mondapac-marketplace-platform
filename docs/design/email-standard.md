@@ -23,7 +23,8 @@ later, follows this standard**: customer, seller and admin, transactional and ma
   action as "View your … (you will be asked to sign in):" + URL or "Label: URL", the small print.
   A text that opens with a sentence gets its subject as the heading.
 - Every value is HTML-escaped in the HTML part; only http(s) URLs on the Market's own origins
-  (`mailLayout.linkOrigins`) become buttons or links, any other URL stays plain text, and a raw URL
+  (`mailLayout.linkOrigins`) become buttons or links (the tracking button also to the
+  delivery companies in `mailLayout.trackingHosts`), any other URL stays plain text, and a raw URL
   is never shown there. The plain text keeps the platform's words unchanged.
 - Tokens: `docs/design/tokens/email/email-tokens.json` (equal to
   `apps/api/src/platform/mail/layout/email-tokens.ts`, kept so by a spec). Logos:

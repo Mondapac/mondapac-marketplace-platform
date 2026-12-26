@@ -1550,6 +1550,23 @@ const mailLayoutSchema = z.strictObject({
    * every page the Market's mails link to (checked at start-up).
    */
   linkOrigins: z.array(z.url().max(200)).min(1).max(20),
+  /**
+   * Hosts of the delivery companies' tracking pages. Only the tracking button of the shipped mail may
+   * point to one, or to a subdomain of it, over https; without its host the HTML part has no such
+   * button and the plain text keeps the link. Absent: none.
+   */
+  trackingHosts: z
+    .array(
+      z
+        .string()
+        .max(100)
+        .regex(
+          /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u,
+          'must be a host name in lower case',
+        ),
+    )
+    .max(20)
+    .optional(),
   /** The footer's "Need help?" address. Absent: the line is left out. */
   supportEmail: z.email().max(254).optional(),
   /**
@@ -2473,7 +2490,7 @@ const marketSchema = z
         lineDiscountCapBps: z.number().int().min(1).max(10000),
         sellerMaxDiscountBps: z.number().int().min(1).max(10000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        freeShippingThresholdMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
@@ -2675,6 +2692,13 @@ const marketSchema = z
       })
       .optional(),
     /**
+     * Sign-up forms for guests (guest sign-up phase 1), owned by `storefront`. Only `enabled: true`
+     * lets one be approved, resumed or shown; without this section, or with false, none is (fail
+     * closed). Turn it on after bot control, the hourly cap of code mails and the Privacy and Cookie
+     * policy texts are ready (docs/modules/storefront/storefront.md, "Guest sign-up PR 1.3").
+     */
+    guestSignUpForms: z.strictObject({ enabled: z.boolean() }).optional(),
+    /**
      * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
      * strategy of their own. `categoryRatesBps`: the rate of each tax category of
      * `catalog.taxCategories`, every one named and no other (checked below), so a tax-free category
@@ -2806,6 +2830,12 @@ const marketSchema = z
             testAccountIds: z.array(z.uuid()).max(50).optional(),
           })
           .optional(),
+        /**
+         * The texts of the emails, edited in the admin panel (email texts plan PR 1.1). `editing` lets an
+         * admin put an edited text in force. Off, the texts already in force are still sent, and every
+         * email can still be put back on its default. Without this section it is off.
+         */
+        mailTexts: z.strictObject({ editing: z.boolean() }).optional(),
       })
       .optional(),
     /**

@@ -1496,7 +1496,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.free_shipping_modes': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['mode', 'seller_default_minor', 'updated_at', 'updated_by_account_id'],
+      columnUpdate: [
+        'default_threshold_minor',
+        'enabled',
+        'mode',
+        'seller_default_minor',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
     },
     'promotions.free_shipping_thresholds': {
       table: ['DELETE', 'INSERT', 'SELECT'],
@@ -1870,6 +1878,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'area',
         'claim_word',
+        'code_english',
+        'code_fingerprint',
+        'edited',
         'english',
         'fingerprint',
         'last_release',
@@ -1907,6 +1918,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'languages.translation_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The last revision of a mail's text that its keys follow (email texts plan PR 1.3).
+    'languages.mail_text_syncs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['in_force', 'revision', 'synced_at'],
+    },
     'languages.catalogue_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['bumped_at', 'pending', 'version'],

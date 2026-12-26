@@ -43,6 +43,11 @@ export interface MailAction {
   readonly label: string;
   readonly url: string;
   readonly note?: string;
+  /**
+   * The link of a delivery company's tracking page. Only a typed part sets it, never a text that is read,
+   * and only then may the link leave the Market's own origins (`MailLayoutSettings.trackingHosts`).
+   */
+  readonly tracking?: true;
 }
 
 export interface MailDocument {

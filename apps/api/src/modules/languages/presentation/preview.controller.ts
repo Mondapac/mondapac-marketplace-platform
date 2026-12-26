@@ -67,8 +67,8 @@ function noStore(response: Response): void {
 
 /**
  * "Preview" on Settings › Languages (ADR-0057 decision 10): an admin starts a one-hour staff preview
- * of a Draft or Published language on the buyer site, or of any added language in the seller panel
- * (`surface`, translation plan 1.3). The answer carries the address on that surface with the
+ * of a Draft or Published language on the buyer site, or of any added language in a panel
+ * (`surface`, translation plan 1.3 and 1.4). The answer carries the address on that surface with the
  * one-time link token; it is `no-store`, never logged, and only its hash is kept.
  */
 @ApiTags('languages')
@@ -83,10 +83,10 @@ export class AdminLanguagePreviewController {
   @Post()
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Start a staff preview of a language on the buyer site or in the seller panel (admin)',
+    summary: 'Start a staff preview of a language on the buyer site or in a panel (admin)',
     description:
       'Needs languages.language.view; refused in an acting-as session. Only an added Draft or ' +
-      'Published language of the Market (not the default; 404 languages.not-found); for the seller ' +
+      'Published language of the Market (not the default; 404 languages.not-found); for a ' +
       'panel (`surface`), any added language, whatever its state on the site. The address ' +
       'holds a one-time token, valid one hour and bound to this admin, session, Market and ' +
       'language; the surface swaps it for an HttpOnly cookie. Ending this session or removing the ' +
@@ -200,7 +200,7 @@ abstract class LanguagePreviewRoutes {
       result.ok ? 'read' : result.error.code,
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return previewCatalogueBody(result.value);
+    return previewCatalogueBody(result.value, this.surface);
   }
 
   @Post('end')
@@ -249,5 +249,21 @@ export class PublicLanguagePreviewController extends LanguagePreviewRoutes {
 export class SellerLanguagePreviewController extends LanguagePreviewRoutes {
   constructor(redeem: RedeemLanguagePreview, read: ReadLanguagePreview, end: EndLanguagePreview) {
     super('seller-panel', redeem, read, end);
+  }
+}
+
+/**
+ * The staff preview in the admin panel (translation plan 1.4), by the same rules. Starting a preview, for
+ * any surface, is `POST languages/admin/preview` above, which reads the session; these routes do not.
+ * The read also names the admin who started it: a link sent to a colleague must not change the words
+ * that colleague decides by.
+ */
+@ApiTags('languages')
+@RoutePopulation('admin')
+@RateLimit('public-catalogue')
+@Controller('languages/admin/preview')
+export class AdminPanelLanguagePreviewController extends LanguagePreviewRoutes {
+  constructor(redeem: RedeemLanguagePreview, read: ReadLanguagePreview, end: EndLanguagePreview) {
+    super('admin-panel', redeem, read, end);
   }
 }

@@ -742,6 +742,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "identity.mail-text-alert", "rule": "system" },
   { "name": "identity.membership-of", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.notify-access-reviewers", "rule": "system" },
   { "name": "identity.offer-review-alert-recipients", "rule": "system" },
@@ -883,6 +884,7 @@
   { "name": "inventory.release-reservation", "rule": "system" },
   { "name": "inventory.reserve", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "inventory.retire-sell-units", "rule": "system" },
+  { "name": "languages.count-mail-languages", "rule": "anonymous" },
   { "name": "languages.end-language-preview", "rule": "anonymous" },
   { "name": "languages.read-catalogue-version", "rule": "anonymous" },
   {
@@ -909,6 +911,7 @@
   { "name": "languages.read-reviewed-page-keys", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },
+  { "name": "languages.sync-mail-text", "rule": "system" },
   { "name": "languages.sync-page-texts", "rule": "system" },
   { "name": "languages.sync-translation-keys", "rule": "system" },
   {
@@ -1022,6 +1025,7 @@
   { "name": "loyalty.settle-due-points", "rule": "system" },
   { "name": "loyalty.settle-order-points", "rule": "system" },
   { "name": "loyalty.sweep-points", "rule": "system" },
+  { "name": "loyalty.view-my-earning", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "loyalty.view-my-points", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "loyalty.view-my-redemption",
@@ -1104,6 +1108,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "memberships.read-own-plan-names",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "memberships.read-preview-program", "rule": "anonymous" },
   { "name": "memberships.read-public-program", "rule": "anonymous" },
   { "name": "memberships.read-seller-entitlements", "rule": "system" },
@@ -1124,6 +1133,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
+  { "name": "notifications.follow-mail-text", "rule": "system" },
   {
     "name": "notifications.list-own-customer-push-devices",
     "rule": "own-resources",
@@ -1157,6 +1167,7 @@
   { "name": "notifications.send-cart-reminders", "rule": "system" },
   { "name": "notifications.send-first-product-live-mail", "rule": "system" },
   { "name": "notifications.send-item-unavailable-refund-mail", "rule": "system" },
+  { "name": "notifications.send-mail-text-notice", "rule": "system" },
   { "name": "notifications.send-no-product-reminders", "rule": "system" },
   { "name": "notifications.send-order-accepted-mail", "rule": "system" },
   { "name": "notifications.send-order-confirmation-mail", "rule": "system" },
@@ -1592,6 +1603,7 @@
   },
   { "name": "sellers.handled-allergens", "rule": "anonymous" },
   { "name": "sellers.handled-allergens-system", "rule": "system" },
+  { "name": "sellers.list-approved-store-names", "rule": "anonymous" },
   { "name": "sellers.may-propose-categories", "rule": "anonymous" },
   { "name": "sellers.may-propose-categories-system", "rule": "system" },
   {

@@ -46,6 +46,13 @@ export interface OwnerlessSeller {
   readonly createdAt: Temporal.Instant;
 }
 
+/** One registered seller's access state: no owner, no personal field. */
+export interface SellerAccessStateRecord {
+  readonly sellerId: Id<'Seller'>;
+  readonly state: Exclude<SellerAccessStateCode, 'rejected'>;
+  readonly stateChangedAt: Temporal.Instant;
+}
+
 /** What the list's seller read selects (each field is optional; all apply together). */
 export interface OwnedSellerQuery {
   /** One access state, or every state. */
@@ -116,6 +123,12 @@ export interface SellerAccountReader {
 
   /** The registered sellers of the Market per access state (R-6 counts); a state with none is 0. */
   stateCounts(market: MarketContext): Promise<SellerStateCounts>;
+
+  /**
+   * Every registered seller of the Market that is not rejected, in no particular order: one
+   * statement for the reports that count them all.
+   */
+  statesNotRejected(market: MarketContext): Promise<SellerAccessStateRecord[]>;
 
   /** Registered rejected sellers whose count of re-applications is at or above `limit`. */
   rejectedAtLimit(market: MarketContext, limit: number): Promise<number>;

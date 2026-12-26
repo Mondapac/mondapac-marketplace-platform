@@ -3,6 +3,7 @@
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { useGuardedCall } from '../step-up/step-up.tsx';
 import { DraftMarks } from './draft-marks.tsx';
 import type { RowStore } from './row-store.ts';
 import { isPanelKind, type TranslationRow } from './types.ts';
@@ -36,6 +37,7 @@ export function ApproveDialog({
   readonly onFinished: (summary: { approved: number; refused: number; waiting: number }) => void;
 }) {
   const t = useTranslations('translations.approve');
+  const guardedCall = useGuardedCall();
   const [pending, setPending] = useState(false);
   const [refused, setRefused] = useState<number | null>(null);
   const inFlight = useRef(false);
@@ -54,7 +56,9 @@ export function ApproveDialog({
     let failed = 0;
     let waiting = 0;
     for (const row of rows) {
-      const outcome = await approveRow(language, row, csrfToken);
+      const outcome = await approveRow(language, row, csrfToken, guardedCall);
+      // Such a text is always alone here ({@link isReadAlone}): the dialog stays as it was.
+      if (outcome === 'cancelled') break;
       if (outcome.change !== null) store.set(row.id, outcome.change);
       if (!outcome.ok) failed += 1;
       else if (outcome.change.status === 'needs-approval') waiting += 1;
@@ -62,6 +66,7 @@ export function ApproveDialog({
     }
     inFlight.current = false;
     setPending(false);
+    if (approved + failed + waiting === 0) return;
     if (failed === 0) {
       onFinished({ approved, refused: 0, waiting });
       return;

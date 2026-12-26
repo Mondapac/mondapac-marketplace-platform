@@ -270,17 +270,55 @@ describe('a sign-up form in the review', () => {
     expect(
       dialog.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled'),
     ).toBeNull();
-    expect(dialog.getByText(/Bot protection must be on/u)).toBeTruthy();
+    expect(dialog.getByText(/Check that bot protection is on/u)).toBeTruthy();
     expect(dialog.getByRole('checkbox')).toBeTruthy();
   });
 
+  it('cannot be approved, and says why, while the Market has sign-up forms turned off', () => {
+    const onDone = vi.fn();
+    show(
+      <PopupReviewDialog
+        open
+        popup={detail({ signUpForms: false })}
+        zone={ZONE}
+        categories={{ rowOf: () => null, pathOf: () => [] } as never}
+        marketId="AU"
+        csrfToken="csrf-1"
+        onClose={() => {}}
+        onDone={onDone}
+        onStale={() => {}}
+      />,
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Sign-up forms are turned off in this Market')).toBeTruthy();
+    const approve = dialog.getByRole('button', { name: 'Approve' });
+    expect(approve.getAttribute('aria-disabled')).toBe('true');
+    const why = document.getElementById(approve.getAttribute('aria-describedby') ?? '');
+    expect(why?.textContent).toMatch(/^Approve is off because sign-up forms are turned off/u);
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(approve);
+    expect(sent('POST')).toBeUndefined();
+  });
+
+  it('tells the editor of a form that the Market has them turned off', () => {
+    editor(detail({ signUpForms: false, pending: false }));
+    expect(screen.getByText(/It can be approved after the technical team/u)).toBeTruthy();
+    cleanup();
+    editor(detail({ signUpForms: false, live: version({ id: 'v1', versionNo: 1 }) }));
+    expect(screen.getByText(/Guests do not see this form now/u)).toBeTruthy();
+    cleanup();
+    editor(detail({ signUpForms: true }));
+    expect(screen.queryByText(/turned off in this Market/u)).toBeNull();
+  });
+
   it('says that the site cannot show it yet when an approval is refused for that', () => {
-    const refused = (path: string): ApiFailure => ({
+    const refused = (path: string, code = 'not-served'): ApiFailure => ({
       status: 409,
       code: 'storefront.popup-target-not-served',
-      details: { fields: [{ path, code: 'not-served' }] },
+      details: { fields: [{ path, code }] },
     });
     expect(messageOf(refused('content.layout'))).toBe('sign-up-not-served');
+    expect(messageOf(refused('content.layout', 'switched-off'))).toBe('sign-up-off');
     expect(messageOf(refused('targeting.areas[0]'))).toBe('target-not-served');
   });
 });
