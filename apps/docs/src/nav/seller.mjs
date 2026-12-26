@@ -1,1 +1,1 @@
-export const seller = [{ label: 'Sales', items: ['seller/sales/orders'] }];
+export const seller = [{ label: 'Sales', icon: 'clipboard', items: ['seller/sales/orders'] }];

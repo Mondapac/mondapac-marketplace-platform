@@ -12,7 +12,10 @@ import { seller } from './seller.mjs';
 /** The pages beside the home page, which belong to no guide. */
 export const START = { label: 'Start here', items: ['what-is-mondapac', 'words'] };
 
-/** Groups of each guide: `{ label, items: [slug] }`, or `{ label, folder }` for pages made from code. */
+/**
+ * Groups of each guide: `{ label, icon, items: [slug] }`, or `{ label, icon, folder }` for pages made
+ * from code. `icon` is one of the panels' icons (packages/ui/src/icon/icon.tsx).
+ */
 export const GROUPS = {
   seller,
   buyer,

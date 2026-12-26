@@ -1,10 +1,14 @@
 ---
 import Default from '@astrojs/starlight/components/PageTitle.astro';
-import { audience } from '../guides.mjs';
+import { audience, iconOfPage } from '../guides.mjs';
 const off = Astro.locals.starlightRoute.entry.data.offByDefault;
+const icon = iconOfPage(Astro.url.pathname);
 ---
 
-<Default><slot /></Default>
+<div class="mp-page-title">
+  {icon && <span class="mp-tile"><i class={`i-${icon}`}></i></span>}
+  <Default><slot /></Default>
+</div>
 {off && (
   <aside class="mp-off" aria-label="Off by default">
     <p><strong>Off by default.</strong> This feature is built, but it is not switched on yet.</p>

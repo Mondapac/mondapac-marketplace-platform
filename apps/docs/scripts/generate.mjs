@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { apiPages } from './lib/api-pages.mjs';
-import { CONTENT, REPO } from './lib/repo.mjs';
+import { iconStyles, panelIcons } from './lib/panel-icons.mjs';
+import { CONTENT, DOCS, REPO } from './lib/repo.mjs';
 import { decisionsPage, environmentPage, modulesPage, permissionsPage } from './lib/repo-pages.mjs';
 
 const FOLDERS = [
@@ -54,6 +55,7 @@ export function generate() {
     mkdirSync(dirname(join(CONTENT, file)), { recursive: true });
     writeFileSync(join(CONTENT, file), text);
   }
+  writeFileSync(join(DOCS, 'src/styles/icons.css'), `${iconStyles(panelIcons())}\n`);
   console.log(`docs: ${pages.length} pages made from the code`);
 }
 

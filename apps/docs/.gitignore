@@ -2,3 +2,5 @@ dist/
 .astro/
 # Pages made from the code at every build (scripts/generate.mjs). Never commit them.
 src/content/docs/**/reference/
+# The panels' icons as styles, written by the same script.
+src/styles/icons.css

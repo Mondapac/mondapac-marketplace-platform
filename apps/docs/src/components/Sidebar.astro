@@ -1,14 +1,15 @@
 ---
 import Default from '@astrojs/starlight/components/Sidebar.astro';
 import { guideOf, guides } from '../guides.mjs';
+import WithIcons from './WithIcons.astro';
 const open = guideOf(Astro.url.pathname);
 ---
 
 <!-- On a narrow screen the tabs of the header do not fit, so the menu starts with them. -->
 <nav class="mp-guides" aria-label="Guides">
-  <a href="/">Home</a>
+  <a href="/"><i class="i-home"></i>Home</a>
   {guides.map((guide) => (
-    <a href={guide.href} aria-current={open?.id === guide.id ? 'true' : undefined}>{guide.label}</a>
+    <a href={guide.href} aria-current={open?.id === guide.id ? 'true' : undefined}><i class={`i-${guide.icon}`}></i>{guide.label}</a>
   ))}
 </nav>
-<Default><slot /></Default>
+<WithIcons><Default><slot /></Default></WithIcons>

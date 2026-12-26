@@ -16,12 +16,12 @@ export function readAudience(env = process.env) {
 
 /** The guides, in the order of the tabs. `folder` is the first part of every address of the guide. */
 export const GUIDES = [
-  { id: 'seller', label: 'Seller guide', folder: 'seller', public: true },
-  { id: 'buyer', label: 'Buyer guide', folder: 'buyer', public: true },
-  { id: 'admin', label: 'Admin guide', folder: 'admin', public: false },
-  { id: 'buyer-site', label: 'Buyer site', folder: 'buyer-site', public: false },
-  { id: 'developers', label: 'Developers', folder: 'developers', public: false },
-  { id: 'api', label: 'API reference', folder: 'api', public: false },
+  { id: 'seller', icon: 'store', label: 'Seller guide', folder: 'seller', public: true },
+  { id: 'buyer', icon: 'user', label: 'Buyer guide', folder: 'buyer', public: true },
+  { id: 'admin', icon: 'sliders', label: 'Admin guide', folder: 'admin', public: false },
+  { id: 'buyer-site', icon: 'globe', label: 'Buyer site', folder: 'buyer-site', public: false },
+  { id: 'developers', icon: 'monitor', label: 'Developers', folder: 'developers', public: false },
+  { id: 'api', icon: 'link', label: 'API reference', folder: 'api', public: false },
 ];
 
 export const guidesFor = (audience) =>

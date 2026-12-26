@@ -1,6 +1,7 @@
 export const developers = [
   {
     label: 'Get started',
+    icon: 'flag',
     items: [
       'developers/get-started/local-setup',
       'developers/get-started/reference/environment-variables',
@@ -8,6 +9,7 @@ export const developers = [
   },
   {
     label: 'Architecture',
+    icon: 'layout',
     items: [
       'developers/architecture/reference/modules',
       'developers/architecture/reference/permissions',
@@ -16,6 +18,7 @@ export const developers = [
   },
   {
     label: 'Working on the code',
+    icon: 'pencil',
     items: [
       'developers/working/write-a-page',
       'developers/working/keep-the-docs-current',

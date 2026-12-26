@@ -11,19 +11,21 @@ export function frontMatter(text) {
 
 const posix = (path) => path.replaceAll('\\', '/');
 
-/** @returns {{ slug: string, path: string, data: Record<string, any> }[]} */
+/** @returns {{ slug: string, path: string, data: Record<string, any>, text: string }[]} */
 export function readPages(root = CONTENT) {
   return walk(root)
     .filter(
       (file) =>
         /\.mdx?$/.test(file) && !posix(relative(root, file)).split('/').includes('reference'),
     )
-    .map((file) => ({
+    .map((file) => ({ file, text: readFileSync(file, 'utf8') }))
+    .map(({ file, text }) => ({
       slug: posix(relative(root, file))
         .replace(/\.mdx?$/, '')
         .replace(/(^|\/)index$/, ''),
       path: posix(relative(REPO, file)),
-      data: frontMatter(readFileSync(file, 'utf8')),
+      data: frontMatter(text),
+      text,
     }));
 }
 

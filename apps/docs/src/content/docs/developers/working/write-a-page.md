@@ -39,8 +39,8 @@ sources:
 
 A packing slip lists what is in the parcel. (What it is for.)
 
-- **Where:** ...
-- **Who can use it:** ...
+- <i class="i-layout"></i> **Where:** ...
+- <i class="i-users"></i> **Who can use it:** ...
 
 ## Print a slip
 
@@ -78,6 +78,22 @@ offByDefault:
 ```
 
 Everybody sees that the feature is not on yet. Only the team edition shows the switch, its place and what must be ready first.
+
+## Icons
+
+Use the icons of the panels, so a reader finds the same shape on the screen:
+
+```md
+- <i class="i-layout"></i> **Where:** in the menu of the seller panel, select **Orders**.
+
+Select <i class="i-sliders"></i> **Filter**.
+```
+
+- **Before a button that has an icon** in the panel. Take the icon the button has.
+- **At the start of a list item or a table row,** when each item has an icon of its own. In a list the icon takes the place of the bullet.
+- **Not** in a heading, not in numbered steps before the text, and never without the word beside it: a screen reader does not read an icon.
+
+The names are in `packages/ui/src/icon/icon.tsx`. A name that is not there fails the check. The icon beside the title of a page comes from its group in `apps/docs/src/nav/`.
 
 ## Two editions
 

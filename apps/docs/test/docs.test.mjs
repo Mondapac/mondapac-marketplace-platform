@@ -10,6 +10,7 @@ import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
 import { cellName, plain } from '../scripts/lib/markdown.mjs';
+import { iconStyles, iconsIn, panelIcons } from '../scripts/lib/panel-icons.mjs';
 import { commentOfKey } from '../scripts/lib/repo-pages.mjs';
 import { REPO } from '../scripts/lib/repo.mjs';
 import { touchedSources } from '../scripts/lib/sources.mjs';
@@ -172,6 +173,18 @@ test('text from the code cannot add HTML, links or table cells to a page', () =>
 
 test('a long name breaks only after a part of it', () => {
   assert.equal(cellName('A_B.c'), '<code>A&#95;<wbr>B.<wbr>c</code>');
+});
+
+test('every icon of the panels can stand in a page', () => {
+  const source = readFileSync(join(REPO, 'packages/ui/src/icon/icon.tsx'), 'utf8');
+  const list = source.slice(source.indexOf('const ICONS'), source.indexOf('satisfies Record'));
+  const names = [...list.matchAll(/^ {2}'?([a-z][a-z-]*)'?: /gm)].map(([, name]) => name);
+  assert.deepEqual([...panelIcons().keys()], names);
+  assert.match(
+    iconStyles(new Map([['x', '<path d="M1 1"/>']])),
+    /^\.i-x \{\n {2}--icon: url\("data:/,
+  );
+  assert.deepEqual(iconsIn('- <i class="i-map-pin"></i> **Where:**'), ['map-pin']);
 });
 
 test('the comment above a permission is found, and only its own', () => {

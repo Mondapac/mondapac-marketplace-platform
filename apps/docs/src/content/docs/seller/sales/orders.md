@@ -11,21 +11,21 @@ sources:
 
 The **Orders** page shows every paid order of your store. Use it to answer new orders, see what to pack next, and tell Mondapac when an order is ready. New to a word on this page? See [Words we use](/words/).
 
-- **Where:** in the menu of the seller panel, select **Orders**.
-- **Who can use it:** members of your team whose role lets them see orders.
+- <i class="i-layout"></i> **Where:** in the menu of the seller panel, select **Orders**.
+- <i class="i-users"></i> **Who can use it:** members of your team whose role lets them see orders.
 
 ![The Orders page as a table. Tabs for each status with a count. Each new order shows Needs your answer and the time left](../../../../assets/seller/orders-table.webp)
 
 ## What happens to an order
 
-| Status you see | What it means | What you do |
-| --- | --- | --- |
-| **Needs your answer** | The customer has paid and waits for you | Accept or reject it before the time runs out |
-| **Preparing** | You accepted it | Pack it, then mark it ready |
-| **Ready** | It is packed | Wait for the courier, or for the customer to collect it |
-| **Shipped** | The courier has it | Nothing |
-| **Delivered** | The customer has it | Nothing |
-| **Rejected**, **Expired** or **Cancelled** | The customer was refunded | Nothing. The items are added back to your stock |
+| Status you see                                                   | What it means                           | What you do                                             |
+| ---------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------- |
+| <i class="i-clock"></i> **Needs your answer**                    | The customer has paid and waits for you | Accept or reject it before the time runs out            |
+| <i class="i-package"></i> **Preparing**                          | You accepted it                         | Pack it, then mark it ready                             |
+| <i class="i-check"></i> **Ready**                                | It is packed                            | Wait for the courier, or for the customer to collect it |
+| <i class="i-map-pin"></i> **Shipped**                            | The courier has it                      | Nothing                                                 |
+| <i class="i-home"></i> **Delivered**                             | The customer has it                     | Nothing                                                 |
+| <i class="i-ban"></i> **Rejected**, **Expired** or **Cancelled** | The customer was refunded               | Nothing. The items are added back to your stock         |
 
 If your store's orders are accepted automatically, an order starts at **Preparing** and you skip the first step.
 
@@ -59,8 +59,8 @@ From the board, or from the **⋯** menu of a row, you select **Mark ready…** 
 
 What happens next depends on what the customer chose:
 
-- **Delivery:** Mondapac chooses the courier and arranges the delivery.
-- **Pickup:** the customer comes to you and shows a 4-digit pickup code. Type it on the order page, select **Confirm pickup**, and hand over the order only after the code is accepted. The order page shows the time until which the customer can collect. After that, Mondapac cancels the order.
+- <i class="i-map-pin"></i> **Delivery:** Mondapac chooses the courier and arranges the delivery.
+- <i class="i-store"></i> **Pickup:** the customer comes to you and shows a 4-digit pickup code. Type it on the order page, select **Confirm pickup**, and hand over the order only after the code is accepted. The order page shows the time until which the customer can collect. After that, Mondapac cancels the order.
 
 ## Example: one order from start to finish
 
@@ -81,22 +81,22 @@ Select **Board** to see the orders as cards in columns, one column for each stag
 
 ## Find an order
 
-- **By number:** type the whole order number in the search box (**Search by order reference**), for example `MP-7K3D-9QXA`. You cannot search by a product or a customer yet.
-- **By status:** select a tab, for example **Preparing** or **Closed**. **Closed** holds the rejected, expired and cancelled orders.
-- **By day:** select **Filter** and choose the dates the orders were paid.
-- **By size:** select **Sort**, then **Total**, to see the largest orders first.
+- <i class="i-search"></i> **By number:** type the whole order number in the search box (**Search by order reference**), for example `MP-7K3D-9QXA`. You cannot search by a product or a customer yet.
+- <i class="i-list-checks"></i> **By status:** select a tab, for example **Preparing** or **Closed**. **Closed** holds the rejected, expired and cancelled orders.
+- <i class="i-calendar"></i> **By day:** select <i class="i-sliders"></i> **Filter** and choose the dates the orders were paid.
+- <i class="i-wallet"></i> **By size:** select <i class="i-arrow-down"></i> **Sort**, then **Total**, to see the largest orders first.
 
 ## Work on many orders at once
 
 Tick the orders you want, then open **Bulk action**:
 
-- **Print packing slips** opens one page with a slip for each order, up to 50 at a time.
-- **Export…** saves the ticked orders, or the whole list, as a CSV or XLSX file.
+- <i class="i-receipt"></i> **Print packing slips** opens one page with a slip for each order, up to 50 at a time.
+- <i class="i-download"></i> **Export…** saves the ticked orders, or the whole list, as a CSV or XLSX file.
 
 ## If something goes wrong
 
-| You see | Why | What to do |
-| --- | --- | --- |
-| "This order has already moved on." | Somebody else changed it while your page was open | Reload the page |
-| "Your role cannot do this." | Your role has no permission for this step | Ask the owner of the store (role **Seller Owner**) to do it or to change your role |
-| "Too many wrong codes. This order is locked." | The pickup code was typed wrong too many times | Ask the customer to get a new code from their order, then reload the page |
+| You see                                       | Why                                               | What to do                                                                         |
+| --------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| "This order has already moved on."            | Somebody else changed it while your page was open | Reload the page                                                                    |
+| "Your role cannot do this."                   | Your role has no permission for this step         | Ask the owner of the store (role **Seller Owner**) to do it or to change your role |
+| "Too many wrong codes. This order is locked." | The pickup code was typed wrong too many times    | Ask the customer to get a new code from their order, then reload the page          |

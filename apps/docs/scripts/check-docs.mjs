@@ -7,6 +7,7 @@ import { globSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { GUIDES } from '../audience.mjs';
 import { GROUPS, START } from '../src/nav/index.mjs';
+import { iconsIn, panelIcons } from './lib/panel-icons.mjs';
 import { dayOf, readPages } from './lib/pages.mjs';
 import { REPO } from './lib/repo.mjs';
 import { parseSource } from './lib/sources.mjs';
@@ -79,7 +80,23 @@ if (import.meta.main) {
     ...START.items,
     ...GUIDES.flatMap((guide) => GROUPS[guide.id].flatMap((group) => group.items ?? [])),
   ]);
-  const problems = problemsOf({ pages, known, pending, menu });
+  const icons = panelIcons();
+  const named = [
+    ...pages.flatMap((page) => iconsIn(page.text).map((icon) => [page.path, icon])),
+    ...GUIDES.map((guide) => [`the guide "${guide.label}"`, guide.icon]),
+    ...Object.values(GROUPS)
+      .flat()
+      .map((group) => [`the menu group "${group.label}"`, group.icon]),
+  ];
+  const problems = [
+    ...problemsOf({ pages, known, pending, menu }),
+    ...named
+      .filter(([, icon]) => !icons.has(icon))
+      .map(
+        ([place, icon]) =>
+          `${place}: the panels have no icon "${icon}" (packages/ui/src/icon/icon.tsx)`,
+      ),
+  ];
   const unknown = unknownPending({ known, pending });
   for (const line of unknown)
     console.warn(`docs: no such screen or module now, in pending/${line}`);

@@ -1,5 +1,4 @@
 ---
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import { guides } from '../guides.mjs';
 const TEXT: Record<string, string> = {
   seller: 'Open your store, add products, handle orders and get paid.',
@@ -9,9 +8,26 @@ const TEXT: Record<string, string> = {
   developers: 'Run the platform on your computer, understand it and change it.',
   api: 'Every address of the API, made from the code.',
 };
+const cards = [
+  ...guides.map(({ id, icon, label, href }) => ({ icon, label, href, text: TEXT[id] })),
+  {
+    icon: 'info',
+    label: 'Words we use',
+    href: '/words/',
+    text: 'Short meanings with an example: offer, pickup code, payout and more.',
+  },
+];
 ---
 
-<CardGrid>
-  {guides.map((guide) => <LinkCard title={guide.label} href={guide.href} description={TEXT[guide.id]} />)}
-  <LinkCard title="Words we use" href="/words/" description="Short meanings with an example: offer, pickup code, payout and more." />
-</CardGrid>
+<ul class="mp-cards not-content">
+  {cards.map(({ icon, label, href, text }) => (
+    <li>
+      <span class="mp-tile"><i class={`i-${icon}`}></i></span>
+      <div>
+        <a href={href}>{label}</a>
+        <p>{text}</p>
+      </div>
+      <i class="i-chevron-right"></i>
+    </li>
+  ))}
+</ul>
