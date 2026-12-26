@@ -2,7 +2,6 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
-import type { SellersFacade } from '../../sellers';
 import { FacadeFreeDeliveryTargets } from './facade-free-delivery-targets';
 
 const CONTEXT = {} as CallContext;
