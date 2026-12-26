@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Icon } from '../icons/icon.tsx';
 import { arrowInReadingOrder } from '../i18n/locale.ts';
 import type { ListingSettings } from '../catalog/listing-settings.ts';
 import { BackToCheckout } from '../checkout/back-to-checkout.tsx';

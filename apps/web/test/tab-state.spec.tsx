@@ -184,7 +184,7 @@ describe('a cart change on its way when the buyer goes to checkout', () => {
     await act(async () => Promise.resolve());
     expect(go).toHaveBeenCalledTimes(1);
     answers['GET cart'] = { status: 200, body: cartBody(2) };
-    await act(async () => answer({ status: 200, body: {} }));
+    await act(() => Promise.resolve(answer({ status: 200, body: {} })));
     await waitFor(() => expect(go).toHaveBeenCalledTimes(2));
     expect(calls.find((c) => c.call.startsWith('PUT cart/items/'))?.keepalive).toBe(true);
     expect(calls.find((c) => c.call === 'GET cart')?.keepalive).toBeUndefined();
@@ -200,7 +200,7 @@ describe('a cart change on its way when the buyer goes to checkout', () => {
     expect(store.openingCheckout).toBe(true);
     act(() => document.body.click());
     expect(store.openingCheckout).toBe(false);
-    await act(async () => answer({ status: 200, body: {} }));
+    await act(() => Promise.resolve(answer({ status: 200, body: {} })));
     await waitFor(() => expect(asked('GET cart')).toBe(1));
     expect(go).not.toHaveBeenCalled();
   });
@@ -244,7 +244,7 @@ describe('who is signed in', () => {
     answers['GET identity/customer/session'] = new Promise((resolve) => (answer = resolve));
     await open({ initialCustomer: JO });
     expect(store.customer).toEqual(JO);
-    await act(async () => answer(signedOut));
+    await act(() => Promise.resolve(answer(signedOut)));
     await waitFor(() => expect(store.customer).toBeNull());
   });
 
