@@ -363,6 +363,27 @@ const signUpArt = (look: 'designed' | 'picture-text'): PopupDetail => {
     draft: { ...base.draft!, content: { ...base.draft!.content!, look, art } },
   };
 };
+/** Its picture promises the first order discount, which waits for the GST ruling (PR 3.1). */
+const signUpOffer = (live: boolean): PopupDetail => {
+  const base = signUpArt('designed');
+  const content = { ...base.draft!.content!, offer: { kind: 'first-order' as const } };
+  const version = { ...base.draft!, content };
+  return {
+    ...base,
+    offers: { 'first-order': FIRST_ORDER },
+    ...(live
+      ? {
+          status: 'live' as const,
+          pending: false,
+          hasDraft: false,
+          draft: null,
+          live: version,
+          attention: ['sign-up-without-offer'] as const,
+          signUpOfferChanged: true,
+        }
+      : { draft: version }),
+  };
+};
 /** The first page of the slide library, for the library window. */
 const library = () => ({
   items: Array.from({ length: 9 }, (_, n) => ({
@@ -631,7 +652,7 @@ window.fetch = withCampaigns(((input: string, init?: RequestInit) => {
     return Promise.resolve(new Response(JSON.stringify(CALENDAR()), { status: 200 }));
   }
   if (path.endsWith('/popups/offers')) {
-    const off = view === 'offer-off';
+    const off = view === 'offer-off' || view === 'sign-up-promotions-off';
     const choices: PopupOfferChoices = {
       promotions: off ? 'off' : 'on',
       firstOrder: FIRST_ORDER,
@@ -708,43 +729,47 @@ createRoot(document.getElementById('root')!).render(
             popup={
               REVIEWED.includes(view)
                 ? reviewed()
-                : view.startsWith('sign-up-art')
-                  ? signUpArt(view.includes('plain') ? 'picture-text' : 'designed')
-                  : view.startsWith('sign-up')
-                    ? signUp()
-                    : view === 'where'
-                      ? where()
-                      : view === 'pictures' || view === 'pictures-ready-only'
-                        ? pictures()
-                        : view === 'design' || view === 'design-review'
-                          ? design(view === 'design-review')
-                          : view === 'unserved'
-                            ? unserved()
-                            : view === 'top-bar'
-                              ? topBar()
-                              : view === 'extended'
-                                ? extended()
-                                : view === 'performance'
-                                  ? live()
-                                  : view === 'translated'
-                                    ? { ...live(), attention: ['no-translation'] }
-                                    : view === 'blocked'
-                                      ? {
-                                          ...detail('draft'),
-                                          blockedFields: ['content.headline', 'content.ctaLabel'],
-                                        }
-                                      : LINKED[view] !== undefined
-                                        ? withOffer(
-                                            detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                                            LINKED[view],
-                                          )
-                                        : detail(
-                                            view === 'draft' ||
-                                              view.startsWith('order') ||
-                                              view === 'offer-off'
-                                              ? 'draft'
-                                              : 'pending',
-                                          )
+                : view.startsWith('sign-up-offer')
+                  ? signUpOffer(view === 'sign-up-offer-live')
+                  : view.startsWith('sign-up-art')
+                    ? signUpArt(view.includes('plain') ? 'picture-text' : 'designed')
+                    : view.startsWith('sign-up')
+                      ? signUp()
+                      : view === 'where'
+                        ? where()
+                        : view === 'pictures' || view === 'pictures-ready-only'
+                          ? pictures()
+                          : view === 'design' || view === 'design-review'
+                            ? design(view === 'design-review')
+                            : view === 'unserved'
+                              ? unserved()
+                              : view === 'top-bar'
+                                ? topBar()
+                                : view === 'extended'
+                                  ? extended()
+                                  : view === 'performance'
+                                    ? live()
+                                    : view === 'translated'
+                                      ? { ...live(), attention: ['no-translation'] }
+                                      : view === 'blocked'
+                                        ? {
+                                            ...detail('draft'),
+                                            blockedFields: ['content.headline', 'content.ctaLabel'],
+                                          }
+                                        : LINKED[view] !== undefined
+                                          ? withOffer(
+                                              detail(
+                                                view === 'offer-approve' ? 'pending' : 'draft',
+                                              ),
+                                              LINKED[view],
+                                            )
+                                          : detail(
+                                              view === 'draft' ||
+                                                view.startsWith('order') ||
+                                                view === 'offer-off'
+                                                ? 'draft'
+                                                : 'pending',
+                                            )
             }
             gates={gates}
             csrfToken="tok"
@@ -763,6 +788,7 @@ createRoot(document.getElementById('root')!).render(
               'design-review',
               'sign-up-review',
               'sign-up-art-review',
+              'sign-up-offer-review',
               'sign-up-art-plain-review',
             ].includes(view)}
           />

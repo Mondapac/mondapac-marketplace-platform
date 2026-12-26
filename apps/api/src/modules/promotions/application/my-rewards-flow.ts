@@ -1,13 +1,12 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { PublicOffer } from '../contracts/promotions.facade';
-import { budgetMonthOf } from '../domain/redemption';
 import { effectiveFirstOrder } from './admin-settings-flow';
 import { checkoutCustomerOf } from './caller';
 import { listMyCoupons, type MyCoupon } from './coupon-flow';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
-import { firstOrderOffer } from './offer-flow';
+import { firstOrderBudgetLeft, firstOrderOffer } from './offer-flow';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PublicStore, PublicStores } from './ports/public-stores';
 import type { PromotionsDependencies } from './promotions-dependencies';
@@ -91,12 +90,7 @@ export async function firstOrderFor(
         if (first === null) return ok(null);
         const offer = firstOrderOffer(first, settings);
         if (!offer.live) return ok(null);
-        const month = budgetMonthOf(deps.clock.now(), settings.timeZone);
-        const spent = await deps.redemptions.firstOrderSpent(context.market, month);
-        // What is left must pay all that the page promises: an order takes no more than the rest.
-        const promised =
-          offer.reward.kind === 'fixed' ? offer.reward.amount.amount : (offer.cap?.amount ?? 1n);
-        if (first.monthlyBudgetMinor - spent < promised) return ok(null);
+        if (!(await firstOrderBudgetLeft(deps, context, first, settings))) return ok(null);
         const taken = await deps.redemptions.customerFirstOrders(context.market, accountId);
         return ok(taken === 0 ? offer : null);
       },

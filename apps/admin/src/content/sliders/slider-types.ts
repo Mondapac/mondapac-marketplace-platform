@@ -235,6 +235,8 @@ export type SlideOfferHold =
   | 'promotions-off'
   | 'first-order-off'
   | 'tax-ruling'
+  | 'budget-too-small'
+  | 'budget-used-up'
   | 'outside-hours';
 /** What the owner of an offer says of it now, read beside the draft (never stored in it). */
 export interface SlideOfferView {

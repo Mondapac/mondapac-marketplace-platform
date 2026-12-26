@@ -2853,6 +2853,28 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
     });
 
+    it('is not live once the budget of the month cannot pay a whole discount', async () => {
+      const save = (extra: object) =>
+        make(SetFirstOrderSettings).execute(admin(), {
+          enabled: true,
+          minSpendMinor: '3500',
+          monthlyBudgetMinor: '50000',
+          ...extra,
+        });
+      const liveWith = async (spent: bigint) => {
+        const spy = jest.spyOn(deps.redemptions, 'firstOrderSpent').mockResolvedValue(spent);
+        const answer = await describeOffer({ kind: 'first-order' });
+        spy.mockRestore();
+        return answer.ok && answer.value?.live;
+      };
+      await save({ kind: 'FIXED', amountMinor: '1000' });
+      expect(await liveWith(49_000n)).toBe(rules.gstRulingConfirmed);
+      expect(await liveWith(49_001n)).toBe(false);
+      await save({ kind: 'PERCENT', percentBps: 500, capMinor: '2000' });
+      expect(await liveWith(48_000n)).toBe(rules.gstRulingConfirmed);
+      expect(await liveWith(48_001n)).toBe(false);
+    });
+
     it('refuses a malformed reference, and answers disabled with the switch off', async () => {
       expect(await describeOffer({ kind: 'promotion', id: 'x' })).toMatchObject({
         ok: false,
@@ -2940,6 +2962,35 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ...(ruled
           ? { standing: 'open', heldBy: null }
           : { standing: 'held', heldBy: 'tax-ruling' }),
+      });
+    });
+
+    it('holds the first-order discount once the budget of the month is used up, after the ruling', async () => {
+      await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: true,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '50000',
+      });
+      jest.spyOn(deps.redemptions, 'firstOrderSpent').mockResolvedValue(49_500n);
+      expect(await standingOf({ kind: 'first-order' })).toMatchObject({
+        standing: 'held',
+        heldBy: ruled ? 'budget-used-up' : 'tax-ruling',
+      });
+    });
+
+    it('says that a budget of less than one discount pays none in any month', async () => {
+      await make(SetFirstOrderSettings).execute(admin(), {
+        enabled: true,
+        kind: 'FIXED',
+        amountMinor: '1000',
+        minSpendMinor: '3500',
+        monthlyBudgetMinor: '999',
+      });
+      expect(await standingOf({ kind: 'first-order' })).toMatchObject({
+        standing: 'held',
+        heldBy: ruled ? 'budget-too-small' : 'tax-ruling',
       });
     });
 

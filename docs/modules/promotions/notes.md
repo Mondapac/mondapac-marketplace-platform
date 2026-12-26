@@ -1758,3 +1758,12 @@ date. To go back, switch both off or pause them, roll back the code only and kee
 `promotions.list-promotions-ahead` lists the platform's own promotions (co-funded ones too) that are `ACTIVE`, not in
 test mode, and start or end in a window; `CART_CODE` and `BATCH_CODE` are coupons. None while promotions are off. Never
 the code, and never a coupon given to one customer. See docs/modules/dashboard/notes.md.
+
+## A used-up first-order budget stops the promise (guest sign-up PR 3.1a, 2026-12-26)
+
+`describeOffer` and `describeSiteOffers` now ask what is left of the first-order budget of the month
+(`firstOrderBudgetLeft`, the check My rewards already made): less than a whole discount (the amount, or the cap
+of a percentage) and the offer is not `live`, held by `budget-used-up`; `budget-too-small` when the whole budget
+is less than one discount, so no month pays it. Every page that follows the discount
+stops promising it until the next month. An order still takes what is left, as before. One indexed sum more
+per read of this one offer, and none while the tax ruling is open.

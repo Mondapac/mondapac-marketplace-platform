@@ -67,8 +67,12 @@ export function CountedHelp({
   readonly text: string;
   readonly value: string;
   readonly max: number;
-  /** Whether the popup can link the offer that would write the number. */
-  readonly warnNumbers?: 'offer' | 'no-offer';
+  /**
+   * What to do instead: link the offer that writes the number (`offer`), or, on a sign-up form, link
+   * its discount (`sign-up`), leave the number to the linked one (`sign-up-offer`), or write the same
+   * as is on the picture (`picture-offer`).
+   */
+  readonly warnNumbers?: 'offer' | 'sign-up' | 'sign-up-offer' | 'picture-offer' | undefined;
 }) {
   const t = useTranslations('content.popups.editor');
   const count = countOf(value);
@@ -82,7 +86,7 @@ export function CountedHelp({
       </span>
       {warnNumbers !== undefined && hasNumbers(value) ? (
         <span className="mt-1 block text-attention-fg">
-          {t(warnNumbers === 'offer' ? 'numbers-warning' : 'numbers-warning-no-offer')}
+          {t(warnNumbers === 'offer' ? 'numbers-warning' : `numbers-warning-${warnNumbers}`)}
         </span>
       ) : null}
     </>

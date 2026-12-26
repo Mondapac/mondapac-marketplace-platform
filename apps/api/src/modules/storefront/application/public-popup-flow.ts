@@ -14,6 +14,7 @@ import {
   signUpPicturesFor,
   targetingMatches,
   waitsForArea,
+  withoutDiscount,
   type PopupAlignment,
   type PopupContent,
   type PopupFormat,
@@ -28,6 +29,7 @@ import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
 import type { PopupOfferFacts } from './ports/popup-offers';
 import { campaignShowings, popupRef } from './campaign-display';
 import { signUpFormsOn } from './guest-sign-up-forms';
+import { isApprovedOffer } from './popup-sign-up-offer';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
@@ -469,11 +471,30 @@ async function readPublishedPopup(
   let lookups = 0;
   let promos = 0;
   let hasSignUp = false;
+  let followsOffer = false;
   for (const candidate of matching) {
     if (candidate.content.layout === 'sign-up') {
       // One more, never in the place of a promotion: a buyer who is signed in does not see it.
-      if (!hasSignUp) chosen.push({ candidate, offer: null });
+      if (hasSignUp) continue;
       hasSignUp = true;
+      const ref = candidate.content.offer;
+      if (ref === null) {
+        chosen.push({ candidate, offer: null });
+        continue;
+      }
+      // Its discount is an extra, so the form never hides with it: without the approved one it is
+      // the text look, with no offer and no picture that may have an amount on it.
+      followsOffer = true;
+      const found = await deps.offers.describe(context, ref);
+      if (found.status === 'unavailable') degraded = true;
+      chosen.push(
+        found.status === 'found' && isApprovedOffer(candidate.content.offerFacts, found.offer)
+          ? { candidate, offer: found.offer }
+          : {
+              candidate: { ...candidate, content: withoutDiscount(candidate.content) },
+              offer: null,
+            },
+      );
       continue;
     }
     if (promos >= MAX_PUBLIC_POPUPS) continue;
@@ -551,7 +572,8 @@ async function readPublishedPopup(
   );
   // A picture-only popup without its picture is nothing to show.
   const popups = drawn.filter(({ layout, picture }) => layout !== 'picture' || picture !== null);
-  const withOffer = chosen.some(({ offer }) => offer !== null);
+  // A form that waits for its discount is read again as soon as one that shows it.
+  const withOffer = followsOffer || chosen.some(({ offer }) => offer !== null);
 
   const untilChange =
     next === null

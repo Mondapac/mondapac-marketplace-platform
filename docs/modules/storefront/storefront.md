@@ -438,7 +438,7 @@ platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-spec
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
-  `first-order-off`, `tax-ruling`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
+  `first-order-off`, `tax-ruling`, `budget-too-small`, `budget-used-up`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
   writes them. A popup's detail and every command answer carry the same for its draft and live
   version in `offers`, so an admin with only the read key sees the linked offer too.
 - One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`
@@ -1063,9 +1063,9 @@ second person approves it, and it must not be approved before the list at the en
   words; only `picture-text` may. A change of a draft names `look`, `art` and `art.byLanguage`, so an older
   panel cannot drop them unseen. A form saved before reads as `text`. No migration: the content CHECK
   names no key of it, and `art` counts in the 8 KB of a version.
-- **No offer**: `offer` stays refused. The panel warns about an amount in a description, and the approver
-  confirms that no picture promises one; nothing can read a picture, so that check is a person's. Offers
-  are PR 3.1 and need the owner's word.
+- **No offer** in this PR. The panel warns about an amount in a description, and the approver confirms
+  that no picture promises one; nothing can read a picture, so that check is a person's. Offers came with
+  PR 3.1, below.
 - **Language**: a buyer sees the picture of their own language. Without one: the default language's only
   when it has no words, else the text look. The descriptions are typed beside their picture and are not
   in the translation store.
@@ -1081,6 +1081,45 @@ second person approves it, and it must not be approved before the list at the en
 - **Deploy**: all API nodes, then site and admin. **Rollback**: pause the sign-up forms first
   and approve none until rolled forward, as an older API has no switch; it also
   cannot read a form that has `look` or `art`.
+
+## Guest sign-up PR 3.1a: the first-order discount in the form (26 Dec 2026)
+
+A sign-up form may promise the first-order discount, in words and on its picture. **It is off in
+Australia, twice**: `guestSignUpForms.enabled` is false, and so is `promotions.gstRulingConfirmed`, which stays
+false until the tax adviser answers in writing. This PR changes neither. The result card is PR 3.1b.
+
+- **Content**: `offer` is null or `{kind: 'first-order'}`; every other kind is refused
+  (`content.offer: not-allowed-here`). Beside it the server writes `offerFacts` (reward, cap, minimum
+  spend) at every save and every preview of an unsaved form, read from promotions before the unit opens
+  (`popup-sign-up-offer.ts`). A client that sends `offerFacts` is refused (`unknown-field`). A held discount
+  is written too, so a form can be prepared while it waits. A save is refused when promotions does not
+  answer (`unverifiable`), has no plain first-order discount (`not-found`) or one in percent without a cap
+  (`no-cap`: the end of a month's budget could pay less than the form says). A copy and a restored
+  version keep the facts of their source.
+- **Approval** (`storefront.popup-target-invalid`, `content.offer`): refused when the discount does not run,
+  with the reason (`tax-ruling`, `first-order-off`, `promotions-off`, `budget-too-small`), when it is another one than the kept
+  one (`changed`), and when it cannot be read (`unverifiable`). Only `budget-used-up` passes: the same
+  discount is back with the next month.
+- **Public answer**: the form never hides with its discount. While the discount does not run, or differs in
+  one cent from the kept one, the answer has the text look, no offer and no picture (`withoutDiscount`), and
+  returns to the approved look by itself when both are equal again. It is one more lookup, beside those of
+  the promotions, and asks for a fresh answer after 30 s at most; an unreadable discount gives the text
+  look, uncached. An open form does not change.
+- **Whether it may run** is only ever what promotions answers (`describeOffer`, `describeSiteOffers`).
+  Storefront reads no tax setting, so moving the ruling to its topic (tax PR 1.7) changes nothing here.
+- **Budget**: promotions now holds the first-order discount once what is left of the month's budget is less
+  than what a page promises (`budget-used-up`, `firstOrderBudgetLeft`, shared with My rewards). This also
+  hides an ordinary popup and a slide that follow the discount until the next month.
+- **Attention**: a live form that is shown without its discount says `sign-up-without-offer`. The detail's
+  `signUpOfferChanged` says that the form was saved with another discount; the panel then offers to save it
+  again as it is, which takes the discount of now.
+- **Buyer site**: the amount as a badge with the terms right under it, both written by the server. Beside
+  a designed picture one small line has both. A browser somebody logged in on before is promised nothing.
+- **Panel**: Offer has None and First-order discount. It says what guests see in each state, warns about an
+  amount typed in a text that stays, and gives the approver the exact words to compare the pictures with.
+- **No migration**: the content CHECK names no key of it, and the facts count in the 8 KB of a version.
+- **Deploy**: all API nodes, then site and admin. **Rollback**: pause forms with an offer first and approve
+  none until rolled forward; an older API cannot read a form that has one, and an older site drops it.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
