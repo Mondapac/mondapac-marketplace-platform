@@ -1,7 +1,8 @@
 # Mail registry and typed parts
 
-Email texts plan PR 0.1 (25 December 2026). Every mail the platform sends is in one registry, and the
-19 customer mails about orders, cart reminders and review requests are cut into typed parts. No text
+Email texts plan PRs 0.1 and 0.3 (25 December 2026). Every mail the platform sends is in one registry, and
+every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
+review requests (0.1), then the five automatic emails and the mail about the points program (0.3). No text
 of a mail changed. There is no page for the texts yet: later PRs of the plan build it on this registry.
 
 Code: `apps/api/src/platform/mail/texts/`.
@@ -31,6 +32,15 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 | `optional` | Left out when its value is empty (tracking number)                                                                                                                 |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
 
+Three more rules came with 0.3:
+
+- **`rows`** on a text part: lines that the platform writes under the paragraph, always locked
+  (`points-change`). A row with a short label ("Gold: 1.75 points…") is shown as a fact, any other as a paragraph.
+- **`phrases`** of a mail: the 28 wordings those rows are built from. They are no parts and never edited, but each has a
+  translation key (`notifications.points-change.<row>`, unchanged), and the mail is English until all are translated.
+- A `paragraph` with `gap: 'space'` goes on in the paragraph before it, so the sentence with the condition can be locked
+  and the one before it not (`welcome-offer`).
+
 `compose-mail.ts` makes three things from the parts: the subject, the plain text and the document of the
 layout. What a part looks like comes from its **type**, never from its words, so a translated mail is laid out like
 the English one. `LaidOutMailTransport` uses `MailMessage.document` when it is there; `readMailText` stays for
@@ -42,16 +52,18 @@ mails without parts and for campaign emails.
 
 - One key per part: `<mail id>.<part id>` instead of `<mail id>.body`. The subject key did not change.
 - A mail is sent in the customer's language only when **every** part has a live text (also an optional part that
-  this mail does not show). Otherwise the whole mail is English. Only a translated mail names its `language`, which
+  this mail does not show) and every phrase, and for a marketing mail the shared marketing footer with its sender,
+  link and contact. Otherwise the whole mail is English. Only a translated mail names its `language`, which
   sets `lang` and `dir` of the HTML.
 - **One-time carry-over** (`body-carry-over.ts`, `languages/application/key-moves-flow.ts`). The first key sync of
   this release cuts an existing translation of a `.body` key into the new keys, in the same unit that makes the old key
   Obsolete. It does so only when the stored English is exactly the one the code had (fingerprint) and the
   paragraphs and lines match one to one; else the parts are Missing. Status, author, approver and AI mark are kept and never
   raised, and each copied row has an audit row (`languages.translation.carried-over`). A piece that today's checks refuse stays Missing.
-- Parts that nobody can cut from an old text are Missing after the carry-over, so seven mails are English until
+- Parts that nobody can cut from an old text are Missing after the carry-over, so eight mails are English until
   someone translates them: the refund note and "other sellers" of the five `part-*` mails, how to collect and the
-  safety line of `order-ready-pickup`, the tracking number and link of `order-shipped`. Release step: after the first
+  safety line of `order-ready-pickup`, the tracking number and link of `order-shipped`, the opening of
+  `welcome-offer` and how its discount works. Release step: after the first
   key sync, translate and approve these before a language goes live.
 - New keys without a carried translation (prefix `notifications.`): `part-cancelled-by-customer`, `part-expired`,
   `part-not-collected`, `part-not-ready` and `part-rejected` with `.refund-note` and `.other-sellers`;
@@ -64,10 +76,7 @@ mails without parts and for campaign emails.
 
 - The table key and the read port of edited texts (0.2) hold a **state id** from the start, null for a mail without
   states. The first mail whose parts differ per state (seller welcome, 1.2) gives `MailState` its own `texts`.
-- `body-carry-over.ts` leaves optional parts out of the old English, which is right for `order-shipped` only. A
-  mail whose old body had the optional rows in it (`welcome-offer`, 0.3) needs an explicit list instead. The
-  fingerprint test shows it.
-- A translated marketing mail with an untranslated footer has an English footer (0.3: the footer is one more required text).
+- `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
 - A translated safety line or a web address in a part is not held for a second person yet (1.3).
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.

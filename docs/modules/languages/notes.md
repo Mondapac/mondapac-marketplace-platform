@@ -725,6 +725,6 @@ there: the picker and the guest's cookie follow the published list. See
   report and the log line have `carried`. Each text that is cut is a unit of its own. The history rows of a copied text
   are copies with the old row's time; the audit row `languages.translation.carried-over` says when the system copied
   it and from which row.
-- Today the only moves are the 19 mail bodies: docs/modules/notifications/mail-texts.md.
+- Today the only moves are the 25 mail bodies (PRs 0.1 and 0.3): docs/modules/notifications/mail-texts.md.
 - `draft-fa-ar.json` has the part keys. Pieces whose English changed since the draft (the refund note, how to
   collect a pickup order and its button) were left out: they were refused at every import already.

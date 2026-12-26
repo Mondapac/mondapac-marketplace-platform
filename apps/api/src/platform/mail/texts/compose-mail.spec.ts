@@ -223,6 +223,63 @@ describe('a mail made of typed parts', () => {
     expect(composeMail(ID, EVERY, VALUES, own).document.actions[0]?.note).toBe(sentence);
   });
 
+  it('goes on with a paragraph in the same line, and starts another one otherwise', () => {
+    const parts = [
+      part('one', 'paragraph', 'One.'),
+      part('two', 'paragraph', 'Two.', { gap: 'space' }),
+      part('three', 'paragraph', 'Three.', { gap: 'line' }),
+    ];
+    const { text, document } = composeMail(ID, { ...EVERY, parts }, {});
+    expect(text).toBe('One. Two.\nThree.\n');
+    expect(document.blocks).toEqual([
+      { kind: 'paragraph', text: 'One. Two.' },
+      { kind: 'paragraph', text: 'Three.' },
+    ]);
+  });
+
+  describe('with rows that the platform writes from its phrases', () => {
+    const slots = { allowed: ['who'], required: ['who'] };
+    const listed: MailTexts = {
+      family: 'account',
+      samples: {},
+      parts: [
+        part('subject', 'subject', 'S'),
+        part('opening', 'paragraph', 'This changes:', { rows: 'rows' }),
+      ],
+      phrases: [{ id: 'better', text: '{who}: better', slots }],
+    };
+    const rows = (phrases: Readonly<Record<string, string>>) => ({
+      rows: [phrases['better']!.replace('{who}', 'Gold'), '$5 off: gone', '{who} stays'].join('\n'),
+    });
+    const own = { subject: 'م', opening: 'تغییر:', better: '{who}: بهتر' };
+    const keyed = (texts: Record<string, string>) =>
+      Object.fromEntries(Object.entries(texts).map(([id, text]) => [`${ID}.${id}`, text]));
+
+    it('shows a row with a short label as a fact and any other as a paragraph', () => {
+      const { text, document } = composeMail(ID, listed, rows);
+      expect(text).toBe('This changes:\n\nGold: better\n$5 off: gone\n{who} stays\n');
+      expect(document.blocks).toEqual([
+        { kind: 'paragraph', text: 'This changes:' },
+        { kind: 'facts', rows: [{ label: 'Gold', value: 'better' }] },
+        { kind: 'paragraph', text: '$5 off: gone' },
+        { kind: 'paragraph', text: '{who} stays' },
+      ]);
+    });
+
+    it('gives the phrases in the language of the mail', () => {
+      const mail = composeMail(ID, listed, rows, keyed(own));
+      expect(mail.translated).toBe(true);
+      expect(mail.text).toContain('Gold: بهتر');
+    });
+
+    it.each([
+      ['missing', { subject: 'م', opening: 'تغییر:' }],
+      ['without its value', { ...own, better: 'بهتر' }],
+    ])('is English when a phrase is %s', (_name, texts) => {
+      expect(composeMail(ID, listed, rows, keyed(texts))).toEqual(composeMail(ID, listed, rows));
+    });
+  });
+
   it('puts the lines of the marketing footer under the document', () => {
     expect(withFooterLines(mail.document, '\n--\nYou agreed.\nStop: https://u.test\n')).toEqual({
       ...mail.document,
@@ -236,7 +293,8 @@ const slotsOf = (text: string): string[] =>
 
 describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
   it('have one subject, at most one heading, and ids of their own', () => {
-    const ids = texts.parts.map(({ id }) => id);
+    const { phrases = [] }: MailTexts = texts;
+    const ids = [...texts.parts, ...phrases].map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
     const count = (type: string) => texts.parts.filter((entry) => entry.type === type).length;
     expect(count('subject')).toBe(1);
@@ -251,7 +309,8 @@ describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
       const required = 'slots' in entry ? (entry.slots?.required ?? []) : [];
       expect(allowed).toEqual(expect.arrayContaining([...required, ...used]));
       expect(used).toEqual(expect.arrayContaining([...required]));
-      const needed = [...allowed, ...(isValuePart(entry) ? [entry.value] : [])];
+      const rows = 'rows' in entry ? [entry.rows] : [];
+      const needed = [...allowed, ...rows, ...(isValuePart(entry) ? [entry.value] : [])];
       expect(Object.keys(texts.samples)).toEqual(expect.arrayContaining(needed));
     }
   });

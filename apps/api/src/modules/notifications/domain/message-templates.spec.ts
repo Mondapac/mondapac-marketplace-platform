@@ -1,14 +1,18 @@
-import { fill, renderTemplate, templateFor } from './message-templates';
+import { fill, isTranslated, renderTemplate, templateFor } from './message-templates';
 import { sellerNewOrderMail } from './order-mail';
 
 describe('message templates', () => {
   it('picks the exact locale, then its language, then English', () => {
-    expect(templateFor('win-back', 'en-AU')).toBe(templateFor('win-back', 'en'));
+    expect(templateFor('seller-new-order', 'en-AU')).toBe(templateFor('seller-new-order', 'en'));
     // A Market locale with no text of its own (ZZ is ja-JP) falls back to English.
-    expect(templateFor('win-back', 'ja-JP')).toBe(templateFor('win-back', 'en'));
-    expect(templateFor('win-back', '')).toBe(templateFor('win-back', 'en'));
-    expect(templateFor('win-back', 'constructor')).toBe(templateFor('win-back', 'en'));
-    expect(templateFor('win-back', '__proto__')).toBe(templateFor('win-back', 'en'));
+    expect(templateFor('seller-new-order', 'ja-JP')).toBe(templateFor('seller-new-order', 'en'));
+    expect(templateFor('seller-new-order', '')).toBe(templateFor('seller-new-order', 'en'));
+    expect(templateFor('seller-new-order', 'constructor')).toBe(
+      templateFor('seller-new-order', 'en'),
+    );
+    expect(templateFor('seller-new-order', '__proto__')).toBe(
+      templateFor('seller-new-order', 'en'),
+    );
   });
 
   it('fills a slot once: a value that holds a slot is not expanded again', () => {
@@ -23,48 +27,47 @@ describe('message templates', () => {
 });
 
 describe('translated texts (language module phase 9)', () => {
-  const values = { shopUrl: 'https://s.test/' };
-  it('uses a translated body and subject together, filling the slots once', () => {
-    const out = renderTemplate('welcome', 'en-AU', values, {
-      'notifications.welcome.subject': 'S',
-      'notifications.welcome.body': 'B {shopUrl}',
-    });
-    expect(out.subject).toBe('S');
-    expect(out.text).toBe('B https://s.test/');
-    expect(out.family).toBe('marketing');
-  });
-  it.each([
-    ['no texts', undefined],
-    ['no entry for the template', { 'notifications.welcome-offer.body': 'x' }],
-    ['a body without its subject', { 'notifications.welcome.body': 'x' }],
-    [
-      'a blank body',
-      {
-        'notifications.welcome.body': '  ',
-        'notifications.welcome.subject': 'S',
-      },
-    ],
-  ])('falls back to English with %s', (_name, translated) => {
-    const out = renderTemplate('welcome', 'en-AU', values, translated);
-    expect(out.text).toBe(renderTemplate('welcome', 'en-AU', values).text);
-  });
-  it('keeps a translated subject on one line', () => {
-    const out = renderTemplate('welcome', 'en', values, {
-      'notifications.welcome.subject': 'A\r\nBcc: x@evil.example',
-      'notifications.welcome.body': 'B',
-    });
-    expect(out.subject).toBe('A Bcc: x@evil.example');
-  });
-  it('does not expand a slot inside a translated value', () => {
+  const ID = 'marketing-footer';
+  const KEY = 'notifications.marketing-footer.body';
+  const values = { senderName: 'S', unsubscribeUrl: 'https://s.test/u', contactEmail: 'c@s.test' };
+  const FA = '-- {senderName} {unsubscribeUrl} {contactEmail}';
+  const english = renderTemplate(ID, 'en-AU', values);
+
+  it('uses the translated text, filling the slots once', () => {
     const out = renderTemplate(
-      'welcome',
-      'en',
-      { shopUrl: '{other}', other: 'U' },
+      ID,
+      'en-AU',
+      { ...values, senderName: '{contactEmail}' },
       {
-        'notifications.welcome.subject': 'S',
-        'notifications.welcome.body': '{shopUrl}',
+        [KEY]: FA,
       },
     );
-    expect(out.text).toBe('{other}');
+    expect(out.text).toBe('-- {contactEmail} https://s.test/u c@s.test');
+    expect(out.family).toBe('marketing');
+    expect(isTranslated(ID, { [KEY]: FA })).toBe(true);
+  });
+
+  it.each([
+    ['no texts', undefined],
+    ['no entry for the template', { 'notifications.welcome.heading': 'x' }],
+    ['a blank body', { [KEY]: '  ' }],
+    ['no unsubscribe link', { [KEY]: FA.replace('{unsubscribeUrl}', '') }],
+    ['no contact address', { [KEY]: FA.replace('{contactEmail}', '') }],
+  ])('falls back to English with %s', (_name, translated) => {
+    expect(renderTemplate(ID, 'en-AU', values, translated)).toEqual(english);
+    expect(isTranslated(ID, translated)).toBe(false);
+  });
+
+  it('uses a body only with its subject, on one line', () => {
+    const body = { 'notifications.seller-new-order.body': '{reference} {items}' };
+    const order = { reference: 'r', items: 'i' };
+    expect(renderTemplate('seller-new-order', 'en', order, body)).toEqual(
+      renderTemplate('seller-new-order', 'en', order),
+    );
+    const subject = { 'notifications.seller-new-order.subject': 'A\r\nBcc: x@evil.example' };
+    expect(renderTemplate('seller-new-order', 'en', order, { ...body, ...subject })).toMatchObject({
+      subject: 'A Bcc: x@evil.example',
+      text: 'r i',
+    });
   });
 });
