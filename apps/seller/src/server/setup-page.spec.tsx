@@ -44,7 +44,8 @@ vi.mock('./preparing-page.tsx', async (original) => ({
   PreparingPage: () => <PreparingAccount supportEmail="" />,
 }));
 
-import ActivityPage from '../../app/(shell)/account-setup/business-activity/page.tsx';
+import StorePage from '../../app/(shell)/account-setup/store/page.tsx';
+import ContinuePage from '../../app/(shell)/account-setup/continue/page.tsx';
 import DetailsPage from '../../app/(shell)/account-setup/business-details/page.tsx';
 import HubPage from '../../app/(shell)/account-setup/page.tsx';
 import ReviewPage from '../../app/(shell)/account-setup/review/page.tsx';
@@ -79,6 +80,18 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+/** A file with step 1 done, as the store page needs it. */
+const file = (phone: string | null) => ({
+  kind: 'ok',
+  body: {
+    status: 'details-incomplete',
+    version: 3,
+    general: { storeName: null, businessName: 'Al Noor', phone, contactEmail: null },
+    missing: ['storeName', 'activity', 'address', 'timezone', 'slug'],
+    slug: null,
+  },
+});
 
 const NO_FILE = {
   'sellers/my-file': { kind: 'not-found', code: 'file.not-found' },
@@ -117,6 +130,7 @@ describe('a setup page before the seller file exists', () => {
 
   it('opens What you sell with nothing chosen when only its own read came too early', async () => {
     answers({
+      'sellers/my-file': file('+61730000000'),
       'sellers/my-file/activities': { kind: 'not-found', code: 'file.not-found' },
       'catalog/own/business-activities': {
         kind: 'ok',
@@ -124,7 +138,7 @@ describe('a setup page before the seller file exists', () => {
       },
     });
 
-    const page = (await ActivityPage()) as { props: Parameters<typeof SetupStepPage>[0] };
+    const page = (await StorePage()) as { props: Parameters<typeof SetupStepPage>[0] };
     show(await SetupStepPage(page.props));
 
     expect(screen.queryByRole('alert')).toBeNull();
@@ -135,12 +149,41 @@ describe('a setup page before the seller file exists', () => {
 
 describe('What you sell', () => {
   it('keeps a 404 that is not about the file an error', async () => {
-    answers({ 'sellers/my-file/activities': { kind: 'not-found' } });
+    answers({
+      'sellers/my-file': file('+61730000000'),
+      'sellers/my-file/activities': { kind: 'not-found' },
+    });
 
-    const page = (await ActivityPage()) as { props: Parameters<typeof SetupStepPage>[0] };
+    const page = (await StorePage()) as { props: Parameters<typeof SetupStepPage>[0] };
     show(await SetupStepPage(page.props));
 
     expect(screen.getByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('where a step opens', () => {
+  it('sends the store step back to step 1 while there is no phone', async () => {
+    answers({ 'sellers/my-file': file(null) });
+
+    const page = (await StorePage()) as { props: Parameters<typeof SetupStepPage>[0] };
+
+    await expect(SetupStepPage(page.props)).rejects.toThrow(
+      'REDIRECT:/account-setup/business-details',
+    );
+  });
+
+  it('continues at the first unfinished step', async () => {
+    answers({ 'sellers/my-file': file('+61730000000') });
+
+    await expect(ContinuePage()).rejects.toThrow('REDIRECT:/account-setup/store');
+  });
+
+  it('waits on the continue page while the file is being created', async () => {
+    answers(NO_FILE);
+
+    show(await ContinuePage());
+
+    expect(screen.getByText(PREPARING)).toBeTruthy();
   });
 });
 

@@ -47,7 +47,7 @@ describe('settings map', () => {
           ],
         ],
         ['buyers', ['/settings/buyer-sign-in']],
-        ['money', ['/settings/tax', '/settings/wallet', '/settings/refund-limits']],
+        ['money', ['/settings/tax/rates', '/settings/wallet', '/settings/refund-limits']],
         ['marketing', ['/settings/promotions', '/settings/free-delivery/areas']],
         [
           'ai',
@@ -138,7 +138,7 @@ describe('settings map', () => {
     expect(keys('ai-gateway')).toEqual(['settings.ai-gateway.view']);
     expect(keys('ai-models')).toEqual(['settings.ai-gateway.view']);
     expect(keys('wallet')).toEqual(['wallet.settings.view']);
-    expect(keys('tax')).toEqual(['tax.strategy.view']);
+    expect(keys('tax-rates')).toEqual(['tax.strategy.view']);
     expect(keys('refund-limits')).toEqual(['ordering.refund-limits.view']);
     expect(keys('promotions')).toEqual(['promotions.settings.view']);
     expect(keys('free-delivery-areas')).toEqual(['promotions.promotion.manage']);
@@ -193,7 +193,7 @@ describe('visibleSettings', () => {
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['buyers', ['buyer-sign-in']],
-      ['money', ['tax', 'wallet', 'refund-limits']],
+      ['money', ['tax-rates', 'wallet', 'refund-limits']],
       ['marketing', ['promotions', 'free-delivery-areas']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],
       ['privacy', ['account-deletion', 'ship-to-retention']],

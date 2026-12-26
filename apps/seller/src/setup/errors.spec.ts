@@ -75,4 +75,17 @@ describe('problemOf', () => {
     expect(problemOf({ status: 500, code: 'weird' }).form?.key).toBe('identity.error.unknown');
     expect(problemOf({ status: 0, code: 'network' }).form?.key).toBe('identity.error.unknown');
   });
+
+  it('never blames a detail for the version field that an older API does not know', () => {
+    const failure = (...paths: string[]) => ({
+      status: 400,
+      code: 'validation.failed',
+      details: { fields: paths.map((path) => ({ path, code: 'unknown-field' })) },
+    });
+    expect(problemOf(failure('expectedVersion'))).toEqual({
+      form: { key: 'identity.error.unknown' },
+      fields: {},
+    });
+    expect(Object.keys(problemOf(failure('expectedVersion', 'phone')).fields)).toEqual(['phone']);
+  });
 });

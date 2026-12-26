@@ -9,13 +9,13 @@ export type TaxFailure =
     }
   /** Whether a seller is registered could not be read: the whole call is refused, never guessed. */
   | { readonly code: 'tax.seller-registration-unavailable' }
-  /** The Market has no built-in strategy and none is active, or the read failed: fail closed. */
+  /** The Market has no tax settings, or its rates could not be read: fail closed. */
   | { readonly code: 'tax.unavailable' };
 
 /**
  * Who makes a supply, so whose registration decides its tax (ADR-0073 decisions 2 and 5). The caller
  * only names the supplier; `tax` reads the registration itself. `platform` is a delivery Mondapac
- * books: it never follows the seller, and keeps the strategy's rate until Mondapac's own status is
+ * books: it never follows the seller, and keeps the version's delivery rate until Mondapac's own status is
  * recorded (tax section PR 1.8).
  */
 export type TaxSupplier =
@@ -47,7 +47,7 @@ export interface TaxLineAnswer {
 }
 
 export interface TaxAnswer {
-  /** The strategy used: its id, or null for the Market's built-in one. */
+  /** The rate version used: its id, or null for the Market's built-in rates. */
   readonly strategyId: Id<'TaxStrategy'> | null;
   /** One answer per input line, in the same order. */
   readonly lines: readonly TaxLineAnswer[];
@@ -55,7 +55,7 @@ export interface TaxAnswer {
   readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
 }
 
-/** The rate of each asked tax category under the strategy in force (see `categoryRates`). */
+/** The rate of each asked tax category under the rates in force (see `categoryRates`). */
 export interface CategoryRatesAnswer {
   /** One rate per asked code, in the same order, in basis points. */
   readonly ratesBps: readonly number[];
@@ -96,7 +96,7 @@ export interface RefundTaxAnswer {
  */
 export interface TaxFacade {
   /**
-   * The tax of up to 200 lines under the Market's strategy in force now, each by its supplier. One
+   * The tax of up to 200 lines under the Market's rates in force now, each by its supplier. One
    * reading of the clock serves the whole call.
    */
   calculateTax(
@@ -105,10 +105,10 @@ export interface TaxFacade {
   ): Promise<Result<TaxAnswer, TaxFailure>>;
 
   /**
-   * The rate of up to 200 tax category codes of the Market (null = no category) under the strategy
+   * The rate of up to 200 tax category codes of the Market (null = no category) under the rates
    * in force now, for goods the signed-in seller sells: all 0 when that seller is not registered.
    * The seller is the session's, never an input. Rates only. An unknown code is `validation.failed`;
-   * an unreadable strategy is `tax.unavailable`.
+   * unreadable rates are `tax.unavailable`.
    */
   categoryRates(
     context: CallContext,
@@ -117,7 +117,7 @@ export interface TaxFacade {
 
   /**
    * The tax a refund reverses (tax design 4.8), from the frozen values only: never from a current
-   * price, rate or strategy. Up to 200 lines and 10 charges.
+   * price or rate. Up to 200 lines and 10 charges.
    */
   reverseRefundTax(
     context: CallContext,

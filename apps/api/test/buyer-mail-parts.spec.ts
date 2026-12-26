@@ -35,9 +35,10 @@ import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-
 import { readMailText } from '../src/platform/mail/layout/mail-document';
 import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transport';
 import { MAIL_KEY_MOVES } from '../src/platform/mail/texts/body-carry-over';
-import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { type FollowedTexts, withFooterLines } from '../src/platform/mail/texts/compose-mail';
 import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
 import { TRANSLATED_MAILS } from '../src/platform/mail/texts/mail-registry';
+import { followingDefaults } from './support/followed-texts';
 
 const fixture = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'buyer-mail-bodies-fa.json'), 'utf8'),
@@ -121,10 +122,7 @@ const ALL_CHANGES: readonly NoticeChange[] = [
   { kind: 'LIFE', before: 12, after: 1 },
 ];
 
-const pointsMail = (
-  changes: readonly NoticeChange[],
-  translated: Record<string, string> | undefined,
-) =>
+const pointsMail = (changes: readonly NoticeChange[], translated: FollowedTexts | undefined) =>
   pointsChangeMail({
     notice: {
       version: 2,
@@ -144,7 +142,8 @@ const pointsMail = (
     edited: NO_EDITED_TEXTS,
   });
 
-function mails(translated?: Record<string, string>): Readonly<Record<string, TypedMail>> {
+function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMail>> {
+  const translated = texts === undefined ? undefined : followingDefaults(texts);
   const order = {
     reference: 'MP-24F7-K9Q2',
     orderUrl: `${SITE}/account/orders/1`,
@@ -245,7 +244,7 @@ function mails(translated?: Record<string, string>): Readonly<Record<string, Typ
 function messageFor(mail: TypedMail, texts?: Record<string, string>): MailMessage {
   const own = messageOf(
     mail,
-    texts === undefined ? undefined : { language: 'fa', messages: texts },
+    texts === undefined ? undefined : { language: 'fa', ...followingDefaults(texts) },
   );
   const message = {
     ...own,

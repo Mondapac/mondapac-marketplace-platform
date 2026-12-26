@@ -110,6 +110,8 @@ export interface FormDescriptors {
     readonly required: boolean;
     readonly maxLength: number;
   };
+  /** The Market's claim words, for the store name and its address; left out by an older API. */
+  readonly claimWords?: readonly string[];
 }
 
 export type SlugCheck = { readonly code: string; readonly slug?: string };

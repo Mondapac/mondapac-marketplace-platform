@@ -60,4 +60,13 @@ describe('RadioGroup', () => {
     expect(html).toContain('Nothing left to recover');
     expect(render()).not.toMatch(/<fieldset[^>]*aria-describedby/);
   });
+
+  it('ties an error to the group and to its first option, and keeps the help and the note', () => {
+    const html = render({ error: 'Choose one', note: 'Read me' });
+    const errorId = /<p id="([^"]+)"[^>]*>Choose one<\/p>/.exec(html)?.[1];
+    expect(errorId).toBeDefined();
+    expect(html).toMatch(new RegExp(`<fieldset[^>]*aria-describedby="[^"]+ ${errorId}"`));
+    expect(html.match(/aria-invalid="true"/g)).toHaveLength(1);
+    expect(render()).not.toContain('aria-invalid');
+  });
 });

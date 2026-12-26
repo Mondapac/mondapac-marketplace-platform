@@ -679,6 +679,33 @@ const identitySchema = z
      */
     sellerSignUp: z.strictObject({ open: z.boolean() }).optional(),
     /**
+     * Seller sign-up with an emailed code (ADR-0071 decision 6), apart from the buyers' `emailCode`.
+     * The code's lifetime and attempts are `challenges` (required with it). `resendSeconds`: the gap
+     * between two codes for one address (45). `passwordWindowMinutes`: how long a correct code stays
+     * good for setting the password (30). `failedThrottle`: as in `emailCode`. `hourlyCap`: seller
+     * sign-up codes mailed per Market per hour. Absent: its routes answer `access.unavailable`.
+     */
+    sellerSignUpCode: z
+      .strictObject({
+        resendSeconds: z.number().int().min(30).max(300),
+        passwordWindowMinutes: z.number().int().min(5).max(60),
+        failedThrottle: z.strictObject({
+          limit: z.number().int().min(1).max(10),
+          windowMinutes: z
+            .number()
+            .int()
+            .min(24 * 60)
+            .max(7 * 24 * 60),
+          blockMinutes: z
+            .number()
+            .int()
+            .min(24 * 60)
+            .max(7 * 24 * 60),
+        }),
+        hourlyCap: z.number().int().min(1).max(1_000_000),
+      })
+      .optional(),
+    /**
      * Re-applications a rejected seller may make since its last approval (identity design 3.3:
      * fewer than 3, so 3 for AU; slice 9). Without it re-apply answers `access.unavailable` and the
      * status read's `reapplyLimitReached` is null (fail closed).
@@ -747,6 +774,13 @@ const identitySchema = z
         code: 'custom',
         message: 'emailCode needs challenges (the code lifetime and attempts)',
         path: ['emailCode'],
+      });
+    }
+    if (identity.sellerSignUpCode !== undefined && identity.challenges === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'sellerSignUpCode needs challenges (the code lifetime and attempts)',
+        path: ['sellerSignUpCode'],
       });
     }
     if (identity.creditConfirmation !== undefined && identity.emailCode === undefined) {
@@ -2940,7 +2974,7 @@ const marketSchema = z
     }
   })
   .superRefine((market, context) => {
-    // The built-in tax strategy names the rate of every tax category a product may carry: one left
+    // The built-in tax rates name the rate of every tax category a product may carry: one left
     // out would be taxed at the default rate, an unknown one is a typing error.
     if (market.tax === undefined) return;
     const codes = (market.catalog?.taxCategories ?? []).map((category) => category.code);

@@ -49,8 +49,17 @@ export function problemText(code: string, column: IssueColumn, otherRow?: number
       return 'Checked, not stored: this catalog has no attribute for it';
     case 'tax-category.unknown':
       return 'No tax category with this code';
+    // Files checked before tax categories came from the main category.
     case 'tax-category.default-used':
-      return 'No tax category given: the Market default is used';
+      return 'No tax category given: the Market default was used';
+    case 'tax-category.category-used':
+      return 'No tax category given: the one of the main category is used';
+    case 'tax-category.required':
+      return 'This category has no set tax category: enter one';
+    case 'tax-reason.required':
+      return 'Differs from the tax category of the main category: enter why in Tax reason';
+    case 'tax-reason.invalid':
+      return 'Write a tax reason of 10 to 500 characters';
     case 'duplicate-in-file':
       return otherRow === undefined
         ? 'Same title and brand as another row'

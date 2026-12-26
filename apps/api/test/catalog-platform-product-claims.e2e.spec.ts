@@ -4,6 +4,8 @@ import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { CATEGORY_TAX_RULE_STORE } from '../src/modules/catalog/application/ports/category-tax-rule.store';
+import { fixedTaxRules } from './support/category-tax';
 import { CATEGORY_TREE_READER } from '../src/modules/catalog/application/ports/category-tree.reader';
 import { ProductFamilyResolver } from '../src/modules/catalog/application/attributes/product-family-resolver';
 import { ATTRIBUTE_REPOSITORY } from '../src/modules/catalog/application/ports/attribute.repository';
@@ -74,6 +76,8 @@ describe('claim-text control behind the platform product routes (integration, sl
       override: (builder) =>
         fakes
           .override(builder)
+          .overrideProvider(CATEGORY_TAX_RULE_STORE)
+          .useValue(fixedTaxRules())
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(CLAIM_TEXT_MATCHER)

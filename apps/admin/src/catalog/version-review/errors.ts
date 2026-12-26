@@ -8,6 +8,8 @@ export type DecisionProblem =
   | 'stale'
   /** An approval named fewer checks than the version needs. */
   | 'checks-missing'
+  /** The tax category differs from the category's and no reason was written. */
+  | 'tax-reason'
   /** A text holds a claim that is not allowed: send it back as a description claim. */
   | 'claim-text'
   /** The seller may not sell this, or a variant is wrong: only a send-back fits. */
@@ -28,6 +30,7 @@ const BY_CODE: Readonly<Record<string, DecisionProblem>> = {
   'revision.base-changed': 'stale',
   'product.not-editable': 'stale',
   'review.checks-missing': 'checks-missing',
+  'review.tax-reason-required': 'tax-reason',
   'claim-text.refused': 'claim-text',
   'seller.not-eligible': 'send-back',
   'variant.unknown': 'send-back',

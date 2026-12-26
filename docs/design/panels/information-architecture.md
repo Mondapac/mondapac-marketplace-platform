@@ -195,7 +195,7 @@ Status values: **G2** = approved detailed spec exists (ID refers to that spec); 
 | Screen | Route | Template | Module | Spec | Status | Library |
 |---|---|---|---|---|---|---|---|
 | Your seller account (limited shell) | `/account-setup` | T6 | identity, sellers | identity S1; sellers S1 | G2 | 1.1.0, 1.3.0 |
-| Business details; Address and area; Business number and tax; Shop web address; Review and submit | `/account-setup/...` | T6 | sellers | sellers S2–S6 | G2 | 1.3.0 |
+| Your business; Your store; Where you work; Check and send (four steps, sign-up 1.5; `/account-setup/continue` opens the first unfinished one) | `/account-setup/business-details`, `/store`, `/address`, `/review` | T6 | sellers | sellers S2–S6, 3.1b | G2 | 1.3.0 |
 | Store profile (with the Settings card: minimum order) | `/store` | T6 | sellers | sellers S7, 3.1a; sellers DD 18 | G2 | 1.4.0 |
 | Confirm it's you | dialog | — | sellers | sellers D9 | G2 (needs identity R-2) | 1.4.0 |
 | Team; Roles; Role editor | `/team...` | T8 | identity | identity B1, B2, B3 | G2 | 1.8.0 |

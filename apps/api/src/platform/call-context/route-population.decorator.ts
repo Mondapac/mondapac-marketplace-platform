@@ -40,11 +40,12 @@ export const STOREFRONT_ORIGIN = 'mondapac:storefront-origin';
 
 /**
  * The only routes that may carry {@link AcceptsStorefrontOrigin}, as `METHOD path` (john's
- * decision of 2026-10-20 on PR #442, Hassan's conditions): the seller sign-up form and its
- * "send it again" live on the storefront. The start-up check refuses the decorator anywhere else.
+ * decision of 2026-10-20 on PR #442, Hassan's conditions): the seller sign-up form, with a password
+ * or with an emailed code, and its "send it again" live on the storefront. The start-up check refuses the decorator anywhere else.
  */
 export const STOREFRONT_ORIGIN_ROUTES: ReadonlySet<string> = new Set([
   'POST identity/seller/sign-up',
+  'POST identity/seller/sign-up/code',
   'POST identity/seller/verification-email',
 ]);
 

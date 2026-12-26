@@ -1,25 +1,61 @@
 // The tax module's tables. Every model is named Tax<Name> and mapped to its table with @@map. The
-// CHECKs, the one-active-strategy index and the grants are hand-written in the migration. A rate
+// CHECKs, the partial unique indexes, the guard trigger and the grants are hand-written in the migration. A rate
 // is a whole number of basis points (1000 = 10 %).
 
-/// A tax strategy an admin defined for a Market: how the tax of an order line is worked out.
-/// `kind` is `flat-rate` or `by-category`; `config` holds that kind's parameters (checked by the
-/// application before it is stored). At most one strategy per Market is active; with none active
-/// the Market's built-in strategy (Market config, a rate per tax category) applies.
+/// A dated version of a Market's tax rates (ADR-0073 decision 1). `status` is `draft`, `scheduled`,
+/// `cancelled` or `retired`; "in force" and "ended" are worked out from `starts_at`, never stored. A
+/// draft is edited or removed; from scheduling on a trigger lets nothing change but a cancellation
+/// before the start. Orders name a version by `tax_strategy_id`.
 model TaxStrategy {
-  id        String   @id @db.Uuid
-  marketId  String   @map("market_id") @db.VarChar(8)
-  tenantId  String   @map("tenant_id")
-  name      String
-  kind      String
-  config    Json
-  active    Boolean  @default(false)
-  createdAt DateTime @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+  id                     String    @id @db.Uuid
+  marketId               String    @map("market_id") @db.VarChar(8)
+  tenantId               String    @map("tenant_id")
+  name                   String
+  /// Of the release before (`flat-rate` or `by-category`, its parameters and the switch). Written by
+  /// nothing here; dropped once every node is new.
+  kind                   String?
+  config                 Json?
+  active                 Boolean   @default(false)
+  status                 String
+  /// Raised by every write; a two-step code opens one version of the row.
+  version                Int       @default(1)
+  /// Tax category code to rate, every category of the Market when it was made. Null only on a
+  /// `retired` row whose old parameters were damaged, as the rates below.
+  categoryRatesBps       Json?     @map("category_rates_bps")
+  /// The rate of a delivery Mondapac books.
+  deliveryRateBps        Int?      @map("delivery_rate_bps")
+  /// The rate of the tax on Mondapac's commission. Nothing reads it before tax section PR 3.4.
+  commissionRateBps      Int?      @map("commission_rate_bps")
+  /// The rate of a line in no category.
+  defaultRateBps         Int?      @map("default_rate_bps")
+  /// Only on a strategy of the release before: what it charges in a category it does not name.
+  unnamedCategoryRateBps Int?      @map("unnamed_category_rate_bps")
+  /// Midnight in the Market's zone, or the moment of "now". Null: a draft that starts now, or the
+  /// version taken over, whose start nobody recorded.
+  startsAt               DateTime? @map("starts_at") @db.Timestamptz(6)
+  startsNow              Boolean   @default(false) @map("starts_now")
+  scheduledAt            DateTime? @map("scheduled_at") @db.Timestamptz(6)
+  scheduledBy            String?   @map("scheduled_by") @db.Uuid
+  scheduleReason         String?   @map("schedule_reason")
+  cancelledAt            DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy            String?   @map("cancelled_by") @db.Uuid
+  cancelReason           String?   @map("cancel_reason")
+  createdAt              DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @map("updated_at") @db.Timestamptz(6)
   /// The admin account that last changed it (a plain id, no foreign key).
-  updatedBy String   @map("updated_by") @db.Uuid
+  updatedBy              String    @map("updated_by") @db.Uuid
 
   @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("tax_strategies")
+  @@schema("tax")
+}
+
+/// One row per Market, taken by every write of its rate versions, so two admins serialise.
+model TaxRateLock {
+  marketId  String   @id @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  touchedAt DateTime @map("touched_at") @db.Timestamptz(6)
+
+  @@map("rate_locks")
   @@schema("tax")
 }

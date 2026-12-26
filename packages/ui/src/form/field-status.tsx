@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 
-export type FieldStatusTone = 'checking' | 'success' | 'info' | 'critical';
+export type FieldStatusTone = 'checking' | 'success' | 'info' | 'attention' | 'critical';
 
 const TONE: Record<FieldStatusTone, string> = {
   checking: 'text-fg-muted',
   success: 'text-success-fg',
   info: 'text-info-fg',
+  attention: 'text-attention-fg',
   critical: 'text-critical-fg',
 };
 

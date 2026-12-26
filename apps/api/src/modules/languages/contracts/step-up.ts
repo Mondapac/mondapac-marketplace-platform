@@ -7,7 +7,21 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  */
 export const LANGUAGES_PUBLISH_STEP_UP = 'languages.language.publish';
 
-/** The step-up actions languages owns: an admin action, always required, locked. */
+/**
+ * Approving the translation of a protected text of a mail (email texts plan PR 1.3): a security mail, a
+ * sentence that nobody may edit, or one that names a code, a password or payment details. The code opens exactly
+ * the texts of one approval, at their versions; the refusal names them (`details.subject`).
+ */
+export const LANGUAGES_MAIL_APPROVE_STEP_UP = 'languages.mail-translation.approve';
+
+/** The step-up actions languages owns: admin actions, always required, locked. */
 export const LANGUAGES_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: LANGUAGES_PUBLISH_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  {
+    key: LANGUAGES_MAIL_APPROVE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
 ];

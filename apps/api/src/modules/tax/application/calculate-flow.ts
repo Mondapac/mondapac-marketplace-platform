@@ -6,13 +6,14 @@ import type {
   TaxFailure,
   TaxSupplier,
 } from '../contracts/tax.facade';
-import { computeLineTax, supplyRateFor, type TaxStrategyParams } from '../domain/strategy';
+import { computeLineTax, supplyRateFor } from '../domain/line-tax';
 import { isActingAsSession } from './acting-as';
+import { ratesInForce } from './rates-in-force';
 import type { TaxDependencies } from './tax-dependencies';
 
-// The tax of order lines under the Market's strategy in force (the active one, else the built-in
-// strategy of the Market file). Only checkout calls this, as the signed-in customer; the caller
-// freezes the answer on the order, so a later change of strategy or registration never touches a
+// The tax of order lines under the Market's rates in force (the version that has started, else the
+// built-in rates of the Market file). Only checkout calls this, as the signed-in customer; the caller
+// freezes the answer on the order, so a later version or registration never touches a
 // placed order. Who is registered is read here, through `sellers`, outside the unit (ADR-0073 2.8).
 
 /** The supplier a caller named, or null when it is not one. */
@@ -72,40 +73,38 @@ export async function calculateTax(
   for (const { supplier } of lines) {
     if (supplier.kind === 'seller') sellerIds.add(supplier.sellerId);
   }
-  const registrations = await deps.registrations.at(context, [...sellerIds], deps.clock.now());
+  const now = deps.clock.now();
+  const registrations = await deps.registrations.at(context, [...sellerIds], now);
   if (registrations === null) return err({ code: 'tax.seller-registration-unavailable' });
 
-  return deps.unitOfWork.run<TaxAnswer, TaxFailure>(
-    context.market,
-    async () => {
-      let active;
-      try {
-        active = await deps.strategies.findActive(context.market);
-      } catch {
-        // A damaged stored strategy: tax must not be guessed, so the caller fails closed.
-        return err({ code: 'tax.unavailable' } as const);
-      }
-      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
-      return ok({
-        strategyId: active?.id ?? null,
-        lines: lines.map(({ supplier, ...line }) =>
-          computeLineTax(
-            line,
-            params,
-            supplier.kind === 'seller' ? registrations.get(supplier.sellerId)!.registered : null,
-          ),
+  const inForce = await ratesInForce(deps, context.market, settings, now);
+  if (!inForce.ok) return inForce;
+  const { versionId, rates } = inForce.value;
+  return ok({
+    strategyId: versionId,
+    lines: lines.map(({ supplier, categoryCode, ...line }) =>
+      computeLineTax(
+        line,
+        supplyRateFor(
+          rates,
+          supplier.kind === 'platform'
+            ? { kind: 'platform-delivery' }
+            : {
+                kind: 'goods',
+                categoryCode,
+                sellerRegistered: registrations.get(supplier.sellerId)!.registered,
+              },
         ),
-        registrations,
-      });
-    },
-    { readOnly: true },
-  );
+      ),
+    ),
+    registrations,
+  });
 }
 
 const MAX_CODES = 200;
 
 /**
- * The rate of each tax category code (null = a line in no category) under the Market's strategy in
+ * The rate of each tax category code (null = a line in no category) under the Market's rates in
  * force now, for goods the signed-in seller sells: 0 for every code when that seller is not
  * registered. Rates only: no amount is taken or worked out. For a seller's preview of what a sale
  * would leave it (pricing and promotions, with commission-payouts); the codes come from the catalog
@@ -144,24 +143,17 @@ export async function categoryRates(
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
 
   const { sellerId } = caller;
-  const registrations = await deps.registrations.at(context, [sellerId], deps.clock.now());
+  const now = deps.clock.now();
+  const registrations = await deps.registrations.at(context, [sellerId], now);
   if (registrations === null) return err({ code: 'tax.seller-registration-unavailable' });
   const { registered } = registrations.get(sellerId)!;
 
-  return deps.unitOfWork.run<CategoryRatesAnswer, TaxFailure>(
-    context.market,
-    async () => {
-      let active;
-      try {
-        active = await deps.strategies.findActive(context.market);
-      } catch {
-        return err({ code: 'tax.unavailable' } as const);
-      }
-      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
-      return ok({
-        ratesBps: codes.map((code) => supplyRateFor(params, code, registered)),
-      });
-    },
-    { readOnly: true },
-  );
+  const inForce = await ratesInForce(deps, context.market, settings, now);
+  if (!inForce.ok) return inForce;
+  const { rates } = inForce.value;
+  return ok({
+    ratesBps: codes.map((categoryCode) =>
+      supplyRateFor(rates, { kind: 'goods', categoryCode, sellerRegistered: registered }),
+    ),
+  });
 }

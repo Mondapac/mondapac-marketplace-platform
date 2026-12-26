@@ -39,12 +39,16 @@ decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change
 4. The **built-in rates** stay in Market configuration, one per tax category; start-up fails when a
    category has none. They apply until the first version starts and never come back after it. A category
    that is added to the Market later takes its built-in rate until a version names it, never the rate of
-   "no category". Delivery, the commission and a line in no category use the Market's default rate until then.
+   "no category" (one exception: point 5). Delivery, the commission and a line in no category use the
+   Market's default rate until then.
 5. The strategy that is active when this ships becomes a version **under its own id**, its rates
    unchanged and its start recorded as unknown. Orders keep their `tax_strategy_id`, which now names a
    version. What it does not name (a category, delivery, the commission) is filled with the rate it gives
    today: its own default or flat rate. Every other stored strategy is kept, read-only, as `retired`: never
    in force and never deleted, because an order may name it.
+   *Exception to point 4 (Ali, 2026-12-25):* while this version is in force, a category it does not name takes
+   its own default or flat rate, also a category added to the Market later. So a new version must have
+   **started** before a tax category is added to the Market file. From that start on, point 4 holds in full.
 6. `tax` reads its own clock once per call. No caller passes an instant.
 
 ### 2. The seller's registration

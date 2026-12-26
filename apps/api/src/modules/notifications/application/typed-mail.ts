@@ -1,6 +1,6 @@
 import type { MailMessage } from '../../../platform/mail/mail-transport';
 import { composeInForce, type TypedMail } from '../../../platform/mail/texts/compose-in-force';
-import type { MailValues, PartTexts } from '../../../platform/mail/texts/compose-mail';
+import type { FollowedTexts, MailValues } from '../../../platform/mail/texts/compose-mail';
 import { TYPED_MAILS, type TypedMailId } from '../../../platform/mail/texts/mail-registry';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import { isTranslated } from '../domain/message-templates';
@@ -17,11 +17,12 @@ export type { TypedMail };
 export function renderMail(
   mail: TypedMailId,
   values: MailValues,
-  translated: PartTexts | undefined,
+  translated: FollowedTexts | undefined,
   edited: EditedMailTexts,
 ): TypedMail {
   const own =
-    TYPED_MAILS[mail].family === 'marketing' && !isTranslated('marketing-footer', translated)
+    TYPED_MAILS[mail].family === 'marketing' &&
+    !isTranslated('marketing-footer', translated?.messages)
       ? undefined
       : translated;
   return composeInForce(mail, null, values, own, edited);

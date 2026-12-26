@@ -10,7 +10,8 @@ import {
   type SupportedLanguage,
   type SupportedLanguageCode,
 } from '../domain/supported-languages';
-import { englishClaims, hasNewClaim, isAiDraft, judgeSave } from '../domain/translation';
+import { englishClaims, hasNewClaim, isAiDraft } from '../domain/translation';
+import { judgeSave } from './judge';
 import { allowsKind, allowsLanguage } from '../domain/translator-scope';
 import type {
   AiDraftPart,

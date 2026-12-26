@@ -11,7 +11,7 @@ export interface IncludedTaxLineInput {
   readonly sellerId: Id<'Seller'>;
 }
 
-/** The one figure the preview gives: no rate, no strategy and no answer per line. */
+/** The one figure the preview gives: no rate, no version and no answer per line. */
 export interface IncludedTaxAnswer {
   /** The sum of the tax inside each line, in minor units; each line is rounded as at checkout. */
   readonly tax: bigint;
@@ -25,7 +25,7 @@ export interface IncludedTaxAnswer {
  */
 export interface TaxPreviewFacade {
   /**
-   * The tax included in up to 200 lines under the Market's strategy in force now. More lines, or a
+   * The tax included in up to 200 lines under the Market's rates in force now. More lines, or a
    * category the Market does not know, refuse the whole call (`validation.failed`); an unreadable
    * strategy is `tax.unavailable` and an unreadable seller registration
    * `tax.seller-registration-unavailable`. A line of a seller who is not registered includes no

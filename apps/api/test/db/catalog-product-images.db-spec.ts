@@ -54,6 +54,7 @@ import { createPersistence, marketOf, type Persistence } from './persistence-sup
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
 import { draftingAnswers } from '../support/seller-drafting-fake';
+import { fixedTaxRules } from '../support/category-tax';
 
 // Catalog slice 13 (product photos) on PostgreSQL, for both Market fixtures: upload, list, read
 // and delete as a seller over the real stores and the real image library, and the photos of a
@@ -235,6 +236,7 @@ describe.each(TEST_MARKETS)(
         workingCopies: copies,
         revisions,
         freeze: new FreezeRevision({
+          taxRules: fixedTaxRules(),
           revisions,
           familyResolver: fixedFamilyResolver(),
           attributes,

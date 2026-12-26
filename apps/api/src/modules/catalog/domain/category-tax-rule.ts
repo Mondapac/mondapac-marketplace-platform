@@ -229,3 +229,29 @@ export const taxDraftSubject = (draft: {
   readonly id: Id<'CategoryTaxDraft'>;
   readonly treeVersion: number;
 }): string => `${draft.id}:${draft.treeVersion}`;
+
+/** The tax category a new product in a category starts with; null: the seller must choose. */
+export type TaxDefaultOf = (categoryId: string) => string | null;
+
+/**
+ * The starting value of every category of the Market, from one read of the tree and its rules (tax
+ * section PR 1.4). A merged category answers for the one its products resolve to; an unknown id has
+ * no value.
+ */
+export function taxDefaultsOf(
+  nodes: readonly TaxTreeNode[],
+  rules: TaxRules,
+  offered: readonly string[],
+): TaxDefaultOf {
+  const byId = new Map<string, TaxTreeNode>(nodes.map((node) => [node.id, node]));
+  const parentOf: ParentOf = (id) => byId.get(id)?.parentId ?? null;
+  return (categoryId) => {
+    let node = byId.get(categoryId);
+    for (let hops = 0; node?.mergedIntoId != null; hops += 1) {
+      if (hops > 64) throw new Error('category tree: merge loop');
+      node = byId.get(node.mergedIntoId);
+    }
+    if (node === undefined) return null;
+    return effectiveTaxRule(taxChainOf(parentOf, node.id), rules, offered).taxCategoryCode;
+  };
+}

@@ -10309,7 +10309,7 @@
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
         "wallet": "Customer wallet",
-        "tax": "Tax",
+        "tax-rates": "Tax rates",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
         "roles": "Roles & permissions",
@@ -10378,7 +10378,7 @@
         "seller-sign-up": "Whether new sellers can create an account themselves",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
-        "tax": "How the tax of an order line is worked out",
+        "tax-rates": "The tax rates in force, and the ones that start later",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
@@ -11518,6 +11518,7 @@
         "imageUrl": "Image URL",
         "imageFiles": "Image files",
         "taxCategory": "Tax category",
+        "taxReason": "Tax reason",
         "storageTemperature": "Storage temperature",
         "dangerousGoods": "Dangerous goods",
         "netQuantity": "Net quantity",
@@ -11533,7 +11534,8 @@
         "unitSize": "For example 500 g",
         "imageFiles": "Photo file names with | between them, up to 8, for example lamb-1.jpg | lamb-2.jpg",
         "imageUrl": "Not fetched: add the photo on the product",
-        "taxCategory": "A tax category code; the market default is used when empty",
+        "taxCategory": "A tax category code; when empty, the category's value is used. Required when the category has none",
+        "taxReason": "Required when the tax category differs from the category's; 10 to 500 characters",
         "storageTemperature": "Ambient, Chilled or Frozen; required",
         "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended",
         "netQuantity": "A number and a unit: g, kg, ml, L or each, for example 500 g"
@@ -11593,7 +11595,11 @@
         "image-files-name": "This is not a usable file name",
         "column-not-stored": "Checked, not stored: this catalog has no attribute for it",
         "tax-category-unknown": "No tax category with this code",
-        "tax-category-default-used": "No tax category given: the market default is used",
+        "tax-category-default-used": "No tax category given: the market default was used",
+        "tax-category-category-used": "No tax category given: the category's value is used",
+        "tax-category-required": "Required: this category has no tax value, so choose one",
+        "tax-reason-required": "Say why the tax category differs from the category's",
+        "tax-reason-invalid": "Write a reason of 10 to 500 characters",
         "duplicate-in-file": "Same title and brand as row {row}",
         "text-invalid-characters": "Contains a character that can’t be stored",
         "text-invisible-character": "Contains a character that can’t be stored",
@@ -11777,11 +11783,27 @@
         "name": "Title",
         "name-help": "In English. It is translated when a new buyer language is published.",
         "description": "Description",
-        "tax": "Tax category",
-        "tax-help": "Required. Separate from the product category: it decides GST on every seller's offer.",
-        "tax-placeholder": "Choose a tax category",
         "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers.",
         "blocked-term": "This text has a word that is not allowed. Change the wording."
+      },
+      "tax-field": {
+        "label": "Tax category",
+        "placeholder": "Choose a tax category",
+        "help": "Required. It decides GST on every seller's offer. Choose the product category first: it gives the starting value.",
+        "from-category": "Required. {value} comes from the product category.",
+        "empty": "Required. The product category gives {value}.",
+        "differs": "Required. The product category gives {value}. Write below why this product is different.",
+        "differs-kept": "The product category gives {value}. This product keeps its own value.",
+        "must-choose": "Required. This product category has no set value, so choose the one that fits the product.",
+        "use-default": "Use {value}",
+        "reason": "Why is the tax category different?",
+        "reason-help": "10 to 500 characters. It is kept with this version of the product.",
+        "reason-help-required": "Required. 10 to 500 characters. It is kept with this version of the product.",
+        "reason-counter": "{n} / {max}",
+        "reason-short": "Add a reason of 10 to 500 characters.",
+        "reason-long": "The reason is longer than 500 characters.",
+        "reason-optional": "optional",
+        "changed": "The product category's tax value has changed. Reload, then write why this product is different."
       },
       "categories-field": {
         "legend": "Product categories",
@@ -11941,6 +11963,7 @@
         "title": "add a title",
         "category": "choose a category",
         "tax": "choose the tax category",
+        "taxReason": "write why the tax category is different",
         "temperature": "choose the storage temperature",
         "details": "fill in the required details",
         "save": "save the draft first"
@@ -12764,7 +12787,8 @@
             "offer": "Send back {count, plural, one {# offer} other {# offers}}"
           }
         },
-        "checks-missing": "{count, plural, one {# revision needs manual checks, so it was not approved.} other {# revisions need manual checks, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and tick the checks."
+        "checks-missing": "{count, plural, one {# revision needs manual checks, so it was not approved.} other {# revisions need manual checks, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and tick the checks.",
+        "tax-differs": "{count, plural, one {# revision has a tax category that differs from its product category, so it was not approved.} other {# revisions have a tax category that differs from their product category, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and write why you accept it."
       }
     },
     "version": {
@@ -12815,6 +12839,16 @@
         "removed": "Removed",
         "changed": "Changed",
         "new": "New"
+      },
+      "tax": {
+        "differs": "Differs from the product category",
+        "seller-chooses": "Seller must choose",
+        "category-now": "Category's value now",
+        "category-at-submit": "Category's value when submitted",
+        "not-recorded": "Not recorded",
+        "seller-reason": "Seller's reason",
+        "no-reason": "None given",
+        "reviewer-reason": "Reviewer's reason"
       },
       "unchanged-locale": "{locale}: unchanged",
       "published": "Published",
@@ -12959,6 +12993,10 @@
         "approve": "Approve",
         "send-back": "Send back",
         "tick-all": "Tick every check to approve.",
+        "tax-reason": "Why do you accept this tax category?",
+        "tax-reason-help": "Required. The tax category differs from the product category. 10 to 500 characters, kept with this decision.",
+        "tick-all-and-tax": "Tick every check and write why you accept the tax category.",
+        "tax-reason-missing": "Write why you accept the tax category to approve.",
         "reload": "Reload",
         "done": {
           "approved": "Approved. The version is live.",
@@ -12989,6 +13027,7 @@
       "error": {
         "stale": "This version changed since you opened it. Reload to see the current one.",
         "checks-missing": "Some checks are missing. Tick every check and approve again.",
+        "tax-reason": "The tax category differs from the product category. Reload, then write why you accept it.",
         "claim-text": "A text makes a claim that is not allowed. Send it back with Description claim.",
         "send-back": "This version can't be approved. Send it back to the seller.",
         "gone": "This no longer exists. Go back to the queue.",
@@ -13167,7 +13206,7 @@
     "tax": {
       "not-recorded": "Not recorded",
       "built-in": "Market default",
-      "custom": "Custom strategy"
+      "custom": "Set by an admin"
     },
     "none": "Not set",
     "loading": "Loading orders...",
@@ -13240,7 +13279,7 @@
       "payment-intent": "Payment reference",
       "no-card": "None: no card was used",
       "tax": "Tax",
-      "tax-strategy": "Tax strategy",
+      "tax-strategy": "Tax rate version",
       "tax-included": "Tax in prices",
       "tax-added": "Tax added",
       "total": "Order total",
@@ -13292,7 +13331,7 @@
       "no-parts": "This order has no seller parts.",
       "copy-id": "Copy order ID",
       "copy-seller-id": "Copy seller ID",
-      "copy-tax-strategy-id": "Copy tax strategy ID",
+      "copy-tax-strategy-id": "Copy the ID of the tax rate version",
       "copy-customer-id": "Copy customer ID",
       "customer-unnamed": "Customer (no name)",
       "copied": "Copied",
@@ -16731,6 +16770,9 @@
       "languages": {
         "language": {
           "publish": "publish a buyer language"
+        },
+        "mail-translation": {
+          "approve": "approve the translation of a protected email text"
         }
       },
       "shipping": {
@@ -16826,6 +16868,12 @@
         },
         "commission-rate": {
           "edit": "change a commission rate"
+        }
+      },
+      "tax": {
+        "rate-version": {
+          "schedule": "schedule a tax rate version",
+          "cancel": "cancel a scheduled tax rate version"
         }
       },
       "wallet": {
@@ -19417,7 +19465,7 @@
     },
     "tax": {
       "title": "Tax for products in this category",
-      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice. Product forms use it in a later release.",
+      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice.",
       "legend": "New products start with",
       "loading": "Reading the tax choice…",
       "load-error": "The tax choice could not be read.",
@@ -24964,84 +25012,172 @@
     }
   },
   "tax": {
-    "title": "Tax",
-    "permission-view": "Tax: view strategies",
-    "unavailable": "The tax strategies could not be loaded. Try again later.",
-    "section": "Tax strategy",
-    "intro": "How the tax of an order line is worked out. A new strategy applies to new orders only; the tax already frozen on an order never changes.",
-    "read-only": "You can see the tax strategies but not change them. Changing them needs the tax strategy manage permission.",
+    "title": "Tax rates",
+    "permission-view": "Tax rates: view",
+    "unavailable": "The tax rates could not be loaded. Try again.",
+    "reload-failed": "The list could not be read again. Reload the page to see how it is now.",
+    "read-only": "You can see the tax rates and try an amount. Changing them needs the permission to manage tax rates.",
+    "new": "New version",
+    "try-button": "Try an amount",
     "built-in": "Built-in rates",
-    "built-in-rates": "{rates}. Delivery and anything else: {rate}",
-    "built-in-note": "Built-in rates when none is active: {rate}",
-    "active-now": "In force now",
+    "system": "System",
+    "unknown-admin": "Unknown admin",
+    "unreadable": "Not readable",
+    "actions-for": "Actions for {name}",
     "col": {
-      "name": "Name",
-      "kind": "Type",
-      "rate": "Rate",
+      "version": "Version",
       "status": "Status",
+      "starts": "Starts",
+      "changed-by": "Changed by",
       "actions": "Actions"
     },
-    "kind": {
-      "flat-rate": "Flat rate",
-      "by-category": "By tax category"
+    "state": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled",
+      "retired": "Not used"
     },
-    "rate-by-category": "Default {rate}, {count} categories",
-    "status-active": "Active",
-    "status-idle": "Not active",
-    "empty-title": "No tax strategies yet",
-    "empty-body": "The built-in rates apply. Add a strategy to charge other rates.",
-    "add": "Add strategy",
-    "edit": "Edit…",
-    "activate": "Activate…",
-    "delete": "Delete…",
-    "actions-for": "Actions for {name}",
-    "back-to-built-in": "Back to built-in rates",
-    "dialog": {
-      "add-title": "Add tax strategy",
+    "rate": {
+      "delivery": "Delivery",
+      "commission": "Tax on Mondapac's commission",
+      "default": "Goods in no tax category"
+    },
+    "start-at-once": "When it is scheduled",
+    "start-unknown": "Date not recorded",
+    "start-never": "Never started",
+    "start-always": "From the beginning",
+    "start-before": "Before {at}",
+    "start-before-unknown": "Before the versions",
+    "menu": {
+      "view": "View",
+      "edit": "Edit draft",
+      "schedule": "Schedule…",
+      "discard": "Discard…",
+      "cancel": "Cancel version…"
+    },
+    "moved-title": "This version has changed",
+    "moved-body": "It has started, or another admin changed it. The list shows how it is now.",
+    "moved-ok": "Close",
+    "form": {
+      "new-title": "New version",
       "edit-title": "Edit {name}",
+      "about": "A draft charges nothing until you schedule it.",
       "name": "Name",
-      "name-required": "Enter a name of up to 80 characters.",
-      "kind": "Type",
-      "rate": "Rate (%)",
-      "rate-help": "From 0 to 50, with up to 2 decimals.",
-      "rate-invalid": "Enter a rate from 0 to 50 with up to 2 decimals.",
-      "default-rate": "Default rate (%)",
-      "default-rate-help": "Used for a line in none of the categories below.",
-      "category-rate": "Rate for {category} (%)",
-      "no-categories": "No tax categories are defined, so every line uses the default rate.",
-      "cancel": "Cancel",
-      "save": "Save strategy",
-      "saved": "Strategy saved."
+      "name-help": "Only admins see it.",
+      "name-required": "Enter a name.",
+      "rate": "{name} (%)",
+      "rate-invalid": "Enter a rate from 0 to 50, with up to 2 decimals.",
+      "delivery-help": "The tax on a delivery that Mondapac books.",
+      "commission-help": "The tax rate on the commission, not the commission itself. Nothing uses it yet.",
+      "default-help": "Used only when a product has no tax category.",
+      "start": "Start",
+      "start-day": "On a day",
+      "start-now": "As soon as I schedule it",
+      "start-now-help": "Use this only to correct a mistake.",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time.",
+      "day-required": "Choose the start day.",
+      "day-past": "Choose a day after today.",
+      "save": "Save draft",
+      "saved": "Draft saved. Schedule it to put it in force.",
+      "about-new": "Filled with the rates in force now. A draft charges nothing until you schedule it."
     },
-    "activate-dialog": {
-      "title": "Activate {name}?",
-      "body": "It applies to new orders only. The tax already frozen on existing orders does not change. The change is recorded in the audit log.",
-      "confirm": "Activate",
-      "done": "{name} is now in force."
+    "decision": {
+      "built-in": "the built-in rates",
+      "change": "{name}: {from} to {to}.",
+      "nothing-else": "Nothing else changes, compared with {before}.",
+      "same": "No rate changes, compared with {before}.",
+      "unreadable": "The rates before this version could not be read.",
+      "at-once": "As soon as you confirm",
+      "reason": "Reason",
+      "reason-short": "Write at least {min} characters.",
+      "reason-long": "Write at most {max} characters.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this version only.",
+      "reload": "Show it as it is now",
+      "edit": "Edit draft",
+      "until": "It applies until {name} starts, {at}.",
+      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "final-now": "It applies to new orders at once. It cannot be edited or cancelled. To correct it, schedule another version."
     },
-    "built-in-dialog": {
-      "title": "Go back to the built-in rates?",
-      "body": "The built-in rates apply to new orders only. {rate}. The tax already frozen on existing orders does not change. The change is recorded in the audit log.",
-      "confirm": "Use built-in rates",
-      "done": "The built-in rates are in force."
+    "schedule": {
+      "title": "Schedule {name}?",
+      "changes": "What changes",
+      "starts": "Starts",
+      "orders": "Orders placed before this keep their tax.",
+      "confirm": "Schedule",
+      "back": "Back",
+      "done": "{name} is scheduled.",
+      "reason-help": "Say why, for example which letter of the tax adviser it follows. Do not write personal details."
     },
-    "delete-dialog": {
-      "title": "Delete {name}?",
-      "body": "This cannot be undone. Orders that already used it keep their tax.",
-      "type-label": "Type the strategy name to confirm",
-      "confirm": "Delete strategy",
-      "done": "Strategy deleted."
+    "cancel": {
+      "title": "Cancel {name}?",
+      "changes": "What happens",
+      "effect": "This version will never start, and it cannot be scheduled again. On its start day, the tax stays as in {before}.",
+      "starts": "Would have started",
+      "orders": "No order was charged by it.",
+      "confirm": "Cancel version",
+      "back": "Back",
+      "done": "{name} is cancelled.",
+      "reason-help": "Say why it should not start. Do not write personal details."
     },
-    "cancel": "Cancel",
+    "discard": {
+      "title": "Discard {name}?",
+      "body": "The draft is deleted. It charged nothing. This cannot be undone.",
+      "confirm": "Discard draft",
+      "keep": "Keep draft",
+      "done": "Draft discarded."
+    },
+    "view": {
+      "last-changed": "Last changed",
+      "scheduled": "Scheduled by",
+      "cancelled": "Cancelled by",
+      "reason": "Reason",
+      "by-at": "{name}, {at}",
+      "close": "Close"
+    },
+    "try": {
+      "title": "Try an amount",
+      "amount-with": "Price with tax ({currency})",
+      "amount-without": "Price without tax ({currency})",
+      "amount-invalid": "Enter an amount, for example 11.00.",
+      "category": "Tax category",
+      "no-category": "No tax category",
+      "seller": "Is the seller registered for tax?",
+      "seller-yes": "Yes",
+      "seller-no": "No",
+      "seller-unknown": "Not known (taxed as if registered)",
+      "commission": "Commission (%)",
+      "version": "Compare with",
+      "no-version": "Nothing, only the rates in force",
+      "work-out": "Work it out",
+      "close": "Close",
+      "answer": "Tax and commission of this amount",
+      "now": "In force: {name}",
+      "rate": "Tax rate",
+      "tax": "Tax",
+      "net": "Price without tax",
+      "gross": "Price with tax",
+      "commission-figure": "Commission",
+      "about": "For goods only. The tax on delivery is not included."
+    },
     "error": {
-      "invalid": "The strategy was refused. Check the name and the rates.",
-      "active": "This strategy is in force. Activate another one or the built-in rates first.",
-      "not-found": "This strategy no longer exists. The list was refreshed.",
+      "invalid": "The rates were refused. Check the fields and try again.",
+      "missing-category": "This draft has no rate for a new tax category. Edit it, then schedule it.",
+      "start-invalid": "Choose a start day after today, within 10 years.",
+      "changed": "The rates changed meanwhile. Nothing was saved. Look at them again before you confirm.",
+      "started": "This version has started, or starts within a minute, so it cannot be cancelled. Schedule a new version instead.",
+      "start-passed": "The start day of this draft has passed. Edit it and choose a later day.",
+      "start-taken": "Another version starts at the same moment. Edit this draft and choose another day.",
+      "too-many-drafts": "There are too many drafts. Discard one first.",
+      "not-found": "This version no longer exists.",
       "throttled": "Too many attempts. Wait a moment and try again.",
       "csrf": "Your session needs a refresh. Reload the page and try again.",
-      "denied": "Your role cannot change tax strategies.",
-      "unavailable": "Tax is not available right now. Try again shortly.",
-      "unknown": "Something went wrong. Try again."
+      "denied": "Your role cannot do this.",
+      "unavailable": "Tax is not available right now. Nothing was saved. Try again shortly.",
+      "unknown": "Something went wrong. Try again.",
+      "draft-changed": "This draft was changed meanwhile. Nothing was saved. Close this form and open the draft again."
     }
   },
   "serviceAreas": {
@@ -31292,11 +31428,14 @@
           }
         ]
       },
-      "settings-tax": {
-        "title": "Tax",
-        "about": "How the tax of an order line is worked out.",
+      "settings-tax-rates": {
+        "title": "Tax rates",
+        "about": "The tax rates of this Market, as versions that start on a day.",
         "good": [
-          "A new strategy applies to new orders only; tax already frozen on an order never changes."
+          "A placed order never changes: it keeps the tax it was given.",
+          "A version in force cannot be edited. Prepare a new version and schedule it.",
+          "A scheduled version can be cancelled until it starts.",
+          "Built-in rates count until the first version starts."
         ],
         "related": [
           {
@@ -32544,8 +32683,8 @@
             "href": "/orders"
           },
           {
-            "label": "Tax",
-            "href": "/settings/tax"
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
           }
         ],
         "tabs": [
@@ -34615,11 +34754,13 @@
       "claim-check-unavailable": "The claim check is not available. Try again shortly.",
       "draft-digits": "The text holds digits that are not 0 to 9.",
       "draft-link-changed": "An address differs from the English.",
-      "draft-invisible": "The text holds an invisible sign."
+      "draft-invisible": "The text holds an invisible sign.",
+      "mail-address": "The translation has a link, an address or a phone number that the English does not have.",
+      "mail-secret": "The translation speaks of a code, a password or payment details that the English does not name, or it mixes in letters of another alphabet."
     },
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
-      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
+      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording, or a protected email text) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
       "body-panel": "{count, plural, one {This panel text needs} other {These panel texts need}} a second person and {count, plural, one {was} other {were}} written by someone else. Approve only if the {language} text says the same as the English.",
       "new-claim": "The translation holds a claim word that the English does not have. Read it with care before you approve.",
       "left-out": "{count, plural, one {# text that has to be read by itself was} other {# texts that have to be read one by one were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",

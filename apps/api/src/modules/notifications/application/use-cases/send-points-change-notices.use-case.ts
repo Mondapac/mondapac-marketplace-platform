@@ -184,7 +184,7 @@ export class SendPointsChangeNotices extends UseCase<
         notice,
         pointsUrl,
         locale: policy.formatLocale(context.market),
-        translated: chosen?.messages,
+        translated: chosen,
         edited: await mailTexts.inForce(context.market),
       });
       await transport.send({

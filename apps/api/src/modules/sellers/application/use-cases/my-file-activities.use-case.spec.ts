@@ -191,7 +191,7 @@ describe.each([['AU'], ['ZZ']])('the seller own request for activities in %s', (
       body: { mainActivityId: a, extraActivityIds: [c, b] },
     });
     expect(saved).toEqual(
-      ok({ mainActivityId: a, extraActivityIds: [b, c].sort(), changed: true }),
+      ok({ mainActivityId: a, extraActivityIds: [b, c].sort(), changed: true, version: 2 }),
     );
     expect(t.asked).toEqual([[a, ...[b, c].sort()]]);
     expect(t.assigned.size).toBe(0);
@@ -220,6 +220,22 @@ describe.each([['AU'], ['ZZ']])('the seller own request for activities in %s', (
     expect(file().version).toBe(2);
   });
 
+  it('refuses a page that shows another version of the file, also for the same choice', async () => {
+    const { t, sellerId, a, own } = withSeller();
+    const body = { mainActivityId: a, extraActivityIds: [] };
+    expect(await t.save.execute(own, { body, expectedVersion: 7 })).toEqual(
+      err({ code: 'conflict.stale' }),
+    );
+    expect(t.requests.has(key(market, sellerId))).toBe(false);
+    expect(await t.save.execute(own, { body, expectedVersion: 1 })).toMatchObject({
+      ok: true,
+      value: { changed: true, version: 2 },
+    });
+    expect(await t.save.execute(own, { body, expectedVersion: 1 })).toEqual(
+      err({ code: 'conflict.stale' }),
+    );
+  });
+
   it('saves nothing when another save of the file commits first, or while it is being decided', async () => {
     const { t, sellerId, a, own } = withSeller();
     const at = t.files.key(market, sellerId);
@@ -245,7 +261,9 @@ describe.each([['AU'], ['ZZ']])('the seller own request for activities in %s', (
     const { t, a, b, own } = withSeller();
     await t.save.execute(own, { body: { mainActivityId: a, extraActivityIds: [] } });
     const again = await t.save.execute(own, { body: { mainActivityId: a, extraActivityIds: [] } });
-    expect(again).toEqual(ok({ mainActivityId: a, extraActivityIds: [], changed: false }));
+    expect(again).toEqual(
+      ok({ mainActivityId: a, extraActivityIds: [], changed: false, version: 2 }),
+    );
     expect(t.saves()).toBe(1);
     await t.save.execute(own, { body: { mainActivityId: b, extraActivityIds: [a] } });
     expect(t.saves()).toBe(2);

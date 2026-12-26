@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { readable } from './format.ts';
 
 export type Blocker =
-  'title' | 'type' | 'sku' | 'category' | 'tax' | 'temperature' | 'details' | 'save';
+  'title' | 'type' | 'sku' | 'category' | 'tax' | 'tax-reason' | 'temperature' | 'details' | 'save';
 
 const TONE = { draft: 'neutral', published: 'success' } as const;
 

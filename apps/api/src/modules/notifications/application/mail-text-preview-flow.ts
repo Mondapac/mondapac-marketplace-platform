@@ -59,7 +59,10 @@ const logger = new Logger('MailTextPreview');
 
 export interface MailTextPreviewDependencies extends MailTextDependencies {
   readonly identity: Pick<IdentityFacade, 'ownAdminEmail'>;
-  readonly languages: Pick<LanguagesFacade, 'publishedLanguages' | 'translationCatalogue'>;
+  readonly languages: Pick<
+    LanguagesFacade,
+    'publishedLanguages' | 'translationCatalogue' | 'mailLanguageCount'
+  >;
   readonly previewer: MailPreviewer;
   readonly transport: MailTransport;
   /** Whether Business details name the Market in full, as every marketing mail needs. */
@@ -98,7 +101,7 @@ const MARKETING_TOPIC: Partial<Record<MailTopic, MarketingTopic>> = {
   offers: 'offers',
 };
 
-/** The mail with these words and the registry's samples, translated as a real one would be. */
+/** The mail with these words and the registry's samples, translated as a real one would be: when every part follows them. */
 function sampleMail(
   { mailId, stateId, texts }: TypedNamedMail,
   { edit }: Words,
@@ -109,7 +112,7 @@ function sampleMail(
   const translated =
     texts.family === 'marketing' && !isTranslated('marketing-footer', chosen?.messages)
       ? undefined
-      : chosen?.messages;
+      : chosen;
   // Typed, because it has parts.
   return composeInForce(mailId as MailWithPartsId, stateId, texts.samples, translated, {
     of: () => own,
@@ -206,11 +209,12 @@ export async function previewMailText(
   if (typeof asked !== 'string' || !languages.includes(asked)) {
     return err(invalid('language', 'value'));
   }
-  const messages =
-    asked === standard
+  const catalogue =
+    asked === standard ? null : await deps.languages.translationCatalogue(context, asked);
+  const chosen =
+    catalogue === null
       ? undefined
-      : (await deps.languages.translationCatalogue(context, asked))?.messages;
-  const chosen = messages === undefined ? undefined : { language: asked, messages };
+      : { language: asked, messages: catalogue.messages, follows: catalogue.follows };
 
   let words: Words;
   if (written !== null) words = { from: 'written', edit: written };

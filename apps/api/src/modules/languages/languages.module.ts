@@ -89,6 +89,8 @@ import { ReadMailCatalogue } from './application/use-cases/read-mail-catalogue.u
 import { SaveTranslation } from './application/use-cases/save-translation.use-case';
 import { SyncTranslationKeys } from './application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from './application/use-cases/sync-page-texts.use-case';
+import { CountMailLanguages } from './application/use-cases/count-mail-languages.use-case';
+import { SyncMailText } from './application/use-cases/sync-mail-text.use-case';
 import { ReadPageTexts } from './application/use-cases/read-page-texts.use-case';
 import { ReadReviewedPageKeys } from './application/use-cases/read-reviewed-page-keys.use-case';
 import { ViewTranslationCoverage } from './application/use-cases/view-translation-coverage.use-case';
@@ -179,6 +181,7 @@ const TRANSLATION_PORTS: readonly [keyof TranslationListDependencies, InjectionT
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['manifest', TRANSLATION_MANIFEST_SOURCE],
   ['audit', AUDIT_WRITER],
+  ['stepUp', STEP_UP_CONSUMER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
   ['sheetWriter', SHEET_WRITER],
@@ -402,6 +405,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SyncPageTexts,
       ReadPageTexts,
       ReadReviewedPageKeys,
+      SyncMailText,
+      CountMailLanguages,
     ].map((type) => translationUseCaseProvider(type as TranslationUseCaseClass<unknown>)),
     ...[StartLanguagePreview, RedeemLanguagePreview, ReadLanguagePreview, EndLanguagePreview].map(
       (type) => previewUseCaseProvider(type as PreviewUseCaseClass<unknown>),
@@ -431,6 +436,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SyncPageTexts,
         ReadPageTexts,
         ReadReviewedPageKeys,
+        SyncMailText,
+        CountMailLanguages,
       ],
       useFactory: (
         read: ReadMarketLanguages,
@@ -440,12 +447,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         syncPages: SyncPageTexts,
         readPages: ReadPageTexts,
         reviewed: ReadReviewedPageKeys,
+        syncMail: SyncMailText,
+        countLanguages: CountMailLanguages,
       ) =>
-        new LanguagesFacadeImplementation(read, defaults, catalogue, mailCatalogue, {
-          sync: syncPages,
-          read: readPages,
-          reviewed,
-        }),
+        new LanguagesFacadeImplementation(
+          read,
+          defaults,
+          catalogue,
+          mailCatalogue,
+          { sync: syncPages, read: readPages, reviewed },
+          { sync: syncMail, count: countLanguages },
+        ),
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {

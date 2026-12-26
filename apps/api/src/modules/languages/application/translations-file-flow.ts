@@ -31,13 +31,13 @@ import {
   isAiDraft,
   isUnapprovedAi,
   sameWords,
-  judgeSave,
   KEY_KINDS,
   type AiSource,
   type KeyKind,
   type SaveProblem,
   type TranslationListStatus,
 } from '../domain/translation';
+import { judgeSave } from './judge';
 import { adminAccountId, type FieldIssue } from './languages-flow';
 import type {
   TranslationFilePart,
@@ -228,7 +228,7 @@ function readMeLines(
     'Use Latin digits 0–9. Brand and product names stay in English.',
     'Column G (fingerprint) lets the platform refuse a row if the English changed after this file was made.',
     'Column H shows the status of the text when the file was made. It is information only and is ignored when the file is imported.',
-    'A text with a claim word (a certification, an allergen or a dietary claim) needs a second person to approve it after the import. So do the panel texts about money, certificates, declarations and deleting.',
+    'A text with a claim word (a certification, an allergen or a dietary claim) needs a second person to approve it after the import. So do the panel texts about money, certificates, declarations and deleting, and the protected texts of the emails.',
   ];
 }
 

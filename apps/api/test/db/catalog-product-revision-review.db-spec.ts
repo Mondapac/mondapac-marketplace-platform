@@ -42,6 +42,8 @@ import { FakeClaimEvaluator, allowedDecision } from '../support/catalog-tag-fake
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { PrismaCategoryTaxRuleStore } from '../../src/modules/catalog/infrastructure/prisma-category-tax-rule.store';
+import { PrismaCategoryTreeReader } from '../../src/modules/catalog/infrastructure/prisma-category-tree.reader';
 
 // Catalog slice 10 (product revision review) on PostgreSQL, for both Market fixtures: the seller's
 // submit, then the reviewer's approve and request-changes use cases end to end over the real
@@ -82,6 +84,7 @@ describe.each(TEST_MARKETS)(
     let requestChanges: ProductRevisionRequestChanges;
     let readRevision: ProductRevisionAdminRead;
     let offerStore: PrismaOfferRepository;
+    let taxRules: PrismaCategoryTaxRuleStore;
     let evaluator: FakeClaimEvaluator;
     const certificate = {
       certificateId: uuid7() as Id,
@@ -93,7 +96,7 @@ describe.each(TEST_MARKETS)(
     const reviewClock = new FixedClock(T1);
 
     const policy: CatalogMarketPolicy = {
-      taxCategoryCodes: () => ['t1'],
+      taxCategoryCodes: () => ['t1', 't2', 't3'],
       taxCategories: () => ['t1'].map((code) => ({ code, labelKey: `catalog.tax.${code}` })),
       locales: () => ({ default: 'en', supported: ['en'] }),
       sensitiveChanges: () => ({
@@ -138,7 +141,7 @@ describe.each(TEST_MARKETS)(
       products = new PrismaProductRepository(persistence.service);
       copies = new PrismaWorkingCopyRepository(persistence.service);
       revisions = new PrismaProductRevisionRepository(persistence.service);
-      reader = new PrismaOwnCatalogReader(persistence.service);
+      reader = new PrismaOwnCatalogReader(persistence.service, { taxCategoryCodes: () => [] });
       offerStore = new PrismaOfferRepository(persistence.service, {
         next: <K extends string>() => uuid7() as Id<K>,
       });
@@ -169,19 +172,24 @@ describe.each(TEST_MARKETS)(
          ON CONFLICT DO NOTHING`,
         [market.marketId, market.tenantId],
       );
-      categoryId = uuid7();
-      await insert('platform_categories', {
-        id: categoryId,
-        ...base,
-        slug: `s-${randomUUID().slice(0, 12)}`,
-        parent_id: null,
-        status: 'active',
-        merged_into_id: null,
-        vertical_root_code: null,
-        created_by_kind: 'seed',
-        version: 1,
-        created_at: T0.toString(),
-      });
+      // Products go on a level 3 category (categories C5a): a department, a group, the category.
+      let parentId: string | null = null;
+      for (let level = 1; level <= 3; level += 1) {
+        categoryId = uuid7();
+        await insert('platform_categories', {
+          id: categoryId,
+          ...base,
+          slug: `s-${randomUUID().slice(0, 12)}`,
+          parent_id: parentId,
+          status: 'active',
+          merged_into_id: null,
+          vertical_root_code: null,
+          created_by_kind: 'seed',
+          version: 1,
+          created_at: T0.toString(),
+        });
+        parentId = categoryId;
+      }
 
       const attributes = {
         loadSchema: () =>
@@ -224,6 +232,8 @@ describe.each(TEST_MARKETS)(
           return Promise.resolve();
         },
       };
+      const treeReader = new PrismaCategoryTreeReader(persistence.service);
+      taxRules = new PrismaCategoryTaxRuleStore(persistence.service);
       submit = new SubmitProduct({
         sellerCategories: ALL_CATEGORIES_IN_SCOPE,
         unitOfWork: persistence.unitOfWork,
@@ -231,6 +241,8 @@ describe.each(TEST_MARKETS)(
         workingCopies: copies,
         revisions,
         freeze: new FreezeRevision({
+          categories: treeReader,
+          taxRules,
           revisions,
           familyResolver: fixedFamilyResolver(),
           attributes,
@@ -248,6 +260,8 @@ describe.each(TEST_MARKETS)(
         requests: new PrismaTagReevaluationRequests(persistence.service),
       });
       approve = new ProductRevisionApprove(gate, {
+        treeReader,
+        taxRules,
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,
@@ -275,6 +289,9 @@ describe.each(TEST_MARKETS)(
         clock: reviewClock,
       });
       readRevision = new ProductRevisionAdminRead(gate, {
+        policy,
+        treeReader,
+        taxRules,
         unitOfWork: persistence.unitOfWork,
         products,
         revisions,
@@ -299,7 +316,12 @@ describe.each(TEST_MARKETS)(
           return result.value;
         });
 
-    async function saveCopy(productId: Id<'Product'>, name: string, baseRevisionId: string | null) {
+    async function saveCopy(
+      productId: Id<'Product'>,
+      name: string,
+      baseRevisionId: string | null,
+      extra: Record<string, unknown> = {},
+    ) {
       await inUnit(() =>
         copies.save(market, {
           productId,
@@ -308,6 +330,7 @@ describe.each(TEST_MARKETS)(
             categoryIds: [categoryId],
             taxCategoryCode: 't1',
             storageTemperature: 'ambient',
+            ...extra,
           },
           contentSchemaVersion: 1,
           baseRevisionId: baseRevisionId as Id<'ProductRevision'> | null,
@@ -849,6 +872,7 @@ describe.each(TEST_MARKETS)(
         publishKind: null,
         supersededCause: null,
         reasonCode: 'photos',
+        taxReason: null,
         decidedByKind: 'admin',
         decidedAt: T1.toString(),
       });
@@ -1223,6 +1247,106 @@ describe.each(TEST_MARKETS)(
       expect(rows).toEqual([
         { status: 'active', copy_revision_id: second.value.revisionId, has_badge: true },
       ]);
+    });
+
+    describe('the tax category against the category (ADR-0073 decision 8)', () => {
+      const sellerReason = 'Sold as a treat.';
+      const reviewerReason = 'Checked with the label.';
+      let version = 0;
+      const setRule = async (taxCategoryCode: string | null) => {
+        await inUnit(() =>
+          taxRules.save(market, {
+            categoryId: categoryId as Id<'Category'>,
+            value: {
+              choice: taxCategoryCode === null ? 'seller-chooses' : 'tax-category',
+              taxCategoryCode,
+            },
+            expectedVersion: version,
+            reason: 'A test changes this rule.',
+            accountId: ADMIN,
+            now: T0,
+          }),
+        );
+        version += 1;
+      };
+      afterAll(() => setRule(null));
+
+      const stored = async (revisionId: string) => {
+        const { rows } = await app.query(
+          `SELECT r.tax_reason, r.tax_default_choice, r.tax_default_code, d.tax_reason AS accepted
+             FROM catalog.product_revisions r
+             LEFT JOIN catalog.product_revision_decisions d
+               ON d.market_id = r.market_id AND d.revision_id = r.id
+            WHERE r.market_id = $1 AND r.id = $2`,
+          [market.marketId, revisionId],
+        );
+        return rows[0] as Record<string, string | null>;
+      };
+
+      it('keeps both reasons and the value seen, and never publishes a difference without a reason', async () => {
+        await setRule('t3');
+        const product = await draftedProduct();
+        const productId = product.state.id;
+        const refused = await submit.execute(sellerContext(), { productId, replacePending: false });
+        expect(refused).toMatchObject({
+          ok: false,
+          error: { issues: [{ path: 'taxReason', code: 'required' }] },
+        });
+        await saveCopy(productId, 'Dates', null, { taxReason: sellerReason });
+        const sent = await submit.execute(sellerContext(), { productId, replacePending: false });
+        if (!sent.ok) throw new Error(sent.error.code);
+        const { revisionId } = sent.value;
+        expect(await stored(revisionId)).toEqual({
+          tax_reason: sellerReason,
+          tax_default_choice: 'tax-category',
+          tax_default_code: 't3',
+          accepted: null,
+        });
+
+        // The rule moves on while the version waits: the review shows both values.
+        await setRule('t2');
+        const read = await readRevision.execute(adminContext(), { productId, revisionId });
+        expect(read.ok && read.value.tax).toEqual({
+          categoryDefault: 't2',
+          atSubmit: { taxCategoryCode: 't3' },
+          sellerReason,
+          differs: true,
+        });
+        const at = (await productRow(productId)).version;
+        const input = { productId, revisionId, version: at, checksConfirmed: ALL_CHECKS };
+        expect(await approve.execute(adminContext(), input)).toEqual({
+          ok: false,
+          error: { code: 'review.tax-reason-required' },
+        });
+        expect(await decisionRows(productId)).toEqual([]);
+        expect(
+          await approve.execute(adminContext(), {
+            ...input,
+            taxReason: reviewerReason,
+            taxDefaultSeen: 't2',
+          }),
+        ).toEqual({ ok: true, value: {} });
+        expect(await stored(revisionId)).toMatchObject({ accepted: reviewerReason });
+        const after = await readRevision.execute(adminContext(), { productId, revisionId });
+        expect(after.ok && after.value.history[0]?.decision?.taxReason).toBe(reviewerReason);
+      });
+
+      it('records that the seller had to choose, and follows the category without a reason', async () => {
+        await setRule(null);
+        const free = await submitted();
+        expect(await stored(free.revisionId)).toMatchObject({
+          tax_reason: null,
+          tax_default_choice: 'seller-chooses',
+          tax_default_code: null,
+        });
+        await setRule('t1');
+        const same = await submitted();
+        expect(await stored(same.revisionId)).toMatchObject({
+          tax_reason: null,
+          tax_default_choice: 'tax-category',
+          tax_default_code: 't1',
+        });
+      });
     });
 
     it('pages the pending revisions by submit instant and id', async () => {

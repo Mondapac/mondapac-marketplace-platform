@@ -102,6 +102,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // ADR-0071 decision 6: as the sign-in codes, for a seller sign-up.
+    'identity.seller_sign_up_requests': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
     // docs/design/data/identity.md section 7 (slice 5): ordinary tables, except the keys of a
     // role, which are added or removed and never edited.
     'identity.seller_access': {
@@ -1764,11 +1769,35 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['touched_at'],
     },
-    // Tax: an admin-defined strategy is inserted, changed (name, parameters, active flag) and
-    // removed.
+    // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
+    'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a
+    // trigger holds which step may change what. `active`, `config` and `kind` go with the columns of
+    // the release before (FE-20261225-tax-rates-drop-old-columns).
     'tax.tax_strategies': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['active', 'config', 'kind', 'name', 'updated_at', 'updated_by'],
+      columnUpdate: [
+        'active',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'category_rates_bps',
+        'commission_rate_bps',
+        'config',
+        'default_rate_bps',
+        'delivery_rate_bps',
+        'kind',
+        'name',
+        'schedule_reason',
+        'scheduled_at',
+        'scheduled_by',
+        'starts_at',
+        'starts_now',
+        'status',
+        'updated_at',
+        'updated_by',
+        'version',
+      ],
     },
     // Customers (package 1): a customer adds, changes (sealed content, default flag) and removes
     // their own delivery addresses.
@@ -1873,6 +1902,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'area',
         'claim_word',
+        'code_english',
+        'code_fingerprint',
+        'edited',
         'english',
         'fingerprint',
         'last_release',
@@ -1910,6 +1942,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'languages.translation_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The last revision of a mail's text that its keys follow (email texts plan PR 1.3).
+    'languages.mail_text_syncs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['in_force', 'revision', 'synced_at'],
+    },
     'languages.catalogue_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['bumped_at', 'pending', 'version'],

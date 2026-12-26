@@ -1,3 +1,4 @@
+import { followingDefaults } from '../../../../test/support/followed-texts';
 import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -276,7 +277,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
     const published = (messages: Record<string, string>): TranslationCatalogue => ({
       language: 'fa',
       version: 3,
-      messages,
+      ...followingDefaults(messages),
     });
 
     it('writes the confirmation in the language kept on the profile', async () => {

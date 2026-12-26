@@ -8,6 +8,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { InMemoryAuditTrail } from '../../../../test/support/change-trail-fakes';
+import { followingDefaults, followingTexts } from '../../../../test/support/followed-texts';
 import { MemoryMailTexts } from '../../../../test/support/mail-text-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -22,7 +23,12 @@ import {
   type MailMessage,
   type OutgoingMail,
 } from '../../../platform/mail/mail-transport';
-import { defaultEdit, type EditedMailText } from '../../../platform/mail/texts/edited-text';
+import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
+import {
+  defaultEdit,
+  mailTextsWithDraft,
+  type EditedMailText,
+} from '../../../platform/mail/texts/edited-text';
 import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
 import {
   MAILS,
@@ -113,6 +119,8 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
   let left: number;
   let failure: (message: MailMessage) => Error | null;
   let catalogue: Record<string, string>;
+  /** Translations of an edited text; null: those of the code's English. */
+  let followed: FollowedTexts | null;
   let allowed: (declaration: string) => boolean;
   let deps: MailTextPreviewDependencies;
 
@@ -136,6 +144,7 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
     left = Infinity;
     failure = () => null;
     catalogue = {};
+    followed = null;
     allowed = () => true;
     const base = new ConfigNotificationsPolicy(markets);
     let next = 0x1000;
@@ -161,7 +170,7 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
       identity: { ownAdminEmail: () => Promise.resolve(ownEmail) },
       languages: {
         publishedLanguages: () => Promise.resolve([standard, 'fa']),
-        translationCatalogue: () => Promise.resolve({ messages: catalogue }),
+        translationCatalogue: () => Promise.resolve(followed ?? followingDefaults(catalogue)),
       },
       previewer: mailPreviewer(markets, null),
       transport: {
@@ -280,9 +289,13 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
       expect(view).toMatchObject({ language: 'fa', languages: [standard, 'fa'] });
       expect(view.text).toContain('FA ');
       if (view.html !== null) expect(view.html).toContain('dir="rtl"');
-      // Edited words are sent in the default language until their translations follow (PR 1.3).
+      // Edited words are sent in the default language until their translations follow.
       const text = words(SHIPPED, { heading: 'Mine' });
       expect((await shown({ source: 'written', text, language: 'fa' })).language).toBe(standard);
+      const edited = mailTextsWithDraft(TYPED_MAILS[SHIPPED], text);
+      followed = followingTexts(SHIPPED, edited, catalogue);
+      expect((await shown({ source: 'written', text, language: 'fa' })).language).toBe('fa');
+      expect((await shown({ source: 'default', language: 'fa' })).language).toBe(standard);
     });
 
     it('translates a marketing email with its footer, or not at all', async () => {

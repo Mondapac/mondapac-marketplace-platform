@@ -3,6 +3,7 @@ import type { InvitationKind } from '../../domain/invitation';
 import type { LinkPurpose } from '../../domain/one-time-link';
 import type { CreditConfirmationPolicy } from '../../domain/credit-confirmation';
 import type { EmailCodePolicy } from '../../domain/email-sign-in-code';
+import type { SellerSignUpCodePolicy } from '../../domain/seller-sign-up-request';
 import type { ChallengePolicy } from '../../domain/sign-in-challenge';
 import type { PasswordRules } from '../../domain/password-policy';
 import type { SessionLifetime } from '../../domain/session';
@@ -132,6 +133,13 @@ export interface IdentityMarketPolicy {
    * null when the Market offers no sign-in code, so its routes answer `email-code.unavailable`.
    */
   emailCodePolicy(market: MarketContext): EmailCodePolicy | null;
+
+  /**
+   * ADR-0071 decision 6: the code policy of seller sign-up (`identity.sellerSignUpCode` with
+   * `identity.challenges`); null when the Market offers none, so its routes answer
+   * `access.unavailable`.
+   */
+  sellerSignUpCodePolicy(market: MarketContext): SellerSignUpCodePolicy | null;
 
   /**
    * Marketing 3.1e: the buyer's confirmation before spending store credit; null while the Market

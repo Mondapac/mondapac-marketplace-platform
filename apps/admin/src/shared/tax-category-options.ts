@@ -43,5 +43,10 @@ export function useTaxCategoryOptions(
  */
 export function useTaxValueLabel(sellerChooses: string): (code: string | null) => string {
   const t = useTranslations('catalog.tax');
-  return (code) => (code === null ? sellerChooses : t.has(code) ? t(code) : readable(code));
+  return (code) => {
+    if (code === null) return sellerChooses;
+    // The Market files name the message of `gst_free` `gst-free`.
+    const key = code.replaceAll('_', '-');
+    return t.has(key) ? t(key) : readable(code);
+  };
 }
