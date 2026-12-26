@@ -370,7 +370,7 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
-    "taxRegistrationGate": { "enforced": false },
+    "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,
       "specialDaysMax": 60,

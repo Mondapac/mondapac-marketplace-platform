@@ -4146,6 +4146,7 @@
         "closed": "Buyers can't buy from this seller",
         "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
         "closes": "After that, buyers can't buy from this seller.",
+        "open": "This difference does not stop buyers. The seller sees a warning on its Dashboard.",
         "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
         "reason": {
           "no-answer": "There is no GST answer yet.",

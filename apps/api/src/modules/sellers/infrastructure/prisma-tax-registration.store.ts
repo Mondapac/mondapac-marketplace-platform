@@ -12,7 +12,7 @@ import type {
   TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
 import { identifierIndexKeyOf } from '../domain/business-identifier';
-import { buyingClosedReason } from '../domain/buying-gate';
+import { buyingClosedReason, type BuyingGateRules } from '../domain/buying-gate';
 import {
   TAX_CHECK_RESULTS,
   TAX_SETTLERS,
@@ -150,7 +150,7 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
   async readiness(
     market: MarketContext,
     now: Temporal.Instant,
-    unregisteredMaySell: boolean,
+    rules: BuyingGateRules,
   ): Promise<TaxReadiness> {
     const tx = this.prisma.tx(market);
     const { marketId } = market;
@@ -171,7 +171,7 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
       for (const file of files) {
         counts.approved += 1;
         const facts = inForce.get(file.sellerId as Id<'Seller'>) ?? null;
-        if (buyingClosedReason(facts, now, unregisteredMaySell) !== null) counts.closed += 1;
+        if (buyingClosedReason(facts, now, rules) !== null) counts.closed += 1;
         const standing = facts?.standing ?? null;
         const state = standing === null ? 'not-checked' : standingStateOf(standing);
         if (state === 'differs') counts.differs += 1;
