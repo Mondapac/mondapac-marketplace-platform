@@ -12,7 +12,7 @@ import {
   useMediaQuery,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { kpiMinor, PERIOD_KEY } from '../dashboard/kpi-format.ts';
 import { validateRange, type KpiSelection } from '../dashboard/kpi-range.ts';
 import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
@@ -96,6 +96,7 @@ export function SellerMapPage({
   const activities = useActivityNames();
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const canvas = useRef<SellerMapHandle>(null);
+  const everyActivity = useId();
   const [said, setSpoken] = useState({ text: '', count: 0 });
   // A new element each time: the same words twice are read out twice.
   const setSaid = useCallback(
@@ -129,7 +130,7 @@ export function SellerMapPage({
   );
   const activityName =
     activityId === null ? null : (activities.find(({ id }) => id === activityId)?.name ?? null);
-  const paint = usePaint(view, totals, coverage);
+  const paint = usePaint(view, totals, coverage, coverageFailed);
   const openedSellers = opened?.sellerCount ?? 0;
   const openedTitle =
     opened === null
@@ -234,7 +235,8 @@ export function SellerMapPage({
       );
     const filtered = view === 'sales' ? null : activityId;
     const overlay =
-      sellers > 0 ? null : filtered === null ? (
+      // In Coverage an activity that nobody has here is an answer: every postcode is far.
+      sellers > 0 || (view === 'coverage' && inArea) ? null : filtered === null ? (
         <EmptyState size="compact" icon="map-pin" title={t('empty.title')} body={t('empty.body')} />
       ) : (
         <EmptyState
@@ -352,7 +354,7 @@ export function SellerMapPage({
                   hideLabel
                   // Sales are of every activity (ADR-0074, 7.1); the choice waits for the other views.
                   disabled={view === 'sales'}
-                  title={view === 'sales' ? t('sales.every-activity') : undefined}
+                  describedBy={view === 'sales' ? everyActivity : undefined}
                   value={view === 'sales' ? '' : (activityId ?? '')}
                   options={[
                     { value: '', label: t('activity-all') },
@@ -375,8 +377,10 @@ export function SellerMapPage({
             </div>
           ) : null}
         </div>
-        {view === 'sales' && activityId !== null ? (
-          <p className="text-sm text-fg-muted">{t('sales.every-activity')}</p>
+        {view === 'sales' && (activities.length > 0 || activityId !== null) ? (
+          <p id={everyActivity} className="text-sm text-fg-muted">
+            {t('sales.every-activity')}
+          </p>
         ) : null}
         {view === 'coverage' && !inArea ? (
           <p className="text-sm text-fg-secondary">{t('coverage.choose-area')}</p>
@@ -452,6 +456,12 @@ export function SellerMapPage({
                     postcodeLabel={totals.settings.postcodeLabel}
                     distances={totals.settings.coverage}
                     activity={activityName}
+                    waitingHref={sellersHref(
+                      { status: 'waiting' },
+                      at,
+                      shown.activityId,
+                      shown.period,
+                    )}
                     onShow={showQuiet}
                     onCoverage={openCoverage}
                   />
@@ -495,7 +505,7 @@ export function SellerMapPage({
         fields={refusals}
         canExport={false}
         hrefOf={(next) => mapHref(place, activityId, next, view)}
-        off={view === 'coverage' && valid ? t('coverage.no-period') : undefined}
+        off={view === 'coverage' && at.area !== null && valid ? t('coverage.no-period') : undefined}
       >
         {/* Figures of the period or activity before are dimmed until the new ones are here. */}
         <div
@@ -517,6 +527,7 @@ function usePaint(
   view: MapView,
   totals: MapTotals | null,
   coverage: MapCoverage | null,
+  coverageFailed: boolean,
 ): MapPaint | null {
   const t = useTranslations('analytics.seller-map');
   const locale = useLocale();
@@ -563,6 +574,24 @@ function usePaint(
         legend: <SalesLegend amounts={amounts} currency={currency} />,
       };
     }
+    // Without its figures a view never falls back to the circles by status, which answer another
+    // question; the circles of Sales stay as the way to a place.
+    if (view === 'sales') {
+      return {
+        circles: { toneOf: () => 'unknown', textOf: () => t('money-failed') },
+        legend: <p className="text-sm text-fg">{t('money-failed')}</p>,
+      };
+    }
+    if (view === 'coverage' && totals.scope.level === 'area' && coverage === null) {
+      return {
+        circles: null,
+        legend: (
+          <p className="text-sm text-fg">
+            {t(coverageFailed ? 'coverage.failed' : 'coverage.loading')}
+          </p>
+        ),
+      };
+    }
     if (view === 'coverage' && coverage !== null) {
       const bands = bandsOf(coverage);
       const distances = new Map(coverage.postcodes.map((one) => [one.postcode, one.distance]));
@@ -585,5 +614,5 @@ function usePaint(
       };
     }
     return null;
-  }, [view, totals, coverage, t, locale, distance]);
+  }, [view, totals, coverage, coverageFailed, t, locale, distance]);
 }

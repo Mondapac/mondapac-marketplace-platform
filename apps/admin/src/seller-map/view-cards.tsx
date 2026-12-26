@@ -12,7 +12,7 @@ import { amountOf, MAX_RINGED, stepOf, type PaintTone } from './layers.ts';
 import { Swatch } from './paint-layer.tsx';
 import { postcodesHref, type MapPlace } from './place.ts';
 import { CELL, HEAD, ROW_LINK, SideCard, PlaceLink } from './side-cards.tsx';
-import type { Figures, MapCoverage, MapTotals } from './types.ts';
+import { sellersOf, type Figures, type MapCoverage, type MapTotals } from './types.ts';
 
 /** How many postcodes stand under the map; "Show all" has the rest. */
 const TOP = 5;
@@ -75,7 +75,7 @@ export function SalesLegend({
         </>
       )}
       {[...amounts.values()].includes(null) ? (
-        <LegendLine tone="unknown">{t('too-few')}</LegendLine>
+        <LegendLine tone="unknown">{t('too-few-alone')}</LegendLine>
       ) : null}
     </ul>
   );
@@ -180,6 +180,14 @@ export function SalesCard({
     </p>
   );
   const note = <p className={NOTE}>{t('sales.note')}</p>;
+  // In the total, and in no place: without this line the table and the total would disagree.
+  const offMap = totals.notOnMap;
+  const notOnMap =
+    (amountOf(offMap.money) ?? sellersOf(offMap.counts)) > 0 ? (
+      <p className="mt-2 text-sm text-fg-secondary">
+        {t('sales.not-on-map', { amount: sum(offMap) })}
+      </p>
+    ) : null;
 
   if (scope.level === 'area' && postcodes !== null) {
     const sold = postcodes
@@ -218,6 +226,7 @@ export function SalesCard({
             </a>
           </p>
         )}
+        {notOnMap}
         {note}
       </SideCard>
     );
@@ -275,6 +284,7 @@ export function SalesCard({
           )}
         </Table>
       )}
+      {notOnMap}
       {scope.level === 'area' ? <p className={NOTE}>{t('sales.no-postcodes')}</p> : null}
       {note}
     </SideCard>
@@ -348,21 +358,29 @@ export function CoverageCard({
         (b.distance ?? Infinity) - (a.distance ?? Infinity) || (a.postcode < b.postcode ? -1 : 1),
     );
   const councils = settings.councilLabel !== null && far.some(({ council }) => council !== null);
-  const seller = activity ?? t('coverage.any-seller');
+  const nearest =
+    activity === null ? t('coverage.nearest') : t('coverage.nearest-activity', { activity });
   const limit = distance(distances.far, distances.unit);
   return (
-    <SideCard title={t('coverage.none-within', { seller, distance: limit })}>
+    <SideCard
+      title={
+        far.length === 0
+          ? nearest
+          : activity === null
+            ? t('coverage.none-within', { distance: limit })
+            : t('coverage.none-within-activity', { activity, distance: limit })
+      }
+    >
       {far.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          {t('coverage.all-within', { seller, distance: limit })}
+          {t('coverage.all-within', {
+            label: settings.postcodeLabel.toLowerCase(),
+            distance: limit,
+          })}
         </p>
       ) : (
         <Table
-          columns={[
-            settings.postcodeLabel,
-            ...(councils ? [settings.councilLabel] : []),
-            t('coverage.nearest', { seller }),
-          ]}
+          columns={[settings.postcodeLabel, ...(councils ? [settings.councilLabel] : []), nearest]}
         >
           {far.slice(0, TOP).map((row) => (
             <Row

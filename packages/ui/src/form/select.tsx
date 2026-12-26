@@ -20,6 +20,8 @@ export interface SelectProps extends Omit<
   readonly placeholder?: string;
   readonly help?: string;
   readonly error?: string | undefined;
+  /** The id of a text elsewhere on the page that explains the field, such as why it is off. */
+  readonly describedBy?: string | undefined;
   /** Keeps the label for screen readers only: a field in a table whose column header names it. */
   readonly hideLabel?: boolean;
   /** The select element, for a caller that moves focus to it. */
@@ -33,6 +35,7 @@ export function Select({
   placeholder,
   help,
   error,
+  describedBy: explainedBy,
   hideLabel = false,
   className,
   ...rest
@@ -40,7 +43,9 @@ export function Select({
   const id = useId();
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
-  const describedBy = [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ');
+  const describedBy = [help ? helpId : null, error ? errorId : null, explainedBy]
+    .filter(Boolean)
+    .join(' ');
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
@@ -51,7 +56,7 @@ export function Select({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
         className={[
-          'h-(--mp-size-control) w-full rounded-md border bg-surface px-3 text-fg',
+          'h-(--mp-size-control) w-full rounded-md border bg-surface px-3 text-fg disabled:cursor-not-allowed disabled:opacity-60',
           error ? 'border-critical-solid' : 'border-line-input',
           className ?? '',
         ]

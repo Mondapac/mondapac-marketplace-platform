@@ -116,3 +116,43 @@ it('keeps such a search out of a saved filter', () => {
   expect(payloadOf(config, query)).not.toHaveProperty('q');
   expect(payloadOf({ ...config, search: { max: 10 } }, query)).toHaveProperty('q', 'secret');
 });
+
+it('starts again at the first page, with nothing ticked, when the body changes', async () => {
+  const things = ['one', 'two'].map((id) => ({ id }));
+  callApi.mockImplementation((_method: string, path: string, body?: { page?: number }) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      body: path.startsWith('lists/')
+        ? { items: [], canShare: false }
+        : {
+            items: things,
+            total: 60,
+            page: body?.page,
+            pageSize: 25,
+            paging: 'pages',
+            hasNext: true,
+          },
+    }),
+  );
+  const list = (period: string) => (
+    <PagedSuperList
+      config={{ ...config, exportEndpoint: 'x', postBody: { period } }}
+      paging="pages"
+      accountId="a"
+      marketId="ZZ"
+      csrfToken="t"
+      runtime={runtime}
+    />
+  );
+  const { rerender } = render(list('30d'));
+  await screen.findByText('one');
+  fireEvent.click(screen.getByRole('button', { name: /next/i }));
+  await waitFor(() => expect(asked().at(-1)![2]).toMatchObject({ page: 2 }));
+  const box = () => screen.getAllByRole<HTMLInputElement>('checkbox')[1]!;
+  fireEvent.click(box());
+  expect(box().checked).toBe(true);
+  rerender(list('today'));
+  await waitFor(() => expect(asked().at(-1)![2]).toMatchObject({ period: 'today', page: 1 }));
+  expect(box().checked).toBe(false);
+});

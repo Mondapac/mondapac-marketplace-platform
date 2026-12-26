@@ -33,9 +33,27 @@ function Hatch({ id, scale = 1 }: { readonly id: string; readonly scale?: number
     </defs>
   );
 }
-const useHatch = (): string => `hatch-${useId().replace(/[^A-Za-z0-9]/g, '')}`;
-const fillOf = (tone: PaintTone, hatch: string): string =>
-  tone === 'sales-none' ? `url(#${hatch})` : colourOf(tone);
+/** An amount that is not shown: dots, so that it is not taken for the lightest step. */
+function Dots({ id, scale = 1 }: { readonly id: string; readonly scale?: number }) {
+  return (
+    <defs>
+      <pattern
+        id={id}
+        width="5"
+        height="5"
+        patternUnits="userSpaceOnUse"
+        patternTransform={`scale(${scale})`}
+      >
+        <rect width="5" height="5" className="seller-map-hatch-ground" />
+        <circle cx="2.5" cy="2.5" r="1.1" className="seller-map-dots-dot" />
+      </pattern>
+    </defs>
+  );
+}
+const usePattern = (): string => `pattern-${useId().replace(/[^A-Za-z0-9]/g, '')}`;
+const isPattern = (tone: PaintTone): boolean => tone === 'sales-none' || tone === 'unknown';
+const fillOf = (tone: PaintTone, pattern: string): string =>
+  isPattern(tone) ? `url(#${pattern})` : colourOf(tone);
 
 /** A circle filled with a colour of the map, in place of the ring by status. */
 export function PaintedCircle({
@@ -45,11 +63,12 @@ export function PaintedCircle({
   readonly tone: PaintTone;
   readonly radius: number;
 }) {
-  const hatch = useHatch();
+  const pattern = usePattern();
   return (
     <>
-      {tone === 'sales-none' ? <Hatch id={hatch} /> : null}
-      <circle r={radius} style={{ fill: fillOf(tone, hatch) }} className="seller-map-painted" />
+      {tone === 'sales-none' ? <Hatch id={pattern} /> : null}
+      {tone === 'unknown' ? <Dots id={pattern} /> : null}
+      <circle r={radius} style={{ fill: fillOf(tone, pattern) }} className="seller-map-painted" />
     </>
   );
 }
@@ -73,7 +92,8 @@ export function PaintLayer({
   readonly size: Size;
   readonly onOpen: (postcode: string) => void;
 }) {
-  const hatch = useHatch();
+  const pattern = usePattern();
+  const dots = `${pattern}-dots`;
   const painted = useMemo(
     () =>
       shapes.flatMap(({ postcode, shape }) => {
@@ -90,7 +110,8 @@ export function PaintLayer({
       height={size.height}
       className="pointer-events-none absolute inset-0 block"
     >
-      <Hatch id={hatch} scale={2 ** (PATH_ZOOM - view.zoom)} />
+      <Hatch id={pattern} scale={2 ** (PATH_ZOOM - view.zoom)} />
+      <Dots id={dots} scale={2 ** (PATH_ZOOM - view.zoom)} />
       <g transform={pathTransform(origin, view, size)}>
         {painted.map(({ postcode, tone, path }) => (
           <path
@@ -100,7 +121,7 @@ export function PaintLayer({
             fillRule="evenodd"
             vectorEffect="non-scaling-stroke"
             onClick={() => onOpen(postcode)}
-            style={{ fill: fillOf(tone, hatch) }}
+            style={{ fill: fillOf(tone, tone === 'unknown' ? dots : pattern) }}
             className="seller-map-paint pointer-events-auto cursor-pointer"
           >
             <title>{titleOf(postcode)}</title>
@@ -159,8 +180,11 @@ export function Swatch({ tone }: { readonly tone: PaintTone }) {
   return (
     <span
       aria-hidden="true"
-      className={`h-3 w-4 shrink-0 rounded-xs border border-line ${tone === 'sales-none' ? 'seller-map-hatch' : ''}`}
-      {...(tone === 'sales-none' ? {} : { style: { background: colourOf(tone) } })}
+      className={`h-3 w-4 shrink-0 rounded-xs border border-line ${tone === 'sales-none' ? 'seller-map-hatch' : tone === 'unknown' ? 'seller-map-dots' : ''}`}
+      {...(isPattern(tone)
+        ? {}
+        : // As see-through as the paint of the map.
+          { style: { background: `color-mix(in srgb, ${colourOf(tone)} 82%, transparent)` } })}
     />
   );
 }

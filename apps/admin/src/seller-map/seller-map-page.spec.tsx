@@ -51,6 +51,7 @@ const base = {
   total: { counts: counts(), money: null },
   otherAreas: null,
   areaPostcodes: null,
+  notOnMap: { counts: counts({ approved: 0 }), money: null },
   withoutCircle: 0,
   postcodesWithSeller: 2,
   postcodesInScope: 7,

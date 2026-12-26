@@ -17,7 +17,8 @@ import type {
   PagedListConfig,
 } from '../shared/paged-list/types.ts';
 import { useDistance } from './distance.ts';
-import { sellersHref, type MapPlace } from './place.ts';
+import { mapHref, sellersHref, type MapPlace } from './place.ts';
+import { LINK } from './side-cards.tsx';
 import {
   MAP_POSTCODES_EXPORT_PATH,
   MAP_POSTCODES_PATH,
@@ -256,9 +257,21 @@ export function PostcodesList({
   const opensAt = tab === 'far' && products ? 'far' : tab === 'sales' && money ? 'sales' : 'all';
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {facts === null ? null : (
-        <p className="text-sm text-fg-secondary">{t('area', { area: facts.areaName })}</p>
-      )}
+      <nav aria-label={t('trail')}>
+        <ol className="flex flex-wrap items-center gap-x-2 text-sm">
+          <li className="flex items-center gap-2">
+            <a className={LINK} href={mapHref(place, activityId, period)}>
+              {t('map')}
+            </a>
+            <span aria-hidden="true" className="text-fg-muted">
+              {'\u203a'}
+            </span>
+          </li>
+          <li aria-current="page" className="font-semibold text-fg">
+            {facts?.areaName ?? '\u2026'}
+          </li>
+        </ol>
+      </nav>
       <PagedSuperList
         config={config}
         paging={paging}
@@ -275,6 +288,7 @@ export function PostcodesList({
         }}
         onAnswer={onAnswer}
       />
+      <p className="text-xs text-fg-muted">{t('note')}</p>
     </div>
   );
 }

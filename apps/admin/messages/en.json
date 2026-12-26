@@ -678,11 +678,13 @@
         "highest": "Highest sales",
         "total": "{place}: {amount}",
         "gmv": "GMV",
-        "others": "Other places, together",
+        "others": "Other places",
         "nothing": "Nothing was sold here in the period.",
         "note": "Sales count where the seller is, not the buyer: goods sold in the period, with tax, before refunds.",
         "no-postcodes": "Sales by postcode need access to business details.",
-        "every-activity": "Sales always count every business activity."
+        "every-activity": "Sales always count every business activity.",
+        "too-few-alone": "Too few sellers to show alone",
+        "not-on-map": "Sellers not on the map: {amount}"
       },
       "coverage": {
         "legend": "Distance by colour",
@@ -693,37 +695,39 @@
         "dot": "A {label} with a seller",
         "dot-with-circles": "A {label} with a seller, with circles of {near} and {far}",
         "note": "A straight line between the middles of two {label}s, not a delivery promise. Counted are approved sellers with a product on sale.",
-        "any-seller": "seller",
-        "none-within": "No {seller} within {distance}",
-        "all-within": "Every place has one within {distance}.",
-        "nearest": "Nearest {seller}",
+        "none-within": "No seller within {distance}",
+        "all-within": "Every {label} has one within {distance}.",
+        "nearest": "Nearest seller",
         "nowhere": "None",
         "away": "{distance} to the nearest seller",
         "choose-area": "Coverage is measured inside one service area. Choose one on the map or in the table.",
         "no-period": "Coverage is as of now, so the period does not apply.",
         "failed": "The distances could not be loaded.",
-        "loading": "Loading the distances"
+        "loading": "Loading the distances",
+        "none-within-activity": "{activity}: none within {distance}",
+        "nearest-activity": "Nearest seller ({activity})"
       },
       "worth": {
         "title": "Worth a look",
         "quiet": "{count, plural, one {# approved seller} other {# approved sellers}} in {place} had no order in the period",
-        "far": "{count, plural, one {# {label} has} other {# {label}s have}} no {seller} within {distance}",
+        "far": "{count, plural, one {# {label} has} other {# {label}s have}} no seller within {distance}",
         "waiting": "{count, plural, one {# seller waits} other {# sellers wait}} for approval in {place}",
         "show": "Show on map",
         "open-coverage": "Open coverage",
-        "open-queue": "Open the queue"
-      }
+        "open-waiting": "Open the list",
+        "far-activity": "{activity}: {count, plural, one {# {label} has} other {# {label}s have}} none within {distance}"
+      },
+      "shapes-failed": "The map could not draw the colours. The table below has the same distances."
     },
     "seller-map-postcodes": {
       "title": "Postcodes by distance and sales",
       "back": "Back to the map",
-      "area": "{area}. Distances are as of now. Sales are of the chosen period and of every business activity.",
       "no-area": "Open this list from the Sales or Coverage view of a service area.",
       "no-access": "You need access to business details to see figures by postcode.",
       "tabs": "Postcode views",
       "tab": {
         "all": "All",
-        "far": "Nobody close",
+        "far": "No seller nearby",
         "sales": "With sales"
       },
       "search": {
@@ -792,7 +796,7 @@
         "body": "The map has no postcodes for this service area.",
         "no-match": "No postcodes match",
         "no-match-help": "Change the search or the filters, or clear them.",
-        "view-far": "Every postcode has a seller close by.",
+        "view-far": "Every postcode has a seller nearby.",
         "view-sales": "Nothing was sold here in the period."
       },
       "select": {
@@ -820,7 +824,7 @@
       },
       "export": {
         "title": "Export postcodes",
-        "body": "The file holds every postcode the current view, search and filters match, in the list’s order: the postcode, its council area and the distance to the nearest seller. No sales and no store names.",
+        "body": "The file holds every postcode the current view, search and filters match: the postcode, its council area and the distance to the nearest seller. No sales and no store names.",
         "body-selected": "{count, plural, one {The file holds the # postcode you ticked} other {The file holds the # postcodes you ticked}}: the postcode, its council area and the distance to the nearest seller.",
         "legend": "File format",
         "csv": "CSV",
@@ -834,7 +838,10 @@
         "too-large": "More than {max} postcodes match. Narrow the filter and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       },
-      "retry": "Try again"
+      "retry": "Try again",
+      "trail": "Where this list is",
+      "map": "Seller map",
+      "note": "Distances are as of now. Sales are of the chosen period and of every business activity."
     }
   },
   "home": {

@@ -112,7 +112,10 @@ it('opens at the farthest from the Coverage view, asked once and by POST', async
   render(page('far', ALL, ACTIVITY));
   const nobody = await screen.findByRole('row', { name: /Z1A/ });
   expect(nobody.textContent).toContain('None');
-  expect(screen.getByText(/^Zed City\. Distances are as of now/)).toBeTruthy();
+  expect(screen.getByRole('navigation', { name: 'Where this list is' }).textContent).toContain(
+    'Zed City',
+  );
+  expect(screen.getByText(/^Distances are as of now/)).toBeTruthy();
   await screen.findByRole('columnheader', { name: 'Zip code' });
   const lists = call.mock.calls.filter(([, path]) => path.endsWith('postcodes/list'));
   expect(lists.map(([method, path, , token]) => [method, path, token])).toEqual([
@@ -178,7 +181,7 @@ it('offers neither distance nor sales without their keys', async () => {
   await screen.findByRole('row', { name: /Z1A/ });
   expect(asked()[0]).toMatchObject({ view: 'all', sort: 'postcode' });
   expect(asked()[0]).not.toHaveProperty('activityId');
-  expect(screen.queryByRole('tab', { name: 'Nobody close' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'No seller nearby' })).toBeNull();
   expect(screen.queryByRole('columnheader', { name: /GMV|Nearest seller/ })).toBeNull();
   expect(screen.queryByRole('group', { name: 'Period' })).toBeNull();
   expect(screen.queryByRole('checkbox')).toBeNull();

@@ -112,6 +112,8 @@ export interface MapTotals {
   readonly total: Figures;
   readonly rowKind: 'region' | 'area' | 'council' | null;
   readonly rows: readonly MapRow[];
+  /** Sellers of the level in no row; their sales are part of `total`. */
+  readonly notOnMap: Figures;
   /** The sales of the rows with too few selling sellers, in one sum; null when there are none. */
   readonly otherAreas: KpiMoney | null;
   readonly withoutCircle: number;

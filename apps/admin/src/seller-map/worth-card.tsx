@@ -4,9 +4,6 @@ import { ROW_LINK, SideCard } from './side-cards.tsx';
 import type { Distances } from './types.ts';
 import type { WorthLine } from './worth.ts';
 
-/** Where new sellers wait, oldest first: the queue of the menu. */
-const QUEUE_HREF = '/sellers?tab=awaiting-review';
-
 /** Up to three things to look at, each with the button that goes there. */
 export function WorthCard({
   lines,
@@ -14,6 +11,7 @@ export function WorthCard({
   postcodeLabel,
   distances,
   activity,
+  waitingHref,
   onShow,
   onCoverage,
 }: {
@@ -24,6 +22,8 @@ export function WorthCard({
   readonly distances: Distances;
   /** The chosen business activity; null: any. */
   readonly activity: string | null;
+  /** The sellers of the last line, in the Sellers list. */
+  readonly waitingHref: string;
   readonly onShow: (target: Extract<WorthLine, { kind: 'quiet' }>['target']) => void;
   readonly onCoverage: () => void;
 }) {
@@ -42,21 +42,24 @@ export function WorthCard({
                     count: line.count,
                     place:
                       'postcode' in line.target
-                        ? t('postcode-title', { label: postcodeLabel, postcode: line.name })
+                        ? t('postcode-title', {
+                            label: postcodeLabel.toLowerCase(),
+                            postcode: line.name,
+                          })
                         : line.name,
                   })
                 : line.kind === 'far'
-                  ? t('worth.far', {
+                  ? t(activity === null ? 'worth.far' : 'worth.far-activity', {
                       count: line.count,
                       label: postcodeLabel.toLowerCase(),
-                      seller: activity ?? t('coverage.any-seller'),
                       distance: distance(distances.far, distances.unit),
+                      ...(activity === null ? {} : { activity }),
                     })
                   : t('worth.waiting', { count: line.count, place })}
             </p>
             {line.kind === 'waiting' ? (
-              <a className={ROW_LINK} href={QUEUE_HREF}>
-                {t('worth.open-queue')}
+              <a className={ROW_LINK} href={waitingHref}>
+                {t('worth.open-waiting')}
               </a>
             ) : (
               <button

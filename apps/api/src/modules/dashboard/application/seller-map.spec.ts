@@ -1176,6 +1176,9 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
           : 'ZIP code,District,Distance to the nearest seller (mi)',
       );
       expect(rows).toHaveLength((await listed(ALL)).total!);
+      // Not in the order of the sales, which would tell their ranking.
+      const written = rows.map((row) => row.split(',')[0]!);
+      expect(written).toEqual([...written].sort());
       expect(await file([near])).toEqual([
         header,
         code === 'AU' ? `${near},0` : `${near},West Zed,0`,

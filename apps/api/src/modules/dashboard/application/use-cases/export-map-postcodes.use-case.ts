@@ -61,6 +61,10 @@ export class ExportMapPostcodes extends UseCase<
     const { settings } = selected.value;
     const asked = postcodes === null ? null : new Set(postcodes);
     const rows = selected.value.rows.filter(({ postcode }) => asked?.has(postcode) ?? true);
+    // In the order of the sales the file would tell their ranking to whoever is sent it.
+    if (selection.sort === 'gmv') {
+      rows.sort((a, b) => (a.postcode < b.postcode ? -1 : a.postcode > b.postcode ? 1 : 0));
+    }
     const fits = checkExportSize(rows.length, rows.length);
     if (!fits.ok) return fits;
     const councils = settings.councilLabel;

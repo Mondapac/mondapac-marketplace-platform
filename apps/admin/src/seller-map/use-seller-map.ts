@@ -283,10 +283,14 @@ export function useSellerMap(
     [read, hrefNow, show, settle],
   );
 
+  /** The page itself goes back from the entry of an opened postcode to the level under it. */
+  const closing = useRef(false);
   const closeOpened = useCallback(() => {
     openCall.current += 1;
     show(null);
-    if (markOf(window.history.state) !== null) window.history.back();
+    if (markOf(window.history.state) === null) return;
+    closing.current = true;
+    window.history.back();
   }, [show]);
 
   /** Another page of the opened postcode's sellers, or the same again. */
@@ -322,6 +326,11 @@ export function useSellerMap(
   useEffect(() => {
     readAddress();
     const back = (event: PopStateEvent) => {
+      if (closing.current && markOf(event.state) === null) {
+        // The entry of the level is as old as the postcode's: what was chosen since then stays.
+        window.history.replaceState(event.state, '', hrefNow(placeNow.current));
+      }
+      closing.current = false;
       readAddress();
       const mark = markOf(event.state);
       const postcode = mark === null ? undefined : marks.current.get(mark);
@@ -335,7 +344,7 @@ export function useSellerMap(
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, [readAddress, read, show]);
+  }, [readAddress, read, show, hrefNow]);
 
   // Another period or activity: the opened postcode is read again for it.
   const askedKey = `${periodKey}|${counted}`;

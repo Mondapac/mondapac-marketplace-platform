@@ -325,7 +325,22 @@ export function PagedSuperList<Row>({
   }, [loadCounts, filtersKey, refreshKey]);
 
   // A new tab, search, filter or sort is another list: the selection does not follow it.
-  const listKey = JSON.stringify([query.tab, query.q, query.filters, query.sort, query.direction]);
+  // So is another body of a list asked by POST (its period), which starts at its first page again.
+  const bodyKey = JSON.stringify(config.postBody ?? null);
+  const listKey = JSON.stringify([
+    query.tab,
+    query.q,
+    query.filters,
+    query.sort,
+    query.direction,
+    bodyKey,
+  ]);
+  const seenBody = useRef(bodyKey);
+  useEffect(() => {
+    if (seenBody.current === bodyKey) return;
+    seenBody.current = bodyKey;
+    goToPage(1);
+  }, [bodyKey, goToPage]);
   const rows = answer?.items;
   const pageIds = useMemo(() => rows?.map(config.rowId) ?? [], [rows, config]);
   const selection = useRowSelection(pageIds, SELECTION_MAX, listKey);

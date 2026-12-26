@@ -35,10 +35,15 @@ export const amountOf = (
   money: { readonly status: string; readonly gmvWithTax: KpiMoney | null } | null,
 ): number | null => (money?.gmvWithTax == null ? null : Number(money.gmvWithTax.amountMinor));
 
-/** The amounts of a level, by the code of its place: what the circles and the steps are made of. */
-export function salesOf({ rows, postcodes }: MapTotals): ReadonlyMap<string, number | null> {
+/**
+ * The amounts of a level, by the code of its place: what is painted, so what the steps are made of.
+ * Of a service area only its postcodes, since a sum of a council would make them all look small.
+ */
+export function salesOf({ scope, rows, postcodes }: MapTotals): ReadonlyMap<string, number | null> {
   return new Map([
-    ...rows.flatMap(({ code, money }) => (code === null ? [] : [[code, amountOf(money)] as const])),
+    ...(scope.level === 'area' && postcodes !== null ? [] : rows).flatMap(({ code, money }) =>
+      code === null ? [] : [[code, amountOf(money)] as const],
+    ),
     ...(postcodes ?? []).map(({ postcode, money }) => [postcode, amountOf(money)] as const),
   ]);
 }

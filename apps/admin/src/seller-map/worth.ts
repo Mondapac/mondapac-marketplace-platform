@@ -55,14 +55,15 @@ function quietest({ scope, rowKind, rows, postcodes }: MapTotals): Quiet | null 
 
 /**
  * The lines, in a fixed order. `coverage` null: not a service area, or not for this session. A day is
- * too short to call a seller quiet, so Today has no such line.
+ * too short to call a seller quiet, so a single day has no such line.
  */
 export function worthALook(
   totals: MapTotals,
   coverage: MapCoverage | null,
   period: KpiSelection,
 ): readonly WorthLine[] {
-  const quiet = totals.selling === 'known' && period.id !== 'today' ? quietest(totals) : null;
+  const oneDay = period.id === 'today' || (period.id === 'custom' && period.from === period.to);
+  const quiet = totals.selling === 'known' && !oneDay ? quietest(totals) : null;
   const far = coverage?.bands.far ?? 0;
   const { waiting } = totals.total.counts;
   return [

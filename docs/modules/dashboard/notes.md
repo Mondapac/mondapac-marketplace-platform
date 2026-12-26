@@ -1024,7 +1024,7 @@ and the API refuses it.
 | The list of postcodes ("Show all")    | business details; distance needs the product key, sales the money key       |
 
 - **Sales** is the GMV of the sellers of a place, not of its buyers, under the small-group rule of the totals. An amount that is
-  merged or withheld is grey and says so, never zero. It never follows the business activity: the page asks without it and
+  merged or withheld is dotted and says so, never zero. It never follows the business activity: the page asks without it and
   the select is off, its choice kept for the other views. Inside an area the postcodes are painted (`areaPostcodes` of the
   totals: hatched when nothing was sold), above it the circles are. Four steps of a round width (`salesStep`: 1, 2 or 5 and zeros).
 - **Coverage** (`POST dashboard/admin/seller-map/coverage`, body `region`, `area`, `activityId`) is for one service area, as of now, so
@@ -1035,9 +1035,11 @@ and the API refuses it.
 - **The list of postcodes** (`/analytics/seller-map/postcodes`, `POST .../postcodes/list` and `.../postcodes/export`) is a super list
   asked by POST (`postBody` of the kit's `PagedListConfig`): neither the search nor a ticked postcode is in a URL, and the search is in no
   saved filter (`search.saved: false`). A view, filter or sort by a figure the admin may not see is refused, since the order would
-  tell it. The file holds postcode, council and distance only: no sales and no store name.
+  tell it. The file holds postcode, council and distance only: no sales and no store name. A list sorted by sales is written in
+  postcode order, so the file does not tell the ranking; one of the view "With sales" does tell which postcodes sold (accepted by
+  the security review). It has no audit row: it names no seller and no amount.
 - **Worth a look** (`worth.ts`) is worked out in the panel from what the API already answered, by fixed rules, never by a model:
-  the place with the most approved sellers without an order (three at least, not for Today), the postcodes with nobody within the far
+  the place with the most approved sellers without an order (three at least, not for a single day), the postcodes with nobody within the far
   distance, and the sellers who wait for approval. At most these three; no line, no card.
 - **The council** column and filter of the tables come with the council file (`FE-20261225-seller-map-council-boundaries`).
 - **Not checked yet:** the Coverage colours over the real street map; the owner's word on them is needed before the merge.

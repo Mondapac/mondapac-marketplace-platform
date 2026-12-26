@@ -33,7 +33,6 @@
   --seller-map-sales-2: #a3bdf5;
   --seller-map-sales-3: #6c93ec;
   --seller-map-sales-4: #2f5fd0;
-  --seller-map-unknown: #dfe3e9;
   --seller-map-near: #efeafa;
   --seller-map-between: #c9b8ec;
   --seller-map-far-off: #8f74cc;
@@ -55,10 +54,9 @@
   --seller-map-sales-2: #30519a;
   --seller-map-sales-3: #4a77d8;
   --seller-map-sales-4: #8fb2ff;
-  --seller-map-unknown: #39414e;
-  --seller-map-near: #262338;
-  --seller-map-between: #473a73;
-  --seller-map-far-off: #7a62b8;
+  --seller-map-near: #37325a;
+  --seller-map-between: #594a96;
+  --seller-map-far-off: #937bd8;
   --seller-map-hatch: #566072;
   --seller-map-hatch-ground: #1f242d;
 }
@@ -83,6 +81,7 @@
   stroke-width: 1.5;
 }
 .seller-map-painted {
+  fill-opacity: 0.82;
   stroke: var(--seller-map-hatch);
   stroke-width: 1;
 }
@@ -99,6 +98,13 @@
     var(--seller-map-hatch-ground) 0 2px,
     var(--seller-map-hatch) 2px 3px
   );
+}
+.seller-map-dots-dot {
+  fill: var(--seller-map-waiting);
+}
+.seller-map-dots {
+  background: radial-gradient(var(--seller-map-waiting) 1px, var(--seller-map-hatch-ground) 1.4px) 0
+    0 / 4px 4px;
 }
 .seller-map-ring {
   fill: none;

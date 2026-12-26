@@ -9,8 +9,10 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('./mapbox-map.tsx', () => ({ MapboxMap: () => null }));
 
 import { callApi } from '../api/client.ts';
+import type { KpiSelection } from '../dashboard/kpi-range.ts';
 import { SellerMapPage } from './seller-map-page.tsx';
 import type { Counts, MapCoverage, MapTotals } from './types.ts';
+import { worthALook } from './worth.ts';
 
 // The Sales and Coverage views and "Worth a look", on an invented Market with miles.
 
@@ -43,6 +45,7 @@ const base = {
   selling: 'known',
   money: { status: 'ok', currency: 'ZAR' },
   total: { counts: counts({ waiting: 2 }), money: shown('800000') },
+  notOnMap: { counts: counts({ approved: 1 }), money: shown('200000') },
   otherAreas: null,
   areaPostcodes: null,
   withoutCircle: 0,
@@ -182,6 +185,24 @@ beforeEach(() => {
         locales: { default: 'zz' },
       });
     }
+    if (path.endsWith('/postcode')) {
+      return ok({
+        postcode: (body as Body)['postcode'] as string,
+        hasShape: true,
+        centre: [19.9, 10],
+        region: { code: 'ZR', name: 'North' },
+        area: { code: 'zed-city', name: 'Zed City' },
+        council: null,
+        selling: 'known',
+        money: { status: 'ok' },
+        total: { counts: counts(), money: shown('600000') },
+        sellers: [],
+        reasonsRead: true,
+        page: 1,
+        pageSize: 50,
+        sellerCount: 0,
+      });
+    }
     return Promise.resolve({ ok: false, failure: { status: 404, code: 'x' } } as never);
   });
 });
@@ -253,7 +274,7 @@ describe('the Sales view', () => {
     at(`${IN_AREA}&view=sales`);
     area = { ...AREA, money: { status: 'error', currency: null } };
     const { unmount } = render(page());
-    expect(await screen.findByText('The sales could not be loaded.')).toBeTruthy();
+    expect(await screen.findAllByText('The sales could not be loaded.')).toHaveLength(2);
     expect(paints()).toEqual([]);
     unmount();
     render(page({ money: false }));
@@ -262,7 +283,78 @@ describe('the Sales view', () => {
   });
 });
 
+describe('the Sales view of an area with councils', () => {
+  it('makes its steps of the painted postcodes, and accounts for sellers not on the map', async () => {
+    at(`${IN_AREA}&view=sales`);
+    area = {
+      ...AREA,
+      rowKind: 'council',
+      rows: [
+        {
+          kind: 'council',
+          code: 'z-1',
+          name: 'West Zed',
+          centre: [20, 10],
+          counts: counts(),
+          money: shown('6000000'),
+        },
+      ],
+    };
+    render(page());
+    await waitFor(() => expect(paints()).toEqual(['sales-4', 'sales-none', 'sales-none']));
+    expect(screen.getByText(/^Sellers not on the map: R.2.000/)).toBeTruthy();
+  });
+});
+
 describe('the Coverage view', () => {
+  it('stays when an opened postcode closes, with the activity chosen since', async () => {
+    at(IN_AREA);
+    render(page());
+    fireEvent.click(await screen.findByRole('button', { name: 'Z1' }));
+    await screen.findByRole('button', { name: 'Close' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Coverage' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Business activity' }), {
+      target: { value: ACTIVITY },
+    });
+    const entries = window.history.length;
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(window.history.state).toBeNull());
+    expect(window.history.length).toBe(entries);
+    expect(await screen.findByRole('list', { name: 'Distance by colour' })).toBeTruthy();
+    expect(window.location.search).toContain('view=coverage');
+    expect(window.location.search).toContain(`activity=${ACTIVITY}`);
+  });
+
+  it('shows no circles by status while the distances are on their way or failed', async () => {
+    at(`${IN_AREA}&view=coverage`);
+    coverage = { status: 503, code: 'x' };
+    render(page());
+    expect(await screen.findAllByText('The distances could not be loaded.')).toHaveLength(2);
+    expect(document.querySelector('[data-circle]')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Sellers by status' })).toBeNull();
+  });
+
+  it('shows an activity that nobody has as far everywhere, without a message over the map', async () => {
+    at(`${IN_AREA}&activity=${ACTIVITY}&view=coverage`);
+    const nobody = counts({ approved: 0, selling: 0, notSelling: 0 });
+    area = { ...AREA, total: { ...AREA.total, counts: nobody }, postcodes: [] };
+    coverage = {
+      ...COVERAGE,
+      bands: { near: 0, between: 0, far: 3 },
+      postcodes: COVERAGE.postcodes.map((one) => ({ ...one, distance: null, band: 'far' })),
+      from: [],
+    };
+    render(page());
+    await waitFor(() => expect(paints()).toEqual(['far', 'far', 'far']));
+    expect(screen.queryByText('No sellers match these filters')).toBeNull();
+  });
+
+  it('says so when the shapes cannot be read', async () => {
+    at(`${IN_AREA}&view=coverage`);
+    render(page({}, 'ZQ'));
+    expect(await screen.findByText(/^The map could not draw the colours/)).toBeTruthy();
+  });
+
   it('paints the distance to the nearest seller of the activity, as of now', async () => {
     at(`${IN_AREA}&activity=${ACTIVITY}&view=coverage`);
     render(page());
@@ -273,13 +365,13 @@ describe('the Coverage view', () => {
     expect(legend.textContent).toContain('Within 3 mi: 1 zip code');
     expect(legend.textContent).toContain('Over 6 mi: 2');
     expect(document.querySelectorAll('[data-coverage-rings] .seller-map-ring')).toHaveLength(2);
-    const card = screen.getByRole('heading', { name: 'No Butcher within 6 mi' }).parentElement!;
+    const card = screen.getByRole('heading', { name: 'Butcher: none within 6 mi' }).parentElement!;
     // The farthest first.
     expect(
       within(card)
         .getAllByRole('row')
         .map((row) => row.textContent),
-    ).toEqual(['Zip codeNearest Butcher', 'Z331 mi', 'Z27,4 mi']);
+    ).toEqual(['Zip codeNearest seller (Butcher)', 'Z331 mi', 'Z27,4 mi']);
     expect(within(card).getByRole('link', { name: 'Show all 2' }).getAttribute('href')).toBe(
       `/analytics/seller-map/postcodes?period=30d&tab=far&region=ZR&area=zed-city&activity=${ACTIVITY}`,
     );
@@ -300,6 +392,8 @@ describe('the Coverage view', () => {
     at('level=country&view=coverage');
     render(page());
     expect(await screen.findByText(/^Coverage is measured inside one service area/)).toBeTruthy();
+    // The figures here are of the period, so it can be chosen.
+    expect(screen.getByRole<HTMLFieldSetElement>('group', { name: 'Period' }).disabled).toBe(false);
     expect(asked('/coverage')).toEqual([]);
     expect(screen.getByRole('link', { name: 'North' }).getAttribute('href')).toContain(
       'view=coverage',
@@ -310,7 +404,7 @@ describe('the Coverage view', () => {
     at(`${IN_AREA}&view=coverage`);
     coverage = { status: 503, code: 'x' };
     render(page());
-    await screen.findByText('The distances could not be loaded.');
+    await screen.findAllByText('The distances could not be loaded.');
     coverage = COVERAGE;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('list', { name: 'Distance by colour' })).toBeTruthy();
@@ -331,8 +425,8 @@ it('lists what is worth a look, and goes there', async () => {
   const card = (await screen.findByRole('heading', { name: 'Worth a look' })).parentElement!;
   await within(card).findByText('2 zip codes have no seller within 6 mi');
   expect(within(card).getByText('2 sellers wait for approval in Zed City')).toBeTruthy();
-  expect(within(card).getByRole('link', { name: 'Open the queue' }).getAttribute('href')).toBe(
-    '/sellers?tab=awaiting-review',
+  expect(within(card).getByRole('link', { name: 'Open the list' }).getAttribute('href')).toBe(
+    '/sellers?map=waiting&region=ZR&area=zed-city',
   );
   fireEvent.click(within(card).getByRole('button', { name: 'Open coverage' }));
   expect(await screen.findByRole('list', { name: 'Distance by colour' })).toBeTruthy();
@@ -341,4 +435,16 @@ it('lists what is worth a look, and goes there', async () => {
   await waitFor(() =>
     expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Map of Zed City' })),
   );
+});
+
+it('calls nobody quiet for a period of one day', () => {
+  const lines = (period: KpiSelection) =>
+    worthALook(
+      { ...AREA, postcodes: [{ ...AREA.postcodes![0]!, counts: counts({ notSelling: 4 }) }] },
+      null,
+      period,
+    ).map(({ kind }) => kind);
+  expect(lines({ id: '7d' })).toEqual(['quiet', 'waiting']);
+  expect(lines({ id: 'today' })).toEqual(['waiting']);
+  expect(lines({ id: 'custom', from: '2026-12-26', to: '2026-12-26' })).toEqual(['waiting']);
 });

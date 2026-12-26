@@ -448,6 +448,11 @@ export function SellerMap({
         </p>
       ) : null}
       {paint === null ? null : <div className="border-t border-line px-3 py-2">{paint.legend}</div>}
+      {paint?.postcodes !== undefined && paint.circles === null && areaShapes?.length === 0 ? (
+        <p role="status" className="border-t border-line px-3 py-2 text-sm text-fg">
+          {t('shapes-failed')}
+        </p>
+      ) : null}
       <p className="border-t border-line px-3 py-2 text-xs text-fg-muted">
         {byCircle ? t('credit') : t('credit-shapes')}
         {outlines.attribution === null
