@@ -158,6 +158,7 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     next = ok({
       ...page,
       isEditingOn: true,
+      isTranslationStateKnown: true,
       editors,
       items: [
         {
@@ -178,6 +179,7 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     expect(listed.body).toEqual({
       ...page,
       isEditingOn: true,
+      isTranslationStateKnown: true,
       editors,
       items: [
         { ...row, id: SHIPPED, mail: SHIPPED, state: null, ...mail, changedAt: START.toString() },

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LastChanged } from '../../../platform/audit/change-trail';
@@ -20,6 +21,7 @@ import {
   TRANSLATED_MAILS,
   type MailDefinition,
   type RegisteredMailId,
+  type SHARED_MAIL_TEXTS,
 } from '../../../platform/mail/texts/mail-registry';
 import {
   mailTextAttention,
@@ -118,10 +120,37 @@ function outdatedByOwner(
   return found;
 }
 
+/** The one text beside its parts that a translated marketing mail needs: without it the mail goes out in English. */
+const MARKETING_FOOTER = 'notifications.marketing-footer' satisfies keyof typeof SHARED_MAIL_TEXTS;
+
+const logger = new Logger('MailTextSummaries');
+
+/** The admins who made the last changes, by name; null when identity does not answer: the list opens without names. */
+async function authorsOf(
+  deps: MailTextDependencies,
+  context: CallContext,
+  rows: readonly MailTextRow[],
+): Promise<Awaited<ReturnType<MailTextDependencies['actors']['labelsOf']>> | null> {
+  const authors = [...new Set(rows.map(({ changedBy }) => changedBy))];
+  if (authors.length === 0) return null;
+  try {
+    return await deps.actors.labelsOf(context, authors);
+  } catch (error) {
+    logger.warn({
+      msg: 'notifications.mail-text-authors-unavailable',
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return null;
+  }
+}
+
 /** Every mail of the registry, in its order, with what became of its text. */
 export async function readMailTextSummaries(
   deps: MailTextDependencies,
   context: CallContext,
+  { withNames }: { readonly withNames: boolean } = { withNames: true },
 ): Promise<Result<readonly MailTextSummary[], MailTextFailure>> {
   if (editorOf(context) === null) return err({ code: 'access.denied' });
   const { market } = context;
@@ -133,8 +162,7 @@ export async function readMailTextSummaries(
   if (!read.ok) return read;
   const keyOf = (mailId: string, stateId: string | null) => `${mailId} ${stateId ?? ''}`;
   const rows = new Map(read.value.map((row) => [keyOf(row.mailId, row.stateId), row]));
-  const authors = [...new Set(read.value.map(({ changedBy }) => changedBy))];
-  const names = authors.length === 0 ? null : await deps.actors.labelsOf(context, authors);
+  const names = withNames ? await authorsOf(deps, context, read.value) : null;
   const outdated = await deps.languages.outdatedMailKeys(context);
   const behind = outdated === null ? null : outdatedByOwner(outdated);
   return ok(
@@ -157,7 +185,11 @@ export async function readMailTextSummaries(
             ? null
             : [
                 ...new Set(
-                  [id, ...sharedKeysOf(own)].flatMap((key) => [...(behind.get(key) ?? [])]),
+                  [
+                    id,
+                    ...sharedKeysOf(own),
+                    ...(family === 'marketing' ? [MARKETING_FOOTER] : []),
+                  ].flatMap((key) => [...(behind.get(key) ?? [])]),
                 ),
               ].sort();
         const reason = attentionOf({ mailId, stateId }, published)?.reason;

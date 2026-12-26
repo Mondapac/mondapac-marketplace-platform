@@ -83,6 +83,7 @@ const refused = (status: number, code: string) => ({
 });
 const page = (items: readonly EmailRow[], over: Partial<EmailsAnswer> = {}): EmailsAnswer => ({
   isEditingOn: true,
+  isTranslationStateKnown: true,
   editors: [],
   items,
   page: 1,
@@ -174,6 +175,13 @@ describe('EmailsView', () => {
     expect(await screen.findByText(/Edited texts cannot be published yet/)).toBeTruthy();
   });
 
+  it('says so when the translations could not be checked', async () => {
+    list = page([{ ...PLAIN, outdatedLanguages: null }], { isTranslationStateKnown: false });
+    mount();
+    expect(await screen.findByText(/^The translations could not be checked/)).toBeTruthy();
+    expect(screen.getByText('Translation not checked')).toBeTruthy();
+  });
+
   it('links to the switches of the automatic emails for an admin who may see them', async () => {
     mount([EMAIL_TEXTS_VIEW, AUTOMATIC_EMAILS_VIEW]);
     await rowOf('Order shipped');
@@ -229,6 +237,7 @@ describe('the reset', () => {
       <ResetEmailsDialog
         task={{ kind: 'reset', rows }}
         csrfToken="csrf-1"
+        isEditingOn={false}
         onClose={onClose}
         onChanged={onChanged}
       />,
@@ -240,6 +249,9 @@ describe('the reset', () => {
     const { onClose, onChanged } = open(ROWS);
     expect(screen.getByText('Reset 2 emails to their default text?')).toBeTruthy();
     expect(screen.getByText(/^3 chosen emails have their default text already/)).toBeTruthy();
+    expect(screen.getByText(/^1 edited email gets the default text as its draft/)).toBeTruthy();
+    expect(screen.getByText(/^1 draft is deleted and cannot be brought back/)).toBeTruthy();
+    expect(screen.getByText('Publishing is not switched on yet.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts().map(([, path, body, token]) => [path, body, token])).toEqual([
@@ -267,6 +279,21 @@ describe('the reset', () => {
     expect(await screen.findByText(/Your role does not include this/)).toBeTruthy();
     expect(posts()).toHaveLength(1);
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('names every email that was left when the permission goes half way', async () => {
+    post = (path) => (path.includes('edited') ? ok({}) : refused(403, 'identity.forbidden'));
+    const { onChanged } = open([EDITED, DRAFT, { ...DRAFT, id: 'x', mail: 'ordering.other' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+    expect(await screen.findByText('1 of 3 emails were reset.')).toBeTruthy();
+    expect(screen.getAllByText('Not reset: your role does not include this')).toHaveLength(2);
+    expect(posts()).toHaveLength(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells two states of one email apart', () => {
+    open([{ ...EDITED, state: 'late', sentWhen: 'when a parcel is late' }]);
+    expect(screen.getByText('when a parcel is late')).toBeTruthy();
   });
 
   it('has nothing to confirm when no chosen email can go back', () => {
@@ -329,6 +356,16 @@ describe('the test', () => {
     expect(await screen.findByText(/1 of 2 tests were sent\. You can send more on/)).toBeTruthy();
     expect(screen.getByText('Not sent: you have used the tests of this hour')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers no "0 tests" while the emails are read, or when none can be tested', async () => {
+    open(() => new Promise(() => undefined));
+    expect(await screen.findByText('Send a test')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+    cleanup();
+    open([SOON]);
+    expect(screen.getByText('Send a test')).toBeTruthy();
+    expect(screen.getByText('None of the chosen emails can be tested yet.')).toBeTruthy();
   });
 
   it('takes ten at most', () => {

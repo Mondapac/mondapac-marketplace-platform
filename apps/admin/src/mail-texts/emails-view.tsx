@@ -35,13 +35,18 @@ export function EmailsView({
   const canEdit = permissionKeys.includes(EMAIL_TEXTS_EDIT);
   const [task, setTask] = useState<EmailTask | null>(null);
   const [isEditingOn, setEditingOn] = useState(true);
+  const [isStateKnown, setStateKnown] = useState(true);
   const [refresh, setRefresh] = useState(0);
-  const onAnswer = useCallback((answer: EmailsAnswer) => setEditingOn(answer.isEditingOn), []);
+  const onAnswer = useCallback((answer: EmailsAnswer) => {
+    setEditingOn(answer.isEditingOn);
+    setStateKnown(answer.isTranslationStateKnown);
+  }, []);
   const shared = task === null ? null : { task, csrfToken, onClose: () => setTask(null) };
 
   return (
     <div className="flex flex-col gap-4">
       {isEditingOn ? null : <Banner tone="info">{t('editing-off')}</Banner>}
+      {isStateKnown ? null : <Banner tone="attention">{t('translations-unknown')}</Banner>}
       <EmailsList
         paging={paging}
         accountId={accountId}
@@ -63,7 +68,11 @@ export function EmailsView({
           shared === null ? null : shared.task.kind === 'test' ? (
             <TestEmailsDialog {...shared} address={address} zone={zone} />
           ) : (
-            <ResetEmailsDialog {...shared} onChanged={() => setRefresh((value) => value + 1)} />
+            <ResetEmailsDialog
+              {...shared}
+              isEditingOn={isEditingOn}
+              onChanged={() => setRefresh((value) => value + 1)}
+            />
           )
         }
       />

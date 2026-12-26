@@ -130,6 +130,11 @@ export class MailTextListBody {
   @ApiProperty({ description: 'The switch of the Market. Off: nothing can be published.' })
   isEditingOn!: boolean;
   @ApiProperty({
+    description:
+      'False: the translations could not be looked at, so `attention` and the `translation` filter are incomplete.',
+  })
+  isTranslationStateKnown!: boolean;
+  @ApiProperty({
     type: [MailTextEditorBody],
     description: 'The admins who made the last change of any email, for the `editor` filter.',
   })
@@ -498,6 +503,7 @@ export const draftBody = (draft: DraftView): MailTextDraftBody => ({
 
 export const mailTextListBody = (list: MailTextListView): MailTextListBody => ({
   isEditingOn: list.isEditingOn,
+  isTranslationStateKnown: list.isTranslationStateKnown,
   editors: list.editors.map(({ id, name }) => ({ id, name })),
   items: list.items.map((item) => ({
     id: item.id,

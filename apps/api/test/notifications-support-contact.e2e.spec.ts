@@ -65,6 +65,7 @@ it('maps every refusal code of the notifications routes to its exact status', ()
     'notifications.mail-text-not-ready': 409,
     'notifications.mail-text-problems': 422,
     'notifications.mail-text-test-no-address': 409,
+    'notifications.mail-text-translations-unknown': 503,
     'notifications.mail-text-unchanged': 409,
     'notifications.notice-not-found': 404,
     'notifications.support-unavailable': 503,

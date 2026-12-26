@@ -39,20 +39,49 @@ function useTaskRows(task: EmailTask): readonly EmailRow[] | 'loading' | 'failed
   return read;
 }
 
+/**
+ * Gives focus back to what opened the task once it is over. A dialog does so by itself, but the reset shows one
+ * dialog after another, and the later ones do not know the button in the list.
+ */
+function useFocusBack(): void {
+  const [opener] = useState(() =>
+    typeof document === 'undefined' ? null : document.activeElement,
+  );
+  useEffect(
+    () => () => {
+      setTimeout(() => {
+        if (document.activeElement === document.body && opener instanceof HTMLElement) {
+          opener.focus();
+        }
+      }, 0);
+    },
+    [opener],
+  );
+}
+
+/** An email by its name, and by when it is sent where two states of it share the name. */
+function EmailName({ row, className }: { readonly row: EmailRow; readonly className?: string }) {
+  const t = useTranslations('emails.dialog');
+  return (
+    <>
+      <bdi className={className}>{row.name}</bdi>
+      {row.state === null ? null : (
+        <span className="block text-sm text-fg-muted">
+          {t.rich('sent', { when: row.sentWhen, name: bdi })}
+        </span>
+      )}
+    </>
+  );
+}
+
 function Names({ rows }: { readonly rows: readonly EmailRow[] }) {
   const t = useTranslations('emails.dialog');
   return (
     <>
       <ul className="m-0 list-disc ps-5 text-sm">
-        {rows.slice(0, NAMED).map(({ id, name, sentWhen, state }) => (
-          <li key={id} className="wrap-anywhere">
-            <bdi>{name}</bdi>
-            {/* Two states of an email share its name. */}
-            {state === null ? null : (
-              <span className="block text-fg-muted">
-                {t.rich('sent', { when: sentWhen, name: bdi })}
-              </span>
-            )}
+        {rows.slice(0, NAMED).map((row) => (
+          <li key={row.id} className="wrap-anywhere">
+            <EmailName row={row} />
           </li>
         ))}
       </ul>
@@ -145,7 +174,13 @@ export function TestEmailsDialog({
     <Dialog
       open
       initialFocus={first}
-      title={t('title', { count: isRead ? ready.length : 1 })}
+      title={
+        answer !== null
+          ? t('title-done')
+          : ready.length === 0
+            ? t('title-none')
+            : t('title', { count: ready.length })
+      }
       onClose={() => (isSending ? undefined : onClose())}
       actions={
         answer !== null || (isRead && !canSend) || rows === 'failed' ? (
@@ -157,9 +192,11 @@ export function TestEmailsDialog({
             <Button ref={first} variant="secondary" disabled={isSending} onClick={onClose}>
               {td('cancel')}
             </Button>
-            <Button loading={isSending} disabled={!canSend} onClick={() => void send()}>
-              {t('send', { count: ready.length })}
-            </Button>
+            {canSend ? (
+              <Button loading={isSending} onClick={() => void send()}>
+                {t('send', { count: ready.length })}
+              </Button>
+            ) : null}
           </>
         )
       }
@@ -178,7 +215,7 @@ export function TestEmailsDialog({
         )}
         {answer === null && canSend ? (
           <>
-            <p className="m-0">{t.rich('body', { address, name: bdi })}</p>
+            <p className="m-0">{t.rich('body', { count: ready.length, address, name: bdi })}</p>
             <Names rows={ready} />
             {isRead && rows.length > ready.length ? (
               <p className="m-0 text-sm text-fg-muted">
@@ -202,7 +239,11 @@ export function TestEmailsDialog({
                 const row = rowOf(each);
                 return (
                   <li key={row?.id ?? each.mail} className="flex flex-col wrap-anywhere">
-                    <bdi className="font-semibold">{row?.name ?? each.mail}</bdi>
+                    {row === undefined ? (
+                      <bdi className="font-semibold">{each.mail}</bdi>
+                    ) : (
+                      <EmailName row={row} className="font-semibold" />
+                    )}
                     <span className="text-sm text-fg-muted">{outcomeText(each.outcome)}</span>
                   </li>
                 );
@@ -217,7 +258,10 @@ export function TestEmailsDialog({
 
 interface ResetResult {
   readonly done: number;
-  readonly failed: readonly { readonly row: EmailRow; readonly why: 'changed' | 'other' }[];
+  readonly failed: readonly {
+    readonly row: EmailRow;
+    readonly why: 'changed' | 'denied' | 'other';
+  }[];
 }
 
 /**
@@ -228,12 +272,16 @@ interface ResetResult {
 export function ResetEmailsDialog({
   task,
   csrfToken,
+  isEditingOn,
   onClose,
   onChanged,
 }: EmailTaskDialogProps & {
+  /** Off: a draft cannot be published. */
+  readonly isEditingOn: boolean;
   /** Some drafts changed: the list is read again. */
   readonly onChanged: () => void;
 }) {
+  useFocusBack();
   const t = useTranslations('emails.reset');
   const td = useTranslations('emails.dialog');
   const rows = useTaskRows(task);
@@ -252,7 +300,7 @@ export function ResetEmailsDialog({
     setError(null);
     let done = 0;
     const failed: ResetResult['failed'][number][] = [];
-    for (const row of chosen) {
+    for (const [at, row] of chosen.entries()) {
       const saved = await callApi(
         'POST',
         resetPath(row),
@@ -264,7 +312,9 @@ export function ResetEmailsDialog({
       else {
         const why = problemOf(saved.failure);
         if (why === 'denied') {
-          setError(td('problem.denied'));
+          // Nothing happened yet: the question stays. Otherwise the result names every email left as it was.
+          if (at === 0) setError(td('problem.denied'));
+          else failed.push(...chosen.slice(at).map((left) => ({ row: left, why }) as const));
           break;
         }
         failed.push({ row, why: why === 'changed' ? 'changed' : 'other' });
@@ -305,7 +355,7 @@ export function ResetEmailsDialog({
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {result.failed.map(({ row, why }) => (
                   <li key={row.id} className="flex flex-col wrap-anywhere">
-                    <bdi className="font-semibold">{row.name}</bdi>
+                    <EmailName row={row} className="font-semibold" />
                     <span className="text-sm text-fg-muted">{t(`why.${why}`)}</span>
                   </li>
                 ))}
@@ -317,8 +367,13 @@ export function ResetEmailsDialog({
     );
   }
   const only = chosen.length === 1 ? chosen[0] : undefined;
-  const hasDrafts = chosen.some(({ hasDraft }) => hasDraft);
-  const hasEdited = chosen.some(({ isEdited }) => isEdited);
+  const edited = chosen.filter(({ isEdited }) => isEdited);
+  const replaced = edited.filter(({ hasDraft }) => hasDraft).length;
+  const dropped = chosen.length - edited.length;
+  const said = (kind: 'edited' | 'replaced' | 'draft', count: number) =>
+    count === 0 ? null : (
+      <p className="m-0">{only === undefined ? t(`${kind}-many`, { count }) : t(`${kind}-one`)}</p>
+    );
   return (
     <ConfirmAction
       open
@@ -330,8 +385,15 @@ export function ResetEmailsDialog({
       }
       body={
         <div className="flex flex-col gap-3">
-          {hasEdited ? <p className="m-0">{t('body')}</p> : null}
-          {hasDrafts ? <p className="m-0">{t('drafts-lost', { count: chosen.length })}</p> : null}
+          {only === undefined || only.state === null ? null : (
+            <p className="m-0 text-fg-muted">
+              {td.rich('sent', { when: only.sentWhen, name: bdi })}
+            </p>
+          )}
+          {said('edited', edited.length)}
+          {said('replaced', replaced)}
+          {said('draft', dropped)}
+          {isEditingOn || edited.length === 0 ? null : <p className="m-0">{t('publishing-off')}</p>}
           {only === undefined ? <Names rows={chosen} /> : null}
           {isRead && rows.length > chosen.length ? (
             <p className="m-0 text-sm text-fg-muted">

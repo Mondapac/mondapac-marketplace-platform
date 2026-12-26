@@ -289,7 +289,7 @@
     "title": "Emails",
     "permission-view": "See the texts of the emails",
     "automatic": "Automatic emails",
-    "editing-off": "Edited texts cannot be published yet. This page shows every email and the text it is sent with.",
+    "editing-off": "Edited texts cannot be published yet. This page lists every email and shows whether it is sent with its default or an edited text.",
     "list": {
       "title": "Emails",
       "tabs": "Email views",
@@ -317,7 +317,7 @@
           "changed": "Last change"
         },
         "translation": {
-          "up-to-date": "Up to date",
+          "up-to-date": "No outdated translation",
           "out-of-date": "Out of date",
           "not-translated": "Sent in one language"
         }
@@ -395,7 +395,8 @@
       "attention": {
         "misfit": "Edited text not used",
         "default-changed": "Default text changed",
-        "translation-outdated": "Translation out of date"
+        "translation-outdated": "Translation out of date",
+        "unknown": "Translation not checked"
       },
       "chip-search": "Search: {text}",
       "loading": "Loading emails",
@@ -458,7 +459,8 @@
         "unavailable": "The file could not be made. Try again in a moment.",
         "body-selected": "{count, plural, one {The file holds the # selected email.} other {The file holds the # selected emails.}}"
       },
-      "no-access": "You can't see the emails."
+      "no-access": "You can't see the emails.",
+      "named-state": "{name}, sent {when}"
     },
     "dialog": {
       "sent": "Sent <name>{when}</name>",
@@ -475,7 +477,7 @@
     },
     "test": {
       "title": "{count, plural, one {Send yourself a test?} other {Send yourself # tests?}}",
-      "body": "The tests go to <name>{address}</name> and to nobody else. They have [Test] in the subject and made-up order details. An email with a draft is sent with the draft.",
+      "body": "{count, plural, one {The test goes to <name>{address}</name> and to nobody else. It has [Test] in the subject and made-up details. If the email has a draft, the draft is sent.} other {The tests go to <name>{address}</name> and to nobody else. They have [Test] in the subject and made-up details. An email with a draft is sent with the draft.}}",
       "limit": "You can send yourself 20 tests an hour.",
       "left-out": "{count, plural, one {# chosen email cannot be tested yet and is left out.} other {# chosen emails cannot be tested yet and are left out.}}",
       "too-many": "You chose {count, number} emails. A test can hold at most {max, number}. Choose fewer and try again.",
@@ -493,24 +495,33 @@
         "limit": "Not sent: you have used the tests of this hour",
         "not-sent": "Not sent: the mail server refused it or could not be reached",
         "unknown": "Not certain: the mail server did not answer in time, so the test may still arrive"
-      }
+      },
+      "title-none": "Send a test",
+      "title-done": "Test results"
     },
     "reset": {
       "title": "Reset {name} to its default text?",
       "title-many": "Reset {count, number} emails to their default text?",
       "title-none": "Reset to default",
-      "body": "The default text is saved as the draft. The edited text is still sent until the draft is published.",
-      "drafts-lost": "{count, plural, one {The draft it has now is lost.} other {Drafts they have now are lost.}}",
       "left-out": "{count, plural, one {# chosen email has its default text already or cannot be edited, and stays as it is.} other {# chosen emails have their default text already or cannot be edited, and stay as they are.}}",
       "none": "The chosen emails have their default text already, or cannot be edited.",
       "confirm": "Reset to default",
-      "done": "{count, plural, one {# email was reset} other {# emails were reset}}",
+      "done": "{count, plural, one {The draft of # email changed. What is sent has not changed.} other {The drafts of # emails changed. What is sent has not changed.}}",
       "some": "{done, number} of {all, number} emails were reset.",
       "why": {
         "changed": "Not reset: somebody else changed it meanwhile",
-        "other": "Not reset: try again"
-      }
-    }
+        "other": "Not reset: try again",
+        "denied": "Not reset: your role does not include this"
+      },
+      "edited-one": "The default text becomes the draft. The edited text is still sent until the draft is published.",
+      "edited-many": "{count, plural, one {# edited email gets the default text as its draft. Its edited text is still sent until the draft is published.} other {# edited emails get the default text as their draft. Their edited text is still sent until the draft is published.}}",
+      "replaced-one": "The draft it has now is lost.",
+      "replaced-many": "{count, plural, one {# of them has a draft now, which is lost.} other {# of them have a draft now, which is lost.}}",
+      "draft-one": "The draft is deleted and cannot be brought back. The email is still sent with its default text.",
+      "draft-many": "{count, plural, one {# draft is deleted and cannot be brought back. That email is still sent with its default text.} other {# drafts are deleted and cannot be brought back. Those emails are still sent with their default text.}}",
+      "publishing-off": "Publishing is not switched on yet."
+    },
+    "translations-unknown": "The translations could not be checked, so emails with an outdated translation may be missing from Needs attention. Reload the page to try again."
   },
   "analytics": {
     "page-name": "Analytics / {page}",
@@ -31634,8 +31645,8 @@
         "title": "Emails",
         "about": "Every email the platform sends, who gets it and when, and whether its text is the default or an edited one.",
         "good": [
-          "Needs attention lists the emails whose translation is behind, and those whose default text changed after you edited it.",
-          "A test goes to your own address only, with made-up order details.",
+          "Needs attention lists the emails whose translation is behind, those whose default text changed after you edited it, and those whose edited text is not used, so the default is sent.",
+          "A test goes to your own address only, with made-up details.",
           "Reset to default changes the draft. What people get changes only after the draft is published.",
           "Some emails are view only: the security emails to admins, and those where every part is fixed.",
           "Emails of a campaign are not here. You write them in the campaign."

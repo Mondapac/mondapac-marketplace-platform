@@ -183,6 +183,36 @@ describe.each(['AU', 'ZZ'] as const)('the list of the emails in market %s', (cod
     expect((await list({ q: 'cart' })).items[0]?.outdatedLanguages).toBeNull();
   });
 
+  it('refuses a file that would leave emails out while the translations cannot be read', async () => {
+    outdated = null;
+    expect((await list()).isTranslationStateKnown).toBe(false);
+    for (const query of [{ view: 'attention' }, { translation: 'up-to-date' }]) {
+      expect(await file(query)).toEqual({ code: 'notifications.mail-text-translations-unknown' });
+    }
+    const whole = await file({ columns: 'attention' });
+    expect(JSON.stringify(whole)).toContain('Translation not checked');
+  });
+
+  it('counts the footer of marketing emails: with it behind, they go out in English', async () => {
+    outdated = new Map([['notifications.marketing-footer.body', ['fa']]]);
+    const shown = (await list({ translation: 'out-of-date' })).items;
+    expect(shown.length).toBeGreaterThan(0);
+    expect([...new Set(shown.map(({ mail }) => mail.family))]).toEqual(['marketing']);
+    expect(shown.map((row) => row.id)).toContain(CART);
+  });
+
+  it('opens without names when nobody can say who the admins are', async () => {
+    deps = {
+      ...deps,
+      actors: { labelsOf: () => Promise.reject(new Error('identity is away')) },
+    };
+    const { items, editors } = await list({ q: 'It left the shop' });
+    expect(items).toMatchObject([{ id: SHIPPED, changedByName: null }]);
+    expect(editors).toEqual([]);
+    expect((await counts()).edited).toBe(2);
+    expect(await file({})).toHaveProperty('rows');
+  });
+
   it('counts a translation that several emails share for each of them', async () => {
     outdated = new Map([['identity.mail.common.ignore', ['fa']]]);
     const shown = await ids({ translation: 'out-of-date' });

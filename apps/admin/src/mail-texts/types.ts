@@ -57,6 +57,8 @@ export interface EmailRow {
 
 export interface EmailsAnswer extends PagedAnswer<EmailRow> {
   readonly isEditingOn: boolean;
+  /** False: a translation that is behind is missing from the list. */
+  readonly isTranslationStateKnown: boolean;
   readonly editors: readonly { readonly id: string; readonly name: string }[];
 }
 
@@ -99,16 +101,20 @@ export async function readSelection(
   queryString: (query: PagedQuery) => string,
 ): Promise<readonly EmailRow[] | null> {
   const params = new URLSearchParams(selection.kind === 'all' ? queryString(selection.query) : '');
+  // The order of the code never moves, so a change by somebody else between two pages skips no row.
+  params.set('sort', 'recipient');
+  params.set('direction', 'asc');
   params.set('pageSize', '100');
   params.set('paging', 'pages');
-  const rows: EmailRow[] = [];
+  const found = new Map<string, EmailRow>();
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     params.set('page', String(page));
     const answer = await callApi<EmailsAnswer>('GET', `${EMAILS_PATH}?${params.toString()}`);
     if (!answer.ok) return null;
-    rows.push(...answer.body.items);
+    for (const row of answer.body.items) found.set(row.id, row);
     if (!answer.body.hasNext) break;
   }
+  const rows = [...found.values()];
   if (selection.kind === 'all') return rows;
   const wanted = new Set(selection.ids);
   return rows.filter(({ id }) => wanted.has(id));

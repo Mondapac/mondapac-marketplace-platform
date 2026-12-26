@@ -29,6 +29,7 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
+  ApiServiceUnavailableResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
@@ -217,6 +218,10 @@ export class AdminMailTextsController {
   @ApiForbiddenResponse(DENIED)
   @ApiNotFoundResponse(NOT_FOUND)
   @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max)' })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'notifications.mail-text-translations-unknown: the filter needs the translations',
+  })
   async download(
     @Call() context: CallContext,
     @Query() query: Record<string, unknown>,

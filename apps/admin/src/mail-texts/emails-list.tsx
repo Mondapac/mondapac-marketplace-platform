@@ -94,7 +94,8 @@ function TextState({ row }: { readonly row: EmailRow }) {
 function Attention({ row }: { readonly row: EmailRow }) {
   const t = useTranslations('emails.list');
   const locale = useLocale();
-  if (row.attention.length === 0) return <span className="text-fg-muted">—</span>;
+  const isUnknown = row.outdatedLanguages === null;
+  if (row.attention.length === 0 && !isUnknown) return <span className="text-fg-muted">—</span>;
   const languages = (row.outdatedLanguages ?? []).map((code) => languageName(code, locale));
   return (
     <span className="flex min-w-0 flex-col items-start gap-1">
@@ -108,6 +109,7 @@ function Attention({ row }: { readonly row: EmailRow }) {
           ) : null}
         </span>
       ))}
+      {isUnknown ? <span className="text-sm text-fg-muted">{t('attention.unknown')}</span> : null}
     </span>
   );
 }
@@ -299,7 +301,9 @@ export function EmailsList({
       exportSelected: true,
       exportColumns: Object.fromEntries(COLUMNS.map((id) => [id, null])),
       rowId: (row) => row.id,
-      rowName: (row) => row.name,
+      // Two states of an email share its name.
+      rowName: ({ name, state, sentWhen }) =>
+        state === null ? name : t('named-state', { name, when: sentWhen }),
       sorts: (['recipient', 'name', 'topic', 'subject', 'changed'] as const).map(ordered),
       defaultSort: 'recipient',
       fixedColumns: ['name'],

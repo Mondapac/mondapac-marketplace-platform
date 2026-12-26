@@ -252,13 +252,19 @@ or for each state of a mail, by its `mailKey`.
 | Route under `notifications/admin/mail-texts` | Key  | What it answers                                                                                                                                             |
 | -------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /`                                      | view | One page: `view`, `q`, `recipient`, `topic`, `text`, `translation`, `editor`, `changedFrom`, `changedTo`, `sort`, `direction`, `page`, `pageSize`, `paging` |
-| `GET /counts`                                | view | The number of rows of each view under the filters, without the search                                                                                       |
+| `GET /counts`                                | view | The number of rows of each view under the search and the filters (the panel sends the filters only)                                                                                       |
 | `GET /export`                                | view | The same rows, or the chosen `ids` (200 at most), as CSV or XLSX. `batch.too-large` (413) above the limit                                                   |
 
 - The rows are the registry of the code, about a hundred, so the filters run in memory over one read of `mail_text` and one grouped query of
-  `languages` (`outdatedMailKeys`). When `languages` does not answer, the list still opens, without its translation signs.
+  `languages` (`outdatedMailKeys`). When `languages` does not answer, the list still opens with
+  `isTranslationStateKnown: false`, and the page says so; an export that asks for the translations is refused (503,
+  `notifications.mail-text-translations-unknown`). When `identity` does not answer, the list opens without the names of admins.
 - **Needs attention** holds a mail whose edited text is not used (`misfit`), whose default changed after the edit
-  (`default-changed`), or whose translation is behind (`translation-outdated`).
+  (`default-changed`), or whose translation is behind (`translation-outdated`). A marketing
+  mail counts the shared footer too.
+- **What "No outdated translation" does not say**: a translation that is missing or waits for approval is not counted, though the mail
+  then goes out in English (FE-20261226-emails-list-missing-translations).
+- A mail without typed parts has no subject in the list: its composer writes it. PR 2.1 and 2.2 close that.
 - **Send me a test** takes ten mails at most, and names mails only: the server knows the address of the admin.
 - **Reset to default** changes drafts only. A mail with an edited text gets the default as its draft (`draft/reset`), and one without loses its
   draft (`draft/discard`). Each mail is its own request with the version that was read.

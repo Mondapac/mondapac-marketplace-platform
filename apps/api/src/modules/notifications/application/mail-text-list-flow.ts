@@ -106,7 +106,9 @@ export interface MailTextListDependencies extends MailTextDependencies {
 
 export type MailTextListFailure =
   | MailTextFailure
-  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number }
+  /** The file would leave out emails whose translation nobody can look at now. */
+  | { readonly code: 'notifications.mail-text-translations-unknown' };
 
 export interface MailTextSelector {
   readonly view: MailTextTab;
@@ -185,6 +187,9 @@ function translationOf(row: MailTextSummary): MailTextSelector['translation'] {
   return row.outdatedLanguages.length > 0 ? 'out-of-date' : 'up-to-date';
 }
 
+const isTranslationStateKnown = (rows: readonly MailTextSummary[]): boolean =>
+  rows.every(({ outdatedLanguages }) => outdatedLanguages !== null);
+
 /** The rows the search and the filters keep; the counts of the views follow these. */
 function filtered(rows: readonly MailTextSummary[], s: MailTextSelector): MailTextSummary[] {
   const wanted = s.q?.toLowerCase() ?? null;
@@ -251,6 +256,8 @@ export interface MailTextEditor {
 export interface MailTextListView extends ListPage<MailTextSummary> {
   /** Off: nothing can be published. */
   readonly isEditingOn: boolean;
+  /** False: `languages` did not answer, so a translation that is behind is missing from the list. */
+  readonly isTranslationStateKnown: boolean;
   /** For the filter: whoever made the last change of any email, by name. */
   readonly editors: readonly MailTextEditor[];
 }
@@ -304,6 +311,7 @@ export async function listMailTexts(
       kept.length,
     ),
     isEditingOn: deps.policy.isMailTextEditingOn(context.market),
+    isTranslationStateKnown: isTranslationStateKnown(all.value),
     editors: editorsOf(all.value),
   });
 }
@@ -319,7 +327,7 @@ export async function countMailTexts(
   const fields = [...strayKeys(query, ['q', ...MAIL_TEXT_FILTER_KEYS])];
   const selector = readMailTextSelector(query, fields);
   if (fields.length > 0) return refused(fields);
-  const all = await readMailTextSummaries(deps, context);
+  const all = await readMailTextSummaries(deps, context, { withNames: false });
   if (!all.ok) return all;
   const kept = filtered(all.value, selector);
   return ok(
@@ -361,7 +369,12 @@ function cellsOf(column: ExportColumn, row: MailTextSummary): readonly ExportCel
     case 'text':
       return [row.isEdited ? 'Edited' : 'Default', row.hasDraft ? 'Yes' : 'No'];
     case 'attention':
-      return [row.attention.map((reason) => ATTENTION_LABELS[reason]).join('; ')];
+      return [
+        [
+          ...row.attention.map((reason) => ATTENTION_LABELS[reason]),
+          ...(row.outdatedLanguages === null ? ['Translation not checked'] : []),
+        ].join('; '),
+      ];
     case 'changed':
       return [row.changedAt?.toString() ?? '', row.changedByName ?? ''];
   }
@@ -406,6 +419,13 @@ export async function exportMailTexts(
   if (!all.ok) return all;
   let rows: readonly MailTextSummary[];
   if (absent(chosen)) {
+    const asksTranslations =
+      selector.view === 'attention' ||
+      selector.translation === 'out-of-date' ||
+      selector.translation === 'up-to-date';
+    if (asksTranslations && !isTranslationStateKnown(all.value)) {
+      return err({ code: 'notifications.mail-text-translations-unknown' });
+    }
     rows = filtered(all.value, selector).filter(inView[selector.view]);
   } else {
     const byId = new Map(all.value.map((row) => [row.id, row]));

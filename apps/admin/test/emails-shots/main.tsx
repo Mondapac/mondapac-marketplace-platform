@@ -115,13 +115,14 @@ window.fetch = (input: RequestInfo | URL) => {
   const items = state === 'empty' ? [] : rows;
   return json({
     isEditingOn: false,
+    isTranslationStateKnown: true,
     editors: [{ id: '0190a000-0000-7000-8000-000000000001', name: 'Sample Admin' }],
     items,
     total: state === 'empty' ? 0 : 104,
     page: 1,
     pageSize: 25,
     paging: 'pages',
-    hasNext: state !== 'empty',
+    hasNext: state !== 'empty' && !url.includes('pageSize=100'),
   });
 };
 
