@@ -83,7 +83,7 @@ If a size you sell does not exist on a Mondapac product, select **Request a size
 
 ## Delete an offer
 
-You can delete an offer on a product that was already on Mondapac. An offer on your own product cannot be deleted here: withdraw the product instead.
+You can delete an offer on a product that was already on Mondapac. An offer on your own product cannot be deleted here. If you never sent that product for review, open the product and select **Delete product**: its offer goes with it. If you did send it, set the stock to 0, or contact Mondapac.
 
 1. Open the **⋯** menu of the offer and select **Delete…**.
 2. Type the SKU to confirm. If you are asked, enter the code from your authenticator app.

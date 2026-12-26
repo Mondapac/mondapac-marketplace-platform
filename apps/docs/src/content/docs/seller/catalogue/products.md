@@ -60,7 +60,7 @@ Open a product and go to **History**. Each version shows when it was submitted, 
 - <i class="i-arrow-down"></i> **In another order:** select **Sort**.
 - <i class="i-columns"></i> **With other details:** select **Columns** and choose what the table shows.
 
-If you use the same filters often, save them. They become a tab that only you see.
+If you use the same filters often, save them. They become a tab that only you see, unless you share it with your store, which needs a permission.
 
 ## Work on many products at once
 

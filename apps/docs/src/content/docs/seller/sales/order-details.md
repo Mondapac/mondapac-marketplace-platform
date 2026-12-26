@@ -33,7 +33,7 @@ The order page holds everything about one order: what to pack, what to do next, 
 1. Check the items, then select **Accept order**. The customer is told.
 2. Select **Print packing slip** if you pack from paper.
 3. Pack every item. If one is missing, see [Reject an order or mark items unavailable](/seller/sales/reject-or-unavailable/) before you go on.
-4. Select **Mark ready**. This acts at once and cannot be undone. Do not wait too long: if an order is not marked ready in time, Mondapac cancels it, and the refund comes out of your earnings.
+4. Select **Mark ready**. This acts at once and cannot be undone. Do not wait too long: if an order is not marked ready in time, Mondapac cancels it and refunds the customer in full, and the refund comes out of your earnings.
 5. For a delivery, Mondapac arranges the courier. Keep the order packed, and chilled or frozen goods cold, until the courier has it. The status then becomes **Shipped**. If nobody comes, contact Mondapac with the order number. For a pickup, [check the customer's code](/seller/sales/pickup/) when they come.
 
 You may see **Mark as delivered** on an order that is already shipped. Use it only when you know that the customer has the order. It is recorded at once and cannot be undone.

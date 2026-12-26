@@ -20,7 +20,7 @@ A campaign is a discount that Mondapac runs with many stores at once, for exampl
 - <i class="i-flag"></i> **Where:** in the menu, under **Marketing**, select **Campaigns**.
 - <i class="i-users"></i> **Who can use it:** members of your team whose role lets them see discounts. Joining and leaving needs a role that can manage them.
 
-![The Campaigns page. One campaign that the store has joined and one that is open to join, each with the part that the store and Mondapac pay](../../../../assets/seller/campaigns.webp)
+![The Campaigns page. One campaign that the store has joined, with the part that the store and Mondapac pay, and one that is open to join](../../../../assets/seller/campaigns.webp)
 
 ## Read the terms first
 
