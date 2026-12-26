@@ -51,7 +51,7 @@ vi.mock('../server/session.ts', () => ({
   readSession: () =>
     Promise.resolve(
       state.signedIn
-        ? { kind: 'signed-in', session: { locale: state.locale } }
+        ? { kind: 'signed-in', session: { accountId: 'admin-1', locale: state.locale } }
         : { kind: 'signed-out' },
     ),
 }));
@@ -149,8 +149,12 @@ describe('readPanelLanguage', () => {
     expect(await readPanelLanguage()).toMatchObject(english);
   });
 
-  it('shows a preview to whoever has its cookie, without their session, over their own language', async () => {
-    answers['languages/admin/preview'] = { language: 'ar', messages: TEXTS };
+  it('shows a preview to the admin who started it, over their own language, and sends no session', async () => {
+    answers['languages/admin/preview'] = {
+      language: 'ar',
+      messages: TEXTS,
+      startedBy: 'admin-1',
+    };
     Object.assign(state, { cookie: `${SESSION}; ${PREVIEW}`, locale: 'fa' });
     expect(await readPanelLanguage()).toMatchObject({
       language: 'ar',
@@ -161,6 +165,20 @@ describe('readPanelLanguage', () => {
     expect(sent.get('x-language-preview')).toBe(`mlc1_${'c'.repeat(43)}`);
     expect(sent.get('cookie') ?? '').toBe('');
   });
+
+  it.each([['admin-2'], [undefined]])(
+    'does not show a signed-in admin the preview somebody else started (%s)',
+    async (startedBy) => {
+      answers['languages/admin/preview'] = { language: 'ar', messages: TEXTS, startedBy };
+      Object.assign(state, { cookie: `${SESSION}; ${PREVIEW}`, locale: 'fa' });
+      expect(await readPanelLanguage()).toMatchObject({ language: 'fa', preview: false });
+      // Before sign-in nobody decides anything: the pages can be looked at.
+      state.cookie = PREVIEW;
+      expect(await readPanelLanguage()).toMatchObject({ language: 'ar', preview: true });
+      Object.assign(state, { cookie: `${SESSION}; ${PREVIEW}`, signedIn: false });
+      expect(await readPanelLanguage()).toMatchObject({ language: 'ar', preview: true });
+    },
+  );
 
   it('goes back to the own language when the API no longer confirms the preview', async () => {
     Object.assign(state, { cookie: `${SESSION}; ${PREVIEW}`, locale: 'fa' });

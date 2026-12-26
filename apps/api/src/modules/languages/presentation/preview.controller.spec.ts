@@ -93,7 +93,9 @@ describe('language preview routes', () => {
   it('answers a read and an end', async () => {
     const controller = new PublicLanguagePreviewController(
       fake<RedeemLanguagePreview>(ok({ cookie: 'mlc1_x', language: 'fa', expiresAt: EXPIRES })),
-      fake<ReadLanguagePreview>(ok({ language: 'fa', expiresAt: EXPIRES, messages: { a: 'ب' } })),
+      fake<ReadLanguagePreview>(
+        ok({ language: 'fa', expiresAt: EXPIRES, messages: { a: 'ب' }, startedBy: 'admin-1' }),
+      ),
       fake<EndLanguagePreview>(ok({ ended: true })),
     );
     const { response } = fakeResponse();
@@ -124,12 +126,14 @@ describe('language preview routes', () => {
       }) as unknown as T;
     const panel = new Controller(
       recording(ok({ cookie: 'mlc1_x', language: 'fa', expiresAt: EXPIRES })),
-      recording(ok({ language: 'fa', expiresAt: EXPIRES, messages: {} })),
+      recording(ok({ language: 'fa', expiresAt: EXPIRES, messages: {}, startedBy: 'admin-1' })),
       recording(ok({ ended: true })),
     );
     const { response } = fakeResponse();
     await panel.redeemPreview(context, json, response, { token: 't' });
-    await panel.readPreview(context, 'c', response);
+    const read = await panel.readPreview(context, 'c', response);
+    // Only the admin panel can tell whether the reader is the admin who started it.
+    expect(read.startedBy).toBe(surface === 'admin-panel' ? 'admin-1' : undefined);
     await panel.endPreview(context, 'c', response);
     expect(inputs).toEqual([
       { token: 't', surface },

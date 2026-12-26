@@ -188,7 +188,7 @@ describe('LanguagesPanel', () => {
     const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
     expect(link('3 checks left: Persian, Website and emails')).toBe('/settings/languages/fa');
     expect(link('Open: Persian, Seller panel')).toBe('/settings/languages/fa?surface=seller-panel');
-    expect(link('Waiting for preview: Persian, Admin panel')).toBe(
+    expect(link('Ready to publish: Persian, Admin panel')).toBe(
       '/settings/languages/fa?surface=admin-panel',
     );
     expect(screen.getByText('Right to left')).toBeTruthy();

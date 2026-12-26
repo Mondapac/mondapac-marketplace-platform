@@ -166,7 +166,7 @@ function GroupedViewsBar({
           onKeyDown={(event) =>
             arrowKeys(event, groupIds, open?.id ?? groupIds[0] ?? '', groups.onSelect, groupId)
           }
-          className="grid min-w-0 grid-cols-[1.45fr_1.25fr_1fr_0.6fr] gap-1 border-b border-line sm:flex sm:flex-1 sm:gap-6 sm:border-b-0"
+          className="grid min-w-0 grid-cols-[minmax(min-content,1.45fr)_minmax(min-content,1.25fr)_minmax(min-content,1fr)_minmax(min-content,0.6fr)] gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] sm:flex sm:overflow-visible sm:flex-1 sm:gap-6 sm:border-b-0"
         >
           {groups.groups.map((group) => {
             const active = open?.id === group.id;

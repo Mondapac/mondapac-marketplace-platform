@@ -1,15 +1,17 @@
 'use client';
 
 import type { SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { localizedEntry } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { AREAS_PATH, type AreaNames, type AreaRow } from '../../service-area-names/types.ts';
 import { shortId } from '../short-id.ts';
 import { PickerField, type PickerFieldProps } from './picker-field.tsx';
 
-const nameOf = (area: AreaRow, language: string): string =>
-  area.names[language]?.name ?? area.names['en']?.name ?? area.code;
+/** The area's name in the page's language, else in English. */
+const nameOf = (area: AreaRow, locale: string): string =>
+  localizedEntry(area.names, locale)?.text.name ?? area.code;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
 /** Whether an area was saved as a UUID, before areas were named by their code: no buyer is in it. */
@@ -17,6 +19,7 @@ export const isOldArea = (code: string): boolean => UUID.test(code);
 
 /** The Market's service areas, read once while `wanted`; the list is short, so it is read whole. */
 export function useServiceAreas(wanted = true) {
+  const locale = useLocale();
   const [read, setRead] = useState<AreaNames | 'loading' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -37,7 +40,7 @@ export function useServiceAreas(wanted = true) {
   /** The name of an area; null while it is not known. */
   const areaNameOf = (code: string): string | null => {
     const area = areas?.areas.find((each) => each.code === code);
-    return area === undefined ? null : nameOf(area, areas?.defaultLanguage ?? 'en');
+    return area === undefined ? null : nameOf(area, locale);
   };
   return { read, areas, retry, areaNameOf };
 }
@@ -49,16 +52,17 @@ export function useServiceAreas(wanted = true) {
  */
 export function ServiceAreaPickerField(field: Omit<PickerFieldProps, 'kind' | 'source'>) {
   const t = useTranslations('picker');
+  const locale = useLocale();
   const { read, areas, retry } = useServiceAreas();
   const offered = useMemo(
     () =>
       (areas?.areas ?? []).map((area): SearchSelectOption => ({
         value: area.code,
-        label: nameOf(area, areas?.defaultLanguage ?? 'en'),
+        label: nameOf(area, locale),
         ...(area.region === null ? {} : { description: area.region }),
         ...(area.deliveryEnabled ? {} : { note: t('area.no-delivery') }),
       })),
-    [areas, t],
+    [areas, locale, t],
   );
   return (
     <PickerField

@@ -337,7 +337,7 @@
   {
     "name": "languages.end-language-preview",
     "rule": "anonymous",
-    "reason": "Exit on the buyer site's staff-preview bar (ADR-0057 decision 10), called by the site's server. The request carries the preview cookie's secret in a header, which is the proof; it can only close that one preview of the request's Market, and answers whether there was one open. No account data."
+    "reason": "Exit on the staff-preview bar of the buyer site, the seller panel or the admin panel (ADR-0057 decision 10), called by that surface's server. The request carries the preview cookie's secret in a header, which is the proof; it can only close that one preview of the request's Market, and answers whether there was one open. No account data."
   },
   {
     "name": "languages.read-catalogue-version",
@@ -347,7 +347,7 @@
   {
     "name": "languages.read-language-preview",
     "rule": "anonymous",
-    "reason": "The buyer site's read of a staff preview (ADR-0057 decision 10) on every page with the preview cookie. The cookie's secret, sent in a header, is the proof, and the admin who started the preview is checked again on every call: the admin session must be live and the account must still hold languages.language.view, else nothing is answered. It answers only the language and the saved texts of a Draft or Published language of the request's Market, no author, approver or account data; no-store."
+    "reason": "The read of a staff preview by the server of the buyer site, the seller panel or the admin panel (ADR-0057 decision 10) on every page with the preview cookie, which is good on its own surface alone. The cookie's secret, sent in a header, is the proof, and the admin who started the preview is checked again on every call: the admin session must be live and the account must still hold languages.language.view, else nothing is answered. It answers only the language and that surface's saved texts, in a Draft or Published language of the request's Market on the site and in any added language in a panel; in the admin panel also the account id of the admin who started it, so that the panel shows it to no other signed-in admin. No author, approver or other account data; no-store."
   },
   {
     "name": "languages.read-market-languages",
@@ -372,7 +372,7 @@
   {
     "name": "languages.redeem-language-preview",
     "rule": "anonymous",
-    "reason": "The buyer site's server spends a staff-preview link (ADR-0057 decision 10). The one-time token an admin started (bound to the admin, session, Market and language, valid one hour) is the proof; one UPDATE spends it once. It answers a fresh preview-cookie secret, the language and the expiry; no account data; no-store and no-referrer."
+    "reason": "The server of the buyer site, the seller panel or the admin panel spends a staff-preview link (ADR-0057 decision 10). The one-time token an admin started (bound to the admin, session, Market, surface and language, valid one hour) is the proof; one UPDATE spends it once. It answers a fresh preview-cookie secret, the language and the expiry; no account data; no-store and no-referrer."
   },
   {
     "name": "marketing.open-campaign-link",

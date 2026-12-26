@@ -48,6 +48,12 @@ describe('a text value inside a sentence of the admin panel', () => {
     expect(say('fa', '{n, plural, other {# کالا}}', { n: 1200 })).toBe('1,200 کالا');
   });
 
+  it('keeps a sign with the number it stands before', () => {
+    expect(say('fa', '+{count} مورد دیگر', { count: 3 })).toBe('\u2066+3\u2069 مورد دیگر');
+    expect(say('fa', '+{n, number} مورد', { n: 1200 })).toBe('\u2066+1,200\u2069 مورد');
+    expect(say('en-AU', '+{count} more', { count: 3 })).toBe('+3 more');
+  });
+
   it('is what the panel is built with', () => {
     const aliases = nextConfig.turbopack?.resolveAlias as Record<string, string>;
     expect(aliases['use-intl/format-message']).toMatch(/icu-messages-isolated\.ts$/);

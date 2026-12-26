@@ -755,9 +755,13 @@ there: the picker and the guest's cookie follow the published list. See
   nothing is offered until a language is published for the admin panel.
 - **Preview**: surface `admin-panel`, routes `languages/admin/preview` (read, `redeem`, `end`) beside the start route, called by the
   panel server only. The link opens in the panel the admin is using, so the preview covers every tab of that browser until
-  Exit in the bar, which is always English. Words only: it gives no session and no permission.
+  Exit in the bar, which is always English. Words only: it gives no session and no permission. Signed in, only the admin
+  who started it sees it (`startedBy` in the read): a link sent to a colleague must not put drafts nobody approved on the
+  buttons that colleague decides by. The sign-in page shows it to whoever has the cookie. The seller panel cannot compare
+  the two accounts (FE-20261226-seller-panel-preview-starter).
 - **What reads in the language now**: the shell, sign-in, account, dashboard, Analytics, orders, shipments, invoices, refunds,
-  delivery costs, customers, disputes, payouts, wallet, commission, price holds, work queue and notifications. Part 2
+  delivery costs, customers, disputes, payouts, wallet, commission, tax strategies, price holds,
+  work queue and notifications. Part 2
   (1.5: catalogue, certificates, sellers) and part 3 (1.6: content, marketing, settings, promotions, memberships) follow; their
   texts are already read from the messages, but dates, lists and names there are not checked yet. Publish no language of the
   admin panel before 1.6.

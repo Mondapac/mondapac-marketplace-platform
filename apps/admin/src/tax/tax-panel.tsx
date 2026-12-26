@@ -9,9 +9,10 @@ import {
   SettingsPage,
   SettingsSection,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { listText } from '../shared/intl.ts';
 import { useTaxCategoryOptions } from '../shared/tax-category-options.ts';
 import { ConfirmDialog, type ConfirmAction } from './confirm-dialog.tsx';
 import { StrategyDialog } from './strategy-dialog.tsx';
@@ -37,6 +38,7 @@ export function TaxPanel({
 }) {
   const t = useTranslations('tax');
   const kinds = useTranslations('tax.kind');
+  const locale = useLocale();
   const [list, setList] = useState(initial);
   const [open, setOpen] = useState<Open | null>(null);
 
@@ -52,17 +54,20 @@ export function TaxPanel({
   );
   const ownRates = categories.flatMap(({ value, label }) => {
     const bps = list.builtInCategoryRatesBps?.[value];
-    return bps === undefined ? [] : [`${label}: ${percentOf(bps)}`];
+    return bps === undefined ? [] : [`${label}: ${percentOf(bps, locale)}`];
   });
   const builtInRates =
     ownRates.length === 0
-      ? percentOf(list.builtInRateBps)
-      : t('built-in-rates', { rates: ownRates.join(', '), rate: percentOf(list.builtInRateBps) });
+      ? percentOf(list.builtInRateBps, locale)
+      : t('built-in-rates', {
+          rates: listText(ownRates, locale),
+          rate: percentOf(list.builtInRateBps, locale),
+        });
   const rateOf = (strategy: TaxStrategy) =>
     strategy.kind === 'flat-rate'
-      ? percentOf(strategy.rateBps ?? 0)
+      ? percentOf(strategy.rateBps ?? 0, locale)
       : t('rate-by-category', {
-          rate: percentOf(strategy.defaultRateBps ?? 0),
+          rate: percentOf(strategy.defaultRateBps ?? 0, locale),
           count: Object.keys(strategy.categoryRatesBps ?? {}).length,
         });
 

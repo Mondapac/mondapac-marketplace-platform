@@ -200,7 +200,7 @@ abstract class LanguagePreviewRoutes {
       result.ok ? 'read' : result.error.code,
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return previewCatalogueBody(result.value);
+    return previewCatalogueBody(result.value, this.surface);
   }
 
   @Post('end')
@@ -255,6 +255,8 @@ export class SellerLanguagePreviewController extends LanguagePreviewRoutes {
 /**
  * The staff preview in the admin panel (translation plan 1.4), by the same rules. Starting a preview, for
  * any surface, is `POST languages/admin/preview` above, which reads the session; these routes do not.
+ * The read also names the admin who started it: a link sent to a colleague must not change the words
+ * that colleague decides by.
  */
 @ApiTags('languages')
 @RoutePopulation('admin')

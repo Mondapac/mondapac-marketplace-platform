@@ -48,6 +48,12 @@ export class PreviewCatalogueBody {
     description: 'Saved texts of every status but Obsolete by key; a missing key shows its English',
   })
   messages!: Record<string, string>;
+  @ApiProperty({
+    required: false,
+    description:
+      'In the admin panel only: the account of the admin who started the preview. The panel shows it to no other signed-in admin.',
+  })
+  startedBy?: string;
 }
 
 export class EndedPreviewBody {
@@ -66,8 +72,13 @@ export const redeemedPreviewBody = (value: RedeemedPreview): RedeemedPreviewBody
   expiresAt: value.expiresAt.toString(),
 });
 
-export const previewCatalogueBody = (value: PreviewCatalogue): PreviewCatalogueBody => ({
+export const previewCatalogueBody = (
+  value: PreviewCatalogue,
+  surface: PreviewSurface,
+): PreviewCatalogueBody => ({
   language: value.language,
   expiresAt: value.expiresAt.toString(),
   messages: { ...value.messages },
+  // The buyer site and the seller panel have no admin accounts to compare it with.
+  ...(surface === 'admin-panel' ? { startedBy: value.startedBy } : {}),
 });

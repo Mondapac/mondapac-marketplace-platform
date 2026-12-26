@@ -18,7 +18,8 @@ import { serverCall } from '../server/server-fetch.ts';
 import { readSession } from '../server/session.ts';
 
 // Which language this request is shown in (translation plan 1.4; docs/design/panel-languages.md):
-//   1. a staff preview of this browser, while the API confirms it;
+//   1. a staff preview of this browser, while the API confirms it. Signed in, only the admin who
+//      started it sees it: drafts nobody approved must not change the words a colleague decides by;
 //   2. signed in: the user's own language; without one, the language this browser last chose;
 //   3. signed out: the language this browser chose, when the panel offers it.
 // English asks the API for nothing and is shown in the Market's own locale. Whatever goes wrong,
@@ -99,15 +100,20 @@ export const readPanelLanguage = cache(async (): Promise<PanelLanguage> => {
   const source = languageSource();
   const jar = await cookies();
 
+  const hasSession = jar.getAll().some((entry) => entry.name.startsWith('__Host-session-admin-'));
+  const read = hasSession ? await readSession() : null;
+
   const previewCookie = previewCookieValue(jar.get(previewCookieName(market))?.value);
   if (previewCookie !== null) {
     const preview = await source.preview(market, previewCookie, publicRead);
-    if (preview !== null) return shown(preview.language, preview.messages, true);
+    const theirs =
+      read === null ||
+      read.kind === 'signed-out' ||
+      (read.kind === 'signed-in' && read.session.accountId === preview?.startedBy);
+    if (preview !== null && theirs) return shown(preview.language, preview.messages, true);
   }
 
   const chosen = panelLanguageCode(jar.get(LANGUAGE_COOKIE)?.value);
-  const hasSession = jar.getAll().some((entry) => entry.name.startsWith('__Host-session-admin-'));
-  const read = hasSession ? await readSession() : null;
   if (read?.kind === 'signed-in') {
     const { locale } = read.session;
     const own = locale === null ? chosen : panelLanguageCode(locale);

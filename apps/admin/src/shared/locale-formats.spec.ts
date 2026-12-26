@@ -4,7 +4,7 @@ import { formatMoney, percentChange } from '../pricing/format.ts';
 import { exponentOf, formatMinor } from '../shipping/money.ts';
 import { timeOf } from '../customers/format.ts';
 import { dayAndTime, formatInstant, formatInstantInZone, shortInstant } from './format.ts';
-import { dateFormat, listText, midSentence, numberFormat } from './intl.ts';
+import { dateFormat, listText, midSentence, midSentenceStart, numberFormat } from './intl.ts';
 
 // Two Market fixtures (CLAUDE.md): AU, and a synthetic Market with another locale and currency.
 const AU = { locale: 'en-AU', currency: 'AUD' };
@@ -107,6 +107,10 @@ describe('texts in a line', () => {
   it('lists names and lower-cases a label in English only', () => {
     expect(listText(['A', 'B', 'C'], 'en-AU')).toBe('A, B, C');
     expect(listText(['A', 'B', 'C'], 'de-AU')).toBe('A, B und C');
+    // A Latin name between Persian ones keeps its place.
+    expect(listText(['A', 'B'], 'fa-AU')).toBe('\u2068A\u2069 و \u2068B\u2069');
+    expect(midSentenceStart('Courier changed', 'en-AU')).toBe('courier changed');
+    expect(midSentenceStart('Kurier geändert', 'de-AU')).toBe('Kurier geändert');
     expect(midSentence('Paused', 'en-AU')).toBe('paused');
     expect(midSentence('Versand', 'de-AU')).toBe('Versand');
   });

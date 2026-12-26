@@ -16,7 +16,7 @@ import {
   type DataListRow,
   PageHeader,
 } from '@mondapac/ui';
-import { ltr } from '@mondapac/ui/format';
+import { isolate, ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../pricing/format.ts';
@@ -60,7 +60,7 @@ import {
  * seller's part, then the payment with its refunds. The side column holds who ordered, what has
  * happened, the documents and the internal notes. With ordering.order.refund the More menu cancels
  * and refunds the whole order while no seller has started, and each seller's card refunds that
- * part (order detail decision 1). The panel is English and left to right.
+ * part (order detail decision 1).
  */
 export function OrderDetail({
   order,
@@ -548,7 +548,9 @@ function SellerPartCard({
       : [
           {
             label: t('field.delivery-window'),
-            value: `${instant(part.deliveryWindowStart)} \u2013 ${instant(part.deliveryWindowEnd)}`,
+            value: [part.deliveryWindowStart, part.deliveryWindowEnd]
+              .map((at) => isolate(instant(at), locale))
+              .join(' \u2013 '),
           },
         ]),
     // The delivery section below holds the carrier and its reference once a courier booking is known.

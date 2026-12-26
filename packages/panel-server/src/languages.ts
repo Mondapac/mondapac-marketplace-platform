@@ -61,6 +61,8 @@ export type PanelMessages = Readonly<Record<string, unknown>>;
 export interface PanelPreview {
   readonly language: string;
   readonly messages: PanelMessages;
+  /** The admin account that started it, when the API says so (the admin panel only). */
+  readonly startedBy: string | null;
 }
 
 interface Timed<T> {
@@ -168,7 +170,8 @@ export class PanelLanguageSource {
       const language = panelLanguageCode(body?.['language']);
       const messages = this.#messagesOf(body);
       if (language !== null && messages !== null) {
-        return { value: { language, messages }, outcome: 'good' };
+        const startedBy = typeof body?.['startedBy'] === 'string' ? body['startedBy'] : null;
+        return { value: { language, messages, startedBy }, outcome: 'good' };
       }
       if (answer?.status !== 404) this.#failed(path, answer?.status);
       return { value: null, outcome: outcomeOf(answer?.status) };

@@ -308,7 +308,7 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
   it("reads the language's saved texts of every status but Obsolete", async () => {
     seedTexts();
     const value = ok(await read(await cookie()));
-    expect(value.language).toBe('fa');
+    expect(value).toMatchObject({ language: 'fa', startedBy: ADMIN });
     expect(value.messages).toEqual({
       'header.cart': 'سبد',
       'header.search': 'جستجو',

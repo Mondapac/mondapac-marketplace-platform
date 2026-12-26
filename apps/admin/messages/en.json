@@ -16064,7 +16064,7 @@
       "unknown": "Something went wrong on our side. Try again.",
       "replace-unavailable": "Nothing is waiting to be confirmed. Start again from your current code."
     },
-    "language-help-choose": "The panel is in this language wherever you sign in. Texts that are not translated yet stay in English."
+    "language-help-choose": "The panel uses this language wherever you sign in. Default is English. Texts that are not translated yet stay in English."
   },
   "sessions": {
     "title": "Signed-in devices",
