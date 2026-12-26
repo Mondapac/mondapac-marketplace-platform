@@ -118,10 +118,31 @@ const FILE_PROBLEMS: Readonly<Record<string, string>> = {
   'validation.failed': 'unreadable',
 };
 
+/** The columns a refused file lacks or repeats; empty for every other refusal. */
+const badColumns = (failure: ApiFailure): readonly string[] =>
+  failure.code === 'translations.columns-invalid' ? (failure.details?.columns ?? []) : [];
+
+/**
+ * A file sent as a translator's work that may be one of AI drafts: only the column of the language is
+ * not there, because AI drafts have "AI draft: Persian" in its place.
+ */
+export function holdsAiDrafts(failure: ApiFailure, languageName: string): boolean {
+  const columns = badColumns(failure);
+  return columns.length === 1 && columns[0] === languageName;
+}
+
 /** `saving`: the upload itself was refused, so part of the file may be saved already. */
 export function problemOf(failure: ApiFailure, saving: boolean): UploadProblem {
   if (failure.code === 'translations.columns-invalid') {
-    return { key: 'columns', again: false, columns: (failure.details?.columns ?? []).join(', ') };
+    const columns = badColumns(failure);
+    // Only a file sent as AI drafts is asked for these; without any of them it is another file.
+    const notAi =
+      columns.includes('Model') &&
+      columns.includes('Run') &&
+      columns.some((name) => name.startsWith('AI draft: '));
+    return notAi
+      ? { key: 'not-ai', again: false }
+      : { key: 'columns', again: false, columns: columns.join(', ') };
   }
   const named = FILE_PROBLEMS[failure.code];
   if (named !== undefined) {
