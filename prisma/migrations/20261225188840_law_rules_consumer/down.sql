@@ -1,4 +1,4 @@
--- Reverses 20261225188620_law_rules_consumer. Refused once a version of a new rule was made (the table
+-- Reverses 20261225188840_law_rules_consumer. Refused once a version of a new rule was made (the table
 -- keeps its rows), and while a change of points or plans was decided with another notice than before.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
