@@ -32200,8 +32200,9 @@
         "good": [
           "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
           "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
-          "Rates, rewards and how long points last are published together as one version, with a two-step code.",
+          "Rates, rewards, other ways to earn and how long points last are published together as one version, with a two-step code.",
           "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts 60 days or more later, so buyers can use their points first.",
+          "Taking something from the other ways to earn starts on the first day of a month. Their monthly budget is the most points they give to all buyers.",
           "Only one change can wait at a time. You can cancel it until it starts.",
           "The cost check shows what the points give back of a purchase, before you publish."
         ],
@@ -38803,7 +38804,7 @@
       "day-first": "Choose the first day of a month.",
       "day-missing": "Choose a day.",
       "code": "You will be asked for a two-step code.",
-      "done": "The new rates and rewards are in force",
+      "done": "The new program is in force",
       "done-later": "Published. It starts on {day}",
       "monthly": "A month that has begun does not change, so this starts on the first day of a month. Buyers get no email about changes to the other ways to earn.",
       "day-month": "{day}, or the first day of a later month."
@@ -38861,7 +38862,7 @@
         "less": "{way}: {after, plural, one {# point} other {# points}} instead of {before}",
         "dearer": "{reward}: {after} points instead of {before}",
         "worse": "{before} becomes {after}",
-        "month-cap": "One buyer gets at most {after} points a month instead of {before}",
+        "month-cap": "One buyer gets at most {after, plural, one {# point} other {# points}} a month instead of {before}",
         "way-times": "{way}: {after, plural, one {once} other {# times}} a month instead of {before}",
         "way-shops": "{way}: {after} stores instead of {before}"
       },

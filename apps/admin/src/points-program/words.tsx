@@ -102,7 +102,7 @@ export function useProgramWords(plans: readonly PlanColumn[], currency: string) 
     if (kind === null) {
       return t('loss.month-cap', {
         before: count(before?.monthCap ?? 0),
-        after: count(after?.monthCap ?? 0),
+        after: after?.monthCap ?? 0,
       });
     }
     const way = t(`way.${kind}`);
