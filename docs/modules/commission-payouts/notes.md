@@ -364,3 +364,10 @@ a new state after `paid` must keep the moment of payment somewhere else first.
 
 `SellersSellerPayoutAccess.eligible` reads `approved` of `sellingEligibility`, not `eligible`: a seller whose GST status closes it
 for buying keeps getting the money of the orders it has. Suspension, a missing number and a claim conflict still stop a payout.
+
+## Speed of the accounting lists (accounting 0.6, 2026-12-26)
+
+Every accounting list, badge and payout-run read was measured on large synthetic data. One index was
+added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
+of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
+docs/design/data/commission-payouts.md 6.3.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-accounting-list-sort-indexes",
+  "area": "orders",
+  "title": "Accounting lists: sort indexes when a Market grows",
+  "desc": "Payouts sorted by payout day, amount or last change, and the All views of Disputes and Credit approvals, sort the Market's rows. Measured fast enough today; the indexes, the numbers and the sizes are in docs/design/data/commission-payouts.md 6.3.",
+  "src": "docs/design/data/commission-payouts.md",
+  "date": "2026-12-26",
+  "trig": "A Market passes 75,000 payouts, 100,000 disputes or 90,000 credit requests",
+  "prio": "پایین",
+  "status": "موکول"
+}
