@@ -30,6 +30,9 @@ function answer(count: number, overdue: number, oldest: Date | null): WorkQueueC
  * open groups are grouped by key on (status, group_key), as the queue's list reads them (the list
  * pages them; the count takes every open group).
  *
+ * The held edits, the checks after publication and the diet reviews read their lists' own index
+ * (market_id, status, submitted_at or opened_at, id).
+ *
  * The products whose shown photos need attention (photo studio 3d) are counted with the product
  * list's own photo filter (`photo-attention.where.ts`); the earliest check comes from the quality rows.
  *
@@ -144,5 +147,47 @@ export class PrismaCatalogWorkQueueCountReader implements CatalogWorkQueueCountR
       }),
     ]);
     return answer(count, overdue, oldest._min.checkedAt);
+  }
+
+  async offerChanges(
+    market: MarketContext,
+    _now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const rows = this.prisma.tx(market).catalogOfferPendingChange;
+    const where = { marketId: market.marketId, status: 'pending' };
+    const [all, overdue] = await Promise.all([
+      rows.aggregate({ where, _count: { _all: true }, _min: { submittedAt: true } }),
+      rows.count({ where: { ...where, submittedAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    return answer(all._count._all, overdue, all._min.submittedAt);
+  }
+
+  async offerPostReviews(
+    market: MarketContext,
+    _now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const rows = this.prisma.tx(market).catalogOfferPostReview;
+    const where = { marketId: market.marketId, status: 'open' };
+    const [all, overdue] = await Promise.all([
+      rows.aggregate({ where, _count: { _all: true }, _min: { openedAt: true } }),
+      rows.count({ where: { ...where, openedAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    return answer(all._count._all, overdue, all._min.openedAt);
+  }
+
+  async dietReviews(
+    market: MarketContext,
+    _now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const rows = this.prisma.tx(market).catalogProductDietReview;
+    const where = { marketId: market.marketId, status: 'open' };
+    const [all, overdue] = await Promise.all([
+      rows.aggregate({ where, _count: { _all: true }, _min: { openedAt: true } }),
+      rows.count({ where: { ...where, openedAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    return answer(all._count._all, overdue, all._min.openedAt);
   }
 }

@@ -13,9 +13,11 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { SellerRegistration, TaxSupplier } from '../contracts/tax.facade';
 import { TAX_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigTaxPolicy } from '../infrastructure/config-tax-policy';
 import type { StrategyRecord, StrategyRepository } from './ports/strategy.repository';
+import type { SellerRegistrations } from './ports/seller-registrations';
 import type { TaxDependencies } from './tax-dependencies';
 import { ActivateTaxStrategy } from './use-cases/activate-tax-strategy.use-case';
 import { CalculateTax } from './use-cases/calculate-tax.use-case';
@@ -102,6 +104,27 @@ class MemoryStrategies implements StrategyRepository {
   }
 }
 
+/** `sellers` as tax sees it: a seller without an entry has no period; null = the read failed. */
+class MemoryRegistrations implements SellerRegistrations {
+  readonly rows = new Map<Id<'Seller'>, SellerRegistration>();
+  down = false;
+  readonly calls: { ids: readonly Id<'Seller'>[]; instant: Temporal.Instant; inUnit: boolean }[] =
+    [];
+  constructor(private readonly inUnit: () => boolean) {}
+  at(_c: CallContext, ids: readonly Id<'Seller'>[], instant: Temporal.Instant) {
+    this.calls.push({ ids, instant, inUnit: this.inUnit() });
+    if (this.down) return Promise.resolve(null);
+    return Promise.resolve(
+      new Map(ids.map((s) => [s, this.rows.get(s) ?? { registered: null, periodId: null }])),
+    );
+  }
+}
+
+const SELLER = id<'Seller'>(0x51);
+const OTHER_SELLER = id<'Seller'>(0x52);
+const YES: SellerRegistration = { registered: true, periodId: id<'TaxRegistrationPeriod'>(0xe1) };
+const NO: SellerRegistration = { registered: false, periodId: id<'TaxRegistrationPeriod'>(0xe2) };
+
 describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
@@ -134,12 +157,26 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
   let strategies: MemoryStrategies;
   let audit: RecordingAudit;
   let deps: TaxDependencies;
+  let registrations: MemoryRegistrations;
 
   beforeEach(() => {
     strategies = new MemoryStrategies();
     audit = new RecordingAudit();
+    let inUnit = false;
+    const unitOfWork = new FakeUnitOfWork();
+    const run = unitOfWork.run.bind(unitOfWork);
+    unitOfWork.run = async (market, work, options) => {
+      inUnit = true;
+      try {
+        return await run(market, work, options);
+      } finally {
+        inUnit = false;
+      }
+    };
+    registrations = new MemoryRegistrations(() => inUnit);
     deps = {
-      unitOfWork: new FakeUnitOfWork(),
+      unitOfWork,
+      registrations,
       strategies,
       policy: new ConfigTaxPolicy(markets),
       audit,
@@ -154,11 +191,11 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     new ListTaxStrategies(gate, deps).execute(context, {});
   const activate = (strategyId: unknown, context: CallContext = admin) =>
     new ActivateTaxStrategy(gate, deps).execute(context, { strategyId });
-  const line = (amount: bigint, categoryCode: string | null = null) => ({
-    amount,
-    taxInclusive: inclusive,
-    categoryCode,
-  });
+  const line = (
+    amount: bigint,
+    categoryCode: string | null = null,
+    supplier: TaxSupplier = { kind: 'seller', sellerId: SELLER },
+  ) => ({ amount, taxInclusive: inclusive, categoryCode, supplier });
   const calculate = (lines: unknown, context: CallContext = customer) =>
     new CalculateTax(gate, deps).execute(context, { lines });
 
@@ -339,6 +376,58 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     expect(await calculate([line(1n)])).toEqual(err({ code: 'tax.unavailable' }));
   });
 
+  describe("the seller's registration", () => {
+    const of = (sellerId: Id<'Seller'>): TaxSupplier => ({ kind: 'seller', sellerId });
+
+    it('taxes a registered seller, not an unregistered one, and says which period it used', async () => {
+      registrations.rows.set(SELLER, NO);
+      registrations.rows.set(OTHER_SELLER, YES);
+      const answer = await calculate([
+        line(1100n, standard, of(SELLER)),
+        line(1100n, standard, of(OTHER_SELLER)),
+        line(1100n, null, { kind: 'platform' }),
+      ]);
+      if (!answer.ok) throw new Error('calculate failed');
+      // A delivery Mondapac books is taxed, whatever the seller is.
+      expect(answer.value.lines.map((l) => l.rateBps)).toEqual([0, builtIn, builtIn]);
+      expect(answer.value.lines[0]).toEqual({ rateBps: 0, tax: 0n, net: 1100n, gross: 1100n });
+      expect(answer.value.lines[1]!.tax).toBeGreaterThan(0n);
+      expect([...answer.value.registrations]).toEqual([
+        [SELLER, NO],
+        [OTHER_SELLER, YES],
+      ]);
+      // One read for the distinct sellers, at the clock's instant, outside tax's own unit.
+      expect(registrations.calls).toEqual([
+        { ids: [SELLER, OTHER_SELLER], instant: T0, inUnit: false },
+      ]);
+    });
+
+    it('taxes a seller without a period as before and answers "unknown", never "no"', async () => {
+      const answer = await calculate([line(1100n, standard)]);
+      expect(answer.ok && answer.value.lines[0]!.rateBps).toBe(builtIn);
+      expect(answer.ok && answer.value.registrations.get(SELLER)).toEqual({
+        registered: null,
+        periodId: null,
+      });
+    });
+
+    it('wins over a strategy an admin activated', async () => {
+      const made = await create(flat);
+      if (!made.ok) throw new Error('create failed');
+      await activate(made.value.id);
+      registrations.rows.set(SELLER, NO);
+      const answer = await calculate([line(1100n, free), line(1100n, standard)]);
+      expect(answer.ok && answer.value.lines.map((l) => l.tax)).toEqual([0n, 0n]);
+    });
+
+    it('refuses the whole calculation when the registration cannot be read', async () => {
+      registrations.down = true;
+      expect(await calculate([line(1n)])).toEqual(
+        err({ code: 'tax.seller-registration-unavailable' }),
+      );
+    });
+  });
+
   describe('category rates', () => {
     const rates = (codes: unknown, context: CallContext = seller) =>
       new CategoryRates(gate, deps).execute(context, { codes });
@@ -364,11 +453,25 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       // The same rates checkout freezes on a line.
       const calc = await calculate([line(1000n, free), line(1000n, standard)]);
       expect(calc.ok && calc.value.lines.map((l) => l.rateBps)).toEqual([0, 900]);
-      expect(await rates([free], customer)).toMatchObject({ ok: true });
     });
 
-    it('refuses an admin, an anonymous caller and an acting-as session, and writes no audit', async () => {
+    it('answers 0 for every category to a seller who is not registered', async () => {
+      registrations.rows.set(SELLER, NO);
+      expect(await rates([...categories, null])).toEqual(
+        ok({ ratesBps: [...categories.map(() => 0), 0] }),
+      );
+      // The seller of the session, whatever another seller is.
+      expect(registrations.calls.map((call) => call.ids)).toEqual([[SELLER]]);
+      registrations.rows.set(SELLER, YES);
+      registrations.rows.set(OTHER_SELLER, NO);
+      expect(await rates([standard])).toEqual(ok({ ratesBps: [builtIn] }));
+      registrations.down = true;
+      expect(await rates([standard])).toEqual(err({ code: 'tax.seller-registration-unavailable' }));
+    });
+
+    it('refuses a customer, an admin, an anonymous caller and an acting-as session, and writes no audit', async () => {
       expect(await rates([null], admin)).toEqual(err({ code: 'access.denied' }));
+      expect(await rates([null], customer)).toEqual(err({ code: 'access.denied' }));
       const anonymous = testCallContext(market, 'anonymous', 'tax-anon-abcd');
       expect((await rates([null], anonymous)).ok).toBe(false);
       const acting = {
@@ -403,10 +506,20 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     const guest = testCallContext(market, 'anonymous', 'tax-guest-abcd');
     const included = (lines: unknown, context: CallContext = guest) =>
       new IncludedTaxPreview(gate, deps).execute(context, { lines });
-    const inLine = (amount: bigint, categoryCode: string = standard) => ({ amount, categoryCode });
+    const inLine = (amount: bigint, categoryCode: string = standard, sellerId = SELLER) => ({
+      amount,
+      categoryCode,
+      sellerId,
+    });
     /** What checkout works out for the same tax-inclusive lines, summed. */
-    const atCheckout = async (lines: { amount: bigint; categoryCode: string }[]) => {
-      const answer = await calculate(lines.map((l) => ({ ...l, taxInclusive: true })));
+    const atCheckout = async (lines: ReturnType<typeof inLine>[]) => {
+      const answer = await calculate(
+        lines.map(({ sellerId, ...l }) => ({
+          ...l,
+          taxInclusive: true,
+          supplier: { kind: 'seller', sellerId },
+        })),
+      );
       if (!answer.ok) throw new Error('calculate failed');
       return answer.value.lines.reduce((sum, l) => sum + l.tax, 0n);
     };
@@ -428,6 +541,36 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       expect(await included(lines)).toEqual(ok({ tax: all }));
     });
 
+    it("follows each line's own seller, as checkout does, and refuses a failed read", async () => {
+      registrations.rows.set(SELLER, NO);
+      registrations.rows.set(OTHER_SELLER, YES);
+      const lines = [inLine(1100n), inLine(2200n, standard, OTHER_SELLER)];
+      const only = await atCheckout([lines[1]!]);
+      expect(only).toBeGreaterThan(0n);
+      expect(await included(lines)).toEqual(ok({ tax: only }));
+      expect(await atCheckout(lines)).toBe(only);
+      expect(await included([lines[0]!])).toEqual(ok({ tax: 0n }));
+      registrations.down = true;
+      expect(await included(lines)).toEqual(err({ code: 'tax.seller-registration-unavailable' }));
+      expect(await included([{ ...lines[0]!, sellerId: 'x' }])).toEqual(
+        err({
+          code: 'validation.failed',
+          fields: [{ path: 'lines.0.sellerId', code: 'format' }],
+        }),
+      );
+    });
+
+    it('shows the cart one tax and checkout another when the registration ends in between', async () => {
+      registrations.rows.set(SELLER, YES);
+      const lines = [inLine(1100n)];
+      const shown = await included(lines);
+      expect(shown.ok && shown.value.tax).toBeGreaterThan(0n);
+      registrations.rows.set(SELLER, NO);
+      // Each reads the registration in force when it is asked: nothing is carried over.
+      expect(await atCheckout(lines)).toBe(0n);
+      expect(await included(lines)).toEqual(ok({ tax: 0n }));
+    });
+
     it('is zero for a cart of tax-free products with no strategy active', async () => {
       expect(await included([inLine(5000n, free), inLine(1n, free)])).toEqual(ok({ tax: 0n }));
     });
@@ -445,9 +588,9 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       expect(
         await included([
           inLine(1n, 'alcohol'),
-          { amount: 1n, categoryCode: null },
+          { ...inLine(1n), categoryCode: null },
           inLine(-1n),
-          { amount: 1, categoryCode: standard },
+          { ...inLine(1n), amount: 1 },
         ]),
       ).toEqual(
         err({
@@ -480,10 +623,12 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     expect(await create(byCategory, customer)).toMatchObject({ ok: false });
 
     const bad = await calculate([
-      { amount: -1n, taxInclusive: true, categoryCode: null },
-      { amount: 5n, taxInclusive: 'yes', categoryCode: null },
-      { amount: 5n, taxInclusive: true, categoryCode: 'alcohol' },
-      { amount: 5n, taxInclusive: true },
+      { ...line(5n), amount: -1n, taxInclusive: true },
+      { ...line(5n), taxInclusive: 'yes' },
+      line(5n, 'alcohol'),
+      { amount: 5n, taxInclusive: true, supplier: { kind: 'platform' } },
+      { ...line(5n), supplier: undefined },
+      { ...line(5n), supplier: { kind: 'seller', sellerId: 'x' } },
     ]);
     expect(bad).toEqual(
       err({
@@ -493,6 +638,8 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
           { path: 'lines.1.taxInclusive', code: 'type' },
           { path: 'lines.2.categoryCode', code: 'unknown-category' },
           { path: 'lines.3.categoryCode', code: 'unknown-category' },
+          { path: 'lines.4.supplier', code: 'type' },
+          { path: 'lines.5.supplier', code: 'type' },
         ],
       }),
     );

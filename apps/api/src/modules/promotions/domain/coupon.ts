@@ -28,6 +28,10 @@ export interface CouponRecord {
   readonly amountMinor: bigint | null;
   /** The most one use takes off, whatever its promotion becomes; null for the promotion's cap alone. */
   readonly capMinor: bigint | null;
+  /** The coupon's own minimum spend instead of its promotion's; absent or null for the promotion's. */
+  readonly minSpendMinor?: bigint | null;
+  /** One free delivery: takes one whole delivery charge of the order off, and nothing off the goods. */
+  readonly freeDelivery?: boolean;
   readonly testMode: boolean;
   readonly endsAt: Temporal.Instant | null;
   readonly grantedAt: Temporal.Instant;
@@ -100,24 +104,36 @@ export function couponIdOf(code: string): Id<'Coupon'> | null {
 export const couponCodeText = (id: Id<'Coupon'>): string => `coupon-grant|${id}`;
 
 /**
- * The promotion as this coupon gives it: with the coupon's own amount, when it has one, and never
- * more than the coupon's own cap, also after the promotion was edited.
+ * The promotion as this coupon gives it: with the coupon's own amount and minimum spend, when it has
+ * them, and never more than the coupon's own cap, also after the promotion was edited.
  */
-export function withCouponAmount(
+export function withCouponTerms(
   promotion: PromotionRecord,
-  own: Pick<CouponRecord, 'amountMinor' | 'capMinor'>,
+  own: Pick<CouponRecord, 'amountMinor' | 'capMinor' | 'minSpendMinor' | 'freeDelivery'>,
 ): PromotionRecord {
+  const minSpendMinor = own.minSpendMinor ?? promotion.minSpendMinor;
+  const terms = { ...promotion, minSpendMinor };
+  if (own.freeDelivery === true) {
+    return { ...terms, reward: { kind: 'PERCENT', bps: 10_000 }, oneDelivery: true };
+  }
   if (own.amountMinor !== null) {
-    return { ...promotion, reward: { kind: 'FIXED', amount: own.amountMinor } };
+    return { ...terms, reward: { kind: 'FIXED', amount: own.amountMinor } };
   }
   const cap = own.capMinor;
-  if (cap === null) return promotion;
+  if (cap === null) return terms;
   if (promotion.reward.kind === 'FIXED') {
     return promotion.reward.amount <= cap
-      ? promotion
-      : { ...promotion, reward: { kind: 'FIXED', amount: cap } };
+      ? terms
+      : { ...terms, reward: { kind: 'FIXED', amount: cap } };
   }
   return promotion.capMinor !== null && promotion.capMinor <= cap
-    ? promotion
-    : { ...promotion, capMinor: cap };
+    ? terms
+    : { ...terms, capMinor: cap };
 }
+
+/** What a coupon gives, as people are told it: a free delivery is never shown as "100% off". */
+export type CouponReward = PromotionRecord['reward'] | { readonly kind: 'FREE_DELIVERY' };
+
+export const shownReward = (
+  promotion: Pick<PromotionRecord, 'reward' | 'oneDelivery'>,
+): CouponReward => (promotion.oneDelivery === true ? { kind: 'FREE_DELIVERY' } : promotion.reward);

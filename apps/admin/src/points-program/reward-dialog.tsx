@@ -2,7 +2,7 @@
 
 import { Button, Dialog, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { MoneyField } from '../wallet/money-field.tsx';
 import {
   leastPoints,
@@ -46,7 +46,7 @@ export function RewardDialog({
   const months = wholeOf(form.months, 1, 12) ?? 1;
   const least = leastPoints(form.kind, months, limits);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (attempts > 0) body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [attempts]);
 

@@ -126,7 +126,7 @@ export function DiscountsList({
                   href={discountHref(row.id)}
                   className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                 >
-                  {row.name}
+                  <bdi>{row.name}</bdi>
                 </a>
                 {row.code === null ? null : (
                   <span className="text-sm wrap-anywhere text-fg-muted" dir="ltr">

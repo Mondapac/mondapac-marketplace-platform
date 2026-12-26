@@ -5,12 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { languageProblemOf } from './errors.ts';
-import {
-  legalSignOffsPath,
-  MAX_SIGN_OFF_FILE_BYTES,
-  type LegalPage,
-  type LegalSignOff,
-} from './types.ts';
+import { LEGAL_SIGN_OFFS_PATH, MAX_SIGN_OFF_FILE_BYTES, type LegalSignOff } from './types.ts';
 
 const MAX_NAME = 120;
 
@@ -34,32 +29,35 @@ const sizeOf = (bytes: number) =>
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 /**
- * "Add sign-off" of one legal page (design 5.2): the lawyer's name, the date on the approval and
- * the approval file (a PDF of at most 5 MiB). The server ties the sign-off to the page's current
- * English and Reviewed translation; a later change of either voids it. Refusals are shown in the
- * dialog; the API decides every rule, the checks here only save a round trip.
+ * "Add sign-off" of the site's legal pages (ADR-0068 decision 7): the lawyer agrees to the English
+ * pages and to showing them in English only, once for every language. It takes the lawyer's name,
+ * the date on the approval and the approval file (a PDF of at most 5 MiB). `legalVersion` names the
+ * English the admin was shown: the server refuses the sign-off when a page changed since, and a
+ * later change voids it. Refusals are shown in the dialog; the API decides every rule, the checks
+ * here only save a round trip.
  */
 export function LegalSignOffDialog({
-  language,
-  page,
+  legalVersion,
   csrfToken,
   onClose,
   onSigned,
 }: {
-  readonly language: string;
-  readonly page: LegalPage | null;
+  /** Null while the dialog is closed. */
+  readonly legalVersion: string | null;
   readonly csrfToken: string;
-  readonly onClose: () => void;
+  /** `outdated`: the English changed meanwhile, so what the page shows is old. */
+  readonly onClose: (outdated: boolean) => void;
   readonly onSigned: (signOff: LegalSignOff) => void;
 }) {
   const t = useTranslations('languages.sign-off');
-  const pages = useTranslations('languages.legal-page');
   const errors = useTranslations('languages.error');
   const [name, setName] = useState('');
   const [signedOn, setSignedOn] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fields, setFields] = useState<{ name?: string; date?: string; file?: string }>({});
   const [problem, setProblem] = useState<string | null>(null);
+  // The English changed after it was shown: this dialog can only be closed.
+  const [outdated, setOutdated] = useState(false);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
 
@@ -69,11 +67,12 @@ export function LegalSignOffDialog({
     setFile(null);
     setFields({});
     setProblem(null);
+    setOutdated(false);
   };
   const close = () => {
     if (inFlight.current) return;
     reset();
-    onClose();
+    onClose(outdated);
   };
 
   const pick = (files: FileList | null) => {
@@ -84,7 +83,7 @@ export function LegalSignOffDialog({
   };
 
   async function send() {
-    if (inFlight.current || page === null) return;
+    if (inFlight.current || outdated || legalVersion === null) return;
     const issues: { name?: string; date?: string; file?: string } = {};
     const lawyer = name.trim();
     if (lawyer === '' || lawyer.length > MAX_NAME) issues.name = t('name-error');
@@ -100,8 +99,8 @@ export function LegalSignOffDialog({
     try {
       const result = await callApi<LegalSignOff>(
         'POST',
-        legalSignOffsPath(language),
-        { page, lawyerName: lawyer, signedOn, file: await base64Of(file) },
+        LEGAL_SIGN_OFFS_PATH,
+        { legalVersion, lawyerName: lawyer, signedOn, file: await base64Of(file) },
         csrfToken,
       );
       if (result.ok) {
@@ -118,6 +117,7 @@ export function LegalSignOffDialog({
         setFields({ file: errors('file-type') });
         return;
       }
+      setOutdated(result.failure.code === 'languages.legal-english-changed');
       setProblem(errors(languageProblemOf(result.failure)));
     } catch {
       setProblem(errors('unknown'));
@@ -129,16 +129,16 @@ export function LegalSignOffDialog({
 
   return (
     <Dialog
-      open={page !== null}
+      open={legalVersion !== null}
       size="form"
-      title={page === null ? '' : t('title', { page: pages(page) })}
+      title={t('title')}
       onClose={close}
       actions={
         <>
           <Button variant="secondary" disabled={sending} onClick={close}>
             {t('cancel')}
           </Button>
-          <Button loading={sending} onClick={() => void send()}>
+          <Button loading={sending} disabled={outdated} onClick={() => void send()}>
             {t('confirm')}
           </Button>
         </>

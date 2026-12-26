@@ -152,11 +152,26 @@ const divideHalfUp = (numerator: bigint, denominator: bigint): bigint =>
   (2n * numerator + denominator) / (2n * denominator);
 
 /**
+ * The rate of a supply. A seller who is not registered charges no tax, whatever the category
+ * (ADR-0073 decision 2.2, an assumption until the tax adviser confirms it). Null, unknown, is taxed
+ * as if registered; so is a supply that is not a seller's, such as a delivery Mondapac books.
+ */
+export const supplyRateFor = (
+  params: TaxStrategyParams,
+  categoryCode: string | null,
+  sellerRegistered: boolean | null,
+): number => (sellerRegistered === false ? 0 : rateFor(params, categoryCode));
+
+/**
  * The tax of one line, rounded half up per line. Inclusive: the tax inside the amount
  * (`amount × r / (1 + r)`); exclusive: the tax on top of it (`amount × r`).
  */
-export function computeLineTax(line: TaxableLine, params: TaxStrategyParams): LineTax {
-  const rateBps = rateFor(params, line.categoryCode);
+export function computeLineTax(
+  line: TaxableLine,
+  params: TaxStrategyParams,
+  sellerRegistered: boolean | null,
+): LineTax {
+  const rateBps = supplyRateFor(params, line.categoryCode, sellerRegistered);
   const rate = BigInt(rateBps);
   if (line.taxInclusive) {
     const tax = divideHalfUp(line.amount * rate, 10_000n + rate);

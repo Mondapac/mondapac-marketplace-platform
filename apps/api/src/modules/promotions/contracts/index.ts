@@ -129,6 +129,13 @@ export {
   type RunningDiscounts,
 } from './promotions-reporting.facade';
 export {
+  PROMOTIONS_POINTS_FACADE,
+  type MakePointsCouponAnswer,
+  type MakePointsCouponInput,
+  type PointsCouponGift,
+  type PromotionsPointsFacade,
+} from './promotions-points.facade';
+export {
   PROMOTIONS_PRIVACY_FACADE,
   type PromotionsPrivacyFacade,
 } from './promotions-privacy.facade';

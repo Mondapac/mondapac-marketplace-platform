@@ -1,4 +1,5 @@
 import { CountFailedPayouts } from './application/use-cases/count-failed-payouts.use-case';
+import { CountPayoutsToApprove } from './application/use-cases/count-payouts-to-approve.use-case';
 import { CountPayoutHolds } from './application/use-cases/count-payout-holds.use-case';
 import { CountDisputesDue } from './application/use-cases/count-disputes-due.use-case';
 import {
@@ -505,6 +506,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[
       CountFailedPayouts,
       CountPayoutHolds,
+      CountPayoutsToApprove,
       CountDisputesDue,
       CountSellerPayoutHolds,
       CountDisputesOpened,
@@ -558,6 +560,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountSellerDisputesNeedingReply,
         CountSellerPayoutHolds,
         CountDisputesOpened,
+        CountPayoutsToApprove,
         ViewMoneyToSellers,
       ],
       useFactory: (
@@ -567,6 +570,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerDisputes: CountSellerDisputesNeedingReply,
         sellerHolds: CountSellerPayoutHolds,
         disputesOpened: CountDisputesOpened,
+        payoutsToApprove: CountPayoutsToApprove,
         moneyToSellers: ViewMoneyToSellers,
       ) =>
         new CommissionPayoutsWorkQueueFacadeImplementation(
@@ -576,6 +580,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerDisputes,
           sellerHolds,
           disputesOpened,
+          payoutsToApprove,
           moneyToSellers,
         ),
     },

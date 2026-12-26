@@ -145,6 +145,10 @@ const views = [
   ['form-edit', 'edit', 'Goal', still, true],
   ['calendar', 'calendar', 'Marketing calendar', still, true],
   ['dates', 'calendar', 'Marketing calendar', press(/^Confirm dates/), false],
+  ['occasions', 'occasions', 'Lunar New Year', still, true],
+  ['occasion-add', 'occasions', 'Lunar New Year', press('Add occasion'), false],
+  ['occasion-edit', 'occasions', 'Lunar New Year', press('Edit Ramadan and Eid al-Fitr'), false],
+  ['occasion-remove', 'occasions', 'Lunar New Year', press('Remove Mother’s Day…'), false],
 ];
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

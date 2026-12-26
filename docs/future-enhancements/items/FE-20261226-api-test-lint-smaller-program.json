@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-api-test-lint-smaller-program",
+  "area": "infra",
+  "title": "برنامهٔ کوچک‌تر TypeScript برای lint تست‌های API",
+  "desc": "هر بخش lint که به apps/api می‌رسد کل برنامهٔ TypeScript را در حافظه می‌گیرد (حدود ۵ گیگابایت)، پس تقسیم بیشتر تقریباً کمکی نمی‌کند. راه ماندگار: برنامهٔ کوچک‌تر برای تست‌های API، مثلاً tsconfig جدا یا project references.",
+  "src": "scripts/lint.mjs",
+  "date": "2026-12-26",
+  "trig": "وقتی یکی از بخش‌های lint دوباره به سقف ۶۱۴۴ مگابایت نزدیک شد",
+  "prio": "متوسط",
+  "status": "موکول"
+}

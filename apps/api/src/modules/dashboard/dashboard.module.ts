@@ -29,6 +29,12 @@ import {
   CommissionPayoutsModule,
   type CommissionPayoutsWorkQueueFacade,
 } from '../commission-payouts';
+import {
+  ACCOUNT_DELETION_REQUESTS_VIEW,
+  CUSTOMERS_WORK_QUEUE_FACADE,
+  CustomersModule,
+  type CustomersWorkQueueFacade,
+} from '../customers';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
 import {
   MARKETING_REPORT_FACADE,
@@ -88,6 +94,18 @@ import {
 } from '../promotions';
 import { REPORTING_KPI_FACADE, ReportingModule, type ReportingKpiFacade } from '../reporting';
 import { SEARCH_SUPPLY_FACADE, SearchModule, type SearchSupplyFacade } from '../search';
+import {
+  SYSTEM_REQUESTS_REQUEST_VIEW,
+  SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
+  SystemRequestsModule,
+  type SystemRequestsWorkQueueFacade,
+} from '../system-requests';
+import {
+  WALLET_CREDIT_VIEW,
+  WALLET_WORK_QUEUE_FACADE,
+  WalletModule,
+  type WalletWorkQueueFacade,
+} from '../wallet';
 import { VIEWER_PERMISSIONS, type ViewerPermissions } from './application/ports/viewer-permissions';
 import { ViewAdminAhead } from './application/use-cases/view-admin-ahead.use-case';
 import {
@@ -99,6 +117,11 @@ import {
   ViewAdminKpis,
   type AdminKpisDependencies,
 } from './application/use-cases/view-admin-kpis.use-case';
+import {
+  NOW_TIMEOUT_MS,
+  ViewAdminNow,
+  type AdminNowDependencies,
+} from './application/use-cases/view-admin-now.use-case';
 import { ViewSellerTasks } from './application/use-cases/view-seller-tasks.use-case';
 import { WorkQueueCache } from './application/work-queue-cache';
 import { WORK_QUEUE_TIMEOUT_MS } from './application/work-queue-flow';
@@ -130,6 +153,9 @@ export interface WorkQueueOwners {
     'reviewsToDecide' | 'budgetsNearLimit' | 'referralsToReview'
   >;
   readonly marketing: Pick<MarketingReportFacade, 'referralsToReview'>;
+  readonly wallet: WalletWorkQueueFacade;
+  readonly customers: CustomersWorkQueueFacade;
+  readonly systemRequests: SystemRequestsWorkQueueFacade;
 }
 
 /**
@@ -141,6 +167,7 @@ export interface WorkQueueOwners {
 export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSource[] {
   const { ordering, catalog, pricing, sellers, security, certification, payments } = owners;
   const { commissionPayouts, reviews, promotions, marketing } = owners;
+  const { wallet, customers, systemRequests } = owners;
   return [
     {
       key: 'catalog.claims-without-certificate',
@@ -220,6 +247,24 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => commissionPayouts.failedPayouts(context, query),
     },
     {
+      // These payouts are not sent until an admin approves them.
+      key: 'commission-payouts.payouts-to-approve',
+      panel: 'admin',
+      level: 'today',
+      requires: [COMMISSION_PAYOUTS_PAYOUT_VIEW.key],
+      live: false,
+      count: (context, query) => commissionPayouts.payoutsToApprove(context, query),
+    },
+    {
+      // Store credit an admin asked for, waiting for a second admin before it expires.
+      key: 'wallet.credit-requests',
+      panel: 'admin',
+      level: 'today',
+      requires: [WALLET_CREDIT_VIEW.key],
+      live: false,
+      count: (context, query) => wallet.creditRequests(context, query),
+    },
+    {
       key: 'ordering.pending-refunds',
       panel: 'admin',
       level: 'today',
@@ -237,6 +282,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => ordering.pickupsUncollected(context, query),
     },
     {
+      // Courier labels that cost more than the cap and wait for a decision: never overdue.
+      key: 'ordering.cost-over-cap',
+      panel: 'admin',
+      level: 'today',
+      requires: [ORDERING_ORDER_VIEW.key],
+      live: false,
+      count: (context, query) => ordering.costOverCap(context, query),
+    },
+    {
       key: 'sellers.applications',
       panel: 'admin',
       level: 'today',
@@ -251,6 +305,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [CATALOG_PRODUCT_VIEW.key],
       live: false,
       count: (context, query) => catalog.pendingOffers(context, query),
+    },
+    {
+      // Edits of live Offers held until an admin decides (Offer review, Edits tab).
+      key: 'catalog.offer-changes',
+      panel: 'admin',
+      level: 'today',
+      requires: [CATALOG_PRODUCT_VIEW.key],
+      live: false,
+      count: (context, query) => catalog.offerChanges(context, query),
     },
     {
       key: 'catalog.pending-revisions',
@@ -352,6 +415,24 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => catalog.photosNeedAttention(context, query),
     },
     {
+      // Offers that went live by themselves and get a check afterwards.
+      key: 'catalog.offer-post-reviews',
+      panel: 'admin',
+      level: 'review',
+      requires: [CATALOG_PRODUCT_VIEW.key],
+      live: false,
+      count: (context, query) => catalog.offerPostReviews(context, query),
+    },
+    {
+      // Products whose food facts need a check by hand.
+      key: 'catalog.diet-reviews',
+      panel: 'admin',
+      level: 'review',
+      requires: [CATALOG_PRODUCT_VIEW.key],
+      live: false,
+      count: (context, query) => catalog.dietReviews(context, query),
+    },
+    {
       key: 'certification.seller-certificates',
       panel: 'admin',
       level: 'review',
@@ -393,6 +474,24 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [MARKETING_SELLER_REFERRAL_VIEW.key],
       live: false,
       count: (context, query) => marketing.referralsToReview(context, query),
+    },
+    {
+      // Buyer accounts that will be deleted on their date unless the request is cancelled.
+      key: 'customers.deletion-requests',
+      panel: 'admin',
+      level: 'review',
+      requires: [ACCOUNT_DELETION_REQUESTS_VIEW.key],
+      live: false,
+      count: (context, query) => customers.deletionRequests(context, query),
+    },
+    {
+      // Each admin's own number (what they may review, never their own requests): not cached.
+      key: 'system-requests.to-review',
+      panel: 'admin',
+      level: 'review',
+      requires: [SYSTEM_REQUESTS_REQUEST_VIEW.key],
+      live: true,
+      count: (context, query) => systemRequests.toReview(context, query),
     },
     // The seller tasks (PR 6): always the session's own seller.
     {
@@ -484,6 +583,9 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
     MarketingModule,
     ReportingModule,
     SearchModule,
+    WalletModule,
+    CustomersModule,
+    SystemRequestsModule,
   ],
   controllers: [AdminDashboardController, SellerDashboardController],
   providers: [
@@ -506,6 +608,9 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         REVIEWS_WORK_QUEUE_FACADE,
         PROMOTIONS_REPORTING_FACADE,
         MARKETING_REPORT_FACADE,
+        WALLET_WORK_QUEUE_FACADE,
+        CUSTOMERS_WORK_QUEUE_FACADE,
+        SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
       ],
       useFactory: (
         ordering: OrderingWorkQueueFacade,
@@ -519,6 +624,9 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         reviews: ReviewsWorkQueueFacade,
         promotions: PromotionsReportingFacade,
         marketing: MarketingReportFacade,
+        wallet: WalletWorkQueueFacade,
+        customers: CustomersWorkQueueFacade,
+        systemRequests: SystemRequestsWorkQueueFacade,
       ) => {
         const sources = workQueueSources({
           ordering,
@@ -532,6 +640,9 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           reviews,
           promotions,
           marketing,
+          wallet,
+          customers,
+          systemRequests,
         });
         checkWorkQueueSources(sources);
         return sources;
@@ -584,6 +695,32 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           timeoutMs: KPI_TIMEOUT_MS,
         };
         return new ViewAdminKpis(gate, deps);
+      },
+    },
+    {
+      provide: ViewAdminNow,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        REPORTING_KPI_FACADE,
+        ORDERING_WORK_QUEUE_FACADE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        reporting: ReportingKpiFacade,
+        ordering: OrderingWorkQueueFacade,
+        clock: Clock,
+      ) => {
+        const deps: AdminNowDependencies = {
+          viewer,
+          reporting,
+          ordering,
+          clock,
+          timeoutMs: NOW_TIMEOUT_MS,
+        };
+        return new ViewAdminNow(gate, deps);
       },
     },
     {

@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { MemoryCategoryTaxRuleStore } from '../../../../../test/support/catalog-category-tax-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -193,6 +194,7 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
     value: undefined,
   };
   const restructureStore = new MemoryCategoryRestructureStore();
+  const taxRules = new MemoryCategoryTaxRuleStore();
   const impact = new CategoryImpact(gate, {
     unitOfWork,
     adminCategoryReader: reader,
@@ -225,9 +227,11 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
         ),
     } as unknown as CategoryEditStore,
     restructure: restructureStore,
+    taxRules,
     policy: {
       ...policy,
       maxCategoryDepth: () => 4,
+      taxCategoryCodes: () => ['standard', 'zero'],
       maxCategoryChangeTags: () => 1000,
     },
     retirement: {
@@ -701,6 +705,25 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
         targetId: cat(1),
       });
       expect(clean.ok && clean.value.blockers).toEqual([]);
+    });
+
+    it('says what a move changes of inherited tax, and refuses a merge that does', async () => {
+      // 1 > 2 > 3; the target department says another tax than 1.
+      nodes = [...nodes, node(5, null)];
+      taxRules.put(cat(1), 'standard');
+      taxRules.put(cat(5), 'zero');
+      taxRules.products.set(cat(3), { standard: 6, zero: 1 });
+      const asked = { categoryId: cat(2), targetId: cat(5) };
+      const move = await impact.execute(admin, { ...asked, action: 'move' });
+      expect(move).toMatchObject({
+        ok: true,
+        value: { blockers: [], tax: { categoriesChanged: 2, productsDiffer: 6 } },
+      });
+      const merge = await impact.execute(admin, { ...asked, action: 'merge' });
+      expect(merge.ok && merge.value.blockers).toEqual([
+        { code: 'category.tax-changes', details: { total: 2 } },
+      ]);
+      taxRules.rules.clear();
     });
 
     it('names a merge into its own subcategory', async () => {

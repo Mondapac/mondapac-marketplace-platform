@@ -19,17 +19,8 @@ export class InMemorySignOffs implements SignOffRepository {
   readonly legal = new Map<string, LegalSignOffRecord[]>();
   readonly native = new Map<string, NativeReviewRecord[]>();
 
-  newestLegal(
-    market: MarketContext,
-    languageId: Id<'MarketLanguage'>,
-  ): Promise<readonly LegalSignOffRecord[]> {
-    const rows = (this.legal.get(market.marketId) ?? [])
-      .filter((row) => row.languageId === languageId)
-      .slice()
-      .reverse();
-    const newest = new Map<string, LegalSignOffRecord>();
-    for (const row of rows) if (!newest.has(row.page)) newest.set(row.page, row);
-    return Promise.resolve([...newest.values()]);
+  newestLegal(market: MarketContext): Promise<LegalSignOffRecord | null> {
+    return Promise.resolve((this.legal.get(market.marketId) ?? []).at(-1) ?? null);
   }
 
   findLegal(market: MarketContext, id: Id<'LegalSignOff'>): Promise<LegalSignOffRecord | null> {

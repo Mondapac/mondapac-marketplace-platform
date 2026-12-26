@@ -11,8 +11,21 @@ import {
   type WeeklyHoursProblem,
 } from './weekly-hours.ts';
 
-/** The words of the fields; English, like both panels. */
-export const WEEKLY_HOURS_COPY = {
+export interface WeeklyHoursCopy {
+  readonly limited: string;
+  readonly limitedHelp: string;
+  readonly days: string;
+  readonly from: string;
+  readonly until: string;
+  readonly timesHelp: string;
+  readonly unknownZone: string;
+  readonly zone: (zone: string) => string;
+  readonly moved: (saved: string, zone: string) => string;
+  readonly problem: Readonly<Record<WeeklyHoursProblem, string>>;
+}
+
+/** The English words; a panel with languages passes its own as `copy`. */
+export const WEEKLY_HOURS_COPY: WeeklyHoursCopy = {
   limited: 'Only on certain days or hours',
   limitedHelp: 'For example every evening, or all day on Tuesdays.',
   days: 'Days',
@@ -32,8 +45,8 @@ export const WEEKLY_HOURS_COPY = {
     'same-time': 'The start and the end are the same time.',
     always: 'This leaves no time out. Choose fewer days or set the hours, or turn this off.',
     value: 'Check the days and hours.',
-  } satisfies Record<WeeklyHoursProblem, string>,
-} as const;
+  },
+};
 
 /** Which control a problem belongs to; the first weekday stands for the days. */
 const AT_TIME: Partial<Record<WeeklyHoursProblem, 'from' | 'until'>> = {
@@ -53,6 +66,7 @@ export function WeeklyHoursFields({
   problem,
   locale,
   disabled: off = false,
+  copy = WEEKLY_HOURS_COPY,
   onChange,
 }: {
   readonly value: WeeklyHoursForm;
@@ -63,10 +77,10 @@ export function WeeklyHoursFields({
   readonly problem: WeeklyHoursProblem | null;
   readonly locale: string;
   readonly disabled?: boolean;
+  readonly copy?: WeeklyHoursCopy;
   readonly onChange: (value: WeeklyHoursForm) => void;
 }) {
   const daysNote = useId();
-  const copy = WEEKLY_HOURS_COPY;
   const disabled = off || zone === null;
   const at = problem === null ? undefined : AT_TIME[problem];
   const errorAt = (field: 'from' | 'until') =>

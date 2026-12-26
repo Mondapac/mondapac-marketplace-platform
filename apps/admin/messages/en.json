@@ -1055,7 +1055,10 @@
         "pending-revisions": "Product versions awaiting review",
         "brand-merges": "Brand merge groups",
         "category-proposals": "Category proposals",
-        "photos-need-attention": "Products with a photo that needs attention"
+        "photos-need-attention": "Products with a photo that needs attention",
+        "offer-changes": "Offer edits awaiting review",
+        "offer-post-reviews": "Published offers to check",
+        "diet-reviews": "Diet reviews to do"
       },
       "security": {
         "open-alerts": "Security alerts open"
@@ -1063,7 +1066,8 @@
       "commission-payouts": {
         "disputes-due": "Disputes with a reply due within 24 hours",
         "failed-payouts": "Failed payouts (last 7 days)",
-        "payout-holds": "Active payout holds"
+        "payout-holds": "Active payout holds",
+        "payouts-to-approve": "Payouts waiting for approval"
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
@@ -1071,7 +1075,8 @@
         "delivery-problems": "Deliveries with a courier problem",
         "failed-payments": "Failed customer payments (last 24 hours)",
         "pending-refunds": "Refunds pending",
-        "pickups-uncollected": "Pickups the buyer hasn't collected"
+        "pickups-uncollected": "Pickups the buyer hasn't collected",
+        "cost-over-cap": "Deliveries with a courier cost over the cap"
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",
@@ -1100,6 +1105,15 @@
       },
       "marketing": {
         "seller-referrals": "Seller referrals to review"
+      },
+      "wallet": {
+        "credit-requests": "Wallet credit requests to decide"
+      },
+      "customers": {
+        "deletion-requests": "Account deletion requests"
+      },
+      "system-requests": {
+        "to-review": "System requests to review"
       }
     },
     "page": {
@@ -1744,7 +1758,7 @@
         "incomplete": "No incomplete applications.",
         "all": "No sellers yet.",
         "changes-needed": "No sellers need changes.",
-        "not-approved": "No sellers are out of applications.",
+        "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
         "no-match": "No seller matches",
@@ -1905,6 +1919,7 @@
         "rejected": "Rejected",
         "superseded": "Replaced",
         "withdrawn": "Withdrawn",
+        "changes-requested": "Changes requested",
         "unknown": "Unknown"
       },
       "access": {
@@ -16553,6 +16568,9 @@
         },
         "seller-category-exception": {
           "change": "open or remove a category for one seller"
+        },
+        "category-tax": {
+          "change": "change the tax for new products in a category"
         }
       },
       "storefront": {
@@ -18280,7 +18298,10 @@
       "file_too-many-pixels": "The picture has too many pixels. Choose a smaller one.",
       "file_too-small": "The picture is too small. Choose one at least 200 pixels on its longest side.",
       "file_unreadable": "The picture could not be read. Choose another file.",
-      "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided."
+      "system-requests_already-pending": "This category already has a change waiting for approval ({number}). Wait for it to be decided.",
+      "category_tax-rule-unchanged": "This is already the saved choice. Read it again.",
+      "category_tax-draft-not-found": "This change expired or was replaced. Nothing was changed. Read the page again and start once more.",
+      "category_tax-draft-not-needed": "This move no longer changes the tax. Reload and move it again."
     },
     "move-products": {
       "title": "Move products of {name}",
@@ -18349,6 +18370,7 @@
       },
       "action": {
         "move": "Move",
+        "move-code": "Move with a two-step code",
         "merge": "Merge",
         "merge-into": "Merge {name} into {target}",
         "archive": "Archive"
@@ -18389,6 +18411,9 @@
       "reason-long": "The reason is longer than 500 characters.",
       "need-target": "Choose a category to continue.",
       "need-reason": "Add a reason to continue.",
+      "need-impact": "Wait for the count to finish.",
+      "need-tax-permission": "Your role can't make this move. Choose another place or ask an admin.",
+      "need-other": "This can't be done yet. The reason is above.",
       "error": {
         "category_cycle": "A category can't go inside itself.",
         "category_depth-exceeded": "Categories can be at most {max} levels deep.",
@@ -18401,12 +18426,25 @@
         "category_move-unchanged": "It's already there. Choose another place.",
         "category_target-not-found": "The category you chose is no longer available. Reload to choose another.",
         "category_parent-not-found": "The category you chose is no longer available. Reload to choose another.",
-        "reason": "Add a reason of 10 to 500 characters."
+        "reason": "Add a reason of 10 to 500 characters.",
+        "category_tax-changes": "This would change the tax for new products in {n, plural, one {# category} other {# categories}}. First give this category the same tax choice as the one it merges into, and give its subcategories their own choice.",
+        "move-tax-changes": "This move changes the tax for new products in {n, plural, one {# category} other {# categories}}. Check the effect below, then move again."
       },
       "approval-note": "Nothing changes until another admin approves it in Admin Inbox > System requests. Your reason is the note for the reviewer.",
       "approval-intro": {
         "merge": "If another admin approves, its subcategories and products move to the category you choose, and {name} is marked merged.",
         "archive": "If another admin approves, {name} leaves the catalog."
+      },
+      "tax": {
+        "title": "This move changes the tax for new products in {n, plural, one {# category} other {# categories}}",
+        "change": "{name}: {from} → {to}",
+        "more": "{n, plural, one {# more category} other {# more categories}}",
+        "unnamed": "A category",
+        "seller-chooses": "Seller must choose",
+        "products-keep": "Existing products do not change.",
+        "will-differ": "{n, plural, one {# published product} other {# published products}} will differ from the new choice.",
+        "needs-code": "We ask for a two-step code before it moves.",
+        "not-allowed": "Your role can't change category tax, so you can't make this move. Ask an admin who can."
       }
     },
     "links": {
@@ -18992,6 +19030,58 @@
       },
       "show-all-revisions": "Show all revisions",
       "showing-revision": "Showing changes in revision {number}."
+    },
+    "tax": {
+      "title": "Tax for products in this category",
+      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice. Product forms use it in a later release.",
+      "legend": "New products start with",
+      "loading": "Reading the tax choice…",
+      "load-error": "The tax choice could not be read.",
+      "retry": "Try again",
+      "not-set": "Not set. The seller must choose the tax of each new product.",
+      "now": "Now: {value}.",
+      "now-from": "Now: {value}, from {name}.",
+      "use-parent": "Use parent category",
+      "parent-value": "{name}: {value}.",
+      "parent-not-set": "{name}: not set. The seller must choose.",
+      "parent-fallback": "Parent category",
+      "starts-as": "New products start as {value}.",
+      "seller-chooses": "Seller must choose",
+      "seller-chooses-help": "For mixed categories. The product cannot be submitted without a choice.",
+      "products-keep": "Existing products do not change.",
+      "will-differ": "{n, plural, one {# published product} other {# published products}} will differ from this choice.",
+      "differs": "{n, plural, one {# published product differs} other {# published products differ}} from this choice.",
+      "followers": "{n, plural, one {# subcategory follows} other {# subcategories follow}} this category.",
+      "discard": "Discard",
+      "save": "Save…",
+      "read-only": "You can view this choice but not change it.",
+      "note-saved": "Tax choice saved.",
+      "confirm-title": "Change the tax for new products in {name}",
+      "confirm-title-unnamed": "Change the tax for new products",
+      "confirm": "Save with a two-step code",
+      "cancel": "Cancel",
+      "reload": "Read again",
+      "effect-change": "New products start as {to} instead of {from}.",
+      "effect-to-seller": "The seller must choose the tax of each new product. Until now, new products started as {from}.",
+      "effect-from-seller": "New products start as {to}. Until now, the seller had to choose.",
+      "effect-same": "New products still start as {to}.",
+      "effect-same-seller": "The seller must still choose the tax of each new product.",
+      "effect-followers": "{n, plural, one {# subcategory that follows} other {# subcategories that follow}} this category {n, plural, one {changes} other {change}} too.",
+      "reason": "Reason",
+      "reason-help": "10 to 500 characters. It is kept in the tax history of this category.",
+      "reason-counter": "{n} / {max}",
+      "reason-short": "Add a reason of 10 to 500 characters.",
+      "reason-long": "The reason is longer than 500 characters.",
+      "code-note": "We ask for a two-step code before anything is saved.",
+      "history": "History of the tax choice",
+      "history-none": "No tax history yet.",
+      "history-show": "Show history ({n})",
+      "history-hide": "Hide history",
+      "history-version": "Version {version}",
+      "history-loading": "Reading the history…",
+      "history-error": "The history could not be read.",
+      "history-more": "Show older",
+      "unknown-author": "Unknown"
     }
   },
   "brands": {
@@ -24900,7 +24990,7 @@
         "buyer-emails": "Buyer emails reviewed",
         "fixed-lists": "Fixed lists (categories, attributes and their values, tags, certificates)",
         "claim-words": "Claim words for this language (halal, gluten free…)",
-        "legal-pages": "Legal pages: lawyer sign-off",
+        "legal-pages": "Legal pages, in English only: lawyer sign-off",
         "native-review": "Native reviewer sign-off"
       },
       "preview": "Preview on site",
@@ -24932,8 +25022,8 @@
       "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
       "scope-not-found": "This person has no limit any more. Reload the page.",
       "scope-conflict": "Someone changed this just now. Close this window and check the list.",
-      "legal-english-missing": "This page has no English text yet, so it cannot be signed off.",
-      "legal-translation-incomplete": "Every text of this page must be reviewed before the lawyer signs off.",
+      "legal-english-missing": "Publish every legal page first, then add the sign-off.",
+      "legal-english-changed": "The English of a legal page has changed. Close this window and check the pages again.",
       "file-type": "The file must be a PDF.",
       "file-too-large": "The file is larger than 5 MB.",
       "file-infected": "The file was refused by the virus scan.",
@@ -24942,7 +25032,8 @@
     "legal-page": {
       "terms": "Terms of service",
       "privacy": "Privacy policy",
-      "cookies": "Cookie policy"
+      "cookies": "Cookie policy",
+      "seller-terms": "Seller terms"
     },
     "gate": {
       "action": "Action",
@@ -24954,7 +25045,9 @@
       "lists-empty": "Nothing to translate",
       "open-translations": "Open in Translations",
       "add-sign-off": "Add sign-off",
-      "signed-by": "{name}, {date}",
+      "legal-version": "Version {version}, {date}",
+      "legal-publish-first": "Publish every legal page first",
+      "signed-by": "Signed by {name}, {date}",
       "download": "Download approval",
       "download-failed": "The file could not be downloaded.",
       "sign-native": "Sign off",
@@ -24966,7 +25059,7 @@
         "not-signed": "Not signed",
         "english-missing": "No English yet",
         "english-changed": "English changed",
-        "translation-changed": "Translation changed"
+        "unavailable": "Could not be read"
       },
       "retry": "Try again"
     },
@@ -25000,8 +25093,8 @@
       "done": "Native review signed."
     },
     "sign-off": {
-      "title": "Add lawyer sign-off: {page}",
-      "body": "Record the lawyer's approval of this page's translation. It stays valid until the English or the translation of the page changes.",
+      "title": "Add lawyer sign-off",
+      "body": "The lawyer agrees to the English text of all four legal pages, in the versions listed on this page, and to showing them in English only. One sign-off counts for every language. When the English of one page changes, a new sign-off is needed.",
       "name": "Lawyer's name",
       "name-error": "Enter the lawyer’s name (up to 120 characters).",
       "date": "Date on the approval",
@@ -25018,6 +25111,9 @@
     "panel": {
       "no-preview-title": "Do not publish this yet",
       "no-preview": "Nobody can open the {panel} in {name} before it is published, so nobody can check its pages. A preview is being built. You can publish {name} here when the preview is ready.",
+      "preview": "Preview",
+      "preview-help": "Preview opens the {panel} in {name} in a new tab. If it asks you to sign in, use an account of that panel. Texts that are not reviewed yet show too, and only that browser sees them.",
+      "preview-unavailable": "Preview is not set up for the {panel} of this Market yet.",
       "checks": {
         "panel-texts": "All texts reviewed",
         "sensitive-texts": "Sensitive texts approved by a second person",
@@ -26482,7 +26578,7 @@
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
-      "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it.",
+      "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",
       "not-author": "Only the admin who made this change can withdraw it.",
       "not-reviewer": "You do not hold the review permission for this area ({permission}).",
@@ -26500,7 +26596,7 @@
       "reload": "Reload the page",
       "approval-changed-since": "The subject changed after this was requested, so the action was not applied and nothing was changed. The request stays open. Reject it, or ask the author to withdraw it.",
       "approval-subject-gone": "The subject no longer exists, so the action was not applied and nothing was changed. The request stays open. Reject it to close it.",
-      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission."
+      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission. If it would change the tax of a category, give the categories fitting tax choices first, then approve it."
     },
     "detail": {
       "not-found": "This request does not exist or you cannot see it.",
@@ -31521,6 +31617,30 @@
           {
             "label": "Campaigns",
             "href": "/campaigns"
+          },
+          {
+            "label": "Occasions",
+            "href": "/campaigns/occasions"
+          }
+        ]
+      },
+      "campaigns-occasions": {
+        "title": "Occasions",
+        "about": "The holidays and events your market plans campaigns for.",
+        "good": [
+          "Turn off Shown to stop offering an occasion to new campaigns. It leaves the calendar too.",
+          "Campaigns keep their occasion, dates and status when you hide it or change its dates.",
+          "Dates are used only after an admin confirms them for that year. They are never worked out for you.",
+          "Only an occasion that no campaign has can be removed."
+        ],
+        "related": [
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          },
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
           }
         ]
       },
@@ -34075,7 +34195,7 @@
         "name": {
           "area": "Area",
           "status": "Status",
-          "claim": "Has a claim word or legal text",
+          "claim": "Has a claim word",
           "placeholders": "Has a placeholder, plural or tag",
           "kind": "Where",
           "doubt": "AI draft with a doubt"
@@ -36237,6 +36357,7 @@
       "open-seller": "Open seller",
       "pause": "Pause…",
       "resume": "Resume…",
+      "points-reward": "The platform made this for the coupons buyers get for points. Each coupon has its own amount, so nothing can be edited here. If you pause it, buyers can’t get new ones or use the ones they have until you resume it.",
       "referral-reward": "This is the reward for inviting a friend. Change it, or stop new invites, on the Buyer referral page.",
       "open-referral": "Open Buyer referral",
       "stale": "This promotion could not be read again, so what you see may be out of date. Reload the page.",
@@ -36288,6 +36409,7 @@
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
       "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
+      "points-reward": "Coupons and free deliveries that buyers get for points.",
       "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
       "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
@@ -38094,7 +38216,7 @@
       },
       "kind-help": {
         "COUPON": "Money off one order.",
-        "FREE_DELIVERY": "No delivery fee on one order.",
+        "FREE_DELIVERY": "The delivery fee of one store in one order.",
         "STORE_CREDIT": "Money in the buyer’s wallet, for any order.",
         "PLAN": "A higher plan for some months. After that the buyer goes back to their own."
       },
@@ -38200,8 +38322,8 @@
       "any-amount": "Any amount",
       "from": "From {amount}",
       "coupon": "{amount} off orders of {least} or more",
-      "delivery": "Free delivery",
-      "delivery-over": "Free delivery on orders of {least} or more",
+      "delivery": "Free delivery from one store",
+      "delivery-over": "Free delivery from one store on orders of {least} or more",
       "credit": "{amount} store credit",
       "plan": "{count, plural, one {# month of {plan}} other {# months of {plan}}}",
       "a-reward": "A reward",
@@ -38248,6 +38370,7 @@
     "all-coupons": "Show all coupons",
     "no-end": "No end",
     "reward": "{value} off",
+    "reward-free-delivery": "Free delivery",
     "kind": {
       "CODE": "Public code",
       "CODES": "Set of codes",
@@ -39376,7 +39499,8 @@
         "prepare": "Start preparing",
         "weeks": "{count, plural, one {# week before} other {# weeks before}}",
         "text": "Suggested text",
-        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>."
+        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>.",
+        "none": "Not set"
       },
       "time": "Time",
       "zone": "Times are in {zone}.",
@@ -39425,7 +39549,8 @@
         "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
         "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
         "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
-      }
+      },
+      "occasions-link": "Add or change occasions"
     },
     "calendar": {
       "link": "Calendar",
@@ -39463,6 +39588,74 @@
         "denied": "You do not have permission to do this.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
+    },
+    "occasions": {
+      "title": "Occasions",
+      "back": "Marketing calendar",
+      "list": "Occasions of this market",
+      "no-access": "You do not have permission to see occasions.",
+      "empty": "No occasions yet",
+      "add": "Add occasion",
+      "edit": "Edit {name}",
+      "switch": "Show {name}",
+      "column": {
+        "occasion": "Occasion",
+        "dates": "Dates in {year}",
+        "campaigns": "Campaigns",
+        "shown": "Shown",
+        "actions": "Actions"
+      },
+      "form": {
+        "edit-title": "Edit {name}",
+        "optional": "optional",
+        "name": "Name",
+        "renames": "Campaigns that have this occasion show the new name.",
+        "when": "Usually falls",
+        "when-help": "In words, for example: second Sunday of May.",
+        "starts": "First day in {year}",
+        "ends": "Last day in {year}",
+        "dates-later": "You can leave the dates empty and confirm them later.",
+        "weeks": "Weeks to prepare",
+        "categories": "Categories",
+        "categories-help": "Put a comma between them.",
+        "text": "Suggested text",
+        "save": "Save"
+      },
+      "done": {
+        "added": "{name} is added.",
+        "saved": "{name} is saved.",
+        "shown": "{name} is shown.",
+        "hidden": "{name} is hidden. Campaigns that have it do not change.",
+        "removed": "{name} is removed."
+      },
+      "remove": {
+        "open": "Remove {name}…",
+        "used": "{name} is in campaigns, so it can only be hidden",
+        "title": "Remove “{name}”?",
+        "body": "It leaves the list and the calendar, and its confirmed dates go too. You cannot bring it back. To keep it for later, turn off Shown instead.",
+        "action": "Remove occasion"
+      },
+      "error": {
+        "required": "Fill this in.",
+        "length": "This is too long.",
+        "taken": "Another occasion has this name.",
+        "too-many": "The list is full. Remove an occasion you do not use first.",
+        "day-required": "Choose a day.",
+        "other-year": "The first day must be in {year}.",
+        "before-start": "The last day cannot be before the first.",
+        "too-long": "An occasion can last at most 62 days.",
+        "weeks": "Use a whole number from 0 to 26.",
+        "categories-many": "Use at most 12 categories.",
+        "category-long": "A category can have at most 60 characters.",
+        "value": "Check this field.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "changed": "This occasion was changed a moment ago. The list is up to date now. Open it again and repeat your change.",
+        "in-use": "A campaign has this occasion now, so it cannot be removed. Turn off Shown instead.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      },
+      "used-help": "An occasion that campaigns have cannot be removed. Turn off Shown to hide it.",
+      "read-only": "You can view occasions but not change them."
     },
     "content": {
       "title": "Pages, popups, slides and showcases",

@@ -14,6 +14,9 @@ import { ViewMarketplaceActiveSellers } from '../../src/modules/reporting/applic
 import { ViewMarketplaceDeliveryResult } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-result.use-case';
 import { ViewMarketplaceOnTimeRate } from '../../src/modules/reporting/application/use-cases/view-marketplace-on-time-rate.use-case';
 import { ViewMarketplacePaidOrders } from '../../src/modules/reporting/application/use-cases/view-marketplace-paid-orders.use-case';
+import { ViewMarketplaceTodayOrders } from '../../src/modules/reporting/application/use-cases/view-marketplace-today-orders.use-case';
+import { ViewMarketplaceTodaySales } from '../../src/modules/reporting/application/use-cases/view-marketplace-today-sales.use-case';
+import { CountOrdersInProgress } from '../../src/modules/ordering/application/use-cases/count-orders-in-progress.use-case';
 import { ViewMarketplaceTopCategory } from '../../src/modules/reporting/application/use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceViewersWhoPaid } from '../../src/modules/reporting/application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ExportDeliveryReport } from '../../src/modules/reporting/application/use-cases/export-delivery-report.use-case';
@@ -584,5 +587,19 @@ describe('the campaigns that decide when content shows', () => {
       kind: 'permissions',
       allOf: [`storefront.${kind}.read`],
     });
+  });
+});
+
+// Dashboard v3, PR 2: `GET dashboard/admin/now` leaves a part out without its key; the owner asks for
+// the same key, so neither side alone can open a figure.
+describe('the parts of the admin dashboard’s "now" answer', () => {
+  it('declares the money key on today’s sales and the order key on the counts', () => {
+    expect(ViewMarketplaceTodaySales.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+    });
+    const orders = { kind: 'permissions', allOf: ['ordering.order.view'] };
+    expect(ViewMarketplaceTodayOrders.access.rule).toEqual(orders);
+    expect(CountOrdersInProgress.access.rule).toEqual(orders);
   });
 });

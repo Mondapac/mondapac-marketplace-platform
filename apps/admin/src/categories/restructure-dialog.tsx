@@ -19,13 +19,17 @@ import {
   type RestructureKind,
   type TargetReason,
 } from './restructure-model.ts';
+import { useTaxValueLabel } from '../shared/tax-category-options.ts';
 import { directionOf, nameOf } from './tree-model.ts';
 import { useCategoryCall } from './use-category-call.ts';
 import {
   API_CATEGORIES,
+  TAX_STEP_UP_ACTION,
   type CategoryRow,
   type DetailBody,
   type ImpactBody,
+  type TaxDraftBody,
+  type TaxEffect,
   type WriteWrap,
 } from './types.ts';
 
@@ -36,6 +40,7 @@ type ImpactState =
 
 /** What the change reaches; read again whenever the target changes (the last answer wins). */
 function useImpact(categoryId: string, action: RestructureKind, target: string | null) {
+  const [reads, setReads] = useState(0);
   const [state, setState] = useState<ImpactState>({ kind: 'loading' });
   const latest = useRef(0);
   useEffect(() => {
@@ -52,8 +57,8 @@ function useImpact(categoryId: string, action: RestructureKind, target: string |
       else if (result.failure.status === 401) window.location.assign('/session-ended');
       else setState({ kind: 'failed' });
     });
-  }, [categoryId, action, target]);
-  return state;
+  }, [categoryId, action, target, reads]);
+  return { impact: state, readAgain: () => setReads((n) => n + 1) };
 }
 
 function WhatWillChange({ state }: { readonly state: ImpactState }) {
@@ -87,6 +92,52 @@ function WhatWillChange({ state }: { readonly state: ImpactState }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** The words of a merge that changes inherited tax; a move has its own, as it can go on. */
+const MERGE_TAX_PROBLEM = 'categories.restructure.error.category_tax-changes';
+
+/** How many of the changed categories are named; the rest are counted. */
+const TAX_ROWS = 5;
+
+/** What a move changes of inherited tax: products keep theirs, new products start with another. */
+function TaxWillChange({
+  effect,
+  allowed,
+  nameOfId,
+}: {
+  readonly effect: TaxEffect;
+  readonly allowed: boolean;
+  readonly nameOfId: (id: string) => string | undefined;
+}) {
+  const t = useTranslations('categories.restructure.tax');
+  const label = useTaxValueLabel(t('seller-chooses'));
+  const shown = effect.changes.slice(0, TAX_ROWS);
+  const rest = effect.categoriesChanged - shown.length;
+  return (
+    <Banner tone={allowed ? 'attention' : 'critical'}>
+      <div className="flex flex-col gap-2" data-testid="restructure-tax">
+        <p className="m-0 font-medium">{t('title', { n: effect.categoriesChanged })}</p>
+        <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
+          {shown.map((change) => (
+            <li key={change.categoryId} className="break-words">
+              {t('change', {
+                name: nameOfId(change.categoryId) ?? t('unnamed'),
+                from: label(change.from),
+                to: label(change.to),
+              })}
+            </li>
+          ))}
+          {rest > 0 ? <li>{t('more', { n: rest })}</li> : null}
+        </ul>
+        <p className="m-0">
+          {t('products-keep')}{' '}
+          {effect.productsDiffer === 0 ? null : t('will-differ', { n: effect.productsDiffer })}
+        </p>
+        <p className="m-0">{allowed ? t('needs-code') : t('not-allowed')}</p>
+      </div>
+    </Banner>
   );
 }
 
@@ -235,6 +286,7 @@ export function RestructureDialog({
   rows,
   locale,
   maxDepth,
+  canManageTax = false,
   csrfToken,
   onClose,
   onDone,
@@ -249,6 +301,8 @@ export function RestructureDialog({
   readonly locale: string;
   /** The Market's deepest level, to switch off a target that is too deep; absent: the API decides. */
   readonly maxDepth?: number | undefined;
+  /** `catalog.category-tax.manage`: a move that changes inherited tax needs it. */
+  readonly canManageTax?: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
   /**
@@ -265,10 +319,18 @@ export function RestructureDialog({
   const [touched, setTouched] = useState(false);
   const candidates = useMemo(() => targetRows(rows, body.category.id), [rows, body.category.id]);
   const picks = kind !== 'archive';
-  const impact = useImpact(body.category.id, kind, picks ? target : null);
+  const { impact, readAgain } = useImpact(body.category.id, kind, picks ? target : null);
   const state = checkReason(reason);
   // A server-only rule that already says no is shown before the reason is written.
-  const blocked = impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0;
+  const tax =
+    kind === 'move' && impact.kind === 'ready' && (impact.body.tax?.categoriesChanged ?? 0) > 0
+      ? impact.body.tax
+      : undefined;
+  // A move may change inherited tax: it waits for the count, so the effect is never missed.
+  const counting = kind === 'move' && target !== null && impact.kind === 'loading';
+  const taxForbidden = tax !== undefined && !canManageTax;
+  const refused = impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0;
+  const blocked = counting || taxForbidden || refused;
   const ready = state === 'ok' && (!picks || target !== null) && !blocked;
   const source = rows.find((row) => row.id === body.category.id);
   const reasonWords = useMemo(() => {
@@ -294,7 +356,13 @@ export function RestructureDialog({
   const note = !ready
     ? picks && target === null
       ? t('need-target')
-      : t('need-reason')
+      : counting
+        ? t('need-impact')
+        : taxForbidden
+          ? t('need-tax-permission')
+          : refused
+            ? t('need-other')
+            : t('need-reason')
     : undefined;
   const noteId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -318,12 +386,31 @@ export function RestructureDialog({
         : kind === 'merge'
           ? { treeVersion: body.treeVersion, targetId: target, reason: reasonText }
           : { treeVersion: body.treeVersion, reason: reasonText };
-    const answer = await call.run<WriteWrap>(
-      'POST',
-      `${API_CATEGORIES}/${body.category.id}/${kind}`,
-      payload,
-    );
-    if (!answer.ok) return;
+    const path = `${API_CATEGORIES}/${body.category.id}/${kind}`;
+    let answer;
+    if (tax === undefined) {
+      answer = await call.run<WriteWrap>('POST', path, payload);
+    } else {
+      // The move is stored first; the two-step code then covers this move only.
+      const draft = await call.run<TaxDraftBody>(
+        'POST',
+        `${API_CATEGORIES}/${body.category.id}/move/tax-draft`,
+        { treeVersion: body.treeVersion, parentId: target === TOP ? null : target },
+      );
+      if (!draft.ok) return;
+      const { draftId, subject } = draft.body;
+      answer = await call.run<WriteWrap>(
+        'POST',
+        path,
+        { ...payload, taxDraftId: draftId },
+        { proofFor: { actionKey: TAX_STEP_UP_ACTION, subject } },
+      );
+    }
+    if (!answer.ok) {
+      // The tax rules changed since the count: the dialog shows the effect as it is now.
+      if (answer.problem?.key === MERGE_TAX_PROBLEM && kind === 'move') readAgain();
+      return;
+    }
     // Sent for approval: nothing changed yet, so the category stays as it is.
     if (sentForApproval(answer.body)) {
       onClose();
@@ -336,7 +423,12 @@ export function RestructureDialog({
     else onDone(null);
   }
 
-  const problem = call.problem;
+  const problem =
+    kind === 'move' && call.problem?.key === MERGE_TAX_PROBLEM
+      ? taxForbidden
+        ? null // the effect below says why this role can't go on
+        : { ...call.problem, key: 'categories.restructure.error.move-tax-changes' }
+      : call.problem;
   const reasonError =
     state === 'long'
       ? t('reason-long')
@@ -377,14 +469,18 @@ export function RestructureDialog({
               <Button
                 variant={kind === 'archive' && !approval ? 'destructive-solid' : 'primary'}
                 loading={call.pending}
-                disabled={!ready}
+                disabled={!ready && !counting}
+                // The count may start under the focused button: it stays reachable.
+                softDisabled={counting}
                 aria-describedby={note === undefined ? undefined : noteId}
                 onClick={() => void submit()}
               >
                 {actionLabel(
                   merging
                     ? t('action.merge-into', { name, target: targetName })
-                    : t(`action.${kind}`),
+                    : tax !== undefined && canManageTax
+                      ? t('action.move-code')
+                      : t(`action.${kind}`),
                   approval,
                 )}
               </Button>
@@ -435,6 +531,16 @@ export function RestructureDialog({
               {t('impact-title')}
             </h3>
             <WhatWillChange state={impact} />
+            {tax === undefined ? null : (
+              <TaxWillChange
+                effect={tax}
+                allowed={canManageTax}
+                nameOfId={(changed) => {
+                  const found = rows.find((entry) => entry.id === changed);
+                  return found === undefined ? undefined : nameOf(found, locale);
+                }}
+              />
+            )}
           </section>
           <TextAreaField
             label={t('reason')}

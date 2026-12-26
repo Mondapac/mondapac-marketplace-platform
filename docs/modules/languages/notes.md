@@ -82,7 +82,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - Saving checks the ICU message against the English (same placeholders and types, same select branches,
   every plural form of the language, exactly the English rich tags, no other HTML, no control or bidi
   characters U+202A–202E and U+2066–2069). A claim word in the English (`hasClaimWord`) or in the text
-  (`hasClaimWordIn` with its language, `claim-words.md`; both fail closed), or a key under `legal.`,
+  (`hasClaimWordIn` with its language, `claim-words.md`; both fail closed)
   makes the row sensitive: it waits as `needs-approval` until someone other than its author approves it
   (a CHECK also keeps approver different from author).
 - `expectedVersion` is the version the user saw; 0 means nothing is saved yet (first save races end as `translations.conflict`).
@@ -162,7 +162,7 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   missing key or fingerprint (`incomplete-row`) or a fingerprint that no longer matches the English
   (`english-changed`) is refused and listed; a text equal to the saved one is `unchanged`; any other row is
   saved by `writeText`, the same code as the save in the list (checks, status, revision, audit row), so a
-  claim word or a legal key becomes `needs-approval` and a check refusal is `rejected` (codes and names only).
+  claim word becomes `needs-approval` and a check refusal is `rejected` (codes and names only).
   Rows are saved in units of 200; one catalogue change per unit. `asDraft` saves every row as a Draft;
   `dryRun` runs the same checks and writes nothing. The answer holds counts and the first 200 refused rows.
   One audit row `languages.translations.imported` (counts only).
@@ -228,31 +228,17 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   makes the check not done (fail closed). Counts only; the gate's use case checks access.
 - Claim words: the registry flag `claimWordsCovered` (the shared check reads the language's script
   and spellings, and a native reader confirmed it): en, fa and ar are covered.
-- Legal pages: `terms`, `privacy`, `cookies`; their texts are the keys `legal.<page>.*`. The page's
-  English fingerprint is the fingerprint of all its active keys. A lawyer sign-off
-  (`languages.legal_sign_offs`, insert-only; newest per page counts) holds the lawyer's name, the
-  date, the PDF approval file (object storage `languages/legal-sign-offs/<Market>/<id>`, at most
-  5 MiB, malware-scanned when a scanner is configured), the English fingerprint and the
-  translation fingerprint (the language's Reviewed texts of the page) it was signed against: when
-  the English changes the page reads `english-changed`, and when a text of the page is edited
-  (even approved again) it reads `translation-changed`; either needs a new sign-off. A
-  sign-off is refused while the page has no English (`languages.legal-english-missing`) or a text
-  of it is not Reviewed (`languages.legal-translation-incomplete`). Each
-  page has a system page in storefront that writes its keys when it is published (`cookies` since
-  translation plan PR 0.5b); no language passes the gate before the three are published (design D4).
+- Legal pages: one lawyer sign-off for the whole site, see "Legal pages in English only" below.
 - The gate is asked at publish time only: a Live language stays Live when a later change (new
-  English, an edited legal text, a fixed-list entry added) would fail the gate; the language page
+  English, a changed legal page, a fixed-list entry added) would fail the gate; the language page
   shows the open checks again and the next publish needs them done. Fixed lists count an entry as
   translated when it has a name in the language (categories, attributes, values, tags,
   certificate types); a text check beyond the name is not made. Malware scan of the approval file
   runs only when a scanner is configured (FE-20261206-language-sign-off-scanner-required).
 - Native review: `languages.native_reviews`, one per language row, before the first publish only;
   a language published once does not ask for it again.
-- Routes (`languages/admin/languages/:language/...`): `GET gate` (view key), `POST legal-sign-offs`
-  (protected manage key; large-body parser for this path only), `GET legal-sign-offs/:id/file`
-  (view key; PDF attachment, `nosniff`, sandbox CSP), `POST native-review`
-  (`languages.translation.approve`). Audit actions `languages.legal-sign-off.added` and
-  `languages.native-review.signed`.
+- Routes (`languages/admin/languages/:language/...`): `GET gate` (view key), `POST native-review`
+  (`languages.translation.approve`). Audit action `languages.native-review.signed`.
 - Deferred: FE-20261206-language-sign-off-pdf-inspection (the certification intake's PDF active
   content checks for the approval file), FE-20261206-language-sign-off-file-sweep (a file whose row
   was never written). Parts 2 (admin Publish, Turn off and sign-off dialogs, relay) and 3 (the
@@ -262,18 +248,15 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
 
 - Settings › Languages › one language reads `GET .../gate` with the page and shows the six checks
   (progress, status label, the work in its own column). A failed read says so and keeps Publish
-  off. Site text and emails link to the Translations list of the language; each legal page shows
-  its status (`signed`, `not-signed`, `english-missing`, `english-changed`,
-  `translation-changed`), its newest sign-off with a download of the approval file, and "Add
-  sign-off" (manage key; not for a signed page or one without English). "Sign off" for the native
+  off. Site text and emails link to the Translations list of the language.
+  The legal pages: see "Legal pages in English only" below. "Sign off" for the native
   review needs `languages.translation.approve`; the admin who signed it sees Publish off with the
   reason (the server refuses too).
 - Publish: a summary dialog, then the shared step-up code dialog (`useGuardedCall`); the server
   asks the gate again. Turn off: in the ⋯ menu of a Published language, a reason of 1 to 500
   characters, no code. The impact count ("N buyers will see English") comes with part 3, with the
   buyer's one-time notice.
-- Relay: the gate, the sign-off file (`:signOff` UUID), publish, turn-off, legal-sign-offs (its own
-  7200 kB body cap, like the API) and native-review, all with the `:language` segment check.
+- Relay: the gate, publish, turn-off and native-review, all with the `:language` segment check.
 
 ## Phase 10: buyers after a Turn off (part 3)
 
@@ -434,9 +417,9 @@ there: the picker and the guest's cookie follow the published list. See
   `languages.language.view`, but a scoped account starts one only for its languages and with the site in its scope;
   a preview that already runs ends within its hour. The API does not look the account id up: the page picks it from a list. When the scope cannot be read, nothing is allowed. Nobody sets their
   own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
-- **The site gate counts in the database** (`coverage`) and reads only the texts of the legal pages, no longer a
+- **The site gate counts in the database** (`coverage`) and reads no translation, no longer a
   whole language.
-- **Publish no panel language before** FE-20261225-panel-language-draft-preview is built (with 1.3 and 1.4): someone
+- **Publish no language of the admin panel before** FE-20261225-panel-language-draft-preview is built (1.4; the seller panel has its preview since 1.3): someone
   has to see the pages first, and a panel shows only published languages. It is a separate read for staff with
   `languages.language.view`, never a flag on the routes above, and needs Hassan's review. No session carries the
   acting-as marker yet, so the seller panel needs its own way in.
@@ -464,7 +447,7 @@ there: the picker and the guest's cookie follow the published list. See
   TypeScript for the in-memory store, and `test/db/languages-translation-list.db-suite.ts` compares the SQL
   with it on random rows of both Markets. Change both sides together.
 - **Two facts are stored on a key**, because only code can work them out: `area` (`areaOf`) and
-  `claim_word` (`hasClaimWord`, or a legal page's key). `keyFacts` answers them, every sync writes them,
+  `claim_word` (`hasClaimWord`). `keyFacts` answers them, every sync writes them,
   and the job repairs them when the code's answer moved, in every worker start and daily run. NULL means not
   worked out yet: the claim filter then keeps the key, the area filter does not. The list shows the area
   that the code answers now, so a changed `areaOf` needs only the next sync to filter by it.
@@ -656,16 +639,55 @@ there: the picker and the guest's cookie follow the published list. See
   surfaces cannot be read, the page says so and the list still works.
 - **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
   other value opens the site's tab. English has no panel tabs, because it is always published there.
-- **Publish and "I saw the pages" stay off** on a panel tab, with the reason above the checks, and the list says "Waiting for preview" when every check is done, until the draft preview
-  (FE-20261225-panel-language-draft-preview) exists: `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`,
-  one value per panel. Plans 1.3 and 1.4 set theirs to `true` with the preview. This is only the page: the API
-  would still publish. Turn off always works.
+- **Publish and "I saw the pages" stay off** on the Admin panel tab, with the reason above the checks, and the list says
+  "Waiting for preview" when every check is done, until that panel can show a draft (plan 1.4):
+  `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`, one value per panel. The seller panel can since plan 1.3.
+  This is only the page: the API would still publish. Turn off always works.
 - **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
   `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
   what follows for a translator (no access) and for a person who manages languages (no limit).
 - **History** in the list page asks "Where", because each surface has its own history.
 - **Speed**, measured on 25 Dec 2026 on a local stack: 37,528 active texts, 12 languages, every text translated
   (450,336 rows). `language-surfaces` took about 0.55 s, the whole page about 0.7 s, a panel tab about 0.3 s.
+
+## Legal pages in English only (translation plan 3.3, ADR-0068 decision 7)
+
+- **Nobody translates a legal page.** `terms`, `privacy`, `cookies` and `seller-terms` (`LEGAL_PAGES`; a contract
+  test keeps the list equal to storefront's pages with `legal: true`) are read in English in every language.
+  Storefront hands their words to translation no more. The migration made the `legal.` keys and
+  translations saved before obsolete, and a CHECK keeps the keys so: nothing counts, saves, approves or
+  serves them; the list shows one that had a translation as no longer used, as for any dropped text. The manifest refuses a text of the code under `legal.`.
+- **One sign-off for the Market** (`languages.site_legal_sign_offs`, insert-only, the newest counts): the
+  lawyer's name, the date, the PDF (at most 5 MiB, malware-scanned when a scanner is configured) and the
+  SHA-256 of the published content of every legal page. It counts for every language, one added later too.
+  When one page changes (a word, a link, a button, a picture or the order), that page reads `english-changed`
+  and the check is open until a new sign-off. The old content put back is signed again.
+  Not in the hash: the page's search description (`seo.description`, its own second admin and code) and the
+  words of the code around the text (page name, the "English only" line, the cookie settings link).
+- **The gate asks the owner, it keeps no copy.** `LEGAL_PAGE_ENGLISH` (platform/languages/legal-page-english.ts) is
+  bound at start to legal's `LEGAL_PAGE_VERSIONS`, the same read a seller's acceptance uses. When a page cannot
+  be read the pages show `unavailable`, the check is not done and nothing is signed.
+- **A sign-off is refused** while a page is not published (`languages.legal-english-missing`), and when the content is
+  not the one the admin was shown (`languages.legal-english-changed`): the gate answers `legalVersion` with
+  each page's version and date, the sign-off sends it back, and it is compared before the file is stored and
+  again before the row is written.
+- Routes: `POST languages/admin/legal-sign-offs` (protected manage key; the large-body parser and the relay's
+  7200 kB cap are for this path only) and `GET languages/admin/legal-sign-offs/:id/file` (view key; PDF
+  attachment, `nosniff`, sandbox CSP). Audit action `languages.site-legal-sign-off.added`.
+- **The buyer site** shows one line in the buyer's language above a legal page (`info-page.english-only`); the text
+  under it has `lang="en"` and `dir="ltr"`. The sentence `info-page.english-only-links` follows each consent that
+  links to a legal page: create account, email code, Google and Facebook, checkout, seller sign-up, the sign-up popup. In English
+  nothing is added. Both texts are on the people-only list. A new consent that links to a legal page needs
+  `EnglishOnlyLinks` too.
+- **Deploy.** Migration, then every API and worker node, then at once the admin panel (the old panel cannot open the
+  page of a language with the new API), then the site. A legal page published while a worker of the old
+  release still runs leaves a delivery that is retried (10 times in about 3 hours, then dead with an alert);
+  a new worker skips it, and nothing is lost. Every
+  language needs the new sign-off before its next publish; a published language stays published.
+- **Rollback.** The older release reads "English missing" for the legal pages and cannot sync them while the CHECK
+  stands. To go back for good, export `site_legal_sign_offs`, run `down.sql` and publish each legal page again.
+  The old sign-offs (`languages.legal_sign_offs`) are kept and not read;
+  FE-20261225-drop-translated-legal-sign-offs removes them.
 
 ## Claim words judged again (translation plan 0.7, ADR-0068 decision 1)
 - **Why:** claim words are looked at when a text is saved or approved. A longer list, or a language whose
@@ -680,7 +702,7 @@ there: the picker and the guest's cookie follow the published list. See
     its key has joined the texts that need two people or that only people translate.
   - Panel texts stay: there a new claim word is a warning that the list works out each time.
 - **The record:** a history row `rejudge` by `system`, an audit row `languages.translation.taken-back`, and the log line
-  `languages.stored-claims-judged` with the counts. A claim in a legal page that goes back also voids its lawyer's sign-off.
+  `languages.stored-claims-judged` with the counts.
 - **The publish gate waits:** "Claim words" is done only when the running release has judged every text
   (`translation_release.claims_release`). So it is open for a moment after each deployment, and stays open when
   the job fails. A save or an approval on a node of an older release takes the note back, so the gate closes until the
@@ -694,3 +716,35 @@ there: the picker and the guest's cookie follow the published list. See
 - **Rollback:** the older image runs on the new column and rows. An image from before 0.7 does not take the note
   back: before the newer image runs again, `UPDATE languages.translation_release SET claims_release = NULL`. `down.sql` refuses once a text was taken back,
   because the history is never deleted.
+
+## The seller panel in its languages (translation plan 1.3)
+
+- **Which language**: a staff preview, else the language of the account, else the browser's choice from the sign-in
+  page (cookie `mp-language`), else English; only a language the panel has published counts. Code:
+  `apps/seller/src/i18n/panel-language.ts` on `PanelLanguageSource` of `@mondapac/panel-server/languages` (1.4 reuses both).
+- **Reads**: the public list and the sign-in texts are kept 5 s in the panel server and shared by everybody. The
+  panel's own texts are private: every page asks the API with the user's session and the known ETag, and a
+  304 answers with the kept texts. They are never sent without that session, and never put in the site's
+  catalogue. The calls carry the proved address of the visitor (ADR-0037), so the 120 a minute count per visitor.
+- **A failed read** shows the last good public answer (languages, sign-in texts, preview) for 5 minutes at most, then
+  English, with the log line `panel.languages.read-failed`; the API is asked again after 2 s. A 404 ends what is
+  kept at once, and an answer to one visitor over their limit (429) is never given to another. The signed-in
+  texts are English at once. A text without a live translation is English too; never a key.
+- **Preview of an unpublished language**: `POST languages/admin/preview {language, surface: 'seller-panel'}` answers an
+  address on `allowedOrigins.seller`. The rules are those of the site's preview above, with the surface in the row: a link
+  or a cookie of one surface is unknown to the other. The panel's side is
+  `languages/seller/preview` (`redeem`, read, end), called by the panel server only, `/language-preview` and
+  `/language-preview/exit`, and the bar on every page. It shows words only: the person signs in there with a
+  seller account as always. In Settings, Languages: a language, Seller panel, Preview.
+- **Saving preferences with "Default" failed before** (400): the body check refused `null`, which the panel sends for the
+  default time zone or language. Fixed here with a test.
+- **Stays in English or in the language of the data**: names of countries, the name of the installed app and the browser
+  tab, the bare 404 page, the licence and details statements a seller ticks when submitting (legal words of the
+  API, recorded by version) and the Seller terms themselves, which the submit page says in another language (FE-20261225-seller-panel-english-leftovers); what staff and sellers typed; names in the
+  catalogue and certificate types without a translation of their own. Errors go by their code; no page prints the
+  English sentence of the API.
+- **Deploy**: migration `20261225186515` (one column with a constant default), all API nodes, then the panels. Infrastructure
+  logs in front of the seller panel must drop the query of `/language-preview` (a one-time token, valid until used,
+  one hour at most). The Market needs `allowedOrigins.seller`, or Preview says that it is not set up.
+- **Rollback**: turn the seller panel's languages off, then the panel, then the API. An older API takes any preview row for
+  the site's, so end the running previews first (they last an hour); `down.sql` drops the column.

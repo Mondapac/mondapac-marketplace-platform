@@ -14,6 +14,11 @@ export const CATALOG_PHOTO_STUDIO_REPROCESS_STEP_UP = 'catalog.photo-studio.repr
 export const CATALOG_BUSINESS_ACTIVITY_RETIRE_STEP_UP = 'catalog.business-activity.retire';
 /** Adding or removing a seller's category exception (business activities v2 phase 4). */
 export const CATALOG_SELLER_CATEGORY_EXCEPTION_STEP_UP = 'catalog.seller-category-exception.change';
+/**
+ * Setting a category's tax rule, or a category move that changes inherited tax (ADR-0073 decision
+ * 10.1). Each code covers one stored draft on one version of the category tree (`taxDraftSubject`).
+ */
+export const CATALOG_CATEGORY_TAX_STEP_UP = 'catalog.category-tax.change';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -58,6 +63,14 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     defaultRequired: true,
     locked: true,
     audience: 'admin',
+  },
+  // Tax section 1.3: spent by SetCategoryTaxRule and by CategoryMove, never checked on the route.
+  {
+    key: CATALOG_CATEGORY_TAX_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
   },
   // Business activities v2: Deactivate (moves sellers) and Delete. Checked on the route.
   {

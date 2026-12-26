@@ -36,6 +36,7 @@ export function CategoriesTabs({
   readonly zone: string;
   readonly canEdit: boolean;
   readonly canRestructure?: boolean;
+  readonly canManageTax?: boolean;
   readonly canImport?: boolean;
   /** The storefront's address, for View on site in the summary. */
   readonly storefrontOrigin?: string | null;

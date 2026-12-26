@@ -500,6 +500,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   'ordering.seller_orders_market_id_collect_deadline_open_idx':
     "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The dashboard's Orders in progress: paid parts still to ship, and those on their way.
+  'ordering.seller_orders_market_id_open_to_ship_idx':
+    "CREATE INDEX seller_orders_market_id_open_to_ship_idx ON ordering.seller_orders USING btree (market_id, order_id) INCLUDE (accepted_at, ready_at, delivery_method) WHERE ((fulfilment = 'to-ship'::text) AND (paid_at IS NOT NULL) AND (cancelled_at IS NULL) AND (refunded_in_full = false))",
+  'ordering.seller_orders_market_id_shipped_idx':
+    "CREATE INDEX seller_orders_market_id_shipped_idx ON ordering.seller_orders USING btree (market_id, order_id) WHERE ((fulfilment = 'shipped'::text) AND (paid_at IS NOT NULL))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',
@@ -661,6 +666,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // reconciliation job, one open flag per seller and code, and the open flags for the admin list.
   'sellers.seller_files_market_id_decision_intent_since_idx':
     'CREATE INDEX seller_files_market_id_decision_intent_since_idx ON sellers.seller_files USING btree (market_id, decision_intent_since) WHERE (decision_intent IS NOT NULL)',
+  // ADR-0071 decision 1.8: the few files with an open changes request (tab and count).
+  'sellers.seller_files_market_id_seller_id_changes_idx':
+    'CREATE INDEX seller_files_market_id_seller_id_changes_idx ON sellers.seller_files USING btree (market_id, seller_id) WHERE (changes_revision_id IS NOT NULL)',
   'sellers.admin_flags_market_id_seller_id_code_open_key':
     'CREATE UNIQUE INDEX admin_flags_market_id_seller_id_code_open_key ON sellers.admin_flags USING btree (market_id, seller_id, code) WHERE (cleared_at IS NULL)',
   'reviews.review_photos_deleting_idx':

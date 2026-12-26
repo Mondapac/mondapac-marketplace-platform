@@ -16,6 +16,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { createXlsxParser } from '../../../platform/xlsx-import/xlsx-import-parser';
 import { ExceljsTranslationWorkbook } from '../infrastructure/exceljs-translation-workbook';
+import { CATALOGUE_KINDS } from '../domain/translation';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { PublicCatalogueController } from '../presentation/catalogue.controller';
@@ -82,7 +83,7 @@ const SITE = {
     search: 'Search',
   },
   assistant: { 'quick-halal': 'Show halal meat' },
-  legal: { terms: 'Our terms of service' },
+  labels: { halal: 'Halal meat' },
   footer: { copyright: 'Copyright {year} <b>Mondapac</b>' },
 };
 
@@ -175,7 +176,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
         'footer.copyright',
         'header.cart',
         'header.search',
-        'legal.terms',
+        'labels.halal',
       ]);
       expect(await store.recordedRelease(market)).toEqual({ release: 100, hash: manifest.hash });
     });
@@ -524,7 +525,9 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
     });
 
     it('never leave through the staff preview or the page texts', async () => {
-      expect([...(await store.previewTexts(market, 'fa')).keys()]).toEqual(['header.search']);
+      expect([...(await store.previewTexts(market, 'fa', CATALOGUE_KINDS)).keys()]).toEqual([
+        'header.search',
+      ]);
       for (const prefix of ['admin-panel.', 'seller-panel.', 'admin-panel.nav.']) {
         const read = await new ReadPageTexts(gate, deps).execute(anonymous(), {
           language: 'fa',
@@ -613,30 +616,14 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(store.keyRows.get(market.marketId)?.get('page.help.p1.b0')?.state).toBe('active');
     });
 
-    it('holds every translation of a legal page for a second person', async () => {
-      ok(await syncPage('legal.terms.', [{ key: 'legal.terms.p1.b0', english: 'Our terms' }]));
-      const saved = ok(
-        await save({
-          language: 'fa',
-          key: 'legal.terms.p1.b0',
-          text: 'شرایط ما',
-          expectedVersion: 0,
-        }),
-      );
-      expect(saved.row).toMatchObject({ status: 'needs-approval', sensitive: true });
-      expect(ok(await pageTexts('fa', 'legal.terms.'))?.texts).toEqual({});
-      ok(await approve({ language: 'fa', key: 'legal.terms.p1.b0', expectedVersion: 1 }));
-      expect(ok(await pageTexts('fa', 'legal.terms.'))?.texts).toEqual({
-        'legal.terms.p1.b0': 'شرایط ما',
-      });
-    });
-
     it('is a sync of the system alone, with page keys under the page prefix only', async () => {
       expect(failure(await syncPage('page.help.', HELP, admin()))).toEqual({
         code: 'access.denied',
       });
       for (const [prefix, texts] of [
         ['header.', [{ key: 'header.x', english: 'X' }]],
+        // Nobody translates a legal page (ADR-0068 decision 7).
+        ['legal.terms.', [{ key: 'legal.terms.p1.b0', english: 'X' }]],
         ['page.help.', [{ key: 'page.about.p1.b0', english: 'X' }]],
         ['page.help.', [{ key: 'page.help.p1.b0', english: '' }]],
         ['page.help.', [HELP[0], HELP[0]]],
@@ -742,7 +729,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(ok(await catalogue('fa'))?.messages).toEqual({});
     });
 
-    it('holds a text with a claim word, and a legal key, for a second person', async () => {
+    it('holds a text with a claim word for a second person', async () => {
       const claim = ok(
         await save({
           language: 'fa',
@@ -752,15 +739,6 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
         }),
       );
       expect(claim.row).toMatchObject({ status: 'needs-approval', sensitive: true });
-      const legal = ok(
-        await save({
-          language: 'fa',
-          key: 'legal.terms',
-          text: 'شرایط استفاده',
-          expectedVersion: 0,
-        }),
-      );
-      expect(legal.row).toMatchObject({ status: 'needs-approval', sensitive: true });
       expect(ok(await catalogue('fa'))?.messages).toEqual({});
     });
 
@@ -1005,12 +983,12 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       const all = ok(await list({ language: 'fa' }));
       expect(all.total).toBe(5);
       expect(all.counts).toMatchObject({ missing: 3, reviewed: 1, draft: 1 });
-      expect(all.areas).toEqual(['assistant', 'footer', 'header', 'legal']);
+      expect(all.areas).toEqual(['assistant', 'footer', 'header', 'labels']);
       const missing = ok(await list({ language: 'fa', status: ['missing'] }));
       expect(missing.rows.map((r) => r.key)).toEqual([
         'assistant.quick-halal',
         'header.cart',
-        'legal.terms',
+        'labels.halal',
       ]);
       expect(missing.counts.reviewed).toBe(1);
     });

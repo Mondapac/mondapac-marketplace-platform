@@ -25,6 +25,9 @@ import {
   type SignOffRepository,
 } from '../application/ports/sign-off.repository';
 import { FixedListsRegistry } from './fixed-lists-registry';
+import { LEGAL_PAGE_ENGLISH } from '../../../platform/languages/legal-page-english';
+import { LEGAL_PAGES_READER } from '../application/ports/legal-pages';
+import { LegalPagesRegistry } from './legal-pages-registry';
 import { BuyerLanguageCountRegistryImpl } from './buyer-language-count-registry';
 import { BUYER_LANGUAGE_COUNTER } from '../application/ports/buyer-language-count';
 import { BUYER_LANGUAGE_COUNT } from '../../../platform/languages/buyer-language-count';
@@ -194,5 +197,15 @@ export const languagesProviders: readonly FactoryProvider[] = [
     inject: [BUYER_LANGUAGE_COUNTER],
     useFactory: (registry: BuyerLanguageCountRegistryImpl): BuyerLanguageCountRegistryImpl =>
       registry,
+  },
+  {
+    // Bound to the published legal pages at start (LanguagesGateBindingModule); unknown until then.
+    provide: LEGAL_PAGES_READER,
+    useFactory: (): LegalPagesRegistry => new LegalPagesRegistry(),
+  },
+  {
+    provide: LEGAL_PAGE_ENGLISH,
+    inject: [LEGAL_PAGES_READER],
+    useFactory: (registry: LegalPagesRegistry): LegalPagesRegistry => registry,
   },
 ];

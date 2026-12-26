@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { WorkQueueCount } from '../../../../platform/work-queue/work-queue-count';
+import type { OrdersInProgress } from '../../domain/fulfilment-stage';
 
 /**
  * How far back the failed-payment queue looks (dashboards upgrade, phase 1; product owner,
@@ -90,6 +91,14 @@ export interface WorkQueueCountReader {
    * costs list. None is overdue and none has a time.
    */
   costOverCap(market: MarketContext): Promise<WorkQueueCount>;
+
+  /**
+   * Admin (dashboard v3): the ORDERS at each open stage, by the very part condition of that chip
+   * of the admin Orders list, so each number equals the list it opens. Only these stages: the list's
+   * own counts also cover the closed ones and every order. The stages are read one after another;
+   * an aborted `signal` stops before the next.
+   */
+  ordersInProgress(market: MarketContext, signal: AbortSignal): Promise<OrdersInProgress>;
 
   /**
    * Seller tasks: {@link lateDeliveries} for one seller's orders only (the same late rule).

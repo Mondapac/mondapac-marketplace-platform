@@ -1,5 +1,4 @@
 import { hasClaimWord } from '@mondapac/shared-kernel';
-import { isLegalKey } from '../../domain/translation';
 import type { TranslationRowQuery } from '../ports/translation.repository';
 import {
   TRANSLATION_VIEWS,
@@ -17,7 +16,7 @@ import {
 
 /** A group with the two facts only the filters use. */
 export interface ReferenceGroup extends TranslationGroup {
-  /** The English holds a claim word, or a key is a legal page: the row needs a second person. */
+  /** The English holds a claim word: the row needs a second person. */
   readonly claimWord: boolean;
   /** The English holds a placeholder, a plural or a select, or a rich tag. */
   readonly hasPlaceholders: boolean;
@@ -62,7 +61,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       mine: first.mine,
       approvableByYou: first.approvableByYou,
       aiDraft: first.aiDraft,
-      claimWord: hasClaimWord(first.english) || bucket.some((row) => isLegalKey(row.key)),
+      claimWord: hasClaimWord(first.english),
       hasPlaceholders: PLACEHOLDER.test(first.english),
     });
   }

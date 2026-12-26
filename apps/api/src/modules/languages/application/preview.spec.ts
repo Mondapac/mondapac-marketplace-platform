@@ -15,7 +15,10 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
+import type { PreviewSurface } from '../domain/preview';
 import { SUPPORTED_LANGUAGE_CODES } from '../domain/supported-languages';
+import type { LanguageSurface } from '../domain/surfaces';
+import { accessOf } from '../domain/translator-scope';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import { ConfigPreviewSite } from '../infrastructure/config-preview-site';
 import { RandomPreviewSecrets } from '../infrastructure/random-preview-secrets';
@@ -104,14 +107,14 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
       },
     ]);
   };
-  const start = (language: unknown, context: CallContext = admin()) =>
-    new StartLanguagePreview(gate, deps).execute(context, { language });
-  const redeem = (token: unknown, on = market) =>
-    new RedeemLanguagePreview(gate, deps).execute(anonymous(on), { token });
-  const read = (cookie: unknown, on = market) =>
-    new ReadLanguagePreview(gate, deps).execute(anonymous(on), { cookie });
-  const end = (cookie: unknown) =>
-    new EndLanguagePreview(gate, deps).execute(anonymous(), { cookie });
+  const start = (language: unknown, context: CallContext = admin(), surface?: unknown) =>
+    new StartLanguagePreview(gate, deps).execute(context, { language, surface });
+  const redeem = (token: unknown, on = market, surface: PreviewSurface = 'site') =>
+    new RedeemLanguagePreview(gate, deps).execute(anonymous(on), { token, surface });
+  const read = (cookie: unknown, on = market, surface: PreviewSurface = 'site') =>
+    new ReadLanguagePreview(gate, deps).execute(anonymous(on), { cookie, surface });
+  const end = (cookie: unknown, surface: PreviewSurface = 'site') =>
+    new EndLanguagePreview(gate, deps).execute(anonymous(), { cookie, surface });
   const ok = <T, E>(result: { ok: true; value: T } | { ok: false; error: E }): T => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.value;
@@ -123,6 +126,68 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
   const tokenOf = (url: string): string => new URL(url).searchParams.get('token') ?? '';
   const started = async (language = 'fa') => tokenOf(ok(await start(language)).url);
   const cookie = async (language = 'fa') => ok(await redeem(await started(language))).cookie;
+
+  /** Saved Persian texts of every status, of the site and of both panels. */
+  function seedTexts() {
+    const base = {
+      language: 'fa',
+      englishFingerprint: '000000000000',
+      sensitive: false,
+      version: 1,
+      authorAccountId: ADMIN,
+      approvedByAccountId: null,
+      createdAt: T0,
+      updatedAt: T0,
+    };
+    const rows = translations as unknown as {
+      rowsOf: (m: typeof market) => Map<string, Record<string, unknown>>;
+    };
+    const kept = rows.rowsOf(market);
+    kept.set('fa\u0000header.search', {
+      ...base,
+      id: id(1),
+      key: 'header.search',
+      text: 'جستجو',
+      status: 'draft',
+    });
+    kept.set('fa\u0000header.cart', {
+      ...base,
+      id: id(2),
+      key: 'header.cart',
+      text: 'سبد',
+      status: 'reviewed',
+    });
+    kept.set('fa\u0000footer.old', {
+      ...base,
+      id: id(3),
+      key: 'footer.old',
+      text: 'کهنه',
+      status: 'obsolete',
+    });
+    kept.set('fa\u0000labels.halal', {
+      ...base,
+      id: id(4),
+      key: 'labels.halal',
+      text: 'حلال',
+      status: 'needs-approval',
+    });
+    // The texts of the panels are private: a preview of the site holds none of them.
+    for (const [index, key] of ['admin-panel.nav.home', 'seller-panel.nav.home'].entries()) {
+      kept.set(`fa\u0000${key}`, {
+        ...base,
+        id: id(5 + index),
+        key,
+        text: 'متن پنل',
+        status: 'reviewed',
+      });
+    }
+    const keyRows = new Map<string, TranslationKeyRecord>();
+    for (const { key } of kept.values() as Iterable<{ key: string }>) {
+      const kind = panelOfKey(key) ?? 'site';
+      keyRows.set(key, { key, kind, english: 'x', fingerprint: '000000000000', state: 'active' });
+    }
+    translations.keyRows.set(market.marketId, keyRows);
+  }
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -241,70 +306,13 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
   });
 
   it("reads the language's saved texts of every status but Obsolete", async () => {
-    const base = {
-      language: 'fa',
-      englishFingerprint: '000000000000',
-      sensitive: false,
-      version: 1,
-      authorAccountId: ADMIN,
-      approvedByAccountId: null,
-      createdAt: T0,
-      updatedAt: T0,
-    };
-    const rows = translations as unknown as {
-      rowsOf: (m: typeof market) => Map<string, Record<string, unknown>>;
-    };
-    const kept = rows.rowsOf(market);
-    kept.set('fa\u0000header.search', {
-      ...base,
-      id: id(1),
-      key: 'header.search',
-      text: 'جستجو',
-      status: 'draft',
-    });
-    kept.set('fa\u0000header.cart', {
-      ...base,
-      id: id(2),
-      key: 'header.cart',
-      text: 'سبد',
-      status: 'reviewed',
-    });
-    kept.set('fa\u0000footer.old', {
-      ...base,
-      id: id(3),
-      key: 'footer.old',
-      text: 'کهنه',
-      status: 'obsolete',
-    });
-    kept.set('fa\u0000legal.terms', {
-      ...base,
-      id: id(4),
-      key: 'legal.terms',
-      text: 'شرایط',
-      status: 'needs-approval',
-    });
-    // The texts of the panels are private: a preview of the site holds none of them.
-    for (const [index, key] of ['admin-panel.nav.home', 'seller-panel.nav.home'].entries()) {
-      kept.set(`fa\u0000${key}`, {
-        ...base,
-        id: id(5 + index),
-        key,
-        text: 'متن پنل',
-        status: 'reviewed',
-      });
-    }
-    const keyRows = new Map<string, TranslationKeyRecord>();
-    for (const { key } of kept.values() as Iterable<{ key: string }>) {
-      const kind = panelOfKey(key) ?? 'site';
-      keyRows.set(key, { key, kind, english: 'x', fingerprint: '000000000000', state: 'active' });
-    }
-    translations.keyRows.set(market.marketId, keyRows);
+    seedTexts();
     const value = ok(await read(await cookie()));
     expect(value.language).toBe('fa');
     expect(value.messages).toEqual({
       'header.cart': 'سبد',
       'header.search': 'جستجو',
-      'legal.terms': 'شرایط',
+      'labels.halal': 'حلال',
     });
     expect(asked).toEqual([{ accountId: ADMIN, sessionId: SESSION }]);
   });
@@ -344,5 +352,97 @@ describe.each([['AU'], ['ZZ']] as const)('staff language preview in market %s', 
     const value = ok(await redeem(token)).cookie;
     expect(failure(await redeem(value))).toEqual({ code: 'languages.preview-invalid' });
     expect(ok(await end('garbage'))).toEqual({ ended: false });
+  });
+
+  describe('of the seller panel (translation plan 1.3)', () => {
+    const PANEL = 'seller-panel';
+    const sellerOrigin = 'https://seller.preview.test';
+    const panelToken = async (language = 'fa') =>
+      tokenOf(ok(await start(language, admin(), PANEL)).url);
+    const panelCookie = async (language = 'fa') =>
+      ok(await redeem(await panelToken(language), market, PANEL)).cookie;
+
+    beforeEach(() => {
+      deps = {
+        ...deps,
+        site: { originOf: (_market, surface) => (surface === PANEL ? sellerOrigin : null) },
+      };
+    });
+
+    it('opens the panel, and says so in the audit row', async () => {
+      const url = new URL(ok(await start('fa', admin(), PANEL)).url);
+      expect(url.origin + url.pathname).toBe(`${sellerOrigin}/language-preview`);
+      expect(audit.rows[0]).toMatchObject({ after: { language: 'fa', surface: PANEL } });
+    });
+
+    it('shows the saved texts of that panel, and nothing of the site or the other panel', async () => {
+      seedTexts();
+      expect(ok(await read(await panelCookie(), market, PANEL)).messages).toEqual({
+        'seller-panel.nav.home': 'متن پنل',
+      });
+    });
+
+    it('is worth nothing on the site, nor a preview of the site in the panel', async () => {
+      const token = await panelToken();
+      expect(failure(await redeem(token))).toEqual({ code: 'languages.preview-invalid' });
+      // The refused redeem did not spend the link.
+      const value = ok(await redeem(token, market, PANEL)).cookie;
+      expect(failure(await read(value))).toEqual({ code: 'languages.preview-invalid' });
+      expect(ok(await end(value))).toEqual({ ended: false });
+      expect(ok(await read(value, market, PANEL)).language).toBe('fa');
+      expect(ok(await end(value, PANEL))).toEqual({ ended: true });
+      expect(failure(await read(value, market, PANEL))).toEqual({
+        code: 'languages.preview-invalid',
+      });
+      deps = { ...deps, site: new ConfigPreviewSite(markets) };
+      const siteToken = await started();
+      expect(failure(await redeem(siteToken, market, PANEL))).toEqual({
+        code: 'languages.preview-invalid',
+      });
+    });
+
+    it('needs the language in the Market, whatever its state on the site', async () => {
+      addLanguage('fa', 'turned-off');
+      expect(ok(await read(await panelCookie(), market, PANEL)).language).toBe('fa');
+      expect(failure(await start('de', admin(), PANEL))).toEqual({ code: 'languages.not-found' });
+      const value = await panelCookie();
+      languages.rows.set(market.marketId, []);
+      expect(failure(await read(value, market, PANEL))).toEqual({
+        code: 'languages.preview-invalid',
+      });
+    });
+
+    it('asks the admin again on every read', async () => {
+      const value = await panelCookie();
+      holds = false;
+      expect(failure(await read(value, market, PANEL))).toEqual({
+        code: 'languages.preview-invalid',
+      });
+    });
+
+    it('keeps a scoped translator to the surfaces of their scope', async () => {
+      const scoped = (surfaces: readonly LanguageSurface[]) => ({
+        ...fullTranslatorAccess,
+        limitOf: () => Promise.resolve(accessOf({ languages: ['fa'], surfaces }, false)),
+      });
+      deps = { ...deps, translators: scoped(['site']) };
+      expect(failure(await start('fa', admin(), PANEL))).toEqual({ code: 'access.denied' });
+      deps = { ...deps, translators: scoped([PANEL]) };
+      expect(ok(await start('fa', admin(), PANEL)).url).toContain('token=');
+      expect(failure(await start('fa'))).toEqual({ code: 'access.denied' });
+    });
+
+    it('refuses a surface that has no preview, and a Market without an address for it', async () => {
+      for (const surface of ['admin-panel', 'shop', 7, null]) {
+        expect(failure(await start('fa', admin(), surface))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'surface', code: 'value' }],
+        });
+      }
+      deps = { ...deps, site: { originOf: () => null } };
+      expect(failure(await start('fa', admin(), PANEL))).toEqual({
+        code: 'languages.preview-unavailable',
+      });
+    });
   });
 });

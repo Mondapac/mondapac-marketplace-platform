@@ -59,6 +59,10 @@ import {
   OCCASION_DATES_REPOSITORY,
   type OccasionDatesRepository,
 } from '../application/ports/occasion-dates.repository';
+import {
+  OCCASION_REPOSITORY,
+  type OccasionRepository,
+} from '../application/ports/occasion.repository';
 import { EARLIER_SOURCES, type EarlierSources } from '../application/ports/earlier-sources';
 import { SOURCE_REPOSITORY, type SourceRepository } from '../application/ports/source.repository';
 import {
@@ -93,6 +97,7 @@ import { PrismaSellerReferralRepository } from './prisma-seller-referral.reposit
 import { RandomReferralCodes } from './random-referral-codes';
 import { FacadeEarlierSources } from './facade-earlier-sources';
 import { PrismaCampaignRepository } from './prisma-campaign.repository';
+import { PrismaOccasionRepository } from './prisma-occasion.repository';
 import { PrismaOccasionDatesRepository } from './prisma-occasion-dates.repository';
 import { PrismaSourceRepository } from './prisma-source.repository';
 import { PromotionsCampaignOffers } from './promotions-campaign-offers';
@@ -107,6 +112,11 @@ import { StorefrontCampaignContent } from './storefront-campaign-content';
 
 /** Binds the ports of marketing. Only this layer may reach `PrismaService` and other modules. */
 export const marketingProviders: readonly FactoryProvider[] = [
+  {
+    provide: OCCASION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OccasionRepository => new PrismaOccasionRepository(prisma),
+  },
   {
     provide: CAMPAIGNS_AHEAD_READER,
     inject: [PrismaService],

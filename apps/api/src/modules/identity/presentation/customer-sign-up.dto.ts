@@ -1,4 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { EMAIL_CODE_SOURCES, type EmailCodeSource } from '../domain/email-sign-in-code';
+import { SIGN_UP_ARMS, type SignUpArm } from '../domain/sign-up-source';
 
 /** The body of a customer sign-up (identity design 6.5, 6.7; `ux.md` A2: email and password). */
 export class CustomerSignUpRequest {
@@ -19,6 +21,20 @@ export class CustomerSignUpRequest {
     format: 'password',
   })
   password!: string;
+
+  @ApiPropertyOptional({
+    enum: EMAIL_CODE_SOURCES,
+    description:
+      'Where on the buyer site the account is created; needed when arm is sent. Counted only, and ' +
+      'never with Sec-GPC: 1',
+  })
+  source?: EmailCodeSource;
+
+  @ApiPropertyOptional({
+    enum: SIGN_UP_ARMS,
+    description: 'The browser’s group of the sign-up popup’s comparison test; absent when in none',
+  })
+  arm?: SignUpArm;
 }
 
 /** The answer for every address, whether or not it already has an account (AC 21). */

@@ -1471,6 +1471,14 @@
     }
   },
   {
+    "type": "sellers.business-file-changes-requested.v1",
+    "aggregateType": "seller-file",
+    "fields": {
+      "sellerId": "id",
+      "revisionId": "id"
+    }
+  },
+  {
     "type": "sellers.business-file-submitted.v1",
     "aggregateType": "seller-file",
     "fields": {

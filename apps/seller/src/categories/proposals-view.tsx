@@ -13,12 +13,12 @@ import {
   TextField,
 } from '@mondapac/ui';
 import type { BadgeTone } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { directionOf } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageName } from '../shared/intl.ts';
 import {
-  isRtl,
-  localeName,
   nameOf,
   orderedLocales,
   parentOptions,
@@ -76,7 +76,7 @@ export function ProposalsView({
   readonly sent: boolean;
 }) {
   const t = useTranslations('categories.proposals');
-  const options = parentOptions(parents, locales.default);
+  const options = parentOptions(parents, useLocale());
   const labelOf = new Map(options.map((option) => [option.value, option.label]));
   const waiting = data.proposals.filter((proposal) => proposal.status === 'pending').length;
   const full = waiting >= data.maxPending;
@@ -119,6 +119,8 @@ function ProposeForm({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('categories.proposals');
+  const reader = useLocale();
+  const nameOfLanguage = (code: string) => languageName(code, reader);
   const choices = orderedLocales(locales);
   const [parent, setParent] = useState('');
   const [locale, setLocale] = useState(locales.default);
@@ -129,7 +131,7 @@ function ProposeForm({
   const current = texts[locale] ?? { name: '', shortDescription: '' };
   const defaultName = (texts[locales.default]?.name ?? '').trim();
   const canSend = parent !== '' && defaultName !== '';
-  const rtl = isRtl(locale);
+  const rtl = directionOf(locale) === 'rtl';
 
   function change(patch: Partial<FilledText>) {
     setTexts({ ...texts, [locale]: { ...current, ...patch } });
@@ -187,7 +189,7 @@ function ProposeForm({
                 {problem.fields.map((entry) => (
                   <li key={`${entry.locale}.${entry.field}`}>
                     {t('error.in-field', {
-                      language: localeName(entry.locale),
+                      language: nameOfLanguage(entry.locale),
                       field: t(`form.field.${entry.field}`),
                       problem: t(`error.field.${entry.kind}`),
                     })}
@@ -210,13 +212,13 @@ function ProposeForm({
         <Select
           name="language"
           label={t('form.language')}
-          help={t('form.language-help', { language: localeName(locales.default) })}
+          help={t('form.language-help', { language: nameOfLanguage(locales.default) })}
           options={choices.map((code) => ({
             value: code,
             label:
               code === locales.default
-                ? t('form.language-required', { language: localeName(code) })
-                : localeName(code),
+                ? t('form.language-required', { language: nameOfLanguage(code) })
+                : nameOfLanguage(code),
           }))}
           value={locale}
           onChange={(event) => setLocale(event.target.value)}

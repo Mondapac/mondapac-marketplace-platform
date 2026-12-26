@@ -1382,3 +1382,36 @@ without that key gets `null` from the server for that half; one that fails leave
 - **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
 - **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.
+
+## Guest sign-ups: accounts and first orders per place and group (guest sign-up PR 1.2)
+
+- `reporting.guest_sign_up_days`: per Market, UTC day the accounts were created, `source` and `arm` (`A`, `B`, or `none` for
+  a sign-up outside the test), how many confirmed accounts (`signed_up`) and how many of them paid their first order within
+  30 days, the first day included (`ordered`). Totals only, never an id. 13 months.
+- Job `reporting.roll-up-guest-sign-ups`, hourly. For each day that is due it asks identity for the accounts page by page,
+  asks ordering which of them paid a first order in time (`OrderingReportingFacade.firstOrdersPaidBefore`), writes the
+  day once, then has identity delete the rows. A stop between the last two repeats the deletion only. A day an owner
+  cannot answer stays for the next hour, and the job fails so that the alert on failed jobs sees it; on the 34th
+  day identity deletes it uncounted, never half counted. In normal running the purge finds nothing: the warning
+  `identity.sign-up-sources-lost` means that a day may not have been counted.
+- A sign-up with `Sec-GPC`, an account erased before its day is counted, and an account not confirmed by then are not in the totals.
+- **Rules for the card (PR 3.1), the first reader.** Add the days of the period up first, then hide every group of
+  fewer than `MIN_SIGN_UP_GROUP` (5) accounts; hide the complement too when it can be worked out from a shown total. Compare
+  groups `A` and `B` only, never places: people at the checkout are a different crowd from people at a popup. No
+  automatic winner, and no price, reward or targeting from it. Say that shoppers who ask not to be tracked are not counted.
+  The threshold is applied in the use case, with a test, never only on the page: a stored row can be of one account, and
+  with the account's sign-up day somebody with database access could link it back (Hassan L1, accepted here).
+
+## Today so far (dashboard v3 PR 2, 2026-12-26)
+
+`marketplaceTodaySales` and `marketplaceTodayOrders` read `reporting.seller_orders` for one Market day, not the
+rollups, because a rollup has no time of day (`domain/today-so-far.ts`, `PrismaTodayReader`).
+
+- **Compared with** the same weekday last week up to the same time on the clock, not 168 hours ago: when the clocks
+  changed in between, it is 167 or 169. A time that last week skipped is read an hour later; of a time it had twice, the first counts.
+  So in the hour after a skipped one, last week's figure can step back once.
+- **Sales** are goods with tax before refunds: the GMV card for `today`. The KPI period `today` keeps its own comparison,
+  with the whole of yesterday.
+- **Orders** are seller orders paid. **First-time buyers** are distinct orders known to be the buyer's first; an unknown one is
+  not counted.
+- **No percentage** (`na`) below 5 paid seller orders on either side, nor on a base the KPI cards refuse; `naReason` says which. The values are always given.

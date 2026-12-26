@@ -1,6 +1,6 @@
 // The words and limits of the "Write with AI" modal (catalog design 13.1, screen 61 papAiModal).
-// The panels are English only (CLAUDE.md), so the copy lives here, once, for both panels. The
-// limits mirror the API's closed input schema (apps/api writer-request.ts).
+// English is the default; a panel with languages passes its own words as `copy`
+// (docs/design/panel-languages.md). The limits mirror the API's closed input schema (apps/api writer-request.ts).
 
 export const MAX_KEYWORDS = 10;
 export const MAX_KEYWORD_CHARS = 40;
@@ -21,7 +21,61 @@ export interface LeftOut {
   readonly other: number;
 }
 
-export const WRITER_COPY = {
+export interface WriterCopy {
+  readonly button: string;
+  readonly buttonBusy: string;
+  readonly saveFirst: string;
+  readonly saveFirstNote: string;
+  readonly title: string;
+  readonly intro: string;
+  readonly close: string;
+  readonly keywords: string;
+  readonly keywordsHelp: string;
+  readonly keywordsPlaceholder: string;
+  readonly keywordsFull: string;
+  readonly removeKeyword: (word: string) => string;
+  readonly note: string;
+  readonly noteHelp: string;
+  readonly tone: string;
+  readonly length: string;
+  readonly tones: Readonly<Record<WriterTone, string>>;
+  readonly lengths: Readonly<Record<WriterLength, string>>;
+  readonly usedHeading: string;
+  readonly usedTitle: string;
+  readonly usedCategory: string;
+  readonly usedDetails: string;
+  readonly missing: string;
+  readonly none: string;
+  readonly usedNote: string;
+  readonly blocked: string;
+  readonly cancel: string;
+  readonly generate: string;
+  readonly tryAgain: string;
+  readonly stop: string;
+  readonly writing: string;
+  readonly draftLabel: string;
+  readonly existing: string;
+  readonly replace: string;
+  readonly append: string;
+  readonly back: string;
+  readonly use: string;
+  readonly discardTitle: string;
+  readonly discardBody: string;
+  readonly discardKeep: string;
+  readonly discardConfirm: string;
+  readonly failedTitle: string;
+  readonly failedBody: string;
+  readonly throttledTitle: string;
+  readonly throttledBody: string;
+  readonly limitTitle: string;
+  readonly limitBody: (zone: string) => string;
+  readonly withheldTitle: string;
+  readonly withheldBody: string;
+  /** "1 sentence was left out: it named a certification.", from the API's counts (over 0). */
+  readonly leftOut: (leftOut: LeftOut) => string;
+}
+
+export const WRITER_COPY: WriterCopy = {
   button: 'Write with AI',
   buttonBusy: 'Writing…',
   /** On an Add page, before the first Save draft: the draft is kept with the product (13.1 R6). */
@@ -44,12 +98,12 @@ export const WRITER_COPY = {
     'clear-friendly': 'Clear and friendly',
     'simple-factual': 'Simple and factual',
     warm: 'Warm',
-  } satisfies Record<WriterTone, string>,
+  },
   lengths: {
     50: 'About 50 words',
     80: 'About 80 words',
     150: 'About 150 words',
-  } satisfies Record<WriterLength, string>,
+  },
   usedHeading: 'Also used, from the form',
   usedTitle: 'Title',
   usedCategory: 'Category',
@@ -82,12 +136,11 @@ export const WRITER_COPY = {
     `They reset at midnight ${zone} time. You can still write the description yourself.`,
   withheldTitle: 'We couldn’t use that draft.',
   withheldBody: 'Change the keywords or the note and try again, or write it yourself.',
-} as const;
+  leftOut: englishLeftOut,
+};
 
-/** "1 sentence was left out: it named a certification." The reasons come from the API's counts. */
-export function leftOutLine(leftOut: LeftOut): string | null {
+function englishLeftOut(leftOut: LeftOut): string {
   const total = leftOut.certification + leftOut.other;
-  if (total <= 0) return null;
   const one = total === 1;
   const head = one ? '1 sentence was left out: ' : `${String(total)} sentences were left out: `;
   if (leftOut.certification > 0 && leftOut.other > 0) {
@@ -98,6 +151,10 @@ export function leftOutLine(leftOut: LeftOut): string | null {
   }
   return `${head}${one ? 'it added' : 'they added'} details the form doesn’t have.`;
 }
+
+/** The line about sentences the API left out; none when it left out nothing. */
+export const leftOutLine = (leftOut: LeftOut, copy: WriterCopy = WRITER_COPY): string | null =>
+  leftOut.certification + leftOut.other > 0 ? copy.leftOut(leftOut) : null;
 
 export interface WriterDetail {
   readonly name: string;

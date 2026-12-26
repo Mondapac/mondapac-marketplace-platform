@@ -65,6 +65,24 @@ export interface CatalogWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The edits of live Offers held for review. */
+  offerChanges(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The Offers to check after publication. */
+  offerPostReviews(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The products whose food facts wait for a check. */
+  dietReviews(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link CatalogWorkQueueFacade}, provided and exported by `CatalogModule`. */

@@ -286,6 +286,23 @@ describe('the next step', () => {
 });
 
 describe('the page', () => {
+  it('shows a free delivery as one, never as money or a percentage off', async () => {
+    const free = coupon('free', {
+      kind: 'coupon',
+      reward: { kind: 'FREE_DELIVERY', bps: null, amountMinor: null },
+      minSpendMinor: '3000',
+      endsAt: inDays(4),
+    });
+    answers[MINE] = mine([free]);
+    await draw();
+    const [ticket] = within(await coupons()).getAllByRole('listitem');
+    expect(ticket!.textContent).toContain('Free delivery');
+    expect(ticket!.textContent).toContain('From one store in your order');
+    expect(ticket!.textContent).toContain('Orders of A$30.00 or more');
+    expect(ticket!.textContent).not.toMatch(/off|100/);
+    expect(await screen.findByText('Use your free delivery')).toBeTruthy();
+  });
+
   it('while the club is off: credit, coupons and the next step, and nothing that is not built yet', async () => {
     answers[MINE] = mine([BAKERY, coupon('five', { endsAt: inDays(40) })]);
     answers[WALLET] = wallet({ expiringSoon: [{ amount: '500', expiresAt: inDays(20) }] });

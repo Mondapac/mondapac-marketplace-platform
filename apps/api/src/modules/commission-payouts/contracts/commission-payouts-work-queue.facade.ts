@@ -65,6 +65,12 @@ export interface CommissionPayoutsWorkQueueFacade {
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
 
+  /** The payouts waiting for an admin's approval; nothing is sent until one approves. */
+  payoutsToApprove(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
   /** The active payout holds. */
   payoutHolds(
     context: CallContext,
