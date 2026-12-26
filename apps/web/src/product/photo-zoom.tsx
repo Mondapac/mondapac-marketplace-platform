@@ -1,23 +1,22 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
+import { under } from '../shell/breakpoints.ts';
 import { usePageWindow } from '../shell/store-context.tsx';
 import { PhotoImage } from '../storefront/photo-image.tsx';
 import type { PhotoSet, ZoomPhoto } from '../storefront/photos.ts';
+import { usePhotoView } from './use-photo-view.ts';
 import { useWindowEntry } from './use-window-entry.ts';
 
-/** How much bigger than the fitted photo the zoomed photo is at least (a 2048 px file may be less). */
-const MIN_ZOOM = 2;
+/** A phone or tablet held upright: zoomed in, the photo has the whole screen. */
+const WHOLE_SCREEN = `${under('desktop')} and (min-height: 480px)`;
+
+/** How long the touch hint shows. */
+const HINT_MS = 4000;
+/** Shown once a visit; nothing is kept in the browser for it. */
+let hinted = false;
 
 /** One photo of the lightbox: the page's own files and the zoom size. */
 export interface LightboxPhoto {
@@ -32,9 +31,9 @@ export interface LightboxPhoto {
  * breakpoint it is a panel with the photo in a tinted frame and a side column (name, seller,
  * thumbnails, price and Add to cart); below, it fills the screen with the thumbnails and a buy bar
  * under the photo. Each photo opens at once with the file the page already has, and the zoom size
- * (up to 2048 px) covers it when it arrives. Zoom in, a click or a tap shows it at full size around
- * that point, and the buyer pans by scrolling. Close, Escape, the browser's Back and a press beside
- * the panel close it.
+ * (up to 2048 px) covers it when it arrives. The zoom goes in steps to the file's real size (buttons,
+ * keys, a click, a double tap, a pinch), with a mini map; see ./use-photo-view.ts. Close, Escape, the
+ * browser's Back, a pull down and a press beside the panel close it.
  */
 export function PhotoZoom({
   name,
@@ -69,13 +68,35 @@ export function PhotoZoom({
   const thumbs = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(start ?? 0);
-  /** The zoomed photo's width in CSS pixels and the point (0 to 1) to centre; null: fitted. */
-  const [zoom, setZoom] = useState<{
-    readonly width: number;
-    readonly x: number;
-    readonly y: number;
-  } | null>(null);
+  /** What the status line tells: the photo on show, or the zoom when that changed last. */
+  const [told, setTold] = useState<'photo' | 'zoom'>('photo');
   const open = start !== null;
+  const count = photos.length;
+  const at = Math.min(index, Math.max(0, count - 1));
+  const photo = photos[at];
+  /** Where the photo on show came from, for its slide in after a swipe. */
+  const [from, setFrom] = useState<'left' | 'right' | null>(null);
+  const rtl = () => dialog.current !== null && getComputedStyle(dialog.current).direction === 'rtl';
+  const wholeScreen = useMedia(WHOLE_SCREEN);
+  const map = useRef<HTMLSpanElement>(null);
+  const zoom = usePhotoView({
+    stage,
+    frame,
+    mark: map,
+    open,
+    wholePanel: wholeScreen,
+    // A swipe stops at the first and the last photo; the buttons and keys go round.
+    onTurn: (direction, commit) => {
+      const next = at + (rtl() ? -direction : direction);
+      if (next < 0 || next >= count) return false;
+      if (commit) show(next, direction === 1 ? 'right' : 'left');
+      return true;
+    },
+    onPull: () => dialog.current?.close(),
+  });
+  const { reset, zoomed } = zoom;
+  const bars = zoomed && wholeScreen;
+  const hint = useHint(open);
 
   useEffect(() => {
     const node = dialog.current;
@@ -85,30 +106,19 @@ export function PhotoZoom({
       return;
     }
     setIndex(start);
-    setZoom(null);
+    setTold('photo');
+    reset();
     if (!node.open && typeof node.showModal === 'function') {
       node.showModal();
       // The name, not the first button: a screen reader starts there and no button looks chosen.
       title.current?.focus();
     }
-  }, [start]);
-
-  // After zooming in, scroll so the point the buyer chose is in the middle of the view.
-  useLayoutEffect(() => {
-    const area = stage.current;
-    const box = frame.current;
-    if (zoom === null || area === null || box === null) return;
-    area.scrollLeft = zoom.x * box.offsetWidth - area.clientWidth / 2;
-    area.scrollTop = zoom.y * box.offsetHeight - area.clientHeight / 2;
-  }, [zoom]);
+  }, [start, reset]);
 
   usePageWindow(open);
   useScrollLock(open);
   const entry = useWindowEntry(open, () => dialog.current?.close());
 
-  const count = photos.length;
-  const at = Math.min(index, Math.max(0, count - 1));
-  const photo = photos[at];
   // Every photo failed, here or on the page behind: nothing left to show.
   useEffect(() => {
     if (open && count === 0 && dialog.current?.open === true) dialog.current.close();
@@ -121,27 +131,27 @@ export function PhotoZoom({
       current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [open, at]);
 
-  const show = (next: number) => {
+  const show = (next: number, side: 'left' | 'right' | null = null) => {
     setIndex(next);
-    setZoom(null);
+    setFrom(side);
+    setTold('photo');
+    reset();
   };
   const go = (step: number) => {
     if (count > 1) show((at + step + count) % count);
   };
-  const zoomIn = (clientX?: number, clientY?: number) => {
-    const box = frame.current;
-    if (box === null) return;
-    const rect = box.getBoundingClientRect();
-    const files = [...box.querySelectorAll('img')].map((img) => img.naturalWidth);
-    const point = (value: number | undefined, from: number, size: number) =>
-      value === undefined || size <= 0 ? 0.5 : Math.min(1, Math.max(0, (value - from) / size));
-    setZoom({
-      width: Math.max(...files, Math.round(rect.width * MIN_ZOOM)),
-      x: point(clientX, rect.left, rect.width),
-      y: point(clientY, rect.top, rect.height),
-    });
+  const stepZoom = (direction: 1 | -1) => {
+    setTold('zoom');
+    zoom.step(direction);
   };
-  const rtl = () => dialog.current !== null && getComputedStyle(dialog.current).direction === 'rtl';
+  const percent = Math.round(zoom.scale * 100);
+  // Fitted, a phone shows only Zoom in: the focus of Zoom out goes there, not to nothing.
+  const more = useRef<HTMLButtonElement>(null);
+  const less = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!zoomed && less.current !== null && document.activeElement === less.current)
+      if (getComputedStyle(less.current).display === 'none') more.current?.focus();
+  }, [zoomed]);
   // A press that starts or ends in the panel (a drag that slips out of it) never closes the view.
   const pressed = useRef({ down: false, up: false });
   const followed = useRef(false);
@@ -175,23 +185,38 @@ export function PhotoZoom({
         });
       }}
       onKeyDown={(event) => {
+        // With a modifier the key is the browser's (Alt and an arrow goes back a page, Ctrl and +
+        // zooms the page).
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const target = event.target as Element;
+        const act =
+          target.closest('.gzoom-stage, .gzoom-scale') === null ? null : ZOOM_KEYS[event.key];
+        if (act !== null && act !== undefined) {
+          event.preventDefault();
+          setTold('zoom');
+          if (act === 0) zoom.fit();
+          else zoom.step(act);
+          return;
+        }
+        if (event.shiftKey || target.closest('.gzoom-buy') !== null) return;
+        const move = zoomed ? PAN_KEYS[event.key] : undefined;
+        if (move !== undefined) {
+          event.preventDefault();
+          zoom.pan(...move);
+          return;
+        }
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        // With a modifier the key is the browser's (Alt and an arrow goes back a page).
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        // While zoomed in, the arrows pan the photo (the browser scrolls the view).
-        if (zoom !== null) return;
-        if ((event.target as Element).closest('.gzoom-buy') !== null) return;
         event.preventDefault();
         const forward = event.key === 'ArrowRight' ? !rtl() : rtl();
         go(forward ? 1 : -1);
         // From a thumbnail the focus goes along to the one that is now current.
-        if (thumbs.current?.contains(event.target as Element) === true) {
+        if (thumbs.current?.contains(target) === true) {
           const next = (at + (forward ? 1 : -1) + count) % count;
           (thumbs.current.children[next] as HTMLElement | undefined)?.focus();
         }
       }}
     >
-      <div className="gzoom-panel">
+      <div className={bars ? 'gzoom-panel whole' : 'gzoom-panel'}>
         <div className="gzoom-head">
           <div className="gzoom-name">
             <h2 id={titleId} ref={title} tabIndex={-1}>
@@ -208,15 +233,16 @@ export function PhotoZoom({
             <Icon name="close" />
           </button>
         </div>
-        {/* The photo has no text, so the view scrolls left to right in every language. */}
+        {/* The photo has no text, so it moves the same way in every language. */}
         <div
           ref={stage}
-          className={zoom === null ? 'gzoom-stage' : 'gzoom-stage zoomed'}
+          className={`gzoom-stage${zoomed ? ' zoomed' : ''}${zoom.pageZoomed ? ' page-zoomed' : ''}`}
           dir="ltr"
           role="group"
           aria-label={
             count > 1 ? t('photo-of', { index: at + 1, total: count }) : t('photo-gallery')
           }
+          {...zoom.gestures}
           tabIndex={0}
         >
           {/* Only while open: an image in a closed dialog is still downloaded by the browser. */}
@@ -227,9 +253,8 @@ export function PhotoZoom({
               photo={photo}
               sizes={sizes}
               alt={count > 1 ? t('photo-alt', { name, index: at + 1 }) : name}
-              width={zoom?.width}
+              from={from}
               onFail={onFail}
-              onPress={(x, y) => (zoom === null ? zoomIn(x, y) : setZoom(null))}
             />
           )}
         </div>
@@ -237,9 +262,6 @@ export function PhotoZoom({
           <>
             <p className="gzoom-count num" aria-hidden="true">
               <bdi>{t('photo-count', { index: at + 1, total: count })}</bdi>
-            </p>
-            <p className="sr-only" role="status">
-              {open ? t('photo-of', { index: at + 1, total: count }) : null}
             </p>
             <button
               type="button"
@@ -259,15 +281,74 @@ export function PhotoZoom({
             </button>
           </>
         ) : null}
-        <button
-          type="button"
-          className="gzoom-btn gzoom-scale"
-          aria-label={t(zoom === null ? 'zoom-in' : 'zoom-out')}
-          onClick={() => (zoom === null ? zoomIn() : setZoom(null))}
-        >
-          <Icon name={zoom === null ? 'plus' : 'minus'} />
-        </button>
-        <div className="gzoom-foot">
+        <p className="sr-only" role="status">
+          {!open
+            ? null
+            : told === 'zoom'
+              ? t('zoom-level', { percent })
+              : count > 1
+                ? t('photo-of', { index: at + 1, total: count })
+                : null}
+        </p>
+        <div className={zoomed ? 'gzoom-scale on' : 'gzoom-scale'}>
+          <button
+            ref={more}
+            type="button"
+            aria-label={t('zoom-in')}
+            aria-disabled={zoom.atMax ? true : undefined}
+            onClick={() => stepZoom(1)}
+          >
+            <Icon name="plus" />
+          </button>
+          <span className="num" aria-hidden="true">
+            <bdi>{t('zoom-percent', { percent })}</bdi>
+          </span>
+          <button
+            ref={less}
+            type="button"
+            className="gzoom-less"
+            aria-label={t('zoom-out')}
+            aria-disabled={zoomed ? undefined : true}
+            onClick={() => stepZoom(-1)}
+          >
+            <Icon name="minus" />
+          </button>
+        </div>
+        {/* A help for the eye and the mouse; keys and buttons do the same. */}
+        {photo !== undefined && open && zoomed ? (
+          <div
+            className="gzoom-map"
+            dir="ltr"
+            aria-hidden="true"
+            // The focus stays where it was, so the zoom keys go on working.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              const rect = event.currentTarget.querySelector('div')!.getBoundingClientRect();
+              zoom.centre(
+                (event.clientX - rect.left) / rect.width,
+                (event.clientY - rect.top) / rect.height,
+              );
+            }}
+          >
+            <div>
+              <PhotoImage
+                src={photo.src}
+                set={photo.set}
+                sizes={sizes}
+                alt=""
+                decoding="async"
+                draggable={false}
+              />
+              <span ref={map} />
+            </div>
+          </div>
+        ) : null}
+        {hint && !zoomed ? (
+          <p className="gzoom-hint" aria-hidden="true">
+            {t('zoom-hint')}
+          </p>
+        ) : null}
+        <div className="gzoom-foot" inert={bars}>
           {count > 1 && open ? (
             <div className="gzoom-ths" role="group" aria-label={t('photos')} ref={thumbs}>
               {photos.map((shot, i) => (
@@ -296,18 +377,16 @@ function Frame({
   photo,
   sizes,
   alt,
-  width,
+  from,
   onFail,
-  onPress,
 }: {
   readonly frame: React.RefObject<HTMLDivElement | null>;
   readonly photo: LightboxPhoto;
   readonly sizes: string;
   readonly alt: string;
-  /** The zoomed width; absent: fitted. */
-  readonly width: number | undefined;
+  /** The side it slides in from after a swipe. */
+  readonly from: 'left' | 'right' | null;
   readonly onFail: ((src: string) => void) | undefined;
-  readonly onPress: (clientX: number, clientY: number) => void;
 }) {
   const known = photo.set === undefined ? undefined : photo.set.width / photo.set.height;
   const [ratio, setRatio] = useState(known);
@@ -321,16 +400,12 @@ function Frame({
     if (known === undefined && img.naturalWidth > 0 && img.naturalHeight > 0)
       setRatio(img.naturalWidth / img.naturalHeight);
   };
-  const style: CSSProperties & Record<'--ar', number> = {
-    '--ar': ratio ?? 1,
-    ...(width === undefined ? {} : { inlineSize: `${width}px` }),
-  };
+  const style: CSSProperties & Record<'--ar', number> = { '--ar': ratio ?? 1 };
   return (
     <div
       ref={frame}
-      className="gzoom-photo"
+      className={from === null ? 'gzoom-photo' : `gzoom-photo from-${from}`}
       style={style}
-      onClick={(event) => onPress(event.clientX, event.clientY)}
     >
       {lost.page ? null : (
         <PhotoImage
@@ -361,6 +436,53 @@ function Frame({
       )}
     </div>
   );
+}
+
+/** The zoom keys, while the photo or a zoom button has the focus: a direction, 0 for fitted. */
+const ZOOM_KEYS: Readonly<Record<string, 1 | -1 | 0 | undefined>> = {
+  '+': 1,
+  '=': 1,
+  '-': -1,
+  '0': 0,
+};
+
+/** Zoomed in, an arrow shows a tenth more of that side, in every language. */
+const PAN_KEYS: Readonly<Record<string, readonly [number, number] | undefined>> = {
+  ArrowLeft: [-0.1, 0],
+  ArrowRight: [0.1, 0],
+  ArrowUp: [0, -0.1],
+  ArrowDown: [0, 0.1],
+};
+
+/** Whether a media query matches, kept up to date; false on the server. */
+function useMedia(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener('change', update);
+    return () => list.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
+
+/** "Pinch or double-tap to zoom", for a few seconds, the first time on a touch screen. */
+function useHint(open: boolean): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!open || hinted || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    hinted = true;
+    setShown(true);
+    const timer = setTimeout(() => setShown(false), HINT_MS);
+    return () => {
+      clearTimeout(timer);
+      setShown(false);
+    };
+  }, [open]);
+  return shown;
 }
 
 /** The page behind stays where it is, without a jump where the scrollbar takes room. */

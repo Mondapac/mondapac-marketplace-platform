@@ -221,17 +221,148 @@ describe('the lightbox', () => {
     await waitFor(() => expect(window.history.scrollRestoration).toBe('auto'));
   });
 
-  it('zooms in and out, and closes with Close back on the button that opened it', async () => {
-    const { dialog, getByRole, opener } = opened();
-    const stage = dialog.querySelector('.gzoom-stage')!;
-    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+  /** Gives the stage and the photo a size, which jsdom has not: 800 x 600, the photo 400 wide. */
+  const sized = (dialog: HTMLElement) => {
+    const stage = dialog.querySelector<HTMLElement>('.gzoom-stage')!;
+    const rect = (left: number, top: number, width: number, height: number) => () =>
+      new DOMRect(left, top, width, height);
+    stage.getBoundingClientRect = rect(0, 0, 800, 600);
+    Object.defineProperty(stage, 'clientWidth', { configurable: true, value: 800 });
+    const frame = dialog.querySelector<HTMLElement>('.gzoom-photo')!;
+    frame.getBoundingClientRect = rect(200, 100, 400, 400);
+    Object.defineProperty(frame, 'offsetWidth', { configurable: true, value: 400 });
+    Object.defineProperty(frame, 'offsetHeight', { configurable: true, value: 400 });
+    return { stage, frame };
+  };
+  const at = (pointerType: string, clientX: number, clientY: number, pointerId = 1) => ({
+    pointerType,
+    pointerId,
+    clientX,
+    clientY,
+    button: 0,
+  });
+
+  it('zooms in steps with the buttons, tells the percentage and stops at the largest', () => {
+    const { dialog, getByRole } = opened();
+    const { stage } = sized(dialog);
+    const more = getByRole('button', { name: 'Zoom in' });
+    const status = dialog.querySelector('[role="status"]')!;
+    expect(getByRole('button', { name: 'Zoom out' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(more);
+    expect(status.textContent).toBe('Zoom 150%');
     expect(stage.classList.contains('zoomed')).toBe(true);
-    expect(getByRole('button', { name: 'Zoom out' })).toBeTruthy();
-    // Zoomed in, the arrow keys pan the photo instead of changing it.
-    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
-    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
-    fireEvent.click(dialog.querySelector('.gzoom-photo img')!);
+    expect(more.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(status.textContent).toBe('Zoom 200%');
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    // Another photo starts fitted.
+    fireEvent.click(getByRole('button', { name: 'Next photo' }));
     expect(stage.classList.contains('zoomed')).toBe(false);
+    expect(status.textContent).toBe('Photo 2 of 2');
+  });
+
+  it('zooms with + - and 0 on the photo, and pans with the arrows', () => {
+    const { dialog } = opened();
+    const { stage, frame } = sized(dialog);
+    fireEvent.keyDown(stage, { key: '+', shiftKey: true });
+    fireEvent.keyDown(stage, { key: '=' });
+    expect(frame.style.transform).toBe('translate(0px, 0px) scale(2)');
+    fireEvent.keyDown(stage, { key: 'ArrowDown' });
+    expect(frame.style.transform).toBe('translate(0px, -60px) scale(2)');
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
+    // The browser's own zoom keys stay the browser's.
+    fireEvent.keyDown(stage, { key: '0', ctrlKey: true });
+    expect(frame.style.transform).not.toBe('');
+    fireEvent.keyDown(stage, { key: '0' });
+    expect(frame.style.transform).toBe('');
+    // Away from the photo and the zoom buttons these keys do nothing.
+    fireEvent.keyDown(dialog.querySelector('h2')!, { key: '+' });
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('zooms to a click, moves with a drag, and a drag is no click', () => {
+    const { dialog } = opened();
+    const { stage, frame } = sized(dialog);
+    fireEvent.pointerDown(stage, at('mouse', 500, 300));
+    fireEvent.pointerUp(stage, at('mouse', 502, 300));
+    // 100 right of the middle stays under the mouse; 800 wide fills the stage, so x is held.
+    expect(frame.style.transform).toBe('translate(0px, 0px) scale(2)');
+    fireEvent.pointerDown(stage, at('mouse', 500, 300));
+    fireEvent.pointerMove(stage, at('mouse', 500, 250));
+    fireEvent.pointerUp(stage, at('mouse', 500, 250));
+    expect(frame.style.transform).toBe('translate(0px, -50px) scale(2)');
+    fireEvent.pointerDown(stage, at('mouse', 500, 300));
+    fireEvent.pointerUp(stage, at('mouse', 500, 300));
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('zooms with a double tap and with two fingers, and one tap does nothing', () => {
+    const { dialog } = opened();
+    const { stage, frame } = sized(dialog);
+    const tap = () => {
+      fireEvent.pointerDown(stage, at('touch', 400, 300));
+      fireEvent.pointerUp(stage, at('touch', 400, 300));
+    };
+    tap();
+    expect(frame.style.transform).toBe('');
+    tap();
+    expect(frame.style.transform).toContain('scale(2)');
+    tap();
+    tap();
+    expect(frame.style.transform).toBe('');
+    fireEvent.pointerDown(stage, at('touch', 350, 300, 1));
+    fireEvent.pointerDown(stage, at('touch', 450, 300, 2));
+    fireEvent.pointerMove(stage, at('touch', 480, 300, 2));
+    expect(frame.style.transform).toContain('scale(1.3)');
+    // Pinched smaller than the screen, it springs back.
+    fireEvent.pointerMove(stage, at('touch', 370, 300, 2));
+    fireEvent.pointerUp(stage, at('touch', 370, 300, 2));
+    fireEvent.pointerUp(stage, at('touch', 350, 300, 1));
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('turns to the next photo with a swipe and stops at the last one', () => {
+    const { dialog } = opened();
+    const swipe = (fromX: number, toX: number) => {
+      const { stage } = sized(dialog);
+      fireEvent.pointerDown(stage, at('touch', fromX, 300));
+      fireEvent.pointerMove(stage, at('touch', (fromX + toX) / 2, 300));
+      fireEvent.pointerMove(stage, at('touch', toX, 300));
+      fireEvent.pointerUp(stage, at('touch', toX, 300));
+    };
+    // From the edge of the screen it is the phone's own Back.
+    swipe(5, 400);
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
+    swipe(600, 300);
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+    swipe(600, 300);
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+    expect(dialog.querySelector<HTMLElement>('.gzoom-photo')!.style.transform).toBe('');
+    swipe(300, 600);
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
+  });
+
+  it('closes with a pull down, and springs back from a short one', async () => {
+    const { dialog, isOpen } = opened();
+    const { stage, frame } = sized(dialog);
+    const pull = async (to: number) => {
+      fireEvent.pointerDown(stage, at('touch', 400, 200));
+      fireEvent.pointerMove(stage, at('touch', 400, to));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      fireEvent.pointerUp(stage, at('touch', 400, to));
+    };
+    await pull(260);
+    expect(isOpen()).toBe(true);
+    expect(frame.style.transform).toBe('');
+    const gone = popped();
+    await pull(320);
+    await gone;
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes with Close, back on the button that opened it', async () => {
+    const { dialog, getByRole, opener } = opened();
     const gone = popped();
     fireEvent.click(getByRole('button', { name: 'Close' }));
     await gone;
