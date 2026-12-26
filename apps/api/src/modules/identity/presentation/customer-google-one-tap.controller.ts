@@ -204,7 +204,7 @@ export class CustomerGoogleOneTapController {
         const refusedWith = refused(result.error.code);
         // An outage leaves the flow for another try; every other refusal ends it. The ticket cookie
         // stays: a repeated request must not take the confirm step from the one that succeeded.
-        if ((refusedWith.answer as HttpException).getStatus() !== 503) {
+        if (refusedWith.answer.getStatus() !== 503) {
           response.setHeader('Set-Cookie', flowDone);
         }
         return refusedWith;
@@ -303,7 +303,7 @@ export class CustomerGoogleOneTapController {
         const ticketDone = strictCookie(ticketCookieName(marketId), '', 0);
         if (!result.ok) {
           const refusedWith = refused(result.error.code);
-          if ((refusedWith.answer as HttpException).getStatus() !== 503) {
+          if (refusedWith.answer.getStatus() !== 503) {
             response.setHeader('Set-Cookie', ticketDone);
           }
           return refusedWith;
