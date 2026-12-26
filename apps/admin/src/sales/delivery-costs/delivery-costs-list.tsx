@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { marketToday } from '../../dashboard/kpi-range.ts';
 import { kpiDayLabel, longDay } from '../../dashboard/kpi-format.ts';
-import { numberFormat } from '../../shared/intl.ts';
+import { listText, numberFormat, partsText } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import {
   MAX_PAGED_ROWS,
@@ -426,15 +426,20 @@ export function DeliveryCostsList({
   const sortOrder = t(
     `sort.${sortKind(shownSort)}.${shownDirection === 'desc' ? 'first' : 'second'}`,
   );
-  const summary = [
-    t(`tab.${query.tab}`),
-    ...chips.filter((chip) => chip.key in savableFilters(query.filters)).map((chip) => chip.label),
-    ...(paging === 'pages' &&
-    (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-    ...(unsavedDays ? [t('filter.days-not-saved')] : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`tab.${query.tab}`),
+      ...chips
+        .filter((chip) => chip.key in savableFilters(query.filters))
+        .map((chip) => chip.label),
+      ...(paging === 'pages' &&
+      (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+      ...(unsavedDays ? [t('filter.days-not-saved')] : []),
+    ],
+    locale,
+  );
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
   const rowActions = useDeliveryCostRowActions();

@@ -2,10 +2,10 @@
   "id": "FE-20261225-language-older-lists-in-panels",
   "area": "admin",
   "title": "Older language lists in the admin panel use the platform list",
-  "desc": "Blocked words offers category names in en, fa and ar only (apps/admin/src/blocked-words/types.ts NAME_LANGUAGES) although the API takes more; it should offer the Market's languages. The right-to-left lists in blocked-words/types.ts, attributes/types.ts, tree-model.ts and read-options.ts are right today and should read platformLanguage from @mondapac/ui/languages.",
+  "desc": "Blocked words offers category names in en, fa and ar only (apps/admin/src/blocked-words/types.ts NAME_LANGUAGES) although the API takes more; it should offer the Market's languages. The right-to-left lists in attributes/types.ts and tree-model.ts are right today and should read platformLanguage from @mondapac/ui/languages; blocked-words and the membership builder already do.",
   "src": "Translation plan 0.1, review by Mohammad (ADR-0068 decision 2)",
   "date": "2026-12-25",
-  "trig": "when these pages are translated (translation plan 1.5 and 1.6)",
+  "trig": "attributes and tree-model with translation plan 1.5; the names of blocked words when a Market needs another language there",
   "prio": "پایین",
   "status": "موکول"
 }

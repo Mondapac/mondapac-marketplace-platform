@@ -46,7 +46,8 @@ export function CheckboxRow({
           htmlFor={id}
           className={`text-sm font-medium text-fg ${touch ? 'max-lg:py-3.5' : ''}`}
         >
-          {label}
+          {/* A name in a language of its own keeps its order ("1 kg" on a right-to-left page). */}
+          {typeof label === 'string' ? <bdi>{label}</bdi> : label}
         </label>
         {help ? (
           <p id={helpId} className="text-sm text-fg-muted">

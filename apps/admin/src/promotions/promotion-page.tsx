@@ -179,7 +179,7 @@ export function PromotionPage({
           missing=""
           rows={ruleRows(promotion, words).map((row) => ({
             label: tr(`label.${row.key}`),
-            value: <span className="wrap-anywhere">{row.value}</span>,
+            value: <bdi className="wrap-anywhere">{row.value}</bdi>,
           }))}
         />
       </Card>

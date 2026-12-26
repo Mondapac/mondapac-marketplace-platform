@@ -751,7 +751,7 @@ export function PromotionFormPage({
                   rows={[
                     ...ruleRows(detail, words).map((row) => ({
                       label: tr(`label.${row.key}`),
-                      value: <span className="wrap-anywhere">{row.value}</span>,
+                      value: <bdi className="wrap-anywhere">{row.value}</bdi>,
                     })),
                     {
                       label: t('detail.budget'),

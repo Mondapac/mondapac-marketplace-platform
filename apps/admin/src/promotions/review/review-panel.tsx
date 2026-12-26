@@ -270,7 +270,7 @@ function ReviewBody({
             rows={[
               ...ruleRows(terms, words).map((row) => ({
                 label: tr(row.key),
-                value: <span className="wrap-anywhere">{row.value}</span>,
+                value: <bdi className="wrap-anywhere">{row.value}</bdi>,
               })),
               { label: te('starts'), value: instant(promotion.startsAt) },
               {

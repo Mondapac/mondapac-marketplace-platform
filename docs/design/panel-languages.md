@@ -49,6 +49,9 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
 - A sign added by hand goes inside the island: ``ltr(`−${formatMoney(...)}`, locale)``, never `−{formatMoney(...)}`.
 - A list of names inside a sentence is `listText(names, locale)` (admin, `shared/intl.ts`), not `join(', ')`, and a label put inside
   a sentence is `midSentence(label, locale)`, not `toLowerCase()`: German writes its nouns with a capital.
+- The other helpers of the admin's `shared/intl.ts`: `andText` ("a, b and c"), `partsText` for short facts on one line
+  (`a · b`, a path with ` › `, a saved filter in words) and `languageLabel` for the name of a language. `partsText` keeps
+  each part and the whole in order; never `join(' · ')` when a part can be a name, a number or a date.
 
 ### Words of the kit
 
@@ -66,9 +69,13 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   panels use it). English and other left-to-right texts do not change. The result can hold invisible
   marks: never save it or compare it.
   A sentence that is all Latin ("Mondapac Australia", or an English fallback) is one island.
+- A message of values and signs alone (`{from} – {to}`) is one island in the direction of the page, so that it can stand in
+  another sentence.
+- Use an inline `<bdi>` for a path, a code or a name in a table, not a block with `dir="ltr"`: the block moves the text to the
+  other side of its column.
 - Write an arrow between two values as `→`: the same file turns it round on a right-to-left page.
-- A value on its own needs `<bdi>`, or `50 000 000 120` reads `120 000 000 50`. `DataList` and
-  `SuperTable` do it for text values, `EmailText` for an address.
+- A value on its own needs `<bdi>`, or `50 000 000 120` reads `120 000 000 50`. `DataList`,
+  `SuperTable`, the title of `PageHeader` and the label of `CheckboxRow` do it for text values (not for JSX), `EmailText` for an address.
 - A field without a `dir` keeps the order of what is typed (`styles.css`); a field for digits reads from left to
   right.
 
@@ -89,6 +96,8 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
 - `Icon` turns `arrow-left`, `chevron-left`, `chevron-right`, `chevrons-left` and `log-out` round by
   itself on a right-to-left page. Do not add a flip class. `mirror={false}` is for an arrow that names
   a physical side (the scroll arrows of `Tabs`).
+- A drawing that stays left to right (a menu of the buyer site, a timeline) has `dir="ltr"`: an `Icon` in it needs
+  `mirror={false}`, and a sentence of the panel in it its own `<bdi>`.
 - Arrow keys follow the line of text: in Persian the left arrow goes to the next tab.
 - Menus and popovers line up with the inline edge; side panels and toasts sit on the inline end.
 - Left to right on every page, on purpose: charts (time runs left to right, the right arrow is the
