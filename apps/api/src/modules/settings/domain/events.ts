@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { LAW_RULE_NAMES } from './law-rules';
 
 /** The task types of the in-house model's settings (the stages are per task type, G6b). */
 export const AI_IN_HOUSE_ROLLBACK_TASKS = ['chat', 'extract', 'write', 'vision'] as const;
@@ -51,8 +52,21 @@ export const BlockedWordsChanged = defineEvent({
   },
 });
 
+/**
+ * A change of a law and tax rule that takes something away was scheduled (ADR-0076): a longer way to an
+ * invoice, a shorter retention. The aggregate is the version (scheduled once, so its version is 1).
+ * Notifications makes it an admin bell notice for every admin who may cancel it, before it starts. The
+ * rule only: never a value, a reason or a person.
+ */
+export const LawRuleRiskScheduled = defineEvent({
+  type: 'settings.law-rule-risk-scheduled.v1',
+  aggregateType: 'law-rule-version',
+  payload: { rule: eventField.enumOf(LAW_RULE_NAMES) },
+});
+
 /** Every event type settings publishes, registered with the event catalogue at boot. */
 export const SETTINGS_EVENTS: readonly EventDefinition[] = [
   AiInHouseRolledBack,
   BlockedWordsChanged,
+  LawRuleRiskScheduled,
 ];

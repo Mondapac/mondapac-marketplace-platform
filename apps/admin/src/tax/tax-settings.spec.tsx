@@ -53,7 +53,6 @@ const settingsOf = (
   ],
   currency: markets[market].currency,
   yearStartMonth: markets[market].yearStartMonth,
-  invoiceLimits: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
   proposals: [],
   secondAdmins: 2,
   ...patch,
@@ -227,7 +226,6 @@ describe('the plain settings', () => {
     );
     mount();
     expect(screen.getByText(/The tax year starts in July/)).toBeTruthy();
-    expect(screen.getByText(/From \$82\.50/)).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     press('Save changes');
     await waitFor(() => expect(writes()).toHaveLength(1));

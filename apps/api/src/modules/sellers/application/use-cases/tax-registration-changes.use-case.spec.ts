@@ -150,7 +150,7 @@ function setUp(code: 'AU' | 'ZZ') {
     taxReasons: new SubjectKeyTaxReasonCipher(keys.port),
     taxEvidenceVault: new SubjectKeyTaxEvidenceVault(store, keys.port),
     taxEvidenceIntake: new ScanningTaxEvidenceIntake(scanner),
-    taxEvidencePolicy: { retentionDays: () => 1827 as number | null },
+    taxEvidencePolicy: { retentionDays: () => Promise.resolve<number | null>(1827) },
     actors: {
       labelsOf: (_context: CallContext, accountIds: readonly string[]) =>
         labels.fail
@@ -808,7 +808,7 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       );
 
       // A Market without a retention period keeps them.
-      jest.spyOn(t.deps.taxEvidencePolicy, 'retentionDays').mockReturnValue(null);
+      jest.spyOn(t.deps.taxEvidencePolicy, 'retentionDays').mockResolvedValue(null);
       expect(await purge.execute(system)).toMatchObject({ value: { expired: 0 } });
     });
   });

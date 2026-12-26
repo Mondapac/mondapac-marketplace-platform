@@ -1,3 +1,4 @@
+import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import { AGENTS_SAFE_SETTINGS } from '../application/use-cases/read-agents-settings.use-case';
 import type { ReadAgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
@@ -34,7 +35,10 @@ import type { ReadTaxDifferenceDays } from '../application/use-cases/read-tax-di
 import type { ReadTaxDifferenceDaysSystem } from '../application/use-cases/read-tax-difference-days-system.use-case';
 import type { ReadTaxSecondAdmin } from '../application/use-cases/read-tax-second-admin.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
-import type { SettingsFacade } from '../contracts/settings.facade';
+import type { ReadLawRule } from '../application/use-cases/read-law-rule.use-case';
+import type { ReadLawRuleSystem } from '../application/use-cases/read-law-rule-system.use-case';
+import type { LawRuleAnswer, SettingsFacade } from '../contracts/settings.facade';
+import type { LawRule, LawRuleValues } from '../domain/law-rules';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
  * `multi-store` for the Cart mode). */
@@ -63,8 +67,29 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       readonly days: ReadTaxDifferenceDays;
       readonly daysSystem: ReadTaxDifferenceDaysSystem;
       readonly secondAdmin: ReadTaxSecondAdmin;
+      readonly lawRule: ReadLawRule;
+      readonly lawRuleSystem: ReadLawRuleSystem;
     },
   ) {}
+
+  async lawRule<R extends LawRule>(context: CallContext, rule: R) {
+    try {
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readTax?.lawRuleSystem.execute(context, rule)
+          : await this.readTax?.lawRule.execute(context, rule);
+      if (answer?.ok) {
+        const { value } = answer;
+        if (value === null) return ok(null);
+        // Checked against the rule's own fields when it was read.
+        const values = value.values as unknown as LawRuleValues[R];
+        return ok<LawRuleAnswer<R>>({ values, versionId: value.versionId });
+      }
+    } catch {
+      // Unavailable below.
+    }
+    return err({ code: 'access.unavailable' as const });
+  }
 
   async taxDifferenceDays(context: CallContext) {
     try {

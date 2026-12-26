@@ -11365,6 +11365,7 @@
         "wallet": "Customer wallet",
         "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
+        "law-rules": "Rules",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
         "roles": "Roles & permissions",
@@ -11427,7 +11428,8 @@
         "site-search": "search,popular searches,suggested searches,search words,no results,search panel",
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
-        "tax-rates": "GST,tax rate,tax version"
+        "tax-rates": "GST,tax rate,tax version",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -11439,6 +11441,7 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
+        "law-rules": "The numbers the law sets, and when a change of them starts",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
@@ -17845,6 +17848,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
+      "law-rule-risk": "A change of a <strong>rule</strong> that takes something away is scheduled: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} gst_evidence {how long GST evidence is kept} other {a law or tax rule}}. Check it before it starts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -17867,6 +17871,7 @@
       "offer-queue": "Offer review queue",
       "ai-models": "AI models",
       "languages": "Languages",
+      "rules": "Rules",
       "pages": "Pages",
       "phone-notifications": "Phone notifications",
       "campaigns": "Campaigns",
@@ -18142,6 +18147,10 @@
         },
         "tax-control": {
           "change": "change a tax control"
+        },
+        "law-rule": {
+          "schedule": "schedule this rule change",
+          "cancel": "cancel this rule change"
         }
       },
       "assistant": {
@@ -26702,7 +26711,14 @@
       "second-admin-waiting": "A second admin is required. You or the admin who prepared this do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
       "second-admin-missing": "At least two Platform Administrators must count before a second admin can be required. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
       "setting-changed": "Another admin changed this setting meanwhile. Nothing was saved. Look at it again.",
-      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it."
+      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it.",
+      "values-unchanged": "These are already the values. Nothing was saved.",
+      "values-invalid": "The values were refused. Check them and try again.",
+      "start-notice": "This change now needs a later start. Go back and check it again.",
+      "rule-started": "This change has started, or starts within a minute, so it cannot be cancelled. Schedule another change instead.",
+      "rule-followed": "A later change follows this one. Cancel the later one first.",
+      "rule-change-not-found": "This change no longer exists.",
+      "second-admin-no-step": "A second admin is required for tax changes, and rules have no step for a second admin yet. While that is on, rules cannot be changed."
     }
   },
   "tax-settings": {
@@ -26773,13 +26789,6 @@
       "help-year": "The period of the tax reports. The tax year starts in {month}. The reports are not built yet.",
       "month": "Month",
       "quarter": "Quarter"
-    },
-    "limits": {
-      "label": "Tax invoice limits",
-      "help": "Set by law, so they cannot be changed here.",
-      "none": "None are set for this Market.",
-      "required": "From {amount}, the buyer can ask for a tax invoice.",
-      "buyer": "From {amount}, the invoice names the buyer."
     },
     "controls": {
       "title": "Protected settings",
@@ -26853,6 +26862,141 @@
       "reason": "Reason:",
       "confirm": "Approve",
       "done": "The change is in force."
+    }
+  },
+  "law-rules": {
+    "title": "Rules",
+    "permission-view": "Law and tax rules: view",
+    "unavailable": "The rules could not be loaded. Try again.",
+    "reload-failed": "The page could not be read again. Reload it to see how it is now.",
+    "read-only": "You can see the rules. Changing them needs the permission to manage law and tax rules.",
+    "unreadable": "Not readable",
+    "unreadable-banner": "A rule in force cannot be read, so nothing uses it now. Schedule a change of that rule to correct it.",
+    "none": "No rule",
+    "starting": "Starting value",
+    "no-next": "None",
+    "from": "From {at}.",
+    "later": "{count, plural, one {# more change after it.} other {# more changes after it.}}",
+    "named": "{name}: {value}",
+    "days": "{count, plural, one {{number} day} other {{number} days}}",
+    "unknown-admin": "Unknown admin",
+    "by-at": "{name}, {at}",
+    "change-button": "Change",
+    "change-label": "Change {name}",
+    "actions-for": "Actions for {name}, {at}",
+    "history": "Changes",
+    "no-history": "No rule has been changed yet.",
+    "close": "Close",
+    "reload": "Show it as it is now",
+    "col": {
+      "rule": "Rule",
+      "in-force": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "status": "Status",
+      "value": "Value",
+      "starts": "Starts",
+      "changed-by": "Changed by",
+      "actions": "Actions"
+    },
+    "state": {
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "menu": {
+      "view": "View",
+      "cancel": "Cancel change…"
+    },
+    "rule": {
+      "invoice-limits": {
+        "name": "Tax invoice limits",
+        "about": "Order totals, with tax. Nothing uses them yet: tax invoices are not built.",
+        "effect": "Nothing uses these limits yet: tax invoices are not built."
+      },
+      "tax-year": {
+        "name": "First month of the tax year",
+        "about": "Shown in Tax settings. The tax reports that will use it are not built yet.",
+        "effect": "Tax settings shows the new month. The tax reports that will use it are not built yet."
+      },
+      "gst-evidence": {
+        "name": "How long GST evidence is kept",
+        "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
+        "effect": "From the start, files older than this are deleted for good. A longer time keeps files that are not deleted yet."
+      }
+    },
+    "field": {
+      "requiredMinor": {
+        "name": "Tax invoice needed from",
+        "label": "Tax invoice needed from ({currency})",
+        "help": "From this order total, the buyer can ask for a tax invoice."
+      },
+      "buyerDetailsMinor": {
+        "name": "Buyer named from",
+        "label": "Buyer named from ({currency})",
+        "help": "From this order total, the invoice names the buyer."
+      },
+      "startMonth": {
+        "name": "First month",
+        "label": "First month",
+        "help": "The month the tax year starts in."
+      },
+      "retentionDays": {
+        "name": "Keep for",
+        "label": "Keep for (days)",
+        "help": "5 years is 1827 days, and 7 years is 2557 days."
+      }
+    },
+    "month-required": "Choose a month",
+    "value-invalid": "Enter a value from {min} to {max}.",
+    "value-order": "This cannot be less than \"{name}\".",
+    "day-required": "Choose the start day.",
+    "day-past": "Choose a day after today.",
+    "done-now": "{name}: the change is in force.",
+    "done-scheduled": "{name}: the change is scheduled.",
+    "change": {
+      "title": "Change {name}",
+      "check": "Check change",
+      "same": "These are already the values. Change at least one.",
+      "follows": "A change is already scheduled for {at}. This one starts after it.",
+      "start": "Start",
+      "start-day": "On a day",
+      "start-now": "As soon as I confirm it",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time."
+    },
+    "review": {
+      "title": "Check the change: {name}",
+      "changes": "What changes",
+      "change": "{name}: from {from} to {to}.",
+      "first": "{name}: {to}. There was no rule before.",
+      "at-once": "As soon as you confirm",
+      "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",
+      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "too-early": "This change takes something away, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
+      "after-other": "Another change is scheduled first. The earliest this one can start is {day}.",
+      "use-earliest": "Start on {day}",
+      "reason-help": "Say why, for example which law or which letter of the tax adviser it follows. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
+      "back": "Back",
+      "confirm": "Schedule",
+      "confirm-now": "Change now"
+    },
+    "cancel": {
+      "title": "Cancel the change: {name}?",
+      "body": "This change would have started on {at}:",
+      "effect": "It will never start. What applies before it stays.",
+      "keep": "Keep change",
+      "confirm": "Cancel change",
+      "reason-help": "Say why it should not start. Do not write personal details.",
+      "done": "{name}: the change is cancelled."
+    },
+    "view": {
+      "scheduled": "Scheduled by",
+      "reason": "Reason",
+      "cancelled": "Cancelled by",
+      "cancel-reason": "Why it was cancelled"
     }
   },
   "serviceAreas": {
@@ -33181,6 +33325,26 @@
           }
         ]
       },
+      "settings-tax-rules": {
+        "title": "Rules",
+        "about": "The numbers a law or your tax adviser sets for this Market, and every change with its start.",
+        "good": [
+          "A change starts on a day and is never edited. Until one minute before its start you can cancel it.",
+          "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
+          "The admins who can change rules get a notice when such a change is scheduled.",
+          "While a second admin is required for tax changes, rules cannot be changed."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
+          },
+          {
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
+          }
+        ]
+      },
       "settings-tax": {
         "title": "Tax settings",
         "about": "What is still open before real sales, and the settings tax follows in this Market.",
@@ -33188,12 +33352,16 @@
           "A count that cannot be read is never shown as done.",
           "The two protected settings are changed with a reason and a two-step code.",
           "While a second admin is required, the admin who prepares a change cannot approve it.",
-          "Invoice limits come from the law and are only shown."
+          "Invoice limits and the first month of the tax year are on the Rules page."
         ],
         "related": [
           {
             "label": "Tax rates",
             "href": "/settings/tax/rates"
+          },
+          {
+            "label": "Rules",
+            "href": "/settings/tax/rules"
           },
           {
             "label": "Invoices",
@@ -35334,7 +35502,8 @@
       "platform-import-finished": "A product import finished",
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
-      "mail-text-changed": "The text of an email was changed"
+      "mail-text-changed": "The text of an email was changed",
+      "law-rule-risk": "A risky change of a law or tax rule was scheduled"
     }
   },
   "emergency-stop": {

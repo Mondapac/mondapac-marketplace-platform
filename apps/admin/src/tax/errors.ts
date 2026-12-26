@@ -12,6 +12,10 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'tax.second-admin-required': 'second-admin-required',
   'tax.second-admin-waiting': 'second-admin-waiting',
   'tax.second-admin-missing': 'second-admin-missing',
+  'tax.second-admin-no-step': 'second-admin-no-step',
+  'settings.law-rule-not-found': 'rule-change-not-found',
+  'settings.law-rule-started': 'rule-started',
+  'settings.law-rule-followed': 'rule-followed',
   'settings.conflict': 'setting-changed',
   'settings.proposal-not-found': 'proposal-not-found',
   'tax.unavailable': 'unavailable',
@@ -27,6 +31,9 @@ const OUTDATED: ReadonlySet<string> = new Set([
   'not-found',
   'setting-changed',
   'proposal-not-found',
+  'rule-change-not-found',
+  'rule-started',
+  'rule-followed',
 ]);
 
 /** The message key (under `tax.error`) for a failed call. */
@@ -35,6 +42,10 @@ export function taxProblemOf(failure: ApiFailure): string {
   if (code === 'validation.failed') {
     const fields = details?.fields ?? [];
     if (fields.some((field) => field.code === 'missing-category')) return 'missing-category';
+    // The Rules page: a change that needs a later start, the values it has already, or refused ones.
+    if (fields.some(({ code: issue }) => issue === 'notice')) return 'start-notice';
+    if (fields.some(({ code: issue }) => issue === 'unchanged')) return 'values-unchanged';
+    if (fields.some(({ path }) => path?.startsWith('values'))) return 'values-invalid';
     if (fields.some((field) => field.path === 'startsOn')) return 'start-invalid';
   }
   const named = BY_CODE[code];

@@ -547,7 +547,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `tax-seller-warning-percent` (50 to 100, starts at 80) and `tax-report-period` (`month` or `quarter`).
   **Nothing reads these three yet**: the page says so. The PR that sends the warning or builds the reports takes
   that sentence out.
-- From the Market file, only shown: `tax.invoice.limitsMinor` and `tax.yearStartMonth`.
+- Shown with them: the month the tax year starts in, from the law and tax rule in force (below).
 - Two controls, never accepted by the `PUT`: `tax-difference-days` (0 to 30, starts at 14; a value that is not
   allowed counts as 0) and `tax-second-admin` (starts off; an unreadable or odd value counts as on). They change
   by a proposal with a reason (`settings.tax_setting_proposals`, one open proposal per setting), then an approval

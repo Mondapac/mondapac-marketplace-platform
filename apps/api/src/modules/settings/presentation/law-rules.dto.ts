@@ -1,0 +1,154 @@
+import { ApiProperty } from '@nestjs/swagger';
+import type {
+  LawRuleChangePreview,
+  LawRulesView,
+  LawRuleVersionView,
+} from '../application/law-rules';
+import { LAW_RULE_NAMES, MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../domain/law-rules';
+
+// Bodies of the law and tax rules routes (ADR-0076). Values are whole numbers by field name, amounts in
+// minor units of the Market's currency, instants UTC, days in the Market's time zone.
+
+const RULE = { enum: [...LAW_RULE_NAMES] };
+const VALUES = {
+  type: Object,
+  additionalProperties: { type: 'number' },
+  example: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
+  description: 'Every value of the rule, by field name.',
+} as const;
+const NULLABLE_VALUES = { ...VALUES, nullable: true };
+const NULLABLE_ID = { format: 'uuid', type: String, nullable: true } as const;
+const NULLABLE_TIME = { format: 'date-time', type: String, nullable: true } as const;
+const NAME = { type: String, nullable: true, description: 'The name of the admin.' } as const;
+const REASON = {
+  minLength: MIN_REASON_LENGTH,
+  maxLength: MAX_REASON_LENGTH,
+  description: 'Why; always required.',
+};
+
+export class LawRuleFieldBody {
+  @ApiProperty() name!: string;
+  @ApiProperty() min!: number;
+  @ApiProperty() max!: number;
+}
+
+export class LawRuleInForceBody {
+  @ApiProperty({ ...NULLABLE_VALUES, description: 'Null: no such rule, or unreadable.' })
+  values!: Record<string, number> | null;
+  @ApiProperty({ description: 'The version in force is damaged.' }) unreadable!: boolean;
+  @ApiProperty({ ...NULLABLE_ID, description: "Null: the Market's configuration." })
+  versionId!: string | null;
+  @ApiProperty(NULLABLE_TIME) since!: string | null;
+}
+
+export class LawRuleBody {
+  @ApiProperty(RULE) rule!: string;
+  @ApiProperty({ type: [LawRuleFieldBody] }) fields!: LawRuleFieldBody[];
+  @ApiProperty({ type: LawRuleInForceBody }) inForce!: LawRuleInForceBody;
+  @ApiProperty({ ...NULLABLE_ID, description: 'What a new change follows; send it back.' })
+  lastId!: string | null;
+}
+
+export class LawRuleCancelledBody {
+  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty(NAME) by!: string | null;
+  @ApiProperty() reason!: string;
+}
+
+export class LawRuleVersionBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty(RULE) rule!: string;
+  @ApiProperty({ ...NULLABLE_VALUES, description: 'Null: damaged.' })
+  values!: Record<string, number> | null;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ enum: ['scheduled', 'in-force', 'ended', 'cancelled'] }) state!: string;
+  @ApiProperty() reason!: string;
+  @ApiProperty({ format: 'date-time' }) scheduledAt!: string;
+  @ApiProperty(NAME) scheduledBy!: string | null;
+  @ApiProperty({ type: LawRuleCancelledBody, nullable: true })
+  cancelled!: LawRuleCancelledBody | null;
+  @ApiProperty({ description: 'Not started, and no later change follows it.' })
+  cancellable!: boolean;
+}
+
+export class LawRulesBody {
+  @ApiProperty({ format: 'date-time' }) now!: string;
+  @ApiProperty({ description: 'ISO 4217, the currency of every amount.' }) currency!: string;
+  @ApiProperty({ description: 'IANA, the zone every start is a midnight of.' }) timeZone!: string;
+  @ApiProperty({ type: [LawRuleBody] }) rules!: LawRuleBody[];
+  @ApiProperty({ type: [LawRuleVersionBody], description: 'The latest 200, newest first.' })
+  versions!: LawRuleVersionBody[];
+}
+
+export class LawRuleChangeRequest {
+  @ApiProperty(RULE) rule!: string;
+  @ApiProperty(VALUES) values!: Record<string, number>;
+  @ApiProperty({ description: 'True: as soon as it is confirmed. False: on `startsOn`.' })
+  startsNow!: boolean;
+  @ApiProperty({
+    ...{ required: false, type: String, nullable: true, example: '2027-07-01' },
+    description: "The day it starts, at midnight in the Market's time zone.",
+  })
+  startsOn?: string | null;
+  @ApiProperty({ ...NULLABLE_ID, description: 'The `lastId` the admin saw.' })
+  followsId!: string | null;
+}
+
+export class ScheduleLawRuleRequest extends LawRuleChangeRequest {
+  @ApiProperty(REASON) reason!: string;
+}
+
+export class CancelLawRuleRequest {
+  @ApiProperty(REASON) reason!: string;
+}
+
+export class LawRulePreviewBody {
+  @ApiProperty(RULE) rule!: string;
+  @ApiProperty({ ...NULLABLE_VALUES, description: 'What it takes over from.' })
+  before!: Record<string, number> | null;
+  @ApiProperty(VALUES) after!: Record<string, number>;
+  @ApiProperty({ ...NULLABLE_TIME, description: 'Null: at once.' }) startsAt!: string | null;
+  @ApiProperty({ description: 'The notice this change needs, in hours; 0: none.' })
+  noticeHours!: number;
+  @ApiProperty({ description: 'It would start before `earliestDay` and cannot be scheduled.' })
+  tooEarly!: boolean;
+  @ApiProperty({ example: '2027-07-01' }) earliestDay!: string;
+  @ApiProperty({ description: 'What the two-step code is asked for.' }) subject!: string;
+}
+
+export class LawRuleVersionRef {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+}
+
+const versionBody = (version: LawRuleVersionView): LawRuleVersionBody => ({
+  ...version,
+  startsAt: version.startsAt.toString(),
+  scheduledAt: version.scheduledAt.toString(),
+  cancelled:
+    version.cancelled === null
+      ? null
+      : { ...version.cancelled, at: version.cancelled.at.toString() },
+});
+
+export const lawRulesBody = (view: LawRulesView): LawRulesBody => ({
+  now: view.now.toString(),
+  currency: view.currency,
+  timeZone: view.timeZone,
+  rules: view.rules.map(({ inForce, fields, ...rule }) => ({
+    ...rule,
+    fields: [...fields],
+    inForce: { ...inForce, since: inForce.since?.toString() ?? null },
+  })),
+  versions: view.versions.map(versionBody),
+});
+
+export const lawRulePreviewBody = (preview: LawRuleChangePreview): LawRulePreviewBody => ({
+  rule: preview.rule,
+  before: preview.before,
+  after: preview.after,
+  startsAt: preview.startsAt?.toString() ?? null,
+  noticeHours: preview.noticeHours,
+  tooEarly: preview.tooEarly,
+  earliestDay: preview.earliestDay,
+  subject: preview.subject,
+});

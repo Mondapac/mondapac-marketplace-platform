@@ -89,6 +89,7 @@ export {
 export {
   SETTINGS_FACADE,
   type AgentsSettings,
+  type LawRuleAnswer,
   type OfferQueueBacklogLimits,
   type OfferReviewPolicySettings,
   type OrderAcceptanceSettings,
@@ -103,6 +104,7 @@ export {
   AiInHouseRolledBack,
   BLOCKED_WORDS_CHANGES,
   BlockedWordsChanged,
+  LawRuleRiskScheduled,
 } from '../domain/events';
 export {
   SETTINGS_AGENTS_MANAGE,
@@ -116,6 +118,8 @@ export {
   SETTINGS_CONTENT_VIEW,
   SETTINGS_FOOD_DATA_MANAGE,
   SETTINGS_FOOD_DATA_VIEW,
+  SETTINGS_LAW_RULES_MANAGE,
+  SETTINGS_LAW_RULES_VIEW,
   SETTINGS_LIST_PAGING_MANAGE,
   SETTINGS_LIST_PAGING_VIEW,
   SETTINGS_MONTHLY_REVENUE_TARGET_MANAGE,
@@ -144,3 +148,4 @@ export {
   type TaxSecondAdminIssue,
   type TaxSecondAdminRule,
 } from '../domain/tax-control';
+export { LAW_RULE_NAMES, type LawRule, type LawRuleValues } from '../domain/law-rules';

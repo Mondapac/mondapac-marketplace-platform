@@ -48,6 +48,10 @@ import { RunAiEvaluation } from '../src/modules/settings/application/use-cases/r
 import { CancelAiEvaluation } from '../src/modules/settings/application/use-cases/cancel-ai-evaluation.use-case';
 import { ViewAiPlaygroundSamples } from '../src/modules/settings/application/use-cases/view-ai-playground-samples.use-case';
 import { RunAiPlayground } from '../src/modules/settings/application/use-cases/run-ai-playground.use-case';
+import { CancelLawRuleChange } from '../src/modules/settings/application/use-cases/cancel-law-rule-change.use-case';
+import { PreviewLawRuleChange } from '../src/modules/settings/application/use-cases/preview-law-rule-change.use-case';
+import { ScheduleLawRuleChange } from '../src/modules/settings/application/use-cases/schedule-law-rule-change.use-case';
+import { ViewLawRules } from '../src/modules/settings/application/use-cases/view-law-rules.use-case';
 import { ViewTaxSettings } from '../src/modules/settings/application/use-cases/view-tax-settings.use-case';
 import { ChangeTaxSettings } from '../src/modules/settings/application/use-cases/change-tax-settings.use-case';
 import { ProposeTaxSetting } from '../src/modules/settings/application/use-cases/propose-tax-setting.use-case';
@@ -96,6 +100,10 @@ it('maps every refusal code of the settings routes to its exact status', () => {
     'tax.second-admin-required': 409,
     'tax.second-admin-waiting': 409,
     'tax.second-admin-missing': 409,
+    'tax.second-admin-no-step': 409,
+    'settings.law-rule-not-found': 404,
+    'settings.law-rule-started': 409,
+    'settings.law-rule-followed': 409,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'ai.evaluation-not-found': 404,
@@ -172,6 +180,14 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
           .useValue(stub('view-tax'))
           .overrideProvider(ChangeTaxSettings)
           .useValue(stub('change-tax'))
+          .overrideProvider(ViewLawRules)
+          .useValue(stub('view-law-rules'))
+          .overrideProvider(PreviewLawRuleChange)
+          .useValue(stub('preview-law-rule'))
+          .overrideProvider(ScheduleLawRuleChange)
+          .useValue(stub('schedule-law-rule'))
+          .overrideProvider(CancelLawRuleChange)
+          .useValue(stub('cancel-law-rule'))
           .overrideProvider(ProposeTaxSetting)
           .useValue(stub('propose-tax'))
           .overrideProvider(ApproveTaxProposal)
@@ -825,7 +841,6 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
       settings,
       facts: {
         ...{ currency: 'AUD', yearStartMonth: 7, sellerThresholdMinor: 1 },
-        invoiceLimitsMinor: { required: 8250, buyerDetails: 100000 },
       },
       proposals: [{ ...proposal, proposedAt: START }],
       secondAdmins: 1,
@@ -836,7 +851,6 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
     expect(read.body).toEqual({
       settings,
       ...{ currency: 'AUD', yearStartMonth: 7, secondAdmins: 1 },
-      invoiceLimits: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
       proposals: [{ ...proposal, proposedAt: START.toString() }],
     });
 
@@ -869,6 +883,71 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
       ['propose-tax', control],
       ['withdraw-tax', { proposalId: proposal.id }],
       ...[1, 2, 3].map(() => ['approve-tax', { proposalId: proposal.id }]),
+    ]);
+  });
+
+  it('reads, previews, schedules and cancels a law and tax rule (ADR-0076)', async () => {
+    await boot();
+    const session = sessionOf('admin', 14);
+    const path = '/settings/admin/law-rules';
+    const id_ = id<'LawRuleVersion'>(0x7b);
+    const version = {
+      ...{ id: id_, rule: 'tax-year', values: { startMonth: 4 }, state: 'scheduled' },
+      ...{ reason: 'The law changed.', scheduledBy: 'Sara', cancelled: null, cancellable: true },
+    };
+    const rule = {
+      rule: 'tax-year',
+      fields: [{ name: 'startMonth', min: 1, max: 12 }],
+      lastId: id_,
+    };
+    const inForce = { values: { startMonth: 7 }, unreadable: false, versionId: null, since: null };
+    const market = { currency: 'AUD', timeZone: 'Australia/Brisbane' };
+    next = ok({
+      ...{ now: START, ...market, rules: [{ ...rule, inForce }] },
+      versions: [{ ...version, startsAt: START, scheduledAt: START }],
+    });
+    const read = await call('get', path, 'admin', session);
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    const at = START.toString();
+    expect(read.body).toEqual({
+      ...{ now: at, ...market, rules: [{ ...rule, inForce }] },
+      versions: [{ ...version, startsAt: at, scheduledAt: at }],
+    });
+
+    const change = {
+      ...{ rule: 'tax-year', values: { startMonth: 4 }, followsId: null },
+      ...{ startsNow: false, startsOn: '2027-07-01' },
+    };
+    const preview = {
+      ...{ rule: 'tax-year', before: { startMonth: 7 }, after: { startMonth: 4 } },
+      ...{ noticeHours: 0, tooEarly: false, earliestDay: '2026-12-27', subject: 'tax-year:abc' },
+    };
+    next = ok({ ...preview, startsAt: START });
+    const shown = await call('post', `${path}/preview`, 'admin', session, change);
+    expect(shown.status).toBe(200);
+    expect(shown.body).toEqual({ ...preview, startsAt: at });
+    const full = { ...change, reason: 'The law changed.' };
+    // The reason is not part of a preview, and nothing else is part of either.
+    expect((await call('post', `${path}/preview`, 'admin', session, full)).status).toBe(400);
+    const versions = `${path}/versions`;
+    expect((await call('post', versions, 'admin', session, { ...full, x: 1 })).status).toBe(400);
+    next = ok({ id: id_ });
+    const made = await call('post', versions, 'admin', session, full);
+    expect([made.status, made.body]).toEqual([201, { id: id_ }]);
+    const reason = { reason: 'Typed the wrong month.' };
+    const cancel = `${versions}/${id_}/cancel`;
+    expect((await call('post', cancel, 'admin', session, reason)).status).toBe(200);
+    expect((await call('post', cancel, 'admin', { cookie: session.cookie }, reason)).status).toBe(
+      403,
+    );
+    next = err({ code: 'settings.law-rule-started' });
+    expect((await call('post', cancel, 'admin', session, reason)).status).toBe(409);
+    expect(calls.map(({ name, input }) => [name, input])).toEqual([
+      ['view-law-rules', {}],
+      ['preview-law-rule', change],
+      ['schedule-law-rule', full],
+      ...[1, 2].map(() => ['cancel-law-rule', { versionId: id_, ...reason }]),
     ]);
   });
 

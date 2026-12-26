@@ -1846,6 +1846,13 @@
     }
   },
   {
+    "type": "settings.law-rule-risk-scheduled.v1",
+    "aggregateType": "law-rule-version",
+    "fields": {
+      "rule": "enumOf(invoice-limits|tax-year|gst-evidence)"
+    }
+  },
+  {
     "type": "catalog.topic-changed.v1",
     "aggregateType": "topic",
     "fields": {
