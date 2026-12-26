@@ -456,9 +456,10 @@ export interface NamedStatements {
    * and tenant (commission-payouts), so grants of several sources to one shop read its last period one
    * after the other instead of inserting overlapping ones, which PostgreSQL ends as a deadlock or a
    * refused period. The key is `hashtext` of Market, tenant and seller under class 1715, which is this
-   * statement's alone; a collision only makes two sellers wait for each other. A unit that locks
-   * several sellers takes them in ascending order. Always one row; a wait past `lock_timeout` (55P03)
-   * ends the unit as a conflict.
+   * statement's alone. A unit that locks several sellers takes them in ascending order. A collision
+   * makes two sellers wait for each other, and could at worst turn that order round for two units of
+   * two sellers: a deadlock, which the unit of work retries. Always one row; a wait past
+   * `lock_timeout` (55P03) ends the unit as a conflict.
    */
   readonly 'commission-payouts.lock-seller-rewards': {
     readonly params: { readonly sellerId: string };
