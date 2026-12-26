@@ -300,11 +300,12 @@ describe('the levels of the seller map', () => {
       }),
     });
     render(page({ id: '30d' }, false));
+    const placed = async () => (await circle(/^West Zed: 5 sellers/)).style.transform;
+    const before = await placed();
     fireEvent.click(await circle(/^West Zed: 5 sellers/));
-    // The map moves; the level, its answer and the address stay.
-    await waitFor(() =>
-      expect((document.activeElement as HTMLElement).dataset['circle']).toBeUndefined(),
-    );
+    // It moves to the middle, with the focus; the level, its answer and the address stay.
+    await waitFor(async () => expect(await placed()).not.toBe(before));
+    expect((document.activeElement as HTMLElement).dataset['circle']).toBe('z-1');
     expect(asked('/totals')).toEqual([{ period: '30d', region: 'ZR', area: 'zed-city' }]);
     expect(window.location.pathname + window.location.search).toBe(AREA_ADDRESS);
   });

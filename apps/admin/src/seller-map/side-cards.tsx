@@ -149,7 +149,11 @@ export function PlacesCard({
   );
   const row = (key: string, name: ReactNode, counts: Counts) => (
     <tr key={key} className="border-b border-line last:border-b-0">
-      <th scope="row" className="break-words py-2 text-start font-normal max-lg:py-0">
+      <th
+        scope="row"
+        // A link brings the height of a target with it; a plain name needs the room.
+        className={`break-words py-2 text-start font-normal ${typeof name === 'string' ? '' : 'max-lg:py-0'}`}
+      >
         {name}
       </th>
       {figures(counts)}

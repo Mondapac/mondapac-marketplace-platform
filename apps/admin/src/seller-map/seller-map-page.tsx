@@ -160,6 +160,8 @@ export function SellerMapPage({
       // A council has no level below it: the map only goes closer.
       const centre = totals?.rows.find(({ code }) => code === spot.code)?.centre;
       if (centre != null) canvas.current?.show(centre);
+      // The focus stays with the council, now in the middle of the map.
+      canvas.current?.focusCircle(spot.code);
     }
   };
   const close = () => {
