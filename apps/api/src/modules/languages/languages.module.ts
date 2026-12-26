@@ -18,6 +18,7 @@ import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/mar
 import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
+import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { registerEvents } from '../../platform/events/event-catalogue';
@@ -321,7 +322,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Global()
 @Module({
-  imports: [ListsModule],
+  imports: [IdentityModule, ListsModule],
   controllers: [
     AdminLanguagesController,
     AdminTranslationsController,
