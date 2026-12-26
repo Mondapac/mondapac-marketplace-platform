@@ -60,6 +60,52 @@ export function spotsOf({ scope, rowKind, rows, postcodes }: MapTotals): readonl
 export const radiusOf = (sellers: number): number =>
   Math.min(44, Math.max(11, 5.6 + 3.1 * Math.sqrt(sellers)));
 
+/** Pixels: a letter of a name on average, its line, and its distance from the ring. */
+const LETTER = 7;
+const LINE = 20;
+export const NAME_GAP = 5;
+
+/**
+ * The circles whose name has room under them, by key: larger circles first, and no name over
+ * another name or another circle. Every name stays in the circle's own words and in the table.
+ */
+export function namesWithRoom(
+  circles: readonly {
+    readonly key: string;
+    readonly name: string | null;
+    readonly x: number;
+    readonly y: number;
+    readonly radius: number;
+  }[],
+): ReadonlySet<string> {
+  const named = new Set<string>();
+  const taken = circles.map(({ key, x, y, radius }) => ({
+    key,
+    left: x - radius,
+    right: x + radius,
+    top: y - radius,
+    bottom: y + radius,
+  }));
+  for (const { key, name, x, y, radius } of [...circles].sort((a, b) => b.radius - a.radius)) {
+    if (name === null) continue;
+    const half = (name.length * LETTER) / 2;
+    const top = y + radius + NAME_GAP;
+    const box = { key, left: x - half, right: x + half, top, bottom: top + LINE };
+    const free = taken.every(
+      (one) =>
+        one.key === key ||
+        one.right <= box.left ||
+        one.left >= box.right ||
+        one.bottom <= box.top ||
+        one.top >= box.bottom,
+    );
+    if (!free) continue;
+    taken.push(box);
+    named.add(key);
+  }
+  return named;
+}
+
 const sum = (a: number | null, b: number | null): number | null =>
   a === null || b === null ? null : a + b;
 

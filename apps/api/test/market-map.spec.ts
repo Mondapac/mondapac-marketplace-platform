@@ -121,6 +121,22 @@ it('draws each postcode of Australia in exactly one region file', () => {
   expect(drawn.sort()).toEqual([...index.postcodes.keys()].sort());
 });
 
+it('knows the councils of Australia, and that Canberra has none', () => {
+  const { councils, postcodes } = loadMarketMapFile(
+    path.join(ROOTS['AU']!, 'market-map'),
+    testMarketId('AU'),
+  )!;
+  const nameOf = (postcode: string) => councils.get(postcodes.get(postcode)!.council ?? '');
+  expect(['4000', '4207', '4305', '3000', '2620'].map(nameOf)).toEqual([
+    'Brisbane City',
+    'Logan City',
+    'Ipswich City',
+    'Melbourne City',
+    'Queanbeyan-Palerang Regional Council',
+  ]);
+  expect(['2600', '2612', '2900'].map(nameOf)).toEqual([undefined, undefined, undefined]);
+});
+
 describe('scripts/market-map/build-market-map.mjs', () => {
   it('keeps the test Market index current', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'market-map-zz-'));
@@ -253,6 +269,30 @@ describe('scripts/market-map/build-market-map.mjs', () => {
     expect(councils).toEqual(['a', 'b', null]);
     // Only councils that hold a postcode are listed.
     expect(Object.fromEntries(site.index().councils)).toEqual({ a: 'Council a', b: 'Council b' });
+  });
+
+  it('gives no council to a postcode that is mostly outside them all', () => {
+    const site = workspace(
+      {
+        '1000001': [box(0, 0, 10, 1)],
+        '1000002': [box(20, 0, 30, 1)],
+        '1000003': [box(40, 0, 44, 1)],
+      },
+      {
+        regions: REGIONS,
+        councils: {
+          // Touches the first; the second is more than half covered, by two of them together.
+          a: [box(9.9, 0, 12, 1)],
+          b: [box(20, 0, 23, 1)],
+          'c_-1': [box(23, 0, 27, 1)],
+          // Exactly half of the third.
+          d: [box(40, 0, 42, 1)],
+        },
+      },
+    );
+    expect(site.build().status).toBe(0);
+    const councils = [...site.index().postcodes.values()].map(({ council }) => council);
+    expect(councils).toEqual([null, 'c_-1', null]);
   });
 
   it('takes the hole of a council off its share', () => {

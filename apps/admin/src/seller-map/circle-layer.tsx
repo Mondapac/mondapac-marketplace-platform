@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { numberFormat } from '../shared/intl.ts';
-import { shares, type Circle, type Tone } from './circles.ts';
+import { NAME_GAP, namesWithRoom, shares, type Circle, type Tone } from './circles.ts';
 import { project, type Size, type View } from './geo.ts';
 import type { PaintTone } from './layers.ts';
 import { PaintedCircle } from './paint-layer.tsx';
@@ -98,7 +98,7 @@ export function CircleLayer({
   readonly selling: SellingState;
   /** The opened postcode. */
   readonly opened: string | null;
-  /** Names of states and service areas under their circles; Mapbox writes its own. */
+  /** Names of states, service areas and councils under their circles; Mapbox writes its own. */
   readonly labels: boolean;
   /** The Market's own word for a postcode. */
   readonly postcodeLabel: string;
@@ -109,6 +109,16 @@ export function CircleLayer({
   const t = useTranslations('analytics.seller-map');
   const locale = useLocale();
   const count = (value: number) => numberFormat(locale, {}).format(value);
+  const named = namesWithRoom(
+    labels
+      ? circles.map(({ key, at, radius, members }) => {
+          const [x, y] = project(at, view, size);
+          const [first] = members;
+          const name = members.length === 1 && first!.kind !== 'postcode' ? first!.name : null;
+          return { key, name, x, y, radius };
+        })
+      : [],
+  );
   return circles.map((circle) => {
     const [x, y] = project(circle.at, view, size);
     const edge = Math.max(circle.radius + 6, reach);
@@ -181,10 +191,10 @@ export function CircleLayer({
             <PaintedCircle tone={tone} radius={circle.radius} />
           )}
         </svg>
-        {labels && single && first!.kind !== 'postcode' ? (
+        {named.has(circle.key) ? (
           <span
             aria-hidden="true"
-            style={{ top: edge + circle.radius + 5 }}
+            style={{ top: edge + circle.radius + NAME_GAP }}
             className="seller-map-label pointer-events-none absolute whitespace-nowrap text-sm font-semibold"
           >
             {first!.name}

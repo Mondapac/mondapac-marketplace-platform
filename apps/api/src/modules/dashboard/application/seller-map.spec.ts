@@ -40,13 +40,20 @@ import { ViewSellerMapCoverage } from './use-cases/view-seller-map-coverage.use-
 import { ViewSellerMapTotals } from './use-cases/view-seller-map-totals.use-case';
 
 // The use cases behind the seller map and its filters in the Sellers list (PRs 2 and 4, ADR-0074) on the real configuration, map
-// files and service areas of both Market fixtures. Australia's council boundaries are not in yet
-// (after 4 January 2027), so its answers prove the page without councils; ZZ has two.
+// files and service areas of both Market fixtures. Both have councils; `withoutCouncils` is a Market
+// whose council boundaries are not in.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const files = new MarketMapFiles(TEST_MARKET_MAP_DIRS);
 const areas = new FixedServiceAreaReader(
   loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS),
+);
+const withoutCouncils = new MarketSellerMapSource(
+  markets,
+  {
+    of: (market: Parameters<typeof files.of>[0]) => ({ ...files.of(market)!, councils: new Map() }),
+  } as unknown as MarketMapFiles,
+  areas,
 );
 const SELLERS = 'sellers.seller.view' as PermissionKey;
 const ACCESS = 'identity.seller-access.view' as PermissionKey;
@@ -76,6 +83,9 @@ interface Place {
   readonly poBox: string | null;
   readonly region: string;
   readonly area: string;
+  readonly councilLabel: string;
+  /** Of the first postcode of the area. */
+  readonly council: { readonly code: string; readonly name: string };
 }
 const PLACES: Record<string, Place> = {
   AU: {
@@ -85,6 +95,8 @@ const PLACES: Record<string, Place> = {
     poBox: '4001',
     region: 'QLD',
     area: 'greater-brisbane',
+    councilLabel: 'Council area',
+    council: { code: 'lgaf711db11e308', name: 'Brisbane City' },
   },
   ZZ: {
     inArea: ['1000001', '1000002'],
@@ -93,6 +105,8 @@ const PLACES: Record<string, Place> = {
     poBox: null,
     region: 'ZA',
     area: 'zz-central',
+    councilLabel: 'District',
+    council: { code: 'z-1', name: 'West Zed' },
   },
 };
 
@@ -254,8 +268,12 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     };
   }
 
-  const view = async (keys: readonly PermissionKey[], scope: object = COUNTRY) => {
-    const out = await setUp(keys).totals.execute(admin, {
+  const view = async (
+    keys: readonly PermissionKey[],
+    scope: object = COUNTRY,
+    source?: SellerMapDependencies['source'],
+  ) => {
+    const out = await setUp(keys, source).totals.execute(admin, {
       period: '30d',
       scope: { ...COUNTRY, ...scope },
       activityId: null,
@@ -334,7 +352,8 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     add(place.inArea[0], 2, 700n);
     add(place.inArea[1], 3);
     if (place.poBox !== null) add(place.poBox, 1, 300n);
-    const body = await view(ALL, { region: place.region, area: place.area });
+    const scope = { region: place.region, area: place.area };
+    const body = await view(ALL, scope);
     expect(body.scope).toMatchObject({ level: 'area', name: 'The area' });
     const [west, south, east, north] = body.scope.box!;
     for (const { centre } of body.postcodes!) {
@@ -344,22 +363,29 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     expect(body.postcodes!.map((one) => [one.postcode, one.counts.approved])).toEqual(
       [...place.inArea].sort().map((postcode) => [postcode, postcode === place.inArea[0] ? 2 : 3]),
     );
-    if (code === 'AU') {
-      // Councils unknown: no label, no rows, and the totals and circles are complete without them.
-      expect(body.settings.councilLabel).toBeNull();
-      expect(body.rowKind).toBeNull();
-      expect(body.rows).toEqual([]);
-      expect(body.total.counts.approved).toBe(6);
-      expect(body.notOnMap.counts.approved).toBe(1);
-      expect(body.withoutCircle).toBe(1);
-      expect(minor(body.total.money)).toBe('1700');
-    } else {
-      expect(body.settings.councilLabel).toBe('District');
-      expect(body.rowKind).toBe('council');
-      expect(row(body, 'z-1')).toMatchObject({ name: 'West Zed', counts: { approved: 2 } });
+    // Both postcodes of the area lie in one council in Australia, in two in the other Market.
+    expect(body.settings.councilLabel).toBe(place.councilLabel);
+    expect(body.rowKind).toBe('council');
+    expect(row(body, place.council.code)).toMatchObject({
+      name: place.council.name,
+      counts: { approved: code === 'AU' ? 5 : 2 },
+    });
+    if (code === 'ZZ') {
       expect(row(body, 'z-2')).toMatchObject({ name: 'East Zed', counts: { approved: 3 } });
     }
     expect(body.postcodesWithSeller).toBe(2);
+
+    // Councils unknown: no label, no rows, and the totals and circles are the same without them.
+    const bare = await view(ALL, scope, withoutCouncils);
+    expect(bare.settings.councilLabel).toBeNull();
+    expect(bare.rowKind).toBeNull();
+    expect(bare.rows).toEqual([]);
+    const gone = place.poBox === null ? 0 : 1;
+    expect(bare.total.counts.approved).toBe(5 + gone);
+    expect(bare.notOnMap.counts.approved).toBe(gone);
+    expect(bare.withoutCircle).toBe(gone);
+    expect(minor(bare.total.money)).toBe(code === 'AU' ? '1700' : '1400');
+    expect(bare.total).toEqual(body.total);
   });
 
   describe('what each key adds', () => {
@@ -593,7 +619,11 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     it('talks of no "Other areas" where an area has no councils to list', async () => {
       add(place.inArea[0], 8, 100n);
       add(place.poBox, 1, 900n);
-      const body = await view([...PAGE, ORDERS, MONEY], { region: 'QLD', area: place.area });
+      const body = await view(
+        [...PAGE, ORDERS, MONEY],
+        { region: 'QLD', area: place.area },
+        withoutCouncils,
+      );
       expect(body).toMatchObject({ rowKind: null, rows: [], otherAreas: null });
       expect(minor(body.total.money)).toBe('1700');
       expect(body.notOnMap.money).toEqual({ status: 'withheld', gmvWithTax: null });
@@ -684,7 +714,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         hasShape: true,
         region: { code: place.region },
         area: { code: place.area, name: 'The area' },
-        council: code === 'AU' ? null : { code: 'z-1', name: 'West Zed' },
+        council: place.council,
         selling: 'known',
         sellerCount: 2,
         page: 1,
@@ -993,7 +1023,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       expect(at(near)).toMatchObject({ distance: 0, band: 'near' });
       expect(at(other).distance).toBeCloseTo(code === 'AU' ? 13 : 68, -1);
       expect(at(other).band).toBe('far');
-      expect(at(near).council).toBe(code === 'AU' ? null : 'West Zed');
+      expect(at(near).council).toBe(place.council.name);
       expect(from.map(({ postcode }) => postcode)).toEqual([near]);
       expect(JSON.stringify(postcodes)).not.toContain('Shop');
     });
@@ -1083,7 +1113,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       expect(first.items).toEqual([
         {
           postcode: near,
-          council: code === 'AU' ? null : 'West Zed',
+          council: place.council.name,
           distance: 0,
           band: 'near',
           selling: 2,
@@ -1091,14 +1121,12 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         },
       ]);
       expect(body.areaName).toBe('The area');
-      expect(body.councils).toEqual(
-        code === 'AU'
-          ? []
-          : [
-              { code: 'z-2', name: 'East Zed' },
-              { code: 'z-1', name: 'West Zed' },
-            ],
-      );
+      // By name, and only those that hold a postcode of the area.
+      expect(body.councils).toContainEqual(place.council);
+      const names = body.councils.map(({ name }) => name);
+      expect(names).toEqual([...names].sort());
+      if (code === 'ZZ') expect(names).toEqual(['East Zed', 'West Zed']);
+      else expect(names).not.toContain('Gold Coast City');
       // Sales of a seller suspended later stay in the sum, as on the Sales page.
       const sold = await listed(
         ALL,
@@ -1142,10 +1170,12 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       expect(distances).toEqual([...distances].sort((a, b) => b - a));
       expect((await listed(ALL, selection({ band: 'near' }))).total).toBe(bands.near);
       expect((await listed(ALL, selection({ view: 'far', band: 'near' }))).total).toBe(0);
-      if (code === 'ZZ') {
-        const west = await listed(ALL, selection({ council: 'z-1' }));
-        expect(west.items.map(({ postcode }) => postcode)).toEqual([near]);
-      }
+      const inCouncil = await listed(ALL, selection({ council: place.council.code }));
+      expect(inCouncil.items.map(({ postcode }) => postcode)).toContain(near);
+      expect(new Set(inCouncil.items.map(({ council }) => council))).toEqual(
+        new Set([place.council.name]),
+      );
+      expect(inCouncil.total).toBeLessThan((await listed(ALL)).total!);
       const seen: string[] = [];
       for (let page = 1; page <= 3; page += 1) {
         const out = await list(ALL, selection({}, { sort: 'council' }), page);
@@ -1172,17 +1202,14 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       const [header, ...rows] = await file(null);
       expect(header).toBe(
         code === 'AU'
-          ? 'Postcode,Distance to the nearest seller (km)'
+          ? 'Postcode,Council area,Distance to the nearest seller (km)'
           : 'ZIP code,District,Distance to the nearest seller (mi)',
       );
       expect(rows).toHaveLength((await listed(ALL)).total!);
       // Not in the order of the sales, which would tell their ranking.
       const written = rows.map((row) => row.split(',')[0]!);
       expect(written).toEqual([...written].sort());
-      expect(await file([near])).toEqual([
-        header,
-        code === 'AU' ? `${near},0` : `${near},West Zed,0`,
-      ]);
+      expect(await file([near])).toEqual([header, `${near},${place.council.name},0`]);
     });
   });
 });

@@ -23,7 +23,7 @@ export interface MarketMapFile {
   readonly postcodes: ReadonlyMap<string, MapPostcode>;
 }
 
-const councilCode = z.string().regex(/^[A-Za-z0-9-]{1,20}$/u);
+const councilCode = z.string().regex(/^[A-Za-z0-9_-]{1,20}$/u);
 const sourceSchema = z.strictObject({
   name: z.string().min(1).max(200),
   licence: z.string().min(1).max(100),
@@ -62,7 +62,7 @@ const fileSchema = z
  * Undefined when the Market has none: its sellers are then counted as "not on the map". An invalid
  * file or a file of another Market is an error, so a seller is never put in a wrong place.
  *
- * Small (AU: about 190 kB, 2,641 postcodes), so a reader may keep the result.
+ * Small (AU: about 250 kB, 2,641 postcodes), so a reader may keep the result.
  */
 export function loadMarketMapFile(directory: string, market: MarketId): MarketMapFile | undefined {
   const file = path.join(directory, `${market}.json`);
