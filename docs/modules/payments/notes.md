@@ -4,9 +4,9 @@
 
 The admin Seller accounts list (`admin.payments.connected-accounts`, key
 `payments.connected-account.view`) has saved filters through `lists`
-(`application/saved-filters/list-definitions.ts`). It has no views: `status` is a filter, and `q`
-is saved as a seller id or a store-name search, as the list reads it. Sharing one needs the new
-unprotected key `payments.saved-filter.share`; no role is seeded with it. See
+(`application/saved-filters/list-definitions.ts`), in the admin panel since accounting PR 0.1. The
+status tab is saved as `view`, the date as the preset `created`; search text is never saved. Sharing
+one needs the new unprotected key `payments.saved-filter.share`; no role is seeded with it. See
 docs/modules/lists/notes.md.
 
 ## Stripe fees (net revenue PR 1.3)
@@ -57,3 +57,12 @@ a connected account, an account Stripe refuses or a list that is not complete or
 `payoutAccountChange` (use case `payments.payout-account-change`, rule `system`; PR 3.6) says yes or no to
 two questions about one shop, from the stored history: did it change its account after a moment, and does
 the waiting time after a change still run. The first account a shop connects is no change.
+
+## One-time permit above the transfer limit (accounting 0.4, 2026-12-26)
+
+Design 4.7. `payments.transfer_permits` is append-only (trigger, for every role; the application role
+holds SELECT and INSERT). `instructTransfer` reads the newest permit of the key only when the amount is
+above `maxTransferAmount`, and compares the live bank account with the one in the permit.
+`PAYMENTS_TRANSFER_PERMIT_FACADE` also answers when a seller last changed the payout account
+(`payments.last-payout-account-change`, permission `payments.connected-account.view`). Only
+commission-payouts imports it (`test/payments-transfer-permit-importers.spec.ts`).

@@ -101,6 +101,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/customer/email-code',
     'identity/customer/email-code/verify',
     'identity/customer/email-code/sign-up',
+    // Google One Tap (guest sign-up PR 4.1c): begin, Google's answer, "Create account" and "Not now".
+    // Their cookies are their own (scope 'one-tap'); all but the last need the buyer's consent.
+    'identity/customer/social/google/one-tap/start',
+    'identity/customer/social/google/one-tap',
+    'identity/customer/social/google/one-tap/confirm',
+    'identity/customer/social/google/one-tap/dismiss',
     // The signed-in buyer confirms with an emailed code before store credit is spent: ask, check.
     // The session cookie and its CSRF token only, never the code cookie above.
     'identity/customer/credit-confirmation',
@@ -245,6 +251,9 @@ const SIGNS_IN: ReadonlySet<string> = new Set([
   // A correct code (an existing account) or the Welcome step; not the `welcome-required` answer.
   'identity/customer/email-code/verify',
   'identity/customer/email-code/sign-up',
+  // Google One Tap: a connected account, or "Create account"; not the other answers.
+  'identity/customer/social/google/one-tap',
+  'identity/customer/social/google/one-tap/confirm',
 ]);
 
 /** The three routes of the emailed code: the only ones whose cookies include the code cookie. */
@@ -253,6 +262,18 @@ const CODE_TARGETS: ReadonlySet<string> = new Set([
   'identity/customer/email-code/verify',
   'identity/customer/email-code/sign-up',
 ]);
+
+/** The routes of Google One Tap that need the buyer's consent, and the one that only ends a try. */
+const ONE_TAP_ASKS: ReadonlySet<string> = new Set([
+  'identity/customer/social/google/one-tap/start',
+  'identity/customer/social/google/one-tap',
+  'identity/customer/social/google/one-tap/confirm',
+]);
+const ONE_TAP_DISMISS = 'identity/customer/social/google/one-tap/dismiss';
+const isOneTapTarget = (target: string): boolean =>
+  ONE_TAP_ASKS.has(target) || target === ONE_TAP_DISMISS;
+/** The API checks Google's token on these, for which it may have to fetch Google's keys. */
+export const ONE_TAP_TIMEOUT_MS = 15_000;
 
 /** A message position of an assistant conversation (1 to 60): 1 to 60, no leading zero. */
 const MESSAGE_POSITION = /^([1-9]|[1-5][0-9]|60)$/;
@@ -460,6 +481,9 @@ export function sessionCookieNames(marketId: string): {
   readonly social: string;
   /** The behaviour cookie of a consenting guest; crosses on the engagement events route only. */
   readonly engagementGuest: string;
+  /** Google One Tap: the browser that began, and an account that waits for "Create account". */
+  readonly oneTap: string;
+  readonly oneTapTicket: string;
 } {
   return {
     session: `__Host-session-customer-${marketId}`,
@@ -470,6 +494,8 @@ export function sessionCookieNames(marketId: string): {
     /** The social sign-in flow cookie; crosses on the provider start and callback only. */
     social: `__Host-social-customer-${marketId}`,
     engagementGuest: `__Host-engagement-guest-${marketId}`,
+    oneTap: `__Host-one-tap-customer-${marketId}`,
+    oneTapTicket: `__Host-one-tap-ticket-customer-${marketId}`,
   };
 }
 
@@ -485,12 +511,15 @@ function allowedNames(marketId: string, scope: CookieScope): readonly string[] {
   if (scope === 'code') return [names.code];
   // The callback reads the session (connecting Google to the signed-in account) and the flow.
   if (scope === 'social') return [names.session, names.social];
+  // One Tap reads the session too: the API refuses to replace one that is there.
+  if (scope === 'one-tap') return [names.session, names.oneTap, names.oneTapTicket];
   // The behaviour route: who the shopper is (account or consenting guest), never the cart.
   if (scope === 'engagement') return [names.session, names.engagementGuest];
   return [names.session, names.guestCart];
 }
 
-export type CookieScope = 'session' | 'assistant' | 'code' | 'social' | 'engagement' | 'none';
+export type CookieScope =
+  'session' | 'assistant' | 'code' | 'social' | 'one-tap' | 'engagement' | 'none';
 
 /** The routes whose cookies are the session and the engagement guest cookie. */
 const ENGAGEMENT_TARGETS: ReadonlySet<string> = new Set(['engagement/events']);
@@ -506,6 +535,13 @@ export function personalizationAccepted(cookieHeader: string | null): boolean {
   return (
     consentOf(cookieValue(cookieHeader, CONSENT_COOKIE) ?? undefined)?.personalization === true
   );
+}
+
+/** Whether this buyer agreed to quick sign-in with Google; Global Privacy Control wins here too. */
+export function quickSignInAccepted(request: Request): boolean {
+  if (request.headers.get('sec-gpc') === '1') return false;
+  const saved = cookieValue(request.headers.get('cookie'), CONSENT_COOKIE);
+  return consentOf(saved ?? undefined)?.google === true;
 }
 
 /** The header checkout reads for the campaign link a buyer came by (marketing plan PR 4.3). */
@@ -803,7 +839,9 @@ export async function relaySession(
         ? 'none'
         : ENGAGEMENT_TARGETS.has(target)
           ? 'engagement'
-          : 'session';
+          : isOneTapTarget(target)
+            ? 'one-tap'
+            : 'session';
   // What is logged: the route, never the conversation id.
   const orderRead = isOrderStatusRead(request.method, path);
   const logged =
@@ -827,6 +865,9 @@ export async function relaySession(
       return jsonError(403, 'request.csrf');
     if (request.headers.get('origin') !== host.origin) return jsonError(403, 'request.csrf');
   }
+  // Consent that was withdrawn, perhaps in another tab, counts here as well as in the page.
+  if (ONE_TAP_ASKS.has(target) && !quickSignInAccepted(request))
+    return jsonError(403, 'one-tap.not-allowed');
   const photoUpload = isReviewPhotoUpload(request.method, path);
   const listPhoto = isListPhotoUpload(request.method, path);
   const bodyCap = photoUpload || listPhoto ? MAX_PHOTO_BODY_BYTES : MAX_BODY_BYTES;
@@ -880,7 +921,9 @@ export async function relaySession(
               ? PAYMENT_TIMEOUT_MS
               : photoUpload
                 ? PHOTO_TIMEOUT_MS
-                : RELAY_TIMEOUT_MS,
+                : ONE_TAP_ASKS.has(target)
+                  ? ONE_TAP_TIMEOUT_MS
+                  : RELAY_TIMEOUT_MS,
       ),
     });
   } catch {
@@ -947,7 +990,7 @@ export async function relaySession(
     upstream.status === 200 &&
     SIGNS_IN.has(target) &&
     answer !== null &&
-    (!CODE_TARGETS.has(target) || answerSaysSignedIn(answer))
+    (!(CODE_TARGETS.has(target) || isOneTapTarget(target)) || answerSaysSignedIn(answer))
   ) {
     setCookies.push(
       ...(await mergeGuestCart(
@@ -970,7 +1013,7 @@ export async function relaySession(
   return new Response(answer, { status: upstream.status, headers });
 }
 
-/** Whether an email-code answer is `{ code: 'signed-in' }` (not `welcome-required`). */
+/** Whether an email-code or One Tap answer is `{ code: 'signed-in' }` (not `welcome-required`). */
 function answerSaysSignedIn(answer: ArrayBuffer): boolean {
   try {
     const json: unknown = JSON.parse(new TextDecoder().decode(answer));

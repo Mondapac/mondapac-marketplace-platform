@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CorrectionLimits } from '../../domain/corrections';
 
 export interface LoyaltySettings {
   /** Whether purchases earn points at all. */
@@ -26,7 +27,13 @@ export interface ProgramSettings extends LoyaltySettings {
   readonly lossNoticeOn: boolean;
   /** The most of a purchase the points may give back, in hundredths of a percent. */
   readonly maxReturnBps: number;
+  /** What an admin may correct by hand; null: nobody corrects. */
+  readonly corrections: CorrectionLimits | null;
 }
+
+/** Both switches of the Market's config, as for giving points (R12). */
+export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
+  settings !== null && settings.enabled && settings.taxConfirmed;
 
 export interface ProgramPolicy {
   /** Null when the Market configures no points program. */

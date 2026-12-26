@@ -5,9 +5,9 @@ import type { TranslationsDependencies } from '../translations-dependencies';
 import { approveAiDrafts, type BulkApprovalView, type BulkPartInput } from '../bulk-approve-flow';
 import type { TranslationsFailure } from '../translations-flow';
 
-export { BULK_KINDS, type BulkApprovalView } from '../bulk-approve-flow';
+export type { BulkApprovalView } from '../bulk-approve-flow';
 
-/** `languages.approve-ai-drafts`: approves the drafts of one area that the digest names (ADR-0068 decision 5): panel texts only, never a sensitive or doubtful one. Refused in acting-as. Rule `permissions [languages.translation.approve]`. */
+/** `languages.approve-ai-drafts`: approves the AI drafts that the digest names (ADR-0068 decision 5): of a language, a place or an area, the sensitive and doubtful ones too. Protected texts of the mails take a two-step code, and a text that needs two people then waits for the second. Refused in acting-as. Rule `permissions [languages.translation.approve]`. */
 export class ApproveAiDrafts extends UseCase<
   BulkPartInput & { readonly digest?: unknown },
   BulkApprovalView,

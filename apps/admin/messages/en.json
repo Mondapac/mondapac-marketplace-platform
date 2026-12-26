@@ -18216,6 +18216,12 @@
         }
       },
       "loyalty": {
+        "member": {
+          "export": "export the members of the points program"
+        },
+        "points": {
+          "correct": "correct the points of a customer"
+        },
         "program": {
           "publish": "change the points program"
         }
@@ -19018,6 +19024,7 @@
     "state": {
       "pending": "Planned",
       "awaiting-approval": "Awaiting approval",
+      "queued": "Queued",
       "approved": "Approved",
       "instructing": "Sending",
       "instructed": "Sent",
@@ -19031,10 +19038,12 @@
     "why": {
       "auto": "Automatic",
       "first-payout": "First payout",
-      "terms": "Seller's terms"
+      "terms": "Seller's terms",
+      "above-limit": "Above the limit per transfer"
     },
     "approve-action": "Approve {amount}",
     "approved-notice": "Approved {amount} for {seller}. The transfer is sent shortly.",
+    "approved-notice-parts": "Approved {amount} for {seller}. The parts are sent one after the other.",
     "approved-notice-seller": "the seller",
     "you": "You",
     "another-admin": "Another admin ({id})",
@@ -19049,6 +19058,7 @@
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
+      "part": "Part",
       "approval": "Approval",
       "slot": "Planned for",
       "created": "Created",
@@ -19064,6 +19074,9 @@
       "voided-access": "Cancelled because the seller can no longer be paid.",
       "voided-account-not-ready": "Cancelled because the payout account was not ready.",
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
+      "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
+      "voided-account-changed": "Cancelled because the payout account changed after the approval.",
+      "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
     "account": {
@@ -19073,7 +19086,8 @@
       "not-ready": "Not ready",
       "unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
-      "bank-changed-none": "Not on record yet",
+      "bank-changed-none": "No change on record",
+      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
       "per-transfer": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level"
@@ -19084,7 +19098,11 @@
       "none": "This payout did not need an approval, or it was not approved.",
       "by": "Approved by",
       "at": "Approved",
-      "amount": "Amount approved"
+      "amount": "Amount approved",
+      "amount-part": "Approved for this part",
+      "total": "Total approved",
+      "queued": "This part is approved together with part 1.",
+      "above-limit-reason": "Checked before going above the limit"
     },
     "items": {
       "title": "Seller orders in this payout",
@@ -19099,6 +19117,7 @@
     "approve": {
       "title": "Approve payout",
       "intro": "Check what is sent. Your approval is for exactly this amount; if it changes first, the approval is refused.",
+      "intro-parts": "Check what is sent. You approve all parts together, for exactly this total. If the total changes first, you will need to approve again.",
       "loading": "Loading the payout",
       "load-failed": "The payout could not be loaded. Try again.",
       "retry": "Try again",
@@ -19112,25 +19131,42 @@
       "account-not-ready": "Not ready",
       "account-unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
-      "bank-changed-none": "Not on record yet",
+      "bank-changed-none": "No change on record",
+      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
+      "total": "Total to approve",
+      "total-value": "{total} in {count, plural, one {# transfer} other {# transfers}}",
       "limit": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level",
       "not-ready": "The seller's payout account is not ready, so this payout cannot be sent. It cannot be approved now.",
-      "above-limit": "This transfer is above the limit of {limit} per transfer, so it would not be sent. It cannot be approved.",
+      "above-limit": "This transfer is above the limit of {limit} per transfer. It is planned again in parts within minutes, then you can approve it.",
+      "above-limit-parts": "{count, plural, one {One seller order is worth more than the limit of {limit} per transfer. An order is never split, so its part goes in one transfer above the limit. Check that order before you approve.} other {# seller orders are each worth more than the limit of {limit} per transfer. An order is never split, so each of these parts goes in one transfer above the limit. Check those orders before you approve.}}",
+      "reason": {
+        "label": "What did you check?",
+        "placeholder": "Choose what you checked",
+        "help": "Saved with the approval. It covers only the parts marked Above the limit, and only this time.",
+        "order-checked": "I checked the order and its delivery",
+        "buyer-confirmed": "The buyer confirmed the order",
+        "seller-confirmed": "The seller confirmed the order and the amount"
+      },
+      "queued": "This part is approved together with part 1. Open part 1 to approve the payout.",
       "over-level": "Today's total is above the daily alert level. You can still approve; the platform will be alerted.",
       "action": "Approve {amount}",
       "cancel": "Cancel",
       "close": "Close",
       "done": "Payout approved. The transfer is sent shortly.",
+      "done-parts": "Payout approved. The parts are sent one after the other.",
       "done-stale": "Payout approved. The page could not read it again; reload to see its state.",
       "error": {
         "amount-changed": "The amount changed. Close and review again.",
         "not-awaiting": "This payout is no longer waiting for approval. Close and review again.",
         "not-found": "This payout no longer exists.",
+        "reason-required": "A part is above the limit. Close and review again.",
+        "above-limit-denied": "You may not send a transfer above the limit. Ask an admin who has that permission.",
+        "account-not-ready": "The seller's payout account is not ready, so this payout cannot be approved now.",
         "denied": "You cannot approve payouts. Your account may lack permission, or you may be acting as a seller.",
         "session": "Your session expired. Reload the page and try again.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -19140,7 +19176,8 @@
       "type-to-confirm": "Type {id} to confirm",
       "step-up-note": "Approving sends money to the seller. Next, you will be asked for your two-step code.",
       "title-named": "Approve payout {id} for {store}?",
-      "title-blocked": "Payout {id} for {store}"
+      "title-blocked": "Payout {id} for {store}",
+      "why-above-limit": "It is above the limit per transfer"
     },
     "seller": {
       "terms": {
@@ -19437,9 +19474,11 @@
         "state-changed": "Last changed",
         "outcome": "Outcome",
         "seller-id": "Seller ID",
+        "part": "Part",
         "actions": "Actions"
       },
       "no-outcome": "None",
+      "one-transfer": "One transfer",
       "row-name": "payout {id} of {store}",
       "search": {
         "label": "Search",
@@ -19554,7 +19593,21 @@
     },
     "tab": {},
     "empty": {},
-    "col": {}
+    "col": {},
+    "parts": {
+      "title": "Parts of this payout",
+      "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",
+      "part": "Part {no} of {count}",
+      "of-total": "{no} of {count}, {total} in total",
+      "current": "This part",
+      "above-limit": "Above the limit",
+      "col": {
+        "part": "Part",
+        "state": "State",
+        "orders": "Orders",
+        "transfer": "Transfer"
+      }
+    }
   },
   "security": {
     "title": "Account security",
@@ -29452,7 +29505,12 @@
         "move-down": "Move {name} down"
       },
       "summary-sort": "Sorted by {field}",
-      "summary-sort-order": "Sorted by {field}, {order}"
+      "summary-sort-order": "Sorted by {field}, {order}",
+      "summary-left-out": "{summary}. Not saved: {what}.",
+      "left-out": {
+        "search": "the search text",
+        "seller": "the seller"
+      }
     },
     "export": {
       "menu": "Export",
@@ -31992,6 +32050,7 @@
         "about": "The money sent to sellers.",
         "good": [
           "A seller's first payout waits here for an admin when the Market requires it.",
+          "A payout above the limit per transfer goes in parts, one after the other. You approve the total once, on part 1.",
           "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
           "Dispute and refund holds end by themselves. Holds an admin placed, and a suspended seller's hold, are released only by an admin.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
@@ -32012,6 +32071,7 @@
         "about": "One payout: the orders in it, what was kept back, and its Stripe status.",
         "good": [
           "A seller's first payout waits here for an admin when the Market requires it.",
+          "A payout above the limit per transfer goes in parts, one after the other. You approve the total once, on part 1.",
           "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
           "Dispute and refund holds end by themselves. Holds an admin placed, and a suspended seller's hold, are released only by an admin.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
@@ -32604,6 +32664,7 @@
           "Keys with the same English text and the same translation are one row; the Uses column counts them, and saving writes the translation for all of them.",
           "Click a translation to edit it. Enter saves and moves down, Tab saves and moves to the next empty text, Esc cancels.",
           "A text with a claim word (halal, allergens, gluten free…) or legal wording waits for a second person; the English shows meanwhile.",
+          "Approve AI drafts… approves the drafts of a language, a place or one area together, after you read a sample. To find them again for a translator, open the view “All” and use the filter “AI text nobody has edited”.",
           "Translator file, at the top right, downloads the texts of one area as an Excel file and takes the filled-in file back."
         ],
         "related": [
@@ -36503,24 +36564,49 @@
     "bulk": {
       "open": "Approve AI drafts…",
       "title": "Approve {language} AI drafts together",
-      "body": "For panel texts without a doubt. Choose an area and read the sample. Texts of the site, emails and pages, and money, certificate and delete texts, are approved one by one in the list.",
+      "body": "Choose the whole language, a place or one area, and read the sample. Approved texts are used like any other translation: where the language is published, people see them within seconds. A translator can correct them later.",
       "loading": "Loading the drafts…",
-      "nothing": "No area holds AI drafts that can be approved together.",
-      "area": "Area",
-      "choose": "Choose an area",
-      "one-area": "{panel} · {area} ({count, plural, one {# text} other {# texts}})",
-      "alone": "{count, plural, one {# more draft of this area is sensitive or has a doubt. Approve it} other {# more drafts of this area are sensitive or have a doubt. Approve them}} in the list.",
+      "counting": "Counting the texts and choosing a sample…",
+      "nothing": "There are no {language} AI drafts to approve.",
+      "area": "What to approve",
+      "choose": "Choose what to approve",
+      "everything": "Everything in {language} ({count, plural, one {# text} other {# texts}})",
+      "one-place": "All of {place} ({count, plural, one {# text} other {# texts}})",
+      "one-area": "{area} ({count, plural, one {# text} other {# texts}})",
+      "included": "Among these texts:",
+      "count": {
+        "doubt": "{count, number} with a doubt: a check was not sure about the words, or nothing compared them with the English",
+        "money": "{count, number} about money",
+        "certificate": "{count, number} about certificates or claims",
+        "delete": "{count, number} about deleting"
+      },
+      "counted-twice": "One text can count more than once.",
+      "subject": {
+        "doubt": "Doubt",
+        "money": "Money",
+        "certificate": "Certificate or claim",
+        "delete": "Deleting"
+      },
+      "two-people": "{count, plural, one {# text about consent, cookies or the review rules needs} other {# texts about consent, cookies or the review rules need}} a second person after your approval.",
+      "coded": "{count, plural, one {# email text is} other {# email texts are}} protected. You will be asked for your two-step code.",
+      "refused": "{count, plural, one {# draft is left out because a check refuses it. Correct it} other {# drafts are left out because a check refuses them. Correct them}} in the list.",
       "sample": "{count, plural, one {This is the only text.} other {A sample of {shown, number} of {count, number} texts.}}",
-      "more": "The area has more: approve these {count, number} first, then the rest.",
+      "more": "There are more: approve these {count, number} first, then the rest.",
       "sample-label": "Sample of the drafts",
       "read": "{count, plural, one {I have read this text and it is right} other {I have read these # texts and they are right}}",
-      "changed": "Some drafts of this area changed, so nothing was approved.",
+      "read-sample": "{count, plural, one {I have read this text} other {I have read these # texts}}. The others are approved without being read one by one.",
+      "changed": "Some of these drafts changed, so nothing was approved.",
       "again": "Below is a new sample. Read it before you approve.",
       "stopped": "The approval stopped before the end. Some texts may be approved already.",
       "retry": "Try again",
-      "none-left": "No draft of this area can be approved together any more. Approve the ones that are left one by one in the list.",
-      "wrong": "If one is wrong, cancel and correct it in the list: search for its key.",
+      "none-left": "There is no draft left to approve here.",
+      "only-refused": "A check refuses every draft that is left here. Correct them in the list.",
+      "wrong": "To correct a text, before or after the approval, open the view “All” in the list and search for its key. There, the filter “AI text nobody has edited” shows the approved AI texts.",
       "skipped": "{count, plural, one {# text changed meanwhile and was} other {# texts changed meanwhile and were}} left as before.",
+      "waiting": "{count, plural, one {# text now needs} other {# texts now need}} a second person. Find {count, plural, one {it} other {them}} in the view “Needs approval”.",
+      "approving": "Approving…",
+      "wait": "This can take up to a minute. Keep this window open.",
+      "tick": "Read the sample and tick the box to approve.",
       "cancel": "Cancel",
       "confirm": "{count, plural, =0 {Approve} one {Approve # text} other {Approve # texts}}",
       "done": "{count, plural, one {# text approved} other {# texts approved}}"
@@ -36547,7 +36633,8 @@
           "claim": "Has a claim word",
           "placeholders": "Has a placeholder, plural or tag",
           "kind": "Where",
-          "doubt": "AI draft with a doubt"
+          "doubt": "AI draft with a doubt",
+          "unedited": "AI text nobody has edited"
         },
         "kind": {
           "site": "Site",

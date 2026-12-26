@@ -10,12 +10,19 @@ import {
   type UseCaseGate,
 } from '../../../../platform/authz';
 import { STEP_UP_PROOF_MINUTES, type StepUpFailure } from '../../contracts/step-up';
-import { proofCovers, stepUpAudienceOf, stepUpRequired } from '../../domain/step-up';
+import {
+  proofCovers,
+  stepUpAudienceOf,
+  stepUpRequired,
+  stepUpSubjectProblem,
+} from '../../domain/step-up';
 import type { SecondFactorRepository } from '../ports/second-factor.repository';
 import type { StepUpRepository } from '../ports/step-up.repository';
 
 export interface RequireStepUpInput {
   readonly actionKey: string;
+  /** For an action that binds a subject, and only there: what the code must have been given for. */
+  readonly subject?: string;
 }
 
 export interface RequireStepUpDependencies {
@@ -42,9 +49,10 @@ export interface RequireStepUpDependencies {
  * proof of this session for this action from the last {@link STEP_UP_PROOF_MINUTES} minutes,
  * made with the admin's own active factor (`VerifyAdminStepUp` writes it); there is no per-shop
  * rule. Any other caller of an admin action is refused `access.denied`. An acting-as session is
- * refused for every action. An action that binds a subject is never opened here: only the use case
- * that spends the proof knows the subject (`StepUpProofConsumer`), so it answers
- * `access.unavailable`, like any wiring mistake.
+ * refused for every action. An action that binds a subject needs that subject from the use
+ * case that asks (accounting 0.4) and only a proof of the same one counts; without it, or with a
+ * subject for any other action, the answer is `access.unavailable`, like any wiring mistake. The
+ * proof is never spent here (`StepUpProofConsumer` does).
  */
 export class RequireStepUp extends UseCase<
   RequireStepUpInput,
@@ -74,12 +82,12 @@ export class RequireStepUp extends UseCase<
     const { market, actor } = context;
     if (actor.kind !== 'authenticated') return err({ code: 'access.denied' });
     const action = this.deps.stepUpActions.get(input.actionKey);
-    if (action === undefined || action.subjectBound === true) {
+    if (action === undefined || stepUpSubjectProblem(action, input.subject) !== null) {
       this.#logger.error({
         msg:
           action === undefined
             ? 'identity.require-step-up.unregistered-action'
-            : 'identity.require-step-up.subject-bound-action',
+            : 'identity.require-step-up.wrong-subject-use',
         marketId: market.marketId,
         correlationId: context.correlationId,
       });
@@ -94,7 +102,7 @@ export class RequireStepUp extends UseCase<
       if (actor.population !== 'admin') return err({ code: 'access.denied' });
       return this.deps.unitOfWork.run<{ readonly code: 'step-up.satisfied' }, StepUpFailure>(
         market,
-        () => this.proven(market, accountId, sessionId, action.key),
+        () => this.proven(market, accountId, sessionId, action.key, input.subject),
         { readOnly: true },
       );
     }
@@ -118,12 +126,13 @@ export class RequireStepUp extends UseCase<
     accountId: Id<'Account'>,
     sessionId: Id<'Session'>,
     actionKey: string,
+    subject?: string,
   ): Promise<Result<{ readonly code: 'step-up.satisfied' }, StepUpFailure>> {
     const factor = await this.deps.factors.findByAccount(market, accountId);
     if (factor === null || !factor.isActive) {
       return err({ code: 'second-factor.enrolment-required', actionKey });
     }
-    const verifiedAt = await this.deps.stepUp.proofOf(market, sessionId, actionKey);
+    const verifiedAt = await this.deps.stepUp.proofOf(market, sessionId, actionKey, subject);
     // (Replacing the device keeps `activatedAt`, so a proof lives out its five minutes;
     // follow-up package.)
     const covered = proofCovers(verifiedAt === null ? null : { sessionId, actionKey, verifiedAt }, {

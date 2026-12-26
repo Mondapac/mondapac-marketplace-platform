@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { platformLanguage } from '@mondapac/ui/languages';
 import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
+import { browser } from '../account/social-sign-in.tsx';
+import { googleScriptInDocument } from '../one-tap/google-script.ts';
 import type { Money } from '../storefront/types.ts';
 import { cardScript } from './stripe-stand-in.ts';
 
@@ -85,8 +87,36 @@ declare global {
 
 let loading: Promise<StripeFactory> | null = null;
 
+const RELOADED = 'mp-card-reload';
+
+/**
+ * No card field is ever shown in a document that loaded Google's One Tap script (PCI DSS 4.0 6.4.3).
+ * Checkout is a document of its own, so this never happens; should it all the same, the page loads
+ * again once, which gives a clean document, and after that the fields fail. False: all is well.
+ */
+function besideGoogle(): 'reloading' | 'refused' | false {
+  let store: Storage;
+  try {
+    store = window.sessionStorage;
+    if (!googleScriptInDocument()) {
+      store.removeItem(RELOADED);
+      return false;
+    }
+    if (store.getItem(RELOADED) !== null) return 'refused';
+    store.setItem(RELOADED, '1');
+  } catch {
+    // Without a memory of the reload it could go on for ever.
+    return googleScriptInDocument() ? 'refused' : false;
+  }
+  browser.reload();
+  return 'reloading';
+}
+
 /** Loads Stripe.js once per page; a failed load can be tried again. */
 function loadStripe(publishableKey: string): Promise<StripeFactory> {
+  const beside = besideGoogle();
+  if (beside === 'reloading') return new Promise(() => undefined);
+  if (beside === 'refused') return Promise.reject(new Error('Another script is in this document'));
   if (window.Stripe) return Promise.resolve(window.Stripe);
   loading ??= new Promise<StripeFactory>((resolve, reject) => {
     const script = document.createElement('script');

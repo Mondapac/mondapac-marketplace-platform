@@ -6,6 +6,7 @@ import { analyticsIdOf } from '../../../src/analytics/ga4-config.ts';
 import { loadLinkCounting } from '../../../src/campaign-link/link-counting.ts';
 import { CONSENT_COOKIE, consentOf } from '../../../src/consent/consent.ts';
 import { CookieSettings } from '../../../src/consent/cookie-settings.tsx';
+import { loadOneTapAvailable } from '../../../src/one-tap/one-tap-source.ts';
 import { pageMetadata, seoDescription } from '../../../src/seo/metadata.ts';
 import { loadSiteSeo } from '../../../src/seo/seo-settings.ts';
 import { INFO_PAGES, loadInfoPage } from '../../../src/storefront/info-page-source.ts';
@@ -30,11 +31,12 @@ const NECESSARY = [
 
 export default async function CookiesPage() {
   const t = await getTranslations('cookies');
-  const [jar, incoming, site, counting, policy] = await Promise.all([
+  const [jar, incoming, site, counting, oneTap, policy] = await Promise.all([
     cookies(),
     headers(),
     loadSiteSeo(),
     loadLinkCounting(),
+    loadOneTapAvailable(),
     loadInfoPage('cookies', await getLocale()),
   ]);
   return (
@@ -70,6 +72,7 @@ export default async function CookiesPage() {
           initial={consentOf(jar.get(CONSENT_COOKIE)?.value)}
           analyticsAvailable={analyticsIdOf(site, incoming.get('host')) !== null}
           campaignsAvailable={counting}
+          googleAvailable={oneTap}
         />
       </section>
     </div>

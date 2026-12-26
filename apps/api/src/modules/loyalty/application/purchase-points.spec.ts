@@ -23,6 +23,7 @@ import type {
   PurchasePeers,
   Release,
 } from './ports/purchase-peers';
+import { InMemoryCorrections } from './testing/in-memory-corrections';
 import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPoints } from './testing/in-memory-points';
 import { forgetBuyer } from './points-ledger';
@@ -261,6 +262,37 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     });
     expect(await reasonOf(order(part(80), part(null)))).toMatchObject({ reason: 'AMOUNT_UNKNOWN' });
     expect(await reasonOf(order(part(0)))).toMatchObject({ reason: 'BELOW_ONE_POINT' });
+  });
+
+  it.each<[string, () => unknown, number[], number?]>([
+    ['earns points', () => undefined, [80, 50]],
+    ['is under one point', () => undefined, [0, 50], 0],
+    ['comes while the program is off', () => (settings = { ...settings, enabled: false }), [0, 50]],
+    ['comes before the rates', () => (points.programs = []), [0, 50]],
+  ])('keeps the points of a buyer whose order %s', async (_name, arrange, left, goods = 80) => {
+    const before = T0.subtract({ hours: 24 * 300 });
+    points.accounts.set(BUYER, {
+      accountId: BUYER,
+      pending: 0n,
+      available: 50n,
+      lastSeq: 1n,
+      closedAt: null,
+      activeAt: before,
+      endsAt: days(10),
+      ended: null,
+    });
+    arrange();
+    await earn(order(part(goods)));
+    expect(points.accounts.get(BUYER)).toMatchObject({ activeAt: T0, endsAt: null });
+    expect(balance()).toEqual(left);
+  });
+
+  it('asks nothing about an order while the program is off and nobody has points', async () => {
+    settings = { ...settings, enabled: false };
+    const placed = order(part(80));
+    orders.clear();
+    expect(await earn(placed)).toEqual(outcome('nothing'));
+    expect(points.accounts.size).toBe(0);
   });
 
   it('decides nothing while an answer is missing; the sweep gives the points when it is there', async () => {
@@ -600,7 +632,9 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     it('ends what waits with the account of an erased buyer', async () => {
       offer([way('FIRST_ORDER', 100)]);
       await earn(order(part(80)));
-      await forgetBuyer({ ...deps, redemptions: new InMemoryRedemptions() }, market, BUYER);
+      const redemptions = new InMemoryRedemptions();
+      const corrections = new InMemoryCorrections();
+      await forgetBuyer({ ...deps, redemptions, corrections }, market, BUYER);
       expect(awards()).toEqual(['FIRST_ORDER 100 ENDED']);
       expect(monthGiven()).toEqual([0]);
       expect(balance()).toEqual([0, 0]);

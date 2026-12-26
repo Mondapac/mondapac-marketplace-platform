@@ -43,7 +43,7 @@ const VERSIONS_PAGE = 20;
 /** The audited program: a Market has one. */
 const TARGET = 'points-program';
 
-const invalid = (fields: readonly FieldIssue[]) =>
+export const invalid = (fields: readonly FieldIssue[]) =>
   err({ code: 'validation.failed', fields: fields.slice(0, 50) } as const);
 
 interface Opened {
@@ -73,11 +73,12 @@ function expectedOf(raw: unknown): Result<number, ProgramFailure> {
 }
 
 /** Spends a fresh two-step code in the open unit, right before the change it allows. */
-async function spendProof(
-  deps: ProgramDependencies,
+export async function spendProof(
+  deps: Pick<ProgramDependencies, 'stepUp'>,
   context: CallContext,
+  action: string = LOYALTY_PROGRAM_STEP_UP,
 ): Promise<Result<ConsumedStepUp, ProgramFailure>> {
-  const spent = await deps.stepUp.consume(context, LOYALTY_PROGRAM_STEP_UP);
+  const spent = await deps.stepUp.consume(context, action);
   if (spent.ok) return ok(spent.value);
   const { error } = spent;
   if (
@@ -91,7 +92,8 @@ async function spendProof(
   });
 }
 
-const proofOf = ({ sessionId, verifiedAt }: ConsumedStepUp) => ({
+/** The proof as the audit row of the change names it. */
+export const proofOf = ({ sessionId, verifiedAt }: ConsumedStepUp) => ({
   stepUpSessionId: sessionId,
   stepUpVerifiedAt: verifiedAt,
 });

@@ -47,6 +47,9 @@ import {
   type MemoryStore,
 } from './popup-memory.ts';
 import { popupPageOf } from './popup-page.ts';
+import { claimPage } from './page-claim.ts';
+import { countPage, memberThisVisit, rememberMember, visitStore } from './visit.ts';
+import { focusPageTitle } from '../shell/page-title.ts';
 import { clearSignUpMarker, keepSignUpMarker, readSignUpMarker } from './sign-up-marker.ts';
 import { SignUpPopup } from './sign-up-popup.tsx';
 
@@ -72,9 +75,6 @@ import { SignUpPopup } from './sign-up-popup.tsx';
 // reload interrupted opens again (./sign-up-marker.ts), once more or less for the same showing.
 
 const VISIT_FLAG = 'mp-popup-visit';
-const PAGE_COUNT = 'mp-popup-pages';
-/** Somebody was logged in during this visit: no sign-up form for the rest of it, also after a log-out. */
-const MEMBER_FLAG = 'mp-popup-member';
 const SEARCH_ENGINE = /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex)\./iu;
 /** A sheet dragged down by this many pixels closes. */
 const DRAG_CLOSE_PX = 80;
@@ -88,25 +88,6 @@ const local = (): MemoryStore | null => {
     return null;
   }
 };
-const session = (): Storage | null => {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-};
-
-/** Counts this page view in the visit; the first page of a visit is 1. */
-function countPage(): number {
-  const store = session();
-  try {
-    const next = Number(store?.getItem(PAGE_COUNT) ?? '0') + 1;
-    store?.setItem(PAGE_COUNT, String(next));
-    return next;
-  } catch {
-    return 1;
-  }
-}
 
 function cameFromSearch(): boolean {
   try {
@@ -121,6 +102,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const pathname = usePathname();
   const { layers, cart, cartReady, customer, sessionReady, sessionUnknown } = useStore();
   const [ranked, setRanked] = useState<readonly RankedPopup[] | null>(null);
+  const [asking, setAsking] = useState(false);
   const [view, setView] = useState<RankedPopup | null>(null);
   const [rules, setRules] = useState({ restDays: DEFAULT_REST_DAYS, holdWithCart: false });
   const [open, setOpen] = useState(false);
@@ -160,6 +142,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     setWelcomed(false);
     setView(null);
     setRanked(null);
+    setAsking(false);
     setPages(countPage());
     pruneMemory(local(), Date.now());
     // Read on every page, so that neither is kept past its time where no form asks for it.
@@ -167,6 +150,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     beenHere();
     // Inside a frame the page is a preview in the admin panel: no live popup, so none is counted.
     if (popupPageOf(pathname) === null || window.top !== window.self) return;
+    setAsking(true);
     const controller = new AbortController();
     const device = window.matchMedia(under('tablet')).matches ? 'mobile' : 'desktop';
     void (async () => {
@@ -186,6 +170,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
         setRanked(popups);
       } catch {
         // A promotion never breaks a page: no answer, no popup.
+      } finally {
+        if (!controller.signal.aborted) setAsking(false);
       }
     })();
     return () => controller.abort();
@@ -218,9 +204,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       clearSignUpMarker();
     }
     const offered =
-      guest && session()?.getItem(MEMBER_FLAG) === '1'
-        ? ranked.filter((popup) => !isSignUp(popup))
-        : ranked;
+      guest && memberThisVisit() ? ranked.filter((popup) => !isSignUp(popup)) : ranked;
     const next = firstAllowed<RankedPopup>(offered, local(), Date.now(), rules.restDays, {
       guest,
       pages,
@@ -241,11 +225,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const loggedIn = guest === false;
   useEffect(() => {
     if (!loggedIn) return;
-    try {
-      session()?.setItem(MEMBER_FLAG, '1');
-    } catch {
-      // Without session storage the visit has no memory.
-    }
+    rememberMember();
     const marker = readSignUpMarker();
     if (marker?.way === 'away') {
       recordClicked(local(), marker.id, Date.now());
@@ -259,7 +239,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     (popup: RankedPopup) => {
       const now = Date.now();
       return (
-        session()?.getItem(VISIT_FLAG) !== '1' &&
+        visitStore()?.getItem(VISIT_FLAG) !== '1' &&
         !resting(local(), now, rules.restDays) &&
         mayShow(readMemory(local(), popup.id, now), popup, now)
       );
@@ -279,7 +259,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     if (!roomFor(view)) return;
     const now = Date.now();
     try {
-      session()?.setItem(VISIT_FLAG, '1');
+      visitStore()?.setItem(VISIT_FLAG, '1');
     } catch {
       // Without session storage the visit cap cannot be kept; one popup per page still holds.
     }
@@ -300,6 +280,19 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     reportPopupEvent(view, 'shown');
     setOpen(true);
   }, [view, resumed, roomFor, count]);
+
+  // The page is the popup's while there may be one that opens by itself, and once one was shown.
+  const waits =
+    view !== null &&
+    (resumed ||
+      (!cartHolds &&
+        (view.trigger === 'delay' ||
+          view.trigger === 'page-number' ||
+          (view.trigger === 'second-page' && pages > 1))));
+  useEffect(() => {
+    claimPage(asking || shownHere.current || (waits && (resumed || roomFor(view))));
+  }, [asking, waits, view, open, resumed, roomFor, pathname]);
+  useEffect(() => () => claimPage(false), []);
 
   // The trigger of the popup, armed only while nothing else has the buyer's attention.
   useEffect(() => {
@@ -374,12 +367,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     }
     if (placed.current || layers.dialog) return;
     placed.current = true;
-    const title =
-      document.querySelector<HTMLElement>('#main h1') ??
-      document.querySelector<HTMLElement>('#main');
-    if (title === null) return;
-    if (!title.hasAttribute('tabindex')) title.tabIndex = -1;
-    title.focus({ preventScroll: true });
+    focusPageTitle();
   }, [welcomed, layers.dialog]);
   // Always there with a sign-up form around, so that what is put in it later is read out.
   const said = ranked?.some(isSignUp) ? (

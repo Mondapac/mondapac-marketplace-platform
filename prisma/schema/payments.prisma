@@ -202,6 +202,35 @@ model PaymentsTransferExecution {
   @@schema("payments")
 }
 
+/// An admin's permission for one transfer above the Market's limit (accounting 0.4): it names the
+/// instruction key, the seller, the exact amount and the payout account as it was then. Insert-only
+/// (a trigger refuses UPDATE, DELETE and TRUNCATE); of several for one key the newest counts, because
+/// it is the one granted on the payout account of today.
+model PaymentsTransferPermit {
+  marketId            String   @map("market_id") @db.VarChar(8)
+  id                  String   @db.Uuid
+  tenantId            String   @map("tenant_id")
+  instructionKey      String   @map("instruction_key")
+  sellerId            String   @map("seller_id") @db.Uuid
+  /// Above `limit_minor` (CHECK): nothing else needs a permit.
+  amountMinor         BigInt   @map("amount_minor")
+  currency            String   @db.Char(3)
+  /// The Market's limit per transfer when it was granted.
+  limitMinor          BigInt   @map("limit_minor")
+  /// order-checked, buyer-confirmed or seller-confirmed (CHECK).
+  reasonCode          String   @map("reason_code")
+  /// The payout account the permit was granted for: its id at Stripe and the keyed hash of its bank account.
+  accountRef          String   @map("account_ref")
+  externalAccountHmac String   @map("external_account_hmac")
+  grantedBy           String   @map("granted_by") @db.Uuid
+  grantedAt           DateTime @map("granted_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@index([marketId, instructionKey, grantedAt(sort: Desc), id(sort: Desc)], map: "transfer_permits_market_id_instruction_key_granted_at_id_idx")
+  @@map("transfer_permits")
+  @@schema("payments")
+}
+
 /// One fee Stripe took (net revenue PR 1.3; payments.md 4.10): one row per Stripe balance
 /// transaction that carries a fee, written once and never changed (grants). Kinds today: the
 /// processing fee of a captured card payment and the fee of a dispute. No card or buyer data.

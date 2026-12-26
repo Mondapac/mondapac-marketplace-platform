@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-correction-own-request-reject",
+  "area": "admin",
+  "title": "Nobody rejects a request about their own points",
+  "desc": "An approval asks the applier first, a rejection does not: an admin with the money review key can reject a request that takes points from their own customer account. Give system-requests an optional check before the unit that also runs for a rejection, fail closed (isInterested runs inside the unit and cannot ask identity). A small PR of its own on the platform port.",
+  "src": "Marketing PR 6.6, security and architecture review",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled",
+  "prio": "بالا",
+  "status": "موکول"
+}
