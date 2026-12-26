@@ -132,7 +132,7 @@ CREATE INDEX "product_tax_corrections_market_id_draft_idx"
 -- batch never changes, and what became of a product is written once. Only a draft can go, and only a
 -- draft gets items: the two-step code covers exactly the items of its draft.
 CREATE FUNCTION "catalog"."product_tax_correction_items_guard"() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   item "catalog"."product_tax_correction_items";
 BEGIN

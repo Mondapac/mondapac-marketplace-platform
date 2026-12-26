@@ -56,7 +56,7 @@ export interface TaxCorrectionNotice {
 /**
  * The batches of tax corrections (tax section PR 1.6; `catalog.product_tax_corrections` and its
  * items). Every method runs in the caller's unit, through the Market-scoped client. What a batch
- * says is written once; nothing is deleted.
+ * says is written once; only drafts are ever deleted.
  */
 export interface ProductTaxCorrectionStore {
   /** The facts of these products in this Market, in no order; an unknown id is absent. */
