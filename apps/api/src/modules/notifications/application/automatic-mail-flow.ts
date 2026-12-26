@@ -307,7 +307,7 @@ export async function sendAutomaticMail(
     const mail = renderMail(
       moment.mail,
       moment.values,
-      chosen?.messages,
+      chosen,
       await deps.mailTexts.inForce(market),
     );
     outcome = await sendMarketingMail({ ...deps, transport }, context, {

@@ -16377,6 +16377,9 @@
       "languages": {
         "language": {
           "publish": "publish a buyer language"
+        },
+        "mail-translation": {
+          "approve": "approve the translation of a protected email text"
         }
       },
       "shipping": {
@@ -34117,11 +34120,13 @@
       "claim-check-unavailable": "The claim check is not available. Try again shortly.",
       "draft-digits": "The text holds digits that are not 0 to 9.",
       "draft-link-changed": "An address differs from the English.",
-      "draft-invisible": "The text holds an invisible sign."
+      "draft-invisible": "The text holds an invisible sign.",
+      "mail-address": "The translation has a link, an address or a phone number that the English does not have.",
+      "mail-secret": "The translation speaks of a code, a password or payment details, and the English does not."
     },
     "approve": {
       "title": "{count, plural, one {Approve # text?} other {Approve # texts?}}",
-      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
+      "body": "{count, plural, one {This text needs} other {These texts need}} a second person (a claim word, legal, consent or cookie wording, or a protected email text) and {count, plural, one {was} other {were}} written or approved first by someone else. After you approve, buyers see the {language} text within seconds.",
       "body-panel": "{count, plural, one {This panel text needs} other {These panel texts need}} a second person and {count, plural, one {was} other {were}} written by someone else. Approve only if the {language} text says the same as the English.",
       "new-claim": "The translation holds a claim word that the English does not have. Read it with care before you approve.",
       "left-out": "{count, plural, one {# text that has to be read by itself was} other {# texts that have to be read one by one were}} left out. Approve {count, plural, one {it} other {each one}} from its own Actions menu.",

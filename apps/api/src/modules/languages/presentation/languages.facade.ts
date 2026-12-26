@@ -3,10 +3,12 @@ import type { MarketLanguages } from '../../../platform/languages/market-languag
 import type { ReadMarketLanguages } from '../application/use-cases/read-market-languages.use-case';
 import type { ReadMailCatalogue } from '../application/use-cases/read-mail-catalogue.use-case';
 import type { ReadTranslationCatalogue } from '../application/use-cases/read-translation-catalogue.use-case';
+import type { CountMailLanguages } from '../application/use-cases/count-mail-languages.use-case';
+import type { SyncMailText } from '../application/use-cases/sync-mail-text.use-case';
 import type { ReadPageTexts } from '../application/use-cases/read-page-texts.use-case';
 import type { ReadReviewedPageKeys } from '../application/use-cases/read-reviewed-page-keys.use-case';
 import type { SyncPageTexts } from '../application/use-cases/sync-page-texts.use-case';
-import type { LanguagesFacade, PageTextSync } from '../contracts/languages.facade';
+import type { LanguagesFacade, MailTextInForce, PageTextSync } from '../contracts/languages.facade';
 import type { TranslationCatalogue } from '../contracts/translation-catalogue';
 
 /**
@@ -24,7 +26,27 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
       readonly read: ReadPageTexts;
       readonly reviewed: ReadReviewedPageKeys;
     },
+    private readonly mails: {
+      readonly sync: SyncMailText;
+      readonly count: CountMailLanguages;
+    },
   ) {}
+
+  async syncMailText(context: CallContext, text: MailTextInForce): Promise<PageTextSync> {
+    const result = await this.mails.sync.execute(context, text);
+    if (!result.ok) return { ok: false, code: result.error.code };
+    const { outcome } = result.value;
+    return outcome === 'older-release' ? { ok: false, code: outcome } : { ok: true };
+  }
+
+  async mailLanguageCount(context: CallContext, mail: string): Promise<number | null> {
+    try {
+      const result = await this.mails.count.execute(context, { mail });
+      return result.ok ? result.value : null;
+    } catch {
+      return null;
+    }
+  }
 
   async syncPageTexts(
     context: CallContext,

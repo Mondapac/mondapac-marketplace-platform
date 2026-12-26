@@ -295,7 +295,7 @@ const PROMOTIONAL = compileBlockedTerms([
 
 const SLOT = /\{\w+\}/gu;
 /** Letters set apart ("p a s s", "p.a.s.s"). */
-const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s._*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
+export const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s._*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
 const DIGIT_AS_LETTER: Readonly<Record<string, string>> = { 3: 'e', 4: 'a', 5: 's', 7: 't' };
 
 /** An accent changes no word: "c\u00f6de" reads as "code". */

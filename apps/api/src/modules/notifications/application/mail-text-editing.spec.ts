@@ -95,6 +95,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
   let reviews: AppliedChange[];
   let review: () => unknown;
   let isOn: boolean;
+  let counted: string[];
   let allowed: (keys: string) => boolean;
   let deps: MailTextDependencies;
   let gate: ReturnType<typeof createUseCaseGate>;
@@ -108,6 +109,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
     reviews = [];
     review = () => ok(null);
     isOn = true;
+    counted = [];
     allowed = () => true;
     let next = 0x1000;
     const actors = new FakeChangeActors();
@@ -140,6 +142,12 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         },
       },
       authorisation,
+      languages: {
+        mailLanguageCount: (_context: unknown, mail: string) => {
+          counted.push(mail);
+          return Promise.resolve(2);
+        },
+      },
       policy,
       clock,
     } as unknown as MailTextDependencies;
@@ -190,6 +198,13 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
   const returnAll = (context = admin) => new ReturnMailTexts(gate, deps).execute(context, {});
   const codeOf = (result: { ok: boolean; error?: { code: string } }) =>
     result.ok ? 'ok' : result.error!.code;
+
+  it('says in how many languages a mail has a translation, and nothing for an English mail', async () => {
+    expect(await view()).toMatchObject({ translationLanguages: 2 });
+    const english = Object.keys(TYPED_MAILS).find((mail) => mail.startsWith('catalog.'));
+    expect(await view(english)).toMatchObject({ translationLanguages: null });
+    expect(counted).toEqual([SHIPPED]);
+  });
 
   describe('drafts', () => {
     it('saves any words and says what is wrong, without a change of what is sent', async () => {

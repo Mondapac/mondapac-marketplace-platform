@@ -867,6 +867,7 @@
   { "name": "inventory.release-reservation", "rule": "system" },
   { "name": "inventory.reserve", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "inventory.retire-sell-units", "rule": "system" },
+  { "name": "languages.count-mail-languages", "rule": "anonymous" },
   { "name": "languages.end-language-preview", "rule": "anonymous" },
   { "name": "languages.read-catalogue-version", "rule": "anonymous" },
   {
@@ -893,6 +894,7 @@
   { "name": "languages.read-reviewed-page-keys", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },
+  { "name": "languages.sync-mail-text", "rule": "system" },
   { "name": "languages.sync-page-texts", "rule": "system" },
   { "name": "languages.sync-translation-keys", "rule": "system" },
   {
@@ -1108,6 +1110,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
+  { "name": "notifications.follow-mail-text", "rule": "system" },
   {
     "name": "notifications.list-own-customer-push-devices",
     "rule": "own-resources",

@@ -8,6 +8,7 @@ import {
   type RegisteredSubscription,
   type SubscriberContext,
 } from '../../../../platform/events/event-subscriptions';
+import type { FollowMailText } from '../../application/use-cases/follow-mail-text.use-case';
 import type {
   RecordAdminReviewNotice,
   RecordAdminReviewNoticeInput,
@@ -25,16 +26,19 @@ export const MAIL_TEXT_SUBSCRIBERS = {
   changedNotice: 'notifications.admin-mail-text-changed-notice',
   returnedMail: 'notifications.mail-texts-returned-mail',
   returnedNotice: 'notifications.admin-mail-texts-returned-notice',
+  translations: 'notifications.mail-text-translations',
 } as const;
 
 /**
  * A text in force changed: a mail and a panel notice to the admins who may publish texts. The return of
- * every email at once is told once, not once per email. A refusal throws, so the delivery is retried and
+ * every email at once is told once, not once per email. The translations follow each changed text, the returned
+ * ones too; that one reads the text as it is now, so it needs no inbox. A refusal throws, so the delivery is retried and
  * then dead-lettered with an alert.
  */
 export function mailTextSubscriptions(
   mail: SendMailTextNotice,
   notice: RecordAdminReviewNotice,
+  follow: FollowMailText,
 ): RegisteredSubscription[] {
   const send = async (name: string, context: SubscriberContext, input: MailTextNoticeInput) => {
     const result = await mail.execute(context, input);
@@ -54,8 +58,21 @@ export function mailTextSubscriptions(
     const result = await notice.execute(context, { delivery, item });
     if (!result.ok) throw new Error(`${name} refused: ${result.error.code}`);
   };
-  const { changedMail, changedNotice, returnedMail, returnedNotice } = MAIL_TEXT_SUBSCRIBERS;
+  const { changedMail, changedNotice, returnedMail, returnedNotice, translations } =
+    MAIL_TEXT_SUBSCRIBERS;
   return [
+    subscription({
+      name: translations,
+      event: MailTextChangedEvent,
+      inbox: 'none',
+      handle: async (event, _delivery, context) => {
+        const textId = event.aggregateId as Id<'MailText'>;
+        const result = await follow.execute(context, { textId });
+        if (!result.ok) throw new Error(`${translations} refused: ${result.error.code}`);
+        // For example a worker of the release before: a newer one, or the daily job, does it.
+        if (result.value.refused > 0) throw new Error(`${translations}: not followed yet`);
+      },
+    }),
     subscription({
       name: changedMail,
       event: MailTextChangedEvent,

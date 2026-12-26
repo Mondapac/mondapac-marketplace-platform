@@ -192,7 +192,7 @@ export async function sendOrderConfirmation(
   const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderConfirmationMail({
     reference: order.value.reference,
-    translated: chosen?.messages,
+    translated: chosen,
     edited,
     lines,
     orderUrl: url,
@@ -336,7 +336,7 @@ export async function sendOrderShipped(
   const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderShippedMail({
     reference: notice.value.reference,
-    translated: chosen?.messages,
+    translated: chosen,
     edited,
     carrier: notice.value.carrier,
     trackingRef: notice.value.trackingRef,
@@ -399,7 +399,7 @@ export async function sendItemUnavailableRefund(
           amount: notice.value.amount,
           orderUrl: url,
           locale,
-          translated: chosen?.messages,
+          translated: chosen,
           edited,
         })
       : cancelled
@@ -408,7 +408,7 @@ export async function sendItemUnavailableRefund(
             amount: notice.value.refundedTotal,
             orderUrl: url,
             locale,
-            translated: chosen?.messages,
+            translated: chosen,
             edited,
           })
         : orderRefundedMail({
@@ -417,7 +417,7 @@ export async function sendItemUnavailableRefund(
             amount: notice.value.amount,
             orderUrl: url,
             locale,
-            translated: chosen?.messages,
+            translated: chosen,
             edited,
           });
   // A send failure throws: the outbox retries the delivery; the refund is already made.
@@ -460,7 +460,7 @@ export async function sendOrderAccepted(
   const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderAcceptedMail({
     reference: order.value.reference,
-    translated: chosen?.messages,
+    translated: chosen,
     edited,
     orderUrl: url,
   });
@@ -503,7 +503,7 @@ export async function sendOrderReadyForPickup(
   const edited = await deps.mailTexts.inForce(context.market);
   const composed = mail({
     reference: order.value.reference,
-    translated: chosen?.messages,
+    translated: chosen,
     edited,
     orderUrl: url,
   });

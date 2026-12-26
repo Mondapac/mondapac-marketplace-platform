@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-mail-translation-word-lists",
+  "area": "content",
+  "title": "Native readers check the word lists of the email translations",
+  "desc": "A translation of an email may not speak of a code, a password or payment details unless its English does. The words of the 12 languages (platform/mail/texts/translation-rules.ts) were written by us and tested on the Persian and Arabic drafts only. A native reader should look for missing words and for ordinary words that are refused.",
+  "src": "Email texts PR 1.3",
+  "date": "2026-12-26",
+  "trig": "Before a language other than Persian and Arabic is published",
+  "prio": "متوسط",
+  "status": "موکول"
+}

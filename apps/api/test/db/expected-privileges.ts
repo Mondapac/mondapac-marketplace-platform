@@ -1821,6 +1821,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'area',
         'claim_word',
+        'code_english',
+        'code_fingerprint',
+        'edited',
         'english',
         'fingerprint',
         'last_release',
@@ -1858,6 +1861,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'languages.translation_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The last revision of a mail's text that its keys follow (email texts plan PR 1.3).
+    'languages.mail_text_syncs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['in_force', 'revision', 'synced_at'],
+    },
     'languages.catalogue_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['bumped_at', 'pending', 'version'],

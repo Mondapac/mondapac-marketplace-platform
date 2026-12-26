@@ -151,7 +151,18 @@ export type SaveProblem =
   /** The claim check could not run: the save is refused (fail closed). */
   | { readonly code: 'claim.check-unavailable' }
   /** An AI draft with other digits, a lost address or an invisible sign. */
-  | { readonly code: `draft.${DraftErrorCode}` };
+  | { readonly code: `draft.${DraftErrorCode}` }
+  /** The translation of a mail has a link, an address or a phone number that its English does not. */
+  | { readonly code: 'mail.address' }
+  /** The translation of a mail speaks of a code, a password or payment details, its English does not. */
+  | { readonly code: 'mail.secret' };
+
+/** What the rules of the mails say about a translation; worked out by the application, which knows the mails. */
+export interface MailTextFacts {
+  /** A second person approves it with a two-step code: a security mail, or a sentence nobody may edit. */
+  readonly isProtected: boolean;
+  readonly problems: readonly ('mail.address' | 'mail.secret')[];
+}
 
 export interface SaveJudgement {
   readonly status: 'draft' | 'reviewed' | 'needs-approval';
@@ -169,6 +180,8 @@ export interface SaveInput {
   readonly pluralCategories: readonly string[];
   /** Saved as work in progress: it never reaches buyers whatever it holds. */
   readonly asDraft: boolean;
+  /** For a text of a mail; null for every other kind. */
+  readonly mail: MailTextFacts | null;
 }
 
 /**
@@ -176,7 +189,8 @@ export interface SaveInput {
  * the claim check (it runs on every translation and fails closed, design 6.1): a claim word the
  * English does not have refuses the save; a claim word that the English has makes the row
  * sensitive. In a panel (ADR-0068 decision 6) such a new claim word is a warning
- * ({@link hasNewClaim}), not a refusal, and the key decides whether the row is sensitive.
+ * ({@link hasNewClaim}), not a refusal, and the key decides whether the row is sensitive. A text of a
+ * mail is held to the rules of the mails too (email texts plan PR 1.3).
  */
 export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly SaveProblem[]> {
   const problems: SaveProblem[] = [...checkTranslation(input.english, input.text, input)];
@@ -190,10 +204,11 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
   }
   const panel = isPanelKind(input.kind);
   if (!panel && !inEnglish && inText) problems.push({ code: 'claim.new-claim' });
+  for (const code of input.mail?.problems ?? []) problems.push({ code });
   if (problems.length > 0) return err(problems);
   const sensitive = panel
     ? isSensitivePanelKey(input.key)
-    : needsTwoPeople(input.key) || inEnglish || inText;
+    : needsTwoPeople(input.key) || inEnglish || inText || input.mail?.isProtected === true;
   return ok({
     status: input.asDraft ? 'draft' : sensitive ? 'needs-approval' : 'reviewed',
     sensitive,
@@ -212,7 +227,8 @@ export interface TakenBack {
  * save or an approval of it would be refused today. Any other sensitive text needs an approver, and
  * stays when it has one, but an AI text of a key that now needs two people, or that only people
  * translate, does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
- * ({@link hasNewClaim}). Throws when the claim check cannot run, so nothing counts as judged.
+ * ({@link hasNewClaim}). A text that the rules of the mails refuse today is taken back like a new claim.
+ * Throws when the claim check cannot run, so nothing counts as judged.
  */
 export function judgeReviewed(
   key: { readonly key: string; readonly kind: KeyKind; readonly english: string },
@@ -222,21 +238,24 @@ export function judgeReviewed(
     readonly ai: AiSource | null;
     readonly approvedByAccountId: string | null;
   },
+  mail: MailTextFacts | null,
 ): TakenBack | null {
   if (isPanelKind(key.kind)) return null;
   const inEnglish = hasClaimWord(key.english);
   const inText = hasClaimWordIn(row.language, row.text);
   const newClaim = inText && !inEnglish;
+  const refused = newClaim || (mail !== null && mail.problems.length > 0);
   if (row.ai !== null) {
-    if (!newClaim && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
+    if (!refused && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
     const doubts = new Set<DraftDoubt>([
       ...row.ai.doubts,
       ...(newClaim ? ['new-claim' as const] : []),
     ]);
     return { status: 'draft', ai: { ...row.ai, doubts: [...doubts] } };
   }
-  const sensitive = inEnglish || inText || needsTwoPeople(key.key);
-  const stays = !sensitive || (!newClaim && row.approvedByAccountId !== null);
+  const sensitive =
+    inEnglish || inText || needsTwoPeople(key.key) || refused || mail?.isProtected === true;
+  const stays = !sensitive || (!refused && row.approvedByAccountId !== null);
   return stays ? null : { status: 'needs-approval', ai: null };
 }
 
@@ -269,6 +288,20 @@ export function hasNewClaim(row: {
   }
 }
 
+/** English with its fingerprint. */
+export interface EnglishText {
+  readonly english: string;
+  readonly fingerprint: string;
+}
+
+/**
+ * Set while an admin's text of a mail is in force: the key's English is the admin's, and `code` is what
+ * the code says; null when the code has no such text, as for a paragraph the admin added.
+ */
+export interface KeyEdit {
+  readonly code: EnglishText | null;
+}
+
 /** A key as the catalogue holds it, for planning a sync. */
 export interface ExistingKey {
   readonly key: string;
@@ -276,14 +309,15 @@ export interface ExistingKey {
   readonly kind?: KeyKind;
   readonly fingerprint: string;
   readonly state: KeyState;
+  readonly edit?: KeyEdit;
 }
 
-/** A key as a sync writes it: a manifest key, or a page text. */
-export interface SyncKey {
+/** A key as a sync writes it: a manifest key, a page text, or the text of a mail that an admin edited. */
+export interface SyncKey extends EnglishText {
   readonly key: string;
   readonly kind: KeyKind;
-  readonly english: string;
-  readonly fingerprint: string;
+  /** Left out: the key holds the code's English, so an edit ends. */
+  readonly edit?: KeyEdit;
 }
 
 export interface KeySyncPlan {
@@ -293,13 +327,16 @@ export interface KeySyncPlan {
   readonly changed: readonly SyncKey[];
   /** Obsolete in the catalogue, back in the manifest: translations become Changed (re-check). */
   readonly revived: readonly SyncKey[];
-  /** Active in the catalogue, gone from the manifest: translations become Obsolete. */
+  /** Active in the catalogue, gone from the manifest: translations become Obsolete, and an edit ends. */
   readonly obsolete: readonly string[];
+  /** Edited, and the code's own English is another one now: only that is noted, no translation moves. */
+  readonly codeMoved: readonly SyncKey[];
 }
 
 /**
  * What a sync of `manifest` onto the catalogue changes. Never deletes anything. Page keys are not
- * the release's: they are left as they are, and a code key that has a page key's name is skipped.
+ * the release's: they are left as they are, and a code key that has a page key's name is skipped. The
+ * text of a mail that an admin put in force stays in force: the release notes its own beside it.
  */
 export function planKeySync(manifest: Manifest, existing: readonly ExistingKey[]): KeySyncPlan {
   const have = new Map(existing.map((entry) => [entry.key, entry]));
@@ -307,25 +344,39 @@ export function planKeySync(manifest: Manifest, existing: readonly ExistingKey[]
   const insert: ManifestKey[] = [];
   const changed: ManifestKey[] = [];
   const revived: ManifestKey[] = [];
+  const codeMoved: ManifestKey[] = [];
   for (const wanted of manifest.keys) {
     const current = have.get(wanted.key);
     if (current?.kind === 'page') continue;
     if (current === undefined) insert.push(wanted);
     else if (current.state === 'obsolete') revived.push(wanted);
-    else if (current.fingerprint !== wanted.fingerprint) changed.push(wanted);
+    else if (current.edit !== undefined) {
+      if (current.edit.code?.fingerprint !== wanted.fingerprint) codeMoved.push(wanted);
+    } else if (current.fingerprint !== wanted.fingerprint) changed.push(wanted);
   }
   const obsolete = existing
     .filter(
-      (entry) => entry.kind !== 'page' && entry.state === 'active' && !inManifest.has(entry.key),
+      (entry) =>
+        entry.kind !== 'page' &&
+        entry.state === 'active' &&
+        !inManifest.has(entry.key) &&
+        // A paragraph that an admin added was never the code's.
+        (entry.edit === undefined || entry.edit.code !== null),
     )
     .map((entry) => entry.key);
-  return { insert, changed, revived, obsolete };
+  return { insert, changed, revived, obsolete, codeMoved };
 }
 
-export const EMPTY_PLAN: KeySyncPlan = { insert: [], changed: [], revived: [], obsolete: [] };
+export const EMPTY_PLAN: KeySyncPlan = {
+  insert: [],
+  changed: [],
+  revived: [],
+  obsolete: [],
+  codeMoved: [],
+};
 
 export const planIsEmpty = (plan: KeySyncPlan): boolean =>
-  plan.insert.length + plan.changed.length + plan.revived.length + plan.obsolete.length === 0;
+  Object.values(plan).every((keys: readonly unknown[]) => keys.length === 0);
 
 /** One text of a published page: its key (under the page's prefix) and its English. */
 export interface PageText {
@@ -362,5 +413,71 @@ export function planPageSync(
   const obsolete = ofPage
     .filter((entry) => entry.state === 'active' && !wantedKeys.has(entry.key))
     .map((entry) => entry.key);
-  return { insert, changed, revived, obsolete };
+  return { insert, changed, revived, obsolete, codeMoved: [] };
 }
+
+/** A key of a mail as the catalogue holds it. */
+export interface MailKey extends EnglishText {
+  readonly key: string;
+  readonly state: KeyState;
+  readonly edit?: KeyEdit;
+}
+
+/**
+ * What the text of one mail in force changes. `texts` is every part that an admin may write, also the
+ * ones left as they were, so that a release does not move their English while the mail is edited; none
+ * at all when the code's text is sent. `existing` holds the `email` keys of the mail. Every other key of it
+ * goes back to the code's English, or is Obsolete when the code has none.
+ */
+export function planMailSync(
+  texts: readonly (EnglishText & { readonly key: string })[],
+  existing: readonly MailKey[],
+): KeySyncPlan {
+  const have = new Map(existing.map((entry) => [entry.key, entry]));
+  const insert: SyncKey[] = [];
+  const changed: SyncKey[] = [];
+  const revived: SyncKey[] = [];
+  for (const { key, english, fingerprint } of texts) {
+    const current = have.get(key);
+    const wanted = { key, kind: 'email', english, fingerprint } as const;
+    // The next release sync fills in what the code says, if it says anything.
+    if (current === undefined) insert.push({ ...wanted, edit: { code: null } });
+    else if (current.state === 'obsolete') revived.push({ ...wanted, edit: { code: null } });
+    else if (current.edit === undefined || current.fingerprint !== fingerprint) {
+      const own = { english: current.english, fingerprint: current.fingerprint };
+      changed.push({ ...wanted, edit: current.edit ?? { code: own } });
+    }
+  }
+  const inForce = new Set(texts.map(({ key }) => key));
+  const obsolete: string[] = [];
+  for (const { key, edit } of existing) {
+    if (edit === undefined || inForce.has(key)) continue;
+    if (edit.code === null) obsolete.push(key);
+    else changed.push({ key, kind: 'email', ...edit.code });
+  }
+  return { insert, changed, revived, obsolete, codeMoved: [] };
+}
+
+/** The last revision of a mail's text that its keys follow. */
+export interface FollowedMailText {
+  readonly revision: number;
+  /** False: the text of that revision did not fit the code, so the default was sent. */
+  readonly inForce: boolean;
+}
+
+/** A mail that was never edited: the code's text is sent. */
+export const NEVER_EDITED: FollowedMailText = { revision: 0, inForce: true };
+
+/**
+ * Whether the translations of the text that was followed may stand beside the new one: every revision
+ * since is a small fix, and both texts are really sent. The same revision that says something else now
+ * (a release made it fit, or stop fitting) is no fix.
+ */
+export const keepsTranslationsSince = (
+  followed: FollowedMailText,
+  next: FollowedMailText & { readonly sameMeaningSince: number },
+): boolean =>
+  followed.inForce &&
+  next.inForce &&
+  next.revision > followed.revision &&
+  next.sameMeaningSince <= followed.revision;

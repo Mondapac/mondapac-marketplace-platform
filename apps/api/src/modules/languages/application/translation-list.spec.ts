@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { buildManifest, type Manifest } from '@mondapac/translation-kit';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeStepUp } from '../../../../test/support/step-up-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -126,6 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: fullTranslatorAccess,
+      stepUp: new FakeStepUp(),
     };
     ok(await new SyncTranslationKeys(gate, deps).execute(testCallContext(market, 'system'), {}));
   });

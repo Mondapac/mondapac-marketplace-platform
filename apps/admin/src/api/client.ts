@@ -8,6 +8,8 @@ export interface ApiFailure {
     readonly retryAfterSeconds?: number;
     /** The action a guarded route asks a fresh two-step code for (`second-factor.required`). */
     readonly actionKey?: string;
+    /** The record that code has to be for, when the server names it itself. */
+    readonly subject?: string;
     readonly fields?: readonly { readonly path: string; readonly code: string }[];
     /** `storefront.page-showcase-refused`: the showcase that stopped a page publish with it. */
     readonly showcase?: {

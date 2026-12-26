@@ -1,3 +1,4 @@
+import type { FollowMailText } from './use-cases/follow-mail-text.use-case';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
@@ -182,6 +183,7 @@ describe('the subscribers of a changed email text', () => {
   const all = mailTextSubscriptions(
     useCase(mails) as unknown as SendMailTextNotice,
     useCase(notices) as unknown as RecordAdminReviewNotice,
+    { execute: () => Promise.reject(new Error('not of this spec')) } as unknown as FollowMailText,
   );
   const handle = async (name: string, payload: object) => {
     const delivery = { eventId: id(1), subscriber: name, attempt: 1 } as EventDelivery;

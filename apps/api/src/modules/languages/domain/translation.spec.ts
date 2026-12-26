@@ -57,6 +57,7 @@ describe('judging a save', () => {
       text,
       pluralCategories: ['one', 'other'],
       asDraft: false,
+      mail: null,
     });
   const NEW_CLAIM = ['Fresh meat', 'گوشت حلال'] as const;
 
@@ -120,6 +121,7 @@ describe('judging a save', () => {
           ai: row.ai ?? null,
           approvedByAccountId: row.approved ? 'someone' : null,
         },
+        null,
       );
     const WAITS = { status: 'needs-approval', ai: null };
 
