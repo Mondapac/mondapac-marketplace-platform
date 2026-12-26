@@ -38,7 +38,7 @@ export interface LanguagesFacade {
   /**
    * Makes the keys of one mail follow its text in force (email texts plan PR 1.3). The translations of
    * other words become Changed, or go on with the new ones after small fixes alone. Safe to repeat and in
-   * any order: an older revision changes nothing. Rule `system`: the subscriber and the daily job of
+   * any order: an older revision changes nothing. Rule `system`: the subscriber and the hourly job of
    * `notifications`. Never throws for a refusal: it answers its code. `older-release` means that this
    * worker may not judge the text any more: a newer one has to.
    */

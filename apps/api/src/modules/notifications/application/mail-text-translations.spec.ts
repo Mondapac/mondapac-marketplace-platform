@@ -165,7 +165,7 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
     await publish([['small-fix', {}]], { textId: id(3), mailId: 'notifications.gone' });
     for (const n of [2, 3, 4]) expect(await run(id(n))).toEqual({ followed: 0, refused: [] });
     expect(sent).toEqual([]);
-    // The daily run ends what is left of the mail that is not in the code any more.
+    // The hourly run ends what is left of the mail that is not in the code any more.
     expect(await run(null)).toEqual({ followed: 1, refused: [] });
     expect(sent).toMatchObject([{ mail: 'notifications.gone', inForce: false, parts: [] }]);
   });
@@ -206,6 +206,16 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
       [2, 1],
       [4, 4],
     ]);
+  });
+
+  it('counts an earlier reset as a changed meaning, for it does not say which default it was', async () => {
+    await publish([
+      ['meaning-changed', words(SHIPPED, { heading: 'It left' })],
+      ['small-fix', null],
+      ['small-fix', words(SHIPPED, { heading: 'It left!' })],
+    ]);
+    await run();
+    expect(sent).toMatchObject([{ revision: 3, sameMeaningSince: 2 }]);
   });
 
   it('counts an earlier small fix against another default as a changed meaning', async () => {

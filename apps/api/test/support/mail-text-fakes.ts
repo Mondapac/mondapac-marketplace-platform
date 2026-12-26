@@ -132,9 +132,10 @@ export class MemoryMailTexts implements MailTextAdminRepository {
   ) {
     const kept = this.history.get(this.key(market, id)) ?? [];
     const found = kept.find(
-      ({ revision, changeKind, text }) =>
+      ({ revision, changeKind, text, action }) =>
         revision <= upTo &&
         (changeKind === 'meaning-changed' ||
+          (action === 'reset' && revision < upTo) ||
           (text !== null && text.baseFingerprint !== baseFingerprint)),
     );
     return Promise.resolve(found?.revision ?? 0);

@@ -69,7 +69,8 @@ export interface MailTextAdminRepository {
 
   /**
    * The newest revision up to `upTo` that changed the meaning, or that was written against another
-   * default than `baseFingerprint`; 0 when every one was a small fix.
+   * default than `baseFingerprint`; 0 when every one was a small fix. An earlier reset counts too, because no
+   * revision says which default it went back to.
    */
   lastMeaningChange(
     market: MarketContext,

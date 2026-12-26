@@ -382,14 +382,19 @@ function readingsOf(language: string, text: string): readonly string[] {
     text,
     joined,
     joined.replace(/(?<=\p{L})[\p{Pd}_.*'\u2019\u00b7\u30fb/]+(?=\p{L})/gu, ''),
+    // "Nummer (Ihrer) Karte"
+    text.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' '),
     ...(UNSPACED.includes(language) ? [text.replace(/\s/gu, '')] : []),
   ];
 }
 
+/** Micro and ohm, where they are not in the place of a letter. */
+const SIGNS_OF_UNITS = /(?<![\p{L}\p{M}])\u00b5|(?<![\p{L}\p{M}])\u2126(?![\p{L}\p{M}])/gu;
+
 function bringsSecret(language: string, english: string, text: string): boolean {
   const own = english.replace(SLOT, ' ');
-  // The signs for micro and ohm are no Greek words.
-  let plain = folded(text.replace(SLOT, ' ').replace(/[\u00b5\u2126]/gu, ' '));
+  // A sign of a unit is no Greek word.
+  let plain = folded(text.replace(SLOT, ' ').replace(SIGNS_OF_UNITS, ' '));
   if (mixesScripts(language, plain)) return true;
   if (!TEXT_MESSAGE.test(plain)) {
     if (COUPON.test(own)) plain = plain.replace(COUPON_CODES, ' ');

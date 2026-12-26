@@ -258,8 +258,12 @@ export class PrismaMailTextAdminRepository implements MailTextAdminRepository {
         marketId: market.marketId,
         mailTextId: id,
         revision: { lte: upTo },
-        // A reset has no base, and NULL is not "another" one.
-        OR: [{ changeKind: 'meaning-changed' }, { baseFingerprint: { not: baseFingerprint } }],
+        OR: [
+          { changeKind: 'meaning-changed' },
+          // A reset has no base, and NULL is not "another" one.
+          { baseFingerprint: { not: baseFingerprint } },
+          { action: 'reset', revision: { lt: upTo } },
+        ],
       },
       orderBy: { revision: 'desc' },
       select: { revision: true },

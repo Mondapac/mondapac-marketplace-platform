@@ -175,7 +175,7 @@ without states.
   each was made for (`follows` of the catalogue read). A mail is translated only when every part and phrase follows exactly the words it
   is sent with. Between a publish and its event the mail is English, and it never says two different things.
 - **How the event is followed** (`mail-text-translations-flow.ts`). The subscriber `notifications.mail-text-translations` reads the row
-  as it is now, finds the last `meaning-changed` revision, and hands `languages.syncMailText` the words in force of every unlocked part, the revision and
+  as it is now, finds the last `meaning-changed` revision, or the last one on another default, and hands `languages.syncMailText` the words in force of every unlocked part, the revision and
   `sameMeaningSince`. The job `notifications.follow-mail-texts` does it for every published text when a worker starts and
   hourly: it catches up on texts from before this release, on lost events, and on texts that a release put in or out of force.
   Repeated, late and unordered deliveries end in the same state.
