@@ -18,4 +18,5 @@ REVOKE ALL ON TABLE "notifications"."commission_change_notices" FROM "mondapac_a
 REVOKE ALL ON TABLE "commission_payouts"."market_commission_starts" FROM "mondapac_app";
 DROP TABLE "notifications"."commission_change_notices";
 DROP TABLE "commission_payouts"."market_commission_starts";
+DROP INDEX "commission_payouts"."market_commission_versions_market_id_id_key";
 COMMIT;

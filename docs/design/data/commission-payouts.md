@@ -359,7 +359,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 - The migration back is refused while a row exists.
 
 ### 3.16 Changes of the Market's commission (commission settings PR 2; migrations 20261225188910, 20261225188920)
-- `market_commission_starts`: one row for each version whose start was recorded (primary key `version_id`, a foreign key to 3.15),
+- `market_commission_starts`: one row for each version whose start was recorded (primary key and foreign key to 3.15 `(market_id, version_id)`),
   `recorded_at`. `SELECT` and `INSERT` only. It says that the audit entry and the event were written, never what is in force.
 - `notifications.commission_change_notices` belongs to `notifications`: one row per (`market_id`, `version_id`, `moment`,
   `seller_id`), with `attempts`, `next_try_at` and `sent_at` for its mail. No foreign key to 3.15: another module.

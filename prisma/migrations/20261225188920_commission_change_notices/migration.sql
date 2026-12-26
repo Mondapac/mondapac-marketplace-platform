@@ -7,14 +7,18 @@ SET statement_timeout = '60s';
 
 BEGIN;
 
+-- CreateIndex: the target of the foreign key below, which carries the Market. The table holds one row per
+-- decision of an admin, so the short lock is no concern.
+CREATE UNIQUE INDEX "market_commission_versions_market_id_id_key" ON "commission_payouts"."market_commission_versions"("market_id", "id");
+
 -- CreateTable
 CREATE TABLE "commission_payouts"."market_commission_starts" (
-    "version_id" UUID NOT NULL,
     "market_id" VARCHAR(8) NOT NULL,
+    "version_id" UUID NOT NULL,
     "tenant_id" TEXT NOT NULL,
     "recorded_at" TIMESTAMPTZ(6) NOT NULL,
 
-    CONSTRAINT "market_commission_starts_pkey" PRIMARY KEY ("version_id")
+    CONSTRAINT "market_commission_starts_pkey" PRIMARY KEY ("market_id","version_id")
 );
 
 -- CreateTable
@@ -37,8 +41,8 @@ CREATE INDEX "commission_change_notices_market_id_created_at_idx" ON "notificati
 
 -- AddForeignKey: both tables are of commission-payouts.
 ALTER TABLE "commission_payouts"."market_commission_starts"
-  ADD CONSTRAINT "market_commission_starts_version_id_fkey" FOREIGN KEY ("version_id")
-    REFERENCES "commission_payouts"."market_commission_versions"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+  ADD CONSTRAINT "market_commission_starts_market_id_version_id_fkey" FOREIGN KEY ("market_id", "version_id")
+    REFERENCES "commission_payouts"."market_commission_versions"("market_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- Hand-written: scope and value checks.
 ALTER TABLE "commission_payouts"."market_commission_starts"

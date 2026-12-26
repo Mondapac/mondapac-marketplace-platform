@@ -55,6 +55,8 @@ model CommissionPayoutsMarketCommissionVersion {
   start     CommissionPayoutsMarketCommissionStart?
 
   @@unique([marketId, setting, id])
+  /// The target of the foreign key of `market_commission_starts`, which carries the Market (PM6).
+  @@unique([marketId, id])
   @@map("market_commission_versions")
   @@schema("commission_payouts")
 }
@@ -62,13 +64,14 @@ model CommissionPayoutsMarketCommissionVersion {
 /// The start of a version was recorded (commission settings PR 2): the audit row and the event of a start
 /// are written once, in the unit of this row. It never decides which value holds.
 model CommissionPayoutsMarketCommissionStart {
-  versionId  String   @id @map("version_id") @db.Uuid
   marketId   String   @map("market_id") @db.VarChar(8)
+  versionId  String   @map("version_id") @db.Uuid
   tenantId   String   @map("tenant_id")
   recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
 
-  version CommissionPayoutsMarketCommissionVersion @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version CommissionPayoutsMarketCommissionVersion @relation(fields: [marketId, versionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@id([marketId, versionId])
   @@map("market_commission_starts")
   @@schema("commission_payouts")
 }
