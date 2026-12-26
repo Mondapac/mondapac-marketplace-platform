@@ -48,6 +48,7 @@ import { applicationReceiptMailSubscriptions } from './presentation/subscribers/
 import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { REVISION_CONTENT_SEALER } from './application/ports/revision-content-sealer';
 import { SELLER_HEALTH_POLICY } from './application/ports/seller-health-policy';
 import { SELLER_HEALTH_REQUEST_STORE } from './application/ports/seller-health-request.store';
@@ -479,6 +480,7 @@ const PORT = {
   laterMethods: LATER_ORDER_METHODS,
   contacts: SELLER_OWNER_CONTACT,
   transport: MAIL_TRANSPORT,
+  mailTexts: MAIL_TEXTS,
   mailPolicy: SELLER_MAIL_POLICY,
   offerReviewFlags: OFFER_REVIEW_FLAGS_REPOSITORY,
   stepUp: STEP_UP_CONSUMER,
@@ -1502,6 +1504,7 @@ const REVIEW_DECISION_PORTS = {
       aiAccessSetting: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     useCaseProvider(SendActivityRequestResultMail, {
@@ -1511,6 +1514,7 @@ const REVIEW_DECISION_PORTS = {
       activityLabels: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     // Seller sign-up journey PR 0.1: the receipt of a submitted application.
@@ -1519,6 +1523,7 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     // ADR-0071 decision 1.7: changes are needed, never which or why.
@@ -1528,6 +1533,7 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       contacts: true,
       transport: true,
+      mailTexts: true,
       mailPolicy: true,
     }),
     useCaseProvider(ViewAiAccessUseCase, { unitOfWork: true, aiAccessSetting: true }),

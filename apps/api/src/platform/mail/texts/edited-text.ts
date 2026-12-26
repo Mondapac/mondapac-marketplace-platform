@@ -11,10 +11,12 @@ import {
 import type { MailPart, MailTexts, TextPart } from './mail-parts';
 import {
   mailDefinition,
+  MAILS_WITH_PARTS,
+  mailTextsOf,
   registeredMailId,
-  TYPED_MAILS,
+  stateIdsOf,
   type MailDefinition,
-  type TypedMailId,
+  type MailWithPartsId,
 } from './mail-registry';
 
 // The text an admin wrote for a mail (email texts plan PR 0.2, ADR-0075): its shape, the checks it must
@@ -76,17 +78,17 @@ export interface MailTextProblem {
 /** The default texts of a mail in one of its states; null when there is no such mail or state, or no parts. */
 export function defaultMailTexts(mailId: string, stateId: string | null): MailTexts | null {
   const id = registeredMailId(mailId);
-  if (id === null) return null;
-  const { states, texts } = mailDefinition(id);
-  const known =
-    stateId === null ? states === undefined : states?.some((state) => state.id === stateId);
-  return known === true ? texts : null;
+  return id === null ? null : mailTextsOf(id, stateId);
 }
 
-/** The mails a text can be in force for: they have typed parts, and nobody may only view them. */
-export const EDITABLE_MAIL_IDS: readonly TypedMailId[] = (
-  Object.keys(TYPED_MAILS) as TypedMailId[]
-).filter((id) => mailDefinition(id).access === 'editable');
+/** The mails a text can be in force for: nobody may only view them, and a part of them is not locked. */
+export const EDITABLE_MAIL_IDS: readonly MailWithPartsId[] = MAILS_WITH_PARTS.filter(
+  (id) =>
+    mailDefinition(id).access === 'editable' &&
+    stateIdsOf(id).some((stateId) =>
+      mailTextsOf(id, stateId)!.parts.some(({ lock }) => lock === null),
+    ),
+);
 
 /** SHA-256 (hex) of the words of a default: another value means that the code's text changed. */
 export const defaultFingerprint = (texts: MailTexts): string =>
@@ -104,8 +106,12 @@ function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null 
   return /[{}]/u.test(outsideSlots) || !keepsSlots(part, text) ? 'part.slots' : null;
 }
 
-/** The mails about sign-in and account safety: no paragraph comes or goes (owner decision, design v3). */
-const fixedParagraphs = (mail: MailDefinition): boolean => mail.topic === 'security';
+/**
+ * No paragraph comes or goes in the mails about sign-in and account safety (owner decision, design v3),
+ * nor in those the registry marks as `fixed`: about a certificate or an application.
+ */
+const fixedParagraphs = (mail: MailDefinition): boolean =>
+  mail.topic === 'security' || mail.paragraphs === 'fixed';
 
 const isRemovable = (part: MailPart): boolean =>
   part.lock === null &&

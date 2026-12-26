@@ -26,6 +26,9 @@ import { defaultEdit, type EditedMailText } from '../../../platform/mail/texts/e
 import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
 import {
   MAILS,
+  MAILS_WITH_PARTS,
+  mailTextsOf,
+  stateIdsOf,
   TYPED_MAILS,
   type RegisteredMailId,
   type TypedMailId,
@@ -58,13 +61,13 @@ const id = <T extends string>(n: number): Id<T> => {
 const SHIPPED = 'notifications.order-shipped';
 const CART = 'notifications.cart-reminder-first';
 const ADMIN_EMAIL = 'admin.private@staff.example';
-const typedIds = Object.keys(TYPED_MAILS) as TypedMailId[];
-const untyped = (Object.keys(MAILS) as RegisteredMailId[]).find((mail) => !(mail in TYPED_MAILS))!;
-/** The states of a mail as a request names them. */
-const statesOf = (mail: RegisteredMailId): (string | null)[] => {
-  const { states } = MAILS[mail] as { states?: readonly { readonly id: string }[] };
-  return states === undefined ? [null] : states.map((state) => state.id);
-};
+const untyped = (Object.keys(MAILS) as RegisteredMailId[]).find(
+  (mail) => !(MAILS_WITH_PARTS as readonly string[]).includes(mail),
+)!;
+/** Every mail that is composed from its parts, in each of its states. */
+const typed = MAILS_WITH_PARTS.flatMap((mail) =>
+  stateIdsOf(mail).map((state) => ({ mail, state, texts: mailTextsOf(mail, state)! })),
+);
 
 const words = (mail: TypedMailId, texts: Record<string, string> = {}): EditedMailText => {
   const same = defaultEdit(TYPED_MAILS[mail]);
@@ -312,11 +315,9 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
     });
 
     it('shows every typed email in every state, with no slot left open', async () => {
-      for (const mail of typedIds) {
-        for (const stateId of statesOf(mail)) {
-          const view = await shown({ mailId: mail, stateId });
-          expect([mail, `${view.subject} ${view.text}`.match(/\{\w+\}/u)]).toEqual([mail, null]);
-        }
+      for (const { mail, state } of typed) {
+        const view = await shown({ mailId: mail, stateId: state });
+        expect([mail, `${view.subject} ${view.text}`.match(/\{\w+\}/u)]).toEqual([mail, null]);
       }
     });
 
@@ -326,7 +327,7 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
         [{ mailId: 'notifications.gone' }, 'notifications.mail-text-not-found'],
         [{ mailId: 'toString' }, 'notifications.mail-text-not-found'],
         [{ stateId: 'late' }, 'notifications.mail-text-not-found'],
-        [{ mailId: untyped, stateId: statesOf(untyped)[0] }, 'notifications.mail-text-not-ready'],
+        [{ mailId: untyped, stateId: stateIdsOf(untyped)[0] }, 'notifications.mail-text-not-ready'],
         [{ source: 'other' }, 'validation.failed'],
         [{ source: 'written' }, 'validation.failed'],
         [{ source: 'written', text: 'words' }, 'validation.failed'],
@@ -394,7 +395,7 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
     it('says which email is not ready or has no sender, and counts and audits neither', async () => {
       identified = false;
       left = 0;
-      const mails = [{ mail: untyped, state: statesOf(untyped)[0]! }, { mail: CART }];
+      const mails = [{ mail: untyped, state: stateIdsOf(untyped)[0]! }, { mail: CART }];
       expect(await tested(...mails)).toMatchObject({
         mails: [{ outcome: 'not-ready', from: null }, { outcome: 'sender-unconfigured' }],
         retryAt: null,
@@ -420,11 +421,9 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
           : mail === SHIPPED
             ? new MailSendError('mail.transport-refused')
             : new Error(`cannot send to ${to}`);
-      const other = typedIds.find(
-        (mail) =>
-          ![SHIPPED, CART].includes(mail) &&
-          statesOf(mail)[0] === null &&
-          TYPED_MAILS[mail].family !== 'marketing',
+      const { mail: other } = typed.find(
+        ({ mail, state, texts: { family } }) =>
+          ![SHIPPED, CART].includes(mail) && state === null && family !== 'marketing',
       )!;
       const view = await tested({ mail: SHIPPED }, { mail: CART }, { mail: other });
       expect(view.mails.map(({ outcome }) => outcome)).toEqual(['not-sent', 'unknown', 'unknown']);
@@ -462,8 +461,8 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
         (message) => mailLayoutSettings(markets, message),
       );
       deps = { ...deps, transport };
-      for (const mail of typedIds) await tested({ mail, state: statesOf(mail)[0]! });
-      expect(left).toHaveLength(typedIds.length);
+      for (const { mail, state } of typed) await tested({ mail, state });
+      expect(left).toHaveLength(typed.length);
       for (const { subject, text, html } of left) {
         expect(subject.startsWith('[Test] ')).toBe(true);
         expect(text).toContain(TEST_LINE);
@@ -507,9 +506,9 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
     });
 
     it('names the kind of every typed marketing email, as a real one does', async () => {
-      const marketing = typedIds.filter((mail) => TYPED_MAILS[mail].family === 'marketing');
+      const marketing = typed.filter(({ texts: { family } }) => family === 'marketing');
       expect(marketing.length).toBeGreaterThan(0);
-      for (const mail of marketing) await tested({ mail, state: statesOf(mail)[0]! });
+      for (const { mail, state } of marketing) await tested({ mail, state });
       expect(sent).toHaveLength(marketing.length);
       expect(sent.filter(({ marketingTopic }) => marketingTopic === undefined)).toEqual([]);
     });

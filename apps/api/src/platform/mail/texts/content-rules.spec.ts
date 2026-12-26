@@ -1,5 +1,11 @@
 import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
-import { TYPED_MAILS, type TypedMailId } from './mail-registry';
+import {
+  MAILS_WITH_PARTS,
+  mailTextsOf,
+  stateIdsOf,
+  TYPED_MAILS,
+  type TypedMailId,
+} from './mail-registry';
 
 const SHIPPED = 'notifications.order-shipped';
 const PICKUP = 'notifications.order-ready-pickup';
@@ -19,9 +25,18 @@ const warningsOf = (mail: string, edit: unknown) =>
   mailTextWarnings(mail, null, checkEditedText(mail, null, edit));
 
 describe('what an edited mail text may say', () => {
-  it.each(Object.keys(TYPED_MAILS) as TypedMailId[])('never faults the default of %s', (mail) => {
-    expect(checkEditedText(mail, null, defaultEdit(TYPED_MAILS[mail])).fits).toBe(true);
-    expect(warningsOf(mail, defaultEdit(TYPED_MAILS[mail]))).toEqual([]);
+  it.each(MAILS_WITH_PARTS)('never faults the default of %s', (mail) => {
+    for (const state of stateIdsOf(mail)) {
+      const checked = checkEditedText(mail, state, defaultEdit(mailTextsOf(mail, state)!));
+      expect(checked.fits).toBe(true);
+      expect(mailTextWarnings(mail, state, checked)).toEqual([]);
+    }
+  });
+
+  // An approval alone shows no badge (ADR-0019), and no rule here knows "Your offers now show the badge".
+  it('leaves no word of the mail about an approved certificate to an edit', () => {
+    const texts = { 'next-step': 'Your offers now show the badge.' };
+    expect(problems('certification.decision.approved', texts)).toContain('part.locked');
   });
 
   it.each([

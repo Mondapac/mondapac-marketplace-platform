@@ -12,20 +12,18 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
-  approvedMail,
-  changesRequestedMail,
-  declinedMail,
+  certificateDecisionMail,
   expiredMail,
   expiryWarningMail,
-  issuerAddedMail,
   issuerDerecognisedMail,
-  issuerNotAcceptedMail,
-  revokedMail,
-} from '../src/modules/certification/domain/decision-mail';
-import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
-import { applicationReceiptMail } from '../src/modules/sellers/domain/application-receipt-mail';
-import { changesRequestedMail as sellerChangesRequestedMail } from '../src/modules/sellers/domain/changes-requested-mail';
-import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
+  issuerRequestMail,
+} from '../src/modules/certification/application/seller-mails';
+import {
+  activityRequestMail,
+  aiAccessEnabledMail,
+  applicationReceiptMail,
+  changesRequestedMail,
+} from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import {
@@ -418,39 +416,50 @@ function sellerNoticeSamples(): Sample[] {
       account(
         `sellers-application-receipt${resubmission ? '-again' : ''}`,
         'sellers.application-receipt',
-        applicationReceiptMail({
-          resubmission,
-          submittedAt: '25 December 2026 at 11:00 am AEST',
-          signInPage: 'https://seller.au.mondapac.test/sign-in',
-        }),
+        applicationReceiptMail(
+          {
+            resubmission,
+            submittedAt: '25 December 2026 at 11:00 am AEST',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
         resubmission ? 'again' : 'first',
       ),
     ),
     account(
       'sellers-changes-requested',
       'sellers.changes-requested',
-      sellerChangesRequestedMail({ signInPage: 'https://seller.au.mondapac.test/sign-in' }),
+      changesRequestedMail(
+        { signInPage: 'https://seller.au.mondapac.test/sign-in' },
+        NO_EDITED_TEXTS,
+      ),
     ),
-    account('sellers-ai-access-enabled', 'sellers.ai-access-enabled', aiAccessEnabledMail()),
+    account(
+      'sellers-ai-access-enabled',
+      'sellers.ai-access-enabled',
+      aiAccessEnabledMail(NO_EDITED_TEXTS),
+    ),
     account(
       'sellers-activity-request-approved',
       'sellers.activity-request.approved',
-      activityRequestMail({
-        outcome: 'approved',
-        main: 'Grocery',
-        others: ['Butcher'],
-        reason: null,
-      }),
+      activityRequestMail(
+        { outcome: 'approved', main: 'Grocery', others: ['Butcher'], reason: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'sellers-activity-request-turned-down',
       'sellers.activity-request.turned-down',
-      activityRequestMail({
-        outcome: 'turned-down',
-        main: 'Butcher',
-        others: [],
-        reason: 'Please add your food business licence to your documents first.',
-      }),
+      activityRequestMail(
+        {
+          outcome: 'turned-down',
+          main: 'Butcher',
+          others: [],
+          reason: 'Please add your food business licence to your documents first.',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'notifications-support-message',
@@ -466,51 +475,79 @@ function sellerNoticeSamples(): Sample[] {
     account(
       'certification-approved',
       'certification.decision.approved',
-      approvedMail({ typeCode: 'halal' }),
+      certificateDecisionMail(
+        { decision: 'approved', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-changes-requested',
       'certification.decision.changes-requested',
-      changesRequestedMail({ typeCode: 'halal', reasonLabel: 'The scan is not readable' }),
+      certificateDecisionMail(
+        {
+          decision: 'changes-requested',
+          typeCode: 'halal',
+          reasonLabel: 'The scan is not readable',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-declined',
       'certification.decision.declined',
-      declinedMail({ typeCode: 'halal', reasonLabel: null }),
+      certificateDecisionMail(
+        { decision: 'declined', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-revoked',
       'certification.decision.revoked',
-      revokedMail({ typeCode: 'halal', reasonLabel: 'The issuer withdrew it' }),
+      certificateDecisionMail(
+        { decision: 'revoked', typeCode: 'halal', reasonLabel: 'The issuer withdrew it' },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-issuer-added',
       'certification.issuer-request.issuer-added',
-      issuerAddedMail({ typeCode: 'halal' }),
+      issuerRequestMail(
+        { outcome: 'issuer-added', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-issuer-not-accepted',
       'certification.issuer-request.not-accepted',
-      issuerNotAcceptedMail({ typeCode: 'halal', reasonLabel: null }),
+      issuerRequestMail(
+        { outcome: 'not-accepted', typeCode: 'halal', reasonLabel: null },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-expiry-warning',
       'certification.expiry.warning',
-      expiryWarningMail({
-        typeCode: 'halal',
-        expiryDate: '31 December 2026',
-        submitBy: '17 December 2026',
-      }),
+      expiryWarningMail(
+        {
+          typeCode: 'halal',
+          expiryDate: '31 December 2026',
+          submitBy: '17 December 2026',
+        },
+        NO_EDITED_TEXTS,
+      ),
     ),
     account(
       'certification-expired',
       'certification.expiry.expired',
-      expiredMail({ typeCode: 'halal', expiryDate: '31 December 2026' }),
+      expiredMail({ typeCode: 'halal', expiryDate: '31 December 2026' }, NO_EDITED_TEXTS),
     ),
     account(
       'certification-issuer-derecognised',
       'certification.issuer-derecognised',
-      issuerDerecognisedMail({ typeCode: 'halal', issuerName: 'Example Halal Council' }),
+      issuerDerecognisedMail(
+        { typeCode: 'halal', issuerName: 'Example Halal Council' },
+        NO_EDITED_TEXTS,
+      ),
     ),
   );
   return samples;

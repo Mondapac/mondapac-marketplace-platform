@@ -13,6 +13,7 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MAIL_TRANSPORT, type MailTransport } from '../../../platform/mail/mail-transport';
+import { MAIL_TEXTS, type MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
@@ -227,6 +228,7 @@ export const reviewProviders: readonly Provider[] = [
       CERTIFICATE_REVIEW_REPOSITORY,
       SELLER_OWNER_CONTACT,
       MAIL_TRANSPORT,
+      MAIL_TEXTS,
       CERTIFICATION_MAIL_POLICY,
       REVIEW_POLICY_PROVIDER,
     ],
@@ -235,6 +237,7 @@ export const reviewProviders: readonly Provider[] = [
       reviews: CertificateReviewRepository,
       contacts: SellerOwnerContact,
       transport: MailTransport,
+      mailTexts: MailTextsReader,
       mailPolicy: CertificationMailPolicy,
       policies: ReviewPolicyProvider,
     ): DecisionMailDependencies => ({
@@ -242,6 +245,7 @@ export const reviewProviders: readonly Provider[] = [
       reviews,
       contacts,
       transport,
+      mailTexts,
       mailPolicy,
       policies,
     }),

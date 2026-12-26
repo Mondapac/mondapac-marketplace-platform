@@ -23,7 +23,7 @@ import {
   type MailTextWarning,
 } from '../../../platform/mail/texts/edited-text';
 import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
-import type { MailTopic, TypedMailId } from '../../../platform/mail/texts/mail-registry';
+import type { MailTopic, MailWithPartsId } from '../../../platform/mail/texts/mail-registry';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import { MailTextsTested, MAX_MAILS_PER_TEST } from '../domain/audit';
@@ -111,7 +111,7 @@ function sampleMail(
       ? undefined
       : chosen?.messages;
   // Typed, because it has parts.
-  return composeInForce(mailId as TypedMailId, stateId, texts.samples, translated, {
+  return composeInForce(mailId as MailWithPartsId, stateId, texts.samples, translated, {
     of: () => own,
   });
 }
