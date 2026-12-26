@@ -580,6 +580,14 @@ const CHECK: PublishCheck = {
       worse: false,
     },
     { part: 'lifeCycle', key: 'graceDays', before: 14, after: 7, better: false, worse: true },
+    {
+      part: 'lifeCycle',
+      key: 'reminderDays',
+      before: [30, 7],
+      after: [],
+      better: false,
+      worse: false,
+    },
   ],
   members: 58,
   everyoneElse: false,
@@ -615,6 +623,7 @@ describe('publishing a plan', () => {
     expect(within(dialog).getByText('Better for members')).toBeTruthy();
     expect(within(dialog).getByText('Worse for members')).toBeTruthy();
     expect(within(dialog).getByText(/^14 days to/)).toBeTruthy();
+    expect(within(dialog).getByText(/^30, 7 to/)).toBeTruthy();
     expect(within(dialog).getByText(/58 members are on this plan/)).toBeTruthy();
     const go = within(dialog).getByRole('button', { name: 'Publish' });
     fireEvent.click(go);

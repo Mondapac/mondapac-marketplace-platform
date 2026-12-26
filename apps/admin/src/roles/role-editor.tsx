@@ -16,10 +16,11 @@ import {
   toast,
   useLiveErrors,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
+import { listText } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   isNoteFailure,
@@ -70,6 +71,7 @@ export function RoleEditor({
   readonly initialName: string;
   readonly initialKeys: readonly string[];
 }) {
+  const locale = useLocale();
   const t = useTranslations('identity.roles');
   const root = useTranslations();
   const chrome = useSettingsChrome();
@@ -362,12 +364,12 @@ export function RoleEditor({
             <p>
               {onlySaved.length === 0
                 ? t('conflict.saved-none')
-                : t('conflict.saved-only', { keys: onlySaved.map(labelOf).join(', ') })}
+                : t('conflict.saved-only', { keys: listText(onlySaved.map(labelOf), locale) })}
             </p>
             <p>
               {onlyDraft.length === 0
                 ? t('conflict.yours-none')
-                : t('conflict.yours-only', { keys: onlyDraft.map(labelOf).join(', ') })}
+                : t('conflict.yours-only', { keys: listText(onlyDraft.map(labelOf), locale) })}
             </p>
           </div>
         ) : null}

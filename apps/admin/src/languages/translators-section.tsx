@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, ConfirmAction, Menu, SettingsSection, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel, listText } from '../shared/intl.ts';
 import { languageProblemOf } from './errors.ts';
 import { TranslatorScopeDialog } from './translator-scope-dialog.tsx';
 import {
@@ -35,6 +36,7 @@ export function TranslatorsSection({
   readonly languages: readonly MarketLanguage[];
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('languages.translators');
   const surfaceName = useTranslations('languages.surface');
   const errors = useTranslations('languages.error');
@@ -59,8 +61,10 @@ export function TranslatorsSection({
   // Without the accounts a row still has to be told from the others: the end of its id.
   const nameOf = (accountId: string) =>
     personOf(accountId)?.name ?? t('unknown-person', { id: accountId.slice(-6) });
-  const languageName = (code: string) =>
-    languages.find((language) => language.code === code)?.englishName ?? code;
+  const nameOfLanguage = (code: string) => {
+    const language = languages.find((each) => each.code === code);
+    return language === undefined ? code : languageLabel(language, locale);
+  };
   const addable = (people ?? []).filter(
     (each) =>
       each.active &&
@@ -187,11 +191,14 @@ export function TranslatorsSection({
                           </td>
                           <td className="px-3 py-3 align-top text-fg max-sm:block max-sm:p-0">
                             <span className="text-fg-muted sm:sr-only">{t('col.languages')}: </span>
-                            {scope.languages.map(languageName).join(', ')}
+                            {listText(scope.languages.map(nameOfLanguage), locale)}
                           </td>
                           <td className="px-3 py-3 align-top text-fg max-sm:block max-sm:p-0">
                             <span className="text-fg-muted sm:sr-only">{t('col.places')}: </span>
-                            {scope.surfaces.map((surface) => surfaceName(surface)).join(', ')}
+                            {listText(
+                              scope.surfaces.map((surface) => surfaceName(surface)),
+                              locale,
+                            )}
                           </td>
                           <td className="px-3 py-3 text-end align-top max-sm:absolute max-sm:end-3 max-sm:top-3 max-sm:p-0">
                             {own ? (

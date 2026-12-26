@@ -582,8 +582,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 
 ## Seller sign-up with an emailed code (ADR-0071 decision 6; seller sign-up PR 1.1, 2026-12-25)
 
-API only. The public page, the panel's code page and the end of the password on the public page are PR 1.2;
-until then `POST identity/seller/sign-up` with a password and its `ml1_` links work as before.
+The pages are in the next section. `POST identity/seller/sign-up` with a password and its `ml1_` links stay in
+the API: the test data loaders use them, and links in mails already sent must work.
 
 | Route under `identity/seller/sign-up/code` | Body | Answer |
 |---|---|---|
@@ -604,11 +604,10 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
   hourly number of its own (AU 100, our figure). When it is reached no code goes out and an error with
   `alarm: 'abuse'` is logged; an admin bell is FE-20261225-seller-code-cap-bell.
 - A request held by a limit (a second press within 45 seconds) gets the same answer with a reference that
-  opens nothing, and the first request still works. **For PR 1.2:** stop a double press on the public page, and
-  answer `reference.rejected` with "start again".
+  opens nothing, and the first request still works.
 - After the right code nobody else can end the request by asking for a code for the same address: until the
-  password is set or its window ends, such a request is held. **For PR 1.2:** someone who loses that browser
-  waits up to 30 minutes; say so. Disable double submit of the code: of two at once, one gets `code.expired`.
+  password is set or its window ends, such a request is held. Someone who loses that
+  browser waits up to 30 minutes. Of two checks of one code at once, one gets `code.expired`.
 - Accepted (Hassan, low): a reference that opens nothing tells a stranger who tries it that somebody asked for
   a code for this address a moment ago, or is choosing a password now. A used up mail limit looks the same.
 - Before seller sign-up opens in Australia (Hassan): a stranger can lock an address for 24 hours with ten
@@ -620,9 +619,7 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
   account is never changed, also when it was confirmed after the code was entered.
 - The sign-up switch is asked at the first step, at a new code and at the password step. Closed: 403
   `seller-sign-up.closed`.
-- **For PR 1.2:** the reference goes in the URL fragment; the panel posts it once and removes it from the
-  address bar. The page keeps its state for a reload in sessionStorage, as checkout does; there is no status
-  route. The panel's relay must pass the new cookie both ways.
+- There is no route that tells a page the state of a request.
 - Deploy: the migration first, then every API and worker node, before any page calls the routes: an old worker
   does not know the event of the mail.
 
@@ -632,3 +629,32 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
   system role for at least `SECOND_ADMIN_WAIT_HOURS` (72); enabling a disabled account
   starts the wait again (`accounts.enabled_at`). A custom role with the same keys does not count. Only
   `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").
+
+## Seller sign-up: the pages (seller sign-up PR 1.2, 2026-12-26)
+
+- `/sell` on the buyer site asks for the name and the email only. Its server action starts the request and
+  answers with the panel's `/sign-up/code#<reference>`; the origin is the one of `SELLER_SIGN_IN_URLS`. The
+  button stays busy until the browser has left, so a double press starts one request.
+- The panel's `/sign-up` is the same short form, for "Use another email" and "Start again".
+- `/sign-up/code` (`apps/seller/src/auth/sign-up-code.tsx`) takes the reference out of the address bar, posts
+  it once, and shows the six boxes, then "Choose a password". Saving it signs in and opens `/`, which sends a
+  new seller to the application. The panel's relay lists the five routes one by one; the old
+  `identity/seller/sign-up` is no longer one of them.
+- What the tab remembers (`pending-sign-up.ts`, sessionStorage `mp.pending-sign-up`): the step, the address
+  and times by the device's clock. Never the reference, the code or the password. A reload, or a phone that
+  drops the page during a visit to the mail app, comes back to the same step. It goes away at the end, or when
+  the API would refuse it. A locked address is remembered too, so a reload does not advise a new code.
+- A refused reference (second request within the gap): when this tab still has a sign-up open, the page names its
+  address and asks whether to go on, as it may be somebody else's. Otherwise "Let's start again". An address that has an account is told so only after the right code.
+- A reload after the last try shows the boxes again; the API then answers with the same message.
+- `useLinkToken` removes the fragment twice: at once, and again when the Next.js router listens, or the router's
+  next refresh would write the token back.
+- The page never says that a mail was held back, only the rule: a few codes an hour to one address.
+- Accepted for now (Hassan, low; FE-20261225-seller-code-cookie-swap): one browser has one sign-up cookie. A
+  link with somebody else's fresh reference ends the sign-up of the tab beside it, and of two tabs that both
+  entered a right code, the older one sets the password for the newer address.
+- The countdown is worked out from the time, not counted, so it is right after the phone slept.
+- Browser test: `packages/storefront-e2e/seller-onboarding.e2e.ts`, phone and desktop. The stack now runs the
+  seller panel, and signs the client address of the buyer site and the seller panel.
+- Deploy: every API node with PR 1.1 first, then the seller panel, then the buyer site. A `/sell` page opened
+  before the deploy fails its send once ("Please try again") and works after a reload.

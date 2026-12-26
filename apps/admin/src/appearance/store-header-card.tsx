@@ -2,24 +2,27 @@
 
 import { CheckboxRow, SettingRow, SettingSwitch, SettingsSection } from '@mondapac/ui';
 import { PLATFORM_LANGUAGES, platformLanguage } from '@mondapac/ui/languages';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { LANGUAGES_HREF } from '../languages/types.ts';
+import { languageLabel, listText, partsText } from '../shared/intl.ts';
 import { samePickerLanguages, type LookDraft } from './look-form.ts';
 import type { LookAnswer } from './look-types.ts';
 
 const P = 'appearance-settings.store-header';
 
 /** "Persian": a language as the panel names it; a code the platform does not know shows as it is. */
-export const languageName = (code: string): string => platformLanguage(code)?.englishName ?? code;
+export const pickerLanguageName = (code: string, locale: string): string => {
+  const language = platformLanguage(code);
+  return language === null ? code : languageLabel(language, locale);
+};
 
 /** "Persian · فارسی": the name on a row, with the language's own name when it differs. */
-function rowName(code: string): string {
+function rowName(code: string, locale: string): string {
   const language = platformLanguage(code);
   if (language === null) return code;
-  return language.nativeName === language.englishName
-    ? language.englishName
-    : `${language.englishName} · ${language.nativeName}`;
+  const name = languageLabel(language, locale);
+  return language.nativeName === name ? name : partsText([name, language.nativeName], locale);
 }
 
 /**
@@ -40,6 +43,7 @@ export function StoreHeaderCard({
   readonly setDraft: (patch: (d: LookDraft) => LookDraft) => void;
   readonly canManage: boolean;
 }) {
+  const locale = useLocale();
   const t = useTranslations(P);
   const on = draft.languagePicker;
   const ticked = new Set(draft.pickerLanguages);
@@ -55,7 +59,7 @@ export function StoreHeaderCard({
       ? []
       : PLATFORM_LANGUAGES.filter(
           (l) => !saved.siteLanguages!.includes(l.code) && !ticked.has(l.code),
-        ).map((l) => l.englishName);
+        ).map((l) => languageLabel(l, locale));
 
   const toggle = (code: string) =>
     setDraft((d) => ({
@@ -104,7 +108,7 @@ export function StoreHeaderCard({
         <div className="flex flex-col gap-2.5 max-lg:gap-0">
           {fallback === undefined ? null : (
             <CheckboxRow
-              label={rowName(fallback)}
+              label={rowName(fallback, locale)}
               help={t('languages.always')}
               checked
               disabled
@@ -115,7 +119,7 @@ export function StoreHeaderCard({
             <CheckboxRow
               key={code}
               touch
-              label={rowName(code)}
+              label={rowName(code, locale)}
               disabled={!canManage || !on}
               checked={ticked.has(code)}
               onChange={() => toggle(code)}
@@ -127,14 +131,19 @@ export function StoreHeaderCard({
           </p>
           {resting.length === 0 ? null : (
             <p className="text-sm text-fg-muted">
-              {t('languages.resting', { languages: resting.map(languageName).join(', ') })}
+              {t('languages.resting', {
+                languages: listText(
+                  resting.map((code) => pickerLanguageName(code, locale)),
+                  locale,
+                ),
+              })}
             </p>
           )}
           {unpublished.length === 0 && note !== 'languages.unreadable' ? null : (
             <p className="text-sm text-fg-muted">
               {unpublished.length === 0
                 ? null
-                : `${t('languages.unpublished', { languages: unpublished.join(', ') })} `}
+                : `${t('languages.unpublished', { languages: listText(unpublished, locale) })} `}
               <Link className="text-accent underline" href={LANGUAGES_HREF}>
                 {t('languages.open')}
               </Link>

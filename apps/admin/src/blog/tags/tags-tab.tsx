@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { useEditorLeave } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
 import { PagedSuperList } from '../../shared/paged-list/paged-super-list.tsx';
 import type {
   ListPagingMode,
@@ -25,7 +26,6 @@ import {
   VISIBILITY_FILTERS,
   deletePlan,
   errorKey,
-  languageName,
   mergeable,
   tagAddress,
   type AdminTag,
@@ -155,7 +155,12 @@ export function TagsTab({
       const skippedLine =
         skipped.length === 0
           ? undefined
-          : t('hide.skipped', { names: skipped.map((row) => row.name).join(', ') });
+          : t('hide.skipped', {
+              names: listText(
+                skipped.map((row) => row.name),
+                locale,
+              ),
+            });
       if (undo) {
         toast.success(words, skippedLine === undefined ? {} : { description: skippedLine });
         return;
@@ -265,7 +270,9 @@ export function TagsTab({
             cell: (row) => (
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold wrap-anywhere">{row.name}</span>
+                  <span className="font-semibold wrap-anywhere">
+                    <bdi>{row.name}</bdi>
+                  </span>
                   {row.state === 'merged' ? (
                     <Badge tone="neutral">
                       {row.mergedIntoName === null
@@ -283,8 +290,8 @@ export function TagsTab({
                     <Badge tone="info">{t('badge.similar', { name: row.similarTo.name })}</Badge>
                   ) : null}
                 </span>
-                <span className="text-sm text-fg-muted wrap-anywhere" dir="ltr">
-                  {tagAddress(row.slug)}
+                <span className="text-sm text-fg-muted wrap-anywhere">
+                  <bdi dir="ltr">{tagAddress(row.slug)}</bdi>
                 </span>
               </span>
             ),
@@ -299,10 +306,20 @@ export function TagsTab({
             header,
             cell: (row) => (
               <span className="flex flex-col">
-                <span>{Object.keys(row.names).map(languageName).join(' · ')}</span>
+                <span>
+                  {partsText(
+                    Object.keys(row.names).map((code) => languageName(code, locale)),
+                    locale,
+                  )}
+                </span>
                 {row.missingLocales.length > 0 ? (
                   <span className="text-sm text-fg-muted">
-                    {tl('missing', { codes: row.missingLocales.map(languageName).join(', ') })}
+                    {tl('missing', {
+                      codes: listText(
+                        row.missingLocales.map((code) => languageName(code, locale)),
+                        locale,
+                      ),
+                    })}
                   </span>
                 ) : null}
               </span>
@@ -448,7 +465,7 @@ export function TagsTab({
               label: tl('filter.name.missing'),
               options: locales.supported
                 .filter((code) => code !== locales.default)
-                .map((code) => ({ value: code, label: languageName(code) })),
+                .map((code) => ({ value: code, label: languageName(code, locale) })),
             },
           ]
         : []),
@@ -574,7 +591,10 @@ export function TagsTab({
                   ? {}
                   : {
                       description: t('bulk-delete.done-skipped', {
-                        names: skipped.map((row) => row.name).join(', '),
+                        names: listText(
+                          skipped.map((row) => row.name),
+                          locale,
+                        ),
                       }),
                     },
               );

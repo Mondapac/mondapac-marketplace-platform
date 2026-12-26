@@ -1,3 +1,5 @@
+import { localizedEntry } from '../shared/localized.ts';
+
 // Answers of the admin attribute reads (apps/api attribute-admin.dto.ts, attributes package A1).
 // Names and labels are what an administrator or the seed typed per locale: rendered as plain text.
 
@@ -261,16 +263,20 @@ export const ATTRIBUTE_TAB_HELP: Readonly<Record<DetailTab, string>> = {
 };
 
 /**
- * The English name of a locale's language ("Persian"), or the tag itself. The region shows only
+ * The name of a locale's language for the reader of the page ("Persian"), or the tag itself. The region shows only
  * when another of the Market's locales has the same language ("English (Australia)" next to
  * "English (United States)").
  */
-export function languageName(locale: string, supported: readonly string[] = []): string {
+export function languageName(
+  locale: string,
+  supported: readonly string[],
+  pageLocale: string,
+): string {
   const base = locale.split('-')[0] ?? locale;
   const shared = supported.some((other) => other !== locale && other.split('-')[0] === base);
   try {
     return (
-      new Intl.DisplayNames(['en'], { type: 'language', languageDisplay: 'standard' }).of(
+      new Intl.DisplayNames([pageLocale], { type: 'language', languageDisplay: 'standard' }).of(
         shared ? locale : base,
       ) ?? locale
     );
@@ -279,20 +285,15 @@ export function languageName(locale: string, supported: readonly string[] = []):
   }
 }
 
-/** Right-to-left scripts type and show right to left (plan 8). */
-export function directionOf(locale: string): 'rtl' | 'ltr' {
-  return /^(fa|ar|he|ur|ps|ckb|dv|yi)(-|$)/.test(locale) ? 'rtl' : 'ltr';
-}
+export { directionOf } from '@mondapac/ui/format';
 
-/** The text in this locale, else in the Market's default, else the code. */
+/** The text for the reader of the page (their language, else English, else any), else the code. */
 export function textIn(
   text: Localized | null | undefined,
-  locale: string,
-  fallbackLocale: string,
+  pageLocale: string,
   fallback: string,
 ): string {
-  if (text === null || text === undefined) return fallback;
-  return text[locale] ?? text[fallbackLocale] ?? fallback;
+  return localizedEntry(text ?? undefined, pageLocale)?.text ?? fallback;
 }
 
 /** The requests to relax an attribute waiting for a second administrator (attributes A2). */

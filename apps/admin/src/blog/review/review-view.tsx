@@ -188,7 +188,7 @@ export function ReviewView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold outline-none">
-            {shown?.content.title ?? t('untitled')}
+            <bdi>{shown?.content.title ?? t('untitled')}</bdi>
           </h2>
           <p className="text-sm text-fg-muted">
             {tc(`kind.${post.kind}`)}

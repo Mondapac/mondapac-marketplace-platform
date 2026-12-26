@@ -17,7 +17,7 @@ import {
   toast,
   useLiveErrors,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import {
@@ -45,6 +45,7 @@ import {
   type Rule,
   type Selection,
 } from './types.ts';
+import { listText, partsText } from '../shared/intl.ts';
 
 const P = 'fleets';
 const DEFAULT_OPTION = '';
@@ -69,6 +70,7 @@ export function FleetSelectionPanel({
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations();
   const chrome = useSettingsChrome();
   const [selection, setSelection] = useState(initial);
@@ -401,7 +403,7 @@ export function FleetSelectionPanel({
         <SettingsSection
           title={t(`${P}.active.title`)}
           description={t(`${P}.active.intro`, {
-            order: selection.defaultOrder.map(nameOf).join(', '),
+            order: listText(selection.defaultOrder.map(nameOf), pageLocale),
           })}
         >
           {METHODS.map((method) => (
@@ -481,19 +483,22 @@ export function FleetSelectionPanel({
                       tabIndex={-1}
                       className="text-base font-medium outline-none"
                     >
-                      {model.name}
+                      <bdi>{model.name}</bdi>
                     </h3>
                     <Badge tone="info">{t(`${P}.kind.${model.rule.kind}`)}</Badge>
                   </div>
-                  <p className="text-sm text-fg-muted">{summaryOf(model.rule, nameOf, t)}</p>
+                  <p className="text-sm text-fg-muted">
+                    {summaryOf(model.rule, nameOf, t, pageLocale)}
+                  </p>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm">
                       {activeFor.length === 0
                         ? t(`${P}.models.unused`)
                         : t(`${P}.models.used`, {
-                            methods: activeFor
-                              .map((method) => t(`${P}.method.${method}`))
-                              .join(', '),
+                            methods: listText(
+                              activeFor.map((method) => t(`${P}.method.${method}`)),
+                              pageLocale,
+                            ),
                           })}
                     </p>
                     {canManage ? (
@@ -545,9 +550,10 @@ export function FleetSelectionPanel({
           problem={formProblem}
           activeNote={
             editing.kind === 'edit' && methodsOf(editing.model).length > 0
-              ? methodsOf(editing.model)
-                  .map((method) => t(`${P}.method.${method}`))
-                  .join(', ')
+              ? listText(
+                  methodsOf(editing.model).map((method) => t(`${P}.method.${method}`)),
+                  pageLocale,
+                )
               : null
           }
           reviewed={reviewed}
@@ -588,9 +594,10 @@ export function FleetSelectionPanel({
           <p>
             {t(`${P}.confirm.edit-body`, {
               name: editing.model.name,
-              methods: methodsOf(editing.model)
-                .map((method) => t(`${P}.method.${method}`))
-                .join(', '),
+              methods: listText(
+                methodsOf(editing.model).map((method) => t(`${P}.method.${method}`)),
+                pageLocale,
+              ),
             })}
           </p>
         ) : (
@@ -636,6 +643,7 @@ function summaryOf(
   rule: Rule,
   nameOf: (fleet: FleetCode) => string,
   t: (key: string, values?: Record<string, string | number>) => string,
+  pageLocale: string,
 ): string {
   if (rule.kind === 'cheapest') return t(`${P}.summary.cheapest`);
   if (rule.kind === 'weighted') {
@@ -646,6 +654,10 @@ function summaryOf(
     });
   }
   return t(`${P}.summary.fixed_priority`, {
-    order: (rule.order ?? []).map((fleet, index) => `${index + 1}. ${nameOf(fleet)}`).join('  '),
+    order: partsText(
+      (rule.order ?? []).map((fleet, index) => `${index + 1}. ${nameOf(fleet)}`),
+      pageLocale,
+      '  ',
+    ),
   });
 }

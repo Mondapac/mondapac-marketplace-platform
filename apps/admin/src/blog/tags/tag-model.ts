@@ -248,12 +248,3 @@ export function errorKey(status: number, code: string): string {
       return status === 0 || status >= 500 ? 'unreachable' : 'unknown';
   }
 }
-
-/** A language's name in English ("English (Australia)"), or its code when it has none. */
-export function languageName(code: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}

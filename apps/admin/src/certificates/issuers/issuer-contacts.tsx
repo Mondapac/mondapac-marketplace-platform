@@ -86,7 +86,9 @@ export function IssuerContacts({
             >
               <div className="min-w-0 flex-1 basis-48">
                 <p className="text-sm text-fg-muted">{t(`kind.${contact.kind}`)}</p>
-                <p className="wrap-anywhere">{contact.value}</p>
+                <p className="wrap-anywhere">
+                  <bdi dir="ltr">{contact.value}</bdi>
+                </p>
               </div>
               {canEdit ? (
                 <Button

@@ -1,11 +1,12 @@
 'use client';
 
 import { SuperTable, type RowSelectionState, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import type { OptionalColumn } from './activity-columns.ts';
 import { actionWords, fieldWords, type ActivityRow } from './activity-types.ts';
+import { listText } from '../../shared/intl.ts';
 
 /**
  * The rows of one page, from one column definition (`SuperTable`): a box to select the row, when,
@@ -28,11 +29,14 @@ export function ActivityTable({
   readonly empty?: ReactNode;
   readonly skeletonRows?: number;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('sellers.activity');
 
   const who = (row: ActivityRow): ReactNode => (
     <>
-      <span>{row.actor.name ?? t(`actor.${row.actor.kind}`)}</span>
+      <span>
+        <bdi>{row.actor.name ?? t(`actor.${row.actor.kind}`)}</bdi>
+      </span>
       {row.actingAs ? (
         <span className="block text-xs text-fg-muted">{t('acting-as-note')}</span>
       ) : null}
@@ -77,7 +81,7 @@ export function ActivityTable({
         row.fields.length === 0 ? (
           <span className="text-fg-muted">{t('no-fields')}</span>
         ) : (
-          <span className="wrap-anywhere">{row.fields.map(fieldWords).join(', ')}</span>
+          <span className="wrap-anywhere">{listText(row.fields.map(fieldWords), pageLocale)}</span>
         ),
     },
     ...columns.map((column): SuperColumn<ActivityRow> => ({

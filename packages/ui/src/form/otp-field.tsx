@@ -105,7 +105,11 @@ export function OtpField({
 
   function onInput(index: number, event: ChangeEvent<HTMLInputElement>) {
     if (readOnly) return;
-    const typed = event.target.value.replace(/\D/g, '');
+    let typed = event.target.value.replace(/\D/g, '');
+    // A soft keyboard (Android) sends no key event: typing in a filled box gives its old digit and
+    // the new one, in either order. Only the new one counts.
+    const old = digits[index];
+    if (old && typed.length === 2) typed = typed[0] === old ? typed.slice(1) : typed.slice(0, 1);
     if (typed === '') {
       const next = [...digits];
       next[index] = '';
@@ -166,7 +170,8 @@ export function OtpField({
       <span id={`${id}-label`} className="text-sm font-medium text-fg">
         {label}
       </span>
-      <div dir="ltr" className="flex gap-2">
+      {/* On the narrowest phones (320 px) the boxes stay about 42 px wide: six of 44 do not fit. */}
+      <div dir="ltr" className="flex gap-1 min-[360px]:gap-2">
         {digits.map((digit, index) => (
           <input
             // The boxes are positional and never reorder.

@@ -21,6 +21,7 @@ import { useSelectLabels } from '../attributes/select-labels.ts';
 import { BlockedWordsWarning } from '../content/blocked-words-warning.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { listText, partsText } from '../shared/intl.ts';
 import { PickedList } from '../shared/picker/picked-list.tsx';
 import { shortId } from '../shared/short-id.ts';
 import { searchSettingsProblemOf } from './errors.ts';
@@ -77,13 +78,15 @@ export function SiteSearchPanel({
     () => new Set((categories ?? []).filter((row) => row.inMenu).map((row) => row.id)),
     [categories],
   );
+  const pathText = (id: string): string | undefined => {
+    const path = paths.get(id);
+    return path === undefined ? undefined : partsText(path, locale, ' › ');
+  };
   const nameOf = (entry: PopularEntry): string =>
     entry.kind === 'word'
       ? entry.text
       : t(`${P}.popular.category`, {
-          name:
-            paths.get(entry.id)?.join(' › ') ??
-            t(`${P}.popular.unknown-category`, { id: shortId(entry.id) }),
+          name: pathText(entry.id) ?? t(`${P}.popular.unknown-category`, { id: shortId(entry.id) }),
         });
 
   const form = useSettingsForm<SearchSettingsAnswer, Draft>({
@@ -102,8 +105,8 @@ export function SiteSearchPanel({
             {
               key: 'popular',
               label: t(`${P}.popular.title`),
-              saved: saved.popular.map(nameOf).join(', ') || t(`${P}.popular.none`),
-              yours: draft.map(nameOf).join(', ') || t(`${P}.popular.none`),
+              saved: listText(saved.popular.map(nameOf), locale) || t(`${P}.popular.none`),
+              yours: listText(draft.map(nameOf), locale) || t(`${P}.popular.none`),
             },
           ],
   });
@@ -136,7 +139,7 @@ export function SiteSearchPanel({
     return {
       value: id,
       label: path.at(-1) ?? t(`${P}.popular.unknown-category`, { id: shortId(id) }),
-      ...(path.length > 1 ? { description: path.slice(0, -1).join(' › ') } : {}),
+      ...(path.length > 1 ? { description: partsText(path.slice(0, -1), locale, ' › ') } : {}),
       ...(categories !== null && !live.has(id) ? { note: t(`${P}.popular.hidden`) } : {}),
     };
   };

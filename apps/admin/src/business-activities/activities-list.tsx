@@ -26,6 +26,8 @@ import {
   type CategoryTree,
   type Locales,
 } from './types.ts';
+import { dateFormat, listText, numberFormat } from '../shared/intl.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 /**
  * A row with the counts the list adds and what the API names the caller may do on it: `edit`,
@@ -65,7 +67,6 @@ export function ActivitiesList({
   marketId,
   zone,
   csrfToken,
-  locale,
   onOpen,
   onLocales,
   refreshKey,
@@ -81,8 +82,6 @@ export function ActivitiesList({
   readonly csrfToken: string;
   /** The IANA zone of the table's times and of the Created presets (ADR-0005). */
   readonly zone: string;
-  /** The Market's default locale (names are shown in it), once the first answer told it. */
-  readonly locale: string;
   readonly onOpen: (dialog: ActivityDialog) => void;
   readonly onLocales: (locales: Locales) => void;
   readonly refreshKey: number;
@@ -92,10 +91,13 @@ export function ActivitiesList({
   const t = useTranslations('business-activities');
   const tl = useTranslations('business-activities.list');
   const router = useRouter();
-  const nameOf = useCallback((row: ActivityRow): string => row.names[locale] ?? row.code, [locale]);
-  const categories = useCategoryOptions();
   const intlLocale = useLocale();
-  const number = useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
+  const nameOf = useCallback(
+    (row: ActivityRow): string => localizedEntry(row.names, intlLocale)?.text ?? row.code,
+    [intlLocale],
+  );
+  const categories = useCategoryOptions();
+  const number = useMemo(() => numberFormat(intlLocale, {}), [intlLocale]);
   const count = useCallback(
     (value: number | null) => (value === null ? t('not-set') : number.format(value)),
     [t, number],
@@ -140,7 +142,9 @@ export function ActivitiesList({
             header,
             primary: true,
             cell: (row) => (
-              <span className="font-semibold wrap-anywhere text-fg">{nameOf(row)}</span>
+              <span className="font-semibold wrap-anywhere text-fg">
+                <bdi>{nameOf(row)}</bdi>
+              </span>
             ),
           };
         case 'status':
@@ -153,7 +157,15 @@ export function ActivitiesList({
             ),
           };
         case 'code':
-          return { id, header, cell: (row) => <span className="wrap-anywhere">{row.code}</span> };
+          return {
+            id,
+            header,
+            cell: (row) => (
+              <span className="wrap-anywhere">
+                <bdi>{row.code}</bdi>
+              </span>
+            ),
+          };
         case 'categories':
           return {
             id,
@@ -164,7 +176,7 @@ export function ActivitiesList({
               const more = names.length - CATEGORY_NAMES_SHOWN;
               return (
                 <span className="wrap-anywhere">
-                  {names.slice(0, CATEGORY_NAMES_SHOWN).join(', ')}
+                  {listText(names.slice(0, CATEGORY_NAMES_SHOWN), intlLocale)}
                   {more > 0 ? (
                     <span className="text-fg-muted">{` ${tl('more-categories', { count: more })}`}</span>
                   ) : null}
@@ -199,7 +211,7 @@ export function ActivitiesList({
             header,
             cell: (row) => (
               <time dateTime={row.updatedAt}>
-                {new Date(row.updatedAt).toLocaleDateString(intlLocale, { timeZone: zone })}
+                {dateFormat(intlLocale, { timeZone: zone }).format(new Date(row.updatedAt))}
               </time>
             ),
           };
@@ -209,7 +221,7 @@ export function ActivitiesList({
             header,
             cell: (row) => (
               <time dateTime={row.createdAt}>
-                {new Date(row.createdAt).toLocaleDateString(intlLocale, { timeZone: zone })}
+                {dateFormat(intlLocale, { timeZone: zone }).format(new Date(row.createdAt))}
               </time>
             ),
           };
@@ -221,7 +233,9 @@ export function ActivitiesList({
               row.description === null ? (
                 <span aria-label={t('not-set')}>{'—'}</span>
               ) : (
-                <span className="line-clamp-2 wrap-anywhere">{row.description}</span>
+                <span className="line-clamp-2 wrap-anywhere">
+                  <bdi>{row.description}</bdi>
+                </span>
               ),
           };
         default:

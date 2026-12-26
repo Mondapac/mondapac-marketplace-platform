@@ -155,10 +155,12 @@ export function ShowcasesList({
                     href={showcasePath(row.id)}
                     className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                   >
-                    {row.internalName}
+                    <bdi>{row.internalName}</bdi>
                   </a>
                 ) : (
-                  <span className="font-semibold wrap-anywhere">{row.internalName}</span>
+                  <span className="font-semibold wrap-anywhere">
+                    <bdi>{row.internalName}</bdi>
+                  </span>
                 )}
                 {row.hasDraft && row.status !== 'draft' ? (
                   <span className="text-sm text-fg-muted">{tl('has-draft')}</span>

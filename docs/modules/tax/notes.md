@@ -114,3 +114,9 @@ an admin sets are ADR-0039, amended by ADR-0073.
   instant; a corrected period is left out there, so an old instant can answer differently after a correction.
 - Orders are not recomputed. Whoever issues documents for old orders must use what is frozen on the order, or decide
   about the difference: the change records how many paid orders lie in the changed time.
+
+## The sellers' tax is recorded for the report (tax section PR 2.1, 26 Dec 2026)
+
+`reporting` keeps the frozen tax and the frozen registration of every paid seller order and succeeded refund of goods, on the
+seller's own day. It asks `tax` for nothing. Rules and what PRs 2.2 and 2.3 need: docs/modules/reporting/notes.md, "Sellers' tax per
+sale and refund".

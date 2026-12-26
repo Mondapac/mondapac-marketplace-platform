@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, ConfirmAction, Dialog } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { PROMOTIONS_LIST_PATH, type PromotionRow } from '../promotions/types.ts';
+import { partsText } from '../shared/intl.ts';
 import { PickerField, serverOf } from '../shared/picker/picker-field.tsx';
 import {
   SEARCH_SIZE,
@@ -139,6 +140,7 @@ export function CampaignPromotionsDialog({
   readonly onStale: () => void;
 }) {
   const t = useTranslations('campaigns.dialog');
+  const locale = useLocale();
   const tp = useTranslations('promotions');
   const tk = useTranslations('picker');
   const command = useCampaignCommand(csrfToken);
@@ -177,7 +179,9 @@ export function CampaignPromotionsDialog({
       ? {}
       : {
           description:
-            row.code === null ? tp(`type.${row.type}`) : `${tp(`type.${row.type}`)} · ${row.code}`,
+            row.code === null
+              ? tp(`type.${row.type}`)
+              : partsText([tp(`type.${row.type}`), row.code], locale),
           // A note is a warning: only a promotion that will not run by itself gets one.
           ...(row.status === 'ACTIVE' || row.status === 'SCHEDULED'
             ? {}

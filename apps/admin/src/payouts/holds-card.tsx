@@ -25,7 +25,7 @@ import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../sales/sales-saved.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
 import { idSearchRoute, ID_SEARCH_MAX } from '../shared/id-search.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { listText, numberFormat, partsText } from '../shared/intl.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './holds/holds-saved.ts';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './holds/holds-columns.ts';
 import { HoldsColumnsPanel } from './holds/holds-columns-panel.tsx';
@@ -322,12 +322,15 @@ export function PayoutHoldsCard({
     `sort.${shownSort}.${shownDirection === defaultDirection() ? 'first' : 'second'}`,
   );
   // What a saved filter holds, in words (the save dialog shows it).
-  const summary = [
-    ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
-    ...(shownSort !== DEFAULT_QUERY.sort || shownDirection !== defaultDirection()
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+      ...(shownSort !== DEFAULT_QUERY.sort || shownDirection !== defaultDirection()
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+    ],
+    locale,
+  );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
   // After a hold is placed or released (or a refusal that shows the row is out of date) the list

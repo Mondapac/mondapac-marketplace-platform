@@ -4,6 +4,7 @@ import { Banner, PreviewModal, Select, type PreviewDevice } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { languageLabel, numberFormat } from '../../shared/intl.ts';
 import {
   showcaseTextPrefix,
   useShowcaseTranslations,
@@ -48,7 +49,7 @@ type Load =
 
 /** The amount of a Money (minor units) in the currency's own decimals. */
 function formatMoney(money: Money, locale: string): string {
-  const format = new Intl.NumberFormat(locale, { style: 'currency', currency: money.currency });
+  const format = numberFormat(locale, { style: 'currency', currency: money.currency });
   const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
   return format.format(Number(money.amount) / 10 ** digits);
 }
@@ -159,6 +160,8 @@ export function ShowcasePreview({
     const tiles = shown.tiles ?? [];
     const texts = previewTextsIn(showcaseId ?? '', answer.from, shown, chosen);
     const columns = device === 'mobile' ? 2 : 6;
+    // The drawing has the direction of the site it shows, not of the panel.
+    const drawn = { dir: chosen?.language.direction ?? 'ltr' } as const;
     return (
       <div
         className={`mx-auto flex min-w-0 flex-col gap-3 ${device === 'mobile' ? 'w-[390px] max-w-full' : 'w-full'}`}
@@ -173,7 +176,7 @@ export function ShowcasePreview({
                 { value: '', label: t('english') },
                 ...languages.map((each) => ({
                   value: each.language.code,
-                  label: each.language.englishName,
+                  label: languageLabel(each.language, locale),
                 })),
               ]}
               help={chosen === undefined ? undefined : t('language-note')}
@@ -184,7 +187,7 @@ export function ShowcasePreview({
         <div
           className="flex flex-col gap-0.5"
           {...(chosen === undefined
-            ? {}
+            ? { dir: 'ltr' }
             : { lang: chosen.language.code, dir: chosen.language.direction })}
         >
           <h3 className="m-0 text-base font-semibold">{texts.title ?? t('automatic-title')}</h3>
@@ -194,6 +197,7 @@ export function ShowcasePreview({
         </div>
         {tiles.length > 0 ? (
           <ul
+            {...drawn}
             className="m-0 grid list-none gap-3 p-0"
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
@@ -208,6 +212,7 @@ export function ShowcasePreview({
           </ul>
         ) : null}
         <ul
+          {...drawn}
           className="m-0 grid list-none gap-3 p-0"
           style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >

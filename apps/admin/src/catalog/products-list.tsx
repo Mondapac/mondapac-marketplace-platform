@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { READ_PERMISSION as READ_BRANDS } from '../brands/types.ts';
 import { BRANDS } from '../content/showcases/showcase-brand-field.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { numberFormat, partsText } from '../shared/intl.ts';
 import { useRowLookup } from '../shared/picker/picker-lookup.ts';
 import { ProductsBulk } from './products-bulk.tsx';
 import { ProductsColumnsPanel } from './products-columns-panel.tsx';
@@ -320,11 +320,14 @@ export function ProductsList({
     return label === null ? [] : [{ field, label }];
   });
 
-  const summary = [
-    t(`tab.${query.view}`),
-    ...(query.q === '' ? [] : [t('saved.summary-search', { q: query.q })]),
-    ...chips.map((chip) => chip.label),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`tab.${query.view}`),
+      ...(query.q === '' ? [] : [t('saved.summary-search', { q: query.q })]),
+      ...chips.map((chip) => chip.label),
+    ],
+    locale,
+  );
 
   const start = answer === null ? 0 : (answer.page - 1) * answer.pageSize;
   const sortName = t(`sort.field.${query.sort}`);

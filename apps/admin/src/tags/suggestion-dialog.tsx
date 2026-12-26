@@ -12,7 +12,7 @@ import {
   type SearchSelectLabels,
   type SearchSelectOption,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { suggestionProblemOf, type SuggestionProblem } from './suggestion-errors.ts';
@@ -32,6 +32,7 @@ import {
   type TopicPage,
   type TopicRow,
 } from './types.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 export type Decision = 'approve' | 'map' | 'reject';
 
@@ -63,6 +64,7 @@ export function SuggestionDialog({
   /** The decision was made, or the suggestion turned out stale (`why` names the error key). */
   readonly onSettled: (why?: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('tags.suggestions');
   const cancel = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
@@ -93,11 +95,10 @@ export function SuggestionDialog({
       setPicker('failed');
       return;
     }
-    const locale = result.body.locales.default;
     setOptions(
       result.body.items.map((row: TopicRow) => ({
         value: row.id,
-        label: row.names[locale] ?? row.slug,
+        label: localizedEntry(row.names, pageLocale)?.text ?? row.slug,
         description: t(`group.${row.group}`),
       })),
     );

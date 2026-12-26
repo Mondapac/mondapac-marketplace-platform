@@ -1,5 +1,6 @@
 import type { AttributeInput, AttributeInputs } from './draft-content.ts';
 import type { FormField } from './types.ts';
+import { listFormat } from '@mondapac/ui/format';
 
 /** What a draft still lacks before it can be published, in the order the page shows it. */
 export type Blocker = 'title' | 'category' | 'tax' | 'taxReason' | 'temperature' | 'details';
@@ -43,9 +44,5 @@ export function blockersOf(input: {
 
 /** "a, b and c" for the "To publish:" line. */
 export function listOf(items: readonly string[], locale: string): string {
-  try {
-    return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
-  } catch {
-    return items.join(', ');
-  }
+  return listFormat(locale, { type: 'conjunction' }).format(items);
 }

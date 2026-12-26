@@ -190,7 +190,7 @@ export function StartPicker({
               <Thumb kind={option.thumb} />
               <span className="min-w-0">
                 <span className="block text-sm font-medium wrap-anywhere text-fg">
-                  {option.name}
+                  <bdi>{option.name}</bdi>
                 </span>
                 <span className="block text-sm text-fg-muted">{option.help}</span>
               </span>

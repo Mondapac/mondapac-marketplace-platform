@@ -21,6 +21,8 @@ import { PrismaBackfillProgressStore } from './prisma-backfill-progress-store';
 import { PrismaAdminKpiReader } from './prisma-admin-kpi-reader';
 import { TODAY_READER, type TodayReader } from '../application/ports/today-reader';
 import { PrismaTodayReader } from './prisma-today-reader';
+import { SELLER_TAX_READER, type SellerTaxReader } from '../application/ports/seller-tax-reader';
+import { PrismaSellerTaxReader } from './prisma-seller-tax-reader';
 import { PrismaFactStore } from './prisma-fact-store';
 import { SELLER_KPI_READER, type SellerKpiReader } from '../application/ports/seller-kpi-reader';
 import { PrismaSellerKpiReader } from './prisma-seller-kpi-reader';
@@ -226,6 +228,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [FACT_STORE, ROLLUP_STORE, MARKET_ZONE],
     useFactory: (facts: FactStore, rollups: RollupStore, zone: MarketZone): FactRecorder =>
       new FactRecorder({ facts, rollups, zone }),
+  },
+  {
+    provide: SELLER_TAX_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerTaxReader => new PrismaSellerTaxReader(prisma),
   },
   {
     provide: LEDGER_FACT_STORE,

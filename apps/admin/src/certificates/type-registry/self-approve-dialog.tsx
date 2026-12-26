@@ -1,11 +1,12 @@
 'use client';
 
 import { Banner, Button, Dialog, TextAreaField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { ImpactState } from './impact-count.tsx';
 import { API_TYPES, REASON_MAX, type TypeProposal } from './types.ts';
 import { useTypeCall } from './use-type-call.ts';
+import { listText } from '../../shared/intl.ts';
 
 /** The words of a new type, and how many products and offers use them today. */
 export interface NewTypeWords {
@@ -14,11 +15,19 @@ export interface NewTypeWords {
 }
 
 function WordsLine({ terms, impact }: NewTypeWords) {
+  const pageLocale = useLocale();
   const t = useTranslations('certificates.types.self');
   if (terms.length === 0) return null;
   return (
     <p aria-live="polite" className="wrap-anywhere">
-      {t('words')} <span dir="auto">{terms.map((term) => `“${term}”`).join(', ')}</span>.{' '}
+      {t('words')}{' '}
+      <span dir="auto">
+        {listText(
+          terms.map((term) => `“${term}”`),
+          pageLocale,
+        )}
+      </span>
+      .{' '}
       {impact.kind === 'loading'
         ? t('impact-loading')
         : impact.kind === 'failed'

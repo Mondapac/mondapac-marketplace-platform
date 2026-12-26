@@ -140,7 +140,8 @@ export function TextField({
                     : 'rounded-md',
                   bad ? 'border-critical-solid' : 'border-line-input',
                 ].join(' '),
-            isPassword ? 'pe-20' : '',
+            // Room for the longest label ("Hide password"), so a long password never runs under it.
+            isPassword ? 'pe-36' : '',
             className ?? '',
           ]
             .filter(Boolean)

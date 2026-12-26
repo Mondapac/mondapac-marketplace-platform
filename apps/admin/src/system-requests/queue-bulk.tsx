@@ -96,7 +96,7 @@ export function QueueBulk({
     return row === undefined || isApproval(row) || row.risk !== 'low' || !has(row, 'approve');
   });
   const count = allMatching ? matchingTotal : ids.length;
-  const countLabel = countText(count, number);
+  const countLabel = countText(count, number, locale);
   // An action that waits for approval is applied on its own approval, never in bulk.
   const hasApproval = ids.some((id) => {
     const row = rowOf(id);
@@ -239,7 +239,7 @@ export function QueueBulk({
             </p>
             {canOfferAll && !allMatching ? (
               <Button variant="link" className="min-h-(--mp-size-control-sm)" onClick={onSelectAll}>
-                {t('select-all', { count: countText(matchingTotal, number) })}
+                {t('select-all', { count: countText(matchingTotal, number, locale) })}
               </Button>
             ) : null}
             <div className="ms-auto flex flex-wrap items-center gap-2">

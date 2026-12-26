@@ -118,7 +118,7 @@ export function SliderBulkDialog({
             <ul className="m-0 list-disc ps-5 text-sm">
               {sliders.slice(0, 10).map((slider) => (
                 <li key={slider.id} className="break-words">
-                  {slider.name}
+                  <bdi>{slider.name}</bdi>
                 </li>
               ))}
             </ul>

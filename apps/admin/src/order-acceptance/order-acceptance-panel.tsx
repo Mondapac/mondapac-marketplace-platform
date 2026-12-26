@@ -17,11 +17,12 @@ import {
   type FieldChange,
   type SaveResult,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { listText } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
   isNoteFailure,
@@ -164,6 +165,7 @@ export function OrderAcceptancePanel({
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations();
   const chrome = useSettingsChrome();
   // Every change asks a fresh two-step code first (settings.order-acceptance.change).
@@ -178,7 +180,7 @@ export function OrderAcceptancePanel({
   const shown = (code: Code, value: string) => {
     if (code === MODE_CODE) return t(`${P}.${MODE_CODE}.option.${value}`);
     if (code === DAYS_CODE) {
-      return [...daysOf(value)].map(dayName).join(', ') || t(`${P}.no-days`);
+      return listText([...daysOf(value)].map(dayName), locale) || t(`${P}.no-days`);
     }
     if (code === STORE_HOURS_CODE) return t(`${P}.${STORE_HOURS_CODE}.${value}`);
     return typedOf(code, value);

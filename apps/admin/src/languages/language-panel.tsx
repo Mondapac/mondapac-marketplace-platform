@@ -11,9 +11,10 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
+import { languageLabel } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { languageProblemOf } from './errors.ts';
 import { GateChecklist } from './gate-checklist.tsx';
@@ -58,6 +59,7 @@ export function LanguagePanel({
   /** `languages.translation.approve`: may sign the native reviewer's check. */
   readonly canSignNative?: boolean;
 }) {
+  const locale = useLocale();
   const t = useTranslations('languages');
   const errors = useTranslations('languages.error');
   const router = useRouter();
@@ -77,7 +79,7 @@ export function LanguagePanel({
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const title = languageTitle(language);
+  const title = languageTitle(language, locale);
   const checksLeft = language.isDefault ? 0 : (gate?.checksLeft ?? 6);
   const canRemove = canManage && language.state === 'draft' && !language.everPublished;
   const canTurnOff = canManage && language.state === 'published';
@@ -365,7 +367,7 @@ export function LanguagePanel({
       <ConfirmAction
         open={removing}
         level={2}
-        title={t('remove.title', { name: language.englishName ?? language.code })}
+        title={t('remove.title', { name: languageLabel(language, locale) })}
         body={t('remove.body')}
         rowName={language.code}
         confirmLabel={t('remove.confirm')}

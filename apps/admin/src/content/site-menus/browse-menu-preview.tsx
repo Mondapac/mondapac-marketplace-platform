@@ -49,6 +49,7 @@ export function browseShownOf(
 /**
  * A drawing of the Browse products panel as buyers get it from this draft: the shortcuts, the
  * categories (each opens its subcategories on the site) and the left menu's links at the end.
+ * Left to right in every panel language, as the English site it draws.
  */
 export function BrowseMenuPreview({
   document,
@@ -72,17 +73,20 @@ export function BrowseMenuPreview({
     <div
       aria-label={t('label')}
       role="group"
+      dir="ltr"
       className="mx-auto flex w-full max-w-[22rem] flex-col gap-3 rounded-lg border border-line bg-surface p-3"
     >
       <p className="m-0 flex items-center justify-between gap-2 text-sm font-semibold">
         {t('title')}
         <Icon name="x" />
       </p>
-      <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+      <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
         {t('shortcuts')}
       </p>
       {shortcuts.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">{t('no-shortcuts')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          <bdi>{t('no-shortcuts')}</bdi>
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {shortcuts.map((line) => (
@@ -98,11 +102,13 @@ export function BrowseMenuPreview({
           ))}
         </ul>
       )}
-      <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+      <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
         {t('categories')}
       </p>
       {categories.length === 0 ? (
-        <p className="m-0 text-sm text-fg-muted">{t('no-categories')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          <bdi>{t('no-categories')}</bdi>
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {categories.map((line) => (
@@ -111,18 +117,22 @@ export function BrowseMenuPreview({
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm"
             >
               <span className="min-w-0 break-words">{line.name}</span>
-              <Icon name="chevron-right" />
+              <Icon name="chevron-right" mirror={false} />
             </li>
           ))}
         </ul>
       )}
       {automatic && !document.categories.automatic ? (
-        <p className="m-0 text-xs text-fg-muted">{t('none-live')}</p>
+        <p className="m-0 text-xs text-fg-muted">
+          <bdi>{t('none-live')}</bdi>
+        </p>
       ) : null}
-      <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+      <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
         {t('more-from')}
       </p>
-      <p className="m-0 text-sm text-fg-muted">{t('left-links')}</p>
+      <p className="m-0 text-sm text-fg-muted">
+        <bdi>{t('left-links')}</bdi>
+      </p>
     </div>
   );
 }

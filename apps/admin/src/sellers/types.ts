@@ -101,6 +101,11 @@ export interface SellerSuperPage {
   /** Every service area of the Market, for the area filter. */
   readonly areas: readonly { readonly code: string; readonly name: string }[];
   readonly healthUnavailable: boolean;
+  /**
+   * Only with a filter of the seller map, null unless it asks who sells. `before-first-order`: the
+   * Market never had a paid order, so nobody is listed.
+   */
+  readonly selling?: 'known' | 'before-first-order' | null;
 }
 
 export const SELLER_LIST_PATH = 'sellers/admin/sellers/list';

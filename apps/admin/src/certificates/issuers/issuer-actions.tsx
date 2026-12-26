@@ -167,7 +167,9 @@ function ActivateDialog({
         <Banner tone="attention">{t('expert-note')}</Banner>
         <div>
           <p className="text-sm font-medium text-fg">{t('name-label')}</p>
-          <p className="wrap-anywhere">{issuer.displayName}</p>
+          <p className="wrap-anywhere">
+            <bdi>{issuer.displayName}</bdi>
+          </p>
           <p className="text-sm text-fg-muted">{t('name-help')}</p>
         </div>
         <TextField
@@ -232,9 +234,13 @@ export function ExpertApproval({
       {read && shown !== null ? (
         <dl className="text-sm">
           <dt className="text-fg-muted">{t('confirmed-by')}</dt>
-          <dd className="wrap-anywhere">{shown.confirmedBy}</dd>
+          <dd className="wrap-anywhere">
+            <bdi>{shown.confirmedBy}</bdi>
+          </dd>
           <dt className="mt-1 text-fg-muted">{t('reference')}</dt>
-          <dd className="wrap-anywhere">{shown.reference}</dd>
+          <dd className="wrap-anywhere">
+            <bdi>{shown.reference}</bdi>
+          </dd>
           <dd className="mt-1 text-fg-muted">{t('audited')}</dd>
         </dl>
       ) : canView ? (

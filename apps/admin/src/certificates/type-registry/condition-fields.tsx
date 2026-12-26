@@ -12,7 +12,6 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { useActivityName } from './activity-name.ts';
 import {
   conditionProblems,
@@ -25,6 +24,7 @@ import {
 import { RequirementDialog } from './requirement-dialog.tsx';
 import { SellerPreviewButton } from './seller-preview.tsx';
 import type { ActivityOption, ConditionLimits, TypeContent } from './types.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
 
 // The conditions of a certificate type in the New type and the change form (certificate structure
 // PR 1.2; design samples 2 and 3): who can apply, what the seller provides, validity, and the
@@ -136,13 +136,20 @@ export function ConditionFields({
     return {
       value: requirement.key,
       label: text?.title ?? requirement.key,
-      description: [
-        kindName(requirement.kind),
-        t(requirement.required ? 'required' : 'optional-answer'),
-      ].join(' · '),
+      description: partsText(
+        [kindName(requirement.kind), t(requirement.required ? 'required' : 'optional-answer')],
+        pageLocale,
+      ),
       ...(missing.length === 0
         ? {}
-        : { note: t('missing-in', { list: missing.map(languageName).join(', ') }) }),
+        : {
+            note: t('missing-in', {
+              list: listText(
+                missing.map((tag) => languageName(tag, pageLocale)),
+                pageLocale,
+              ),
+            }),
+          }),
     };
   };
   const reorder = <T extends { readonly key: string }>(list: readonly T[], keys: string[]): T[] =>
@@ -189,7 +196,10 @@ export function ConditionFields({
                 label={t('language')}
                 value={language}
                 onChange={(event) => setLanguage(event.target.value)}
-                options={locales.map((locale) => ({ value: locale, label: languageName(locale) }))}
+                options={locales.map((locale) => ({
+                  value: locale,
+                  label: languageName(locale, pageLocale),
+                }))}
               />
             </div>
           ) : (

@@ -415,7 +415,9 @@ export function PolicyForm({
             <ul className="flex flex-col gap-2">
               {changes.map((change) => (
                 <li key={change.path} className="text-sm wrap-anywhere">
-                  <span className="font-medium">{nameOf(change.path)}</span>
+                  <span className="font-medium">
+                    <bdi>{nameOf(change.path)}</bdi>
+                  </span>
                   <br />
                   <span className="text-fg-muted">{t('confirm.from')}</span> {basis(change.before)}
                   <br />

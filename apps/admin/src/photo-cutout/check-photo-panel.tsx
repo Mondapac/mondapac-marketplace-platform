@@ -1,7 +1,8 @@
 'use client';
 
 import { Banner, FileButton, SettingsSection } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import {
@@ -39,7 +40,7 @@ export function CheckPhotoPanel({
   readonly zone: string;
 }) {
   const t = useTranslations('photo-cutout.check');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<{ name: string; check: PhotoMarkCheck } | null>(null);
@@ -115,7 +116,7 @@ function CheckAnswer({
   readonly name: string;
   readonly check: PhotoMarkCheck;
   readonly zone: string;
-  readonly format: ReturnType<typeof useFormatter>;
+  readonly format: ReturnType<typeof usePanelFormat>;
 }) {
   const t = useTranslations('photo-cutout.check');
   if (check.result === 'none') {
@@ -144,7 +145,7 @@ function CheckAnswer({
             t('product-gone')
           ) : (
             <a className="underline" href={`/catalog/products/${owner.productId}`}>
-              {owner.productCode}
+              <bdi>{owner.productCode}</bdi>
             </a>
           )}
         </dd>

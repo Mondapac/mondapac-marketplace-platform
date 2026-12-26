@@ -1,4 +1,5 @@
 import type { WeeklyHours } from '@mondapac/ui';
+import { listText } from '../shared/intl.ts';
 import {
   GOODS_FIELDS,
   goodsKindOf,
@@ -28,6 +29,8 @@ export interface RuleWords {
   /** A calendar date (`YYYY-MM-DD`). */
   readonly day: (date: string) => string;
   readonly names?: RuleNames;
+  /** The page's own, for the lists of names. */
+  readonly locale: string;
 }
 
 const isWhole = (reward: Reward): boolean => reward.kind === 'PERCENT' && reward.bps === 10_000;
@@ -56,13 +59,13 @@ const groupOf = ({ names }: RuleWords): { readonly named: string; readonly group
     : { named: 'yes', group: names.group };
 
 /** The goods a promotion is for: by name where the names were read, else how many. */
-export function goodsWords(promotion: PromotionTerms, { t, names }: RuleWords): string {
+export function goodsWords(promotion: PromotionTerms, { t, names, locale }: RuleWords): string {
   const kind = goodsKindOf(promotion);
   if (kind === null) return t(promotion.seller === null ? 'goods.ALL' : 'goods.STORE');
   const count = promotion[GOODS_FIELDS[kind]].length;
   const goods = names?.goods ?? null;
   if (goods === null) return t(`goods.${kind}`, { count });
-  const listed = goods.join(', ');
+  const listed = listText(goods, locale);
   const more = count - goods.length;
   return t(`goods-named.${kind}`, {
     count,
@@ -155,7 +158,7 @@ export interface RuleRow {
 
 /** Who a promotion is for and its limits, as label and value; only the ones that say something. */
 export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly RuleRow[] {
-  const { t, money, percent } = words;
+  const { t, money, percent, locale } = words;
   const rows: RuleRow[] = [];
   const add = (key: string, value: string) => rows.push({ key, value });
   // Each coupon made from points has its own terms: only what holds for all of them is said.
@@ -181,7 +184,7 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   if (promotion.seller === null) {
     add('sellers', t('sellers', { count: promotion.sellerIds.length }));
   }
-  add('zones', promotion.zones.length === 0 ? t('any-zone') : promotion.zones.join(', '));
+  add('zones', promotion.zones.length === 0 ? t('any-zone') : listText(promotion.zones, locale));
   add(
     'total-uses',
     promotion.maxTotalUses === null ? t('no-limit') : t('count', { count: promotion.maxTotalUses }),

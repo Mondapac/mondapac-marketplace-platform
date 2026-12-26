@@ -1,7 +1,8 @@
 'use client';
 
+import { isolate } from '@mondapac/ui/format';
 import { Banner, Button, CheckboxRow, Dialog, Select, SkeletonRows, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import {
@@ -15,6 +16,7 @@ import {
 } from './add-sizes.ts';
 import { pickLabel } from './draft-content.ts';
 import { BASE, type FormField } from './types.ts';
+import { midSentence } from '../../shared/intl.ts';
 
 type Impact =
   | { readonly kind: 'loading' }
@@ -36,7 +38,6 @@ export function AddSizesDialog({
   fields,
   maxAxes,
   waiting,
-  defaultLocale,
   csrfToken,
   onClose,
   onDone,
@@ -48,12 +49,12 @@ export function AddSizesDialog({
   readonly maxAxes: number;
   /** A revision waits for review: Add sizes sets it aside. */
   readonly waiting: boolean;
-  readonly defaultLocale: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: () => void;
   readonly onStale: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm.addSizes');
   const candidates = axisCandidates(fields);
   const [impact, setImpact] = useState<Impact>({ kind: 'loading' });
@@ -96,7 +97,7 @@ export function AddSizesDialog({
   }, [open, productId]);
 
   const mustAgree = waiting || lateWaiting;
-  const nameOf = (field: FormField) => pickLabel(field.names, defaultLocale, field.code);
+  const nameOf = (field: FormField) => pickLabel(field.names, pageLocale, field.code);
   const ready =
     impact.kind === 'ready' &&
     axes.length >= 1 &&
@@ -232,7 +233,7 @@ export function AddSizesDialog({
             <CheckboxRow
               key={field.code}
               name={`axis.${field.code}`}
-              label={nameOf(field)}
+              label={isolate(nameOf(field), pageLocale)}
               checked={axes.includes(field.code)}
               disabled={!axes.includes(field.code) && axes.length >= maxAxes}
               onChange={(event) => toggle(field.code, event.target.checked)}
@@ -250,11 +251,11 @@ export function AddSizesDialog({
                 <Select
                   key={axis}
                   name={`value.${axis}`}
-                  label={t('value-of', { type: nameOf(field).toLocaleLowerCase(defaultLocale) })}
+                  label={t('value-of', { type: midSentence(nameOf(field), pageLocale) })}
                   placeholder={t('choose')}
                   options={field.options.map((option) => ({
                     value: option.code,
-                    label: pickLabel(option.labels, defaultLocale, option.code),
+                    label: isolate(pickLabel(option.labels, pageLocale, option.code), pageLocale),
                   }))}
                   value={values[axis] ?? ''}
                   onChange={(event) => setValues({ ...values, [axis]: event.target.value })}

@@ -93,25 +93,24 @@ describe('seller sign-up headers', () => {
 });
 
 describe('seller sign-up answers', () => {
-  const password = { typed: 'x'.repeat(20), maxLength: 128 };
+  const reference = `sr1_${'aB3-_'.repeat(9)}`;
 
   it('maps 202 to accepted and 429 to throttled with the wait', () => {
-    expect(mapSignUpAnswer('sign-up', 202, null, null)).toEqual({ kind: 'accepted' });
-    expect(mapSignUpAnswer('verification-email', 202, null, null)).toEqual({ kind: 'accepted' });
+    expect(mapSignUpAnswer(202, { reference }, null)).toEqual({ kind: 'accepted', reference });
     const throttled = { code: 'request.throttled', details: { retryAfterSeconds: 42 } };
-    expect(mapSignUpAnswer('sign-up', 429, throttled, '50')).toEqual({
+    expect(mapSignUpAnswer(429, throttled, '50')).toEqual({
       kind: 'throttled',
       retryAfterSeconds: 42,
     });
-    expect(mapSignUpAnswer('verification-email', 429, null, '50')).toEqual({
+    expect(mapSignUpAnswer(429, null, '50')).toEqual({
       kind: 'throttled',
       retryAfterSeconds: 50,
     });
-    expect(mapSignUpAnswer('sign-up', 429, null, null)).toEqual({
+    expect(mapSignUpAnswer(429, null, null)).toEqual({
       kind: 'throttled',
       retryAfterSeconds: 60,
     });
-    expect(mapSignUpAnswer('sign-up', 429, null, '999999')).toEqual({
+    expect(mapSignUpAnswer(429, null, '999999')).toEqual({
       kind: 'throttled',
       retryAfterSeconds: 3600,
     });
@@ -127,32 +126,17 @@ describe('seller sign-up answers', () => {
         ],
       },
     };
-    expect(mapSignUpAnswer('sign-up', 400, body, null)).toEqual({
+    expect(mapSignUpAnswer(400, body, null)).toEqual({
       kind: 'invalid',
       fields: { name: 'name-characters', email: 'email-format' },
     });
-    const rejected = (rule: string) => ({ code: 'password.rejected', details: { rule } });
-    expect(mapSignUpAnswer('sign-up', 400, rejected('common'), null, password)).toEqual({
-      kind: 'invalid',
-      fields: { password: 'password-common' },
-    });
-    expect(mapSignUpAnswer('sign-up', 400, rejected('contains-identity'), null, password)).toEqual({
-      kind: 'invalid',
-      fields: { password: 'password-identity' },
-    });
-    expect(mapSignUpAnswer('sign-up', 400, rejected('length'), null, password)).toEqual({
-      kind: 'invalid',
-      fields: { password: 'password-short' },
-    });
-    expect(
-      mapSignUpAnswer('sign-up', 400, rejected('length'), null, {
-        typed: 'x'.repeat(129),
-        maxLength: 128,
-      }),
-    ).toEqual({ kind: 'invalid', fields: { password: 'password-long' } });
   });
 
   it.each([
+    [202, null],
+    [202, {}],
+    [202, { reference: 'other' }],
+    [202, { reference: 'sr1_a#b' }],
     [400, { code: 'validation.failed', details: { fields: [] } }],
     [
       400,
@@ -162,7 +146,6 @@ describe('seller sign-up answers', () => {
       },
     ],
     [400, { code: 'validation.failed', details: { fields: [{ path: 'email', code: 'type' }] } }],
-    [400, { code: 'password.rejected', details: { rule: 'new-rule' } }],
     [400, { code: 'something.else' }],
     [403, { code: 'request.csrf' }],
     [401, { code: 'session.invalid' }],
@@ -172,15 +155,7 @@ describe('seller sign-up answers', () => {
     [500, null],
     [302, null],
   ])('maps %i %j to failed', (status, body) => {
-    expect(mapSignUpAnswer('sign-up', status, body, null, password)).toEqual({ kind: 'failed' });
-  });
-
-  it('never answers invalid to "send it again"', () => {
-    const body = {
-      code: 'validation.failed',
-      details: { fields: [{ path: 'email', code: 'format' }] },
-    };
-    expect(mapSignUpAnswer('verification-email', 400, body, null)).toEqual({ kind: 'failed' });
+    expect(mapSignUpAnswer(status, body, null)).toEqual({ kind: 'failed' });
   });
 });
 
@@ -193,22 +168,22 @@ describe('seller sign-up calls', () => {
 
   it('posts the body to the route and maps the answer', async () => {
     const send = vi.fn<typeof fetch>(() =>
-      Promise.resolve(json(202, { code: 'sign-up.accepted' })),
+      Promise.resolve(json(202, { code: 'seller-sign-up.code-sent', reference: 'sr1_abc' })),
     );
     const log = vi.fn();
-    const body = { displayName: 'Maryam', email: 'maryam@example.com', password: 'x'.repeat(20) };
+    const body = { displayName: 'Maryam', email: 'maryam@example.com' };
     await expect(
-      callSellerSignUp({ ...target, incoming, fetch: send, log }, 'sign-up', body),
-    ).resolves.toEqual({ kind: 'accepted' });
+      callSellerSignUp({ ...target, incoming, fetch: send, log }, body),
+    ).resolves.toEqual({ kind: 'accepted', reference: 'sr1_abc' });
     const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://localhost:3000/identity/seller/sign-up');
+    expect(url).toBe('http://localhost:3000/identity/seller/sign-up/code');
     expect(init.method).toBe('POST');
     expect(init.redirect).toBe('manual');
     expect(JSON.parse(init.body as string)).toEqual(body);
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('logs a failure with codes and ids only, never the address or the password', async () => {
+  it('logs a failure with codes and ids only, never the address', async () => {
     const send = vi.fn(() =>
       Promise.resolve(
         json(403, { statusCode: 403, code: 'request.csrf' }, { 'x-correlation-id': 'c-1' }),
@@ -217,11 +192,10 @@ describe('seller sign-up calls', () => {
     const log = vi.fn();
     const body = { email: 'maryam@example.com' };
     await expect(
-      callSellerSignUp({ ...target, incoming, fetch: send, log }, 'verification-email', body),
+      callSellerSignUp({ ...target, incoming, fetch: send, log }, body),
     ).resolves.toEqual({ kind: 'failed' });
     expect(log).toHaveBeenCalledWith({
       msg: 'storefront.seller-sign-up.failed',
-      route: 'verification-email',
       status: 403,
       code: 'request.csrf',
       marketId: 'ZZ',
@@ -233,12 +207,12 @@ describe('seller sign-up calls', () => {
   it('fails when the API cannot be reached or the request skipped server.mjs', async () => {
     const log = vi.fn();
     const down = vi.fn(() => Promise.reject(new TypeError('fetch failed')));
-    await expect(
-      callSellerSignUp({ ...target, incoming, fetch: down, log }, 'sign-up', {}),
-    ).resolves.toEqual({ kind: 'failed' });
+    await expect(callSellerSignUp({ ...target, incoming, fetch: down, log }, {})).resolves.toEqual({
+      kind: 'failed',
+    });
     const send = vi.fn(() => Promise.resolve(json(202, {})));
     await expect(
-      callSellerSignUp({ ...target, incoming: new Headers(), fetch: send, log }, 'sign-up', {}),
+      callSellerSignUp({ ...target, incoming: new Headers(), fetch: send, log }, {}),
     ).resolves.toEqual({ kind: 'failed' });
     expect(send).not.toHaveBeenCalled();
     expect(log.mock.calls.map(([line]) => (line as { msg: string }).msg)).toEqual([
@@ -250,19 +224,12 @@ describe('seller sign-up calls', () => {
 
 describe('the sign-up switch and rules', () => {
   it('maps the closed answer, and only that refusal', () => {
-    const map = (status: number, code: string) =>
-      mapSignUpAnswer('sign-up', status, { code }, null);
+    const map = (status: number, code: string) => mapSignUpAnswer(status, { code }, null);
     expect(map(403, 'seller-sign-up.closed')).toEqual({ kind: 'closed' });
     expect(map(403, 'request.csrf')).toEqual({ kind: 'failed' });
   });
 
-  it.each([
-    [null],
-    [{}],
-    [{ open: 'true', password: { minLength: 15, maxLength: 128 } }],
-    [{ open: true }],
-    [{ open: true, password: { minLength: 20, maxLength: 10 } }],
-  ])('does not take %j for an answer', (body) => {
+  it.each([[null], [{}], [{ open: 'true' }]])('does not take %j for an answer', (body) => {
     expect(signUpRulesOf(body)).toBeNull();
   });
 });
@@ -270,7 +237,6 @@ describe('the sign-up switch and rules', () => {
 describe('sell page wired through the BFF', () => {
   const RULES = {
     open: true,
-    password: { minLength: 16, maxLength: 100 },
     businessIdentifierScheme: 'zz-corp-no',
   };
   const RULES_URL = 'http://localhost:3000/identity/seller/sign-up';
@@ -283,7 +249,7 @@ describe('sell page wired through the BFF', () => {
       return Promise.resolve(
         url === RULES_URL && init.method !== 'POST'
           ? Response.json(rules)
-          : new Response(null, { status: 202 }),
+          : Response.json({ reference: 'sr1_abc' }, { status: 202 }),
       );
     });
     vi.stubGlobal('fetch', send);
@@ -293,42 +259,29 @@ describe('sell page wired through the BFF', () => {
     return { ...actions, ...source, send };
   }
 
-  it('signs up and resends through the API for a listed host', async () => {
-    const { signUpSeller, resendSellerEmail, loadSellerSignInUrl, send } = await connected(
+  it('starts the sign-up through the API and names the code page of the seller panel', async () => {
+    const { signUpSeller, loadSellerSignInUrl, send } = await connected(
       'storefront.localhost:3003',
     );
-    const form = {
-      name: ' Maryam Rahimi ',
-      email: ' maryam@example.com ',
-      password: 'x'.repeat(20),
-    };
-    await expect(signUpSeller(form)).resolves.toEqual({ kind: 'accepted' });
-    await expect(resendSellerEmail('maryam@example.com')).resolves.toEqual({ kind: 'accepted' });
-    expect(send.mock.calls.map(([url]) => url)).toEqual([
-      RULES_URL,
-      RULES_URL,
-      'http://localhost:3000/identity/seller/verification-email',
-    ]);
+    const form = { name: ' Maryam Rahimi ', email: ' maryam@example.com ' };
+    await expect(signUpSeller(form)).resolves.toEqual({
+      kind: 'accepted',
+      next: 'http://seller.localhost:3001/sign-up/code#sr1_abc',
+    });
+    expect(send.mock.calls.map(([url]) => url)).toEqual([RULES_URL, `${RULES_URL}/code`]);
     expect(JSON.parse(send.mock.calls[1]![1].body as string)).toEqual({
       displayName: 'Maryam Rahimi',
       email: 'maryam@example.com',
-      password: 'x'.repeat(20),
     });
     expect(await loadSellerSignInUrl()).toBe('http://seller.localhost:3001/sign-in');
   });
 
-  it('creates nothing while the Market is closed, and checks the password by its own rule', async () => {
-    const form = { name: 'Maryam', email: 'maryam@example.com', password: 'x'.repeat(15) };
-    const open = await connected('storefront.localhost:3003');
-    await expect(open.signUpSeller(form)).resolves.toEqual({
-      kind: 'invalid',
-      fields: { password: 'password-short' },
-    });
-    vi.resetModules();
+  it('sends nothing while the Market is closed', async () => {
     const closed = await connected('storefront.localhost:3003', {}, { ...RULES, open: false });
-    await expect(closed.signUpSeller(form)).resolves.toEqual({ kind: 'closed' });
-    const calls = [...open.send.mock.calls, ...closed.send.mock.calls];
-    expect(calls.some(([, init]) => init.method === 'POST')).toBe(false);
+    await expect(
+      closed.signUpSeller({ name: 'Maryam', email: 'maryam@example.com' }),
+    ).resolves.toEqual({ kind: 'closed' });
+    expect(closed.send.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false);
   });
 
   it('reads the switch and the rules for the page; a failed read is a closed sign-up', async () => {
@@ -336,8 +289,6 @@ describe('sell page wired through the BFF', () => {
     const { loadSellerSignUp, send } = await connected('storefront.localhost:3003');
     expect(await loadSellerSignUp()).toMatchObject({
       open: true,
-      passwordMinLength: 16,
-      passwordMaxLength: 100,
       businessIdentifier: 'zz-corp-no',
     });
     send.mockImplementation(() => Promise.resolve(new Response(null, { status: 503 })));
@@ -362,9 +313,9 @@ describe('sell page wired through the BFF', () => {
 
   it('fails without a call for a host that is not listed', async () => {
     const { signUpSeller, send } = await connected('evil.localhost:3003');
-    await expect(
-      signUpSeller({ name: 'Maryam', email: 'maryam@example.com', password: 'x'.repeat(20) }),
-    ).resolves.toEqual({ kind: 'failed' });
+    await expect(signUpSeller({ name: 'Maryam', email: 'maryam@example.com' })).resolves.toEqual({
+      kind: 'failed',
+    });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -376,12 +327,12 @@ describe('sell page wired through the BFF', () => {
       BFF_CLIENT_ADDRESS_KEY_ID: '',
       BFF_CLIENT_ADDRESS_SECRET: '',
     });
-    await expect(
-      signUpSeller({ name: 'Maryam', email: 'maryam@example.com', password: 'x'.repeat(20) }),
-    ).resolves.toEqual({ kind: 'failed' });
+    await expect(signUpSeller({ name: 'Maryam', email: 'maryam@example.com' })).resolves.toEqual({
+      kind: 'failed',
+    });
     expect(send.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false);
     expect(console.log).toHaveBeenCalledWith(
-      JSON.stringify({ msg: 'storefront.seller-sign-up.off', route: 'sign-up', reason: 'no-key' }),
+      JSON.stringify({ msg: 'storefront.seller-sign-up.off', reason: 'no-key' }),
     );
   });
 });

@@ -4,9 +4,10 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { IdentityFacade } from '../../../identity';
-import { seoIndexingChangedMail } from '../../domain/seo-indexing-mail';
+import { seoIndexingChangedMail } from '../admin-mails';
 import type { NotificationsPolicy } from '../ports/notifications-policy';
 import { fanOut } from '../mail-fan-out';
 
@@ -15,6 +16,7 @@ export interface SeoIndexingMailDependencies {
   /** The recipients: identity's reviewer rule over `storefront.seo.manage` (senior admins). */
   readonly identity: Pick<IdentityFacade, 'seoIndexingAlertRecipients'>;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly policy: NotificationsPolicy;
 }
 
@@ -96,12 +98,10 @@ export class SendSeoIndexingChangedMail extends UseCase<
     const recipients = read.value;
     // Composed before the inbox mark: Market configuration that cannot be read throws, so the
     // delivery is retried instead of being marked with nothing sent.
-    const composed = seoIndexingChangedMail({
-      indexing: input.indexing,
-      version: input.version,
-      marketId: market.marketId,
-      locale: deps.policy.defaultLocale(market),
-    });
+    const composed = seoIndexingChangedMail(
+      { indexing: input.indexing, version: input.version, marketId: market.marketId },
+      await deps.mailTexts.inForce(market),
+    );
     const from = deps.policy.mailSender(market);
     const marked = await deps.unitOfWork.runOnce(market, input.delivery, () =>
       Promise.resolve(ok(undefined)),
@@ -118,12 +118,9 @@ export class SendSeoIndexingChangedMail extends UseCase<
     const counts = await fanOut(
       deps.transport,
       recipients.map((to) => ({
-        mail: 'notifications.seo-indexing-changed',
+        ...composed,
         to,
         from,
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       })),
       { sendTimeoutMs: SEO_INDEXING_MAIL_SEND_TIMEOUT_MS, budgetMs: SEO_INDEXING_MAIL_BUDGET_MS },

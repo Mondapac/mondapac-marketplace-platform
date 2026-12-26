@@ -1,7 +1,8 @@
 'use client';
 
 import type { SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { partsText } from '../intl.ts';
 import { PickerField, serverOf, type PickerFieldProps } from './picker-field.tsx';
 import { shortId } from '../short-id.ts';
 import {
@@ -90,6 +91,7 @@ export function PageRowsPickerField({
   readonly accepts?: (page: LinkPage) => boolean;
 }) {
   const t = useTranslations('picker');
+  const locale = useLocale();
   const optionOf = (ref: string, page = rows.rowOf(ref)): SearchSelectOption =>
     page === null
       ? {
@@ -100,7 +102,7 @@ export function PageRowsPickerField({
       : {
           value: ref,
           label: page.title,
-          description: `${t(`page.kind.${page.kind}`)} · ${page.path}`,
+          description: partsText([t(`page.kind.${page.kind}`), page.path], locale),
           ...(page.live ? {} : { note: t('not-live') }),
         };
   return (

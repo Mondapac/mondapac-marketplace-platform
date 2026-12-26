@@ -13,6 +13,10 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { callApi } from '../api/client.ts';
+import { onSellerMap } from '../seller-map/leave-map.tsx';
+import { forgetPostcode } from '../sellers/seller-map-filters.ts';
+
+const SIGNED_OUT = '/sign-in?notice=signed-out';
 
 /** The topbar's account menu: who is signed in, their own pages, the theme and sign-out. */
 export function UserMenu({
@@ -93,7 +97,12 @@ export function UserMenu({
     // Signed out, or the session was already gone: both end on the sign-in page. Anything else
     // means the session may still be live, so the menu says so and stays.
     if (result.ok || result.failure.status === 401) {
-      router.replace('/sign-in?notice=signed-out');
+      forgetPostcode();
+      if (onSellerMap()) {
+        window.location.replace(SIGNED_OUT);
+        return true;
+      }
+      router.replace(SIGNED_OUT);
       router.refresh();
       return true;
     }

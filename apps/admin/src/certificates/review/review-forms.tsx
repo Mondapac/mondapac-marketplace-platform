@@ -9,7 +9,7 @@ import {
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { wordsFor } from './label.ts';
 import { isSettled, useReviewProgress } from './review-progress.tsx';
@@ -22,6 +22,7 @@ import {
   type ReviewReason,
 } from './types.ts';
 import { useReviewCall } from './use-review-call.ts';
+import { isolate } from '@mondapac/ui/format';
 
 const RESULTS: readonly CheckResultCode[] = ['done', 'problem', 'not-applicable'];
 
@@ -238,6 +239,7 @@ export function ConfirmationForm({
     readonly value: string;
   }[];
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('certificates.review.confirmation');
   const tr = useTranslations();
   const call = useReviewCall(csrfToken);
@@ -287,7 +289,7 @@ export function ConfirmationForm({
         onChange={(event) => setChannelId(event.target.value)}
         options={channels.map((channel) => ({
           value: channel.channelId,
-          label: `${t.has(`channel-kind.${channel.kind}` as never) ? t(`channel-kind.${channel.kind}` as never) : channel.kind}: ${channel.value}`,
+          label: `${t.has(`channel-kind.${channel.kind}` as never) ? t(`channel-kind.${channel.kind}` as never) : channel.kind}: ${isolate(channel.value, pageLocale)}`,
         }))}
         error={checked && channelId === '' ? t('required') : undefined}
       />
@@ -394,7 +396,9 @@ export function DecisionForm({
     <div className="flex flex-col gap-3">
       <div id="approve-blocked" aria-live="polite" className="text-sm text-fg-muted">
         {blockers.map((reason) => (
-          <p key={reason}>{reason}</p>
+          <p key={reason}>
+            <bdi>{reason}</bdi>
+          </p>
         ))}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">

@@ -62,6 +62,7 @@ export interface TaxonomyRead {
 export function nameOf(category: BlogCategory, locale: string, defaultLocale: string): string {
   return (
     category.names[locale] ??
+    category.names[new Intl.Locale(locale).language] ??
     category.names[defaultLocale] ??
     Object.values(category.names)[0] ??
     category.slug

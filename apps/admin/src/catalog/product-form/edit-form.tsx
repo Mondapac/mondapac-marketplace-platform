@@ -1,5 +1,6 @@
 'use client';
 
+import { useWriterCopy } from './form-copy.ts';
 import {
   BackLink,
   Banner,
@@ -88,6 +89,7 @@ import {
   type Submitted,
   TOPIC_READ_PERMISSION,
 } from './types.ts';
+import { languageName } from '../../shared/intl.ts';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -262,13 +264,6 @@ export function ProductEdit({
 }
 
 /** The language of a locale code in English ("en" is "English"); the code itself if unknown. */
-function languageName(locale: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
-}
 
 /** True when the draft was saved after the published revision: the revision badge shows. */
 function hasSavedRevision(product: ProductView): boolean {
@@ -356,7 +351,8 @@ export function EditForm({
   const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
   const [dangerousGoods, setDangerousGoods] = useState(() => dangerousGoodsOf(content));
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
-  const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
+  const writerCopy = useWriterCopy();
+  const knownTags = useKnownTags(product.topicRefs ?? [], locale);
   const [inputs, setInputs] = useState<AttributeInputs>(() =>
     withListSuggestions(
       attributeInputsOf(content, attributeFields),
@@ -757,7 +753,6 @@ export function EditForm({
           fields={form.fields}
           maxAxes={maxAxes}
           waiting={(product.pendingSubmittedAt ?? null) !== null}
-          defaultLocale={defaultLocale}
           csrfToken={csrfToken}
           onClose={() => setSizesOpen(false)}
           onDone={() => {
@@ -818,7 +813,9 @@ export function EditForm({
           <dt className="text-fg-muted">{t('publish-dialog.variants')}</dt>
           <dd>{variantCount}</dd>
           <dt className="text-fg-muted">{t('publish-dialog.texts')}</dt>
-          <dd>{t('publish-dialog.texts-value', { language: languageName(defaultLocale) })}</dd>
+          <dd>
+            {t('publish-dialog.texts-value', { language: languageName(defaultLocale, locale) })}
+          </dd>
         </dl>
       </Dialog>
       <Dialog
@@ -850,7 +847,7 @@ export function EditForm({
       <BackLink href="/catalog/products" label={t('back')} />
       <div className="flex flex-col gap-1">
         <PageHeader
-          title={adding ? t('create.title') : shownTitle}
+          title={adding ? t('create.title') : <bdi>{shownTitle}</bdi>}
           {...(adding ? {} : { badges: <StatusBadge status={status} /> })}
         />
       </div>
@@ -969,6 +966,7 @@ export function EditForm({
                   category={writerCategory(form.categories, categoryIds, defaultLocale)}
                   details={writerDetails(detailFields, inputs, defaultLocale)}
                   current={texts.description}
+                  copy={writerCopy}
                   onText={(next) => {
                     setTexts({ ...texts, description: next });
                     clearRefused((item) => item.ref === null && item.field.endsWith('description'));
@@ -1008,7 +1006,6 @@ export function EditForm({
             <CategoriesField
               categories={form.categories}
               categoryIds={categoryIds}
-              defaultLocale={defaultLocale}
               issues={problem?.categoryIssues}
               onChange={(ids) => {
                 setCategoryIds(ids);
@@ -1114,7 +1111,6 @@ export function EditForm({
             <FoodFactsCard
               fields={foodFields}
               inputs={inputs}
-              defaultLocale={defaultLocale}
               refused={refused}
               issues={problem?.foodIssues ?? []}
               netQuantity={

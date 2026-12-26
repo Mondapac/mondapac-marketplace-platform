@@ -22,6 +22,7 @@ import { localToInstant } from '../content/slides/zone-time.ts';
 import { searchOf } from '../customers/list-types.ts';
 import type { AdminOrderPage, AdminOrderRow } from '../orders/types.ts';
 import { shortDateInZone, shortInstantInZone } from '../shared/format.ts';
+import { partsText } from '../shared/intl.ts';
 import { MoneyField } from '../wallet/money-field.tsx';
 import {
   exampleAmount,
@@ -453,12 +454,15 @@ function GiveForm({
         options={options.promotions.map((one) => ({
           value: one.id,
           label: one.name,
-          description: [
-            rewardText(one.reward, one.currency),
-            one.endsAt === null
-              ? t('promotion.open')
-              : t('promotion.ends', { when: shortInstantInZone(one.endsAt, locale, zone, true) }),
-          ].join(' · '),
+          description: partsText(
+            [
+              rewardText(one.reward, one.currency),
+              one.endsAt === null
+                ? t('promotion.open')
+                : t('promotion.ends', { when: shortInstantInZone(one.endsAt, locale, zone, true) }),
+            ],
+            locale,
+          ),
           ...(one.testMode ? { note: tc('test') } : {}),
         }))}
         value={promotion === null ? null : { value: promotion.id, label: promotion.name }}
@@ -667,10 +671,13 @@ function OrderField({
   const found = useSearchOptions(ask, (row: AdminOrderRow) => ({
     value: row.orderId,
     label: row.reference,
-    description: [
-      shortDateInZone(row.createdAt, locale, zone),
-      formatMinor(row.total.amount, row.total.currency, locale),
-    ].join(' · '),
+    description: partsText(
+      [
+        shortDateInZone(row.createdAt, locale, zone),
+        formatMinor(row.total.amount, row.total.currency, locale),
+      ],
+      locale,
+    ),
   }));
   return (
     <SearchSelect

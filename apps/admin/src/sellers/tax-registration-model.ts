@@ -151,8 +151,3 @@ export const lastInstantOf = (period: TaxPeriod): string | null => {
   const end = Date.parse(period.validTo);
   return Number.isNaN(end) ? null : new Date(end - 1).toISOString();
 };
-
-export const sizeOf = (bytes: number): string =>
-  bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;

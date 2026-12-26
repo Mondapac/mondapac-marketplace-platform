@@ -1,7 +1,8 @@
 'use client';
 
 import { humanCode } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { andText, numberFormat, partsText } from '../../shared/intl.ts';
 import { decimalsOf, formatMinor } from '../../wallet/money.ts';
 import type {
   ConditionTree,
@@ -23,7 +24,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 export function usePieceText(library: Library, refs: RefLists = {}) {
   const t = useTranslations('memberships.builder');
-  const format = useFormatter();
   const locale = useLocale();
   const { currency } = library;
 
@@ -36,15 +36,15 @@ export function usePieceText(library: Library, refs: RefLists = {}) {
       : text;
   };
   const percent = (bps: number) =>
-    format.number(bps / 10_000, { style: 'percent', maximumFractionDigits: 2 });
+    numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
   const usd = (micro: number) =>
-    format.number(micro / 1_000_000, {
+    numberFormat(locale, {
       style: 'currency',
       currency: 'USD',
       currencyDisplay: 'code',
       maximumFractionDigits: 6,
-    });
-  const list = (items: readonly string[]) => format.list(items, { type: 'conjunction' });
+    }).format(micro / 1_000_000);
+  const list = (items: readonly string[]) => andText(items, locale);
 
   /** One choice in words; a code without words of its own is spelled out. */
   const option = (code: string): string =>
@@ -58,7 +58,7 @@ export function usePieceText(library: Library, refs: RefLists = {}) {
     if (unit === 'days' || unit === 'months' || unit === 'hours') {
       return t(`unit.${unit}`, { count: value });
     }
-    return format.number(value);
+    return numberFormat(locale).format(value);
   };
 
   function fieldText(field: PieceField, value: unknown): string {
@@ -97,7 +97,7 @@ export function usePieceText(library: Library, refs: RefLists = {}) {
         min:
           field.unit === 'bps' || field.unit === 'micro-usd'
             ? integer(field.min, field.unit)
-            : format.number(field.min),
+            : numberFormat(locale).format(field.min),
         max: integer(field.max, field.unit),
       });
     }
@@ -127,11 +127,13 @@ export function usePieceText(library: Library, refs: RefLists = {}) {
     if (own !== null) return own;
     const value = isRecord(use.value) ? use.value : {};
     if (piece.fields.length === 1) return fieldText(piece.fields[0]!, value[piece.fields[0]!.name]);
-    return piece.fields
-      .map((field) =>
+    return partsText(
+      piece.fields.map((field) =>
         t('field-value', { label: field.label, value: fieldText(field, value[field.name]) }),
-      )
-      .join(', ');
+      ),
+      locale,
+      ', ',
+    );
   }
 
   const conditionText = (use: PieceUse): string => {
@@ -168,16 +170,20 @@ export function usePieceText(library: Library, refs: RefLists = {}) {
       : humanCode(kind);
 
   const offerText = (offer: Offer): string =>
-    [
-      ...(offer.price === null ? [] : [money(offer.price.amountMinor, offer.price.currency)]),
-      t('unit.months', { count: offer.months }),
-      ...(offer.trialDays > 0 ? [t('offer.trial', { count: offer.trialDays })] : []),
-      ...(offer.capacity === null ? [] : [t('offer.up-to', { count: offer.capacity })]),
-    ].join(', ');
+    partsText(
+      [
+        ...(offer.price === null ? [] : [money(offer.price.amountMinor, offer.price.currency)]),
+        t('unit.months', { count: offer.months }),
+        ...(offer.trialDays > 0 ? [t('offer.trial', { count: offer.trialDays })] : []),
+        ...(offer.capacity === null ? [] : [t('offer.up-to', { count: offer.capacity })]),
+      ],
+      locale,
+      ', ',
+    );
 
   const symbol = (() => {
     try {
-      const parts = new Intl.NumberFormat(locale, { style: 'currency', currency }).formatToParts(0);
+      const parts = numberFormat(locale, { style: 'currency', currency }).formatToParts(0);
       return parts.find((part) => part.type === 'currency')?.value ?? currency;
     } catch {
       return currency;

@@ -3,6 +3,7 @@
 import { Button, SwitchRow, TextField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { dateFormat } from '../../shared/intl.ts';
 import { localToInstant } from '../slides/zone-time.ts';
 import { EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import { followsOffer, triggerAllowed } from './popup-form.ts';
@@ -65,7 +66,7 @@ export function PopupTimingSection({
     const instant = localToInstant(local, zone);
     return instant === null
       ? null
-      : new Intl.DateTimeFormat(locale, {
+      : dateFormat(locale, {
           dateStyle: 'long',
           timeStyle: 'short',
           timeZone: zone,

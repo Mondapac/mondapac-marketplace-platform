@@ -26,7 +26,7 @@ import { callApi } from '../api/client.ts';
 import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../sales/sales-saved.ts';
 import { SelectionBar } from '../sales/selection-bar.tsx';
-import { numberFormat } from '../shared/intl.ts';
+import { numberFormat, partsText } from '../shared/intl.ts';
 import { When } from '../shared/when.tsx';
 import { areaName } from './format.ts';
 import {
@@ -39,10 +39,12 @@ import {
   SEARCH_MIN,
   SELECT_MAX,
   cleanColumns,
+  FILTER_FIELDS,
   defaultDirection,
   filterCount,
   filtersFor,
   forView,
+  isMapQuery,
   listBody,
   searchOf,
   searchText,
@@ -54,10 +56,22 @@ import {
   type Query,
 } from './seller-list-query.ts';
 import { useActivityNames } from './use-activity-names.ts';
+import { useMapFilters } from './use-map-filters.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './seller-list-saved.ts';
 import { SellersBulk } from './sellers-bulk.tsx';
 import { HealthCell, StatusCell } from './sellers-cells.tsx';
-import { SellersColumnsPanel, SellersFilterPanel, SellersSortPanel } from './sellers-panels.tsx';
+import {
+  DEFAULT_MAP_PERIOD,
+  MAP_LIST_PATH,
+  asksWhoSells,
+  takePostcode,
+} from './seller-map-filters.ts';
+import {
+  SellersColumnsPanel,
+  SellersFilterPanel,
+  SellersSortPanel,
+  useMapWords,
+} from './sellers-panels.tsx';
 import {
   FILE_TABS,
   SELLER_LIST_PATH,
@@ -70,7 +84,7 @@ import {
   type Tab,
 } from './types.ts';
 
-type Failure = 'denied' | 'refused' | 'too-broad' | 'unavailable';
+type Failure = 'denied' | 'map-denied' | 'refused' | 'too-broad' | 'unavailable';
 
 function countOf(
   counts: SellerListCounts | null,
@@ -114,7 +128,8 @@ export function SellersList({
   marketId,
   zone,
   initialTab = 'all',
-  initialActivityId,
+  initialFilters,
+  canUseMap = false,
 }: {
   readonly csrfToken: string;
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -125,8 +140,10 @@ export function SellersList({
   readonly zone: string;
   /** Sellers opens on All, Inbox › Seller requests on the review view. */
   readonly initialTab?: Tab;
-  /** Opens on All filtered to one business activity (its id, or `none`). */
-  readonly initialActivityId?: string;
+  /** The filters of a link (a business activity, the seller map) the list opens with. */
+  readonly initialFilters?: Filters;
+  /** The admin holds the keys of the seller map, whose filters the list then offers on All. */
+  readonly canUseMap?: boolean;
 }) {
   const t = useTranslations('sellers.list');
   const ts = useTranslations('sales-lists');
@@ -138,7 +155,7 @@ export function SellersList({
       ...DEFAULT_QUERY,
       view: initialTab,
       direction: forView(initialTab).direction,
-      ...(initialActivityId === undefined ? {} : { filters: { activityId: initialActivityId } }),
+      ...(initialFilters === undefined ? {} : { filters: initialFilters }),
     },
     forView,
     withView,
@@ -177,6 +194,8 @@ export function SellersList({
   const [areas, setAreas] = useState<SellerSuperPage['areas']>([]);
   // The business activities, for the Activity column and filter; empty when they cannot be read.
   const activities = useActivityNames();
+  const map = useMapFilters(canUseMap);
+  const words = useMapWords();
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
@@ -196,9 +215,10 @@ export function SellersList({
       const ticket = ++latest.current;
       setLoading(true);
       setFailure(null);
+      const byMap = isMapQuery(asked);
       const result = await callApi<SellerSuperPage>(
         'POST',
-        SELLER_LIST_PATH,
+        byMap ? MAP_LIST_PATH : SELLER_LIST_PATH,
         listBody(asked, paging),
         csrfToken,
       );
@@ -213,8 +233,10 @@ export function SellersList({
         setFailure(
           code === 'search.too-broad'
             ? 'too-broad'
-            : status === 403
-              ? 'denied'
+            : status === 403 || code === 'seller-map.not-available'
+              ? byMap
+                ? 'map-denied'
+                : 'denied'
               : code === 'validation.failed'
                 ? 'refused'
                 : 'unavailable',
@@ -233,9 +255,20 @@ export function SellersList({
   const queryNow = useRef(query);
   queryNow.current = query;
   const queryKey = JSON.stringify(query);
+  // A postcode opened on the seller map waits in this tab's storage, never in the address: it is
+  // taken before the first load, so the list never shows the wrong rows first.
+  const [opened, setOpened] = useState(false);
+  const { change } = list;
   useEffect(() => {
-    void load(queryNow.current);
-  }, [load, queryKey]);
+    const postcode = takePostcode();
+    if (postcode !== undefined && queryNow.current.view === 'all') {
+      change({ filters: { ...queryNow.current.filters, postcode } });
+    }
+    setOpened(true);
+  }, [change]);
+  useEffect(() => {
+    if (opened) void load(queryNow.current);
+  }, [load, queryKey, opened]);
 
   // A new view, search, filter or sort is another list: the selection does not follow it. Paging
   // keeps it, so rows can be ticked on several pages.
@@ -308,12 +341,35 @@ export function SellersList({
   const valueLabel = (field: FilterField, value: string): string => {
     if (field === 'kind') return t(`kind.${value === 'identity-change' ? value : 'onboarding'}`);
     if (field === 'outsideArea') return t('filter.outside-area-yes');
+    if (field === 'mapStatus') {
+      return asksWhoSells(value)
+        ? t('filter.map-status-period', {
+            status: words.status(value),
+            period: words.period(filters.period ?? DEFAULT_MAP_PERIOD),
+          })
+        : words.status(value);
+    }
+    if (field === 'region') {
+      return map?.regions.find((region) => region.code === value)?.name ?? value;
+    }
+    if (field === 'reason') return words.reason(value);
+    if (field === 'selection') return words.selection(value);
+    if (field === 'postcode') return value;
     if (field === 'activityId') {
       return value === NO_ACTIVITY
         ? t('filter.activity-none')
         : (activities.find((activity) => activity.id === value)?.name ?? value);
     }
     return areas.find((area) => area.code === value)?.name ?? areaName(value) ?? value;
+  };
+  const byMap = isMapQuery(query);
+  // The Market's own words for a region and a postcode, once they are read. On the map an area is
+  // the one of the seller's postcode, not the one of its file.
+  const fieldLabel = (field: FilterField): string => {
+    if (field === 'region') return map?.regionLabel ?? t('filter.name.region');
+    if (field === 'postcode') return map?.postcodeLabel ?? t('filter.name.postcode');
+    if (field === 'areaCode' && byMap) return t('filter.name.mapArea');
+    return t(`filter.name.${field}`);
   };
   const chips = [
     ...(searched === undefined
@@ -325,15 +381,16 @@ export function SellersList({
             onRemove: () => list.reset({ q: '' }),
           },
         ]),
-    ...(['kind', 'outsideArea', 'areaCode', 'activityId'] as const).flatMap((field) => {
+    ...FILTER_FIELDS.flatMap((field) => {
       const value = filters[field];
-      return value === undefined
+      // The period is part of the map status chip.
+      return value === undefined || field === 'period'
         ? []
         : [
             {
               key: field,
               label: ts('chip', {
-                field: t(`filter.name.${field}`),
+                field: fieldLabel(field),
                 value: valueLabel(field, value),
               }),
               onRemove: () => list.change({ filters: withoutFilter(field) }),
@@ -342,13 +399,15 @@ export function SellersList({
     }),
   ].map((chip) => ({ ...chip, removeLabel: ts('chip-remove', { filter: chip.label }) }));
   const filtered = chips.length > 0;
+  const beforeFirstOrder = byMap && failure === null && answer?.selling === 'before-first-order';
   // The state views need identity's access key: a saved filter on one is listed only with it.
   const stateKnown = stateCounts !== null || stateView;
   const savedTabs = (saved?.items ?? []).filter(
     (item) => stateKnown || !isStateTab(item.payload.view),
   );
   // "Save filter" is offered on a built-in view that shows something a saved filter can keep.
-  const canSave = saved !== null && savedId === null && filtered;
+  const canSave =
+    saved !== null && savedId === null && chips.some((chip) => chip.key !== 'postcode');
 
   const healthDown = answer?.healthUnavailable === true;
   const optionalColumn = (id: OptionalColumn): SuperColumn<SellerSuperRow> => {
@@ -364,7 +423,7 @@ export function SellersList({
             ) : (
               <span className="block min-w-0">
                 <span className="block wrap-anywhere text-fg">
-                  {row.owner.displayName ?? t('owner-unnamed')}
+                  <bdi>{row.owner.displayName ?? t('owner-unnamed')}</bdi>
                 </span>
                 <span className="block wrap-anywhere text-fg-muted">
                   <EmailText address={row.owner.email} />
@@ -408,7 +467,7 @@ export function SellersList({
             const extra = row.activityCount - 1;
             return (
               <span className="block min-w-0 wrap-anywhere">
-                {main ?? t('activity-unknown')}
+                <bdi>{main ?? t('activity-unknown')}</bdi>
                 {extra > 0 ? (
                   <span className="text-fg-muted">{` ${t('activity-more', { count: extra })}`}</span>
                 ) : null}
@@ -454,10 +513,12 @@ export function SellersList({
             href={`/sellers/${encodeURIComponent(row.sellerId)}`}
             className="font-medium text-link wrap-anywhere underline focus-visible:outline-2 focus-visible:outline-focus"
           >
-            {row.storeName ?? unnamed}
+            <bdi>{row.storeName ?? unnamed}</bdi>
           </a>
           {row.slug === null ? null : (
-            <span className="text-xs text-fg-muted wrap-anywhere">{row.slug}</span>
+            <span className="text-xs text-fg-muted wrap-anywhere">
+              <bdi>{row.slug}</bdi>
+            </span>
           )}
           {row.origin === 'invitation' ? (
             <span className="text-xs text-fg-muted">{t('invited')}</span>
@@ -511,9 +572,11 @@ export function SellersList({
   }
 
   const skeleton = status.skeleton && failure === null;
-  const firstLoadError = answer === null && (failure === 'unavailable' || failure === 'refused');
-  // A search that names too many sellers shows none: the rows kept belong to another search.
-  const shown = failure === 'too-broad' ? [] : (answer?.items ?? []);
+  const firstLoadError =
+    answer === null &&
+    (failure === 'unavailable' || failure === 'refused' || failure === 'map-denied');
+  // A refused query shows no rows: the ones kept belong to another search or filter.
+  const shown = failure !== null && failure !== 'unavailable' ? [] : (answer?.items ?? []);
   const wholePageTicked =
     shown.length > 0 &&
     !selection.allMatching &&
@@ -532,15 +595,25 @@ export function SellersList({
   );
 
   // What a saved filter holds, in words (the save dialog shows it).
-  const summary = [
-    t(`tab.${query.view}`),
-    // The search text is never saved, so its chip is not in the summary.
-    ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort ||
-    query.direction !== defaultDirection(query.sort, query.view)
-      ? [ts('saved.summary-sort', { field: `${t(`sort.field.${query.sort}`)}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`tab.${query.view}`),
+      // The search text and a postcode are never saved, so their chips are not in the summary.
+      ...chips
+        .filter((chip) => chip.key !== 'search' && chip.key !== 'postcode')
+        .map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort ||
+      query.direction !== defaultDirection(query.sort, query.view)
+        ? [
+            ts('saved.summary-sort-order', {
+              field: t(`sort.field.${query.sort}`),
+              order: sortOrder,
+            }),
+          ]
+        : []),
+    ],
+    locale,
+  );
 
   const table = (
     <div className="flex flex-col gap-4">
@@ -607,6 +680,8 @@ export function SellersList({
       notice={
         healthDown && failure === null ? (
           <Banner tone="info">{t('health-unavailable')}</Banner>
+        ) : beforeFirstOrder ? (
+          <Banner tone="info">{t('before-first-order')}</Banner>
         ) : undefined
       }
       views={{
@@ -664,6 +739,7 @@ export function SellersList({
                   filters={filters}
                   areas={areas}
                   activities={activities}
+                  map={map}
                   onApply={(next) => list.change({ filters: next })}
                   close={close}
                 />
@@ -710,12 +786,14 @@ export function SellersList({
           : failure === 'refused'
             ? // Asking again cannot work: no Try again, the words say what to change.
               { message: t('error.refused') }
-            : failure === 'too-broad'
-              ? { message: t('error.too-broad') }
-              : {
-                  message: t('error.unavailable'),
-                  retry: { label: tl('retry'), onClick: () => void load(query) },
-                }
+            : failure === 'map-denied'
+              ? { message: t('error.map-denied') }
+              : failure === 'too-broad'
+                ? { message: t('error.too-broad') }
+                : {
+                    message: t('error.unavailable'),
+                    retry: { label: tl('retry'), onClick: () => void load(query) },
+                  }
       }
       firstLoadError={firstLoadError}
       loading={loading}

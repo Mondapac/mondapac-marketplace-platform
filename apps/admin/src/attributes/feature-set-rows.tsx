@@ -109,12 +109,12 @@ export function FeatureSetRow({
     <span className="flex min-w-0 flex-col">
       <span className="flex min-w-0 items-center gap-2">
         <span className="line-clamp-2 min-w-0 font-medium break-words text-fg" title={name}>
-          {name}
+          <bdi>{name}</bdi>
         </span>
         <span className="flex shrink-0 gap-1">{badges}</span>
       </span>
       <span className="truncate text-sm text-fg-muted" title={entry.code}>
-        {entry.code}
+        <bdi>{entry.code}</bdi>
         {type === '' ? null : <span className="xl:hidden">{` · ${type}`}</span>}
       </span>
     </span>

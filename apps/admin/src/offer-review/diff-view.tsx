@@ -1,18 +1,26 @@
 'use client';
 
 import { Badge, Button, Icon } from '@mondapac/ui';
+import { directionOf } from '@mondapac/ui/format';
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SafeText } from './safe-text.tsx';
 import { descriptionDiffs, diffText, tagDiff, type Part } from './text-diff.ts';
 import { typeLabel, type ChangeLive, type ChangeRow } from './types.ts';
 
-/** One side's text with removed or added words marked by style, a sign and a hidden word. */
-function Marked({ parts }: { readonly parts: readonly Part[] }) {
+/**
+ * One side's text with removed or added words marked by style, a sign and a hidden word. Its parts
+ * stand in the order of the text's own language, whatever the page's is.
+ */
+function Marked({ parts, locale }: { readonly parts: readonly Part[]; readonly locale: string }) {
   const t = useTranslations('offer-review.diff');
   if (parts.length === 0) return <span className="text-fg-muted">{t('empty')}</span>;
   return (
-    <span className="break-words whitespace-pre-line [unicode-bidi:isolate]">
+    <span
+      lang={locale}
+      dir={directionOf(locale)}
+      className="break-words whitespace-pre-line [unicode-bidi:isolate]"
+    >
       {parts.map((part, index) =>
         part.kind === 'same' ? (
           <SafeText key={index} text={part.text} />
@@ -135,10 +143,10 @@ export function ChangeDiff({ change }: { readonly change: ChangeRow }) {
                         live === null ? (
                           <span className="text-fg-muted">{t('unknown')}</span>
                         ) : (
-                          <Marked parts={parts.live} />
+                          <Marked parts={parts.live} locale={row.locale} />
                         )
                       }
-                      proposed={<Marked parts={parts.proposed} />}
+                      proposed={<Marked parts={parts.proposed} locale={row.locale} />}
                     />
                   );
                 })}

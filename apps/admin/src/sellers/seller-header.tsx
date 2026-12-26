@@ -101,12 +101,12 @@ export function SellerHeader({
           </li>
           <li aria-hidden="true">/</li>
           <li aria-current="page" className="min-w-0 break-words">
-            {storeName}
+            <bdi>{storeName}</bdi>
           </li>
         </ol>
       </nav>
       <PageHeader
-        title={storeName}
+        title={<bdi>{storeName}</bdi>}
         badges={<Badge tone={accessTone}>{accessLabel}</Badge>}
         actions={
           <>

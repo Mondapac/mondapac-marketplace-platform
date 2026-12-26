@@ -1,8 +1,9 @@
 'use client';
 
 import type { SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { CategoryChoices } from '../../catalog/product-form/category-choices.ts';
+import { partsText } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import { PickerField, type PickerFieldProps } from '../../shared/picker/picker-field.tsx';
 
@@ -20,12 +21,15 @@ export function ShowcaseCategoryField({
   /** Reads the category list again after a failure. */
   readonly onRetry: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('picker');
   const choices = categories.state === 'ready' ? categories.choices : [];
   const offered: SearchSelectOption[] = choices.map((choice) => ({
     value: choice.id,
     label: choice.name,
-    ...(choice.path.length > 1 ? { description: choice.path.slice(0, -1).join(' › ') } : {}),
+    ...(choice.path.length > 1
+      ? { description: partsText(choice.path.slice(0, -1), locale, ' › ') }
+      : {}),
     ...(choice.status === 'hidden' ? { note: t('not-shown') } : {}),
   }));
   const known = new Map(offered.map((option) => [option.value, option]));

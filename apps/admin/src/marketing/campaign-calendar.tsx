@@ -195,7 +195,7 @@ export function CampaignCalendar({
                         href={campaignHref(campaign.id)}
                         className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                       >
-                        {campaign.name}
+                        <bdi>{campaign.name}</bdi>
                       </a>
                       <CampaignStateBadge state={campaign.state} />
                     </span>

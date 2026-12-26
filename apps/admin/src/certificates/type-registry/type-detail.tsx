@@ -1,7 +1,6 @@
 import { Badge, Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { ConditionsView } from './conditions-view.tsx';
 import { TypeActions, TypeProposalCard } from './type-actions.tsx';
 import { TypeCreationCard } from './type-creation.tsx';
@@ -13,6 +12,7 @@ import {
   type TypeContent,
   type TypeDetail,
 } from './types.ts';
+import { languageName } from '../../shared/intl.ts';
 
 const DONE_NOTICES: ReadonlySet<string> = new Set([
   'deactivated',
@@ -103,9 +103,13 @@ export function TypeDetailView({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold wrap-anywhere">{name}</h2>
+          <h2 className="text-xl font-semibold wrap-anywhere">
+            <bdi>{name}</bdi>
+          </h2>
           <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-fg-muted">{type.code}</span>
+            <span className="text-fg-muted">
+              <bdi>{type.code}</bdi>
+            </span>
             <Badge tone={READINESS_TONE[readiness]}>{t(`status.${readiness}`)}</Badge>
             <span>{t('revision', { n: type.published.revisionNo })}</span>
           </p>
@@ -265,18 +269,24 @@ export function TypeDetailView({
           className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
         >
           <h3 id={`type-locale-${code}`} className="text-base font-semibold" lang={locale}>
-            {t('locale', { locale: languageName(code) })}
+            {t('locale', { locale: languageName(code, locale) })}
           </h3>
           <dl className="flex flex-col gap-2">
-            <Row label={t('locale-name')}>{text.name ?? t('none')}</Row>
-            <Row label={t('locale-description')}>{text.customerDescription ?? t('none')}</Row>
+            <Row label={t('locale-name')}>
+              <bdi>{text.name ?? t('none')}</bdi>
+            </Row>
+            <Row label={t('locale-description')}>
+              <bdi>{text.customerDescription ?? t('none')}</bdi>
+            </Row>
             <Row label={t('locale-terms')}>
               {text.claimTerms === undefined || text.claimTerms.length === 0 ? (
                 t('none')
               ) : (
                 <ul className="list-disc ps-5">
                   {text.claimTerms.map((term) => (
-                    <li key={term}>{term}</li>
+                    <li key={term}>
+                      <bdi>{term}</bdi>
+                    </li>
                   ))}
                 </ul>
               )}

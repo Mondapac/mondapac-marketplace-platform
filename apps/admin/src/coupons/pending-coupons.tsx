@@ -130,7 +130,7 @@ export function PendingCoupons({
             <span
               className={'reason' in one ? 'text-sm wrap-anywhere text-fg-muted' : 'wrap-anywhere'}
             >
-              {one.note}
+              <bdi>{one.note}</bdi>
             </span>
           )}
         </span>

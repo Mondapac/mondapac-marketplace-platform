@@ -1,5 +1,6 @@
 'use client';
 
+import { sizeText } from '../../certificates/file-size.ts';
 import {
   BackLink,
   Banner,
@@ -16,7 +17,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
 import { PhotoStep } from './photo-step.tsx';
-import { numberFormat } from '../../shared/intl.ts';
+import { dateFormat, listText, numberFormat } from '../../shared/intl.ts';
 import {
   ErrorTable,
   FailureTable,
@@ -71,12 +72,6 @@ function readAsBase64(file: File): Promise<string | null> {
     };
     reader.readAsDataURL(file);
   });
-}
-
-function sizeText(bytes: number, locale: string): string {
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1) return `${numberFormat(locale, { maximumFractionDigits: 1 }).format(mb)} MB`;
-  return `${numberFormat(locale, { maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1024))} KB`;
 }
 
 /**
@@ -627,7 +622,7 @@ function CheckResult({
   const [photosBusy, setPhotosBusy] = useState(false);
   const clean = view.errors === 0;
   const reportHref = `/api/${IMPORT_BASE}/${view.id}/report?kind=errors`;
-  const checked = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
+  const checked = dateFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
     new Date(view.checkedAt),
   );
   const ignored = view.ignoredColumns;
@@ -673,7 +668,10 @@ function CheckResult({
         <Banner tone="info" title={t('result.ignored-title')}>
           <p>
             {t('result.ignored-body', {
-              columns: ignored.map((column) => column.header).join(', '),
+              columns: listText(
+                ignored.map((column) => column.header),
+                locale,
+              ),
               certification: ignored.some((column) => column.certification) ? 'yes' : 'no',
             })}
           </p>

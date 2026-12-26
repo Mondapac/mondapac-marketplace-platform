@@ -1,9 +1,10 @@
 'use client';
 
 import { Button, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode } from 'react';
 import { useConfirmRemove, type RemovedThing } from '../../shared/confirm-remove.tsx';
+import { partsText } from '../../shared/intl.ts';
 import { PictureLibraryDialog, type LibraryShape } from '../picture-library-dialog.tsx';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import { UploadButton, useUpload } from '../sliders/slide-picture.tsx';
@@ -241,6 +242,7 @@ export function PictureSlot({
   readonly onChange: (ref: string) => void;
 }) {
   const t = useTranslations('content.popups.editor.picture');
+  const locale = useLocale();
   const id = useId();
   const { library, box } = SLOTS[name];
   const [choosing, setChoosing] = useState(false);
@@ -338,7 +340,7 @@ export function PictureSlot({
           title={
             language === undefined
               ? t(`${name}.choose-title`)
-              : `${t(`${name}.choose-title`)}, ${language}`
+              : partsText([t(`${name}.choose-title`), language], locale, ', ')
           }
           value={value}
           {...(library === undefined ? {} : { shape: library })}

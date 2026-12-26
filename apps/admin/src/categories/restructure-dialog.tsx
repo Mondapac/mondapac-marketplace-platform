@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, SkeletonRows, TextAreaField, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useApprovalAction, useSentForApproval, useSentForReview } from '../shared/review-note.tsx';
@@ -32,6 +32,7 @@ import {
   type TaxEffect,
   type WriteWrap,
 } from './types.ts';
+import { listText, partsText } from '../shared/intl.ts';
 
 type ImpactState =
   | { readonly kind: 'loading' }
@@ -62,6 +63,7 @@ function useImpact(categoryId: string, action: RestructureKind, target: string |
 }
 
 function WhatWillChange({ state }: { readonly state: ImpactState }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.restructure');
   if (state.kind === 'loading') return <SkeletonRows label={t('impact-loading')} rows={2} />;
   if (state.kind === 'failed') return <Banner tone="attention">{t('impact-error')}</Banner>;
@@ -77,9 +79,9 @@ function WhatWillChange({ state }: { readonly state: ImpactState }) {
   ];
   return (
     <div className="flex flex-col gap-1" data-testid="restructure-impact">
-      <p className="m-0">{parts.join(', ')}</p>
+      <p className="m-0">{listText(parts, pageLocale)}</p>
       {(body.blockers ?? []).map((blocker) => {
-        const words = restructureBlockerOf(blocker);
+        const words = restructureBlockerOf(blocker, pageLocale);
         return (
           <Banner key={blocker.code} tone="critical">
             {t(words.key.replace('categories.restructure.', ''), words.values)}
@@ -312,6 +314,7 @@ export function RestructureDialog({
   readonly onDone: (open: { readonly id: string; readonly name: string } | null) => void;
   readonly onReload: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.restructure');
   const call = useCategoryCall(csrfToken, true);
   const [target, setTarget] = useState<string | null>(null);
@@ -518,11 +521,11 @@ export function RestructureDialog({
             <dl className="m-0 flex flex-col gap-2" data-testid="restructure-path">
               <div className="flex flex-col gap-0.5">
                 <dt className="text-sm text-fg-muted">{t('path-before')}</dt>
-                <dd className="m-0 break-words">{before.join(' › ')}</dd>
+                <dd className="m-0 break-words">{partsText(before, pageLocale, ' › ')}</dd>
               </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="text-sm text-fg-muted">{t('path-after')}</dt>
-                <dd className="m-0 break-words">{after.join(' › ')}</dd>
+                <dd className="m-0 break-words">{partsText(after, pageLocale, ' › ')}</dd>
               </div>
             </dl>
           )}

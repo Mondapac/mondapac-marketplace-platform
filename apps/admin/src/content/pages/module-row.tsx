@@ -5,6 +5,7 @@ import { ModuleGlyph } from '@mondapac/ui/module-glyphs';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
+import { numberFormat } from '../../shared/intl.ts';
 import { SLIDERS_PATH } from '../sliders/slider-types.ts';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
@@ -90,7 +91,7 @@ export function ModuleRow({
   const isSlider = placement.module === 'slider';
   const canEditModule = isEditableModule(placement.module);
   const stats = useModuleStats(placement.id);
-  const numbers = new Intl.NumberFormat(useLocale());
+  const numbers = numberFormat(useLocale());
   return (
     <li
       ref={sortable?.setNodeRef}
@@ -120,7 +121,7 @@ export function ModuleRow({
             <p
               className={`mt-0.5 break-words ${standIn ? 'text-sm text-fg-muted' : 'font-semibold text-fg'}`}
             >
-              {title}
+              <bdi>{title}</bdi>
             </p>
           )}
           {detail === '' ? null : <p className="break-words text-sm text-fg-muted">{detail}</p>}

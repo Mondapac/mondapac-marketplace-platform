@@ -26,6 +26,8 @@ import type {
   RevisionTax,
   RevisionVariant,
 } from './types.ts';
+import { partsText } from '../../shared/intl.ts';
+import { localizedEntry, nameIn } from '../../shared/localized.ts';
 
 const KNOWN_REASONS: ReadonlySet<string> = new Set(REVISION_REASONS);
 
@@ -60,9 +62,9 @@ export function VersionReview({
   const locale = useLocale();
   const instant = useInstant();
   const { revision, published } = read;
-  const name =
-    revision.texts[locale]?.name ?? Object.values(revision.texts)[0]?.name ?? read.productCode;
-  const texts = textDiffs(revision, published, locale);
+  const ownText = localizedEntry(revision.texts, locale);
+  const name = ownText?.text.name ?? read.productCode;
+  const texts = textDiffs(revision, published, ownText?.locale ?? locale);
   const tiles = images === null ? [] : photoTiles(images, published?.imageIds ?? null);
   // Unread photos are never shown as "no photos": a reviewer would tick the photo check unseen.
   const photosMissing = images === null && revision.imageIds.length > 0;
@@ -83,18 +85,22 @@ export function VersionReview({
   const topicName = (id: string) => {
     const ref = topicRefs.get(id);
     if (ref === undefined) return id;
-    // The panel language, then the Market default name the API picked, then any language.
-    const name = ref.names[locale] ?? ref.name ?? Object.values(ref.names)[0] ?? ref.slug;
+    // The panel language, then English, then the Market default name the API picked, then any.
+    const name = nameIn(ref.names, locale, ref.name) ?? ref.slug;
     return ref.status === 'archived' ? t('topic-archived', { name }) : name;
   };
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
-        <PageHeader title={name} />
+        <PageHeader title={<bdi>{name}</bdi>} />
         <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Fact label={t('summary.seller')}>{read.storeName ?? tq('filter.seller-unnamed')}</Fact>
-          <Fact label={t('summary.code')}>{read.productCode}</Fact>
+          <Fact label={t('summary.seller')}>
+            <bdi>{read.storeName ?? tq('filter.seller-unnamed')}</bdi>
+          </Fact>
+          <Fact label={t('summary.code')}>
+            <bdi>{read.productCode}</bdi>
+          </Fact>
           <Fact label={t('summary.revision')}>
             {t('summary.revision-no', { number: revision.revisionNo })}
           </Fact>
@@ -193,7 +199,7 @@ export function VersionReview({
               {categories.map((row) => (
                 <li key={row.id}>
                   <Marked change={published === null ? 'same' : row.change}>
-                    {categoryName(row.id)}
+                    <bdi>{categoryName(row.id)}</bdi>
                   </Marked>
                 </li>
               ))}
@@ -216,7 +222,7 @@ export function VersionReview({
                 {topics.map((row) => (
                   <li key={row.id} className="break-words">
                     <Marked change={published === null ? 'same' : row.change}>
-                      {topicName(row.id)}
+                      <bdi>{topicName(row.id)}</bdi>
                     </Marked>
                   </li>
                 ))}
@@ -232,7 +238,9 @@ export function VersionReview({
                 {variants.map((row) => (
                   <li key={row.variantId} className="rounded-md border border-line p-3">
                     <Marked change={published === null ? 'same' : row.change}>
-                      {variantLabel((row.after ?? row.before)!, locale) || t('variants.single')}
+                      <bdi>
+                        {variantLabel((row.after ?? row.before)!, locale) || t('variants.single')}
+                      </bdi>
                     </Marked>
                     <VariantFacts
                       before={row.change === 'changed' ? row.before : null}
@@ -345,7 +353,7 @@ function Marked({ change, children }: { readonly change: Change; readonly childr
         }
       >
         <span aria-hidden="true">{sign} </span>
-        {children}
+        <bdi>{children}</bdi>
       </span>
       <Badge tone={change === 'removed' ? 'critical' : 'info'}>{t(change)}</Badge>
     </span>
@@ -408,7 +416,9 @@ function DiffPair({
         <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg-muted">
           {label} {origin}
         </div>
-        <div className="whitespace-pre-wrap break-words">{after ?? empty}</div>
+        <div className="whitespace-pre-wrap break-words">
+          <bdi>{after ?? empty}</bdi>
+        </div>
       </div>
     );
   }
@@ -427,7 +437,7 @@ function DiffPair({
               <span className="line-through">
                 <span aria-hidden="true">− </span>
                 <span className="sr-only">{t('removed-text')} </span>
-                {before}
+                <bdi>{before}</bdi>
               </span>
             )}
           </div>
@@ -441,7 +451,7 @@ function DiffPair({
               <span className="underline">
                 <span aria-hidden="true">+ </span>
                 <span className="sr-only">{t('added-text')} </span>
-                {after}
+                <bdi>{after}</bdi>
               </span>
             )}
           </div>
@@ -454,7 +464,9 @@ function DiffPair({
 function variantLabel(variant: RevisionVariant, locale: string): string {
   return (
     variant.labels[locale] ??
-    (Object.values(variant.optionValues).join(' / ') || Object.values(variant.labels)[0] || '')
+    (partsText(Object.values(variant.optionValues), locale, ' / ') ||
+      localizedEntry(variant.labels, locale)?.text ||
+      '')
   );
 }
 
@@ -465,6 +477,7 @@ function VariantFacts({
   readonly before: RevisionVariant | null;
   readonly after: RevisionVariant;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.version.variants');
   const facts = (variant: RevisionVariant) =>
     [
@@ -480,8 +493,8 @@ function VariantFacts({
           }),
       variant.imageIds.length === 0 ? null : t('photos', { count: variant.imageIds.length }),
     ].filter((fact): fact is string => fact !== null);
-  const now = facts(after).join(' · ');
-  const old = before === null ? null : facts(before).join(' · ');
+  const now = partsText(facts(after), pageLocale);
+  const old = before === null ? null : partsText(facts(before), pageLocale);
   return (
     <div className="mt-1 text-sm text-fg-muted">
       {old === null || old === now ? (

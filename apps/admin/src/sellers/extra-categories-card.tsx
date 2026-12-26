@@ -28,6 +28,7 @@ import {
   type ExtraCategoryList,
   type ExtraCategoryOption,
 } from './extra-categories-types.ts';
+import { dateFormat, partsText } from '../shared/intl.ts';
 
 const PROBLEMS: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
@@ -105,16 +106,14 @@ export function ExtraCategoriesCard({
   // The admin picks a day; the exception ends at the start of the next one, so the day shown is
   // the last day the seller keeps the category, in the browser's zone (as it was picked).
   const lastDayOf = (endsAt: string): string =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-      new Date(new Date(endsAt).getTime() - 1),
-    );
+    dateFormat(locale, { dateStyle: 'medium' }).format(new Date(new Date(endsAt).getTime() - 1));
 
   const nameOf = (item: ExtraCategory): string =>
     item.categoryName === null
       ? t('category-gone')
       : item.parentName === null
         ? item.categoryName
-        : `${item.parentName} › ${item.categoryName}`;
+        : partsText([item.parentName, item.categoryName], locale, ' › ');
 
   async function reload(): Promise<void> {
     const read = await callApi<ExtraCategoryList>('GET', extraCategoriesPath(sellerId));
@@ -220,10 +219,14 @@ export function ExtraCategoriesCard({
               >
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <strong>{nameOf(item)}</strong>
+                    <strong>
+                      <bdi>{nameOf(item)}</bdi>
+                    </strong>
                     {item.live ? null : <Badge tone="neutral">{t('ended')}</Badge>}
                   </div>
-                  <p className="m-0 break-words text-sm">{item.reason}</p>
+                  <p className="m-0 break-words text-sm">
+                    <bdi>{item.reason}</bdi>
+                  </p>
                   <p className="m-0 text-sm text-fg-muted">
                     {item.endsAt === null
                       ? t('no-end')

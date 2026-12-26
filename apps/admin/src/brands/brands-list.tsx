@@ -202,12 +202,14 @@ export function BrandsList({
                 )}
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold wrap-anywhere text-fg">
-                    {row.name}
+                    <bdi>{row.name}</bdi>
                     {row.logoImageId === null ? (
                       <Badge tone="neutral">{tl('no-logo')}</Badge>
                     ) : null}
                   </p>
-                  <p className="text-sm wrap-anywhere text-fg-muted">/brands/{row.slug}</p>
+                  <p className="text-sm wrap-anywhere text-fg-muted">
+                    <bdi dir="ltr">/brands/{row.slug}</bdi>
+                  </p>
                   {row.status === 'draft' && row.proposedBySellerId !== null ? (
                     <p className="text-sm text-fg-muted">
                       {t('proposed-by')}{' '}
@@ -216,8 +218,10 @@ export function BrandsList({
                         href={`/sellers/${row.proposedBySellerId}`}
                         title={row.proposedBySellerId}
                       >
-                        {row.proposedBySellerName ??
-                          t('seller-fallback', { id: shortId(row.proposedBySellerId) })}
+                        <bdi>
+                          {row.proposedBySellerName ??
+                            t('seller-fallback', { id: shortId(row.proposedBySellerId) })}
+                        </bdi>
                       </a>
                     </p>
                   ) : null}
@@ -281,7 +285,7 @@ export function BrandsList({
               ) : (
                 <span className="wrap-anywhere">
                   <a className="text-link underline" href={brandPath(row.similar.id)}>
-                    {row.similar.name}
+                    <bdi>{row.similar.name}</bdi>
                   </a>
                   {row.similar.others === 0 ? null : (
                     <>

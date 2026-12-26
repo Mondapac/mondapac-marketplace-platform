@@ -89,6 +89,7 @@ export function CertificationsSection({
   onReload,
 }: CertificationsSectionProps) {
   const t = useTranslations('catalog.productForm.certs');
+  const tForm = useTranslations('catalog.productForm');
   const tr = useTranslations('route');
   const locale = useLocale();
   const canView = permissionKeys.includes(CERT_VIEW_PERMISSION);
@@ -105,7 +106,10 @@ export function CertificationsSection({
   const addRef = useRef<HTMLButtonElement>(null);
   const opened = useRef(0);
 
-  const variants = useMemo(() => publishedVariants(product), [product]);
+  const variants = useMemo(
+    () => publishedVariants(product, locale, (n) => tForm('variant-n', { n })),
+    [product, locale, tForm],
+  );
   const opener = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   /** Remembers what opened a dialog or the drawer: the row's menu button or a banner button. */
@@ -208,7 +212,7 @@ export function CertificationsSection({
     </Button>
   ) : null;
 
-  const category = categoryNameOf(product);
+  const category = categoryNameOf(product, locale);
 
   return (
     <>
@@ -255,19 +259,19 @@ export function CertificationsSection({
             </Banner>
           ))}
           {[...missingNames.values()].map(({ item, locales }) => {
-            const words = languageNames([...locales]);
+            const words = languageNames([...locales], locale);
             return (
               <Banner
                 key={item.typeId}
                 tone="attention"
                 title={t('banner.words.title', {
-                  languages: joinWords(words, 'conjunction'),
+                  languages: joinWords(words, 'conjunction', locale),
                   type: typeNameOf(item),
                 })}
               >
                 <p>
                   {t('banner.words.body-ask', {
-                    languagesOr: joinWords(words, 'disjunction'),
+                    languagesOr: joinWords(words, 'disjunction', locale),
                   })}
                 </p>
               </Banner>
@@ -426,9 +430,11 @@ function CertTable({
                 className={`${status.kind === 'expiring' ? 'bg-attention-bg/40' : ''} ${ROW}`}
               >
                 <td className={CELL_CERT}>
-                  <span className="block break-words font-medium text-fg">{type}</span>
+                  <span className="block break-words font-medium text-fg">
+                    <bdi>{type}</bdi>
+                  </span>
                   <span className="block break-words text-xs text-fg-muted">
-                    {item.issuerName ?? t('issuer-unset')}
+                    <bdi>{item.issuerName ?? t('issuer-unset')}</bdi>
                   </span>
                 </td>
                 <td data-label={t('col.expires')} className={CELL_EXPIRES}>

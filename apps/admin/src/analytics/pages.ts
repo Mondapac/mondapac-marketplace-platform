@@ -25,6 +25,7 @@ export type AnalyticsPageId =
   | 'orders'
   | 'delivery-costs'
   | 'sellers'
+  | 'seller-map'
   | 'catalogue'
   | 'customers'
   | 'marketing'
@@ -38,8 +39,8 @@ export interface AnalyticsPage {
   readonly icon: IconName;
   /** What opens each card of the page, by card. */
   readonly cards: Readonly<Record<string, CardRule>>;
-  /** The card whose figure stands for the page in the dashboard's Analytics highlights. */
-  readonly highlight: string;
+  /** The card whose figure stands for the page in the dashboard's Analytics highlights; a page may have none. */
+  readonly highlight?: string;
   readonly ready: boolean;
 }
 
@@ -94,6 +95,12 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'at-risk': KPI_SELLERS_PERMISSION,
     },
     highlight: 'with-orders',
+    ready: true,
+  },
+  {
+    id: 'seller-map',
+    icon: 'map-pin',
+    cards: { map: { allOf: [KPI_SELLERS_PERMISSION, SELLER_ACCESS_PERMISSION] } },
     ready: true,
   },
   {
@@ -188,10 +195,20 @@ export const maySeeCard = (
   );
 };
 
+/** The pages with a figure in the dashboard's highlights. */
+export type HighlightPageId = Exclude<AnalyticsPageId, 'seller-map'>;
+export type HighlightPage = AnalyticsPage & {
+  readonly id: HighlightPageId;
+  readonly highlight: string;
+};
+
 /** The pages the session sees in the dashboard's highlights: by the key of the figure, not of the page. */
-export const highlightPages = (permissionKeys: readonly string[]): readonly AnalyticsPage[] =>
+export const highlightPages = (permissionKeys: readonly string[]): readonly HighlightPage[] =>
   ANALYTICS_PAGES.filter(
-    (page) => page.ready && maySeeCard(page.id, page.highlight, permissionKeys),
+    (page): page is HighlightPage =>
+      page.ready &&
+      page.highlight !== undefined &&
+      maySeeCard(page.id, page.highlight, permissionKeys),
   );
 
 /** The address of a page, on a period or range when one is given. */

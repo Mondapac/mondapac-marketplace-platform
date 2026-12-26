@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, Banner, Button, Dialog, SkeletonRows } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import {
@@ -9,6 +9,7 @@ import {
   type EmailSellersAnswer,
   type MissingDetailsItem,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 type Preview =
   | { readonly state: 'loading' }
@@ -55,7 +56,7 @@ export function EmailSellersDialog({
   readonly onSent: (sellers: number) => void;
 }) {
   const t = useTranslations('attributes.missing-details.email');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const [preview, setPreview] = useState<Preview>({ state: 'loading' });
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -170,7 +171,7 @@ export function EmailSellersDialog({
                       className="flex flex-wrap items-center gap-2 px-3 py-2"
                     >
                       <span className="min-w-0 flex-1 wrap-anywhere">
-                        {seller.sellerName ?? t('unnamed-seller')}
+                        <bdi>{seller.sellerName ?? t('unnamed-seller')}</bdi>
                         <span className="ms-2 text-sm text-fg-muted">
                           {t('products', { count: seller.products.length })}
                         </span>

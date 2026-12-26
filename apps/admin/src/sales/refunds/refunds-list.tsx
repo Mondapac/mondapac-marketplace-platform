@@ -19,7 +19,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { shortId } from '../../shared/short-id.ts';
-import { numberFormat } from '../../shared/intl.ts';
+import { listText, numberFormat, partsText } from '../../shared/intl.ts';
 import {
   MAX_PAGED_ROWS,
   PAGE_SIZE,
@@ -350,22 +350,31 @@ export function RefundsList({
   const filtered = chips.length > 0;
   // "Save filter" is offered on a built-in tab that shows something a saved filter can keep.
   const canSave = saved !== null && savedId === null && filtered;
-  const summary = [
-    query.tab === 'all' ? t('tab.all') : to(`refund-state.${query.tab}`),
-    ...chips
-      .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
-      .map((chip) => chip.label),
-    ...(paging === 'pages' &&
-    (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
-      ? [
-          ts('saved.summary-sort', {
-            field: `${t(`sort.field.${query.sort}`)}, ${t(
-              `sort.${query.sort === 'amount' ? 'amount' : 'date'}.${query.direction === 'desc' ? 'first' : 'second'}`,
-            )}`,
-          }),
-        ]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      query.tab === 'all' ? t('tab.all') : to(`refund-state.${query.tab}`),
+      ...chips
+        .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
+        .map((chip) => chip.label),
+      ...(paging === 'pages' &&
+      (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
+        ? [
+            ts('saved.summary-sort', {
+              field: listText(
+                [
+                  t(`sort.field.${query.sort}`),
+                  t(
+                    `sort.${query.sort === 'amount' ? 'amount' : 'date'}.${query.direction === 'desc' ? 'first' : 'second'}`,
+                  ),
+                ],
+                locale,
+              ),
+            }),
+          ]
+        : []),
+    ],
+    locale,
+  );
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
   const rowActions = useRefundRowActions();

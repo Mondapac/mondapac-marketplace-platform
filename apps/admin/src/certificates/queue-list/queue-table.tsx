@@ -71,7 +71,7 @@ export function QueueTable({
             href={`/sellers/${encodeURIComponent(row.sellerId)}`}
             title={row.sellerId}
           >
-            {row.storeName ?? t('seller-fallback')}
+            <bdi>{row.storeName ?? t('seller-fallback')}</bdi>
             <span className="sr-only">{t('seller-id-sr', { id: shortId(row.sellerId) })}</span>
           </a>
           <span className="block text-xs text-fg-muted">{shortId(row.sellerId)}</span>

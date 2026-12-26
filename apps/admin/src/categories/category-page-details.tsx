@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Card } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState, type FormEvent } from 'react';
 import { ReviewNoteField, trimmedNote, useSentForReview } from '../shared/review-note.tsx';
 import { FormSaveBar } from '../shared/form-save-bar.tsx';
@@ -11,6 +11,7 @@ import { CategoryProblemBanner } from './category-problem.tsx';
 import { checkForm, editBody, type EditForm, type FieldErrors } from './edit-model.ts';
 import { useCategoryCall } from './use-category-call.ts';
 import { API_CATEGORIES, type DetailBody, type WriteWrap } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 /** The languages of the form: the Market's, then any language the category already has. */
 function localesOf(supported: readonly string[], used: readonly string[]): readonly string[] {
@@ -68,6 +69,7 @@ export function CategoryDetailsPanel({
   readonly onReload: (keep: boolean) => void;
   readonly onImage: (note?: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.page');
   const tf = useTranslations('categories');
   const call = useCategoryCall(csrfToken);
@@ -146,7 +148,7 @@ export function CategoryDetailsPanel({
     >
       {body.missingLocales.length > 0 ? (
         <Banner tone="attention">
-          {t('missing-locales', { locales: body.missingLocales.join(', ') })}
+          {t('missing-locales', { locales: listText(body.missingLocales, pageLocale) })}
         </Banner>
       ) : null}
       <CategoryProblemBanner problem={noteOnly ? null : problem} />

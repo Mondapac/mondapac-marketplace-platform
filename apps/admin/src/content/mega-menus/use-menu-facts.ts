@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { partsText } from '../../shared/intl.ts';
 import { LINK_PAGES, type LinkPage } from '../../shared/picker/page-picker-field.tsx';
 import { useRowLookup, type PickerReads } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS, thumbOf } from '../../shared/picker/product-picker-field.tsx';
@@ -49,6 +50,7 @@ export function useMenuFacts(
   /** Another editor's page list (CMS › Menus); a constant. */
   pageReads: PickerReads<LinkPage> = LINK_PAGES,
 ): MenuFacts {
+  const locale = useLocale();
   const t = useTranslations('picker');
   const kinds = useTranslations('content.mega-menus.type');
   const categories = useSiteCategories();
@@ -84,10 +86,13 @@ export function useMenuFacts(
           return {
             name: row?.name ?? t('category.unnamed', { id: shortId(target.id) }),
             named: row !== null,
-            detail: [
-              kinds('category'),
-              ...[categories.pathOf(target.id).join(' › ')].filter(Boolean),
-            ].join(' · '),
+            detail: partsText(
+              [
+                kinds('category'),
+                ...[partsText(categories.pathOf(target.id), locale, ' › ')].filter(Boolean),
+              ],
+              locale,
+            ),
             picture: null,
           };
         }
@@ -96,7 +101,10 @@ export function useMenuFacts(
           return {
             name: row?.name ?? row?.productCode ?? t('product.unnamed', { id: shortId(target.id) }),
             named: row !== null,
-            detail: [kinds('product'), ...(row === null ? [] : [row.productCode])].join(' · '),
+            detail: partsText(
+              [kinds('product'), ...(row === null ? [] : [row.productCode])],
+              locale,
+            ),
             picture: row === null ? null : thumbOf(row),
           };
         }
@@ -108,8 +116,9 @@ export function useMenuFacts(
               row?.title ??
               (target.kind === 'landing-page' ? t('page.unnamed', { name: key }) : key),
             named: row !== null,
-            detail: [t(`page.kind.${target.kind}`), ...(row === null ? [] : [row.path])].join(
-              ' · ',
+            detail: partsText(
+              [t(`page.kind.${target.kind}`), ...(row === null ? [] : [row.path])],
+              locale,
             ),
             picture: null,
           };

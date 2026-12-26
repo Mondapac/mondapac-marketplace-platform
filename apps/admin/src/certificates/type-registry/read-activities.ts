@@ -1,6 +1,7 @@
 import { READ_PERMISSION } from '../../business-activities/types.ts';
 import { serverGet } from '../../server/server-fetch.ts';
 import type { ActivityOption } from './types.ts';
+import { localizedEntry } from '../../shared/localized.ts';
 
 interface ActivityPage {
   readonly items: readonly {
@@ -32,8 +33,7 @@ export async function readActivities(
       );
     if (answer.kind !== 'ok') return null;
     for (const { id, code, status, names } of answer.body.items) {
-      const held =
-        names[locale] ?? names[locale.split('-')[0] ?? locale] ?? Object.values(names)[0];
+      const held = localizedEntry(names, locale)?.text;
       const name = typeof held === 'string' ? held : held?.name;
       out.push({ id, name: name ?? code, active: status === 'active' });
     }

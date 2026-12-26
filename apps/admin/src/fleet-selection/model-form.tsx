@@ -250,7 +250,7 @@ export function ModelFormCard({
                     className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2"
                   >
                     <span className="text-sm">
-                      {index + 1}. {nameOf(fleet)}
+                      {index + 1}. <bdi>{nameOf(fleet)}</bdi>
                     </span>
                     <span className="flex gap-2">
                       <Button

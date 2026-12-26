@@ -116,8 +116,12 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   `sellers.business-details.view`. Each page writes `sellers.seller-map.postcode-opened` (postcode and count, no id, no
   name) in the unit that reads the names (ADR-0074 decision 7.3).
 - **Statuses** are defined once, in `domain/seller-map.ts`: `dashboard` applies them. Selling needs the orders of `reporting`,
-  which this module may not import, so the map-status filter of the Sellers list (PR 4) gets its seller ids from outside.
-- Both are contract only; `dashboard` serves them.
+  which this module may not import, so the filters of the map in the Sellers list get their seller ids from outside.
+- **`SellersFacade.mapSellerList` and `mapSellerExport`** (PR 4): the Sellers list, view `all`, limited to the ids
+  `dashboard` gives (`SellerListLimit`). Search, named ids and every other filter only narrow them. With a postcode they need
+  `sellers.business-details.view` and write the same audit row, with the names of that answer, in the unit that reads them.
+  Above 10,000 ids: `search.too-broad`.
+- All are contract only; `dashboard` serves them.
 
 ## Store breaks in bulk (seller map PR 3, 2026-12-25)
 

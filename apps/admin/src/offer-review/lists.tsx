@@ -27,6 +27,7 @@ import {
   type ChangeRow,
   type FirstRow,
 } from './types.ts';
+import { listText, partsText } from '../shared/intl.ts';
 
 // The routes search product name, product code and store name by 2 to 100 characters.
 export const SEARCH = { max: 100, accepts: (text: string) => [...text].length >= 2 };
@@ -146,7 +147,7 @@ export function OpenName({
         onClick={onOpen}
         className="text-start font-medium wrap-anywhere text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
       >
-        {name}
+        <bdi>{name}</bdi>
       </button>
       <div className="text-sm text-fg-muted wrap-anywhere">{detail}</div>
     </div>
@@ -171,6 +172,7 @@ export function FirstPublicationsList({
   onCount,
   onOpen,
 }: ListProps<FirstRow>) {
+  const pageLocale = useLocale();
   const t = useTranslations('offer-review.first');
   const tq = useTranslations('catalog.queue.bulk');
   const tr = useTranslations('offer-review.reason');
@@ -194,7 +196,7 @@ export function FirstPublicationsList({
             cell: (row) => (
               <OpenName
                 name={firstName(row)}
-                detail={`${row.sellerSku} · ${row.conditionCode}`}
+                detail={partsText([row.sellerSku, row.conditionCode], pageLocale)}
                 label={t('open-named', { name: firstName(row) })}
                 onOpen={() => onOpen(row)}
               />
@@ -205,7 +207,9 @@ export function FirstPublicationsList({
             id,
             header,
             cell: (row) => (
-              <span className="wrap-anywhere">{row.storeName ?? t('seller-unnamed')}</span>
+              <span className="wrap-anywhere">
+                <bdi>{row.storeName ?? t('seller-unnamed')}</bdi>
+              </span>
             ),
           };
         case 'reasons':
@@ -217,7 +221,10 @@ export function FirstPublicationsList({
             cell: (row) =>
               row.tagTypes.length === 0
                 ? '-'
-                : row.tagTypes.map((code) => typeLabel(code)).join(', '),
+                : listText(
+                    row.tagTypes.map((code) => typeLabel(code)),
+                    pageLocale,
+                  ),
           };
         case 'handling':
           return { id, header, cell: (row) => row.handling ?? t('handling-missing') };
@@ -374,6 +381,7 @@ export function EditsList({
   onCount,
   onOpen,
 }: ListProps<ChangeRow>) {
+  const pageLocale = useLocale();
   const t = useTranslations('offer-review.edits');
   const tr = useTranslations('offer-review.reason');
 
@@ -399,7 +407,11 @@ export function EditsList({
             cell: (row) => (
               <OpenName
                 name={changeName(row)}
-                detail={`${row.offer?.sellerSku ?? ''}${row.offer === null ? '' : ' · '}${row.offer?.conditionCode ?? ''}`}
+                detail={
+                  row.offer === null
+                    ? ''
+                    : partsText([row.offer.sellerSku, row.offer.conditionCode], pageLocale)
+                }
                 label={t('open-named', { name: changeName(row) })}
                 onOpen={() => onOpen(row)}
               />
@@ -410,7 +422,9 @@ export function EditsList({
             id,
             header,
             cell: (row) => (
-              <span className="wrap-anywhere">{row.storeName ?? t('seller-unnamed')}</span>
+              <span className="wrap-anywhere">
+                <bdi>{row.storeName ?? t('seller-unnamed')}</bdi>
+              </span>
             ),
           };
         case 'reasons':
@@ -419,7 +433,11 @@ export function EditsList({
           return {
             id,
             header,
-            cell: (row) => row.fields.map((field) => t(`field.${field}`)).join(', '),
+            cell: (row) =>
+              listText(
+                row.fields.map((field) => t(`field.${field}`)),
+                pageLocale,
+              ),
           };
         default:
           return {

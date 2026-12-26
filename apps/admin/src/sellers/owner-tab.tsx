@@ -95,7 +95,9 @@ export function OwnerTab({
           </div>
         ) : (
           <dl className="flex flex-col gap-3">
-            <Fact label={t('owner.name')}>{owner.displayName ?? t('owner.no-name')}</Fact>
+            <Fact label={t('owner.name')}>
+              <bdi>{owner.displayName ?? t('owner.no-name')}</bdi>
+            </Fact>
             <Fact label={t('owner.email')}>
               <span className="flex flex-wrap items-center gap-x-3">
                 <span dir="ltr">{owner.email}</span>

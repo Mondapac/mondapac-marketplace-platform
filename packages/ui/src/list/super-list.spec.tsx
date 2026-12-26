@@ -257,4 +257,19 @@ describe('SuperList', () => {
     expect(html).toContain('title="Cut in full"');
     expect(html.match(/title=/g)).toHaveLength(1);
   });
+
+  it('shows a first load that failed with Try again only when that can help', () => {
+    const failed = (retry?: { label: string; onClick: () => void }) =>
+      list({
+        ready: false,
+        firstLoadError: true,
+        failure: { message: 'It failed', ...(retry === undefined ? {} : { retry }) },
+      });
+    expect(failed({ label: 'Try again', onClick: () => {} })).toContain('Try again');
+    const refused = failed();
+    expect(refused.match(/It failed/g)).toHaveLength(1);
+    // No button without a name in its place, and no table under the words.
+    expect(refused).not.toMatch(/<button[^>]*><\/button>/);
+    expect(refused).not.toContain('TABLE');
+  });
 });

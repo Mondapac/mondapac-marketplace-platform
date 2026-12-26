@@ -6,11 +6,16 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { editedMail } from '../../../../test/support/edited-mail-texts';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
@@ -125,6 +130,7 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
   let panelUrl: string | null;
   let names: Map<string, string>;
   let clock: FixedClock;
+  let edited: EditedMailTexts;
   let deps: SellerFirstDaysDependencies;
 
   const delivery = (subscriber: string, n: number, attempt = 1): EventDelivery => ({
@@ -162,6 +168,7 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
       [OTHER, 'other@example.test'],
     ]);
     panelUrl = signIn;
+    edited = NO_EDITED_TEXTS;
     names = new Map([[id<'Offer'>(1), 'Medjool dates, 1 kg']]);
     clock = new FixedClock(APPROVED);
     deps = {
@@ -182,6 +189,10 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
       identity: {
         contactEmailOf: (_context: CallContext, target: { sellerId: string }) =>
           Promise.resolve(ok(owners.get(target.sellerId) ?? null)),
+      },
+      mailTexts: {
+        inForce: (asked: MarketContext) =>
+          Promise.resolve(asked.marketId === code ? edited : NO_EDITED_TEXTS),
       },
       transport: {
         send: (mail: MailMessage) => {
@@ -233,6 +244,19 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     expect(await publish(2)).toMatchObject({ value: { reason: 'not-first' } });
     expect(await publish(1)).toEqual(ok({ code: 'first-product-live-mail.sent' }));
     expect(sent).toHaveLength(1);
+  });
+
+  it('sends the words an admin put in force', async () => {
+    await approve();
+    edited = editedMail('notifications.seller-first-product-live', { button: 'Go to your panel' });
+    await publish(1);
+    edited = editedMail('notifications.seller-no-product-yet', { button: 'Add a product' });
+    await approve(OTHER, APPROVED, 901);
+    await remindAfter(WEEK + 1);
+    expect(sent.map(({ document }) => document!.actions[0]!.label)).toEqual([
+      'Go to your panel',
+      'Add a product',
+    ]);
   });
 
   it('leaves the product line out when it has no name', async () => {

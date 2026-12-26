@@ -1,4 +1,4 @@
-export { directionOf, isolate, ltr, type TextDirection } from './direction.ts';
+export { directionOf, isolate, ltr, phrase, type TextDirection } from './direction.ts';
 export {
   dateFormat,
   formatDate,

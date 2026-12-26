@@ -9,6 +9,7 @@ import type { RefundReportFacts, SellerOrderReportFacts } from '../../ordering';
 import { UNKNOWN_CATEGORY, UNKNOWN_DELIVERY } from '../domain/facts';
 import type { CatalogFacade } from '../../catalog';
 import type { OrderingReportingFacade } from '../../ordering';
+import type { SellersFacade } from '../../sellers';
 import type { ShippingReportingFacade } from '../../shipping';
 import { FacadeReportSources, refundSource, sellerOrderSource } from './facade-report-sources';
 import type { FactRecorder } from '../application/fact-recorder';
@@ -40,7 +41,14 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     sellerOrderId: id<'SellerOrder'>(n),
     sellerId: id<'Seller'>(1),
     currency,
-    lines: [{ offerId: id<'Offer'>(n), quantity: 2, goods: { amount: 2200n, tax: 200n } }],
+    lines: [
+      {
+        offerId: id<'Offer'>(n),
+        quantity: 2,
+        goods: { amount: 2200n, tax: 200n },
+        taxRateBps: 1000,
+      },
+    ],
     shipping: { amount: 550n, tax: 50n },
     paidAt,
     cancelledAt: null,
@@ -51,6 +59,7 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     deliveryQuoteId: null,
     buyerFirstOrder: null,
     buyerFirstWithSeller: null,
+    sellerRegistered: true,
   });
 
   const setup = (sources: Partial<ReportSources>) => {
@@ -90,7 +99,7 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
         Promise.resolve(
           ok(
             [fact(1, T0), fact(2, null)].map((f) =>
-              sellerOrderSource(f, new Map(), UNKNOWN_DELIVERY),
+              sellerOrderSource(f, new Map(), UNKNOWN_DELIVERY, null),
             ),
           ),
         ),
@@ -129,11 +138,21 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     const order: SellerOrderReportFacts = {
       ...fact(3, T0),
       lines: [
-        { offerId: known, quantity: 1, goods: { amount: 1100n, tax: 100n } },
-        { offerId: id<'Offer'>(8), quantity: 3, goods: { amount: 3300n, tax: 300n } },
+        { offerId: known, quantity: 1, goods: { amount: 1100n, tax: 100n }, taxRateBps: 1000 },
+        {
+          offerId: id<'Offer'>(8),
+          quantity: 3,
+          goods: { amount: 3300n, tax: 300n },
+          taxRateBps: 1000,
+        },
       ],
     };
-    const source = sellerOrderSource(order, new Map([[known, category]]), UNKNOWN_DELIVERY);
+    const source = sellerOrderSource(
+      order,
+      new Map([[known, category]]),
+      UNKNOWN_DELIVERY,
+      'Pacific/Auckland',
+    );
     expect(source.order.goods).toEqual({ amount: 4400n, tax: 400n });
     expect(source.order.units).toBe(4);
     expect(source.goods.map((g) => g.categoryId)).toEqual([category, UNKNOWN_CATEGORY]);
@@ -147,13 +166,34 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
       total: { amount: 2750n, tax: 250n },
       shipping: { amount: 550n, tax: 50n },
       refundedAt: T0,
-      lines: [{ offerId: known, quantity: 1, goods: { amount: 1100n, tax: 100n } }],
+      lines: [
+        { offerId: known, quantity: 1, goods: { amount: 1100n, tax: 100n }, taxRateBps: 1000 },
+      ],
+      sellerRegistered: false,
     };
-    const refunded = refundSource(refund, new Map([[known, category]]));
+    const refunded = refundSource(refund, new Map([[known, category]]), null);
     expect(refunded.goods).toEqual([
       { categoryId: category, goods: { amount: 1100n, tax: 100n }, units: 1 },
       { categoryId: UNKNOWN_CATEGORY, goods: { amount: 1100n, tax: 100n }, units: 0 },
     ]);
+
+    // The tax of the same lines; what the refund's lines do not cover has no known rate.
+    expect(source.tax).toEqual({
+      sellerRegistered: true,
+      sellerZone: 'Pacific/Auckland',
+      lines: [
+        { goods: { amount: 1100n, tax: 100n }, rateBps: 1000 },
+        { goods: { amount: 3300n, tax: 300n }, rateBps: 1000 },
+      ],
+    });
+    expect(refunded.tax).toEqual({
+      sellerRegistered: false,
+      sellerZone: null,
+      lines: [
+        { goods: { amount: 1100n, tax: 100n }, rateBps: 1000 },
+        { goods: { amount: 1100n, tax: 100n }, rateBps: null },
+      ],
+    });
   });
 
   it('asks shipping for the region of each delivery and pickup, in region codes only', async () => {
@@ -180,7 +220,14 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     const catalog = {
       offerPrimaryCategories: () => Promise.resolve(ok(new Map())),
     } as unknown as CatalogFacade;
-    const sources = new FacadeReportSources(ordering, catalog, shipping);
+    const zones: (readonly string[])[] = [];
+    const sellers: Pick<SellersFacade, 'operatingZones'> = {
+      operatingZones: (_context, sellerIds) => {
+        zones.push(sellerIds);
+        return Promise.resolve(ok(new Map([[id<'Seller'>(1), 'Australia/Perth']])));
+      },
+    };
+    const sources = new FacadeReportSources(ordering, catalog, shipping, sellers);
     const read = await sources.sellerOrders(context, [{ orderId: id(11), sellerOrderId: null }]);
     expect(read.ok && read.value.map((source) => source.order.delivery)).toEqual([
       { method: 'same_day', state: north },
@@ -188,13 +235,27 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
       // Placed before quotes were kept: the state is unknown.
       { method: 'scheduled', state: null },
     ]);
+    // The seller's own zone, asked once for the three seller orders.
+    expect(read.ok && read.value.map((source) => source.tax.sellerZone)).toEqual(
+      Array.from({ length: 3 }, () => 'Australia/Perth'),
+    );
+    expect(zones).toEqual([[id(1)]]);
     expect(asked).toEqual([{ quoteIds: [id(70)], pickupSellerIds: [id(1)] }]);
 
-    const down = new FacadeReportSources(ordering, catalog, {
-      deliveryRegions: () => Promise.resolve(err({ code: 'shipping.unavailable' })),
+    const shippingDown = new FacadeReportSources(
+      ordering,
+      catalog,
+      { deliveryRegions: () => Promise.resolve(err({ code: 'shipping.unavailable' })) },
+      sellers,
+    );
+    // No zone read is no answer: the day would be counted in another zone for good.
+    const sellersDown = new FacadeReportSources(ordering, catalog, shipping, {
+      operatingZones: () => Promise.resolve(err({ code: 'sellers.unavailable' })),
     });
-    const failed = await down.sellerOrders(context, [{ orderId: id(11), sellerOrderId: null }]);
-    expect(!failed.ok && failed.error.code).toBe('reporting.source-unavailable');
+    for (const down of [shippingDown, sellersDown]) {
+      const failed = await down.sellerOrders(context, [{ orderId: id(11), sellerOrderId: null }]);
+      expect(!failed.ok && failed.error.code).toBe('reporting.source-unavailable');
+    }
   });
 
   it('reconciles the last seven days', () => {

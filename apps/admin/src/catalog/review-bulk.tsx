@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Dialog, Select } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import {
   BulkDecideDialog,
@@ -10,6 +10,7 @@ import {
 } from '../shared/paged-list/bulk-decide-dialog.tsx';
 import { PRODUCT_CHANGE_REASONS } from './version-review/types.ts';
 import { CHANGE_REASONS } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 export type ReviewBulkKind = 'revision' | 'offer';
 export type ReviewBulkAction = 'approve' | 'request-changes';
@@ -71,6 +72,7 @@ function Inner({
   readonly onClose: () => void;
   readonly onFinished: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.queue.bulk');
   const tr = useTranslations('catalog.version.decision');
   const to = useTranslations('catalog.review');
@@ -97,7 +99,7 @@ function Inner({
           <ul className="mt-2 mb-0 list-disc ps-5">
             {bulk.blocked.rows.map((name, index) => (
               <li key={index} className="wrap-anywhere">
-                {name}
+                <bdi>{name}</bdi>
               </li>
             ))}
           </ul>
@@ -111,9 +113,10 @@ function Inner({
       case 'review.bulk-not-allowed':
         return tq('skipped.not-allowed', {
           name,
-          reasons: (entry.blockers ?? [])
-            .map((code) => (tReason.has(code) ? tReason(code) : code))
-            .join(', '),
+          reasons: listText(
+            (entry.blockers ?? []).map((code) => (tReason.has(code) ? tReason(code) : code)),
+            pageLocale,
+          ),
         });
       case 'review.bulk-certificate-mixed':
         return tq('skipped.certificate-mixed', { name });

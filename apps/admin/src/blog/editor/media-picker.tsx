@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, Dialog, FileButton, LoadError } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { prepareImage } from '../../categories/image-prepare.ts';
+import { usePanelFormat } from '../../shared/use-panel-format.ts';
 import { API_BLOG_MEDIA, mediaUrl } from '../types.ts';
 import { mediaProblemOf } from './media-errors.ts';
 import type { MediaItem, MediaPage } from './types.ts';
@@ -84,7 +85,7 @@ function Library({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('blog.media');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const [load, setLoad] = useState<Load>('loading');
   const [items, setItems] = useState<readonly MediaItem[]>([]);
   const [page, setPage] = useState(0);
@@ -301,7 +302,9 @@ function Library({
                     aria-hidden="true"
                     className="block bg-surface px-2 py-1 text-start text-xs text-fg-muted"
                   >
-                    {item.width}×{item.height}
+                    <bdi dir="ltr">
+                      {item.width}×{item.height}
+                    </bdi>
                   </span>
                 </button>
               </li>

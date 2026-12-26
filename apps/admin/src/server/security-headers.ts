@@ -26,11 +26,19 @@ export function previewFrameSource(pathname: string, raw: string | undefined): s
   return secure && url.origin === raw.trim() ? url.origin : null;
 }
 
+/**
+ * The seller map (ADR-0074): styles, tiles and fonts, and the count of map loads Mapbox bills by. No
+ * Mapbox host is allowed for a script, a style sheet or an image.
+ */
+const MAPBOX_CONNECT = 'https://api.mapbox.com https://events.mapbox.com';
+
 export function contentSecurityPolicy(
   nonce: string,
   development: boolean,
   /** The one origin a frame may load (the page preview), or null: frames follow default-src. */
   frameSource: string | null = null,
+  /** The response is the seller map's page or its worker, and a token is set. */
+  mapbox = false,
 ): string {
   const directives = [
     "default-src 'self'",
@@ -40,7 +48,9 @@ export function contentSecurityPolicy(
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${mapbox ? ` ${MAPBOX_CONNECT}` : ''}`,
+    // Without it worker-src falls back to script-src, where 'strict-dynamic' ignores 'self'.
+    "worker-src 'self'",
     ...(frameSource === null ? [] : [`frame-src ${frameSource}`]),
     "object-src 'none'",
     "base-uri 'none'",
@@ -54,9 +64,10 @@ export function securityHeaders(
   nonce: string,
   development: boolean,
   frameSource: string | null = null,
+  mapbox = false,
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    'content-security-policy': contentSecurityPolicy(nonce, development, frameSource),
+    'content-security-policy': contentSecurityPolicy(nonce, development, frameSource, mapbox),
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
     'cross-origin-opener-policy': 'same-origin',

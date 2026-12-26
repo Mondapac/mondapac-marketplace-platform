@@ -17,12 +17,14 @@ import {
   type FieldChange,
   type SaveResult,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { ltr } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { listText, partsText } from '../shared/intl.ts';
 import { ColoursCard, palettesOf } from './colours-card.tsx';
 import { appearanceProblemOf } from './errors.ts';
 import {
@@ -40,7 +42,7 @@ import { FONT_ROLES, LOOK_PATH, lookAnswerOf, type LookAnswer } from './look-typ
 import { PaletteDrawer } from './palette-drawer.tsx';
 import { FontsCard } from './fonts-card.tsx';
 import { ShapeCard } from './shape-card.tsx';
-import { languageName, StoreHeaderCard } from './store-header-card.tsx';
+import { pickerLanguageName, StoreHeaderCard } from './store-header-card.tsx';
 import { StorefrontTabs } from './storefront-tabs.tsx';
 import {
   LOGO_ACCEPT,
@@ -121,6 +123,7 @@ export function AppearancePanel({
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations();
   const removal = useConfirmRemove();
   const chrome = useSettingsChrome();
@@ -130,7 +133,7 @@ export function AppearancePanel({
 
   const slotName = (slot: LogoSlot) => t(`${P}.slot.${slot}.label`);
   const shownPicture = (picture: LogoPicture | null) =>
-    picture === null ? t(`${P}.not-set`) : `${picture.width}×${picture.height}`;
+    picture === null ? t(`${P}.not-set`) : ltr(`${picture.width}×${picture.height}`, locale);
 
   const form = useSettingsForm<LogoAnswer, Draft>({
     initial,
@@ -194,27 +197,41 @@ export function AppearancePanel({
         if (field === 'buyerChoice')
           return t(`${P}.colours.buyer-choice.${d.buyerChoice ? 'on' : 'off'}`);
         if (field === 'buyerPalettes')
-          return d.buyerPalettes.map((code) => nameOf(code, d)).join(', ') || t(`${P}.not-set`);
+          return (
+            listText(
+              d.buyerPalettes.map((code) => nameOf(code, d)),
+              locale,
+            ) || t(`${P}.not-set`)
+          );
         if (field === 'custom')
           return (
-            d.custom
-              .map((p) => (p.archived ? `${p.name} (${t(`${P}.colours.archived`)})` : p.name))
-              .join(', ') || t(`${P}.not-set`)
+            listText(
+              d.custom.map((p) =>
+                p.archived ? `${p.name} (${t(`${P}.colours.archived`)})` : p.name,
+              ),
+              locale,
+            ) || t(`${P}.not-set`)
           );
         if (field === 'corners') return t(`${P}.shape.corners.${d.corners}`);
         if (field === 'fonts')
-          return FONT_ROLES.map((role) => {
-            const id = d.fonts[role] ?? 'default';
-            return `${t(`${P}.fonts.${role}.label`)}: ${
-              t.has(`${P}.fonts.names.${id}`) ? t(`${P}.fonts.names.${id}`) : id
-            }`;
-          }).join('; ');
+          return partsText(
+            FONT_ROLES.map((role) => {
+              const id = d.fonts[role] ?? 'default';
+              return `${t(`${P}.fonts.${role}.label`)}: ${
+                t.has(`${P}.fonts.names.${id}`) ? t(`${P}.fonts.names.${id}`) : id
+              }`;
+            }),
+            locale,
+            '; ',
+          );
         if (field === 'languagePicker')
           return t(`${P}.store-header.picker.${d.languagePicker ? 'on' : 'off'}`);
         if (field === 'pickerLanguages')
           return (
-            [...d.pickerLanguages].sort().map(languageName).join(', ') ||
-            t(`${P}.store-header.languages.only-default`)
+            listText(
+              [...d.pickerLanguages].sort().map((code) => pickerLanguageName(code, locale)),
+              locale,
+            ) || t(`${P}.store-header.languages.only-default`)
           );
         return t(`${P}.shape.text-size.${d.textSize}`);
       });

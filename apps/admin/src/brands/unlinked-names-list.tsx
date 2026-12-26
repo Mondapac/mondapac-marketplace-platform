@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import type {
@@ -17,6 +17,7 @@ import {
   typedProductsHref,
   type UnlinkedNameRow,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 /** What a row or the bulk menu asks the page to open or run. */
 export type UnlinkedAction =
@@ -61,6 +62,7 @@ export function UnlinkedNamesList({
   readonly headerAction: React.ReactNode;
   readonly dialogs: React.ReactNode;
 }) {
+  const pageLocale = useLocale();
   const tl = useTranslations('brands.unlinked.list');
 
   const rowActions = useCallback(
@@ -124,10 +126,17 @@ export function UnlinkedNamesList({
               const more = row.spellingCount - 1 - shown.length;
               return (
                 <div className="min-w-0">
-                  <p className="font-semibold wrap-anywhere text-fg">{row.name}</p>
+                  <p className="font-semibold wrap-anywhere text-fg">
+                    <bdi>{row.name}</bdi>
+                  </p>
                   {shown.length === 0 ? null : (
                     <p className="text-sm wrap-anywhere text-fg-muted">
-                      {tl('also', { spellings: shown.map((each) => each.text).join(', ') })}
+                      {tl('also', {
+                        spellings: listText(
+                          shown.map((each) => each.text),
+                          pageLocale,
+                        ),
+                      })}
                       {more > 0 ? ` ${tl('also-more', { count: more })}` : ''}
                     </p>
                   )}
@@ -151,7 +160,7 @@ export function UnlinkedNamesList({
               return (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <a className="text-link underline wrap-anywhere" href={brandPath(closest.id)}>
-                    {closest.name}
+                    <bdi>{closest.name}</bdi>
                   </a>
                   {row.actions.includes('link') ? (
                     <Button

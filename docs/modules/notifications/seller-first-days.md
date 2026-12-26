@@ -23,8 +23,8 @@ still waits for the seller to submit its offer.
   most once; the first failure ends the run and is not repeated.
 - **Link:** the seller sign-in page of the Market (`identity.links.targets.seller['sign-in']`); Home
   then shows the "Get ready to sell" card. A Market without that page sends neither mail.
-- **Content:** templates `seller-first-product-live` and `seller-no-product-yet`, family `account`,
-  English only. No subject or log line holds an address or a product name.
+- **Content:** the mails `seller-first-product-live` and `seller-no-product-yet` ([mail-texts.md](mail-texts.md)), family
+  `account`, English only. No subject or log line holds an address or a product name.
 
 ## Data
 

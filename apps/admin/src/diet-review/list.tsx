@@ -130,7 +130,11 @@ export function DietReviewList({
             header,
             cell: (row) => (
               <span className="wrap-anywhere">
-                {row.sellerId === null ? t('platform') : (row.storeName ?? t('seller-unnamed'))}
+                {row.sellerId === null ? (
+                  t('platform')
+                ) : (
+                  <bdi>{row.storeName ?? t('seller-unnamed')}</bdi>
+                )}
               </span>
             ),
           };

@@ -1,9 +1,11 @@
 'use client';
 
 import { Button, Menu, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { isolate } from '@mondapac/ui/format';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { languageLabel, partsText } from '../shared/intl.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
 import { ApproveDraftsDialog } from './approve-drafts-dialog.tsx';
@@ -46,6 +48,7 @@ export function TranslationsView({
   readonly marketId: string;
   readonly zone: string;
 }) {
+  const locale = useLocale();
   const t = useTranslations('translations');
   const canEdit = permissionKeys.includes(TRANSLATION_EDIT_PERMISSION);
   const canApprove = permissionKeys.includes(TRANSLATION_APPROVE_PERMISSION);
@@ -102,25 +105,26 @@ export function TranslationsView({
       languages.map((each) => ({
         id: each.code,
         label:
-          each.nativeName === each.englishName
-            ? each.englishName
-            : `${each.nativeName} (${each.englishName})`,
+          each.nativeName === languageLabel(each, locale)
+            ? each.nativeName
+            : `${isolate(each.nativeName, locale)} (${isolate(languageLabel(each, locale), locale)})`,
         checked: each.code === code,
         onSelect: () => choose(each.code),
       })),
-    [languages, code, choose],
+    [languages, code, choose, locale],
   );
 
-  const status = [
-    t(`state.${language.state}`),
-    summary.percent === null ? null : t('summary.done', { percent: summary.percent }),
-    summary.left === null ? null : t('summary.left', { count: summary.left }),
-    summary.waiting === null || summary.waiting === 0
-      ? null
-      : t('summary.waiting', { count: summary.waiting }),
-  ]
-    .filter((part): part is string => part !== null)
-    .join(' · ');
+  const status = partsText(
+    [
+      t(`state.${language.state}`),
+      summary.percent === null ? null : t('summary.done', { percent: summary.percent }),
+      summary.left === null ? null : t('summary.left', { count: summary.left }),
+      summary.waiting === null || summary.waiting === 0
+        ? null
+        : t('summary.waiting', { count: summary.waiting }),
+    ].filter((part): part is string => part !== null),
+    locale,
+  );
 
   const heading = (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -186,7 +190,7 @@ export function TranslationsView({
             rows={dialog.rows}
             leftOut={dialog.leftOut}
             language={language.code}
-            languageName={language.englishName}
+            languageName={languageLabel(language, locale)}
             store={store}
             csrfToken={csrfToken}
             onClose={() => {

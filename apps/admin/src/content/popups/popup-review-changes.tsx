@@ -4,6 +4,7 @@ import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
 import { LANDING_PAGES } from '../../shared/picker/page-picker-field.tsx';
 import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
@@ -19,7 +20,6 @@ import {
   type ChangeValue,
   type ChangeWords,
 } from './popup-changes.ts';
-import { languageName } from './popup-preview-window.tsx';
 import { popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.ts';
 
 /**
@@ -66,7 +66,7 @@ export function PopupReviewChanges({
 
   const categoryNameOf = (id: string): string | null => {
     const row = categories.rowOf(id);
-    return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');
+    return row === null ? null : partsText([...categories.pathOf(id), row.name], locale, ' › ');
   };
   const nameOf = (scope: PopupPage['scope'], id: string): string | null => {
     switch (scope) {
@@ -95,7 +95,7 @@ export function PopupReviewChanges({
     return page.includeSubcategories ? t('with-subcategories', { page: named }) : named;
   };
   const artLanguage = (code: string | null) =>
-    code === null ? t('main-language') : languageName(code);
+    code === null ? t('main-language') : languageName(code, locale);
   const words: ChangeWords = {
     image: (ref) => (isReadyPicture(ref) ? tready(ref) : t('image', { id: shortId(ref) })),
     decorative: te('decorative'),
@@ -185,8 +185,9 @@ export function PopupReviewChanges({
       {unchanged.length === 0 ? null : (
         <p className="m-0 text-sm text-fg-muted">
           {t('unchanged', {
-            parts: new Intl.ListFormat(locale, { type: 'unit', style: 'short' }).format(
+            parts: listText(
               unchanged.map((section) => te(`section.${section}`)),
+              locale,
             ),
           })}
         </p>
@@ -217,8 +218,8 @@ function Side({
           <span className="text-fg-muted">{empty}</span>
         ) : (
           value.map((line, index) => (
-            <span key={index} dir="auto" className="block text-start">
-              {line}
+            <span key={index} className="block">
+              <bdi>{line}</bdi>
             </span>
           ))
         )}

@@ -55,20 +55,20 @@ export function IssuersTable({
                   className="font-medium wrap-anywhere text-link underline"
                   href={`/certificates/issuers/${row.issuerId}`}
                 >
-                  {row.displayName}
+                  <bdi>{row.displayName}</bdi>
                 </a>
               </td>
               <td className={CARD_TABLE.corner}>
                 <IssuerStateBadge state={row.state} />
               </td>
               <td className={CARD_TABLE.labelled} data-label={t('col.type')}>
-                {typeNames.get(row.typeCode) ?? row.typeCode}
+                <bdi>{typeNames.get(row.typeCode) ?? row.typeCode}</bdi>
               </td>
               <td
                 className={`${CARD_TABLE.labelled} wrap-anywhere`}
                 data-label={t('col.accreditation')}
               >
-                {row.accreditationNumber ?? <span className="text-fg-muted">-</span>}
+                <bdi>{row.accreditationNumber ?? <span className="text-fg-muted">-</span>}</bdi>
               </td>
               <td className={CARD_TABLE.labelled} data-label={t('col.changed')}>
                 <When iso={row.stateChangedAt} missing="-" zone={zone} />

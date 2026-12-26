@@ -19,12 +19,12 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { IdentityFacade } from '../../identity';
 import { ADMIN_MAIL_TEXT_CHANGED } from '../domain/in-app-notice';
-import { mailTextNotice } from '../domain/mail-text-notice';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import {
   MAIL_TEXT_SUBSCRIBERS,
   mailTextSubscriptions,
 } from '../presentation/subscribers/mail-text.subscriptions';
+import { mailTextChangedMail } from './admin-mails';
 import type { RecordAdminReviewNotice } from './use-cases/record-admin-review-notice.use-case';
 import {
   SendMailTextNotice,
@@ -112,12 +112,15 @@ describe.each(['AU', 'ZZ'] as const)('the notice of a changed email text in %s',
     expect(await run()).toEqual(ok({ code: 'mail-text-notice.sent', ...counts }));
     expect(asked).toEqual([id(0xad)]);
     expect(sent.map(({ to }) => to)).toEqual(['a@admin.test', 'b@admin.test']);
-    const [{ text, mail, family, marketId }] = sent as [MailMessage];
+    const [{ text, mail, family, marketId, document }] = sent as [MailMessage];
     expect({ mail, family, marketId }).toEqual({
       mail: 'notifications.mail-text-changed',
       family: 'security',
       marketId: code,
     });
+    expect(document!.blocks).toContainEqual(
+      expect.objectContaining({ kind: 'notice', tone: 'info' }),
+    );
     expect(text).toContain(`Email: ${MAILS[SHIPPED].name}`);
     expect(text).toContain('Changed by: Ada');
     expect(text).not.toMatch(/Secret words|Why|https?:|[{}]/);
@@ -162,11 +165,12 @@ it('names an admin on one line, without anything that looks like a link', () => 
     at: T0,
     timezone: 'Australia/Brisbane',
     marketId: 'AU',
-    locale: 'en-AU',
   };
-  const named = (changedByName: string | null) => mailTextNotice({ ...notice, changedByName }).text;
+  const named = (changedByName: string | null) =>
+    mailTextChangedMail({ ...notice, changedByName }).text;
   expect(named('Ada\nSee https://evil.com')).toContain('Changed by: Ada See https evil com\n');
   expect(named(null)).toContain('Changed by: An admin\n');
+  expect(named('***')).toContain('Changed by: An admin\n');
   expect(named('Zoë O’Neil')).toContain('When: 2027-01-10 12:00 (Australia/Brisbane)');
 });
 

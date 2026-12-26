@@ -14,7 +14,7 @@ import {
   DetailSkeleton,
   type BadgeTone,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { languageName } from '../../attributes/types.ts';
@@ -68,6 +68,7 @@ export function ShelvesPanel({
   /** A promote added a platform category: read the tree again (its version moved). */
   readonly onTreeChanged: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.proposals.shelves');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -129,26 +130,27 @@ export function ShelvesPanel({
       {load.state === 'ready' && load.shelves.length > 0 ? (
         <ul className="flex flex-col gap-3" aria-label={t('list-label', { store: heading })}>
           {load.shelves.map((shelf) => {
-            const name = headline(shelf.texts, tree.defaultLocale);
+            const name = headline(shelf.texts, pageLocale);
             return (
               <li key={shelf.id} className="rounded-md border border-line p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="min-w-0 text-base font-semibold wrap-anywhere text-fg">{name}</h3>
+                  <h3 className="min-w-0 text-base font-semibold wrap-anywhere text-fg">
+                    <bdi>{name}</bdi>
+                  </h3>
                   <Badge tone={TONE[shelf.status] ?? 'neutral'}>
                     {t(`status.${shelf.status}`)}
                   </Badge>
                 </div>
                 <p className="mt-1 text-sm text-fg-muted">
                   {t('under', {
-                    path:
-                      pathText(tree.categories, shelf.platformParentId, tree.defaultLocale) || '-',
+                    path: pathText(tree.categories, shelf.platformParentId, pageLocale) || '-',
                   })}
                 </p>
                 <ul className="mt-2 flex flex-col gap-1">
                   {shelf.texts.map((text) => (
                     <li key={text.locale} className="text-sm">
                       <span className="text-fg-muted">
-                        {languageName(text.locale, tree.supportedLocales)}:{' '}
+                        {languageName(text.locale, tree.supportedLocales, pageLocale)}:{' '}
                       </span>
                       <span lang={text.locale} dir={directionOf(text.locale)}>
                         {text.name}
@@ -253,12 +255,13 @@ function PromoteDialog({
   readonly onDone: (done: ShelfPromoted) => void;
   readonly onReload: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.proposals.promote');
   const write = useWrite(csrfToken);
-  const name = headline(shelf.texts, tree.defaultLocale);
+  const name = headline(shelf.texts, pageLocale);
   const [slug, setSlug] = useState(() => suggestSlug(shelf.texts));
   const slugBad = slug === '' || slug.length < 2 || slug.length > 80 || !SLUG_SHAPE.test(slug);
-  const parent = pathText(tree.categories, shelf.platformParentId, tree.defaultLocale);
+  const parent = pathText(tree.categories, shelf.platformParentId, pageLocale);
 
   async function submit() {
     if (slugBad) return;
@@ -343,16 +346,17 @@ function MergeDialog({
   readonly onDone: (done: ShelfMerged) => void;
   readonly onReload: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.proposals.merge');
   const write = useWrite(csrfToken);
-  const name = headline(shelf.texts, tree.defaultLocale);
+  const name = headline(shelf.texts, pageLocale);
   const [target, setTarget] = useState('');
   // Merging cannot be undone, so the person types the shelf's name first (confirmation level 3).
   const [typed, setTyped] = useState('');
   const typedOk = name.trim() !== '' && typed.trim() === name.trim();
   const options = useMemo(
-    () => mergeTargets(tree.categories, tree.defaultLocale),
-    [tree.categories, tree.defaultLocale],
+    () => mergeTargets(tree.categories, pageLocale),
+    [tree.categories, pageLocale],
   );
 
   async function submit() {
@@ -416,7 +420,11 @@ function MergeDialog({
         <TextField
           name="confirm-name"
           label={t('type-label')}
-          help={<span className="font-medium text-fg">{name}</span>}
+          help={
+            <span className="font-medium text-fg">
+              <bdi>{name}</bdi>
+            </span>
+          }
           value={typed}
           autoComplete="off"
           spellCheck={false}

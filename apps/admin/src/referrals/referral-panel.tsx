@@ -18,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import { useCouponCommand } from '../coupons/coupon-commands.ts';
 import { orderHref } from '../orders/order-href.ts';
 import { formatInstantInZone } from '../shared/format.ts';
+import { listText } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { referralProblemOf, type ReferralProblem } from './referral-commands.ts';
@@ -267,7 +268,10 @@ export function ReferralPanel({
                 <p>
                   {tp('since', {
                     when: instant(row.heldAt),
-                    why: holdReasons.map((one) => t(`finding.${one}`)).join(', '),
+                    why: listText(
+                      holdReasons.map((one) => t(`finding.${one}`)),
+                      locale,
+                    ),
                   })}
                 </p>
               )}

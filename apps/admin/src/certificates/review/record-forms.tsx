@@ -271,7 +271,9 @@ export function FullHistory({
                     </p>
                   )}
                   {entry.note === null ? null : (
-                    <p className="whitespace-pre-wrap wrap-anywhere text-fg-muted">{entry.note}</p>
+                    <p className="whitespace-pre-wrap wrap-anywhere text-fg-muted">
+                      <bdi>{entry.note}</bdi>
+                    </p>
                   )}
                 </li>
               ))}

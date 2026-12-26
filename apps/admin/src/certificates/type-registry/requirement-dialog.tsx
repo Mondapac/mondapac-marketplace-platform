@@ -11,12 +11,12 @@ import {
   TextField,
   useConfirm,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { newKey, type RequirementDraft } from './conditions.ts';
 import { REQUIREMENT_KINDS, type ConditionLimits } from './types.ts';
+import { languageName, listText } from '../../shared/intl.ts';
 
 interface ChoiceDraft {
   /** The key of a saved choice; null until the requirement is saved. */
@@ -57,6 +57,7 @@ export function RequirementDialog({
   readonly onSave: (requirement: RequirementDraft) => void;
   readonly onClose: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('certificates.types.conditions');
   const removal = useConfirmRemove();
   const leaving = useConfirm();
@@ -199,11 +200,19 @@ export function RequirementDialog({
             label={t('language')}
             value={language}
             onChange={(event) => setLanguage(event.target.value)}
-            options={locales.map((locale) => ({ value: locale, label: languageName(locale) }))}
+            options={locales.map((locale) => ({
+              value: locale,
+              label: languageName(locale, pageLocale),
+            }))}
             help={
               badLanguages.length === 0
                 ? t('dialog.languages-done')
-                : t('dialog.languages-missing', { list: badLanguages.map(languageName).join(', ') })
+                : t('dialog.languages-missing', {
+                    list: listText(
+                      badLanguages.map((tag) => languageName(tag, pageLocale)),
+                      pageLocale,
+                    ),
+                  })
             }
           />
         ) : null}

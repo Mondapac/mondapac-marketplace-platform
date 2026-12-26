@@ -1,7 +1,8 @@
 'use client';
 
 import { Badge, CARD_TABLE, PageHeader } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../../shared/intl.ts';
 import { planHref, type Library, type Piece, type PlanContent, type Program } from './types.ts';
 import { usePieceText } from './use-piece-text.ts';
 
@@ -31,6 +32,7 @@ export function LibraryPage({
   /** null when a program could not be read: where a piece is used is then not shown. */
   readonly programs: readonly Program[] | null;
 }) {
+  const locale = useLocale();
   const t = useTranslations('memberships.builder');
   const text = usePieceText(library);
   const usedIn = (key: string) =>
@@ -72,9 +74,12 @@ export function LibraryPage({
                   <td className={`${CARD_TABLE.cell} font-medium text-fg`}>{piece.label}</td>
                   <td className={CARD_TABLE.labelled} data-label={t('col.for')}>
                     <span>
-                      {piece.audiences
-                        .map((each) => t(`audience-name.${each === 'seller' ? 'seller' : 'buyer'}`))
-                        .join(', ')}
+                      {listText(
+                        piece.audiences.map((each) =>
+                          t(`audience-name.${each === 'seller' ? 'seller' : 'buyer'}`),
+                        ),
+                        locale,
+                      )}
                     </span>
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('col.settings')}>
@@ -99,7 +104,7 @@ export function LibraryPage({
                         <span className="flex flex-wrap gap-x-3 gap-y-1">
                           {used.map((plan) => (
                             <a key={plan.id} className="text-link underline" href={plan.href}>
-                              {plan.name}
+                              <bdi>{plan.name}</bdi>
                             </a>
                           ))}
                         </span>

@@ -1,7 +1,7 @@
 'use client';
 
 import { Select, TextAreaField, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { BulkDecideDialog } from '../shared/paged-list/bulk-decide-dialog.tsx';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
@@ -12,19 +12,13 @@ import { SuggestionDialog, type Decision } from './suggestion-dialog.tsx';
 import type { SuggestionItem, SuggestionList } from './suggestion-types.ts';
 import { API_TOPIC_SUGGESTIONS, REASON_MAX } from './suggestion-types.ts';
 import { TOPIC_GROUPS, type TopicGroup } from './types.ts';
+import { languageName } from '../shared/intl.ts';
 
 /** A row with what the API names the caller may do on it: `approve`, `map`, `reject`. */
 export type SuggestionRow = SuggestionItem & { readonly actions: readonly string[] };
 const ACTIONS: readonly Decision[] = ['approve', 'map', 'reject'];
 
 /** The language in words, with the code as the fallback. */
-function languageName(locale: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale;
-  } catch {
-    return locale;
-  }
-}
 
 /**
  * The tag suggestions from sellers as a super list (super list phase 2, list 11): the open queue,
@@ -46,6 +40,7 @@ export function SuggestionsList({
   readonly zone: string;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('tags.suggestions');
   const tl = useTranslations('tags.suggestions.list');
   const [open, setOpen] = useState<{ item: SuggestionRow; decision: Decision } | null>(null);
@@ -76,7 +71,11 @@ export function SuggestionsList({
             id,
             header,
             primary: true,
-            cell: (row) => <span className="font-semibold wrap-anywhere text-fg">{row.label}</span>,
+            cell: (row) => (
+              <span className="font-semibold wrap-anywhere text-fg">
+                <bdi>{row.label}</bdi>
+              </span>
+            ),
           };
         case 'product':
           return {
@@ -90,7 +89,7 @@ export function SuggestionsList({
                   className="font-mono text-link underline"
                   href={`/catalog/products/${encodeURIComponent(row.productId)}`}
                 >
-                  {row.productCode}
+                  <bdi>{row.productCode}</bdi>
                 </a>
               ),
           };
@@ -219,7 +218,7 @@ export function SuggestionsList({
             item={open?.item ?? null}
             decision={open?.decision ?? null}
             defaultLocale={locale}
-            languageLabel={languageName(locale)}
+            languageLabel={languageName(locale, pageLocale)}
             csrfToken={csrfToken}
             onSwitch={(decision) => setOpen((now) => (now === null ? null : { ...now, decision }))}
             onClose={() => setOpen(null)}

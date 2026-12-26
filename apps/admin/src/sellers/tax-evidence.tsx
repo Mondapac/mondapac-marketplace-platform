@@ -1,7 +1,8 @@
 'use client';
 
+import { sizeText } from '../certificates/file-size.ts';
 import { Button, FileButton, Icon, saveFile } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { readAsBase64 } from '../categories/import/import-model.ts';
@@ -10,7 +11,6 @@ import {
   EVIDENCE_ACCEPT,
   MAX_EVIDENCE,
   MAX_EVIDENCE_BYTES,
-  sizeOf,
   taxProblemOf,
 } from './tax-registration-model.ts';
 import { taxRegistrationPath, type TaxEvidence } from './tax-registration-types.ts';
@@ -43,6 +43,7 @@ export function TaxEvidenceField({
   readonly error?: string | undefined;
   readonly disabled: boolean;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('sellers.tax');
   const removal = useConfirmRemove();
   const input = useRef<HTMLInputElement>(null);
@@ -113,7 +114,7 @@ export function TaxEvidenceField({
             >
               <Icon name="file" className="shrink-0 text-icon" />
               <span className="min-w-0 flex-1 py-2 wrap-anywhere">
-                <bdi>{file.name}</bdi> · {sizeOf(file.byteSize)}
+                <bdi>{file.name}</bdi> · {sizeText(file.byteSize, pageLocale)}
               </span>
               <Button
                 variant="quiet"
@@ -174,6 +175,7 @@ export function TaxEvidenceDownload({
   readonly file: TaxEvidence;
   readonly n: number;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('sellers.tax');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<'denied' | 'missing' | 'unavailable' | null>(null);
@@ -210,7 +212,7 @@ export function TaxEvidenceDownload({
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button variant="secondary" loading={busy} onClick={() => void download()}>
-        {t('download', { n, type: pdf ? 'PDF' : 'JPG', size: sizeOf(file.byteSize) })}
+        {t('download', { n, type: pdf ? 'PDF' : 'JPG', size: sizeText(file.byteSize, pageLocale) })}
       </Button>
       <span role="status" className="text-sm text-fg-muted">
         {failure === null ? null : t(`download-failed.${failure}`)}

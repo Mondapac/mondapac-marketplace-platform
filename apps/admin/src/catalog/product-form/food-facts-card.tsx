@@ -1,8 +1,9 @@
 'use client';
 
 import { FoodFactsSection, type FoodChange, type NetQuantityInput } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { attributeProblem, type AttributeInputs } from './draft-content.ts';
+import { useFoodFactsCopy } from './form-copy.ts';
 import type { DraftSaved, FormField } from './types.ts';
 
 /**
@@ -13,7 +14,6 @@ import type { DraftSaved, FormField } from './types.ts';
 export function FoodFactsCard({
   fields,
   inputs,
-  defaultLocale,
   refused,
   issues,
   netQuantity,
@@ -21,13 +21,14 @@ export function FoodFactsCard({
 }: {
   readonly fields: readonly FormField[];
   readonly inputs: AttributeInputs;
-  readonly defaultLocale: string;
   readonly refused: DraftSaved['refusedFields'];
   readonly issues: readonly { readonly path: string; readonly code: string }[];
   readonly netQuantity: NetQuantityInput | null;
   readonly onChange: (changes: readonly FoodChange[]) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm');
+  const copy = useFoodFactsCopy();
   function errorOf(code: string): string | undefined {
     if (refused.some((item) => item.ref === code)) return t('refused-field');
     const field = fields.find((item) => item.code === code);
@@ -42,7 +43,8 @@ export function FoodFactsCard({
     <FoodFactsSection
       fields={fields}
       values={inputs}
-      defaultLocale={defaultLocale}
+      defaultLocale={pageLocale}
+      copy={copy}
       issues={issues}
       netQuantity={netQuantity}
       errorOf={errorOf}

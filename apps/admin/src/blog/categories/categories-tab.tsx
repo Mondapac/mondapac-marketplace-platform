@@ -420,8 +420,8 @@ export function CategoriesTab({
               <span className="w-8 shrink-0" />
               <span className="grid flex-1 grid-cols-[minmax(0,1fr)_4rem_4rem] gap-3 px-1">
                 <span>{t('column.name')}</span>
-                <span className="text-end">{t('column.live')}</span>
-                <span className="text-end">{t('column.all')}</span>
+                <span className="text-end rtl:text-start">{t('column.live')}</span>
+                <span className="text-end rtl:text-start">{t('column.all')}</span>
               </span>
               <span className="w-28 shrink-0 text-center">{t('column.shown')}</span>
               <span className="w-11 shrink-0" />

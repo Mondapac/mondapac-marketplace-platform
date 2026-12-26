@@ -508,8 +508,10 @@ describe('admin business activities', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate 2 activities' }));
     expect(await within(dialog).findByText('1 activity could not be changed:')).toBeTruthy();
     expect(
-      within(dialog).getByText(/Activity 2: The activity changed since you opened it/),
-    ).toBeTruthy();
+      within(dialog)
+        .getByText(/The activity changed since you opened it/)
+        .textContent?.startsWith('Activity 2: '),
+    ).toBe(true);
     expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
@@ -605,7 +607,7 @@ describe('admin business activities', () => {
   });
 
   it('offers only levels 1 and 2 of the tree, with the full path of a child', () => {
-    expect(categoryOptions(TREE)).toEqual([
+    expect(categoryOptions(TREE, 'en')).toEqual([
       { value: id(101), label: 'Fresh' },
       { value: id(102), label: 'Meat', description: 'Fresh > Meat' },
       { value: id(104), label: 'Pantry' },

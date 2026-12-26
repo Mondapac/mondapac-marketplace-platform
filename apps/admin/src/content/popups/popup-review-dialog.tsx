@@ -4,6 +4,7 @@ import { Banner, Button, CheckboxRow, Dialog } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { languageName } from '../../shared/intl.ts';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { pictureUrlOf } from '../sliders/slider-tools.ts';
 import { artLanguages, draftToApprove } from './popup-changes.ts';
@@ -11,7 +12,7 @@ import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView } from './popup-dialogs.tsx';
 import { PopupOfferState } from './popup-offer.tsx';
 import { savedSubject } from './popup-preview-subject.ts';
-import { languageName, PopupPreviewWindow } from './popup-preview-window.tsx';
+import { PopupPreviewWindow } from './popup-preview-window.tsx';
 import { PopupReviewChanges } from './popup-review-changes.tsx';
 import {
   popupOfferKey,
@@ -264,6 +265,7 @@ function PopupReviewArt({
 }) {
   const t = useTranslations('content.popups.dialog.approve');
   const tr = useTranslations('content.popups.review');
+  const locale = useLocale();
   const id = useId();
   const url = (ref: string, size: 'mobile-small' | 'desktop-small') =>
     pictureUrlOf(ref, new Map(), marketId, size);
@@ -279,7 +281,7 @@ function PopupReviewArt({
             className="flex min-w-0 flex-col gap-2 rounded-md border border-line p-3"
           >
             <h3 id={`${id}-${key}`} className="m-0 text-sm font-semibold text-fg">
-              {code === null ? tr('main-language') : languageName(code)}
+              {code === null ? tr('main-language') : languageName(code, locale)}
             </h3>
             <div className="flex min-w-0 flex-wrap items-start gap-4">
               <figure className="m-0 min-w-0 flex-[1_1_9rem]">

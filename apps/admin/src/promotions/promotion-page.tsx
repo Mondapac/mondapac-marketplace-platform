@@ -16,6 +16,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { useWeeklyHoursWords } from './hours-words.ts';
 import { BUYER_REFERRAL_HREF } from '../referrals/types.ts';
 import { formatDay } from '../catalog/product-form/certificate-types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
@@ -120,12 +121,14 @@ export function PromotionPage({
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
   const names = useRuleNames(promotion, gates);
+  const hoursWords = useWeeklyHoursWords();
   const words: RuleWords = {
     names,
+    locale,
     t: (key, values) => tr(key, values),
     money,
     percent,
-    hours: (hours) => weeklyHoursText(hours, locale),
+    hours: (hours) => weeklyHoursText(hours, locale, hoursWords),
     day: (date) => formatDay(date, locale),
   };
 
@@ -176,7 +179,7 @@ export function PromotionPage({
           missing=""
           rows={ruleRows(promotion, words).map((row) => ({
             label: tr(`label.${row.key}`),
-            value: <span className="wrap-anywhere">{row.value}</span>,
+            value: <bdi className="wrap-anywhere">{row.value}</bdi>,
           }))}
         />
       </Card>
