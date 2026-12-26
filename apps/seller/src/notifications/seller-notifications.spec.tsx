@@ -179,7 +179,7 @@ describe('SellerNotifications of a commission change', () => {
     [
       'exclusive-commission-changed',
       { moment: 'started', startsOn: day },
-      /new exclusive customers is lower now$/,
+      /terms for new exclusive customers are better now$/,
     ],
   ] as const)('words %s, %o, and opens Earnings', async (kind, params, words) => {
     const item = notice(NEW, { kind: `seller.${kind}`, params });

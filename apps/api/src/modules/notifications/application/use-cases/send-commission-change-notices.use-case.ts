@@ -125,6 +125,10 @@ export class SendCommissionChangeNotices extends UseCase<
       const due = answer(await this.deps.commission.dueAnnouncements(context));
       announcements = due.length;
       for (const change of due) await this.#tellAll(context, change, run);
+      // Too few sellers for the limit of refusals: say it all the same, and try again later.
+      if (run.outcomes.failed > 0 && run.outcomes.sent === 0) {
+        this.#warn(context, new RunFailed('mail.none-sent'), run.outcomes);
+      }
     } catch (error) {
       failed = true;
       this.#warn(context, error, run.outcomes);

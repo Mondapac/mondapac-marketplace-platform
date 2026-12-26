@@ -259,10 +259,13 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
     addresses.set(ANNA, null);
     const send = jest.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValue(undefined);
     deps = { ...deps, transport: { send } };
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
     expect(await run()).toMatchObject({
       ok: true,
       value: { outcomes: { 'no-address': 1, failed: 1 } },
     });
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ cause: 'mail.none-sent' }));
+    warn.mockRestore();
     await run();
     expect(send).toHaveBeenCalledTimes(1);
     addresses.set(ANNA, 'anna@example.com');

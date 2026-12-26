@@ -26946,7 +26946,7 @@
       "same": "These are already the values. Change at least one.",
       "day": "Start day",
       "day-help": "It starts at 00:00, {place} time.",
-      "notice": "What costs sellers more starts 30 days from now at the earliest, and what is better for them 3 days from now."
+      "notice": "A change that costs sellers more can start 30 days from now at the earliest. One that is better for them can start 3 days from now at the earliest."
     },
     "review": {
       "new": "New value",
@@ -26954,7 +26954,7 @@
       "confirm": "Schedule",
       "use-earliest": "Start on {day}",
       "early-worse": "This costs sellers more, so it needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}.",
-      "early-better": "A lower commission needs {days, plural, one {# day} other {# days}}, so that another admin can stop a mistake. The earliest it can start is {day}.",
+      "early-better": "A change that is better for sellers needs {days, plural, one {# day} other {# days}} of notice, so that another admin can stop a mistake. The earliest it can start is {day}.",
       "final": "After you schedule it, it cannot be edited. You can cancel it until 2 minutes before it starts.",
       "told-now": "Sellers are told by email and in their panel when you schedule it.",
       "told-later": "Sellers are told in their panel on the day it starts.",
@@ -26964,7 +26964,7 @@
     "sales": {
       "title": "With the sales of the last {days} days",
       "sellers-general-rate": "{touched} of {all, plural, one {# seller pays} other {# sellers pay}} this rate.",
-      "sellers-exclusive-customer": "{touched} of {all, plural, one {# seller can} other {# sellers can}} be affected.",
+      "sellers-exclusive-customer": "Applies to all {all, plural, one {# seller} other {# sellers}}, for customers who join from the start.",
       "sellers-unknown": "The sellers could not be counted now.",
       "col": {
         "sales": "Sales, without GST",
@@ -33427,7 +33427,7 @@
           "A change that is better for sellers starts 3 days after you schedule it, at the earliest. Sellers are told in their panel when it starts.",
           "A change is never edited. You can cancel it until 2 minutes before it starts. One change of each setting can wait at a time.",
           "Orders keep the commission they were placed with.",
-          "The other admins who can change the commission get a notice of every change."
+          "Every admin who can change the commission gets a notice of every change, you included."
         ],
         "related": [
           {

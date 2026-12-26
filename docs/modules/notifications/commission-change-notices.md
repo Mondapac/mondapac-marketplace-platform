@@ -13,5 +13,10 @@
   `-rate-kept`, `notifications.seller-exclusive-commission-change`, `-commission-kept`.
 - **Once each:** a row of `notifications.commission_change_notices` per Market, version, moment and seller is written with
   the panel notice. `sent_at` closes it after the mail; a mail that fails is tried again.
-- **Admins:** `admin.commission-change` for every other admin who holds `commission-payouts.market-commission.manage`, when a
+- **Admins:** `admin.commission-change` for every admin who holds `commission-payouts.market-commission.manage`, when a
   change is scheduled, cancelled or in force. It can be made urgent in Admin alerts.
+- **Replaced changes:** a cancellation is not told once a newer change that is worse for sellers waits, or a newer change is
+  in force: "the commission stays 15%" would contradict it.
+- **New sellers:** a seller approved within 7 days after a better value started is told of it too ("It was 15%"). Accepted: it
+  is true for the Market, and costs a notice in the panel only.
+- **Failed mails:** a run in which mails failed and none left logs `mail.none-sent`; five refusals in a row end the run.

@@ -54,7 +54,10 @@ const id = <T extends string>(n: number): Id<T> => {
 const ADMIN = id<'Account'>(0xad);
 const [SELLER_A, SELLER_B, SELLER_C] = [id<'Seller'>(1), id<'Seller'>(2), id<'Seller'>(3)];
 const conflict = (sqlState: string) =>
-  Object.assign(new Error('refused'), { name: 'DriverAdapterError', cause: { originalCode: sqlState } });
+  Object.assign(new Error('refused'), {
+    name: 'DriverAdapterError',
+    cause: { originalCode: sqlState },
+  });
 
 describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) => {
   const market = testMarketContext(code, 'default');
@@ -362,12 +365,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   it('is only for admins, and never for a session as a seller, before anything is read', async () => {
     const reading = jest.spyOn(versions, 'live');
     const denied = err({ code: 'access.denied' });
-    for (const context of [
-      person('seller'),
-      actingAs(admin),
-      person('seller', true),
-      system,
-    ]) {
+    for (const context of [person('seller'), actingAs(admin), person('seller', true), system]) {
       expect(await view(context)).toMatchObject({ ok: false });
       expect(await show({}, context)).toMatchObject({ ok: false });
       expect(await schedule({}, context)).toMatchObject({ ok: false });
@@ -430,6 +428,25 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     await cancel(lower);
     // Nobody was told of the better value, so nobody hears that it was cancelled.
     expect(await due()).toEqual([[next, 'general-rate', 'cancelled']]);
+  });
+
+  it('does not tell a cancellation that a newer change contradicts', async () => {
+    const first = await scheduled();
+    await cancel(first);
+    const followsId = versions.rows[0]!.id;
+    // A better value is told when it starts: until then the cancellation is still true.
+    const better = await scheduled({ followsId, value: { rateBps: rate - 100 } });
+    expect(await due()).toEqual([[first, 'general-rate', 'cancelled']]);
+    await cancel(better);
+    const again = await scheduled({ followsId, value: { rateBps: rate + 200 } });
+    expect(await due()).toEqual([[again, 'general-rate', 'scheduled']]);
+  });
+
+  it('tells of a waiting change however many decisions came after it', async () => {
+    const worse = await scheduled();
+    const reading = jest.spyOn(versions, 'history').mockResolvedValue([]);
+    expect(await due()).toEqual([[worse, 'general-rate', 'scheduled']]);
+    reading.mockRestore();
   });
 
   it('answers which of some sellers have a rate of their own, to the system only', async () => {

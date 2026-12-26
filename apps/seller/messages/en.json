@@ -6000,7 +6000,7 @@
       "delivery-problem": "A customer said <strong>an order did not arrive in good order</strong>",
       "food-facts-confirmation-due": "Are the <strong>food facts</strong> of a product still correct? Please check them",
       "commission-rate-changed": "{moment, select, scheduled {From {day}, your <strong>commission</strong> changes from {from} to {to}} cancelled {The <strong>commission</strong> change on {day} is cancelled. It stays {from}} started {Your <strong>commission</strong> is now {to}. It was {from}} other {Your <strong>commission</strong> changed}}",
-      "exclusive-commission-changed": "{moment, select, scheduled {From {day}, the <strong>commission for new exclusive customers</strong> changes. Your exclusive customers of today keep their terms} cancelled {The change of the <strong>commission for exclusive customers</strong> on {day} is cancelled} started {The <strong>commission for new exclusive customers</strong> is lower now} other {The <strong>commission for exclusive customers</strong> changed}}",
+      "exclusive-commission-changed": "{moment, select, scheduled {From {day}, the <strong>commission for new exclusive customers</strong> changes. Your exclusive customers of today keep their terms} cancelled {The change of the <strong>commission for exclusive customers</strong> on {day} is cancelled} started {The <strong>terms for new exclusive customers</strong> are better now} other {The <strong>commission for exclusive customers</strong> changed}}",
       "other": "You have a new notification"
     },
     "category": {

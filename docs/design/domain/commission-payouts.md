@@ -357,6 +357,9 @@ At the seller's slot, the worker instructs a transfer only when, in addition to 
   the outbox. The start is recorded by a job every 5 minutes (`market_commission_starts`), which switches nothing: the rate
   in force is always worked out. Who is told: `docs/modules/notifications/commission-change-notices.md`.
 - **Not offered:** turning the lower commission off, and a filter for sellers with their own rate (14).
+- **Before the next settings use this flow:** payout terms (PR 3) need a comparison of their own for "worse for sellers" and
+  their own encoding in the step-up subject; the alert, the preview and the mail are written for these two settings. A
+  seller's own rate (PR 5) that is cleared while a rise waits must count 30 days too: until then an admin should not clear one.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
 
@@ -569,7 +572,7 @@ None. `commission-payouts` publishes no AI tool, imports nothing of `platform/ai
 - **Hassan's conditions (2026-10-08; log at the end):** quarantine after `abandoned` and a `transferSendTimeout` shorter than the lease (slice 5); Q-S2 re-check: seller suspended between commit and call → `abandonTransfer` tombstone, `NOT_SENT` (slice 5); "this wasn't me" report → `ADMIN_REVIEW` hold, idempotent (slice 5); seller-visible hold mapping (slices 5, 7); reversal of another seller's transfer → not-found (slice 6); every admin write with another Market's id → byte-identical not-found (slices 5, 6); write-off and external collection by one admin refused, journal only after confirmation, evidence code required (slice 6); inquiry → chargeback → won / lost, funds-withdrawn event before and after open, duplicate events (slice 6); seller rate below Market rate alerts (COM-02 slice); every `23xxx` answered generically, no `DETAIL` to a client (HY2, slice 2 onward). **Hassan re-check (2026-10-08):** quarantine pass with a late transfer that `transferByKey` does not yet show → `already-sent`, never `NOT_SENT`, and `payments.unavailable` → still `INSTRUCTING` (slice 5); a support-channel report places the same single hold (slice 5); recall reversal refused without a report hold, posts `transfer-recalled` (slice 6); **Ali CP-R1 condition 7 (slice 6, both fixtures):** recall, then hold release before the old account is closed → `payments.transfer.account-under-review`, `NOT_SENT`; recall, then a replacement account inside its cooling-off → `payments.transfer.cooling-off`; recall with a receivable present → netted; a duplicate `transfer-reversed.v1` → one item only; a partial reversal → one item per reversal; after `NOT_SENT` the item is proposed again and paid once; the first payout with a recall item is `AWAITING_APPROVAL` under AUTO terms; release of a report-sourced `ADMIN_REVIEW` hold refused without the key, without recent confirmation and in acting-as (condition 6); daily `seller-payable` = Σ unpaid items holds after a recall; evidence code reused by a second external collection refused, confirmer's code differing refused, pattern constant equals the CHECK literal (slice 6).
 
 ## 14. Deferred
-From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-sellers-list-own-rate-filter`.
+From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-commission-change-cycle-limit`, `FE-20261226-sellers-list-own-rate-filter`.
 
 PAY-12 plan profiles (SUB, P2); COM-03; PDF statements (P2); AIS-14 (needs an ADR); multi-currency settlement (ADR-0002); a seller-requested payout; automatic customer refunds for never-onboarded sellers (15 Q-O1: no automatic refund, owner answer staged 30/60/90).
 

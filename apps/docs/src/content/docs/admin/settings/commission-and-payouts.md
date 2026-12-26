@@ -31,7 +31,7 @@ The table **Other rates in use** says where else a commission comes from, with a
 
 1. Select **Change** in its row.
 2. Write the new number and choose the start day. A change starts at 00:00 in the time of the market.
-3. Select **Check change**. You see how many sellers it touches, and the commission of the last 30 days with the number of today and with the new one. Nothing is saved yet.
+3. Select **Check change**. You see how many sellers it touches, and the commission on the sales of the last 30 days at today's numbers and at the new ones. Nothing is saved yet.
 4. Write a reason. Only admins see it. Select **Schedule**.
 5. Enter your two-step code. It works only for the change you just saw.
 
@@ -48,7 +48,8 @@ If one number is better and another is worse, the longer wait counts. If the day
 
 - An order keeps the commission it was placed with.
 - New terms for exclusive customers are for customers who join after the start. Customers that sellers already have keep the terms they joined with.
-- The other admins who can change the commission get a notice when a change is scheduled, cancelled or in force.
+- Do not clear a seller's own rate while a higher general rate waits. That seller has not been told about the rise.
+- Every admin who can change the commission, you included, gets a notice when a change is scheduled, cancelled or in force.
 
 ## Cancel a change
 

@@ -62,20 +62,30 @@ export async function recordMarketCommissionStarts(
   return ok({ recorded });
 }
 
-/** The moment a version has to be told about now, or null. */
-function momentOf(
-  { startsAt, cancelled }: MarketCommissionVersion,
-  worse: boolean,
-  now: Temporal.Instant,
-): CommissionAnnouncement['moment'] | null {
-  if (startsAt === null) return null;
-  const recent = (at: Temporal.Instant) =>
-    now.epochMilliseconds - at.epochMilliseconds < TOLD_FOR_HOURS * 3_600_000;
-  if (cancelled !== null) return worse && recent(cancelled.at) ? 'cancelled' : null;
-  const started = startsAt.epochMilliseconds <= now.epochMilliseconds;
-  if (!started) return worse ? 'scheduled' : null;
-  return !worse && recent(startsAt) ? 'started' : null;
+/** Every waiting and started version with the latest decisions: a waiting one is never left out. */
+async function recentVersions(
+  { versions }: AnnouncementDependencies,
+  market: CallContext['market'],
+): Promise<ReadonlyMap<string, MarketCommissionVersion>> {
+  const newestFirst = await versions.history(market, RECENT);
+  const found = new Map<string, MarketCommissionVersion>();
+  for (const version of [...newestFirst].reverse()) found.set(version.id, version);
+  for (const version of await versions.live(market)) found.set(version.id, version);
+  return found;
 }
+
+/**
+ * Whether a version can still have to be told: it waits, or it started or was cancelled lately.
+ * Whether it is better or worse for sellers comes after, because that needs the version before it.
+ */
+function mayBeDue({ startsAt, cancelled }: MarketCommissionVersion, now: Temporal.Instant) {
+  if (startsAt === null) return false;
+  const told = cancelled === null ? startsAt : cancelled.at;
+  return now.epochMilliseconds - told.epochMilliseconds < TOLD_FOR_HOURS * 3_600_000;
+}
+
+const hasStarted = ({ startsAt }: MarketCommissionVersion, now: Temporal.Instant): boolean =>
+  startsAt !== null && startsAt.epochMilliseconds <= now.epochMilliseconds;
 
 export async function dueAnnouncements(
   deps: AnnouncementDependencies,
@@ -89,20 +99,36 @@ export async function dueAnnouncements(
   return deps.unitOfWork.run<readonly CommissionAnnouncement[], CommissionAnnouncementsFailure>(
     market,
     async () => {
+      const found = await recentVersions(deps, market);
       const due: CommissionAnnouncement[] = [];
-      for (const version of await deps.versions.history(market, RECENT)) {
-        const { id, setting, value, startsAt, supersedesId } = version;
-        if (startsAt === null || supersedesId === null) continue;
-        const before = await deps.versions.find(market, supersedesId);
+      for (const version of found.values()) {
+        const { id, setting, value, startsAt, supersedesId, cancelled } = version;
+        if (startsAt === null || supersedesId === null || !mayBeDue(version, now)) continue;
+        const before = found.get(supersedesId) ?? (await deps.versions.find(market, supersedesId));
         if (before === null) throw new Error('commission-payouts.market-commission-invalid');
-        const moment = momentOf(version, isWorseForSellers(setting, before.value, value), now);
-        if (moment === null) continue;
+        const isWorse = (other: MarketCommissionVersion) =>
+          isWorseForSellers(setting, before.value, other.value);
+        // What was decided in place of a cancelled version follows the same one.
+        const instead = [...found.values()].find(
+          (other) => other.supersedesId === supersedesId && other.cancelled === null,
+        );
+        let moment: CommissionAnnouncement['moment'];
+        if (cancelled !== null) {
+          // "It stays as it is" would contradict a newer change that sellers are told of.
+          const replaced = instead !== undefined && (isWorse(instead) || hasStarted(instead, now));
+          if (!isWorse(version) || replaced) continue;
+          moment = 'cancelled';
+        } else {
+          // Something worse is told before its start, something better after it.
+          if (isWorse(version) === hasStarted(version, now)) continue;
+          moment = isWorse(version) ? 'scheduled' : 'started';
+        }
         due.push({
           ...{ versionId: id, setting, moment, startsAt },
           ...{ before: before.value, after: value, timeZone: settings.timeZone },
         });
       }
-      return ok(due.reverse());
+      return ok(due);
     },
     { readOnly: true },
   );

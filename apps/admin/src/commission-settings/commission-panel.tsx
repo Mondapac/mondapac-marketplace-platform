@@ -372,7 +372,7 @@ function ViewChange({
             {t('close')}
           </Button>
           {onCancel === null ? null : (
-            <Button variant="destructive-solid" onClick={onCancel}>
+            <Button variant="destructive" onClick={onCancel}>
               {t('view.cancel')}
             </Button>
           )}
