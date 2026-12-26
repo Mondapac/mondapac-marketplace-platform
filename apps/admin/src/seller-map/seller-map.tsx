@@ -64,6 +64,9 @@ function useDark(): boolean {
   );
 }
 
+/** How long the focus follows a circle: a little more than the way back out takes. */
+const FOLLOW_MS = 1_000;
+
 export interface OpenedPlace {
   readonly postcode: string;
   /** The region whose file holds its shape; null in a Market without regions. */
@@ -251,18 +254,18 @@ export function SellerMap({
     );
     (circle ?? frame.current)?.focus({ preventScroll: circle !== undefined });
   }, []);
-  const focused = useRef<string | null>(null);
+  const focused = useRef<{ code: string | null; until: number } | null>(null);
   useImperativeHandle(ref, () => ({
     focusCircle: (code) => {
-      focused.current = code;
+      focused.current = { code, until: performance.now() + FOLLOW_MS };
       focusOn(code);
     },
   }));
   // On the way back out the circle can join another and be gone: the focus goes on to that one.
   useLayoutEffect(() => {
     if (focused.current === null) return;
-    if (document.activeElement === document.body) focusOn(focused.current);
-    else if (frame.current?.contains(document.activeElement) !== true) focused.current = null;
+    if (performance.now() > focused.current.until) focused.current = null;
+    else if (document.activeElement === document.body) focusOn(focused.current.code);
   }, [circles, focusOn]);
 
   const zoomBy = (by: number) =>

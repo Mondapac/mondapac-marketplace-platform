@@ -164,12 +164,20 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
     [],
   );
 
+  /** What the opened postcode was read for. */
+  const openedFor = useRef('');
   const show = useCallback((body: OpenedPostcode | null) => {
+    openedFor.current = askedNow(asked.current);
     setOpened(body);
     // An answer is shown only while it is the one asked for.
     setOpenedActivity(asked.current.activityId);
     setOpenedStale(false);
   }, []);
+  /** A call brought nothing new for the opened postcode: it stays only with figures of now. */
+  const settle = useCallback(() => {
+    if (openedFor.current === askedNow(asked.current)) setOpenedStale(false);
+    else show(null);
+  }, [show]);
   /** The call that is still on its way: it follows a change of the period or activity itself. */
   const reading = useRef<number | null>(null);
 
@@ -178,7 +186,6 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
     async (at: PostcodeAt, page = 1) => {
       const call = (openCall.current += 1);
       reading.current = call;
-      const first = askedNow(asked.current);
       for (let wanted = page; ; wanted = 1) {
         const { current: now } = asked;
         const { id, ...range } = now.period;
@@ -197,12 +204,10 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
         if (call !== openCall.current) return null;
         if (askedNow(now) !== askedNow(asked.current)) continue;
         reading.current = null;
-        // Never figures of other days under the new period.
-        if (!result.ok && askedNow(now) !== first) show(null);
         return result;
       }
     },
-    [csrfToken, show],
+    [csrfToken],
   );
 
   /** Goes to a level: a new history entry. */
@@ -219,10 +224,10 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
 
   const open = useCallback(
     async (at: PostcodeAt): Promise<OpenOutcome> => {
-      const before = askedNow(asked.current);
       const result = await read(at);
       if (result === null) return 'stale';
       if (!result.ok) {
+        settle();
         const { status, details } = result.failure;
         if (status === 403) return 'denied';
         if (status !== 400) return 'failed';
@@ -232,8 +237,7 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
       }
       const { body } = result;
       if (!body.hasShape && sellersOf(body.total.counts) === 0) {
-        // The postcode that was open waited for this answer: never its figures of other days.
-        if (askedNow(asked.current) !== before) show(null);
+        settle();
         return asked.current.activityId === null ? 'not-found' : 'no-match';
       }
       const home: MapPlace = { region: body.region?.code ?? null, area: body.area?.code ?? null };
@@ -250,7 +254,7 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
       show(body);
       return 'opened';
     },
-    [read, hrefNow, show],
+    [read, hrefNow, show, settle],
   );
 
   const closeOpened = useCallback(() => {
@@ -266,9 +270,10 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
       const result = await read({ postcode: opened.postcode }, page);
       if (result === null) return true;
       if (result.ok) show(result.body);
+      else settle();
       return result.ok;
     },
-    [opened, read, show],
+    [opened, read, show, settle],
   );
 
   const chooseActivity = useCallback((next: string | null) => {
@@ -304,11 +309,8 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
     if (opened === null) return;
     setOpenedStale(true);
     if (reading.current === openCall.current) return;
-    void turnTo(1).then((ok) => {
-      // Never figures of other days under the new period.
-      if (!ok) show(null);
-    });
-  }, [askedKey, opened, turnTo, show]);
+    void turnTo(1);
+  }, [askedKey, opened, turnTo]);
 
   const failed = failure !== null && failure.key === key ? failure.reason : null;
   return {

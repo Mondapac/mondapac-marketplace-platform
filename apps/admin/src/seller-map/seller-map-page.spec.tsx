@@ -411,18 +411,26 @@ describe('an opened postcode while its filters change', () => {
     expect(screen.queryByRole('heading', { name: /^Zip code/ })).toBeNull();
   });
 
-  it('closes when the search that overtook its new figures finds nothing', async () => {
+  it.each([
+    ['the search first', true, () => NOWHERE],
+    ['the new period first', false, () => NOWHERE],
+    ['the new period first, and the search fails', false, () => ({ status: 500, code: 'x' })],
+  ])('closes when a search overtakes its new figures: %s', async (_name, searchFirst, postcode) => {
     at(AREA_ADDRESS);
     const { rerender } = render(page());
     fireEvent.click(await circle(/Zip code Z1A/));
     await screen.findByRole('heading', { name: 'Zip code Z1A' });
-    serve({ postcode: () => NOWHERE });
+    serve({ postcode });
     const answer = hold();
-    const box = screen.getByRole('searchbox', { name: 'Find a zip code or store' });
-    fireEvent.change(box, { target: { value: 'Z9Z' } });
-    fireEvent.submit(box.closest('form')!);
-    await waitFor(() => expect(asked('/postcode')).toHaveLength(2));
+    const search = () => {
+      const box = screen.getByRole('searchbox', { name: 'Find a zip code or store' });
+      fireEvent.change(box, { target: { value: 'Z9Z' } });
+      fireEvent.submit(box.closest('form')!);
+    };
+    if (searchFirst) search();
     rerender(page({ id: '7d' }));
+    if (!searchFirst) search();
+    await waitFor(() => expect(asked('/postcode').length).toBeGreaterThan(1));
     await answer();
     await answer();
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Zip code Z1A' })).toBeNull());
@@ -446,6 +454,21 @@ describe('an opened postcode while its filters change', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Page 2 of 2')).toBeTruthy();
     expect(asked('/postcode').at(-1)).toMatchObject({ postcode: 'Z1A', page: 2 });
+  });
+
+  it('closes when the period changes while its next page cannot be read', async () => {
+    at(AREA_ADDRESS);
+    serve({ postcode: () => ({ ...OPENED, pageSize: 1 }) });
+    const { rerender } = render(page());
+    fireEvent.click(await circle(/Zip code Z1A/));
+    const next = await screen.findByRole('button', { name: 'Next' });
+    serve({ postcode: () => ({ status: 500, code: 'x' }) });
+    const answer = hold();
+    fireEvent.click(next);
+    rerender(page({ id: '7d' }));
+    await answer();
+    await answer();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Zip code Z1A' })).toBeNull());
   });
 
   it('is a sheet on a phone', async () => {
