@@ -1,0 +1,445 @@
+import { randomUUID } from 'node:crypto';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import type { TaxEvidenceFile } from '../../src/modules/sellers/application/ports/tax-evidence';
+import type {
+  SealedTaxReason,
+  TaxRegistrationChange,
+  TaxRegistrationDraft,
+} from '../../src/modules/sellers/application/ports/tax-registration.store';
+import { identifierIndexKeyOf } from '../../src/modules/sellers/domain/business-identifier';
+import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
+import type { TaxAmendment } from '../../src/modules/sellers/domain/tax-registration';
+import {
+  newStanding,
+  standingAfterCheck,
+  standingAfterConfirmation,
+} from '../../src/modules/sellers/domain/tax-registration-standing';
+import { PrismaAdminFlagRepository } from '../../src/modules/sellers/infrastructure/prisma-admin-flag.repository';
+import { PrismaRegisterCheckRepository } from '../../src/modules/sellers/infrastructure/prisma-register-check.repository';
+import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
+import { PrismaTaxEvidenceRepository } from '../../src/modules/sellers/infrastructure/prisma-tax-evidence.repository';
+import { PrismaTaxProfileRepository } from '../../src/modules/sellers/infrastructure/prisma-tax-profile.repository';
+import { PrismaTaxRegistrationStore } from '../../src/modules/sellers/infrastructure/prisma-tax-registration.store';
+import { taxEvidenceObjectKey } from '../../src/modules/sellers/infrastructure/subject-key-tax-evidence';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { TEST_MARKETS } from '../support/test-config';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+
+// The tables of tax section PR 0.5 on PostgreSQL, as the application role, in both Market fixtures:
+// corrected periods, the register's answers, standings, drafts, changes and evidence files, with
+// what the database itself refuses (ADR-0073 decision 10.5).
+
+const NOW = Temporal.Instant.from('2026-12-25T05:00:00Z');
+const ADMIN = '01928a3c-0000-7000-8000-0000000000a1' as Id<'Account'>;
+const INDEX = identifierIndexKeyOf(new Uint8Array(32).fill(9));
+const REASON = `v1.${'A'.repeat(60)}` as SealedTaxReason;
+const day = (text: string) => Temporal.PlainDate.from(text);
+
+describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const other = marketOf(otherMarketOf(code));
+  const zone = code === 'AU' ? 'Australia/Brisbane' : 'Pacific/Auckland';
+  const ids = new UuidV7IdGenerator(new FixedClock(NOW));
+  let db: Persistence;
+  let sql: Client;
+  let owner: Client;
+  let files: PrismaSellerFileRepository;
+  let profiles: PrismaTaxProfileRepository;
+  let store: PrismaTaxRegistrationStore;
+  let evidence: PrismaTaxEvidenceRepository;
+  let checks: PrismaRegisterCheckRepository;
+
+  beforeAll(async () => {
+    db = createPersistence();
+    files = new PrismaSellerFileRepository(db.service);
+    profiles = new PrismaTaxProfileRepository(db.service);
+    store = new PrismaTaxRegistrationStore(db.service);
+    evidence = new PrismaTaxEvidenceRepository(db.service);
+    checks = new PrismaRegisterCheckRepository(db.service);
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await sql.connect();
+    await owner.connect();
+  });
+  afterAll(async () => {
+    await sql.end();
+    await owner.end();
+    await db.close();
+  });
+
+  const inUnit = async <T>(work: () => Promise<T>, where = market): Promise<T> => {
+    const result = await db.unitOfWork.run(where, async () => ok(await work()));
+    if (!result.ok) throw new Error('unreachable');
+    return result.value;
+  };
+
+  async function newSeller(): Promise<Id<'Seller'>> {
+    const sellerId = ids.next<'Seller'>();
+    await inUnit(() =>
+      files.addWithRoots(
+        market,
+        SellerFile.create({
+          sellerId,
+          marketId: market.marketId,
+          origin: 'self',
+          approvalRequiredAtRegistration: true,
+          now: NOW,
+        }),
+      ),
+    );
+    return sellerId;
+  }
+
+  /** One amendment, loaded and saved in a unit of its own; the period it wrote. */
+  const amend = (sellerId: Id<'Seller'>, input: Partial<TaxAmendment>) =>
+    inUnit(async () => {
+      const profile = (await profiles.findBySellerId(market, sellerId))!;
+      const amended = profile.amend({
+        kind: 'change',
+        periodId: ids.next<'TaxRegistrationPeriod'>(),
+        targetPeriodId: null,
+        registeredForIndirectTax: true,
+        effectiveFromLocal: null,
+        zone,
+        accountId: ADMIN,
+        now: NOW,
+        ...input,
+      });
+      if (!amended.ok) throw new Error(amended.error.code);
+      expect(await profiles.save(market, profile)).toBe(true);
+      return amended.value.id;
+    });
+
+  const draftOf = (sellerId: Id<'Seller'>, patch: Partial<TaxRegistrationDraft> = {}) => ({
+    id: ids.next<'TaxRegistrationChange'>(),
+    sellerId,
+    kind: 'correct' as const,
+    targetPeriodId: ids.next<'TaxRegistrationPeriod'>(),
+    registered: true,
+    effectiveFromLocal: day('2026-05-01'),
+    zone,
+    profileVersion: 3,
+    identifierIndex: INDEX,
+    standingVersion: 2,
+    registerCheckedAt: NOW,
+    ordersAffected: 4,
+    reason: REASON,
+    evidenceIds: [ids.next<'TaxEvidenceFile'>()],
+    accountId: ADMIN,
+    createdAt: NOW,
+    ...patch,
+  });
+  const changeOf = (
+    sellerId: Id<'Seller'>,
+    periodId: Id<'TaxRegistrationPeriod'>,
+    patch: Partial<TaxRegistrationChange> = {},
+  ): TaxRegistrationChange => ({
+    id: ids.next<'TaxRegistrationChange'>(),
+    sellerId,
+    kind: 'change',
+    periodId,
+    replacedPeriodId: null,
+    registered: true,
+    ordersAffected: 0,
+    reason: REASON,
+    accountId: ADMIN,
+    createdAt: NOW,
+    ...patch,
+  });
+  const fileOf = (sellerId: Id<'Seller'>, uploadedAt = NOW): TaxEvidenceFile => {
+    const id = ids.next<'TaxEvidenceFile'>();
+    return {
+      id,
+      sellerId,
+      changeId: null,
+      objectKey: taxEvidenceObjectKey(sellerId, id),
+      dataKeyEnvelope: `v1.${'A'.repeat(60)}`,
+      storedSha256: new Uint8Array(32).fill(3),
+      mediaType: 'application/pdf',
+      byteSize: 1234,
+      uploadedBy: ADMIN,
+      uploadedAt,
+      purgedAt: null,
+    };
+  };
+
+  it('keeps a corrected period, marked, where the new one overlaps it', async () => {
+    const sellerId = await newSeller();
+    const first = await amend(sellerId, {
+      kind: 'first',
+      registeredForIndirectTax: false,
+      effectiveFromLocal: day('2026-01-12'),
+    });
+    const wrong = await amend(sellerId, { effectiveFromLocal: day('2026-07-01') });
+    const right = await amend(sellerId, {
+      kind: 'correct',
+      targetPeriodId: wrong,
+      effectiveFromLocal: day('2026-05-01'),
+    });
+
+    const profile = (await inUnit(() => profiles.findBySellerId(market, sellerId)))!;
+    expect(profile.version).toBe(4);
+    expect(profile.periods.map(({ id }) => id)).toEqual([first, right]);
+    expect(profile.periods[0]!.validTo?.equals(profile.periods[1]!.validFrom)).toBe(true);
+    const replaced = await inUnit(() => store.replacedPeriods(market, sellerId, 10));
+    expect(replaced).toMatchObject([{ id: wrong, replacedBy: right }]);
+    expect(replaced[0]!.replacedAt.equals(NOW)).toBe(true);
+
+    // For every role: a replaced period stays as it is, and a started one is never deleted.
+    const refused = { code: '23001' };
+    const touch = (client: Client, text: string, id: string) => client.query(text, [code, id]);
+    const table = 'sellers.tax_registration_periods';
+    await expect(
+      touch(owner, `UPDATE ${table} SET valid_to = now() WHERE market_id = $1 AND id = $2`, wrong),
+    ).rejects.toMatchObject(refused);
+    for (const id of [wrong, right]) {
+      await expect(
+        touch(sql, `DELETE FROM ${table} WHERE market_id = $1 AND id = $2`, id),
+      ).rejects.toMatchObject(refused);
+    }
+    // The application may not rewrite an answer at all.
+    await expect(
+      touch(
+        sql,
+        `UPDATE ${table} SET registered_for_indirect_tax = false WHERE market_id = $1 AND id = $2`,
+        right,
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      touch(
+        sql,
+        `UPDATE ${table} SET replaced_at = now(), replaced_by_period_id = id
+          WHERE market_id = $1 AND id = $2`,
+        right,
+      ),
+    ).rejects.toMatchObject({ constraint: 'tax_registration_periods_replaced_check' });
+  });
+
+  it('keeps the register`s own answer and start date, and logs every question', async () => {
+    const sellerId = await newSeller();
+    const tax = { registered: true, registeredFrom: day('2020-07-01') };
+    await inUnit(async () => {
+      await checks.record(market, sellerId, INDEX, {
+        outcome: 'active',
+        mismatches: ['indirect-tax-registration'],
+        checkedAt: NOW,
+        checkedBy: { kind: 'reviewer', accountId: ADMIN },
+        comparedFileVersion: 1,
+        tax,
+      });
+      for (const [minutes, outcome, answer] of [
+        [0, 'active', tax],
+        [5, 'unavailable', { registered: null, registeredFrom: null }],
+      ] as const) {
+        await checks.log(market, sellerId, {
+          index: INDEX,
+          outcome,
+          tax: answer,
+          checkedAt: NOW.add({ minutes }),
+          checkedBy: { kind: 'reviewer', accountId: ADMIN },
+        });
+      }
+    });
+    const stored = await inUnit(() => checks.find(market, sellerId, INDEX));
+    expect(stored?.tax.registeredFrom?.toString()).toBe('2020-07-01');
+    const log = await inUnit(() => checks.latestLog(market, sellerId, INDEX, 10));
+    expect(log.map(({ outcome, tax: said }) => [outcome, said.registered])).toEqual([
+      ['unavailable', null],
+      ['active', true],
+    ]);
+    const another = identifierIndexKeyOf(new Uint8Array(32).fill(8));
+    expect(await inUnit(() => checks.latestLog(market, sellerId, another, 10))).toEqual([]);
+    for (const text of [
+      `UPDATE sellers.register_check_log SET outcome = 'cancelled' WHERE seller_id = '${sellerId}'`,
+      'TRUNCATE sellers.register_check_log',
+      'TRUNCATE sellers.tax_evidence_files',
+    ]) {
+      await expect(owner.query(text)).rejects.toMatchObject({ code: '23001' });
+    }
+    // The application never deletes an entry; the purge of an abandoned file will (10.2).
+    await expect(
+      sql.query('DELETE FROM sellers.register_check_log WHERE seller_id = $1', [sellerId]),
+    ).rejects.toMatchObject({ code: '42501' });
+    // A date only beside a yes.
+    await expect(
+      sql.query(
+        `UPDATE sellers.register_checks SET register_registered = false WHERE seller_id = $1`,
+        [sellerId],
+      ),
+    ).rejects.toMatchObject({ constraint: 'register_checks_register_registered_check' });
+
+    // A node older than the columns replaces the check without them: its answer is unknown.
+    await sql.query(
+      `UPDATE sellers.register_checks SET outcome = 'cancelled', mismatches = '{}',
+              definite_negative_at = $2, checked_at = $2 WHERE seller_id = $1`,
+      [sellerId, NOW.add({ minutes: 9 }).toString()],
+    );
+    const replaced = await inUnit(() => checks.find(market, sellerId, INDEX));
+    expect(replaced).toMatchObject({ outcome: 'cancelled', tax: { registered: null } });
+  });
+
+  it('writes a standing over the version before it only', async () => {
+    const sellerId = await newSeller();
+    const periodId = ids.next<'TaxRegistrationPeriod'>();
+    const first = standingAfterCheck(
+      newStanding(periodId, INDEX),
+      { register: true, registered: false },
+      NOW,
+    );
+    expect(await inUnit(() => store.standing(market, sellerId, periodId))).toBeNull();
+    expect(await inUnit(() => store.saveStanding(market, sellerId, first))).toBe(true);
+    expect(await inUnit(() => store.saveStanding(market, sellerId, first))).toBe(false);
+    const read = (await inUnit(() => store.standing(market, sellerId, periodId)))!;
+    expect(read.difference?.deadline.equals(NOW.add({ hours: 24 * 14 }))).toBe(true);
+    expect([...read.identifierIndex]).toEqual([...INDEX]);
+
+    const confirmed = standingAfterConfirmation(read, true, NOW);
+    expect(await inUnit(() => store.saveStanding(market, sellerId, confirmed))).toBe(true);
+    expect(await inUnit(() => store.saveStanding(market, sellerId, confirmed))).toBe(false);
+    expect(await inUnit(() => store.standing(market, sellerId, periodId))).toMatchObject({
+      settled: { by: 'admin' },
+      confirmedAgainst: true,
+      difference: null,
+      version: 2,
+    });
+    expect(await inUnit(() => store.standing(other, sellerId, periodId), other)).toBeNull();
+  });
+
+  it('gives a draft to its own admin and seller, once, and sweeps the old ones', async () => {
+    const sellerId = await newSeller();
+    const draft = draftOf(sellerId);
+    await inUnit(() => store.addDraft(market, draft));
+    const read = (seller: Id<'Seller'>, account: Id<'Account'>) =>
+      inUnit(() => store.draft(market, seller, draft.id, account));
+    expect(await read(sellerId, ADMIN)).toMatchObject({
+      kind: 'correct',
+      targetPeriodId: draft.targetPeriodId,
+      ordersAffected: 4,
+      evidenceIds: draft.evidenceIds,
+      reason: REASON,
+      standingVersion: 2,
+      registerCheckedAt: NOW,
+    });
+    expect((await read(sellerId, ADMIN))?.effectiveFromLocal?.toString()).toBe('2026-05-01');
+    expect(await read(sellerId, ids.next<'Account'>())).toBeNull();
+    expect(await read(await newSeller(), ADMIN)).toBeNull();
+    expect(await inUnit(() => store.deleteDraft(market, draft.id))).toBe(true);
+    expect(await inUnit(() => store.deleteDraft(market, draft.id))).toBe(false);
+
+    const old = draftOf(sellerId, { createdAt: NOW.subtract({ hours: 24 * 9000 }) });
+    await inUnit(() => store.addDraft(market, old));
+    const before = NOW.subtract({ hours: 24 * 8999 });
+    expect(await inUnit(() => store.purgeDrafts(market, before))).toBe(1);
+
+    for (const wrong of [
+      draftOf(sellerId, { evidenceIds: [] }),
+      draftOf(sellerId, { targetPeriodId: null }),
+      draftOf(sellerId, { kind: 'confirm' }),
+      draftOf(sellerId, { ordersAffected: -1 }),
+      draftOf(sellerId, { reason: 'in clear' as SealedTaxReason }),
+    ]) {
+      await expect(inUnit(() => store.addDraft(market, wrong))).rejects.toThrow();
+    }
+  });
+
+  it('never rewrites a change, and keeps its files with it', async () => {
+    const sellerId = await newSeller();
+    const periodId = await amend(sellerId, { kind: 'first' });
+    const change = changeOf(sellerId, periodId, { kind: 'first' });
+    const [mine, theirs, loose] = [fileOf(sellerId), fileOf(sellerId), fileOf(sellerId)];
+    await inUnit(async () => {
+      for (const file of [mine, { ...theirs, uploadedBy: ids.next<'Account'>() }, loose]) {
+        await evidence.add(market, file);
+      }
+      await store.addChange(market, change);
+    });
+    const attach = (id: Id<'TaxEvidenceFile'>) =>
+      inUnit(() => evidence.attach(market, sellerId, [id], ADMIN, change.id));
+    expect(await attach(mine.id)).toBe(1);
+    expect(await attach(mine.id)).toBe(0);
+    expect(await attach(theirs.id)).toBe(0);
+    expect(await inUnit(() => store.changes(market, sellerId, 10))).toEqual([change]);
+    const attached = await inUnit(() => evidence.ofChanges(market, sellerId, [change.id]));
+    expect(attached.map(({ id }) => id)).toEqual([mine.id]);
+    expect(await inUnit(() => evidence.find(other, sellerId, [mine.id]), other)).toEqual([]);
+
+    expect(await inUnit(() => evidence.removeUnused(market, mine.id))).toBe(false);
+    expect(await inUnit(() => evidence.removeUnused(market, loose.id))).toBe(true);
+    for (const [text, id] of [
+      ['UPDATE sellers.tax_registration_changes SET registered = false WHERE id = $1', change.id],
+      ['DELETE FROM sellers.tax_registration_changes WHERE id = $1', change.id],
+      ['DELETE FROM sellers.tax_evidence_files WHERE id = $1', mine.id],
+      ['UPDATE sellers.tax_evidence_files SET change_id = NULL WHERE id = $1', mine.id],
+    ] as const) {
+      await expect(owner.query(text, [id])).rejects.toMatchObject({ code: '23001' });
+    }
+    await expect(
+      inUnit(() => evidence.add(market, { ...fileOf(sellerId), objectKey: `x/${randomUUID()}` })),
+    ).rejects.toThrow();
+  });
+
+  it('finds files no change took, and files whose period ended long enough ago', async () => {
+    const sellerId = await newSeller();
+    const longAgo = NOW.subtract({ hours: 24 * 4000 });
+    const wrong = await amend(sellerId, {
+      kind: 'first',
+      registeredForIndirectTax: false,
+      now: longAgo,
+    });
+    const right = await amend(sellerId, {
+      kind: 'correct',
+      targetPeriodId: wrong,
+      now: longAgo.add({ hours: 1 }),
+    });
+    const [ofWrong, ofRight, ofNone, unused] = Array.from({ length: 4 }, () =>
+      fileOf(sellerId, longAgo),
+    ) as [TaxEvidenceFile, TaxEvidenceFile, TaxEvidenceFile, TaxEvidenceFile];
+    await inUnit(async () => {
+      await evidence.add(market, unused);
+      for (const [file, periodId] of [
+        [ofWrong, wrong],
+        [ofRight, right],
+        // A confirmed application that never became a seller has no period.
+        [ofNone, ids.next<'TaxRegistrationPeriod'>()],
+      ] as const) {
+        const change = changeOf(sellerId, periodId, { createdAt: longAgo.add({ hours: 1 }) });
+        await evidence.add(market, file);
+        await store.addChange(market, change);
+        await evidence.attach(market, sellerId, [file.id], ADMIN, change.id);
+      }
+    });
+    const own = (rows: readonly TaxEvidenceFile[]) =>
+      rows.filter((row) => row.sellerId === sellerId).map(({ id }) => id);
+    const before = longAgo.add({ hours: 24 });
+    expect(own(await inUnit(() => evidence.unusedBefore(market, before, 100)))).toEqual([
+      unused.id,
+    ]);
+    const ended = () => inUnit(() => evidence.endedBefore(market, before, 100));
+    // The period in force keeps its file, however old it is.
+    expect(own(await ended()).sort()).toEqual([ofWrong.id, ofNone.id].sort());
+    await inUnit(() => evidence.markPurged(market, ofWrong.id, NOW));
+    expect(own(await ended())).toEqual([ofNone.id]);
+  });
+
+  it('clears the flag of a seller whose answer was missing', async () => {
+    const sellerId = await newSeller();
+    const flags = new PrismaAdminFlagRepository(db.service);
+    const flag = { sellerId, code: 'tax-registration-missing' } as const;
+    await inUnit(() => flags.raise(market, { ...flag, id: ids.next(), now: NOW }));
+    await inUnit(() => flags.clear(market, { ...flag, accountId: ADMIN, now: NOW }));
+    const { rows } = await sql.query(
+      'SELECT cleared_by_account_id FROM sellers.admin_flags WHERE seller_id = $1',
+      [sellerId],
+    );
+    expect(rows).toEqual([{ cleared_by_account_id: ADMIN }]);
+  });
+});

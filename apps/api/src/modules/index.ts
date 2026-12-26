@@ -10,6 +10,7 @@ import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
+import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
 import { SellerStoreStatusModule } from './sellers/seller-store-status.module';
 import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
@@ -123,6 +124,7 @@ export const CORE_MODULES = [
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
   SellerHealthModule,
+  SellerTaxRegistrationModule,
   SellerStoreStatusModule,
   CustomersAccountDeletionModule,
   CustomersReadModelsModule,

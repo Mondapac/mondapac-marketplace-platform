@@ -146,6 +146,31 @@ import {
 import { SettingsStoreHoursLimits } from './settings-store-hours-limits';
 import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
 import { LATER_ORDER_METHODS } from '../application/ports/later-order-methods';
+import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
+import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import { SELLER_PLACED_ORDERS } from '../application/ports/seller-placed-orders';
+import {
+  TAX_EVIDENCE_INTAKE,
+  TAX_EVIDENCE_POLICY,
+  TAX_EVIDENCE_REPOSITORY,
+  TAX_EVIDENCE_VAULT,
+  type TaxEvidenceIntake,
+  type TaxEvidencePolicy,
+  type TaxEvidenceRepository,
+  type TaxEvidenceVault,
+} from '../application/ports/tax-evidence';
+import {
+  TAX_REASON_CIPHER,
+  TAX_REGISTRATION_STORE,
+  type TaxReasonCipher,
+  type TaxRegistrationStore,
+} from '../application/ports/tax-registration.store';
+import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
+import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
+import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
+import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
+import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
+import { ScanningTaxEvidenceIntake } from './tax-evidence-intake';
 import { STORE_OPEN_ORDERS } from '../application/ports/store-open-orders';
 import { LateBoundLaterOrderMethods } from './late-bound-later-order-methods';
 import { LateBoundStoreOpenOrders } from './late-bound-store-open-orders';
@@ -423,6 +448,44 @@ export const sellerProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): TaxProfileRepository =>
       new PrismaTaxProfileRepository(prisma),
   },
+  // Tax section PR 0.5: an admin's changes of a tax registration, with their evidence.
+  {
+    provide: TAX_REGISTRATION_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxRegistrationStore =>
+      new PrismaTaxRegistrationStore(prisma),
+  },
+  {
+    provide: TAX_EVIDENCE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TaxEvidenceRepository =>
+      new PrismaTaxEvidenceRepository(prisma),
+  },
+  {
+    provide: TAX_EVIDENCE_VAULT,
+    inject: [OBJECT_STORE, SUBJECT_KEY_SERVICE],
+    useFactory: (store: ObjectStore, keys: SubjectKeyService): TaxEvidenceVault =>
+      new SubjectKeyTaxEvidenceVault(store, keys),
+  },
+  {
+    provide: TAX_EVIDENCE_INTAKE,
+    inject: [MALWARE_SCANNER],
+    useFactory: (scanner: MalwareScanner): TaxEvidenceIntake =>
+      new ScanningTaxEvidenceIntake(scanner),
+  },
+  {
+    provide: TAX_EVIDENCE_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): TaxEvidencePolicy =>
+      new MarketConfigTaxEvidencePolicy(markets),
+  },
+  {
+    provide: TAX_REASON_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): TaxReasonCipher => new SubjectKeyTaxReasonCipher(keys),
+  },
+  // Bound to ordering at start by SellerTaxRegistrationModule.
+  { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },
   {
     provide: TAX_REGISTRATION_READER,
     inject: [PrismaService],

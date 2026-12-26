@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/application/ports/business-file-revision.repository';
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
+import { TAX_REGISTRATION_STORE } from '../src/modules/sellers/application/ports/tax-registration.store';
 import { REVISION_CONTENT_SEALER } from '../src/modules/sellers/application/ports/revision-content-sealer';
 import { SELLER_ACCESS_READER } from '../src/modules/sellers/application/ports/seller-access-reader';
 import { SELLER_ACCOUNT_DIRECTORY } from '../src/modules/sellers/application/ports/seller-account-directory';
@@ -24,6 +25,7 @@ import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { InMemoryRegisterChecks } from './support/sellers-register-fakes';
+import { InMemoryTaxRegistrations } from './support/sellers-tax-registration-fakes';
 import {
   FakeAccess,
   FakeDirectory,
@@ -102,6 +104,8 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
           .useValue(sealer)
           .overrideProvider(REGISTER_CHECK_REPOSITORY)
           .useValue(checks)
+          .overrideProvider(TAX_REGISTRATION_STORE)
+          .useValue(new InMemoryTaxRegistrations())
           .overrideProvider(SELLER_ACCESS_READER)
           .useValue(access)
           .overrideProvider(SELLER_ACCOUNT_DIRECTORY)

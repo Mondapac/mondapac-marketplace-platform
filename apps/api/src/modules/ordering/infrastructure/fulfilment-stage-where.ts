@@ -1,6 +1,6 @@
 import { attentionWhere } from '../domain/delivery-method';
 import type { CourierTab, PickupTab } from '../domain/admin-shipment-list';
-import type { OrderStage, ShipmentStage } from '../domain/fulfilment-stage';
+import type { InProgressStage, OrderStage, ShipmentStage } from '../domain/fulfilment-stage';
 
 // The Prisma `where` of a part's stage (`fulfilmentStage` in domain/fulfilment-stage.ts is the same
 // rule in TypeScript) and of the admin Orders stage chips built from it. The admin Shipments list
@@ -119,17 +119,25 @@ interface Leaf {
 /** Every part of the order is closed, and the order was paid: a delivered, refunded or cancelled one. */
 const ALL_PARTS_CLOSED = { status: 'confirmed', sellerOrders: { some: {}, none: OPEN_PART } };
 
+const IN_PROGRESS_PARTS: Readonly<Record<InProgressStage, object>> = {
+  'awaiting-acceptance': part('awaiting-acceptance'),
+  'to-prepare': part('to-prepare'),
+  ready: part('ready'),
+  'pickup-waiting': PICKUP_WAITING,
+  shipped: part('shipped'),
+};
+
 const LEAVES: Readonly<
   Record<Exclude<OrderStage, 'needs-action' | 'in-progress' | 'closed'>, Leaf>
 > = {
-  'awaiting-acceptance': { order: {}, part: part('awaiting-acceptance') },
-  'pickup-waiting': { order: {}, part: PICKUP_WAITING },
+  'awaiting-acceptance': { order: {}, part: IN_PROGRESS_PARTS['awaiting-acceptance'] },
+  'pickup-waiting': { order: {}, part: IN_PROGRESS_PARTS['pickup-waiting'] },
   'courier-problems': { order: {}, part: COURIER_PROBLEMS },
   'cost-over-cap': { order: {}, part: COST_OVER_CAP },
   'awaiting-payment': { order: { status: 'pending-payment' }, part: null },
-  'to-prepare': { order: {}, part: part('to-prepare') },
-  ready: { order: {}, part: part('ready') },
-  shipped: { order: {}, part: part('shipped') },
+  'to-prepare': { order: {}, part: IN_PROGRESS_PARTS['to-prepare'] },
+  ready: { order: {}, part: IN_PROGRESS_PARTS.ready },
+  shipped: { order: {}, part: IN_PROGRESS_PARTS.shipped },
   // Every part that was not cancelled is delivered, and one is.
   delivered: {
     order: {
@@ -192,3 +200,10 @@ export function orderStageWhere(stage: OrderStage | null, partFilter: object | n
     ? leafWhere(leaves[0]!, partFilter)
     : { OR: leaves.map((leaf) => leafWhere(leaf, partFilter)) };
 }
+
+/**
+ * What one part must meet for its order to be on the chip of an in-progress stage. These chips ask
+ * nothing of the order itself, so the orders on the chip are the distinct orders of such parts: the
+ * count can read `seller_orders` alone (`ordersInProgress`).
+ */
+export const inProgressPartWhere = (stage: InProgressStage): object => IN_PROGRESS_PARTS[stage];

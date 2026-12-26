@@ -957,3 +957,20 @@ already existed. The Work queue menu badge counts them too.
 - A deletion or review date is normally days away, so those two rows stay neutral until the last
   48 hours (`calmBeyondMinutes` in the panel). The other deadline rows are unchanged.
 - wallet, customers and system-requests have a `*WorkQueueFacade` of their own since this PR.
+
+## Today so far and Orders in progress: the read (dashboard v3 PR 2, 2026-12-26)
+
+`GET /dashboard/admin/now`, beside `/dashboard/admin/kpis`, which is unchanged. The card is dashboard v3 PR 4.
+
+- **Three parts, each null without its key.** `todaySales` (`commission-payouts.settlement.view`), `todayOrders`
+  and `ordersInProgress` (both `ordering.order.view`). The owner checks the same key again. A platform admin acting as
+  themselves only. No key of its own (`own-resources`), as the work queue.
+- **It does not follow the period.** `window` says what is compared: `day` up to `until`, with `comparedDay` (the same
+  weekday last week) up to `comparedUntil`. Show the times on `window.timezone` (the
+  Market's), not on the admin's own zone. The rules are in docs/modules/reporting/notes.md, "Today so far".
+- **A failure is `status: error`, never 0.** Each part has 1.5 s of its own. A slow read goes on and later loads join it, so they
+  do not send its queries again. A failure is not kept.
+- **Kept 60 s** per Market, permission set and part (`WorkQueueCache`, one per part, per API process). The two parts about today also carry
+  the Market's day, so yesterday's figure is not shown after midnight. The panel shows `until` and `countedAt`, not the time of the
+  request. `Cache-Control: no-store`.
+- **Time.** 25 to 40 ms for the three uncached on 1M seller orders (local container, 26 December 2026).

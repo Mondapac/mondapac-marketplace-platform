@@ -1189,6 +1189,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/:id/health/recalculate',
     // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
     'sellers/admin/:id/register-check',
+    // The GST card of a seller (sellers, tax section PR 0.5): ask the register, send an evidence
+    // file (a larger body), store a draft, then save it behind a two-step code for that draft.
+    'sellers/admin/:id/tax-registration/check',
+    'sellers/admin/:id/tax-registration/evidence',
+    'sellers/admin/:id/tax-registration/drafts',
+    'sellers/admin/:id/tax-registration/changes',
     'sellers/admin/:id/review/approve',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).
@@ -1570,6 +1576,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/promotions/:id',
   ],
   DELETE: [
+    // An evidence file no GST change uses (sellers, tax section PR 0.5); the admin's own upload.
+    'sellers/admin/:id/tax-registration/evidence/:id',
     // A draft campaign; the version seen is in the query (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaign-links/:id',
@@ -1609,6 +1617,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // The GST card's answer and one evidence file, an attachment the API audits (sellers).
+    'sellers/admin/:id/tax-registration',
+    'sellers/admin/:id/tax-registration/evidence/:id',
     // One courier invoice, its lines and their export (shipping).
     'shipping/admin/courier-invoices/:id',
     'shipping/admin/courier-invoices/:id/lines',
@@ -6109,6 +6120,9 @@ const COURIER_INVOICE_FILE_PATHS: ReadonlySet<string> = new Set([
 ]);
 const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
 
+/** An evidence file of a GST change (sellers): at most 5 MiB as base64, the API's own cap. */
+const TAX_EVIDENCE_PATH = /^sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence$/i;
+
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === UPLOAD_PATH) return MAX_UPLOAD_BODY_BYTES;
@@ -6143,6 +6157,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === LEGAL_SIGN_OFF_PATH) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && TAX_EVIDENCE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && COURIER_INVOICE_FILE_PATHS.has(target)) {
     return MAX_COURIER_INVOICE_BODY_BYTES;
   }
