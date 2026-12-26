@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-marketing-occasion-last-day",
+  "area": "admin",
+  "title": "Last possible day of an occasion an admin adds",
+  "desc": "Occasions from Market config can have overBy, the last day of the year they can be on, so the calendar stops asking for dates once it has passed. An occasion added on the Occasions page has none (and one whose words of when it falls change loses it), so the calendar asks for its dates until the year is too short to prepare it. Add an optional field for it.",
+  "src": "docs/modules/marketing/notes.md, Occasions",
+  "date": "2026-12-25",
+  "trig": "Admins are bothered by requests for dates of occasions that are already over in the year",
+  "prio": "پایین",
+  "status": "موکول"
+}

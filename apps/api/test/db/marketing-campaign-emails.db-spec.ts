@@ -42,6 +42,7 @@ import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructur
 import { PrismaCampaignEmailRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign-email.repository';
 import { PrismaCampaignLinkRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign-link.repository';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
+import { PrismaOccasionRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion.repository';
 import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -165,6 +166,7 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
       campaigns: new PrismaCampaignRepository(db.service),
       links: new PrismaCampaignLinkRepository(db.service),
       emails: new PrismaCampaignEmailRepository(db.service),
+      occasions: new PrismaOccasionRepository(db.service),
       occasionDates: new PrismaOccasionDatesRepository(db.service),
       offers: { describe: () => Promise.resolve(ok(new Map())) },
       content: { describe: () => Promise.resolve(ok(new Map())) },
