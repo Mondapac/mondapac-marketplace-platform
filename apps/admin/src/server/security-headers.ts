@@ -27,6 +27,9 @@ export const emailImageSource = (pathname: string, raw: string | undefined): str
 const isUnder = (path: string, pathname: string): boolean =>
   pathname === path || pathname.startsWith(`${path}/`);
 
+/** A host a policy may name. `new URL` also takes `*.example.com`, which there means every host under it. */
+export const isPlainHost = (host: string): boolean => /^[a-z0-9.-]+(:\d+)?$/u.test(host);
+
 /** An origin of https, or of http on localhost; null when it is unset or malformed. */
 function storefrontOrigin(raw: string | undefined): string | null {
   if (raw === undefined || raw.trim() === '') return null;
@@ -38,7 +41,7 @@ function storefrontOrigin(raw: string | undefined): string | null {
   }
   const local = url.hostname === 'localhost' || url.hostname.endsWith('.localhost');
   const secure = url.protocol === 'https:' || (url.protocol === 'http:' && local);
-  return secure && url.origin === raw.trim() ? url.origin : null;
+  return secure && isPlainHost(url.host) && url.origin === raw.trim() ? url.origin : null;
 }
 
 /**

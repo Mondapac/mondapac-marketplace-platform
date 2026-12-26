@@ -620,6 +620,9 @@ there: the picker and the guest's cookie follow the published list. See
   of the second reading (plain text, a model wrote it). Filter "AI draft with a doubt". The dialog shows the words
   before the approval; the list's bulk Approve leaves AI drafts out,
   "Approve AI drafts…" takes them (next section). Upload: "What is in the file?" › AI drafts.
+  A file of AI drafts sent as a translator's work (only the column of the language is missing) is checked again as
+  AI drafts by the page itself, which says so. Never the other way: that a person did the work is for the person to say,
+  so the page only names the other choice.
 - **Deploy:** the migration when nobody edits languages, then every API and worker node, then the panel. Import no
   AI file and let nobody translate before the last old node is gone: an old node shows a draft without its
   marks and would still take a consent, cookie or review-policy text from one person.

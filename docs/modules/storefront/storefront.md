@@ -1317,7 +1317,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   as `--sc-bg` / `--sc-fg`; cards keep their own ink. Countdown only from the special's real end
   (`ShowcaseTimer`: end date until the last 24 hours, then `22h 32m left`, last hour `32m 29s left`); a
   screen reader gets text changing once a minute; at the end the timer leaves and the page refreshes. Percent
-  off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
+  off only from the regular price the API sent (rounded down), "incl. any GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
 - Title translations (showcases phase 2, design v5 section 5): the admin's own texts are page keys
   of languages under `showcase.<id>.` (`title`, `subtitle`, `fallback-title`; `domain/showcase-texts.ts`).

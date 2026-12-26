@@ -24,9 +24,9 @@
         {
           "id": "gst",
           "icon": "receipt",
-          "title": "Prices include GST",
-          "shortTitle": "GST included",
-          "text": "The price you see includes GST. Nothing is added at checkout but delivery.",
+          "title": "Prices include any GST",
+          "shortTitle": "Any GST included",
+          "text": "The price you see includes any GST. Nothing is added at checkout but delivery.",
           "shown": true
         },
         {

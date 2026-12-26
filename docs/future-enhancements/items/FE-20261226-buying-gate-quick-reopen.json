@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-buying-gate-quick-reopen",
+  "area": "seller",
+  "title": "Tell search at once when a seller's GST status is settled",
+  "desc": "The sweep of the buying gate runs every five minutes and compares with the state it saw last. A seller that is settled between two sweeps (a deadline passed and an admin confirmed, or a new seller was confirmed before its first sweep) sends no event, so an Offer that search dropped meanwhile stays out of the lists until its next event or the six-hourly rebuild. Append sellers.buying-gate-changed.v1 in the unit that settles a standing. Cart and checkout are not affected.",
+  "src": "Reviews of tax section PR 0.6 (PR 2563), docs/modules/sellers/notes.md",
+  "date": "2026-12-26",
+  "trig": "Before sellers.taxRegistrationGate.enforced is turned on in a Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

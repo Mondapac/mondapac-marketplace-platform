@@ -60,10 +60,18 @@ export interface TaxSettings {
 }
 
 /** One count of the readiness list; null when it could not be read. */
-export type Counted = { readonly open: number; readonly total: number } | null | 'no-access';
+export type Counted =
+  | {
+      readonly open: number;
+      readonly total: number;
+      /** The Market has the rule off, so `open` is what it would do. Never shown as done. */
+      readonly off?: true;
+    }
+  | null
+  | 'no-access';
 
 export interface ReadinessCheck {
-  readonly id: 'categories' | 'products' | 'sellers';
+  readonly id: 'categories' | 'products' | 'sellers' | 'buying';
   readonly path: string;
   readonly href: string;
   readonly permission: string;
@@ -104,5 +112,20 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
     countOf: (body) =>
       counted(numberIn(body, 'differs') + numberIn(body, 'notChecked'), numberIn(body, 'approved')),
   },
+  {
+    id: 'buying',
+    path: 'sellers/admin/tax/readiness',
+    href: '/sellers',
+    permission: 'sellers.tax-registration.view',
+    countOf: (body) => {
+      const enforced = (body as { readonly enforced?: unknown } | null)?.enforced;
+      if (typeof enforced !== 'boolean') return null;
+      const count = counted(numberIn(body, 'closed'), numberIn(body, 'approved'));
+      return enforced || count === null || count === 'no-access' ? count : { ...count, off: true };
+    },
+  },
 ];
+/** Read and done: nothing is open, and the rule behind it is on. */
+export const isDone = (count: Counted): boolean =>
+  typeof count === 'object' && count !== null && count.open === 0 && count.off !== true;
 export type Readiness = Readonly<Record<ReadinessCheck['id'], Counted>>;

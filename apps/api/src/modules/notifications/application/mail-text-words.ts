@@ -103,3 +103,14 @@ export function movedParagraphs(
   const [was, is] = [places(before), places(after)];
   return was.join('|') === is.join('|') ? null : { before: was, after: is };
 }
+
+/** The added paragraphs that are in both texts and stand after another part. */
+export function movedPlaces(
+  before: EditedMailText,
+  after: EditedMailText,
+): readonly { readonly part: string; readonly before: string; readonly after: string }[] {
+  return after.added.flatMap(({ id, after: place }) => {
+    const was = before.added.find((paragraph) => paragraph.id === id)?.after;
+    return was === undefined || was === place ? [] : [{ part: id, before: was, after: place }];
+  });
+}

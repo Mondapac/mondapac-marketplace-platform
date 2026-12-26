@@ -502,7 +502,7 @@
       "title-done": "Test results"
     },
     "reset": {
-      "title": "Reset {name} to its default text?",
+      "title": "Reset \"{name}\" to its default text?",
       "title-many": "Reset {count, number} emails to their default text?",
       "title-none": "Reset to default",
       "left-out": "{count, plural, one {# chosen email has its default text already or cannot be edited, and stays as it is.} other {# chosen emails have their default text already or cannot be edited, and stay as they are.}}",
@@ -517,7 +517,7 @@
       },
       "edited-one": "The default text becomes the draft. The edited text is still sent until the draft is published.",
       "edited-many": "{count, plural, one {# edited email gets the default text as its draft. Its edited text is still sent until the draft is published.} other {# edited emails get the default text as their draft. Their edited text is still sent until the draft is published.}}",
-      "replaced-one": "The draft it has now is lost.",
+      "replaced-one": "The draft you have now is replaced and cannot be brought back.",
       "replaced-many": "{count, plural, one {# of them has a draft now, which is lost.} other {# of them have a draft now, which is lost.}}",
       "draft-one": "The draft is deleted and cannot be brought back. The email is still sent with its default text.",
       "draft-many": "{count, plural, one {# draft is deleted and cannot be brought back. That email is still sent with its default text.} other {# drafts are deleted and cannot be brought back. Those emails are still sent with their default text.}}",
@@ -559,6 +559,8 @@
       "save": "Save draft",
       "save-note": "Saving keeps a draft. What people get does not change.",
       "saved": "Draft saved. What people get has not changed.",
+      "in-force": "This text is published already. Emails use it now.",
+      "in-force-new-draft": "Your text is published already. Emails use it now. This page shows a newer draft.",
       "discarded": "Draft discarded.",
       "test-unsaved": "You have changes that are not saved. The test has the last saved words: save first to test what you see.",
       "publishing-off": "Edited texts cannot be published yet. You can write a draft, see it in the preview and send yourself a test.",
@@ -641,7 +643,7 @@
       },
       "discard": {
         "action": "Discard draft…",
-        "title": "Discard the draft of {name}?",
+        "title": "Discard the draft of \"{name}\"?",
         "confirm": "Discard draft",
         "body-default": "The draft is deleted and cannot be brought back. The email is still sent with its default text.",
         "body-edited": "The draft is deleted and cannot be brought back. The edited text that is sent now stays.",
@@ -651,7 +653,11 @@
         "too-long": "Some of the text is far too long to save. Shorten it and save again.",
         "denied": "Your role does not include this. Ask an admin who manages roles.",
         "not-editable": "This email cannot be changed any more. Reload the page.",
-        "failed": "That did not work. Your words are still here. Check your connection and try again."
+        "failed": "That did not work. Your words are still here. Check your connection and try again.",
+        "changed": "This email changed in the meantime, so that did not happen. This is how it stands now.",
+        "not-published": "It was not published, because this email changed in the meantime.",
+        "switched-off": "It was not published, because publishing was switched off in the meantime. The draft stays.",
+        "unknown": "We could not tell whether it was published. Check your connection, then reload the page before you try again."
       },
       "problem": {
         "other": "These words cannot be used here. Change them.",
@@ -702,7 +708,102 @@
         }
       },
       "saved-with-mistakes": "Draft saved. It has mistakes to correct before you can test or publish it.",
-      "warning": "Warning: {warning}"
+      "warning": "Warning: {warning}",
+      "publish": "Publish",
+      "history": "History",
+      "not-publisher": "Your role can write drafts but not publish them. An admin who manages roles can change that.",
+      "blocked": {
+        "none": "There is no draft to publish.",
+        "unsaved": "Save the draft before you publish.",
+        "mistakes": "Correct the marked parts and save before you publish.",
+        "default-changed": "Look at the new default text first, then keep your text or change it.",
+        "same": "The draft says the same as the text that is sent now, so there is nothing to publish."
+      },
+      "reset": {
+        "action": "Reset to default…",
+        "done": "The default text is the draft now. What people get has not changed."
+      },
+      "restore": {
+        "title": "Restore version {number, number}?",
+        "body": "The words of this version become the draft. What people get does not change until you publish the draft.",
+        "confirm": "Restore as draft",
+        "done": "The old text is the draft now. What people get has not changed."
+      }
+    },
+    "more": "More actions",
+    "publish": {
+      "title": "Publish \"{name}\"?",
+      "title-default": "Put \"{name}\" back on its default text?",
+      "body": "Emails use the new text within about 15 seconds. Emails already sent do not change.",
+      "body-default": "Emails use the default text within about 15 seconds. Emails already sent do not change. The edited text stays in the history.",
+      "changes": "What changes",
+      "now": "Sent now",
+      "after": "After publishing",
+      "translations": "Translations ({count, plural, one {# language} other {# languages}})",
+      "translations-unknown": "The translations could not be checked. People who use another language get the English text until their translation is updated.",
+      "meaning": "The meaning changed",
+      "meaning-help": "People who use another language get the English text until their translation is updated.",
+      "small-fix": "Small fix, same meaning",
+      "small-fix-help": "People who use another language keep getting the current translation.",
+      "note": "Note",
+      "optional": "optional",
+      "note-help": "Why this change. It stays in the history for good, so write no personal data.",
+      "code-next": "Next, we ask for your two-step code.",
+      "cancel": "Cancel",
+      "confirm": "Publish",
+      "done": "Published. Emails use this text within about 15 seconds.",
+      "done-review": "Published. Emails use this text within about 15 seconds. A second admin looks at it in System requests, SR-{number}.",
+      "error": {
+        "limit": "You have published as many texts as one hour allows. The draft stays. Try again later.",
+        "limit-until": "You have published as many texts as one hour allows. The draft stays. You can publish again on {day} at {time}.",
+        "not-a-small-fix": "This is more than a small fix: a paragraph or a detail changed, so the translations have to follow. \"The meaning changed\" is chosen now. Publish again to go on.",
+        "denied": "Your role does not include this. Ask an admin who manages roles.",
+        "unknown": "We could not tell whether it was published. Check your connection, then reload the page before you try again.",
+        "failed": "It was not published. The draft stays. Try again."
+      }
+    },
+    "history": {
+      "title": "History",
+      "close": "Close",
+      "loading": "Loading the history",
+      "empty": "Nothing was published yet. This email has always been sent with its default text.",
+      "failed": "The history could not be loaded. Check your connection and try again.",
+      "more": "Show older",
+      "version": "Version {number, number}",
+      "sent-now": "Sent now",
+      "unused": "Not used",
+      "absent": "Not in the email",
+      "with-note": "{what}. Note: {note}",
+      "what": {
+        "published": "Published",
+        "small-fix": "Published as a small fix",
+        "reset": "Put back on the default text",
+        "all-reset": "Put back on the default text together with all emails"
+      },
+      "part": "Part",
+      "before": "Before",
+      "after": "After",
+      "restore": "Restore…",
+      "restore-named": "Restore version {number, number}…"
+    },
+    "return-all": {
+      "action": "Return all emails to default…",
+      "title": "Return all emails to their default text?",
+      "counting": "Counting the edited emails…",
+      "unknown": "The number of edited emails could not be read. You can go on without it.",
+      "count": "{count, plural, =0 {No email is edited, so there is nothing to return.} one {# edited email goes back to its default text.} other {# edited emails go back to their default text.}}",
+      "at-once": "Emails use their default text within about 15 seconds. Emails already on their way may still have the edited one.",
+      "keeps": "Drafts stay, and the edited texts stay in the history of each email.",
+      "translations": "People who use another language get the English text until the translations are approved again.",
+      "code-next": "Next, we ask for your two-step code.",
+      "confirm": "Return all to default",
+      "cancel": "Cancel",
+      "done": "{count, plural, =0 {No email was edited. Every email has its default text.} one {# email is back on its default text.} other {# emails are back on their default text.}}",
+      "error": {
+        "denied": "Your role does not include this. Ask an admin who manages roles.",
+        "unknown": "We could not tell whether it worked. Check your connection and try again: doing it twice does no harm.",
+        "failed": "That did not work. Try again."
+      }
     }
   },
   "analytics": {
@@ -4002,6 +4103,18 @@
         "approved": "This seller has no GST answer yet. Record it with evidence from the seller.",
         "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
         "none": "No application is waiting for a review, so there is no GST answer to check."
+      },
+      "buying": {
+        "closed": "Buyers can't buy from this seller",
+        "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
+        "closes": "After that, buyers can't buy from this seller.",
+        "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
+        "reason": {
+          "no-answer": "There is no GST answer yet.",
+          "not-settled": "The GST answer was never matched with the register or confirmed with evidence.",
+          "difference-overdue": "The register gives a different answer, and the time to settle it has passed.",
+          "not-registered": "The seller is not registered for GST, and the tax adviser has not confirmed yet how such sellers may sell."
+        }
       },
       "no-lookup": "This market has no register lookup, so the answer is not checked.",
       "now": "Now",
@@ -7557,7 +7670,7 @@
           "phone": "Phones only",
           "desktop": "Desktop only"
         },
-        "card-note": "Price and \"Including GST\" always show.",
+        "card-note": "Price and \"incl. any GST\" always show.",
         "card": {
           "discountBadge": "Discount badge",
           "wasPrice": "Was price",
@@ -26486,6 +26599,14 @@
       "no-access": "Your role cannot see this count. It needs: {permission}.",
       "read-again": "Try again",
       "read-again-for": "Try again: {name}",
+      "buying": {
+        "name": "Sellers closed for buying",
+        "open": "{count, plural, one {{open} of {total} approved seller. Open the seller to see why.} other {{open} of {total} approved sellers. Open a seller to see why.}}",
+        "off": "{count, plural, =0 {The rule that closes a store for buying is off. There are no approved sellers yet.} other {The rule that closes a store for buying is off. If it were on, buyers couldn't buy from {open} of {total} approved sellers.}}",
+        "done": "{count, plural, =0 {There are no approved sellers yet.} one {Buyers can buy from the only approved seller.} other {Buyers can buy from all {total} approved sellers.}}",
+        "link": "Open sellers",
+        "permission": "Sellers' GST details: view"
+      },
       "categories": {
         "name": "Categories without a tax rule",
         "open": "{count, plural, one {{open} of {total} category.} other {{open} of {total} categories.}}",
@@ -36545,21 +36666,29 @@
       },
       "rows": "{count, plural, one {# row read} other {# rows read}}",
       "result": {
-        "ready": "Every row passed the checks. {count, plural, one {# text is} other {# texts are}} ready to save. Nothing is saved yet.",
-        "some": "{count, plural, one {# text is} other {# texts are}} ready to save. {refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
-        "nothing": "This file has nothing to save.",
-        "saved": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}}",
-        "saved-some": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}} {refused, plural, one {# row was} other {# rows were}} refused and not saved."
+        "ready": "{count, plural, one {# text} other {# texts}} ready to save",
+        "all": "Every row passed the checks. Nothing is saved yet.",
+        "some": "{refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
+        "nothing": "This file has nothing to save",
+        "nothing-new": "It has no new or changed translation.",
+        "nothing-kept": "A person wrote or approved the texts that are there, so the drafts are left out.",
+        "nothing-refused": "{refused, plural, one {# row is} other {# rows are}} refused. The reasons are below.",
+        "saved": "{count, plural, =0 {No texts were saved} one {# text saved} other {# texts saved}}",
+        "saved-some": "{refused, plural, one {# row was} other {# rows were}} refused and not saved.",
+        "saved-drafts": "English is shown for the drafts until someone finishes them in the list.",
+        "saved-ai": "The drafts wait in Needs approval. English is shown until a person approves them."
       },
       "tile": {
-        "done": "Done",
+        "done": "Finished",
         "approval": "Need second approval",
         "approval-note": "Claims, legal and other sensitive texts",
         "drafts": "Drafts",
         "same": "No change",
         "same-note": "{count, plural, one {# row has no translation} other {# rows have no translation}}",
         "refused": "Refused",
-        "ai-drafts": "AI drafts"
+        "ai-drafts": "AI drafts",
+        "doubtful": "With a doubt",
+        "doubtful-note": "Part of the AI drafts. After saving, Translations shows each reason."
       },
       "replaces": "{count, plural, one {# text takes} other {# texts take}} the place of a translation that is saved now.",
       "replaced": "{count, plural, one {# text took} other {# texts took}} the place of an earlier translation.",
@@ -36589,7 +36718,8 @@
         "key": "Key",
         "no-key": "No key",
         "reason": "Reason",
-        "showing": "{shown, number} of {count, plural, one {# refused row} other {# refused rows}}",
+        "showing": "{count, plural, one {# row is} other {# rows are}} left out",
+        "shown-saved": "{count, plural, one {# row was} other {# rows were}} left out",
         "download": "Download refused rows",
         "code": {
           "unknown-key": "This text is not used any more, or the key was changed in the file.",
@@ -36615,6 +36745,7 @@
         "cell": "A cell of the file is too long.",
         "rows": "The file has more than 5,000 rows. Split it and upload the parts one by one.",
         "columns": "These columns are missing or are there twice: {columns}. Use the file you downloaded and keep its header row.",
+        "not-ai": "This is not a file of AI drafts. If a person filled it in, choose “A translator’s work”, then choose the file again.",
         "unreadable": "The file could not be read. Open it, save it again as XLSX and try again.",
         "language": "{language} is no longer in this Market.",
         "busy": "Other files are being checked right now.",
@@ -36635,7 +36766,7 @@
         "ai": "AI drafts",
         "ai-help": "The file of the draft tools. No text is used until a person approves it."
       },
-      "doubtful": "{count, plural, one {# draft has} other {# drafts have}} a doubt. The list shows the reason.",
+      "recognised": "This file holds AI drafts, so it was checked as AI drafts and not as a translator’s work.",
       "kept": "{count, plural, one {# draft is} other {# drafts are}} left out, because a person wrote or approved the text that is there."
     },
     "doubt": {

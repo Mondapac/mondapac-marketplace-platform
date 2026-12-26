@@ -207,7 +207,7 @@ describe('the picker on the page', () => {
     expect(within(others).getByText('A$39.00')).toBeTruthy();
     expect(window.location.search).toBe(`?v=${V5}`);
     // The sticky bar names the choice.
-    expect(document.querySelector('.buybar small')?.textContent).toBe('5 kg · including GST');
+    expect(document.querySelector('.buybar small')?.textContent).toBe('5 kg · incl. any GST');
     // 1 kg is sold by Kedron only: no Other sellers section.
     fireEvent.click(within(box()).getByRole('radio', { name: '1 kg' }));
     expect(screen.queryByRole('region', { name: 'Other sellers' })).toBeNull();

@@ -514,3 +514,35 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 
 `SELLER_SETUP_PROGRESS` (rule `system`, at most 100 ids) answers when a seller completed each setup step, sent the file for
 the first time and was first approved. Only for reporting's sign-up funnel: ids and times, nothing of the file.
+
+## Closed for buying until the GST status is settled (ADR-0073 decision 3; tax section PR 0.6, 2026-12-26)
+
+- **What closes a seller.** `domain/buying-gate.ts`: no period in force (`no-answer`), an answer that the register never
+  matched and no admin confirmed (`not-settled`), a settled answer that a later check contradicts, once the stored deadline
+  has passed (`difference-overdue`), or a settled "not registered" while the adviser's topic is closed (`not-registered`).
+- **Two answers.** `sellingEligibility` gives `eligible` (may sell now) and `approved` (the answer without the GST
+  conditions). Read `eligible`. Only payouts and catalog's product preparation read `approved`:
+  `test/contracts/seller-approved-readers.contract.spec.ts` lists every caller. Approval is not touched: a seller
+  who is not registered is approved like everybody else (john, 25 Dec 2026).
+- **The switch.** `sellers.taxRegistrationGate.enforced` in the Market file. Missing means ON; AU and ZZ say off. While it
+  is off nothing closes, the seller sees nothing, and the admin's GST card and Tax settings say what the rule would do.
+- **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`; until tax section PR 1.7 the fail-closed placeholder
+  `ClosedUnregisteredSellersTopic` answers "not open".
+- **Faults.** A failed read of the gate gives a request `eligible: false` and keeps `approved`; a failed read of the topic alone
+  counts as "not open", so registered sellers go on. Both write an error log (`sellers.buying-gate.*`). The system twin gets
+  `sellers.unavailable` and retries.
+- **The lists follow.** Job `sellers.sweep-buying-gate`, every 5 minutes per Market, compares each approved seller with
+  `sellers.buying_gate_states` and sends `sellers.buying-gate-changed.v1` when it closed or opened; `search` then syncs its
+  Offers. The table decides nothing: cart, checkout and the public reads ask live. The event names only the seller.
+- **Who sees the reason.** The seller, on Home (`GET sellers/own-buying-status`), and an admin with
+  `sellers.tax-registration.view`. Every member of the seller's team reads it, on purpose: whoever packs or prices has to know why
+  no order comes, and whether a business is registered is public in the register. A buyer never does: the shop answers like any shop that cannot sell.
+- **Before the switch goes on in a Market:** tax section PR 1.7 (else every seller who is not registered closes), the register
+  key or an admin's confirmation for every seller (Tax settings counts who would close), the wording of the notice approved by
+  john, FE-20261226-buying-closed-mail, and the data of `scripts/ops-data` and `scripts/demo-seed`: their sellers have an
+  answer that nobody settled, so an admin confirms it with evidence first. FE-20261226-buying-gate-no-number for a Market
+  where a business number is optional. FE-20261226-buying-gate-quick-reopen: a seller settled between two sweeps can stay out
+  of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
+  (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
+- **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels. A local Market copy
+  under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.

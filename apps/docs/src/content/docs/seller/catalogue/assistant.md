@@ -51,7 +51,7 @@ Use this when a supplier sends you new prices.
 
 1. Open **Price list**.
 2. Copy the rows from your spreadsheet with the header row, and paste them. Or choose a CSV or XLSX file.
-3. Check that the prices include GST, and select **Read the list**.
+3. Check that the prices include any GST, and select **Read the list**.
 4. Look at **Match** for each row:
 
 | Match                                                      | What it means                                         | What you do                                              |

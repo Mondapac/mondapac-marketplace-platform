@@ -15,12 +15,13 @@ import {
   useWidth,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { useWhoOf } from '../settings/last-changed.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
 import { TRANSLATION_EDIT_PERMISSION } from '../translations/types.ts';
+import { CompareBanner, Comparison } from './comparison.tsx';
 import { TestEmailsDialog } from './email-dialogs.tsx';
 import { EmailFields, useProblemWords } from './email-fields.tsx';
 import {
@@ -29,103 +30,33 @@ import {
   PreviewFailed,
   useEmailPreview,
 } from './email-preview.tsx';
-import { SlotText } from './slot-text.tsx';
+import { EmailHistoryPanel } from './history-panel.tsx';
+import { PublishDialog } from './publish-dialog.tsx';
 import {
   defaultText,
-  differences,
   emailTextPath,
   isSameText,
   NOTED_MAILS,
+  publishBlock,
+  sentText,
   startingText,
   tidyText,
-  type EditedText,
   type EmailDraft,
-  type EmailPart,
   type EmailText,
 } from './text-types.ts';
-import { EMAIL_TEXTS_EDIT, EMAILS_PATH, type EmailRow } from './types.ts';
+import {
+  canReset,
+  EMAIL_TEXTS_EDIT,
+  EMAIL_TEXTS_PUBLISH,
+  EMAILS_PATH,
+  resetPath,
+  type EmailRow,
+} from './types.ts';
 
 /** The room the preview needs beside the fields, in px of the page's own width. */
 const SIDE_BY_SIDE = 800;
 
 const NO_NOTES = { problems: [], warnings: [] } as const;
-
-/** Two versions of the words side by side: only the parts that differ, each in full. */
-function Comparison({
-  parts,
-  first,
-  second,
-  titles,
-}: {
-  readonly parts: readonly EmailPart[];
-  readonly first: EditedText;
-  readonly second: EditedText;
-  readonly titles: readonly [string, string];
-}) {
-  const t = useTranslations('emails.editor');
-  const lines = differences(parts, first, second);
-  if (lines.length === 0) return <p className="m-0">{t('compare.same')}</p>;
-  const shown = (words: string | null) =>
-    words === null ? (
-      <span className="text-fg-muted">{t('compare.absent')}</span>
-    ) : (
-      <SlotText text={words} />
-    );
-  return (
-    <ul className="m-0 flex list-none flex-col gap-3 p-0 text-fg">
-      {lines.map((line) => (
-        <li key={line.id} className="rounded-md border border-line bg-surface p-3">
-          <p className="m-0 mb-2 text-sm font-semibold">
-            <bdi>{line.name ?? t('added', { number: Number(line.id.slice(-1)) })}</bdi>
-          </p>
-          <dl className="m-0 grid gap-3 sm:grid-cols-2">
-            {titles.map((title, at) => (
-              <div key={title} className="min-w-0">
-                <dt className="text-sm text-fg-muted">{title}</dt>
-                <dd className="m-0">{shown(at === 0 ? line.first : line.second)}</dd>
-              </div>
-            ))}
-          </dl>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A banner with buttons under its words, and the comparison one of them opens. */
-function CompareBanner({
-  title,
-  body,
-  comparison,
-  children,
-}: {
-  readonly title: string;
-  readonly body: string;
-  readonly comparison: ReactNode;
-  readonly children?: ReactNode;
-}) {
-  const t = useTranslations('emails.editor.compare');
-  const [isOpen, setOpen] = useState(false);
-  return (
-    <Banner tone="attention" title={title}>
-      <div className="flex min-w-0 flex-col gap-3">
-        <p className="m-0">{body}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-expanded={isOpen}
-            onClick={() => setOpen((value) => !value)}
-          >
-            {t(isOpen ? 'hide' : 'show')}
-          </Button>
-          {children}
-        </div>
-        {isOpen ? comparison : null}
-      </div>
-    </Banner>
-  );
-}
 
 /** Why nobody changes this email here, or why this admin does not. */
 function reasonOf(email: EmailText, mayEdit: boolean) {
@@ -148,8 +79,8 @@ const messageOf = ({ code, status }: ApiFailure) =>
 
 /**
  * Settings › Messages › Emails › one email (email texts plan PR 1.7): the open words as fields beside the
- * locked ones, checked while they are written, and the email as its reader gets it. What is saved is a draft:
- * nothing that is sent changes on this page.
+ * locked ones, checked while they are written, and the email as its reader gets it. What is saved, reset or
+ * restored is a draft: what is sent changes with Publish only (PR 1.8).
  */
 export function EmailTextPage({
   initial,
@@ -167,6 +98,7 @@ export function EmailTextPage({
 }) {
   const t = useTranslations('emails.editor');
   const tl = useTranslations('emails.list');
+  const tr = useTranslations('emails.reset');
   const locale = useLocale();
   const whoOf = useWhoOf();
   const wordsOf = useProblemWords();
@@ -174,21 +106,36 @@ export function EmailTextPage({
   const [saved, setSaved] = useState(() => startingText(initial));
   const [text, setText] = useState(saved);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<ReturnType<typeof messageOf> | null>(null);
+  const [error, setError] = useState<
+    ReturnType<typeof messageOf> | 'changed' | 'not-published' | 'switched-off' | 'unknown' | null
+  >(null);
   /** What somebody else saved while these words were written. */
   const [theirs, setTheirs] = useState<EmailText | null>(null);
-  const [open, setOpen] = useState<'test' | 'discard' | 'preview' | null>(null);
+  const [open, setOpen] = useState<'test' | 'discard' | 'reset' | 'publish' | 'preview' | null>(
+    null,
+  );
+  const [isHistoryOpen, setHistoryOpen] = useState(false);
+  /** The version of the history to take the words of, while the question stands. */
+  const [restoring, setRestoring] = useState<number | null>(null);
   const busy = useRef(false);
   const { ask, dialog: confirmDialog } = useConfirm();
   const [box, width] = useWidth();
 
   // Save stands at the bottom of a long form, and what went wrong at its top.
   const trouble = useRef<HTMLDivElement>(null);
+  const isNews = useRef(false);
   useEffect(() => {
-    if (error === null && theirs === null) return;
-    trouble.current?.focus({ preventScroll: true });
-    trouble.current?.scrollIntoView?.({ block: 'center' });
+    isNews.current = error !== null || theirs !== null;
   }, [error, theirs]);
+  useEffect(() => {
+    if (open !== null || !isNews.current) return;
+    isNews.current = false;
+    // After a dialog that closes has given the focus back.
+    setTimeout(() => {
+      trouble.current?.focus({ preventScroll: true });
+      trouble.current?.scrollIntoView?.({ block: 'center' });
+    }, 0);
+  }, [open, error, theirs]);
 
   /** Where the focus goes when the button that had it is gone. */
   const words = useRef<HTMLDivElement>(null);
@@ -200,7 +147,7 @@ export function EmailTextPage({
     if (!isLeaving.current) return;
     isLeaving.current = false;
     setTimeout(() => {
-      if (document.activeElement === document.body) words.current?.focus();
+      if (document.activeElement === document.body) words.current?.focus({ preventScroll: true });
     }, 0);
   }, [email, theirs]);
 
@@ -218,19 +165,53 @@ export function EmailTextPage({
     csrfToken,
   });
   const path = `${EMAILS_PATH}/${email.mail}/draft`;
+  const mayPublish = permissionKeys.includes(EMAIL_TEXTS_PUBLISH);
+  const block = publishBlock(email, dirty);
+  const canPublish = mayPublish && email.editability === 'editable' && email.isEditingOn;
+  const blockId = useId();
 
   const read = async () => {
     const found = await callApi<EmailText>('GET', emailTextPath(email.mail, email.state));
     return found.ok ? found.body : null;
   };
 
-  /** Somebody else changed the draft first: their version is read, and the words on the screen stay. */
-  async function lost() {
+  /** Shows the email as it is stored now, in place of what was on the screen. */
+  function show(now: EmailText) {
+    setEmail(now);
+    setSaved(startingText(now));
+    setText(startingText(now));
+    setTheirs(null);
+  }
+
+  /**
+   * A refused publish of words that are in force all the same: the answer to an earlier try was lost, or
+   * somebody else published these very words.
+   */
+  function isInForceAlready(now: EmailText) {
+    // Without a newer revision nothing was published: the words were sent before this try already.
+    if (now.revision <= email.revision || !isSameText(sentText(now), saved)) return false;
+    goToText();
+    show(now);
+    toast.success(t(now.draft === null ? 'in-force' : 'in-force-new-draft'));
+    return true;
+  }
+
+  /**
+   * Somebody else changed the email first: their version is read, and words of this screen that are not in it
+   * stay beside it.
+   */
+  async function lost(said: 'changed' | 'not-published' = 'changed') {
     const now = await read();
-    if (now === null) return setError('failed');
+    if (now === null) return setError(said === 'not-published' ? 'unknown' : 'failed');
+    if (said === 'not-published' && isInForceAlready(now)) return;
+    if (!canEdit || isSameText(startingText(now), text)) {
+      show(now);
+      return setError(said);
+    }
     setEmail(now);
     setSaved(startingText(now));
     setTheirs(now);
+    if (said === 'not-published') setError(said);
   }
 
   async function run(change: () => Promise<void>) {
@@ -261,6 +242,7 @@ export function EmailTextPage({
       if (!result.ok) return refused(result.failure);
       const draft = result.body;
       const now = (await read()) ?? { ...email, draft, version: draft.version };
+      goToText();
       setEmail(now);
       setSaved(sent);
       // Words written while it was saved stay, and stay unsaved.
@@ -268,24 +250,6 @@ export function EmailTextPage({
       setTheirs(null);
       if (now.draft !== null && now.draft.problems.length > 0) toast.info(t('saved-with-mistakes'));
       else toast.success(t('saved'));
-    });
-
-  const discard = () =>
-    run(async () => {
-      const result = await callApi<{ readonly version: number }>(
-        'POST',
-        `${path}/discard`,
-        { state: email.state, expectedVersion: email.version },
-        csrfToken,
-      );
-      setOpen(null);
-      if (!result.ok) return refused(result.failure);
-      const now = (await read()) ?? { ...email, draft: null, version: result.body.version };
-      setEmail(now);
-      setSaved(startingText(now));
-      setText(startingText(now));
-      setTheirs(null);
-      toast.success(t('discarded'));
     });
 
   const row: EmailRow = {
@@ -299,6 +263,48 @@ export function EmailTextPage({
     changedAt: null,
     changedByName: null,
   };
+
+  /** A step that replaces the draft as a whole, after its question. */
+  const replaceDraft = (target: string, body: object, done: string) =>
+    run(async () => {
+      const result = await callApi<{ readonly version: number }>(
+        'POST',
+        target,
+        { state: email.state, expectedVersion: email.version, ...body },
+        csrfToken,
+      );
+      setOpen(null);
+      setRestoring(null);
+      setHistoryOpen(false);
+      if (!result.ok) return refused(result.failure);
+      goToText();
+      const now = await read();
+      // Without the email as it is now, the next step would name a version that is over.
+      if (now === null) return window.location.reload();
+      show(now);
+      toast.success(done);
+    });
+
+  /** The email after a publish, or as somebody else left it. */
+  async function afterPublish(failure?: string) {
+    if (failure === 'notifications.conflict') await lost('not-published');
+    else {
+      const now = await read();
+      if (now === null) return window.location.reload();
+      if (failure === undefined || !isInForceAlready(now)) {
+        goToText();
+        show(now);
+        setError(
+          failure === undefined
+            ? null
+            : failure === 'notifications.mail-text-editing-off'
+              ? 'switched-off'
+              : 'not-published',
+        );
+      }
+    }
+    setOpen(null);
+  }
   const notes = canEdit ? (preview.answer ?? email.draft ?? NO_NOTES) : NO_NOTES;
   // A problem of the whole text, or of a part the email does not show, has no field to stand under.
   const fields = new Set([
@@ -369,6 +375,44 @@ export function EmailTextPage({
     </CompareBanner>
   );
 
+  const hasHistory = email.editability === 'editable';
+  const canTest = hasPreview && mayEdit;
+  // A row whose draft is the default already has nothing to reset; without an edited text in force the default
+  // is sent, and discarding the draft does the same.
+  const canGoBack =
+    canEdit &&
+    canReset(row) &&
+    email.published !== null &&
+    (email.draft === null || dirty || !isSameText(saved, defaultText(email.parts)));
+  const menu = [
+    ...(!isWide && hasHistory
+      ? [{ id: 'history', label: t('history'), onSelect: () => setHistoryOpen(true) }]
+      : []),
+    ...(!isWide && canTest
+      ? [{ id: 'test', label: t('test'), onSelect: () => setOpen('test') }]
+      : []),
+    ...(canGoBack
+      ? [{ id: 'reset', label: t('reset.action'), onSelect: () => setOpen('reset') }]
+      : []),
+    ...(canEdit && email.draft !== null
+      ? [
+          {
+            id: 'discard',
+            label: t('discard.action'),
+            tone: 'critical' as const,
+            onSelect: () => setOpen('discard'),
+          },
+        ]
+      : []),
+  ];
+  /** What a step that replaces the draft takes away. */
+  const losses = (
+    <>
+      {email.draft === null ? null : <p className="mt-3 mb-0">{tr('replaced-one')}</p>}
+      {dirty ? <p className="mt-3 mb-0">{t('discard.unsaved')}</p> : null}
+    </>
+  );
+
   return (
     <div ref={box} className="flex min-w-0 flex-col gap-4">
       <PageHeader
@@ -390,27 +434,41 @@ export function EmailTextPage({
                 {t('preview')}
               </Button>
             ) : null}
-            {hasPreview && mayEdit ? (
-              <Button variant="secondary" onClick={() => setOpen('test')}>
-                {t('test')}
-              </Button>
+            {isWide ? (
+              <>
+                {hasHistory ? (
+                  <Button variant="secondary" onClick={() => setHistoryOpen(true)}>
+                    {t('history')}
+                  </Button>
+                ) : null}
+                {canTest ? (
+                  <Button variant="secondary" onClick={() => setOpen('test')}>
+                    {t('test')}
+                  </Button>
+                ) : null}
+              </>
             ) : null}
-            {canEdit && email.draft !== null ? (
-              <ActionMenu
-                label={t('more')}
-                items={[
-                  {
-                    id: 'discard',
-                    label: t('discard.action'),
-                    tone: 'critical',
-                    onSelect: () => setOpen('discard'),
-                  },
-                ]}
-              />
+            {menu.length === 0 ? null : <ActionMenu label={t('more')} items={menu} />}
+            {canPublish ? (
+              <Button
+                softDisabled={block !== null}
+                aria-describedby={block === null ? undefined : blockId}
+                onClick={() => {
+                  setError(null);
+                  setOpen('publish');
+                }}
+              >
+                {t('publish')}
+              </Button>
             ) : null}
           </>
         }
       />
+      {canPublish && block !== null ? (
+        <p id={blockId} className="-mt-2 mb-0 text-sm text-fg-muted">
+          {t(`blocked.${block}`)}
+        </p>
+      ) : null}
       {why === null ? null : (
         <SettingsViewOnlyBanner title={t(why === 'not-yet' ? 'soon' : 'view-only')}>
           {t(`why.${why}`)}
@@ -447,15 +505,7 @@ export function EmailTextPage({
           }
         >
           {dirty || email.draft?.isBaseChanged === false ? null : (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={saving}
-              onClick={() => {
-                goToText();
-                void save();
-              }}
-            >
+            <Button variant="secondary" size="sm" loading={saving} onClick={() => void save()}>
               {t('base.keep')}
             </Button>
           )}
@@ -502,9 +552,14 @@ export function EmailTextPage({
             />
           </Card>
           {email.parts.length === 0 ? null : (
-            <div ref={words} tabIndex={-1} className="outline-none">
+            <div ref={words} tabIndex={-1} className="outline-none!">
               <Card title={t('text')}>
-                {canEdit ? <p className="-mt-3 mb-0 text-sm text-fg-muted">{t('intro')}</p> : null}
+                {canEdit ? (
+                  <p className="-mt-3 mb-0 text-sm text-fg-muted">
+                    {t('intro')}
+                    {email.isEditingOn && !mayPublish ? ` ${t('not-publisher')}` : null}
+                  </p>
+                ) : null}
                 {note === undefined || !canEdit ? null : (
                   <Banner tone="attention">
                     {t(
@@ -581,8 +636,63 @@ export function EmailTextPage({
         confirmLabel={t('discard.confirm')}
         cancelLabel={t('cancel')}
         pending={saving}
-        onConfirm={() => void discard()}
+        onConfirm={() => void replaceDraft(`${path}/discard`, {}, t('discarded'))}
         onCancel={() => setOpen(null)}
+      />
+      <ConfirmAction
+        open={open === 'reset'}
+        level={2}
+        title={tr('title', { name: email.name })}
+        body={
+          <>
+            <p className="m-0">{tr('edited-one')}</p>
+            {losses}
+          </>
+        }
+        rowName=""
+        confirmLabel={tr('confirm')}
+        cancelLabel={t('cancel')}
+        pending={saving}
+        onConfirm={() => void replaceDraft(resetPath(row), {}, t('reset.done'))}
+        onCancel={() => setOpen(null)}
+      />
+      {open === 'publish' && email.draft !== null ? (
+        <PublishDialog
+          email={email}
+          csrfToken={csrfToken}
+          zone={zone}
+          onClose={() => setOpen(null)}
+          onPublished={afterPublish}
+          onOutdated={afterPublish}
+        />
+      ) : null}
+      {isHistoryOpen ? (
+        <EmailHistoryPanel
+          email={email}
+          zone={zone}
+          canRestore={canEdit}
+          onRestore={setRestoring}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
+      <ConfirmAction
+        open={restoring !== null}
+        level={2}
+        title={t('restore.title', { number: restoring ?? 0 })}
+        body={
+          <>
+            <p className="m-0">{t('restore.body')}</p>
+            {losses}
+          </>
+        }
+        rowName=""
+        confirmLabel={t('restore.confirm')}
+        cancelLabel={t('cancel')}
+        pending={saving}
+        onConfirm={() =>
+          void replaceDraft(`${path}/restore`, { revision: restoring }, t('restore.done'))
+        }
+        onCancel={() => setRestoring(null)}
       />
       {confirmDialog}
       {leave}

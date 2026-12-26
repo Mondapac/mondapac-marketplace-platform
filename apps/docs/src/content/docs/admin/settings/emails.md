@@ -8,12 +8,13 @@ sources:
   - apps/admin/messages/en.json#emails.list
   - apps/admin/messages/en.json#emails.test
   - apps/admin/messages/en.json#emails.reset
+  - apps/admin/messages/en.json#emails.return-all
 ---
 
 This list has every email that the platform sends by itself: to customers, sellers, agents, admins and the support team. Emails of a campaign are not here. You write those in the campaign.
 
 - <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Emails** under **Messages**.
-- <i class="i-users"></i> **Who can use it:** admins whose role includes the texts of the emails. Sending a test needs the right to edit them too.
+- <i class="i-users"></i> **Who can use it:** admins whose role includes the texts of the emails. Sending a test needs the right to edit them too, and returning all emails to their default needs the right to publish them.
 
 ## Find an email
 
@@ -46,6 +47,15 @@ The test goes to your own address and to nobody else. Its subject starts with [T
 ## Go back to the default text
 
 Open the menu of the row and select **Reset to default…**. For an edited email the default text becomes the draft, and the edited text is still sent until that draft is published. For an email that only has a draft, the draft is deleted. You cannot bring it back.
+
+## Return all emails to their default
+
+This is for an emergency, for example when wrong texts went out and there is no time to look at each email.
+
+1. Open **More actions** at the top of the list and select **Return all emails to default…**. The window says how many emails change.
+2. Select **Return all to default** and enter your two-step code.
+
+Emails have their default text within about 15 seconds, also while the editing of emails is switched off. Emails already on their way may still have the edited text. Drafts stay, and each edited text stays in the history of its email, so you can [restore it](/admin/settings/email-text/#see-earlier-texts-and-go-back-to-one). People who use another language get the English text until somebody approves the translations again. The platform sends an email and a notice to the admins who may publish.
 
 ## Example
 
