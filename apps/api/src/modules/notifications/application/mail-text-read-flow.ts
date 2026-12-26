@@ -15,6 +15,7 @@ import {
   mailDefinition,
   MAILS,
   MAILS_WITH_PARTS,
+  TRANSLATED_MAILS,
   type MailDefinition,
   type RegisteredMailId,
 } from '../../../platform/mail/texts/mail-registry';
@@ -30,6 +31,7 @@ import {
 } from '../domain/mail-text';
 import { changedParts, textOrDefault, type ChangedPart } from './mail-text-words';
 import { draftView, type DraftView } from './mail-text-draft-flow';
+import { translatedMailKey } from './mail-text-translations-flow';
 import { fittingText } from './mail-text-publish-flow';
 import {
   editorOf,
@@ -155,6 +157,11 @@ export interface MailTextView {
   readonly attention: MailTextAttention | null;
   readonly draft: DraftView | null;
   readonly lastChanged: LastChanged | null;
+  /**
+   * In how many added languages the mail has a translation; null when it is sent in the default language
+   * only, or when nobody can count them now.
+   */
+  readonly translationLanguages: number | null;
 }
 
 /** One mail with its default, the text in force and the draft. */
@@ -190,6 +197,9 @@ export async function viewMailText(
             baseFingerprint: row.draft!.baseFingerprint,
           }),
     lastChanged: await lastChangeOf(deps, context, row),
+    translationLanguages: Object.hasOwn(TRANSLATED_MAILS, mailId)
+      ? await deps.languages.mailLanguageCount(context, translatedMailKey(mailId, stateId))
+      : null,
   });
 }
 

@@ -43,6 +43,7 @@ export const STEP_UP_ACTION_KEYS = [
   'identity.team.change-role',
   'identity.team.invite-remove',
   'languages.language.publish',
+  'languages.mail-translation.approve',
   'loyalty.program.publish',
   'marketing.campaign-budget.approve',
   'marketing.campaign-email.send',

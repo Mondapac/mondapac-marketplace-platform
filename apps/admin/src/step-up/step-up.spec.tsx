@@ -122,6 +122,24 @@ describe('step-up code dialog', () => {
     ]);
   });
 
+  it('sends the subject that the refusal names, when the screen gives none', async () => {
+    const actionKey = 'languages.mail-translation.approve';
+    call.mockResolvedValueOnce(
+      refused(403, 'second-factor.required', { actionKey, subject: 'mail-translation:ab12' }),
+    );
+    call.mockResolvedValueOnce(verified).mockResolvedValueOnce(done);
+    show();
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain('approve the translation of a protected email text');
+    typeCode('123456');
+    await waitFor(() => expect(answer().textContent).toBe('ok'));
+    expect(call.mock.calls[1]?.[2]).toEqual({
+      actionKey,
+      code: '123456',
+      subject: 'mail-translation:ab12',
+    });
+  });
+
   it('keeps the subject back when the request asks for another action', async () => {
     call.mockResolvedValueOnce(required()).mockResolvedValueOnce(verified);
     call.mockResolvedValueOnce(done);

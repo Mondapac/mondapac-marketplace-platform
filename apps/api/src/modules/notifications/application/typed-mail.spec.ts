@@ -1,3 +1,5 @@
+import { fingerprintOf } from '@mondapac/translation-kit';
+import { followingDefaults } from '../../../../test/support/followed-texts';
 import {
   NO_EDITED_TEXTS,
   type EditedMailTexts,
@@ -108,10 +110,10 @@ describe('translated parts', () => {
     [`${ID}.button`]: 'مشاهدهٔ سفارش',
     [`${ID}.button-note`]: 'از شما خواسته می‌شود وارد شوید',
   };
-  const chosen = { language: 'fa', messages: FA };
+  const chosen = { language: 'fa', ...followingDefaults(FA) };
 
   it('writes the whole mail in the language, and names it to the transport', () => {
-    const mail = renderMail(ID, values, FA, edited);
+    const mail = renderMail(ID, values, chosen, edited);
     expect(mail.text).toBe(
       'تیتر\n\nخبر خوب: پذیرفته شد.\n\nمرجع سفارش: MP-1\n\nمی‌توانید لغو کنید.\n\nمشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):\nhttps://s.test/o1\n',
     );
@@ -122,7 +124,7 @@ describe('translated parts', () => {
     const english = renderMail(ID, values, undefined, edited);
     const missing = Object.fromEntries(Object.entries(FA).filter(([name]) => name !== key));
     for (const texts of [{ ...FA, [key]: ' \n ' }, missing]) {
-      const mail = renderMail(ID, values, texts, edited);
+      const mail = renderMail(ID, values, followingDefaults(texts), edited);
       expect(mail).toEqual(english);
       expect(messageOf(mail, chosen)).not.toHaveProperty('language');
     }
@@ -130,7 +132,7 @@ describe('translated parts', () => {
 
   it('keeps every part on one line, so no line break reaches the mail header', () => {
     const texts = { ...FA, [`${ID}.subject`]: 'A\r\nBcc: x@evil.example' };
-    const mail = renderMail(ID, values, texts, edited);
+    const mail = renderMail(ID, values, followingDefaults(texts), edited);
     expect(mail.subject).toBe('A Bcc: x@evil.example');
   });
 
@@ -139,19 +141,24 @@ describe('translated parts', () => {
     expect(mail.text).toContain('Order reference: {orderUrl}\n');
   });
 
-  it('sends an edited mail in English: the translations belong to the default', () => {
+  it('sends an edited mail in English until its translations follow the new words', () => {
     const own = TYPED_MAILS[ID];
     const parts = own.parts.map((part) =>
       part.id === 'heading' ? { ...part, text: 'Our heading' } : part,
     );
     const inForce: EditedMailTexts = { of: (mail) => (mail === ID ? { ...own, parts } : null) };
-    const mail = renderMail(ID, values, FA, inForce);
+    const mail = renderMail(ID, values, chosen, inForce);
     const english = renderMail(ID, values, undefined, edited);
     expect(mail).toMatchObject({ family: 'order', translated: false, subject: english.subject });
     expect(mail.text).toBe(english.text.replace(/^.*\n/, 'Our heading\n'));
     expect(messageOf(mail, chosen)).not.toHaveProperty('language');
+    const heading = { [`${ID}.heading`]: fingerprintOf('Our heading') };
+    const followed = { ...chosen, follows: { ...chosen.follows, ...heading } };
+    expect(renderMail(ID, values, followed, inForce)).toMatchObject({ translated: true });
+    // The same translations no longer fit the default.
+    expect(renderMail(ID, values, followed, edited)).toEqual(english);
     // A mail on its default keeps its translation.
-    expect(renderMail(ID, values, FA, { of: () => null }).translated).toBe(true);
+    expect(renderMail(ID, values, chosen, { of: () => null }).translated).toBe(true);
   });
 });
 
@@ -167,15 +174,19 @@ describe('a translated marketing mail', () => {
   };
 
   it('needs its footer in the language too', () => {
-    expect(renderMail(ID, values, { ...FA, ...footer }, edited).translated).toBe(true);
-    expect(renderMail(ID, values, FA, edited)).toEqual(renderMail(ID, values, undefined, edited));
+    expect(renderMail(ID, values, followingDefaults({ ...FA, ...footer }), edited).translated).toBe(
+      true,
+    );
+    expect(renderMail(ID, values, followingDefaults(FA), edited)).toEqual(
+      renderMail(ID, values, undefined, edited),
+    );
   });
 
   it('leaves out the row of a limit that the offer does not have, in every language', () => {
     expect(renderMail(ID, values, undefined, edited).text).toContain(
       'First order discount: 10%\nMaximum discount: $15.00\n\n',
     );
-    const { text } = renderMail(ID, values, { ...FA, ...footer }, edited);
+    const { text } = renderMail(ID, values, followingDefaults({ ...FA, ...footer }), edited);
     expect(text).toContain('متن discount: 10%\nمتن cap: $15.00\n\n');
     expect(text).not.toContain('متن minimum');
   });

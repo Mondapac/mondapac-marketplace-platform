@@ -3,7 +3,8 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import { TranslationTakenBack } from '../domain/audit';
 import { SUPPORTED_LANGUAGES, type SupportedLanguageCode } from '../domain/supported-languages';
-import { judgeReviewed, SITE_KINDS } from '../domain/translation';
+import { SITE_KINDS, type KeyKind } from '../domain/translation';
+import { judgeReviewed } from './judge';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
 import type { KeySyncState, StoredText } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
@@ -20,6 +21,8 @@ export const JUDGE_PAGE_TEXTS = 100;
 /** Texts taken back per unit of work. */
 export const TAKE_BACK_TEXTS = 20;
 
+const MAIL_KINDS: readonly KeyKind[] = ['email'];
+
 /** Attempts of a unit that waited too long for a lock (each waits for seconds by itself). */
 const LOCK_ATTEMPTS = 3;
 
@@ -30,7 +33,8 @@ export interface ClaimRejudgeReport {
 
 /**
  * Judges every Reviewed text of the site, its mails and its pages again, in each language whose claim
- * words are covered, and takes back those that may not stay live. The languages are the registry's,
+ * words are covered, and those of the mails in every language, and takes back those that may not stay
+ * live. The languages are the registry's,
  * not the ones added to the Market: texts of a removed Draft are kept and return with it.
  *
  * It runs after every key sync, so in each worker start and daily, because a node of the release
@@ -65,10 +69,12 @@ export async function judgeStoredClaims(
   let judged = 0;
   let takenBack = 0;
   for (const { code: language, claimWordsCovered } of SUPPORTED_LANGUAGES) {
-    if (!claimWordsCovered || language === defaultLanguage) continue;
+    if (language === defaultLanguage) continue;
+    // The rules of the mails have words in every language (email texts plan PR 1.3).
+    const kinds = claimWordsCovered ? SITE_KINDS : MAIL_KINDS;
     let after: string | null = null;
     for (;;) {
-      const page = await readPage(deps, context, language, after);
+      const page = await readPage(deps, context, language, kinds, after);
       judged += page.length;
       const found = page.filter(({ key, row }) => judgeReviewed(key, row) !== null);
       for (let start = 0; start < found.length; start += TAKE_BACK_TEXTS) {
@@ -136,6 +142,7 @@ async function readPage(
   deps: TranslationsDependencies,
   { market }: CallContext,
   language: string,
+  kinds: readonly KeyKind[],
   after: string | null,
 ): Promise<readonly StoredText[]> {
   const page = await deps.unitOfWork.run<readonly StoredText[], never>(
@@ -144,7 +151,7 @@ async function readPage(
       ok(
         await deps.translations.reviewedPage(market, {
           language,
-          kinds: SITE_KINDS,
+          kinds,
           after,
           limit: JUDGE_PAGE_TEXTS,
         }),

@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { areaOf, fingerprintOf, isHumanOnlyText, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
+import type { ConsumedStepUp } from '../../../platform/authz';
 import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import { allowsKind, allowsLanguage } from '../domain/translator-scope';
@@ -11,7 +13,6 @@ import {
   EMPTY_PLAN,
   hasNewClaim,
   isAiDraft,
-  judgeSave,
   keyFacts,
   MAX_PAGE_KEYS_READ,
   needsTwoPeople,
@@ -32,8 +33,10 @@ import {
   type TranslationListStatus,
   type TranslationStatus,
 } from '../domain/translation';
+import { LANGUAGES_MAIL_APPROVE_STEP_UP } from '../contracts/step-up';
+import { judgeSave, needsApprovalCode } from './judge';
 import { carryTexts, textsToCarry } from './key-moves-flow';
-import { adminAccountId, type FieldIssue } from './languages-flow';
+import { adminAccountId, stepUpFailure, type FieldIssue } from './languages-flow';
 import type { KeyMove } from './ports/translation-manifest-source';
 import type { TranslationsDependencies } from './translations-dependencies';
 import type {
@@ -71,6 +74,12 @@ export type TranslationsFailure =
   | { readonly code: 'translations.ai-draft' }
   /** An AI draft of a text that only people translate (ADR-0019 R10). */
   | { readonly code: 'translations.human-only' }
+  /** A protected text of a mail: `subject` names what the two-step code has to be given for. */
+  | {
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+      readonly actionKey: string;
+      readonly subject?: string;
+    }
   | { readonly code: 'access.unavailable' };
 
 // ---- input checks --------------------------------------------------------------------------
@@ -80,22 +89,34 @@ interface TargetInput {
   readonly key?: unknown;
 }
 
+/** The language to translate into, or null after a field issue. */
+function languageOf(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: TargetInput,
+  fields: FieldIssue[],
+): SaveTarget | null {
+  const entry = supportedLanguage(input?.language);
+  if (entry === null) fields.push({ path: 'language', code: 'value' });
+  else if (entry.code === deps.defaults.defaultLanguage(context.market)) {
+    fields.push({ path: 'language', code: 'default-language' });
+  } else return { language: entry.code, plurals: entry.pluralCategories };
+  return null;
+}
+
 function targetOf(
   deps: TranslationsDependencies,
   context: CallContext,
   input: TargetInput,
   fields: FieldIssue[],
-): { readonly language: string; readonly key: string; readonly plurals: readonly string[] } | null {
-  const entry = supportedLanguage(input?.language);
-  if (entry === null) fields.push({ path: 'language', code: 'value' });
-  else if (entry.code === deps.defaults.defaultLanguage(context.market)) {
-    fields.push({ path: 'language', code: 'default-language' });
-  }
+): (SaveTarget & { readonly key: string }) | null {
+  const target = languageOf(deps, context, input, fields);
   const key = input?.key;
-  if (typeof key !== 'string' || !KEY_PATTERN.test(key))
+  if (typeof key !== 'string' || !KEY_PATTERN.test(key)) {
     fields.push({ path: 'key', code: 'value' });
-  if (fields.length > 0 || entry === null || typeof key !== 'string') return null;
-  return { language: entry.code, key, plurals: entry.pluralCategories };
+    return null;
+  }
+  return target === null ? null : { ...target, key };
 }
 
 const isVersion = (value: unknown): value is number =>
@@ -358,117 +379,262 @@ export async function saveTranslation(
 
 // ---- approve -------------------------------------------------------------------------------
 
+/** The most keys one approval takes: the texts of a row of the list, which share English and translation. */
+export const MAX_APPROVED_KEYS = 100;
+
+export interface ApproveTranslationInput extends TargetInput {
+  /** The version the approver read. */
+  readonly expectedVersion?: unknown;
+  /** Instead of `key` and `expectedVersion`: several keys with the same English and the same translation. */
+  readonly keys?: unknown;
+}
+
+interface WantedApproval {
+  readonly key: string;
+  readonly expectedVersion: number;
+}
+
+/** The keys to approve in key order, or null after a field issue. */
+function wantedApprovals(
+  input: ApproveTranslationInput,
+  fields: FieldIssue[],
+): readonly WantedApproval[] | null {
+  const isGroup = input.keys !== undefined;
+  const raw: unknown = isGroup ? input.keys : [input];
+  if (isGroup && (input.key !== undefined || input.expectedVersion !== undefined)) {
+    fields.push({ path: 'keys', code: 'value' });
+    return null;
+  }
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_APPROVED_KEYS) {
+    fields.push({ path: 'keys', code: 'value' });
+    return null;
+  }
+  const wanted: WantedApproval[] = [];
+  raw.forEach(
+    (entry: { readonly key?: unknown; readonly expectedVersion?: unknown } | null, at) => {
+      const path = isGroup ? `keys.${at}.` : '';
+      const key = entry?.key;
+      const expectedVersion = entry?.expectedVersion;
+      if (
+        typeof key !== 'string' ||
+        !KEY_PATTERN.test(key) ||
+        wanted.some((other) => other.key === key)
+      ) {
+        fields.push({ path: `${path}key`, code: 'value' });
+      } else if (!isVersion(expectedVersion) || expectedVersion === 0) {
+        fields.push({ path: `${path}expectedVersion`, code: 'type' });
+      } else {
+        wanted.push({ key, expectedVersion });
+      }
+    },
+  );
+  return wanted.sort((one, other) => (one.key < other.key ? -1 : 1));
+}
+
+/** One text of an approval, checked and not yet written. */
+interface Approval {
+  readonly key: TranslationKeyRecord;
+  readonly existing: TranslationRecord;
+  readonly sensitive: boolean;
+}
+
+/** What the two-step code of an approval is for: these words, at these versions, for this English. */
+const approvalSubject = (language: string, approvals: readonly Approval[]): string =>
+  `mail-translation:${createHash('sha256')
+    .update(
+      JSON.stringify([
+        language,
+        approvals.map(({ key, existing }) => [
+          key.key,
+          key.fingerprint,
+          existing.version,
+          existing.text,
+        ]),
+      ]),
+    )
+    .digest('hex')}`;
+
+/**
+ * Approves one text, or the texts of one row of the list: all of them or none. The protected texts of a
+ * mail among them take one two-step code, spent in the same unit.
+ */
 export async function approveTranslation(
   deps: TranslationsDependencies,
   context: CallContext,
-  input: TargetInput & { readonly expectedVersion?: unknown },
-): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
+  input: ApproveTranslationInput,
+): Promise<
+  Result<
+    { readonly row: TranslationRowView; readonly rows: readonly TranslationRowView[] },
+    TranslationsFailure
+  >
+> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
-  const target = targetOf(deps, context, input, fields);
-  if (!isVersion(input?.expectedVersion) || input.expectedVersion === 0) {
-    fields.push({ path: 'expectedVersion', code: 'type' });
+  const target = languageOf(deps, context, input, fields);
+  const wanted = wantedApprovals(input, fields);
+  if (fields.length > 0 || target === null || wanted === null) {
+    return err({ code: 'validation.failed', fields });
   }
-  if (fields.length > 0 || target === null) return err({ code: 'validation.failed', fields });
-  const seen = input.expectedVersion as number;
   const access = await deps.translators.accessOf(context);
   if (!allowsLanguage(access, target.language)) return err({ code: 'access.denied' });
   const now = deps.clock.now();
 
   const result = await deps.unitOfWork.run<
-    { readonly row: TranslationRowView },
+    { readonly row: TranslationRowView; readonly rows: readonly TranslationRowView[] },
     TranslationsFailure
   >(context.market, async () => {
-    const key = await deps.translations.findKey(context.market, target.key);
-    // A key outside the account's surfaces is as unknown to it as one that does not exist.
-    if (key === null || key.state !== 'active' || !allowsKind(access, key.kind)) {
-      return err({ code: 'translations.key-not-found' });
+    const approvals: Approval[] = [];
+    for (const { key: name, expectedVersion } of wanted) {
+      const key = await deps.translations.findKey(context.market, name);
+      // A key outside the account's surfaces is as unknown to it as one that does not exist.
+      if (key === null || key.state !== 'active' || !allowsKind(access, key.kind)) {
+        return err({ code: 'translations.key-not-found' });
+      }
+      const existing = await deps.translations.find(context.market, target.language, name);
+      if (existing === null) return err({ code: 'translations.key-not-found' });
+      if (existing.version !== expectedVersion) return err({ code: 'translations.conflict' });
+      const checked = checkApproval(target, key, existing, adminId);
+      if (!checked.ok) return checked;
+      approvals.push(checked.value);
     }
-    const existing = await deps.translations.find(context.market, target.language, target.key);
-    if (existing === null) return err({ code: 'translations.key-not-found' });
-    if (existing.version !== seen) return err({ code: 'translations.conflict' });
-    const waits = existing.status === 'needs-approval' || isAiDraft(existing);
-    if (!waits || existing.englishFingerprint !== key.fingerprint) {
-      return err({ code: 'translations.not-awaiting-approval' });
+    // The approver read one English text and one translation: nothing else is approved with them.
+    const [first] = approvals as [Approval];
+    if (
+      approvals.some(
+        ({ key, existing }) =>
+          key.english !== first.key.english || existing.text !== first.existing.text,
+      )
+    ) {
+      return err({ code: 'translations.conflict' });
     }
-    if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
-    // The key may have joined the list after the draft came in.
-    if (existing.ai !== null && isHumanOnlyText(key)) {
-      return err({ code: 'translations.human-only' });
+    const coded = approvals.filter(({ key }) => needsApprovalCode(key));
+    let proof: ConsumedStepUp | null = null;
+    if (coded.length > 0) {
+      const subject = approvalSubject(target.language, coded);
+      const consumed = await deps.stepUp.consume(context, LANGUAGES_MAIL_APPROVE_STEP_UP, subject);
+      if (!consumed.ok) {
+        const refused = stepUpFailure(consumed.error);
+        return err('actionKey' in refused ? { ...refused, subject } : refused);
+      }
+      proof = consumed.value;
     }
-    // The checks run again: the claim lists or the English rules may have moved since the save.
-    const judged = judgeSave({
-      language: target.language,
-      key: key.key,
-      kind: key.kind,
-      english: key.english,
-      text: existing.text,
-      pluralCategories: target.plurals,
-      asDraft: false,
-    });
-    if (!judged.ok) return err({ code: 'translations.rejected', problems: judged.error });
-    // The first of two people takes the AI draft over as its author; somebody else then approves it.
-    const first = existing.ai !== null && needsTwoPeople(key.key);
-    const approved = {
-      status: first ? ('needs-approval' as const) : ('reviewed' as const),
-      sensitive: judged.value.sensitive,
-      authorAccountId: first ? adminId : existing.authorAccountId,
-      ai: first ? null : existing.ai,
-      approvedByAccountId: first ? null : adminId,
-    };
-    const version = existing.version + 1;
-    const revision: TranslationRevision = {
-      id: deps.ids.next<'TranslationRevision'>(),
-      translationId: existing.id,
-      language: target.language,
-      key: key.key,
-      version,
-      action: 'approve',
-      text: existing.text,
-      status: approved.status,
-      englishFingerprint: existing.englishFingerprint,
-      changedAt: now,
-      changedBy: adminId,
-      ai: null,
-    };
-    const changed = await deps.translations.update(
-      context.market,
-      {
-        id: existing.id,
-        expectedVersion: existing.version,
-        text: existing.text,
-        englishFingerprint: existing.englishFingerprint,
-        ...approved,
-        at: now,
-      },
-      revision,
-    );
-    if (!changed) return err({ code: 'translations.conflict' });
-    await deps.audit.record(
-      context,
-      TranslationApproved.entry(existing.id, {
-        before: { status: existing.status },
-        after: {
-          language: target.language as SupportedLanguageCode,
-          status: approved.status,
-          version,
-          author: existing.ai === null ? 'person' : 'ai',
-        },
-      }),
-    );
-    await noteTextChange(deps, context.market, target.language, surfaceOfKey(key.key), now);
-    return ok({
-      row: rowOf(
-        target.language,
-        key,
-        { ...existing, ...approved, version, updatedAt: now },
+    const rows: TranslationRowView[] = [];
+    for (const approval of approvals) {
+      const ownProof = coded.includes(approval) ? proof : null;
+      const row = await writeApproval(
+        deps,
+        context,
         adminId,
-      ),
-    });
+        target.language,
+        approval,
+        ownProof,
+        now,
+      );
+      if (row === null) return err({ code: 'translations.conflict' });
+      rows.push(row);
+    }
+    // Last, so that nobody waits for a version while this unit waits for a text.
+    for (const surface of new Set(approvals.map(({ key }) => surfaceOfKey(key.key)))) {
+      await noteTextChange(deps, context.market, target.language, surface, now);
+    }
+    return ok({ row: rows[0] as TranslationRowView, rows });
   });
   logOutcome(context, 'approve', target.language, result);
   return result;
+}
+
+/** Whether this person may approve the text now; the checks of a save run again. */
+function checkApproval(
+  target: SaveTarget,
+  key: TranslationKeyRecord,
+  existing: TranslationRecord,
+  adminId: Id<'Account'>,
+): Result<Approval, TranslationsFailure> {
+  const waits = existing.status === 'needs-approval' || isAiDraft(existing);
+  if (!waits || existing.englishFingerprint !== key.fingerprint) {
+    return err({ code: 'translations.not-awaiting-approval' });
+  }
+  if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
+  // The key may have joined the list after the draft came in.
+  if (existing.ai !== null && isHumanOnlyText(key)) return err({ code: 'translations.human-only' });
+  // The checks run again: the claim lists or the English rules may have moved since the save.
+  const judged = judgeSave({
+    language: target.language,
+    key: key.key,
+    kind: key.kind,
+    english: key.english,
+    text: existing.text,
+    pluralCategories: target.plurals,
+    asDraft: false,
+  });
+  return judged.ok
+    ? ok({ key, existing, sensitive: judged.value.sensitive })
+    : err({ code: 'translations.rejected', problems: judged.error });
+}
+
+/** The approved text with its revision and audit row; null when somebody changed it meanwhile. */
+async function writeApproval(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  adminId: Id<'Account'>,
+  language: string,
+  { key, existing, sensitive }: Approval,
+  proof: ConsumedStepUp | null,
+  now: Temporal.Instant,
+): Promise<TranslationRowView | null> {
+  // The first of two people takes the AI draft over as its author; somebody else then approves it.
+  const first = existing.ai !== null && needsTwoPeople(key.key);
+  const approved = {
+    status: first ? ('needs-approval' as const) : ('reviewed' as const),
+    sensitive,
+    authorAccountId: first ? adminId : existing.authorAccountId,
+    ai: first ? null : existing.ai,
+    approvedByAccountId: first ? null : adminId,
+  };
+  const version = existing.version + 1;
+  const revision: TranslationRevision = {
+    id: deps.ids.next<'TranslationRevision'>(),
+    translationId: existing.id,
+    language,
+    key: key.key,
+    version,
+    action: 'approve',
+    text: existing.text,
+    status: approved.status,
+    englishFingerprint: existing.englishFingerprint,
+    changedAt: now,
+    changedBy: adminId,
+    ai: null,
+  };
+  const changed = await deps.translations.update(
+    context.market,
+    {
+      id: existing.id,
+      expectedVersion: existing.version,
+      text: existing.text,
+      englishFingerprint: existing.englishFingerprint,
+      ...approved,
+      at: now,
+    },
+    revision,
+  );
+  if (!changed) return null;
+  await deps.audit.record(
+    context,
+    TranslationApproved.entry(existing.id, {
+      before: { status: existing.status },
+      after: {
+        language: language as SupportedLanguageCode,
+        status: approved.status,
+        version,
+        author: existing.ai === null ? 'person' : 'ai',
+        stepUpSessionId: proof?.sessionId ?? null,
+        stepUpVerifiedAt: proof?.verifiedAt ?? null,
+      },
+    }),
+  );
+  return rowOf(language, key, { ...existing, ...approved, version, updatedAt: now }, adminId);
 }
 
 // ---- list and coverage ---------------------------------------------------------------------
@@ -780,6 +946,7 @@ export async function syncTranslationKeys(
       : [
           ...[...planned.insert, ...planned.changed, ...planned.revived].map((entry) => entry.key),
           ...planned.obsolete,
+          ...planned.codeMoved.map((entry) => entry.key),
         ],
   );
   for (const key of staleFacts) moved.add(key);
@@ -1073,6 +1240,8 @@ export interface TranslationCatalogueView {
   readonly version: number;
   /** Reviewed texts by key; a key with no entry shows its English. */
   readonly messages: Readonly<Record<string, string>>;
+  /** The fingerprint of the English that each text of a mail follows, by key. */
+  readonly follows: Readonly<Record<string, string>>;
 }
 
 async function publishedLanguage(
@@ -1109,7 +1278,17 @@ export async function readTranslationCatalogue(
         CATALOGUE_BATCH_WINDOW_MS,
       );
       const texts = await deps.translations.reviewedTexts(context.market, language);
-      return ok({ language, version, messages: Object.fromEntries(texts) });
+      const entries = [...texts];
+      return ok({
+        language,
+        version,
+        messages: Object.fromEntries(entries.map(([key, { text }]) => [key, text])),
+        follows: Object.fromEntries(
+          entries.flatMap(([key, { kind, englishFingerprint }]) =>
+            kind === 'email' ? [[key, englishFingerprint]] : [],
+          ),
+        ),
+      });
     },
   );
   return unit.ok ? unit.value : null;

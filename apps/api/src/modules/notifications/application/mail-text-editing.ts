@@ -20,6 +20,7 @@ import {
 } from '../../../platform/authz';
 import type { SystemRequestRecorder } from '../../../platform/change-review/change-review';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
+import type { LanguagesFacade } from '../../languages';
 import type { MailDefinition } from '../../../platform/mail/texts/mail-registry';
 import { mailDefinition, registeredMailId } from '../../../platform/mail/texts/mail-registry';
 import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
@@ -45,6 +46,7 @@ export interface MailTextDependencies extends NotificationsDependencies {
   /** System requests: a second admin's look at a publish, when the Market asks for one. */
   readonly review: SystemRequestRecorder;
   readonly authorisation: AuthorisationCheck;
+  readonly languages: Pick<LanguagesFacade, 'mailLanguageCount'>;
 }
 
 export type FieldProblem = { readonly path: string; readonly code: string };

@@ -1,5 +1,6 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { IdentityFacade } from '../../identity';
+import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
 import type { LanguagesFacade } from '../../languages';
 import type { NotificationsPolicy } from './ports/notifications-policy';
 
@@ -11,9 +12,8 @@ export interface BuyerTextDependencies {
 }
 
 /** A language a buyer chose, with its Reviewed texts. */
-export interface BuyerLanguage {
+export interface BuyerLanguage extends FollowedTexts {
   readonly language: string;
-  readonly messages: Readonly<Record<string, string>>;
 }
 
 /**
@@ -35,7 +35,7 @@ export async function buyerLanguage(
     const catalogue = await deps.languages.translationCatalogue(context, chosen.value);
     return catalogue === null
       ? undefined
-      : { language: chosen.value, messages: catalogue.messages };
+      : { language: chosen.value, messages: catalogue.messages, follows: catalogue.follows };
   } catch {
     return undefined;
   }

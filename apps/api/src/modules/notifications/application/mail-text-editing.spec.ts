@@ -95,6 +95,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
   let reviews: AppliedChange[];
   let review: () => unknown;
   let isOn: boolean;
+  let counted: string[];
   let allowed: (keys: string) => boolean;
   let deps: MailTextDependencies;
   let gate: ReturnType<typeof createUseCaseGate>;
@@ -108,6 +109,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
     reviews = [];
     review = () => ok(null);
     isOn = true;
+    counted = [];
     allowed = () => true;
     let next = 0x1000;
     const actors = new FakeChangeActors();
@@ -140,6 +142,12 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         },
       },
       authorisation,
+      languages: {
+        mailLanguageCount: (_context: unknown, mail: string) => {
+          counted.push(mail);
+          return Promise.resolve(2);
+        },
+      },
       policy,
       clock,
     } as unknown as MailTextDependencies;
@@ -190,6 +198,13 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
   const returnAll = (context = admin) => new ReturnMailTexts(gate, deps).execute(context, {});
   const codeOf = (result: { ok: boolean; error?: { code: string } }) =>
     result.ok ? 'ok' : result.error!.code;
+
+  it('says in how many languages a mail has a translation, and nothing for an English mail', async () => {
+    expect(await view()).toMatchObject({ translationLanguages: 2 });
+    const english = Object.keys(TYPED_MAILS).find((mail) => mail.startsWith('catalog.'));
+    expect(await view(english)).toMatchObject({ translationLanguages: null });
+    expect(counted).toEqual([SHIPPED]);
+  });
 
   describe('drafts', () => {
     it('saves any words and says what is wrong, without a change of what is sent', async () => {
@@ -433,6 +448,12 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       await save1(words(CART, { heading: 'Still yours' }), 1);
       expect(codeOf(await fix(2))).toBe('ok');
       expect(outbox.events.at(-1)!.payload).toMatchObject({ changeKind: 'small-fix' });
+      expect(reviews.at(-1)).toMatchObject({ after: { changeKind: 'small-fix' } });
+      // The numbers and the "not" of a text are no small matter either.
+      await save1(words(CART, { heading: 'Still not yours' }), 3);
+      expect(codeOf(await fix(4))).toBe('notifications.mail-text-not-a-small-fix');
+      await save1(words(CART, { heading: 'Still yours for 3 days' }), 4);
+      expect(codeOf(await fix(5))).toBe('notifications.mail-text-not-a-small-fix');
     });
 
     it('refuses a note that is too long or has hidden characters, and another change kind', async () => {
@@ -619,7 +640,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
     it('cuts the words of a review that would be too large where the reader sees it', () => {
       const row = { mailId: SHIPPED, stateId: null, revision: 0 };
       const changes = [{ part: 'heading', before: 'x'.repeat(9000), after: 'y' }];
-      const { before, after } = reviewValues(row, changes);
+      const { before, after } = reviewValues(row, changes, null, 'small-fix');
       expect(before).toMatchObject({
         texts: { heading: `${'x'.repeat(400)}… [shortened]` },
       });
@@ -636,7 +657,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         before: `${same}old${same}`,
         after: `${same}new${same}`,
       }));
-      const { after } = reviewValues(row, changes);
+      const { after } = reviewValues(row, changes, null, 'small-fix');
       expect((after.texts as Record<string, unknown>)['part-8']).toMatch(
         /^… xxxxxnewx+… \[shortened\]$/,
       );

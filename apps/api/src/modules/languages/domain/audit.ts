@@ -72,6 +72,9 @@ export const TranslationApproved = defineAuditAction({
     status: auditField.enumOf(TRANSLATION_STATUSES),
     version: auditField.integer(),
     author: auditField.optional(auditField.enumOf(AUTHOR_KINDS)),
+    /** Set for a protected text of a mail, which is approved with a two-step code. */
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
   },
 });
 

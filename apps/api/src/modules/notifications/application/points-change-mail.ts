@@ -1,8 +1,9 @@
 import { minorUnitExponent, numberLocale, type Temporal } from '@mondapac/shared-kernel';
 import type { NoticeChange, NoticeReward, ProgramNotice } from '../../loyalty';
+import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { PointsChangeRow } from '../../../platform/mail/texts/parts/points-mails';
-import { fill, type TranslatedTexts } from '../domain/message-templates';
+import { fill } from '../domain/message-templates';
 import { mailAmount, plainLine } from '../domain/order-mail';
 import { renderMail, type TypedMail } from './typed-mail';
 
@@ -157,7 +158,7 @@ export function pointsChangeMail(input: {
   readonly pointsUrl: string;
   readonly locale: string;
   /** The buyer's language, when Published: the Reviewed texts; absent = English. */
-  readonly translated?: TranslatedTexts | undefined;
+  readonly translated?: FollowedTexts | undefined;
   /** The texts an admin put in force (`MAIL_TEXTS`). */
   readonly edited: EditedMailTexts;
 }): TypedMail {
