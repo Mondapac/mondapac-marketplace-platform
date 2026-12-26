@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-tax-evidence-remove-focus",
+  "area": "admin",
+  "title": "Keep the focus in the GST change dialog when a file is removed at the maximum number of files",
+  "desc": "In tax-evidence.tsx a removal focuses the file input at once. At the maximum number of files that input is still disabled in that moment, so the focus falls back to the page. Move it in a layout effect once the input can take it. Also decide whether going back to the form should focus the chosen status instead of the first one.",
+  "src": "Main fix of 26 Dec 2026 (GST change focus), Sajad's review",
+  "date": "2026-12-26",
+  "trig": "With the next change of the GST card",
+  "prio": "کم",
+  "status": "موکول"
+}
