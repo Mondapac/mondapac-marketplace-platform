@@ -3771,7 +3771,7 @@
       "none": {
         "approved": "This seller has no GST answer yet. Record it with evidence from the seller.",
         "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
-        "none": "The seller has not sent in a GST answer."
+        "none": "No application is waiting for a review, so there is no GST answer to check."
       },
       "no-lookup": "This market has no register lookup, so the answer is not checked.",
       "now": "Now",
