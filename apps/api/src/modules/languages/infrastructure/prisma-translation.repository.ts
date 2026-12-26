@@ -635,6 +635,21 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return rows.length;
   }
 
+  changedMailTexts(
+    market: MarketContext,
+    languages: readonly string[],
+  ): Promise<readonly { readonly key: string; readonly language: string }[]> {
+    return this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId: market.marketId,
+        language: { in: [...languages] },
+        status: 'changed',
+        translationKey: { state: 'active', kind: 'email' },
+      },
+      select: { key: true, language: true },
+    });
+  }
+
   /**
    * The time to write on the texts of these keys, which this unit holds: `when`, or the time of the
    * newest text when one was saved after `when` was read (a text never changes before it was made).

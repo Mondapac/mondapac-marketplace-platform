@@ -9,6 +9,7 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 
 export const NOTIFICATIONS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
+  'batch.too-large': 413,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
   'notifications.automatic-mail-not-found': 404,
@@ -23,6 +24,7 @@ export const NOTIFICATIONS_STATUS: Readonly<Record<string, number>> = Object.fre
   'notifications.mail-text-not-ready': 409,
   'notifications.mail-text-problems': 422,
   'notifications.mail-text-test-no-address': 409,
+  'notifications.mail-text-translations-unknown': 503,
   'notifications.mail-text-unchanged': 409,
   'notifications.notice-not-found': 404,
   'notifications.push-device-limit': 409,
@@ -81,6 +83,12 @@ export function refusal(
   if (error.problems !== undefined) return fail(status, error.code, { problems: error.problems });
   if (error.retryAt instanceof Temporal.Instant) {
     return fail(status, error.code, { retryAt: error.retryAt.toString() });
+  }
+  if (typeof error.max === 'number') {
+    return fail(status, error.code, {
+      max: error.max,
+      ...(error.total === undefined ? {} : { total: error.total }),
+    });
   }
   // The panel asks for the two-step code of this action and sends the request again.
   if (typeof error.actionKey === 'string') {
