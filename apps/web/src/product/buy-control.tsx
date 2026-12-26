@@ -43,20 +43,22 @@ export function BuyControl({
     const timer = setTimeout(() => setAdded(0), 6000);
     return () => clearTimeout(timer);
   }, [added]);
-  // The first add swaps the button for the stepper, and the last removal swaps it back: the focus
-  // moves with it, or a keyboard would start again at the top (and a dialog would lose its keys).
+  // The first add swaps the button for the stepper, the last removal swaps it back, and the limit
+  // disables Increase: the focus moves on, or a keyboard would start again at the top (and a dialog
+  // would lose its keys).
   const next = useRef<HTMLButtonElement>(null);
   const focused = useRef(false);
   const press = (event: MouseEvent<HTMLButtonElement>, act: () => void) => {
     focused.current = document.activeElement === event.currentTarget;
     act();
   };
-  const empty = quantity === 0;
   useEffect(() => {
     if (!focused.current) return;
     focused.current = false;
-    if (document.activeElement === document.body) next.current?.focus({ preventScroll: true });
-  }, [empty]);
+    const active = document.activeElement;
+    if (active === null || active === document.body || active.matches(':disabled'))
+      next.current?.focus({ preventScroll: true });
+  }, [quantity]);
   const add = (unitId: string, price: ProductOffer['price'], max: number) => {
     addToCart(unitId, price, max);
     setAdded((n) => n + 1);

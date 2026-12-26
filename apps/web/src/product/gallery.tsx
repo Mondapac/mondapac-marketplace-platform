@@ -206,7 +206,7 @@ export function Gallery({
           ))}
         </div>
       ) : null}
-      {canZoom ? (
+      {canZoom || zoomAt !== null ? (
         <PhotoZoom
           name={name}
           photos={zoomable}
@@ -215,12 +215,12 @@ export function Gallery({
           seller={seller}
           buy={buy}
           onFail={fail}
-          onClose={(at) => {
+          onClose={(at, followed) => {
             setZoomAt(null);
             // The page stays on the photo the buyer was looking at. A press on the photo left the
-            // focus nowhere, so it always goes to the button that opens the view.
+            // focus nowhere, so it goes to the button that opens the view (a link takes it along).
             if (at !== current) show(at, true);
-            opener.current?.focus({ preventScroll: true });
+            if (!followed) opener.current?.focus({ preventScroll: true });
           }}
         />
       ) : null}

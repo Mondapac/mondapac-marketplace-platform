@@ -56,8 +56,8 @@ export function PhotoZoom({
   readonly seller?: ReactNode;
   /** Price and Add to cart. */
   readonly buy?: ReactNode;
-  /** The view closed, with the photo it was on. */
-  readonly onClose: (index: number) => void;
+  /** The view closed, with the photo it was on; `followed`: by a link to a part of the page. */
+  readonly onClose: (index: number, followed: boolean) => void;
   /** Neither file of a photo could be loaded. */
   readonly onFail?: (src: string) => void;
 }) {
@@ -140,6 +140,7 @@ export function PhotoZoom({
   const rtl = () => dialog.current !== null && getComputedStyle(dialog.current).direction === 'rtl';
   // A press that starts or ends in the panel (a drag that slips out of it) never closes the view.
   const pressed = useRef({ down: false, up: false });
+  const followed = useRef(false);
 
   return (
     <dialog
@@ -148,7 +149,8 @@ export function PhotoZoom({
       aria-labelledby={titleId}
       onClose={() => {
         entry.leave();
-        onClose(at);
+        onClose(at, followed.current);
+        followed.current = false;
       }}
       onPointerDown={(event) => {
         pressed.current = { down: event.target === dialog.current, up: false };
@@ -163,7 +165,10 @@ export function PhotoZoom({
           if (outside) dialog.current.close();
           return;
         }
-        entry.follow(event, () => dialog.current?.close());
+        entry.follow(event, () => {
+          followed.current = true;
+          dialog.current?.close();
+        });
       }}
       onKeyDown={(event) => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -171,10 +176,15 @@ export function PhotoZoom({
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         // While zoomed in, the arrows pan the photo (the browser scrolls the view).
         if (zoom !== null) return;
-        if ((event.target as Element).closest('.gzoom-buy, .gzoom-ths') !== null) return;
+        if ((event.target as Element).closest('.gzoom-buy') !== null) return;
         event.preventDefault();
         const forward = event.key === 'ArrowRight' ? !rtl() : rtl();
         go(forward ? 1 : -1);
+        // From a thumbnail the focus goes along to the one that is now current.
+        if (thumbs.current?.contains(event.target as Element) === true) {
+          const next = (at + (forward ? 1 : -1) + count) % count;
+          (thumbs.current.children[next] as HTMLElement | undefined)?.focus();
+        }
       }}
     >
       <div className="gzoom-panel">
@@ -214,7 +224,11 @@ export function PhotoZoom({
               sizes={sizes}
               alt={count > 1 ? t('photo-alt', { name, index: at + 1 }) : name}
               width={zoom?.width}
-              onFail={onFail}
+              onFail={(src) => {
+                // Nothing left to show: the view closes as from its Close button.
+                if (count === 1) dialog.current?.close();
+                onFail?.(src);
+              }}
               onPress={(x, y) => (zoom === null ? zoomIn(x, y) : setZoom(null))}
             />
           )}
@@ -253,22 +267,24 @@ export function PhotoZoom({
         >
           <Icon name={zoom === null ? 'plus' : 'minus'} />
         </button>
-        {count > 1 && open ? (
-          <div className="gzoom-ths" role="group" aria-label={t('photos')} ref={thumbs}>
-            {photos.map((shot, i) => (
-              <button
-                key={shot.src}
-                type="button"
-                aria-label={t('photo', { index: i + 1 })}
-                aria-current={i === at ? 'true' : undefined}
-                onClick={() => show(i)}
-              >
-                <img src={shot.thumb} alt="" width={64} height={64} decoding="async" />
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {open && buy !== undefined ? <div className="gzoom-buy">{buy}</div> : null}
+        <div className="gzoom-foot">
+          {count > 1 && open ? (
+            <div className="gzoom-ths" role="group" aria-label={t('photos')} ref={thumbs}>
+              {photos.map((shot, i) => (
+                <button
+                  key={shot.src}
+                  type="button"
+                  aria-label={t('photo', { index: i + 1 })}
+                  aria-current={i === at ? 'true' : undefined}
+                  onClick={() => show(i)}
+                >
+                  <img src={shot.thumb} alt="" width={64} height={64} decoding="async" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {open && buy !== undefined ? <div className="gzoom-buy">{buy}</div> : null}
+        </div>
       </div>
     </dialog>
   );

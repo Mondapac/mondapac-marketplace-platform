@@ -7,6 +7,12 @@ const marked = (): boolean => {
   return typeof state === 'object' && state !== null && MARK in state;
 };
 
+/** The state of an entry without the mark: what Next.js needs to draw the page again. */
+const unmarked = (state: unknown): unknown => {
+  if (typeof state !== 'object' || state === null) return state;
+  return Object.fromEntries(Object.entries(state).filter(([key]) => key !== MARK));
+};
+
 /**
  * Gives a window over the page its own history entry, so the browser's Back (and a phone's back
  * gesture) closes the window and not the page. The entry has the page's address. `leave` removes it
@@ -19,8 +25,11 @@ export function useWindowEntry(
 ): {
   /** The window closed: takes its entry away, unless Back or a link already did. */
   readonly leave: () => void;
-  /** For the window's clicks: a link to a part of this page closes the window and goes there. */
-  readonly follow: (event: MouseEvent, close: () => void) => void;
+  /**
+   * For the window's clicks: a link to a part of this page closes the window and goes there, with
+   * the focus on the part's summary. True when it did.
+   */
+  readonly follow: (event: MouseEvent, close: () => void) => boolean;
 } {
   const holds = useRef(false);
   const closeNow = useRef(close);
@@ -47,15 +56,23 @@ export function useWindowEntry(
     leave: () => {
       if (!holds.current) return;
       holds.current = false;
-      if (marked()) window.history.back();
+      // Without a look at the mark: a refresh of the page while the window is open writes the
+      // entry's state again without it, and the entry is still there.
+      window.history.back();
     },
     follow: (event, closeWindow) => {
       const link = (event.target as Element).closest('a[href^="#"]');
-      if (link === null || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (link === null || event.ctrlKey || event.metaKey || event.shiftKey) return false;
       event.preventDefault();
       holds.current = false;
+      const hash = link.getAttribute('href') ?? '#';
+      const state = unmarked(window.history.state);
       closeWindow();
-      window.location.replace(link.getAttribute('href') ?? '#');
+      window.location.replace(hash);
+      // The browser gives the new entry no state, and Next.js draws nothing on Back to such an entry.
+      window.history.replaceState(state, '', window.location.href);
+      document.getElementById(hash.slice(1))?.querySelector('summary')?.focus();
+      return true;
     },
   };
 }

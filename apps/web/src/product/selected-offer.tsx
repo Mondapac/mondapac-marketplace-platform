@@ -302,20 +302,25 @@ function LightboxBuy() {
   if (unavailable)
     return (
       <div className={roomy ? 'gzoom-offer' : 'gzoom-offer bar'}>
-        <div>
-          {name}
-          <small>{t('variant-choose-other')}</small>
+        <div className="gzoom-facts">
+          <div>
+            {name}
+            <small>{t('variant-choose-other')}</small>
+          </div>
         </div>
-        <button className={`btn ${roomy ? 'wide' : 'bar'}`} type="button" disabled>
-          {t('variant-unavailable')}
-        </button>
+        <div className="gzoom-act">
+          <button className={`btn ${roomy ? 'wide' : 'bar'}`} type="button" disabled>
+            {t('variant-unavailable')}
+          </button>
+        </div>
       </div>
     );
   const special = isSpecial(offer);
   return (
-    <>
-      <SelectedFoodMatch {...(roomy ? {} : { only: 'clash' as const })} />
-      <div className={roomy ? 'gzoom-offer' : 'gzoom-offer bar'}>
+    <div className={roomy ? 'gzoom-offer' : 'gzoom-offer bar'}>
+      {/* Only the facts scroll where they are higher than the window; the button always shows. */}
+      <div className="gzoom-facts">
+        <SelectedFoodMatch {...(roomy ? {} : { only: 'clash' as const })} />
         <div>
           {name}
           <div className="bprice num">
@@ -331,19 +336,22 @@ function LightboxBuy() {
               </s>
             )}
           </div>
-          <small>
-            {variant === undefined
-              ? t('including-gst')
-              : `${variantName(t, product, variant)} · ${t('including-gst')}`}
+          <small className="gzoom-terms">
+            {variant === undefined ? null : (
+              <span className="gzoom-variant">{variantName(t, product, variant)} ·</span>
+            )}{' '}
+            <span>{t('including-gst')}</span>
           </small>
           <PackDateLine packDate={offer.packDate} limited={roomy} />
           {roomy && offer.lowStock !== undefined && offer.lowStock > 0 ? (
             <div className="low">{t('only-left', { count: offer.lowStock })}</div>
           ) : null}
         </div>
+      </div>
+      <div className="gzoom-act">
         <BuyControl offer={offer} variant={roomy ? 'wide' : 'bar'} replace />
       </div>
-    </>
+    </div>
   );
 }
 

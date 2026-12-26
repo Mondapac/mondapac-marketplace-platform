@@ -58,6 +58,16 @@ const shots = {
   'phone-zoomed': [390, 780, 'photos=4', true],
   side: [844, 390, 'photos=8&hard=1'],
   tiny: [320, 256, 'photos=3&hard=1'],
+  // A long food warning: the button still shows, and the thumbnails give way before the warning.
+  warn: [1280, 800, 'photos=8&warn=1'],
+  'warn-hard': [1000, 700, 'photos=8&hard=1&warn=1'],
+  'warn-650': [1366, 650, 'photos=8&hard=1&warn=1'],
+  'warn-600': [1280, 600, 'photos=8&hard=1&warn=1'],
+  'warn-low': [1100, 500, 'photos=8&hard=1&warn=1'],
+  'warn-lowest': [1000, 450, 'photos=8&hard=1&warn=1'],
+  'warn-phone': [390, 780, 'photos=8&hard=1&warn=1'],
+  'warn-small-phone': [320, 568, 'photos=8&hard=1&warn=1'],
+  'warn-side': [844, 390, 'photos=8&hard=1&warn=1'],
 };
 await Promise.all(
   Object.entries(shots).map(async ([name, [width, height, query, zoomed]]) => {
@@ -73,6 +83,7 @@ await Promise.all(
       const box = await page.locator('.gzoom-photo').boundingBox();
       await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45);
     }
+    if (query.includes('warn')) await page.locator('.gzoom-buy .fd-match').waitFor();
     await page.waitForTimeout(300);
     // What a picture does not say: nothing may stick out of the screen or be cut off.
     const report = await page.evaluate(() => {
@@ -89,6 +100,7 @@ await Promise.all(
         photo: box('.gzoom-photo'),
         thumbs: box('.gzoom-ths'),
         buy: box('.gzoom-buy'),
+        button: box('.gzoom-act .btn'),
       };
     });
     console.log(name, JSON.stringify(report));

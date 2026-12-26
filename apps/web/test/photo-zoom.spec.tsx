@@ -182,6 +182,26 @@ describe('the lightbox', () => {
     expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
   });
 
+  it('moves on with the arrow keys from a thumbnail, and the focus goes along', () => {
+    const { dialog } = opened();
+    const thumbs = within(within(dialog).getByRole('group', { name: 'Photos' }));
+    const first = thumbs.getByRole('button', { name: 'Photo 1' });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+    expect(document.activeElement).toBe(thumbs.getByRole('button', { name: 'Photo 2' }));
+  });
+
+  it('closes when no photo is left to show', async () => {
+    const { container, dialog } = opened();
+    const gone = popped();
+    fireEvent.error(container.querySelectorAll('.gslide img')[1]!);
+    for (const image of dialog.querySelectorAll('.gzoom-photo img')) fireEvent.error(image);
+    await gone;
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(document.documentElement.style.overflow).toBe('');
+  });
+
   it('zooms in and out, and closes with Close back on the button that opened it', async () => {
     const { dialog, getByRole, opener } = opened();
     const stage = dialog.querySelector('.gzoom-stage')!;
@@ -243,16 +263,43 @@ describe('the lightbox', () => {
     expect(window.history.state).toEqual(before);
   });
 
+  it('takes its entry away also after a page refresh wrote the state again', async () => {
+    const { getByRole } = opened();
+    window.history.replaceState({ tree: 1 }, '');
+    const back = vi.spyOn(window.history, 'back');
+    const gone = popped();
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    await gone;
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
+  });
+
   it('follows a link to a part of the page, in the place of its history entry', () => {
+    render(
+      <section id="food">
+        <details open>
+          <summary>Food and nutrition</summary>
+        </details>
+      </section>,
+    );
+    // What Next.js keeps in the entry; without it, Back to this entry would draw nothing.
+    window.history.replaceState({ tree: 1 }, '');
+    const push = vi.spyOn(window.history, 'pushState');
+    push.mockImplementationOnce(function nextPushState(this: History, state, title, address) {
+      this.pushState({ ...(state as object), tree: 1 }, title, address);
+    });
     const back = vi.spyOn(window.history, 'back');
     const { getByRole, isOpen } = opened();
     const entries = window.history.length;
     fireEvent.click(getByRole('link', { name: 'See details' }));
     expect(isOpen()).toBe(false);
     expect(window.location.hash).toBe('#food');
+    expect(window.history.state).toEqual({ tree: 1 });
+    expect(document.activeElement?.textContent).toBe('Food and nutrition');
     expect(window.history.length).toBe(entries);
     expect(back).not.toHaveBeenCalled();
     back.mockRestore();
+    push.mockRestore();
   });
 
   it('holds the page still while open', async () => {

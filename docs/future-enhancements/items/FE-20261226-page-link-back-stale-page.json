@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-page-link-back-stale-page",
+  "area": "storefront",
+  "title": "Back to a page left from a link to one of its own parts shows the old page",
+  "desc": "A plain link to a part of the page (for example See details in the buy box, #food) makes a history entry without the state Next.js needs. When the buyer then opens another page and presses Back, the address changes but the page does not. Reproduced on Next.js 16.4.6 (dev server). The lightbox link already keeps the state (apps/web/src/product/use-window-entry.ts, follow); the plain links need the same.",
+  "src": "docs/design/data/catalog.md 3.19o (review of PR 2571)",
+  "date": "2026-12-26",
+  "trig": "The next change to the buy box or to links inside a page",
+  "prio": "متوسط",
+  "status": "موکول"
+}

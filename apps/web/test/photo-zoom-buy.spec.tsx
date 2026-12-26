@@ -1,12 +1,27 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { ComponentProps } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { ProductPage } from '../src/product/product-page.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { photoUrlBuilder } from '../src/storefront/photos.ts';
 import { productDetailOf, type ProductDetailBody } from '../src/storefront/product-detail.ts';
+
+// next/link, with what the test asks for: whether it takes the place of the history entry.
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    replace,
+    className,
+    children,
+  }: ComponentProps<'a'> & { readonly replace?: boolean }) => (
+    <a href={href} className={className} data-replace={String(replace ?? false)}>
+      {children}
+    </a>
+  ),
+}));
 
 // Price and Add to cart in the lightbox of the product page. Both Markets: AU, and a synthetic one
 // with another currency.
@@ -40,7 +55,7 @@ const body = (units: Unit[]): ProductDetailBody => ({
     {
       offerId: '01990000-0000-7000-8000-000000001001',
       sellerId: '01990000-0000-7000-8000-000000005001',
-      seller: { storeName: 'Kedron Grocers' },
+      seller: { storeName: 'Kedron Grocers', slug: 'kedron' },
       units,
     },
   ],
@@ -87,11 +102,31 @@ function lightbox(units: Unit[], variantId?: string) {
 }
 
 describe('buying in the lightbox', () => {
+  it('leaves by View cart in the place of its history entry', () => {
+    const { inside } = lightbox([unit(V1, null, '900')]);
+    fireEvent.click(inside.getByRole('button', { name: 'Add to cart' }));
+    expect(inside.getByRole('link', { name: 'View cart' }).getAttribute('href')).toBe('/cart');
+    expect(inside.getByRole('link', { name: 'View cart' }).dataset['replace']).toBe('true');
+  });
+
+  it('keeps the focus inside when the limit disables Increase', () => {
+    const { inside } = lightbox([unit(V1, null, '900', { stock: { status: 'low', onlyLeft: 2 } })]);
+    fireEvent.click(inside.getByRole('button', { name: 'Add to cart' }));
+    const more = inside.getByRole<HTMLButtonElement>('button', { name: 'Increase' });
+    more.focus();
+    fireEvent.click(more);
+    expect(more.disabled).toBe(true);
+    expect(document.activeElement).toBe(inside.getByRole('button', { name: 'Decrease' }));
+  });
+
   it('names the seller, the Variant on sale and its price', () => {
     const { dialog, inside } = lightbox([unit(V1, '1 kg', '900'), unit(V2, '5 kg', '3500')], V2);
     expect(dialog.querySelector('.gzoom-seller')!.textContent).toBe('Sold by Kedron Grocers');
+    const link = inside.getByRole('link', { name: 'Kedron Grocers' });
+    expect(link.getAttribute('href')).toBe('/s/kedron');
+    expect(link.dataset['replace']).toBe('true');
     expect(inside.getByText('A$35.00')).toBeTruthy();
-    expect(inside.getByText('5 kg · including GST')).toBeTruthy();
+    expect(inside.getByText('5 kg ·')).toBeTruthy();
   });
 
   it('shows the price in the currency of the Market', () => {
