@@ -2034,6 +2034,8 @@ root layouts, whatever the way: a link, `router.push`, Back, Forward or the assi
   answer first (`whenCartSent`, at most 4 seconds; the button is busy, and a click, Escape or Back drops the
   move). A request already sent goes on with `keepalive` when the page leaves, and the next page reads the cart
   again; changes queued behind it are lost.
+- **The wait for the new page.** After the press the old page stays until checkout's document comes. Until then the
+  button is busy and the top bar shows (`openingCheckout`, `src/shell/shell-progress.tsx`), 15 seconds at most.
 - **After Pay** the API empties the cart when Stripe's event arrives. Until then (10 minutes at most) the site
   shows an empty cart, only while the API's cart is exactly that order. Never one line hidden beside others: the
   API prices its whole cart. A change by the buyer, or an order that was not paid, shows the API's cart again.

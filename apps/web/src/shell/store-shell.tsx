@@ -25,10 +25,10 @@ import { ReviewReminder } from '../reviews/review-reminder.tsx';
 import { Dock } from './dock.tsx';
 import { Footer } from './footer.tsx';
 import { Header } from './header.tsx';
-import { NavigationProgress } from './navigation-progress.tsx';
 import { PageFrame } from './page-frame.tsx';
 import { Rail } from './rail.tsx';
 import { SearchView } from './search-view.tsx';
+import { ShellProgress } from './shell-progress.tsx';
 import type { MegaMenuAnswer } from '../storefront/mega-menu.ts';
 import type { Departments, LiveCart } from '../cart/live-cart.ts';
 import { StoreProvider, type PhotoBase } from './store-context.tsx';
@@ -99,7 +99,7 @@ export function StoreShell({
     >
       <SupportEmailProvider email={content.supportEmail ?? null}>
         <div className="page">
-          <NavigationProgress />
+          <ShellProgress />
           <BrowsePanel
             categories={content.categories}
             shortcuts={content.shortcuts}

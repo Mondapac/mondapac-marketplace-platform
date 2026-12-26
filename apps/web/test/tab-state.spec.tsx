@@ -7,7 +7,14 @@ import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { liveCartOf } from '../src/cart/live-cart.ts';
 import { writeDraft } from '../src/checkout/checkout-draft.ts';
 import { Confirmation, PaymentReturned } from '../src/checkout/payment-result.tsx';
-import { CART_WAIT_MS, StoreProvider, useStore } from '../src/shell/store-context.tsx';
+import { PROGRESS_DELAY_MS } from '../src/shell/navigation-progress.tsx';
+import { ShellProgress } from '../src/shell/shell-progress.tsx';
+import {
+  CART_WAIT_MS,
+  CHECKOUT_GIVE_UP_MS,
+  StoreProvider,
+  useStore,
+} from '../src/shell/store-context.tsx';
 import {
   ORDERED_LINES_MS,
   keepOrder,
@@ -203,6 +210,79 @@ describe('a cart change on its way when the buyer goes to checkout', () => {
     await act(() => Promise.resolve(answer({ status: 200, body: {} })));
     await waitFor(() => expect(asked('GET cart')).toBe(1));
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it('shows that checkout is on its way until its document comes', async () => {
+    await open({}, <ShellProgress />);
+    vi.useFakeTimers();
+    const bar = () => screen.queryByTestId('nav-progress');
+    const go = vi.fn();
+    const press = () => act(() => store.whenCartSent(go));
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const follow = (href: string, init: MouseEventInit = {}) => {
+      const link = document.body.appendChild(document.createElement('a'));
+      link.href = href;
+      // As the router's own links: the browser does not go there itself.
+      link.addEventListener('click', (event) => event.preventDefault());
+      act(() => {
+        link.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }),
+        );
+      });
+      link.remove();
+    };
+    const shown = (persisted: boolean) =>
+      Object.assign(new Event('pageshow'), { persisted }) as PageTransitionEvent;
+
+    press();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(store.openingCheckout).toBe(true);
+    expect(bar()).toBeNull();
+    await wait(PROGRESS_DELAY_MS);
+    expect(bar()).not.toBeNull();
+    // Another click does not take the move back, so it is still shown.
+    act(() => document.body.click());
+    expect(store.openingCheckout).toBe(true);
+    // Nor does a link that opens elsewhere or stays on this page.
+    follow('/p/lamb', { ctrlKey: true });
+    follow('#reviews');
+    // The first `pageshow` of a page is no return to it.
+    act(() => void window.dispatchEvent(shown(false)));
+    expect(store.openingCheckout).toBe(true);
+    // Back to this page as the browser kept it.
+    act(() => void window.dispatchEvent(shown(true)));
+    expect(store.openingCheckout).toBe(false);
+    expect(bar()).toBeNull();
+    press();
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    expect(store.openingCheckout).toBe(false);
+
+    // A link pressed meanwhile goes to its own page, with the bar.
+    press();
+    follow('/p/lamb');
+    expect(store.openingCheckout).toBe(false);
+    await wait(PROGRESS_DELAY_MS);
+    expect(bar()).not.toBeNull();
+
+    // A document that never comes.
+    press();
+    await wait(CHECKOUT_GIVE_UP_MS);
+    expect(store.openingCheckout).toBe(false);
+    expect(bar()).toBeNull();
+    expect(go).toHaveBeenCalledTimes(4);
+  });
+
+  it('stays busy from the wait for the cart until checkout comes', async () => {
+    await open();
+    let answer!: (a: Answer) => void;
+    answers[`PUT cart/items/${LINE}`] = new Promise((resolve) => (answer = resolve));
+    act(() => store.add(KEY, { amount: 1250, currency: 'AUD' }, 12));
+    const go = vi.fn();
+    act(() => store.whenCartSent(go));
+    expect(store.openingCheckout).toBe(true);
+    await act(() => Promise.resolve(answer({ status: 200, body: {} })));
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(store.openingCheckout).toBe(true);
   });
 
   it('never holds the buyer longer than the limit, and goes once', async () => {

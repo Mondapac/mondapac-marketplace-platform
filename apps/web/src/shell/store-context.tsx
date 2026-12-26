@@ -1,5 +1,6 @@
 'use client';
 
+import { navigationTarget } from '@mondapac/ui/navigation-progress';
 import {
   createContext,
   useCallback,
@@ -75,6 +76,8 @@ export type { StockChange } from './tab-state.ts';
 
 /** The longest a press on Checkout waits for a cart change the API has not answered. */
 export const CART_WAIT_MS = 4000;
+/** A checkout page that never comes (the request was dropped) stops showing as on its way. */
+export const CHECKOUT_GIVE_UP_MS = 15_000;
 
 /** How a live sign-in ended; the log-in form shows a message for each refusal. */
 export type SignInOutcome = 'ok' | 'wrong' | 'unverified' | 'disabled' | 'throttled' | 'failed';
@@ -151,7 +154,7 @@ interface StoreState {
    * buyer who does something else meanwhile (a click, Escape, Back) stays where they are.
    */
   readonly whenCartSent: (then: () => void) => void;
-  /** Checkout was pressed and waits for the cart: the button says so. */
+  /** Checkout was pressed and its page is on the way: the button and the top bar say so. */
   readonly openingCheckout: boolean;
   /** Live: the cart shown was read for the signed-in buyer, not as the guest they were before. */
   readonly accountCart: boolean;
@@ -648,8 +651,36 @@ export function StoreProvider({
   const stopWaiting = useRef<(() => void) | null>(null);
   const whenCartSent = useCallback((then: () => void) => {
     stopWaiting.current?.();
-    if (waiting.current === 0) {
+    // Checkout is a new document: until it comes this page stays, so it shows that the press counted.
+    const leave = () => {
+      const arrived = () => {
+        clearTimeout(giveUp);
+        document.removeEventListener('click', elsewhere, true);
+        window.removeEventListener('popstate', back);
+        window.removeEventListener('pageshow', restored);
+        stopWaiting.current = null;
+      };
+      const back = () => {
+        arrived();
+        setOpeningCheckout(false);
+      };
+      const elsewhere = (event: MouseEvent) => {
+        if (navigationTarget(event, new URL(window.location.href)) !== null) back();
+      };
+      // Back to this page as the browser kept it.
+      const restored = (event: PageTransitionEvent) => {
+        if (event.persisted) back();
+      };
+      const giveUp = setTimeout(back, CHECKOUT_GIVE_UP_MS);
+      stopWaiting.current = arrived;
+      document.addEventListener('click', elsewhere, true);
+      window.addEventListener('popstate', back);
+      window.addEventListener('pageshow', restored);
+      setOpeningCheckout(true);
       then();
+    };
+    if (waiting.current === 0) {
+      leave();
       return;
     }
     const stop = () => {
@@ -668,8 +699,8 @@ export function StoreProvider({
     };
     const once = () => {
       if (stopWaiting.current !== stop) return;
-      cancel();
-      then();
+      stop();
+      leave();
     };
     const timer = setTimeout(once, CART_WAIT_MS);
     stopWaiting.current = stop;

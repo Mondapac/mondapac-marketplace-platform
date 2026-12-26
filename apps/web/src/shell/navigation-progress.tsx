@@ -16,9 +16,9 @@ export {
  * decided before any HTML, so without it a tap on a card gives no sign until the page appears.
  * The bar itself lives in @mondapac/ui (panel loading L1, shared with both panels); here it gets
  * the route from the router, the "Loading" announcement, and the storefront's own 3 px teal look
- * (globals.css), unchanged.
+ * (globals.css), unchanged. `active`: a button started the way to another page (Checkout).
  */
-export function NavigationProgress() {
+export function NavigationProgress({ active }: { readonly active?: boolean }) {
   const t = useTranslations('route');
   const pathname = usePathname();
   const search = useSearchParams()?.toString() ?? '';
@@ -28,6 +28,7 @@ export function NavigationProgress() {
       label={t('loading')}
       className="nav-progress"
       barClassName="nav-progress-bar"
+      active={active}
     />
   );
 }
