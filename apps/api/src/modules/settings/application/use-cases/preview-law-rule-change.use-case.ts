@@ -9,6 +9,8 @@ import {
   type LawRuleFailure,
 } from '../law-rules';
 
+export type { LawRuleChangePreview };
+
 /** `settings.preview-law-rule-change`: what a change of a rule would do, the first day it may start on and what its two-step code is given for. Stores nothing. */
 export class PreviewLawRuleChange extends UseCase<
   LawRuleChangeInput,

@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { LawRuleChangePreview } from '../application/use-cases/preview-law-rule-change.use-case';
 import type {
-  LawRuleChangePreview,
   LawRulesView,
   LawRuleVersionView,
-} from '../application/law-rules';
+} from '../application/use-cases/view-law-rules.use-case';
 import { LAW_RULE_NAMES, MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../domain/law-rules';
 
 // Bodies of the law and tax rules routes (ADR-0076). Values are whole numbers by field name, amounts in

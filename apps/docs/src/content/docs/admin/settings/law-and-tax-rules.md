@@ -1,0 +1,63 @@
+---
+title: Law and tax rules
+description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
+reviewed: 2026-12-27
+covers:
+  - admin:/settings/tax/rules
+sources:
+  - apps/admin/messages/en.json#law-rules
+  - apps/admin/src/tax/law-rules-panel.tsx
+  - apps/admin/src/tax/law-rule-dialogs.tsx
+  - apps/api/src/modules/settings/domain/law-rules.ts
+---
+
+Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
+
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Money & tax**.
+- <i class="i-users"></i> **Who can use it:** Platform Administrators. Every change needs a reason and a two-step code.
+
+## The rules
+
+| Rule | What it decides | Used today |
+| --- | --- | --- |
+| **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | Not yet. Tax invoices are not built |
+| **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
+| **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
+
+**Starting value** means that nobody has changed the rule yet. Tax rates are on [another page](/admin/catalog/correct-tax/), **Tax rates**. Commission is not a rule of law, so it is not here.
+
+## Change a rule
+
+1. Select **Change** in the row of the rule.
+2. Write the new values. Choose a day, or **As soon as I confirm it**.
+3. Select **Check change**. You see the old and the new value, the start and what the change does. Nothing is saved yet.
+4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**.
+5. Enter your two-step code. It works only for the change you just saw.
+
+A change starts at 00:00 in the time of the market. What was decided before that moment stays as it was.
+
+## When a change has to wait
+
+| The change | It can start |
+| --- | --- |
+| Keeps GST evidence for a shorter time | 30 days after you decide it |
+| Raises a tax invoice limit | 3 days after you decide it |
+| Anything else | At once |
+
+If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.
+
+## Cancel a change
+
+Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. After the start you cannot cancel it: schedule another change.
+
+## Example
+
+A new law raises the total from which an invoice names the buyer from $1,000 to $1,500, starting on 1 July. In May you select **Change** beside **Tax invoice limits**, write 1500 in **Buyer named from** and choose 1 July. You check the change, write "New limit in the GST law" and enter your code. Until 30 June the page shows $1,000 as in force and $1,500 as the next change. On 1 July it changes by itself.
+
+## If something goes wrong
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| "Another admin changed this setting" | Somebody scheduled a change while your window was open | Select **Show it as it is now** and start again |
+| **Not readable** in the column **In force** | The stored rule is damaged. Nothing uses it, and no file is deleted | Schedule a change of that rule with the right values, and tell a developer |
+| "While that is on, rules cannot be changed" | **Second admin required** is on in **Tax settings**, and this page has no step for a second admin | Turn it off there, with the second admin |
