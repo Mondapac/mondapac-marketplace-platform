@@ -75,9 +75,13 @@ export class PrismaProductTaxAcceptanceStore implements ProductTaxAcceptanceStor
       });
       if (count !== replaced.length) throw stale();
     }
+    // Lock order: by product, whatever order the caller gave. Two units that open the same products
+    // in opposite orders would deadlock; the unit of work then runs the loser again on fresh facts
+    // instead of refusing it as stale.
+    const ordered = [...acceptances].sort((a, b) => (a.productId < b.productId ? -1 : 1));
     // A row another unit opened since the read is left out by the partial unique index.
     const { count } = await tx.catalogProductTaxAcceptance.createMany({
-      data: acceptances.map((row) => ({
+      data: ordered.map((row) => ({
         marketId,
         id: row.id,
         tenantId: market.tenantId,
