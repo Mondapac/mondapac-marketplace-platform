@@ -1,3 +1,4 @@
+import { TYPED_MAILS } from '../../../platform/mail/texts/mail-registry';
 import {
   orderAcceptedMail,
   orderConfirmationMail,
@@ -94,5 +95,31 @@ describe('translated parts', () => {
   it('does not expand a slot inside a value', () => {
     const mail = renderMail(ID, { reference: '{orderUrl}', orderUrl: 'U' });
     expect(mail.text).toContain('Order reference: {orderUrl}\n');
+  });
+});
+
+describe('a translated marketing mail', () => {
+  const ID = 'notifications.welcome-offer';
+  const values = { discount: '10%', cap: '$15.00', shopUrl: 'https://s.test/' };
+  const FA = Object.fromEntries(
+    TYPED_MAILS[ID].parts.map((part) => [`${ID}.${part.id}`, `متن ${part.id}`]),
+  );
+  const footer = {
+    'notifications.marketing-footer.body':
+      '--\n{senderName}\nلغو: {unsubscribeUrl}\nتماس: {contactEmail}',
+  };
+
+  it('needs its footer in the language too', () => {
+    expect(renderMail(ID, values, { ...FA, ...footer }).translated).toBe(true);
+    expect(renderMail(ID, values, FA)).toEqual(renderMail(ID, values));
+  });
+
+  it('leaves out the row of a limit that the offer does not have, in every language', () => {
+    expect(renderMail(ID, values).text).toContain(
+      'First order discount: 10%\nMaximum discount: $15.00\n\n',
+    );
+    const { text } = renderMail(ID, values, { ...FA, ...footer });
+    expect(text).toContain('متن discount: 10%\nمتن cap: $15.00\n\n');
+    expect(text).not.toContain('متن minimum');
   });
 });

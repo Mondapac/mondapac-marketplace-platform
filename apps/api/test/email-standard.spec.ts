@@ -26,10 +26,6 @@ import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mai
 import { applicationReceiptMail } from '../src/modules/sellers/domain/application-receipt-mail';
 import { changesRequestedMail as sellerChangesRequestedMail } from '../src/modules/sellers/domain/changes-requested-mail';
 import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
-import {
-  AUTOMATIC_TEMPLATES,
-  renderAutomaticMail,
-} from '../src/modules/notifications/domain/automatic-mail';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
@@ -76,6 +72,8 @@ import {
   type RegisteredMailId,
   type TypedMailId,
 } from '../src/platform/mail/texts/mail-registry';
+import { MAIL_PARTS as AUTOMATIC_MAILS } from '../src/platform/mail/texts/parts/automatic-mails';
+import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
@@ -140,12 +138,7 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
 
 function notificationSamples(): Sample[] {
   return (Object.keys(TEMPLATE_FAMILY) as TemplateId[])
-    .filter(
-      (id) =>
-        id !== 'marketing-footer' &&
-        id !== 'points-change' &&
-        !(AUTOMATIC_TEMPLATES as readonly string[]).includes(id),
-    )
+    .filter((id) => id !== 'marketing-footer')
     .map((id) => {
       const mail = renderTemplate(id, 'en-AU', NOTIFICATION_VALUES);
       return {
@@ -158,10 +151,12 @@ function notificationSamples(): Sample[] {
     });
 }
 
-/** The mails with typed parts, every optional part shown. */
+/** The mails with typed parts, every optional part shown; those with values of their own are below. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  return (Object.keys(TYPED_MAILS) as TypedMailId[]).map((id) => {
+  const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
+  const ids = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter((id) => !own.includes(id));
+  return ids.map((id) => {
     const mail = renderMail(id, NOTIFICATION_VALUES);
     const marketing = mail.family === 'marketing';
     return {
@@ -187,26 +182,21 @@ function automaticSamples(): Sample[] {
   const day = 'Sunday 3 January 2027 at 11:59 pm AEST';
   const cases = {
     welcome: ['welcome', { shopUrl }],
-    'welcome-offer': [
-      'welcome-offer',
-      { shopUrl, discount: '$8.00', minimum: '$30.00', cap: null },
-    ],
-    'welcome-offer-capped': [
-      'welcome-offer',
-      { shopUrl, discount: '10%', minimum: null, cap: '$15.00' },
-    ],
+    'welcome-offer': ['welcome-offer', { shopUrl, discount: '$8.00', minimum: '$30.00' }],
+    'welcome-offer-capped': ['welcome-offer', { shopUrl, discount: '10%', cap: '$15.00' }],
     'coupon-ending': ['coupon-ending', { rewardsUrl, endsAt: day }],
     'coupons-ending': ['coupons-ending', { rewardsUrl, count: '3', endsAt: day }],
     'win-back': ['win-back', { shopUrl }],
   } as const;
   return Object.entries(cases).map(([name, [id, values]]) => {
-    const mail = renderAutomaticMail(id, 'en-AU', values);
+    const mail = renderMail(`notifications.${id}`, values);
     return {
-      mail: `notifications.${id}` as const,
+      mail: mail.mail,
       name: `notifications-${name}`,
       family: mail.family,
       subject: mail.subject,
       text: `${mail.text.replace(/\s+$/u, '')}\n${footer}\n`,
+      document: withFooterLines(mail.document, footer),
       listUnsubscribe: 'https://api.mondapac.com.au/u?token=u1.abc',
       marketingTopic: 'offers',
     };
@@ -252,7 +242,7 @@ function pointsChangeSamples(): Sample[] {
     pointsUrl: 'https://www.mondapac.com.au/account/rewards',
     locale: 'en-AU',
   });
-  return [{ mail: 'notifications.points-change', name: 'notifications-points-change', ...mail }];
+  return [{ name: 'notifications-points-change', ...mail }];
 }
 
 function identitySamples(): Sample[] {

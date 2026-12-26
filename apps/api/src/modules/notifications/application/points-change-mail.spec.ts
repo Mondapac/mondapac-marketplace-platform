@@ -1,7 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import type { NoticeChange, NoticeReward, ProgramNotice } from '../../loyalty';
-import { POINTS_CHANGE_ROWS, templateFor } from '../domain/message-templates';
+import { TYPED_MAILS } from '../../../platform/mail/texts/mail-registry';
 import { pointsChangeMail } from './points-change-mail';
 
 const URL = 'https://shop.example/account/rewards';
@@ -73,7 +73,9 @@ describe('the mail about a change of the points program', () => {
       { kind: 'REWARD_REMOVED', reward: reward({ benefit: plan('silver', 1, null) }) },
       { kind: 'LIFE', before: 12, after: 9 },
     ]);
-    expect(composed).toEqual({
+    expect(composed).toMatchObject({
+      mail: 'notifications.points-change',
+      translated: false,
       subject: 'Your Mondapoint points will change',
       family: 'account',
       text: [
@@ -166,20 +168,23 @@ describe('the mail about a change of the points program', () => {
   });
 
   it('is in the language of the buyer when every text is there, else all in English', () => {
-    const { subject, body } = templateFor('points-change', 'en');
+    const { parts, phrases } = TYPED_MAILS['notifications.points-change'];
     const all = Object.fromEntries(
-      Object.entries({ subject: subject!, body, ...POINTS_CHANGE_ROWS }).map(([id, english]) => [
+      [...parts, ...phrases].map(({ id, text }) => [
         `notifications.points-change.${id}`,
-        `XX ${english}`,
+        `XX ${text}`,
       ]),
     );
     const composed = (translated: Record<string, string>) =>
       pointsChangeMail({ notice: notice([rate()]), pointsUrl: URL, locale: 'en-AU', translated });
     expect(composed(all).subject).toBe('XX Your Mondapoint points will change');
-    expect(composed(all).text).toContain('\nXX XX Gold: 1.75'.replace('XX XX', 'XX'));
-    for (const missing of ['subject', 'body', 'life', 'rate']) {
+    expect(composed(all).text).toContain('\nXX Gold: 1.75');
+    // Also a row this mail does not use, and a row that lost a value.
+    for (const missing of ['subject', 'opening', 'until-then', 'button-note', 'life', 'rate']) {
       const partly = { ...all, [`notifications.points-change.${missing}`]: ' ' };
       expect(composed(partly)).toEqual(mail([rate()]));
     }
+    const lost = { ...all, 'notifications.points-change.rate': 'XX {who}: {after}' };
+    expect(composed(lost)).toEqual(mail([rate()]));
   });
 });
