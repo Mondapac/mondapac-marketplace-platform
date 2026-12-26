@@ -10,11 +10,12 @@ import { useStore } from '../shell/store-context.tsx';
 export function BackToCheckout() {
   const t = useTranslations('seller');
   const router = useRouter();
-  const { whenCartSent } = useStore();
+  const { whenCartSent, openingCheckout } = useStore();
   return (
     <Link
       className="bkck"
       href="/checkout"
+      aria-busy={openingCheckout || undefined}
       onNavigate={(event) => {
         event.preventDefault();
         whenCartSent(() => router.push('/checkout'));

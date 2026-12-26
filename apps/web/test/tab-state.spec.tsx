@@ -316,7 +316,28 @@ describe('a page the browser shows again as it was left', () => {
 });
 
 describe('the order just placed', () => {
+  it('hides an order that took the last of the stock too', async () => {
+    const more = '11111111-1111-4111-8111-111111111111';
+    keepOrder(ORDER, { [LINE]: 1, [more]: 2 });
+    answers['GET identity/customer/session'] = signedIn;
+    const body = cartBody(1);
+    const [line] = body.groups[0]!.lines;
+    body.groups[0]!.lines.push({
+      ...line!,
+      lineId: more,
+      variantId: more,
+      quantity: 2,
+      state: 'out-of-stock',
+    });
+    const initialLiveCart = liveCartOf(body, null)!;
+    expect(initialLiveCart.unavailable).toHaveLength(1);
+    await open({ initialCustomer: JO, initialLiveCart });
+    expect(store.cart).toEqual({});
+    expect(store.unavailable).toEqual([]);
+  });
+
   it('keeps its lines out of the next document while the API still has them', async () => {
+    answers['GET identity/customer/session'] = signedIn;
     await open({ initialCustomer: JO });
     act(() => store.cartOrdered(ORDER));
     expect(store.cart).toEqual({});

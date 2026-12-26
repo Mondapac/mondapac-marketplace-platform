@@ -19,7 +19,8 @@ import { SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 
 // New for each test: a page of an earlier test whose Pay is answered late keeps its own.
 let push = vi.fn();
-const { payOrder, deliveryAreaFor } = vi.hoisted(() => ({
+const { payOrder, deliveryAreaFor, replace } = vi.hoisted(() => ({
+  replace: vi.fn(),
   payOrder: vi.fn(),
   deliveryAreaFor: vi.fn(),
 }));
@@ -31,7 +32,7 @@ vi.mock('../src/checkout/actions.ts', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/checkout',
   useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push, replace: () => undefined }),
+  useRouter: () => ({ push, replace }),
 }));
 
 const OFFER = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -192,6 +193,28 @@ const payButtons = () => screen.getAllByRole('button', { name: /^Pay A\$/ });
 const posted = (path: string) => calls.filter((c) => c.method === 'POST' && c.path === path);
 
 describe('live checkout', () => {
+  it('goes back to the cart only once it knows that the cart is empty', async () => {
+    replace.mockClear();
+    let answer!: (cart: Response) => void;
+    const others = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((url, init) =>
+      url === '/api/cart' ? new Promise((resolve) => (answer = resolve)) : others(url, init),
+    );
+    // The server could not read the cart, so the browser asks.
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <CheckoutPage source={source} />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(answer).toBeDefined());
+    expect(screen.getByRole('heading', { level: 1, name: 'Checkout' })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    answer(new Response(JSON.stringify({ groups: [] }), { status: 200 }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/cart'));
+  });
+
   describe('the Account step of a guest', () => {
     const START = 'identity/customer/email-code';
     const step = async () => {

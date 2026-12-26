@@ -81,6 +81,9 @@ export const OUTCOME_READ_DELAYS_MS: readonly number[] = [
   1000, 2000, 3000, 4000, 5000, 5000, 10_000, 10_000, 15_000,
 ];
 
+/** The longest the return page waits for the cart, whose lines it keeps with the order. */
+const CART_READ_WAIT_MS = 5000;
+
 /** The same for an order read by its id alone: the page has nothing to show before the first answer. */
 const KEPT_READ_DELAYS_MS: readonly number[] = [0, ...OUTCOME_READ_DELAYS_MS];
 
@@ -423,7 +426,14 @@ export function PaymentReturned({
   // The API empties the cart once Stripe's signed event confirms the order, which can come after
   // this page: reading it now could show the paid items again, so this page only clears its own.
   useEffect(() => {
-    if (tabRead && cartReady) cartOrdered(orderId);
+    if (!tabRead) return;
+    if (cartReady) {
+      cartOrdered(orderId);
+      return;
+    }
+    // A cart that cannot be read is not waited for: the picks of the paid order go all the same.
+    const timer = setTimeout(() => cartOrdered(orderId), CART_READ_WAIT_MS);
+    return () => clearTimeout(timer);
   }, [tabRead, cartReady, cartOrdered, orderId]);
   return (
     <OrderReturned

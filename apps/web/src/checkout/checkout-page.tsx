@@ -113,6 +113,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     limitLines,
     setStockChanges,
     cartOrdered,
+    cartNotOrdered,
     cartReady,
     tabRead,
     noteCodeAnswer,
@@ -422,6 +423,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // The session ended: the log-in dialog opens; the cart is kept and merged at log-in.
       setAsking(false);
       setCustomer(null);
+      cartNotOrdered();
       setLoginOpen(true, { for: 'pay' });
       setNotice(answer);
     } else if (answer.kind === 'total-changed') {

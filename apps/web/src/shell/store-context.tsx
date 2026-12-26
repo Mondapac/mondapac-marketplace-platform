@@ -228,7 +228,7 @@ interface StoreState {
    * tab, so the next document does not show the paid items while the API still has them.
    */
   readonly cartOrdered: (orderId: string | null) => void;
-  /** That order was not paid: the cart is the buyer's again. */
+  /** That order was not paid, or its buyer is no longer logged in: the tab forgets it. */
   readonly cartNotOrdered: () => void;
   readonly browseOpen: boolean;
   readonly setBrowseOpen: (open: boolean) => void;
@@ -285,14 +285,18 @@ interface StoreState {
  * A cart as the API has it, or an empty one while it is exactly the order this tab just placed. All
  * or nothing: the API prices and orders its whole cart, so no line of it may be hidden beside others.
  */
-function withoutOrdered(next: LiveCart): Cart {
+function withoutOrdered(next: LiveCart): Pick<LiveCart, 'cart' | 'unavailable'> {
   const ordered = orderedLines();
-  const lines = Object.entries(next.cart);
+  const lines = Object.entries(next.lineIds);
   const same =
     lines.length > 0 &&
     lines.length === Object.keys(ordered).length &&
-    lines.every(([key, line]) => ordered[next.lineIds[key] ?? ''] === line.quantity);
-  return same ? {} : next.cart;
+    lines.every(([key, lineId]) => {
+      // The order itself can take the last of the stock: that line then reads as unavailable.
+      const units = ordered[lineId];
+      return units !== undefined && units === (next.cart[key]?.quantity ?? units);
+    });
+  return same ? { cart: {}, unavailable: [] } : next;
 }
 
 const StoreContext = createContext<StoreState | null>(null);
@@ -534,9 +538,10 @@ export function StoreProvider({
   );
   const applyCart = useCallback((next: LiveCart) => {
     lineIds.current = { ...next.lineIds };
-    setCart(withoutOrdered(next));
+    const shown = withoutOrdered(next);
+    setCart(shown.cart);
     setSource({ ...next.source, items: { ...savedItems.current, ...next.source.items } });
-    setUnavailable(next.unavailable);
+    setUnavailable(shown.unavailable);
     setCartReady(true);
   }, []);
   const [accountCart, setAccountCart] = useState(false);
@@ -663,7 +668,7 @@ export function StoreProvider({
     };
     const once = () => {
       if (stopWaiting.current !== stop) return;
-      stop();
+      cancel();
       then();
     };
     const timer = setTimeout(once, CART_WAIT_MS);
@@ -807,13 +812,13 @@ export function StoreProvider({
           void readSaved();
         } else {
           // The server read a customer for this page, but the session has ended since.
+          // As a log out: on a shared computer the account's list and order go with it.
+          if (known) forgetOrder();
           if (known && customerRef.current !== null) {
-            // As a log out: on a shared computer the account's list and order go with it.
             customerRef.current = null;
             savedIds.current = {};
             savedItems.current = {};
             setSaved([]);
-            forgetOrder();
             setCustomer(null);
           }
           // Still a guest: an address whose code ended while the page was away goes now.
@@ -831,7 +836,10 @@ export function StoreProvider({
     if (!live) return;
     if (initialLiveCart !== null) {
       const shown = withoutOrdered(initialLiveCart);
-      if (shown !== initialLiveCart.cart) setCart(shown);
+      if (shown !== initialLiveCart) {
+        setCart(shown.cart);
+        setUnavailable(shown.unavailable);
+      }
     }
     return readAll(takeCartMoving() || initialLiveCart === null);
     // Only on the first load: later reads follow the buyer's own changes.
@@ -849,6 +857,7 @@ export function StoreProvider({
       setDiscount(draft.discount);
       setLeftWith(draft.leftWith);
       setStockChanges(readStockChanges());
+      stopWaiting.current?.();
       setOpeningCheckout(false);
       if (customerRef.current === null) showGuestList(readGuestLists().saved);
       takeCartMoving();
