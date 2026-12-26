@@ -2,12 +2,21 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { EarnPoints } from '../account/rewards/earn-points.tsx';
 import { sealArt } from '../certification/certification-seal.tsx';
 import { formatDate } from '../format/date.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { from } from '../shell/breakpoints.ts';
 import { sellerHref } from '../storefront/links.ts';
 import { defaultVariantOf, variantOfChoice } from '../storefront/variants.ts';
 import type {
@@ -18,7 +27,7 @@ import type {
 } from '../storefront/types.ts';
 import { BuyControl } from './buy-control.tsx';
 import type { ProductFoodRead } from './food-facts.ts';
-import { FoodMatchLine } from './food-match-line.tsx';
+import { FoodMatchLine, useOwnFoodPreferences, type Preferences } from './food-match-line.tsx';
 import type { FoodNames } from './food-section.tsx';
 import { Gallery } from './gallery.tsx';
 import { PackDateLine } from './pack-date-line.tsx';
@@ -48,6 +57,10 @@ interface Selected {
    * changes one. `variant` and `offer` are still the last ones shown and must not be sold.
    */
   readonly unavailable: boolean;
+  /** The page's food read and the buyer's own preferences, for the personal match line. */
+  readonly food: ProductFoodRead;
+  readonly foodNames: FoodNames | undefined;
+  readonly preferences: Preferences | 'loading';
 }
 
 const SelectedContext = createContext<Selected | null>(null);
@@ -75,12 +88,16 @@ function offersFor(
   return [first, ...offers.filter((_, i) => i !== at)];
 }
 
+const HIDDEN_FOOD: ProductFoodRead = { kind: 'hidden' };
+
 /** Keeps the chosen Variant of the page and shares it with the parts below. */
 export function SelectedOffer({
   product,
   initialVariantId,
   initialSellerId,
   fromStoreLink = true,
+  food = HIDDEN_FOOD,
+  foodNames,
   children,
 }: {
   readonly product: ProductDetail;
@@ -90,8 +107,12 @@ export function SelectedOffer({
   readonly initialSellerId?: string | undefined;
   /** False when the seller came from a product card (`?o=`): no "store you were browsing" note. */
   readonly fromStoreLink?: boolean;
+  /** The page's food read; the personal match line shows only while it is not hidden. */
+  readonly food?: ProductFoodRead;
+  readonly foodNames?: FoodNames | undefined;
   readonly children: ReactNode;
 }) {
+  const preferences = useOwnFoodPreferences(food.kind !== 'hidden' && foodNames !== undefined);
   const [chosen, setChosen] = useState(initialVariantId);
   // Options picked together that no Variant has; undefined while a Variant is on show.
   const [unmatched, setUnmatched] = useState<readonly string[]>();
@@ -123,8 +144,31 @@ export function SelectedOffer({
       else select(match.id);
     };
     const unavailable = unmatched !== undefined;
-    return { product, variant, offer, others, fromStore, select, choice, choose, unavailable };
-  }, [product, chosen, unmatched, initialSellerId, fromStoreLink, select]);
+    return {
+      product,
+      variant,
+      offer,
+      others,
+      fromStore,
+      select,
+      choice,
+      choose,
+      unavailable,
+      food,
+      foodNames,
+      preferences,
+    };
+  }, [
+    product,
+    chosen,
+    unmatched,
+    initialSellerId,
+    fromStoreLink,
+    select,
+    food,
+    foodNames,
+    preferences,
+  ]);
   return <SelectedContext.Provider value={value}>{children}</SelectedContext.Provider>;
 }
 
@@ -186,18 +230,139 @@ export function SelectedGallery() {
       zooms={zooms}
       certifications={offer.certifications.filter((badge) => badge.sellerClaim !== true)}
       special={isSpecial(offer)}
+      seller={<LightboxSeller />}
+      buy={<LightboxBuy />}
     />
   );
 }
 
-export function SelectedBuyBox({
-  food = { kind: 'hidden' },
-  foodNames,
-}: {
-  /** The page's food read; the personal match line shows only while it is not hidden. */
-  readonly food?: ProductFoodRead;
-  readonly foodNames?: FoodNames;
-} = {}) {
+/** The buyer's food match for the Offer on show, with the preferences the page read once. */
+function SelectedFoodMatch({ only }: { readonly only?: 'clash' }) {
+  const { food, foodNames, offer, preferences } = useSelected();
+  return (
+    <FoodMatchLine
+      read={food}
+      names={foodNames}
+      offerId={offer.id}
+      preferences={preferences}
+      {...(only === undefined ? {} : { only })}
+    />
+  );
+}
+
+function LightboxSeller() {
+  const t = useTranslations('product');
+  const { offer, unavailable } = useSelected();
+  if (unavailable) return null;
+  const href = sellerHref(offer.seller.slug);
+  return (
+    <p>
+      {t('sold-by')}{' '}
+      <b>
+        {href === undefined ? (
+          <bdi>{offer.seller.name}</bdi>
+        ) : (
+          // In the place of the lightbox's own history entry, so Back returns to this page.
+          <Link href={href} replace>
+            <bdi>{offer.seller.name}</bdi>
+          </Link>
+        )}
+      </b>
+    </p>
+  );
+}
+
+/** Below the desktop layout, or in a very low window, the lightbox has room for one line only. */
+const ROOMY = `${from('desktop')} and (min-height: 480px)`;
+
+/**
+ * Price and Add to cart in the lightbox: the buy box's facts where there is room, else the buy
+ * bar's. The Variant picker is not here, so the Variant on sale is named.
+ */
+function LightboxBuy() {
+  const t = useTranslations('product');
+  const locale = useLocale();
+  const { offer, product, unavailable, variant } = useSelected();
+  // Drawn only while the lightbox is open, so never on the server.
+  const [roomy, setRoomy] = useState(
+    () => typeof window.matchMedia !== 'function' || window.matchMedia(ROOMY).matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(ROOMY);
+    const update = () => setRoomy(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const name = roomy ? null : (
+    <small className="gzoom-what" aria-hidden="true">
+      <bdi>{product.name}</bdi>
+    </small>
+  );
+  if (unavailable)
+    return (
+      <div className={roomy ? 'gzoom-offer' : 'gzoom-offer bar'}>
+        <div className="gzoom-facts">
+          <div>
+            {name}
+            <small>{t('variant-choose-other')}</small>
+          </div>
+        </div>
+        <div className="gzoom-act">
+          <button className={`btn ${roomy ? 'wide' : 'bar'}`} type="button" disabled>
+            {t('variant-unavailable')}
+          </button>
+        </div>
+      </div>
+    );
+  const special = isSpecial(offer);
+  return (
+    <div className={roomy ? 'gzoom-offer' : 'gzoom-offer bar'}>
+      {/* Only the facts scroll where they are higher than the window; the button always shows. */}
+      <div className="gzoom-facts">
+        <SelectedFoodMatch {...(roomy ? {} : { only: 'clash' as const })} />
+        <div>
+          {name}
+          <div className="bprice num">
+            {special && roomy ? <span className="badge">{t('special-price')}</span> : null}
+            <b className={special ? 'sp' : undefined}>
+              {special && !roomy ? <span className="sr-only">{t('special-price')}</span> : null}
+              {formatMoney(offer.price, locale)}
+            </b>
+            {offer.wasPrice === undefined ? null : (
+              <s>
+                <span className="sr-only">{t('regular-price')}</span>
+                {formatMoney(offer.wasPrice, locale)}
+              </s>
+            )}
+          </div>
+          <small className="gzoom-terms">
+            {variant === undefined ? null : (
+              <span className="gzoom-variant">{variantName(t, product, variant)} ·</span>
+            )}{' '}
+            <span>{t('including-gst')}</span>
+          </small>
+          <PackDateLine packDate={offer.packDate} limited={roomy} />
+          {roomy && offer.lowStock !== undefined && offer.lowStock > 0 ? (
+            <div className="low">{t('only-left', { count: offer.lowStock })}</div>
+          ) : null}
+        </div>
+      </div>
+      <div className="gzoom-act">
+        <BuyControl offer={offer} variant={roomy ? 'wide' : 'bar'} replace />
+      </div>
+    </div>
+  );
+}
+
+/** The chosen Variant in words, or its place among the options when it has no label. */
+const variantName = (
+  t: ReturnType<typeof useTranslations<'product'>>,
+  product: ProductDetail,
+  variant: ProductVariant,
+): string => variant.label ?? t('variant-n', { n: (product.variants?.indexOf(variant) ?? 0) + 1 });
+
+export function SelectedBuyBox() {
   const t = useTranslations('product');
   const { offer, others, fromStore, unavailable } = useSelected();
   // The picker keeps its place in the tree, so a choice never loses the focus or its message.
@@ -215,7 +380,7 @@ export function SelectedBuyBox({
           offer={offer}
           others={others}
           fromStore={fromStore}
-          match={<FoodMatchLine read={food} names={foodNames} offerId={offer.id} />}
+          match={<SelectedFoodMatch />}
         />
       )}
     </div>
@@ -282,7 +447,6 @@ export function SelectedBuyBar() {
   const t = useTranslations('product');
   const locale = useLocale();
   const { variant, product, offer, unavailable } = useSelected();
-  const index = variant === undefined ? 0 : (product.variants?.indexOf(variant) ?? 0);
   if (unavailable)
     return (
       <div className="buybar">
@@ -303,7 +467,7 @@ export function SelectedBuyBar() {
         <small>
           {variant === undefined
             ? t('including-gst')
-            : `${variant.label ?? t('variant-n', { n: index + 1 })} · ${t('including-gst')}`}
+            : `${variantName(t, product, variant)} · ${t('including-gst')}`}
         </small>
       </div>
       <BuyControl offer={offer} variant="bar" />

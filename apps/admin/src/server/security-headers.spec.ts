@@ -62,6 +62,8 @@ describe('security headers', () => {
       '',
       'http://shop.example',
       'https://shop.example/x',
+      'https://*.shop.example',
+      'http://*.localhost',
       '*',
       'nope',
     ]) {
@@ -83,5 +85,7 @@ describe('security headers', () => {
     expect(emailImageSource('/content', origin)).toBeNull();
     expect(emailImageSource('/settings/emails', 'http://shop.example')).toBeNull();
     expect(emailImageSource('/settings/emails', undefined)).toBeNull();
+    // A wildcard would let every host under it send pictures.
+    expect(emailImageSource('/settings/emails', 'https://*.example')).toBeNull();
   });
 });

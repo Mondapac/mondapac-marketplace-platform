@@ -913,6 +913,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'notifications/admin/notices/read-all',
     // Tests of up to ten emails to the admin's own address: the body names emails, never an address.
     'notifications/admin/mail-texts/test',
+    // The emergency return: every edited email back on its default at once (step-up).
+    'notifications/admin/mail-texts/return-all',
     // A new blog category or tag (blog).
     'blog/admin/taxonomy/categories',
     'blog/admin/taxonomy/tags',
@@ -5900,12 +5902,15 @@ const CLOSED_QUERY_TARGETS: ReadonlySet<string> = new Set(['catalog/admin/produc
 const pageDeleteKeys = (target: string): Readonly<Record<string, RegExp>> | undefined =>
   DELETE_QUERY_KEYS_OF_PAGE_ROUTE[pageRouteOf('DELETE', target.split('/')) ?? ''];
 
+const MAIL_STATE = /^[a-z][a-z0-9-]{0,59}$/;
+
 /** The shaped query keys of a GET of one page route (a path with a segment of its own check). */
 const QUERY_SHAPES_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   // Without it the API answers the history of the site.
   'languages/admin/languages/:language/history': { surface: /^(site|seller-panel|admin-panel)$/ },
   // The state of an email that has some; without it the API answers not found, never another state.
-  'notifications/admin/mail-texts/:mail': { state: /^[a-z][a-z0-9-]{0,59}$/ },
+  'notifications/admin/mail-texts/:mail': { state: MAIL_STATE },
+  'notifications/admin/mail-texts/:mail/history': { state: MAIL_STATE, before: /^\d{1,9}$/ },
 };
 const pageGetShapes = (target: string): Readonly<Record<string, RegExp>> | undefined =>
   QUERY_SHAPES_OF_PAGE_ROUTE[pageRouteOf('GET', target.split('/')) ?? ''];
@@ -6053,6 +6058,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   GET: [
     // One email with its default, the text in force and the draft (notifications, email texts PR 1.7).
     'notifications/admin/mail-texts/:mail',
+    // Every text it was sent with, 20 a page (PR 1.8).
+    'notifications/admin/mail-texts/:mail/history',
     // One storefront page with its slots and draft, read by the showcase page's Add to a page.
     'storefront/admin/pages/:page',
     'languages/admin/languages/:language/history',
@@ -6096,6 +6103,10 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The draft of an email's text, back to the default or thrown away; nothing that is sent changes.
     'notifications/admin/mail-texts/:mail/draft/reset',
     'notifications/admin/mail-texts/:mail/draft/discard',
+    // The words of an earlier version as the draft.
+    'notifications/admin/mail-texts/:mail/draft/restore',
+    // The draft put in force (notifications.mail-text.publish, step-up): the API judges both.
+    'notifications/admin/mail-texts/:mail/publish',
     // A module added to a slot.
     'storefront/admin/pages/:page/slots/:slot/modules',
     // An earlier version copied into the draft, the draft published (storefront.page.publish) and

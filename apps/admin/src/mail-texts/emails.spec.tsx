@@ -14,11 +14,14 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { AUTOMATIC_EMAILS_VIEW } from '../marketing/automatic-emails-types.ts';
+import { GuardedCallContext } from '../step-up/step-up.tsx';
 import { ResetEmailsDialog, TestEmailsDialog } from './email-dialogs.tsx';
 import { EmailsView } from './emails-view.tsx';
+import { ReturnAllDialog } from './return-all-dialog.tsx';
 import {
   canReset,
   EMAIL_TEXTS_EDIT,
+  EMAIL_TEXTS_PUBLISH,
   EMAIL_TEXTS_VIEW,
   readSelection,
   resetPath,
@@ -155,6 +158,20 @@ describe('EmailsView', () => {
     expect((await rowOf('Seller welcome')).textContent).toContain('Editing opens soon');
   });
 
+  it('reads the list once, though every answer brings a new list of editors', async () => {
+    const answers = call.getMockImplementation()!;
+    // As over the network: no answer shares an object with the one before.
+    call.mockImplementation(async (...args: Parameters<typeof callApi>) =>
+      structuredClone(await answers(...args)),
+    );
+    list = page(ROWS, { editors: [{ id: 'adm-1', name: 'Sample Admin' }] });
+    mount();
+    await rowOf('Order shipped');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const reads = call.mock.calls.filter(([, path]) => path.startsWith(`${PATH}?`));
+    expect(reads).toHaveLength(1);
+  });
+
   it('opens an email from its row', async () => {
     mount();
     const link = within(await rowOf('Order shipped')).getByRole('link', { name: /Order shipped/ });
@@ -200,6 +217,66 @@ describe('EmailsView', () => {
     expect(screen.queryByRole('link', { name: 'Automatic emails' })).toBeNull();
   });
 
+  describe('the return of all emails', () => {
+    const start = async () => {
+      mount([EMAIL_TEXTS_VIEW, EMAIL_TEXTS_PUBLISH]);
+      await screen.findAllByText('Order confirmation');
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Return all emails to default…' }));
+      return within(await screen.findByRole('dialog'));
+    };
+    const confirm = 'Return all to default';
+
+    it('says how many change and works while editing is switched off', async () => {
+      list = page(ROWS, { isEditingOn: false });
+      const dialog = await start();
+      await dialog.findByText('1 edited email goes back to its default text.');
+      expect(posts()).toEqual([]);
+      const reads = () =>
+        call.mock.calls.filter(([, path]) => String(path).startsWith(`${PATH}?`)).length;
+      const before = reads();
+      post = () => ok({ mails: 1 });
+      fireEvent.click(dialog.getByRole('button', { name: confirm }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(posts()[0]!.slice(1, 4)).toEqual([`${PATH}/return-all`, {}, 'csrf-1']);
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    });
+
+    it('still works when the number cannot be read, and says when it failed', async () => {
+      const usual = call.getMockImplementation()!;
+      call.mockImplementation((method: string, path: string, body: unknown) =>
+        path === `${PATH}/counts`
+          ? Promise.resolve(refused(500, 'internal'))
+          : usual(method as 'GET', path, body),
+      );
+      const dialog = await start();
+      await dialog.findByText(/could not be read/);
+      post = () => refused(0, 'network');
+      fireEvent.click(dialog.getByRole('button', { name: confirm }));
+      await dialog.findByText(/We could not tell whether it worked/);
+    });
+
+    it('goes through the two-step code, and does not wait for the number', async () => {
+      call.mockImplementation(() => new Promise(() => undefined));
+      const guarded = vi.fn(() => Promise.resolve(ok({ mails: 2 })));
+      const onReturned = vi.fn();
+      wrap(
+        <GuardedCallContext.Provider value={guarded as never}>
+          <ReturnAllDialog csrfToken="csrf-1" onClose={vi.fn()} onReturned={onReturned} />
+        </GuardedCallContext.Provider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: confirm }));
+      await waitFor(() => expect(onReturned).toHaveBeenCalledOnce());
+      expect(guarded).toHaveBeenCalledExactlyOnceWith('POST', `${PATH}/return-all`, {}, 'csrf-1');
+    });
+
+    it('is not offered without the permission to publish', async () => {
+      mount();
+      await screen.findAllByText('Order confirmation');
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    });
+  });
+
   it('asks the API for the view and the search, and counts without them', async () => {
     mount();
     await rowOf('Order shipped');
@@ -224,7 +301,7 @@ describe('EmailsView', () => {
     const edited = await rowOf('Order shipped');
     fireEvent.click(within(edited).getByRole('button', { name: 'Actions for Order shipped' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Reset to default…' }));
-    expect(await screen.findByText('Reset Order shipped to its default text?')).toBeTruthy();
+    expect(await screen.findByText('Reset "Order shipped" to its default text?')).toBeTruthy();
     expect(posts()).toHaveLength(0);
   });
 });

@@ -732,10 +732,12 @@ const identitySchema = z
      * Social sign-in for customers: per provider, the redirect URI registered with the provider
      * (the callback route, `.../identity/customer/social/<provider>/callback`, as the browser
      * reaches it). Absent, or no client credentials on the server: the provider is off.
+     * `google.oneTap` switches Google's One Tap window on for guests (guest sign-up phase 4);
+     * missing means off.
      */
     socialSignIn: z
       .strictObject({
-        google: z.strictObject({ redirectUri: pageUrl }).optional(),
+        google: z.strictObject({ redirectUri: pageUrl, oneTap: z.boolean().optional() }).optional(),
         facebook: z.strictObject({ redirectUri: pageUrl }).optional(),
       })
       .optional(),
@@ -1437,6 +1439,13 @@ const sellersSchema = z
      * keeps them. 1 to 20 years.
      */
     taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
+    /**
+     * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
+     * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
+     * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
+     * Tax settings counts them).
+     */
+    taxRegistrationGate: z.strictObject({ enforced: z.boolean() }).optional(),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */

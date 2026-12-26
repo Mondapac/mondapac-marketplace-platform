@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { lineLimit } from '../cart/cart.ts';
 import { unitKey } from '../cart/live-cart.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -17,9 +17,12 @@ import type { ProductOffer } from '../storefront/types.ts';
 export function BuyControl({
   offer,
   variant,
+  replace = false,
 }: {
   readonly offer: ProductOffer;
   readonly variant: 'wide' | 'bar' | 'small';
+  /** Inside a window with its own history entry: View cart takes that entry's place. */
+  readonly replace?: boolean;
 }) {
   const t = useTranslations('product');
   const { cart, add: addToCart, remove, online } = useStore();
@@ -40,6 +43,22 @@ export function BuyControl({
     const timer = setTimeout(() => setAdded(0), 6000);
     return () => clearTimeout(timer);
   }, [added]);
+  // The first add swaps the button for the stepper, the last removal swaps it back, and the limit
+  // disables Increase: the focus moves on, or a keyboard would start again at the top (and a dialog
+  // would lose its keys).
+  const next = useRef<HTMLButtonElement>(null);
+  const focused = useRef(false);
+  const press = (event: MouseEvent<HTMLButtonElement>, act: () => void) => {
+    focused.current = document.activeElement === event.currentTarget;
+    act();
+  };
+  useEffect(() => {
+    if (!focused.current) return;
+    focused.current = false;
+    const active = document.activeElement;
+    if (active === null || active === document.body || active.matches(':disabled'))
+      next.current?.focus({ preventScroll: true });
+  }, [quantity]);
   const add = (unitId: string, price: ProductOffer['price'], max: number) => {
     addToCart(unitId, price, max);
     setAdded((n) => n + 1);
@@ -56,7 +75,9 @@ export function BuyControl({
         {variant === 'wide' ? (
           <>
             {' · '}
-            <Link href="/cart">{t('view-cart')}</Link>
+            <Link href="/cart" replace={replace}>
+              {t('view-cart')}
+            </Link>
           </>
         ) : null}
       </p>
@@ -71,13 +92,14 @@ export function BuyControl({
     return (
       <>
         <button
+          ref={next}
           className={`btn ${variant} ctl`}
           type="button"
           aria-disabled={off}
           {...(variant === 'small'
             ? { 'aria-label': t('add-offer', { seller: offer.seller.name }) }
             : {})}
-          onClick={() => add(id, cartPrice, limit)}
+          onClick={(event) => press(event, () => add(id, cartPrice, limit))}
         >
           {variant === 'small' ? null : <Icon name="bag" />}
           {t('add-to-cart')}
@@ -94,7 +116,8 @@ export function BuyControl({
             type="button"
             aria-label={t('decrease')}
             aria-disabled={off}
-            onClick={() => remove(id)}
+            ref={full ? next : undefined}
+            onClick={(event) => press(event, () => remove(id))}
           >
             <Icon name="minus" />
           </button>
@@ -102,11 +125,12 @@ export function BuyControl({
             {quantity}
           </output>
           <button
+            ref={full ? undefined : next}
             type="button"
             aria-label={t('increase')}
             aria-disabled={off}
             disabled={full}
-            onClick={() => add(id, cartPrice, limit)}
+            onClick={(event) => press(event, () => add(id, cartPrice, limit))}
           >
             <Icon name="plus" />
           </button>

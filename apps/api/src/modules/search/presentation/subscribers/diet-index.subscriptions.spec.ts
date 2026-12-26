@@ -9,6 +9,7 @@ import {
   catalogIndexSubscriptions,
 } from './catalog-index.subscriptions';
 import {
+  INDEX_ON_BUYING_GATE_SUBSCRIBER,
   INDEX_ON_HANDLED_ALLERGENS_SUBSCRIBER,
   sellerAccessIndexSubscriptions,
 } from './seller-access-index.subscriptions';
@@ -66,6 +67,16 @@ describe.each(['AU', 'ZZ'])('search diet facet subscriptions in %s', (marketId) 
       context,
     );
     expect(seen).toEqual([{ sellerId: SELLER }]);
+  });
+
+  it("re-syncs the seller's Offers when the buying gate closed or opened it, and retries", async () => {
+    const { seen, named } = subscriptions();
+    const event = { payload: { sellerId: SELLER } } as never;
+    await named(INDEX_ON_BUYING_GATE_SUBSCRIBER).handle(event, delivery, context);
+    expect(seen).toEqual([{ sellerId: SELLER }]);
+    await expect(
+      subscriptions(true).named(INDEX_ON_BUYING_GATE_SUBSCRIBER).handle(event, delivery, context),
+    ).rejects.toThrow();
   });
 
   it('re-syncs an Offer whose handling changed (the shop level follows the handling)', async () => {

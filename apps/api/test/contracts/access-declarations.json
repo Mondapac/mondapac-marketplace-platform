@@ -674,6 +674,7 @@
   { "name": "identity.complete-seller-sign-up", "rule": "anonymous" },
   { "name": "identity.confirm-customer-email", "rule": "anonymous" },
   { "name": "identity.confirm-customer-email-change", "rule": "anonymous" },
+  { "name": "identity.confirm-one-tap-sign-up", "rule": "anonymous" },
   { "name": "identity.confirm-second-factor-enrolment", "rule": "anonymous" },
   { "name": "identity.confirm-seller-email", "rule": "anonymous" },
   {
@@ -716,6 +717,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "identity.describe-social-sign-in", "rule": "anonymous" },
+  { "name": "identity.dismiss-one-tap", "rule": "anonymous" },
   { "name": "identity.end-all-customer-sessions", "rule": "system" },
   {
     "name": "identity.end-other-customer-sessions",
@@ -823,6 +825,7 @@
   { "name": "identity.sign-in-agent", "rule": "anonymous" },
   { "name": "identity.sign-in-customer", "rule": "anonymous" },
   { "name": "identity.sign-in-seller", "rule": "anonymous" },
+  { "name": "identity.sign-in-with-one-tap", "rule": "anonymous" },
   { "name": "identity.sign-in-with-provider", "rule": "anonymous" },
   { "name": "identity.sign-out", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.sign-out-agent", "rule": "agent-self" },
@@ -840,6 +843,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "identity.start-email-sign-in", "rule": "anonymous" },
+  { "name": "identity.start-one-tap", "rule": "anonymous" },
   { "name": "identity.start-second-factor-enrolment", "rule": "anonymous" },
   {
     "name": "identity.start-second-factor-replacement",
@@ -1673,6 +1677,7 @@
   { "name": "sellers.operating-zones", "rule": "anonymous" },
   { "name": "sellers.operating-zones-system", "rule": "system" },
   { "name": "sellers.order-alerts-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "sellers.own-buying-status", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "sellers.own-zone-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "sellers.phone-notifications-on",
@@ -1761,6 +1766,7 @@
   { "name": "sellers.store-schedules", "rule": "anonymous" },
   { "name": "sellers.store-schedules-system", "rule": "system" },
   { "name": "sellers.store-status-read", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "sellers.sweep-buying-gate", "rule": "system" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
   {
     "name": "settings.read-admin-alerts",

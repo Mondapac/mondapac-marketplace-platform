@@ -102,6 +102,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // Guest sign-up phase 4 (Google One Tap): rows are added and deleted, never changed.
+    'identity.one_tap_tokens': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // ADR-0071 decision 6: as the sign-in codes, for a seller sign-up.
     'identity.seller_sign_up_requests': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
@@ -558,6 +560,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // changes are insert-only; a draft is written once and deleted; a standing moves with each check;
     // an evidence file gets its change and, after its retention period, the instant it was removed.
     'sellers.register_check_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The sweep of the buying gate (tax section PR 0.6) writes one row per seller and moves it.
+    'sellers.buying_gate_states': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'closed_reason', 'version'],
+    },
     'sellers.tax_registration_standings': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

@@ -59,7 +59,7 @@ export const seller = [
   {
     label: 'Accounting',
     icon: 'wallet',
-    items: pages('accounting', ['performance', 'earnings', 'payout-account']),
+    items: pages('accounting', ['performance', 'earnings', 'payout-account', 'gst-status']),
   },
   {
     label: 'Settings',

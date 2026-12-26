@@ -27,8 +27,10 @@ import {
   type TaxSubject,
 } from './tax-registration-model.ts';
 import {
+  BUYING_REASONS,
   taxRegistrationPath,
   type TaxAnswer,
+  type TaxBuying,
   type TaxCheck,
   type TaxRegistration,
   type TaxState,
@@ -149,6 +151,7 @@ export function TaxRegistrationCard({
         {note === null ? null : (
           <Banner tone={note.critical ? 'critical' : 'attention'}>{note.text}</Banner>
         )}
+        <Buying buying={view?.buying ?? null} />
         {view === null ? (
           <LoadError message={t('unavailable')} retryLabel={t('retry')} className="p-0" />
         ) : answer === null ? (
@@ -157,6 +160,7 @@ export function TaxRegistrationCard({
           <>
             <Difference
               answer={answer}
+              buying={view.buying ?? null}
               {...(canManage
                 ? {
                     onConfirm: () => setEditing(about('confirm', answer)),
@@ -198,12 +202,37 @@ export function TaxRegistrationCard({
   );
 }
 
+/**
+ * Whether buyers can buy, and why not. While the Market has the rule off it only says what the rule
+ * would do, so nobody reads it as a closed shop.
+ */
+function Buying({ buying }: { readonly buying: TaxBuying | null }) {
+  const t = useTranslations('sellers.tax.buying');
+  // An open shop with a deadline is told with the difference, below.
+  if (buying === null || buying.reason === null) return null;
+  const { enforced, reason } = buying;
+  const known = BUYING_REASONS.includes(reason);
+  const why = known ? t(`reason.${reason}`) : '';
+  return enforced ? (
+    <Banner tone="critical" title={t('closed')}>
+      <p className="m-0">{why}</p>
+      <p className="m-0">{t('meanwhile')}</p>
+    </Banner>
+  ) : (
+    <p className="m-0 text-sm text-fg-muted">
+      {t('off')} {why}
+    </p>
+  );
+}
+
 /** The two answers differ and nobody has settled it: until when, and what settles it. */
 function Difference({
   answer,
+  buying,
   onConfirm,
 }: {
   readonly answer: TaxAnswer;
+  readonly buying: TaxBuying | null;
   readonly onConfirm?: () => void;
 }) {
   const t = useTranslations('sellers.tax');
@@ -211,7 +240,8 @@ function Difference({
   if (answer.state !== 'differs') return null;
   const body = (): string => {
     if (answer.holdsApproval) return t('differs.holds');
-    if (answer.deadline === null)
+    // A shop that is closed already has no time left, whatever the deadline says.
+    if (answer.deadline === null || (buying?.enforced === true && buying.reason !== null))
       return t(onConfirm === undefined ? 'differs.other' : 'differs.body');
     const date = instant(answer.deadline);
     if (Date.parse(answer.deadline) <= Date.now()) {
@@ -222,6 +252,9 @@ function Difference({
   return (
     <Banner tone="attention" title={t('differs.title')}>
       <p className="m-0">{body()}</p>
+      {buying?.enforced === true && buying.reason === null && buying.closesAt !== null ? (
+        <p className="m-0">{t('buying.closes')}</p>
+      ) : null}
       {onConfirm === undefined ? null : (
         <div className="mt-3">
           <Button variant="secondary" onClick={onConfirm}>

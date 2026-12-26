@@ -17,7 +17,7 @@ import { sayFood, type PlainFoodTextKey } from './food-texts.ts';
 // the Offer on show. The words say what the seller recorded; they never promise the product is safe.
 
 /** The buyer's saved preferences: null when none, `failed` when they could not be read. */
-type Preferences = OwnFoodPreferences | null | 'failed';
+export type Preferences = OwnFoodPreferences | null | 'failed';
 
 /** Reads the signed-in buyer's own preferences once; nothing in the sample store or signed out. */
 export function useOwnFoodPreferences(active: boolean): Preferences | 'loading' {
@@ -53,16 +53,23 @@ export function FoodMatchLine({
   read,
   names,
   offerId,
+  preferences: given,
+  only,
 }: {
   readonly read: ProductFoodRead;
   /** Undefined only while the Market hides food data. */
   readonly names: FoodNames | undefined;
   readonly offerId: string;
+  /** The buyer's preferences where the page has read them; absent: read here. */
+  readonly preferences?: Preferences | 'loading';
+  /** Only the warning, where there is no room for the rest. */
+  readonly only?: 'clash';
 }) {
   const t = useTranslations('product.food');
   const locale = useLocale();
   const shown = read.kind !== 'hidden' && names !== undefined;
-  const preferences = useOwnFoodPreferences(shown);
+  const own = useOwnFoodPreferences(shown && given === undefined);
+  const preferences = given === undefined ? own : given;
   const words = useFoodWords(names ?? NO_NAMES);
   if (!shown || preferences === null || preferences === 'loading') return null;
 
@@ -75,7 +82,7 @@ export function FoodMatchLine({
           allergens: new Set(Object.keys(names.allergens)),
           groups: new Map(Object.entries(names.groups ?? {})),
         });
-  if (match.kind === 'none') return null;
+  if (match.kind === 'none' || (only === 'clash' && match.kind !== 'clash')) return null;
 
   if (match.kind === 'clash') {
     const sentences = words.clashSentences(match.clashes);

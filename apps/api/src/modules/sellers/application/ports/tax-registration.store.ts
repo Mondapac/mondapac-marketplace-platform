@@ -57,6 +57,8 @@ export interface TaxReadiness {
   readonly differs: number;
   /** Never settled by the register or an admin, or no answer is in force at all. */
   readonly notChecked: number;
+  /** Closed for buying where the gate is enforced, whether or not it is (ADR-0073 decision 3). */
+  readonly closed: number;
 }
 
 /**
@@ -77,7 +79,11 @@ export interface TaxRegistrationStore {
   ): Promise<boolean>;
 
   /** The approved sellers by where the answer in force stands for the number they have now. */
-  readiness(market: MarketContext, now: Temporal.Instant): Promise<TaxReadiness>;
+  readiness(
+    market: MarketContext,
+    now: Temporal.Instant,
+    unregisteredMaySell: boolean,
+  ): Promise<TaxReadiness>;
 
   addDraft(market: MarketContext, draft: TaxRegistrationDraft): Promise<void>;
   /** The account's own draft for this seller. */

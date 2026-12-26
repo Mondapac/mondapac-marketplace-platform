@@ -2,6 +2,7 @@ import { LoadError, marketToday } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { BuyingNotice } from '../../src/buying/buying-notice.tsx';
 import { SellerDashboard } from '../../src/dashboard/dashboard.tsx';
 import { startSellerDashboard } from '../../src/dashboard/load.ts';
 import { GET_READY_COOKIE } from '../../src/dashboard/get-ready/types.ts';
@@ -47,6 +48,7 @@ export default async function HomePage({
   return (
     <SellerShell session={gate.session} activeId="s_home" title={t('home.title')}>
       <div className="flex flex-col gap-6">
+        <BuyingNotice zone={zone} />
         <TeamAccessUpdate session={gate.session} />
         <SellerDashboard
           title={t('home.title')}

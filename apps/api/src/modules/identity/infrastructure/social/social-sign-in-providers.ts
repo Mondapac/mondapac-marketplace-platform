@@ -10,6 +10,10 @@ import {
   type ExternalIdentityRepository,
 } from '../../application/ports/external-identity.repository';
 import {
+  ONE_TAP_TOKEN_REPOSITORY,
+  type OneTapTokenRepository,
+} from '../../application/ports/one-tap-token.repository';
+import {
   SIGN_IN_PROVIDER_FLOW_SECRETS,
   SIGN_IN_PROVIDERS_PORT,
   type SignInProviderFlowSecrets,
@@ -23,8 +27,9 @@ import { HmacFlowSecrets } from './hmac-flow-secrets';
 import { LateBoundSignInMethodSwitches } from './late-bound-sign-in-method-switches';
 import { OidcSignInProviders } from './oidc-sign-in-providers';
 import { PrismaExternalIdentityRepository } from './prisma-external-identity.repository';
+import { PrismaOneTapTokenRepository } from './prisma-one-tap-token.repository';
 
-/** Binds the ports of social sign-in: the providers, their switches, the flow secrets and the identity rows. */
+/** Binds the ports of social sign-in: the providers, their switches, the flow secrets, the identity rows and the One Tap tokens. */
 export const socialSignInProviders: readonly FactoryProvider[] = [
   {
     provide: SIGN_IN_PROVIDERS_PORT,
@@ -54,5 +59,11 @@ export const socialSignInProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ExternalIdentityRepository =>
       new PrismaExternalIdentityRepository(prisma),
+  },
+  {
+    provide: ONE_TAP_TOKEN_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OneTapTokenRepository =>
+      new PrismaOneTapTokenRepository(prisma),
   },
 ];

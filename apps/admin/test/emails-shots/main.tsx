@@ -6,8 +6,13 @@ import './shots.css';
 import { AUTOMATIC_EMAILS_VIEW } from '../../src/marketing/automatic-emails-types.ts';
 import { EmailTextPage } from '../../src/mail-texts/email-text-page.tsx';
 import { EmailsView } from '../../src/mail-texts/emails-view.tsx';
-import { EMAIL_TEXTS_EDIT, EMAIL_TEXTS_VIEW, type EmailRow } from '../../src/mail-texts/types.ts';
-import { emails, previewOf } from './sample-email.ts';
+import {
+  EMAIL_TEXTS_EDIT,
+  EMAIL_TEXTS_PUBLISH,
+  EMAIL_TEXTS_VIEW,
+  type EmailRow,
+} from '../../src/mail-texts/types.ts';
+import { emails, historyOf, previewOf } from './sample-email.ts';
 
 // Screenshots of the Emails super list with sample data (never committed output).
 
@@ -121,6 +126,7 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     if (state === 'failed') return Promise.resolve(new Response('{}', { status: 500 }));
     return json(previewOf(one, JSON.parse(init?.body as string) as never));
   }
+  if (url.includes('/history')) return json(historyOf);
   if (init?.method === 'PUT') return Promise.resolve(new Response(conflict, { status: 409 }));
   if (emails[one] !== undefined && url.includes(emails[one].mail))
     return json({ ...emails[one], ...theirs });
@@ -152,7 +158,12 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   });
 };
 
-const permissionKeys = [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT, AUTOMATIC_EMAILS_VIEW];
+const permissionKeys = [
+  EMAIL_TEXTS_VIEW,
+  EMAIL_TEXTS_EDIT,
+  EMAIL_TEXTS_PUBLISH,
+  AUTOMATIC_EMAILS_VIEW,
+];
 const shown = emails[one];
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>

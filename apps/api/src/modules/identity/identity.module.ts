@@ -295,11 +295,16 @@ import { SendOtherSessionsSignedOutMail } from './application/use-cases/send-oth
 import { SendPasswordChangedMail } from './application/use-cases/send-password-changed-mail.use-case';
 import { SendWelcomeMail } from './application/use-cases/send-welcome-mail.use-case';
 import { SignInCustomer } from './application/use-cases/sign-in-customer.use-case';
+import { ConfirmOneTapSignUp } from './application/use-cases/confirm-one-tap-sign-up.use-case';
+import { DismissOneTap } from './application/use-cases/dismiss-one-tap.use-case';
+import { SignInWithOneTap } from './application/use-cases/sign-in-with-one-tap.use-case';
+import { StartOneTap } from './application/use-cases/start-one-tap.use-case';
 import { DescribeSocialSignIn } from './application/use-cases/describe-social-sign-in.use-case';
 import { LinkSignInProvider } from './application/use-cases/link-sign-in-provider.use-case';
 import { SignInWithProvider } from './application/use-cases/sign-in-with-provider.use-case';
 import { StartSocialSignIn } from './application/use-cases/start-social-sign-in.use-case';
 import { EXTERNAL_IDENTITY_REPOSITORY } from './application/ports/external-identity.repository';
+import { ONE_TAP_TOKEN_REPOSITORY } from './application/ports/one-tap-token.repository';
 import { SIGN_UP_SOURCE_REPOSITORY } from './application/ports/sign-up-source.repository';
 import { CountedSignUpsOfDay } from './application/use-cases/counted-sign-ups-of-day.use-case';
 import { ForgetSignUpDay } from './application/use-cases/forget-sign-up-day.use-case';
@@ -347,6 +352,7 @@ import { SendCreditConfirmationMail } from './application/use-cases/send-credit-
 import { StartCreditConfirmation } from './application/use-cases/start-credit-confirmation.use-case';
 import { VerifyCreditConfirmation } from './application/use-cases/verify-credit-confirmation.use-case';
 import { CustomerCreditConfirmationController } from './presentation/customer-credit-confirmation.controller';
+import { CustomerGoogleOneTapController } from './presentation/customer-google-one-tap.controller';
 import { CustomerSocialSignInController } from './presentation/customer-social-sign-in.controller';
 import { SignInSeller } from './application/use-cases/sign-in-seller.use-case';
 import { SignOut } from './application/use-cases/sign-out.use-case';
@@ -479,6 +485,7 @@ const PORT = {
   signInSwitches: SIGN_IN_METHOD_SWITCHES_PORT,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
+  oneTapTokens: ONE_TAP_TOKEN_REPOSITORY,
   signUpSources: SIGN_UP_SOURCE_REPOSITORY,
   emailChanges: EMAIL_CHANGE_STORE,
   review: SYSTEM_REQUEST_RECORDER,
@@ -737,6 +744,7 @@ function useCaseProvider<D, U>(
     CustomerPasswordRulesController,
     CustomerSessionController,
     CustomerSocialSignInController,
+    CustomerGoogleOneTapController,
     CustomerEmailCodeController,
     SellerSignUpCodeController,
     CustomerCreditConfirmationController,
@@ -923,6 +931,56 @@ function useCaseProvider<D, U>(
       ids: true,
       signUpSources: true,
     }),
+    // Google One Tap (guest sign-up phase 4).
+    useCaseProvider(StartOneTap, {
+      signInProviders: true,
+      signInSwitches: true,
+      flowSecrets: true,
+    }),
+    useCaseProvider(SignInWithOneTap, {
+      unitOfWork: true,
+      accounts: true,
+      externalIdentities: true,
+      sessions: true,
+      records: true,
+      securityEvents: true,
+      tokens: true,
+      outbox: true,
+      signInProviders: true,
+      signInSwitches: true,
+      flowSecrets: true,
+      oneTapTokens: true,
+      policy: true,
+      clock: true,
+      ids: true,
+      signUpSources: true,
+    }),
+    useCaseProvider(ConfirmOneTapSignUp, {
+      unitOfWork: true,
+      accounts: true,
+      externalIdentities: true,
+      sessions: true,
+      records: true,
+      securityEvents: true,
+      tokens: true,
+      outbox: true,
+      signInProviders: true,
+      signInSwitches: true,
+      flowSecrets: true,
+      oneTapTokens: true,
+      policy: true,
+      clock: true,
+      ids: true,
+      signUpSources: true,
+      hasher: true,
+    }),
+    useCaseProvider(DismissOneTap, {
+      unitOfWork: true,
+      signInProviders: true,
+      signInSwitches: true,
+      flowSecrets: true,
+      oneTapTokens: true,
+    }),
     useCaseProvider(StartEmailSignIn, {
       unitOfWork: true,
       emailSignInCodes: true,
@@ -1070,6 +1128,7 @@ function useCaseProvider<D, U>(
       sellerSignUpJourneys: true,
       emailMarks: true,
       creditConfirmations: true,
+      oneTapTokens: true,
       signUpSources: true,
     }),
     // Customers admin email change (design note of 16 Nov 2026, Mohammad's and Hassan's reviews).

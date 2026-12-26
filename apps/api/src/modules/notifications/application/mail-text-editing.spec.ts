@@ -1,5 +1,6 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import { movedPlaces } from './mail-text-words';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -204,7 +205,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
   it('says in how many languages a mail has a translation, and nothing for an English mail', async () => {
     expect(await view()).toMatchObject({ translationLanguages: 2 });
     const english = Object.keys(TYPED_MAILS).find((mail) => mail.startsWith('catalog.'));
-    expect(await view(english)).toMatchObject({ translationLanguages: null });
+    expect(await view(english)).toMatchObject({ translationLanguages: 0 });
     expect(counted).toEqual([SHIPPED]);
   });
 
@@ -740,6 +741,18 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       expect(rest.items.at(-1)!.changes[0]!.before).toBe(words(SHIPPED).texts.heading);
       await expect(history('x')).rejects.toThrow('validation.failed');
     });
+
+    it('says in the history where a paragraph went that only moved', () => {
+      const at = (after: string): EditedMailText => ({
+        ...words(SHIPPED),
+        added: [{ id: 'added-1', after, text: 'More' }],
+      });
+      expect(movedPlaces(at('heading'), at('opening'))).toEqual([
+        { part: 'added-1', before: 'heading', after: 'opening' },
+      ]);
+      expect(movedPlaces(at('heading'), at('heading'))).toEqual([]);
+      expect(movedPlaces(words(SHIPPED), at('heading'))).toEqual([]);
+    });
   });
 
   it('says which email a stored text is of, in its own Market only', async () => {
@@ -774,6 +787,11 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         returnAll(context),
       ]);
     expect((await all(customer)).map((result) => result.ok)).toEqual(Array(8).fill(false));
+    // Refused before the look-up: an id that exists says nothing more than one that does not.
+    await write('Words', 0);
+    const row = await texts.find(market, SHIPPED, null);
+    const found = new FindMailText(gate, deps).execute(customer, { textId: row!.id });
+    expect(codeOf(await found)).toBe('access.denied');
     const without = async (key: string) => {
       allowed = (keys) => !keys.includes(`"${key}"`);
       return (await all(admin)).map((result) => codeOf(result) === 'access.denied');

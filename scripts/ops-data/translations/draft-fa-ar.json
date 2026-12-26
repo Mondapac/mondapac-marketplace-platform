@@ -7,8 +7,8 @@
       ["store.title", "208869c64fcd", "Mondapac"],
       [
         "store.description",
-        "ba154346be77",
-        "فروشندگان محلی مواد غذایی در یک سبد خرید. همهٔ قیمت‌ها شامل GST است."
+        "a6ec74dbe4ee",
+        "فروشندگان محلی مواد غذایی در یک سبد خرید. همهٔ قیمت‌ها شامل GST (در صورت وجود) است."
       ],
       ["header.categories", "b8b1d894c683", "دسته‌بندی‌ها"],
       ["header.deliver-to", "cf61d6227120", "ارسال به"],
@@ -69,7 +69,7 @@
       ["home.categories", "b5c3b33da383", "دسته‌بندی محصولات"],
       ["home.show-all", "2150d8df37e4", "نمایش همه"],
       ["home.show-all-of", "f47971388083", "نمایش همه: {title}"],
-      ["home.including-gst", "82e756a65f7c", "شامل GST"],
+      ["home.including-gst", "cf94447d1b15", "شامل GST (در صورت وجود)"],
       ["home.special-price", "7d8e66dae8cc", "قیمت ویژه"],
       ["home.price-from", "174fc8f831e3", "از {price}"],
       ["home.regular-price", "222eb99edf00", "قیمت عادی"],
@@ -763,7 +763,11 @@
       ["account.order.total", "c9b3c38247f7", "جمع کل"],
       ["account.order.paid-credit", "46b189831976", "پرداخت با اعتبار فروشگاهی"],
       ["account.order.paid-card", "c0b64214200f", "پرداخت با کارت"],
-      ["account.order.gst", "fb59777e442e", "قیمت‌ها شامل GST است. شامل {amount} GST."],
+      [
+        "account.order.gst",
+        "8127278ab704",
+        "قیمت‌ها شامل GST (در صورت وجود) است. GST این سفارش: {amount}."
+      ],
       [
         "account.order.cashback-on",
         "946490ee5ab4",
@@ -1587,7 +1591,7 @@
       ["product.sold-by", "928a5282613b", "فروشنده"],
       ["product.special-price", "7d8e66dae8cc", "قیمت ویژه"],
       ["product.regular-price", "222eb99edf00", "قیمت عادی"],
-      ["product.including-gst", "82e756a65f7c", "شامل GST"],
+      ["product.including-gst", "cf94447d1b15", "شامل GST (در صورت وجود)"],
       ["product.only-left", "255537a36a3e", "فقط {count} عدد باقی مانده"],
       ["product.add-to-cart", "0e9408353c72", "افزودن به سبد خرید"],
       ["product.add-offer", "77bb9a9d5f98", "افزودن به سبد خرید از {seller}"],
@@ -1723,8 +1727,8 @@
         "ارسال ({count, plural, one {# فروشنده} other {# فروشنده}})"
       ],
       ["cart.total", "c9b3c38247f7", "جمع کل"],
-      ["cart.total-incl", "6cf910e0cb08", "شامل GST"],
-      ["cart.total-incl-bar", "12ca46fffc64", "جمع کل با GST"],
+      ["cart.total-incl", "eee7b09303fb", "شامل GST (در صورت وجود)"],
+      ["cart.total-incl-bar", "05b15dd5dee7", "جمع کل با GST (در صورت وجود)"],
       ["cart.blocked-title", "6e84f55c4297", "حداقل سفارش تأمین نشده است"],
       [
         "cart.blocked-seller",
@@ -3074,7 +3078,7 @@
       ["assistant.price-from", "174fc8f831e3", "از {price}"],
       ["assistant.special-price", "7d8e66dae8cc", "قیمت ویژه"],
       ["assistant.regular-price", "222eb99edf00", "قیمت عادی"],
-      ["assistant.including-gst", "82e756a65f7c", "شامل GST"],
+      ["assistant.including-gst", "cf94447d1b15", "شامل GST (در صورت وجود)"],
       ["assistant.declared-chip", "09cd83dec8bf", "{name} · اعلام فروشنده"],
       ["assistant.store-label", "f35f08b73c77", "فروشگاه‌ها"],
       ["assistant.store-tag", "ee7da936b5cb", "فروشگاه"],
@@ -3433,8 +3437,8 @@
       ["coming-soon.pages.sell-guidelines", "2958d918d5d0", "راهنمای فروشندگان"],
       [
         "seo.descriptions.home",
-        "c86faee2e432",
-        "از فروشندگان محلی مواد غذایی در یک سبد خرید در {store} خرید کنید. همهٔ قیمت‌ها شامل GST است."
+        "529437d61840",
+        "از فروشندگان محلی مواد غذایی در یک سبد خرید در {store} خرید کنید. همهٔ قیمت‌ها شامل GST (در صورت وجود) است."
       ],
       [
         "seo.descriptions.category",
@@ -3521,8 +3525,8 @@
       ["seo.descriptions.coming-soon", "e2e2860a68b2", "{name}: به‌زودی در {store}."],
       [
         "seo.descriptions.offers",
-        "cc7239261e4d",
-        "محصولات دارای تخفیف ویژه از فروشندگان محلی در {store}. همهٔ قیمت‌ها شامل GST است."
+        "420a8c4be3b9",
+        "محصولات دارای تخفیف ویژه از فروشندگان محلی در {store}. همهٔ قیمت‌ها شامل GST (در صورت وجود) است."
       ],
       [
         "seo.descriptions.cookies",
@@ -5076,8 +5080,8 @@
       ["store.title", "208869c64fcd", "Mondapac"],
       [
         "store.description",
-        "ba154346be77",
-        "بائعو الأطعمة المحليون في سلة تسوق واحدة. جميع الأسعار تشمل GST."
+        "a6ec74dbe4ee",
+        "بائعو الأطعمة المحليون في سلة تسوق واحدة. جميع الأسعار تشمل GST إن وُجدت."
       ],
       ["header.categories", "b8b1d894c683", "الفئات"],
       ["header.deliver-to", "cf61d6227120", "التوصيل إلى"],
@@ -5138,7 +5142,7 @@
       ["home.categories", "b5c3b33da383", "فئات المنتجات"],
       ["home.show-all", "2150d8df37e4", "عرض الكل"],
       ["home.show-all-of", "f47971388083", "عرض الكل: {title}"],
-      ["home.including-gst", "82e756a65f7c", "شامل GST"],
+      ["home.including-gst", "cf94447d1b15", "شامل GST إن وُجدت"],
       ["home.special-price", "7d8e66dae8cc", "سعر خاص"],
       ["home.price-from", "174fc8f831e3", "ابتداءً من {price}"],
       ["home.regular-price", "222eb99edf00", "السعر العادي"],
@@ -5827,7 +5831,11 @@
       ["account.order.total", "c9b3c38247f7", "الإجمالي"],
       ["account.order.paid-credit", "46b189831976", "مدفوع برصيد المتجر"],
       ["account.order.paid-card", "c0b64214200f", "مدفوع بالبطاقة"],
-      ["account.order.gst", "fb59777e442e", "الأسعار شاملة GST. تشمل {amount} GST."],
+      [
+        "account.order.gst",
+        "8127278ab704",
+        "الأسعار شاملة GST إن وُجدت. GST في هذا الطلب: {amount}."
+      ],
       [
         "account.order.cashback-on",
         "946490ee5ab4",
@@ -6580,7 +6588,7 @@
       ["product.sold-by", "928a5282613b", "البائع"],
       ["product.special-price", "7d8e66dae8cc", "سعر خاص"],
       ["product.regular-price", "222eb99edf00", "السعر العادي"],
-      ["product.including-gst", "82e756a65f7c", "شامل GST"],
+      ["product.including-gst", "cf94447d1b15", "شامل GST إن وُجدت"],
       ["product.only-left", "255537a36a3e", "بقي {count} فقط"],
       ["product.add-to-cart", "0e9408353c72", "أضف إلى السلة"],
       ["product.add-offer", "77bb9a9d5f98", "أضف إلى السلة من {seller}"],
@@ -6720,8 +6728,8 @@
         "التوصيل ({count, plural, zero {# بائع} one {بائع واحد} two {بائعان} few {# بائعين} many {# بائعًا} other {# بائع}})"
       ],
       ["cart.total", "c9b3c38247f7", "الإجمالي"],
-      ["cart.total-incl", "6cf910e0cb08", "شامل GST"],
-      ["cart.total-incl-bar", "12ca46fffc64", "الإجمالي شاملًا GST"],
+      ["cart.total-incl", "eee7b09303fb", "شامل GST إن وُجدت"],
+      ["cart.total-incl-bar", "05b15dd5dee7", "الإجمالي شاملًا GST إن وُجدت"],
       ["cart.blocked-title", "6e84f55c4297", "لم يتم بلوغ الحد الأدنى للطلب"],
       ["cart.blocked-seller", "ff9bde8d8565", "{seller}: أضف {amount} أخرى أو أزل منتجاته."],
       ["cart.blocked-drawer", "d501ccef50bf", "لم يبلغ {seller} الحد الأدنى للطلب."],
@@ -7949,7 +7957,7 @@
       ["assistant.price-from", "174fc8f831e3", "ابتداءً من {price}"],
       ["assistant.special-price", "7d8e66dae8cc", "سعر خاص"],
       ["assistant.regular-price", "222eb99edf00", "السعر العادي"],
-      ["assistant.including-gst", "82e756a65f7c", "شامل GST"],
+      ["assistant.including-gst", "cf94447d1b15", "شامل GST إن وُجدت"],
       ["assistant.declared-chip", "09cd83dec8bf", "{name} · تصريح البائع"],
       ["assistant.store-label", "f35f08b73c77", "المتاجر"],
       ["assistant.store-tag", "ee7da936b5cb", "المتجر"],
@@ -8264,8 +8272,8 @@
       ["coming-soon.pages.sell-guidelines", "2958d918d5d0", "إرشادات البائعين"],
       [
         "seo.descriptions.home",
-        "c86faee2e432",
-        "تسوّق من بائعي الأطعمة المحليين في سلة واحدة على {store}. جميع الأسعار تشمل GST."
+        "529437d61840",
+        "تسوّق من بائعي الأطعمة المحليين في سلة واحدة على {store}. جميع الأسعار تشمل GST إن وُجدت."
       ],
       [
         "seo.descriptions.category",
@@ -8348,8 +8356,8 @@
       ["seo.descriptions.coming-soon", "e2e2860a68b2", "{name}: قريبًا على {store}."],
       [
         "seo.descriptions.offers",
-        "cc7239261e4d",
-        "منتجات بعروض خاصة الآن من البائعين المحليين على {store}. جميع الأسعار تشمل GST."
+        "420a8c4be3b9",
+        "منتجات بعروض خاصة الآن من البائعين المحليين على {store}. جميع الأسعار تشمل GST إن وُجدت."
       ],
       [
         "seo.descriptions.cookies",

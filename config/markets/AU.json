@@ -489,7 +489,8 @@
     "sellerMemberLimit": 25,
     "socialSignIn": {
       "google": {
-        "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/google/callback"
+        "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/google/callback",
+        "oneTap": false
       },
       "facebook": {
         "redirectUri": "https://www.mondapac.com.au/api/identity/customer/social/facebook/callback"
@@ -504,6 +505,7 @@
   "sellers": {
     "minimumOrderMax": 100000,
     "taxEvidenceRetentionDays": 1827,
+    "taxRegistrationGate": { "enforced": false },
     "storeHours": {
       "periodsPerDayMax": 4,
       "specialDaysMax": 60,
