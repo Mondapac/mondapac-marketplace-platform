@@ -1,12 +1,12 @@
-// The order emails of the seller and the helpers of all order emails (Phase 6 package 1, owner decision
-// Q10). The customer's mails are composed in application/customer-order-mail.ts. The texts are plain; the
+// The helpers of all order emails (Phase 6 package 1, owner decision Q10). The mails are composed in
+// application/customer-order-mail.ts and application/seller-mails.ts. The texts are plain; the
 // mail transport lays them out by the email standard and HTML-escapes every value it puts in the
 // HTML part, so user-entered text (product names) cannot become markup. A name is still flattened to one line without control or format characters, so it cannot break
-// the layout of the message. The texts live in `message-templates.ts`.
+// the layout of the message.
 
 import { minorUnitExponent, numberLocale } from '@mondapac/shared-kernel';
 import type { Money } from '@mondapac/shared-kernel';
-import { renderTemplate, type MessageFamily } from './message-templates';
+import type { MessageFamily } from './message-templates';
 
 export interface MailLine {
   /** The product name as the seller entered it, or null when catalog has none. */
@@ -37,20 +37,6 @@ export function plainLine(value: string | null): string {
 /** One product of an order in the items list of a mail: `- <name> x <quantity>`. */
 export const lineText = (line: MailLine): string => `- ${plainLine(line.name)} x ${line.quantity}`;
 
-/** The seller's "New order": the reference and the seller's own lines. No customer data. */
-export function sellerNewOrderMail(input: {
-  /** The seller order's reference (`MP-7K3D-9QXA-2`). */
-  readonly reference: string;
-  readonly lines: readonly MailLine[];
-  readonly locale?: string;
-}): ComposedMail {
-  const { subject, text, family } = renderTemplate('seller-new-order', input.locale ?? 'en', {
-    reference: input.reference,
-    items: input.lines.map(lineText).join('\n'),
-  });
-  return { subject, text, family };
-}
-
 /**
  * A link as it may go into a mail: an absolute `https` URL with no credentials, no space or
  * control character and at most 500 characters, re-serialised; anything else is null. A mail is
@@ -66,18 +52,6 @@ export function httpsLink(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
-}
-
-/** The seller's "Payment dispute" notice: the order reference only. No reason, amount or buyer data. */
-export function sellerOrderDisputedMail(input: {
-  /** The order's reference as people see it (`MP-7K3D-9QXA`). */
-  readonly reference: string;
-  readonly locale?: string;
-}): ComposedMail {
-  const { subject, text, family } = renderTemplate('seller-order-disputed', input.locale ?? 'en', {
-    reference: input.reference,
-  });
-  return { subject, text, family };
 }
 
 /**

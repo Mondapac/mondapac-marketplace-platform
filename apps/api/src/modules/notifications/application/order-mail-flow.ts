@@ -10,7 +10,7 @@ import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import { SELLER_UNAVAILABLE_REASON } from '../../ordering';
 import type { OrderingFacade, OrderNotice } from '../../ordering';
-import { sellerNewOrderMail, sellerOrderDisputedMail, type MailLine } from '../domain/order-mail';
+import type { MailLine } from '../domain/order-mail';
 import { buyerLanguage } from './buyer-texts';
 import {
   itemUnavailableRefundMail,
@@ -23,6 +23,7 @@ import {
   orderShippedMail,
 } from './customer-order-mail';
 import type { NotificationsPolicy } from './ports/notifications-policy';
+import { sellerNewOrderMail, sellerOrderDisputedMail } from './seller-mails';
 import { messageOf } from './typed-mail';
 
 export interface OrderMailDependencies {
@@ -226,6 +227,7 @@ export async function sendSellerNewOrders(
       sellerOrder.lines.map((line) => line.offerId),
     ),
   );
+  const edited = await deps.mailTexts.inForce(context.market);
   let sent = 0;
   let failed = false;
   for (const sellerOrder of order.value.sellerOrders) {
@@ -236,21 +238,14 @@ export async function sendSellerNewOrders(
         sellerId: sellerOrder.sellerId,
       });
       if (to === null) continue;
-      const composed = sellerNewOrderMail({
-        reference: sellerOrder.reference,
-        lines: sellerOrder.lines.map((line) => ({
-          name: names.get(line.offerId) ?? null,
-          quantity: line.quantity,
-        })),
-        locale: deps.policy.formatLocale(context.market),
-      });
+      const lines = sellerOrder.lines.map((line) => ({
+        name: names.get(line.offerId) ?? null,
+        quantity: line.quantity,
+      }));
       await deps.transport.send({
-        mail: 'notifications.seller-new-order',
+        ...sellerNewOrderMail({ reference: sellerOrder.reference, lines }, edited),
         to,
         from: deps.policy.mailSender(context.market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: context.market.marketId,
       });
       sent += 1;
@@ -290,18 +285,15 @@ export async function sendSellerOrderDisputed(
   const part = order.value.sellerOrders.find(
     (sellerOrder) => sellerOrder.sellerId === input.sellerId,
   );
-  const composed = sellerOrderDisputedMail({
-    reference: part?.reference ?? order.value.reference,
-    locale: deps.policy.formatLocale(context.market),
-  });
+  const composed = sellerOrderDisputedMail(
+    { reference: part?.reference ?? order.value.reference },
+    await deps.mailTexts.inForce(context.market),
+  );
   // A send failure throws: the outbox retries the delivery; the hold is already placed.
   await deps.transport.send({
-    mail: 'notifications.seller-order-disputed',
+    ...composed,
     to,
     from: deps.policy.mailSender(context.market),
-    subject: composed.subject,
-    text: composed.text,
-    family: composed.family,
     marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });

@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { noProductYetMail } from '../../domain/seller-first-days-mail';
 import type { ApprovedSeller } from '../ports/seller-first-days.repository';
 import {
   ownerAddress,
@@ -10,6 +9,7 @@ import {
   sendTo,
   type SellerFirstDaysDependencies,
 } from '../seller-first-days-flow';
+import { noProductYetMail } from '../seller-mails';
 
 const DAY_HOURS = 24;
 /** The reminder goes out this many days after the approval; one that is a week late is not sent. */
@@ -148,10 +148,7 @@ export class SendNoProductReminders extends UseCase<
             deps,
             context,
             to,
-            noProductYetMail({
-              panelUrl,
-              locale: deps.policy.formatLocale(market),
-            }),
+            noProductYetMail({ panelUrl }, await deps.mailTexts.inForce(market)),
           );
           outcomes.sent += 1;
         }

@@ -1,0 +1,413 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`first-product-live is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "ce28087a4c2dce85babe71d5ed5b272000c5e4aa40a4ad37dd81b0e5a61de275",
+  "subject": "Your first product is live on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your first product is live
+
+Customers can now find it on Mondapac.
+
+Product: Medjool dates, 1 kg
+
+Keep your stock up to date, because customers can only order what you have in stock. We'll email you when you get an order.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`first-product-live:no-name is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "8524c69c93c1308732379e5b71c65af71b116898432cd5f7c67f1aac0f84faba",
+  "subject": "Your first product is live on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your first product is live
+
+Customers can now find it on Mondapac.
+
+Keep your stock up to date, because customers can only order what you have in stock. We'll email you when you get an order.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`first-product-live:odd is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "256662847fcd347e45c6b212271d3e0ecc7bdcad1b113c487da91583812d1349",
+  "subject": "Your first product is live on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your first product is live
+
+Customers can now find it on Mondapac.
+
+Product: Büyük {reference} <b> & "Sons": No. 5 $& Bcc: x
+
+Keep your stock up to date, because customers can only order what you have in stock. We'll email you when you get an order.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`new-order is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "de4b92372ba3087f97396fe5f9ef82993753f5356e28c7f92362a23d7063b30c",
+  "subject": "New order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+New order
+
+You have a new paid order to prepare.
+
+Order reference: MP-7K3D-9QXA-2
+
+Items:
+- Saffron threads, 4 g x 1
+- Loose black tea, 500 g x 2
+
+Open your seller panel to see the order and record the shipment.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`new-order:odd is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "9c22217b1d079721afd5725b0cd1b05e745c9434f200b437b4af7faee306ef36",
+  "subject": "New order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+New order
+
+You have a new paid order to prepare.
+
+Order reference: MP-7K3D-9QXA-2
+
+Items:
+- Büyük {reference} <b> & "Sons": No. 5 $& Bcc: x x 12
+- Item x 1
+
+Open your seller panel to see the order and record the shipment.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`no-product-yet is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "54ac725f897c295e04f14752c42feaca41e42bb99db35a9d565e79ed2d278b75",
+  "subject": "Add your first product on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Add your first product
+
+Your store is approved, but it has no products yet. Customers can't buy from you until your first product is live.
+
+Add a product in your seller panel and submit it for review. After we approve it, you'll see a notification in your panel, not an email. Come back then and submit its offer, so it can go on sale.
+
+This is the only reminder we send about this.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`offer-queue:age is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "06eb7f9b3ee80e5f9434c2df4fe4c7a4d152065ad28c22cd66b58425bd6da209",
+  "subject": "Offer review queue is behind (AU): oldest waited 25 business hours",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Offer review queue is behind
+
+The oldest Offer has waited more than 24 business hours, the limit in Settings.
+
+Market: AU
+Offers waiting: 1
+Oldest Offer has waited: at least 25 business hours
+
+In the admin panel, open Catalogue requests and choose the Offers tab.
+
+You get this email because you can approve Offers in this Market.
+You get one email each time the queue goes past a limit. The next one comes only after the queue is back within both limits in Settings > Catalogue > Offer review > Queue alert.
+Business hours are Monday to Friday, Market time.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`offer-queue:both is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "40e060225dd3643cfd0a9ae59ad5170eeebb0cc9cb8c04c2b0dad252a4878e45",
+  "subject": "Offer review queue is behind (AU): 2 Offers waiting, oldest 1 business hour",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Offer review queue is behind
+
+More than 1 Offer is waiting, and the oldest has waited more than 1 business hour (the limits in Settings).
+
+Market: AU
+Offers waiting: 2
+Oldest Offer has waited: at least 1 business hour
+
+In the admin panel, open Catalogue requests and choose the Offers tab.
+
+You get this email because you can approve Offers in this Market.
+You get one email each time the queue goes past a limit. The next one comes only after the queue is back within both limits in Settings > Catalogue > Offer review > Queue alert.
+Business hours are Monday to Friday, Market time.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`offer-queue:size is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "3d88a7fe7680b33cbf0b96688fb195c4f56c984d5997420d9e0d840e3f30bf59",
+  "subject": "Offer review queue is behind (AU): 51 Offers waiting",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Offer review queue is behind
+
+More than 50 Offers are waiting, the limit in Settings.
+
+Market: AU
+Offers waiting: 51
+Oldest Offer has waited: less than 1 business hour
+
+In the admin panel, open Catalogue requests and choose the Offers tab.
+
+You get this email because you can approve Offers in this Market.
+You get one email each time the queue goes past a limit. The next one comes only after the queue is back within both limits in Settings > Catalogue > Offer review > Queue alert.
+Business hours are Monday to Friday, Market time.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-disputed is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "a5ae6f267cb7e7d026cd3e4c032321fe71c2d271d4e4378058d062bf061f0a5e",
+  "subject": "Payment dispute on an order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Payment dispute
+
+A payment on order MP-7K3D-9QXA-2 was disputed. Your share of this order is on hold until the dispute is closed.
+
+Open your seller panel to see the order.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seo-indexing:off is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "3a4e364d47fe6ca80923e6226de343982e806e893abf5137e7ade52fb1dc9128",
+  "subject": "Search engine listing turned off (ZZ)",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Search engine listing turned off
+
+An admin asked search engines to stop listing the buyer site. Pages already listed drop out over the next days or weeks.
+
+Market: ZZ
+SEO settings version: 12
+
+In the admin panel, open Settings > Storefront > SEO. Its history shows who made the change.
+
+You get this email because you can change the search engine settings in this Market.
+If you did not expect this change, check it with your team now.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`seo-indexing:on is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "3a797d7cb1970b6c6cfad180b34112bea1b27d312301fe07713298df111f42c0",
+  "subject": "Search engine listing turned on (AU)",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Search engine listing turned on
+
+An admin let search engines such as Google list the buyer site. It takes effect only where the server allows listing and the site shows no sample data.
+
+Market: AU
+SEO settings version: 7
+
+In the admin panel, open Settings > Storefront > SEO. Its history shows who made the change.
+
+You get this email because you can change the search engine settings in this Market.
+If you did not expect this change, check it with your team now.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`support-message is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "412759c2c31a5ad630edc325c106bc5ff1d0e6e98481caec16377e7f53c30cba",
+  "subject": "Contact form: Order problem, order MP-7K3D-9QXA",
+  "text": "MONDAPAC
+--------------------------------------------
+
+New message from the contact form
+
+A shopper sent this message from the Contact support page. Reply to them at the email address below.
+
+Name: Sara Ahmadi
+Email: sara@example.com
+Order number: MP-7K3D-9QXA
+Topic: Order problem
+
+Message:
+One jar arrived broken.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`support-message:no-order is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "d630d30f38735ca89c048f1dc20147e92af4ef650db42d66f0488ba07b70eb1b",
+  "subject": "Contact form: Something else",
+  "text": "MONDAPAC
+--------------------------------------------
+
+New message from the contact form
+
+A shopper sent this message from the Contact support page. Reply to them at the email address below.
+
+Name: Sara Ahmadi
+Email: sara@example.com
+Order number: Not given
+Topic: Something else
+
+Message:
+One jar arrived broken.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`support-message:odd is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "2b71d5a3fb9c306c7193b266ae3ac84e608721a7c53fdfbcd156042cd4b4ac6b",
+  "subject": "Contact form: Order problem, order MP-7K3D-9QXA",
+  "text": "MONDAPAC
+--------------------------------------------
+
+New message from the contact form
+
+A shopper sent this message from the Contact support page. Reply to them at the email address below.
+
+Name: Büyük {reference} <b> & "Sons": No. 5 $&
+Email: sara@example.com
+Order number: MP-7K3D-9QXA
+Topic: Order problem
+
+Message:
+Hello,
+
+It came late {name} $&, and one <b>jar</b> & "lid" was broken.
+
+Thank you
+Sara
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;

@@ -17,16 +17,6 @@ export const SUPPORT_TOPICS = [
 ] as const;
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
 
-const TOPIC_LABEL: Readonly<Record<SupportTopic, string>> = {
-  'order-problem': 'Order problem',
-  delivery: 'Delivery',
-  refund: 'Refund',
-  account: 'Account',
-  certificates: 'Certificates',
-  selling: 'Selling on Mondapac',
-  other: 'Something else',
-};
-
 export const SUPPORT_MESSAGE_LIMITS = {
   name: 100,
   email: 254,
@@ -119,35 +109,4 @@ export function parseSupportMessage(
     return { ok: false, problems };
   }
   return { ok: true, value: { name, email, orderReference, topic, message } };
-}
-
-export interface SupportMessageMail {
-  readonly subject: string;
-  readonly text: string;
-}
-
-/** The mail to the support team (family `account`). */
-export function supportMessageMail(message: SupportMessage): SupportMessageMail {
-  const topic = TOPIC_LABEL[message.topic];
-  const subject =
-    message.orderReference === null
-      ? `Contact form: ${topic}`
-      : `Contact form: ${topic}, order ${message.orderReference}`;
-  return {
-    subject,
-    text: [
-      'New message from the contact form',
-      '',
-      'A shopper sent this message from the Contact support page. Reply to them at the email address below.',
-      '',
-      `Name: ${message.name}`,
-      `Email: ${message.email}`,
-      `Order number: ${message.orderReference ?? 'Not given'}`,
-      `Topic: ${topic}`,
-      '',
-      'Message:',
-      message.message,
-      '',
-    ].join('\n'),
-  };
 }

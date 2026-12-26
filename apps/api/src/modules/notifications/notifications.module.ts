@@ -588,6 +588,7 @@ const SELLER_FIRST_DAYS_PORTS: readonly [keyof SellerFirstDaysDependencies, Inje
   ['sellers', SELLERS_FACADE],
   ['identity', IDENTITY_FACADE],
   ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
   ['clock', CLOCK],
 ];
@@ -742,12 +743,14 @@ const OFFER_QUEUE_BACKLOG_PORTS: readonly [keyof OfferQueueBacklogDependencies, 
     ['clock', CLOCK],
     ['identity', IDENTITY_FACADE],
     ['transport', MAIL_TRANSPORT],
+    ['mailTexts', MAIL_TEXTS],
   ];
 
 const SEO_INDEXING_MAIL_PORTS: readonly [keyof SeoIndexingMailDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['identity', IDENTITY_FACADE],
   ['transport', MAIL_TRANSPORT],
+  ['mailTexts', MAIL_TEXTS],
   ['policy', NOTIFICATIONS_POLICY],
 ];
 
@@ -847,11 +850,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: SendSupportMessage,
-      inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), MAIL_TRANSPORT],
+      inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), MAIL_TRANSPORT, MAIL_TEXTS],
       useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
         new SendSupportMessage(gate, {
           ...Object.fromEntries(PORTS.map(([name], index) => [name, values[index]])),
           transport: values[PORTS.length],
+          mailTexts: values[PORTS.length + 1],
         } as unknown as SupportMessageDependencies),
     },
     orderMailProvider(SendOrderConfirmationMail),

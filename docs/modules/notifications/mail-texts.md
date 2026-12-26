@@ -1,9 +1,9 @@
 # Mail registry and typed parts
 
-Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
+Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.2, 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
 registry. Every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
-of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4). No text of a mail changed. PR 0.2 added
+of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and the seven of `notifications` to sellers, admins and support (2.2). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
 them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
@@ -98,6 +98,23 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
+
+The seven mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
+(four) and `admin-mails.ts` (the two alerts and the contact form):
+
+- Locked (`condition`): the dispute mail's subject, heading and what is on hold, that a new order is paid, that buyers can only order what is in
+  stock, where the store stands and what follows our review (`seller-no-product-yet`), what we email and how often, why an admin gets an
+  alert, and that support answers a shopper at the address in the mail (a reply to the mail itself reaches nobody). Locked (`safety`): "If you did not expect this change" of `seo-indexing-changed`.
+- `{headline}` and `{summary}` of the two alerts, `{state}` ("on" or "off") and `{about}` of the contact form ("Refund, order MP-…") are English
+  phrases of the code. The editor shows them with their sample.
+- `paragraphs: 'fixed'`: `seller-order-disputed` and `seo-indexing-changed`. A paragraph beside the hold or the warning could undo it.
+- Marked `keep`: the opening of `seller-first-product-live` and `support-message`, and the next step of `seller-no-product-yet`.
+- The message of the contact form is the shopper's own text: locked, a paragraph for each line, and no added paragraph can stand beside it.
+- The layout no longer reads what a person typed (a product name, the name and the message of the contact form). Before, a line
+  "Label: link" could become our button, "Label: value" a fact, and what followed a line `--` in a message was cut off, also in the plain
+  text. All of it is now shown as typed. The three mails with such words have the footer line as a part, so "reply to this email" in
+  them no longer changes it.
+- `mail-text-changed` (view-only) still has no parts: its text is in `domain/message-templates.ts`.
 
 ## Edited texts (ADR-0075)
 
@@ -301,7 +318,7 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
   (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
-- **2.1, 2.2.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
+- **2.1.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
 - **Seller mails** (2.x): give a part `holdsNext` when what follows belongs to it, so that no added paragraph can stand between them.
 - **Claims in certificate mails.** The content rules do not know "Your offers now show the badge" (no certification word in it), so the
