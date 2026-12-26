@@ -92,6 +92,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'catalog.diet-review-intake',
       // ... and (DA2 part 4) set the "last verified" date of changed food facts.
       'catalog.food-verification-intake',
+      // Seller sign-up PR 0.6b: what follows the purge of an abandoned application.
+      'catalog.purge-seller-drafts',
       // Catalog slice 12: tag re-evaluation from certification events (design 5.5, 9.5);
       // certification slice 14 adds the type-wide causes, slice 15 the manufacturer endings.
       'catalog.reevaluate-on-claim-policy-changed',
@@ -314,6 +316,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.settle-cancelled-credit',
       // Net revenue PR 1.3: the Stripe fee of a paid order is queued to be read.
       'payments.enqueue-fee-read',
+      // Seller sign-up PR 0.6b: what follows the purge of an abandoned application.
+      'pricing.purge-seller-prices',
       // Risk-based Offer approval slice 6: pricing's R4 flag reaches catalog's post-publication list.
       'pricing.refer-offer-for-post-review',
       'pricing.retire-series-for-removed-offer',
@@ -413,6 +417,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.create-file',
       // Multi-culture package 3a: certificate ends (M2) and catalog's approvals-invalidated (N1).
       'sellers.demote-on-culture-approvals-invalidated',
+      // Seller sign-up PR 0.6b: what follows the purge of an abandoned application.
+      'sellers.erase-purged-acceptances',
+      'sellers.erase-purged-access',
       'sellers.recheck-cultures-on-certificate-expired',
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',
@@ -588,6 +595,12 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-handled-allergens-changed',
     ]);
     // ... and a seller that its tax registration closed for buying or opened (tax section PR 0.6).
+    expect(subscriptions.subscribersOf('sellers.seller-file-purged.v1')).toEqual([
+      'catalog.purge-seller-drafts',
+      'pricing.purge-seller-prices',
+      'sellers.erase-purged-acceptances',
+      'sellers.erase-purged-access',
+    ]);
     expect(subscriptions.subscribersOf('sellers.buying-gate-changed.v1')).toEqual([
       'search.index-buying-gate-changed',
     ]);

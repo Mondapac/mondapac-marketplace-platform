@@ -105,9 +105,9 @@ describe('the checked-in starting texts', () => {
     expect(words).toContain('Decisions where our systems play a large part');
   });
 
-  it('keeps the AU Cookie policy a draft until a lawyer has approved it', () => {
+  it('keeps the AU Cookie policy a draft until a person has removed the DRAFT line', () => {
     const texts = Object.values(textsOf(seeds.AU!.cookies)).join(' ');
-    expect(texts).toContain('{{DRAFT for legal review, drafted with AI.');
+    expect(texts).toContain('{{DRAFT. Check this text once more');
   });
 
   it('names in the AU legal drafts the periods the software keeps', () => {

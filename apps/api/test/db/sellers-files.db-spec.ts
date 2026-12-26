@@ -453,7 +453,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
     ).rejects.toMatchObject({ code: '23503' });
     await expect(
       sql.query('DELETE FROM sellers.seller_files WHERE seller_id = $1', [sellerId]),
-    ).rejects.toMatchObject({ code: '42501' });
+    ).rejects.toMatchObject({ code: '23001' });
     await expect(
       sql.query('UPDATE sellers.seller_files SET version = 0 WHERE seller_id = $1', [sellerId]),
     ).rejects.toMatchObject({ code: '23514', constraint: 'seller_files_version_check' });
@@ -2543,7 +2543,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         );
         await expect(
           sql.query('DELETE FROM sellers.register_checks WHERE seller_id = $1', [sellerId]),
-        ).rejects.toMatchObject({ code: '42501' });
+        ).rejects.toMatchObject({ code: '23001' });
       });
 
       describe('PrismaRegisterCheckRepository', () => {

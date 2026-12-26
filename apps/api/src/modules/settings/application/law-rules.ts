@@ -150,6 +150,21 @@ function cancelNotice(
     : LAW_RULES[version.rule].noticeHours(version.values, back);
 }
 
+/** Whether cancelling concerns the other admins too: it takes something away, or nobody can read whether it does. */
+function cancelIsRisky(
+  versions: readonly LawRuleVersion[],
+  version: LawRuleVersion,
+  starting: AnyLawRuleValues | null,
+): boolean {
+  const unreadable = (id: Id<'LawRuleVersion'>) =>
+    (versions.find((one) => one.id === id)?.values ?? null) === null;
+  return (
+    version.values === null ||
+    (version.followsId !== null && unreadable(version.followsId)) ||
+    cancelNotice(versions, version, starting) > 0
+  );
+}
+
 /** Why a change cannot be cancelled now; null: it can. */
 function cancelIssue(
   versions: readonly LawRuleVersion[],
@@ -503,7 +518,7 @@ export function cancelLawRuleChange(
     const starting = deps.marketOf(context).starting[version.rule];
     const issue = cancelIssue(versions, version, starting, now);
     if (issue !== null) return err(issue);
-    const risky = cancelNotice(versions, version, starting) > 0;
+    const risky = cancelIsRisky(versions, version, starting);
     if (risky && (await needsSecondAdmin(deps, context))) {
       return err({ code: 'tax.second-admin-no-step' });
     }

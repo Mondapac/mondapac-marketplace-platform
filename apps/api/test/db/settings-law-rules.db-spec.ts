@@ -107,8 +107,8 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
         expect(await fits({ ...values('min'), [name]: min - 1 })).toBe(false);
         expect(await fits({ ...values('min'), [name]: String(min) })).toBe(false);
         expect(await fits({ ...values('min'), [name]: min + 0.5 })).toBe(false);
-        const others = Object.entries(values('min')).filter(([key]) => key !== name);
-        expect(await fits(Object.fromEntries(others))).toBe(false);
+        const rest = Object.entries(values('min')).filter(([field]) => field !== name);
+        expect(await fits(Object.fromEntries(rest))).toBe(false);
       }
       expect(await fits({ ...values('min'), extra: 1 })).toBe(false);
       expect(await fits([1])).toBe(false);
@@ -212,6 +212,31 @@ describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) 
     await other.end();
     await app.query(end, [code, second]);
     await app.query(end, [code, first.id]);
+  });
+
+  it('lets no change follow one that is being cancelled', async () => {
+    const first = versionOf();
+    await add(first);
+    const other = new Client({ connectionString: testDatabaseUrl() });
+    await other.connect();
+    await other.query('BEGIN');
+    await other.query(
+      `UPDATE ${TABLE} SET cancelled_at = clock_timestamp(), cancelled_by = scheduled_by,
+       cancel_reason = reason WHERE market_id = $1 AND id = $2`,
+      [code, first.id],
+    );
+    const following = insert({
+      id: ids.next(),
+      starts_at: first.startsAt.add({ hours: 1 }),
+      follows_id: first.id,
+    }).then(
+      () => null,
+      (error: { code?: string }) => error.code,
+    );
+    expect(await Promise.race([following, sleep(300)])).toBe('waits');
+    await other.query('COMMIT');
+    expect(await following).toBe(RESTRICT);
+    await other.end();
   });
 
   it('takes a cancellation now only, never one of another day', async () => {
