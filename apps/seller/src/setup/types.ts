@@ -33,6 +33,16 @@ export type SellerStatus =
   | 'suspended'
   | 'file-check-needed';
 
+/** One detail a reviewer asked to change. Part and reason are codes; a newer API may know more. */
+export interface RequestedChange {
+  readonly part: string;
+  readonly reason: string;
+  /** The reviewer's own text, plain text; the API sends it to the Seller Owner only. */
+  readonly note: string | null;
+  /** Whether the draft has another value than the one sent; left out by an older API. */
+  readonly changed?: boolean;
+}
+
 export interface MyFile {
   readonly version: number;
   readonly status: SellerStatus;
@@ -41,6 +51,14 @@ export interface MyFile {
    * whose rejected seller reads `changes-needed` while it may.
    */
   readonly mayApplyAgain?: boolean | null;
+  /**
+   * What the reviewer asked to change since the last submission; null when nothing is asked, and left
+   * out by an older API.
+   */
+  readonly changesRequested?: {
+    readonly requestedAt: string;
+    readonly changes: readonly RequestedChange[];
+  } | null;
   readonly submission: {
     readonly revisionNo: number;
     readonly submittedAt: string;

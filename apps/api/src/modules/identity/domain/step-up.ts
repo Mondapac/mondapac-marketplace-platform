@@ -88,6 +88,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.reviews.change',
   'settings.seller-sign-up.change',
   'settings.sign-in-methods.change',
+  'settings.tax-control.change',
   'shipping.courier-invoice.confirm',
   'shipping.courier-invoice.enter-gst',
   'shipping.courier-invoice.void',

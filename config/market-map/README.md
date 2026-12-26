@@ -25,4 +25,5 @@ Run it after a change of `config/postal-areas`, `config/council-areas` or `shipp
 `pnpm boundaries` (CI) compares the committed files with their sources.
 
 Sources and licences travel in each file (`sources`, `attribution`) and in the NOTICE files of the two
-source folders. AU: Australian Bureau of Statistics, CC BY 4.0. The credit must be visible on the map.
+source folders. AU: Australian Bureau of Statistics (postcodes) and Geoscape Australia through Geoscience Australia
+(councils), both CC BY 4.0. The credit must be visible on the map.

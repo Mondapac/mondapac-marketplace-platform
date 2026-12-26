@@ -4,18 +4,27 @@ Council boundaries, one folder per Market (ADR-0074 decision 5). `scripts/market
 reads them to say which council each postcode belongs to; nothing reads them at run time. A Market
 without a folder has no council table on the seller map, and everything else works.
 
-**No Market has a file yet.** For AU the source is chosen and its licence allows our use, but it could
-not be downloaded: the Australian Bureau of Statistics and data.gov.au are both closed until 4 January 2027
-(FE-20261225-seller-map-council-boundaries). A copy from an unofficial site was not taken.
+| Market | File | Source | Licence |
+|---|---|---|---|
+| AU | `AU/council-areas.geojson` | Geoscience Australia (Digital Atlas of Australia): Local Government Area, Geoscape Administrative Boundaries, May 2025 | CC BY 4.0 |
 
-| Market | Source | Licence |
-|---|---|---|
-| AU (to come) | Australian Bureau of Statistics, ASGS Edition 3, Local Government Areas | CC BY 4.0 |
+The full notice travels with the data in `AU/NOTICE.md`. The licence stands in the service's own description
+("Geoscience Australia is providing this data to the public under a Creative Commons Attribution 4.0 license"), read on
+26 December 2026.
 
-Official places of the AU source: `https://geo.abs.gov.au/arcgis/rest/services/ASGS2024/LGA/MapServer` and the
-data set "ASGS Edition 3 (2021 - 2025) Non ABS Structures" of data.gov.au. The licence stands in the service's own
-metadata ("Creative Commons Attribution 4.0 International") and on the data set's page, both read on 25 December 2026.
-The bureau says its shapes approximate the legal borders and are for statistical use; grouping seller counts is that.
+564 areas, about 7 MB; 512 of them hold a postcode. Canberra and Norfolk Island (2899) have no council here, so their postcodes have none. A postcode
+across a border goes by area, not by people: 2611 (Weston Creek in Canberra, and much of the mountains) falls to
+Snowy Valleys Council, and 2880 (Broken Hill, and the outback around it) to "Unincorporated - Far West Area".
+
+## Making or replacing a file
+
+```
+node scripts/market-map/fetch-council-areas.mjs AU
+node scripts/market-map/build-market-map.mjs AU
+```
+
+The first needs the source host (AU: `services-ap1.arcgis.com`) and `npx` (mapshaper, pinned in the script). Run it only
+to adopt a new edition or to add a Market, and review the diff (one council per line) in a pull request.
 
 ## Format
 

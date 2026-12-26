@@ -126,6 +126,7 @@ import {
 } from '../application/ports/offer-review-flags.repository';
 import { PrismaOfferReviewFlagsRepository } from './prisma-offer-review-flags.repository';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { TAX_CONTROLS, type TaxControls } from '../application/ports/tax-controls';
 import {
   ORDER_ALERTS_REPOSITORY,
   type OrderAlertsRepository,
@@ -814,6 +815,14 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: MARKET_HOURS_SOURCE,
     inject: [SETTINGS_FACADE],
     useFactory: (settings: SettingsFacade): MarketHoursSource => new SettingsMarketHours(settings),
+  },
+  {
+    provide: TAX_CONTROLS,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TaxControls => ({
+      differenceDays: (context) => settings.taxDifferenceDays(context),
+      secondAdmin: (context) => settings.taxSecondAdmin(context),
+    }),
   },
   {
     // The Market's Order alerts of the admin Settings (panel sound phase 1).

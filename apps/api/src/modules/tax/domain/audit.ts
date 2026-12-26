@@ -21,9 +21,9 @@ const DRAFT = {
   /** Null: it starts as soon as it is scheduled. */
   startsAt: auditField.optional(auditField.instant()),
 };
-/** One admin approves with a two-step code; a second admin comes with tax section PR 1.1. */
+/** Who approved with a two-step code: the admin who prepared the version, or another one. */
 const APPROVED = {
-  decision: auditField.enumOf(['single-admin'] as const),
+  decision: auditField.enumOf(['single-admin', 'second-admin'] as const),
   reasonGiven: auditField.boolean(),
   stepUpSessionId: auditField.id(),
   stepUpVerifiedAt: auditField.instant(),

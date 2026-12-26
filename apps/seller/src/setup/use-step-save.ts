@@ -41,6 +41,7 @@ export function useStepSave({
   csrfToken,
   inputs,
   unsaved,
+  next = nextHref(step),
 }: {
   readonly step: DetailStepKey;
   /** The version of the file the page shows. */
@@ -50,6 +51,8 @@ export function useStepSave({
   readonly inputs: (path: string) => boolean;
   /** How many parts of the step hold something that is not saved: leaving the page then asks first. */
   readonly unsaved: number;
+  /** Where a saved step goes on to; left out: the next step. */
+  readonly next?: string;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -160,10 +163,10 @@ export function useStepSave({
     return !refused && !stopped;
   }
 
-  /** Opens the next step, whose heading takes the focus. */
+  /** Opens the next page, whose heading takes the focus. */
   function goOn() {
     expectNextHeading();
-    router.push(nextHref(step));
+    router.push(next);
   }
 
   /** The input of these paths has another value now: what was wrong with the old one goes away. */

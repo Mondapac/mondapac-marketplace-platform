@@ -44,6 +44,7 @@ import { TaxEvidenceUpload } from '../application/use-cases/tax-evidence-upload.
 import { TaxRegistrationApply } from '../application/use-cases/tax-registration-apply.use-case';
 import { TaxRegistrationCheck } from '../application/use-cases/tax-registration-check.use-case';
 import { TaxRegistrationDraftPrepare } from '../application/use-cases/tax-registration-draft.use-case';
+import { TaxReadinessRead } from '../application/use-cases/tax-readiness.use-case';
 import { TaxRegistrationRead } from '../application/use-cases/tax-registration-read.use-case';
 import { errorOf, fail, type MyFileError } from './my-file.answer';
 import { parseEmptyBody } from './my-file.body';
@@ -55,6 +56,7 @@ import {
   TaxEvidenceUploadRequest,
   TaxRegistrationAppliedBody,
   TaxRegistrationApplyRequest,
+  TaxReadinessBody,
   TaxRegistrationBody,
   taxRegistrationBody,
   TaxRegistrationDraftBody,
@@ -93,6 +95,7 @@ const TAX_STATUS: Readonly<Record<string, number>> = {
   'tax.period-exists': 409,
   'tax.registration-unchanged': 409,
   'tax.effective-from-range': 409,
+  'tax.second-admin-no-step': 409,
 };
 
 type Failure = { readonly code: string };
@@ -350,7 +353,7 @@ export class SellerTaxRegistrationController {
     description:
       'seller-access.wrong-state, tax.registration-unchanged, tax.period-exists, ' +
       'tax.period-not-found, tax.period-order, tax.effective-from-future, ' +
-      'tax.effective-from-range, conflict.stale',
+      'tax.effective-from-range, tax.second-admin-no-step, conflict.stale',
   })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
@@ -422,6 +425,39 @@ export class SellerTaxRegistrationController {
       marketId: context.market.marketId,
       correlationId: context.correlationId,
     });
+    if (!result.ok) throw refusal(result.error, response);
+    return result.value;
+  }
+}
+
+/**
+ * The sellers of the readiness list on the Tax settings page (tax section PR 1.1): counts only. Two
+ * segments under `sellers/admin`, so it never meets the route of one seller.
+ */
+@ApiTags('sellers')
+@RoutePopulation('admin')
+@ReadsSession()
+@Controller('sellers/admin/tax')
+export class SellerTaxReadinessController {
+  constructor(private readonly read: TaxReadinessRead) {}
+
+  @Get('readiness')
+  @ApiOperation({
+    summary: 'Count the approved sellers without a settled tax answer (admin)',
+    description:
+      'Counts only: never a seller, a number or an answer. Needs the protected ' +
+      'sellers.tax-registration.view.',
+  })
+  @ApiOkResponse({ type: TaxReadinessBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  async counts(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TaxReadinessBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.read.execute(context, {});
     if (!result.ok) throw refusal(result.error, response);
     return result.value;
   }

@@ -28,6 +28,7 @@ import type { BusinessFileRevisionRepository } from '../ports/business-file-revi
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { TaxEvidenceRepository } from '../ports/tax-evidence';
+import type { TaxControls } from '../ports/tax-controls';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
 import type { TaxRegistrationDraft, TaxRegistrationStore } from '../ports/tax-registration.store';
 import { lockedFile } from '../register/register-relookup';
@@ -36,6 +37,7 @@ import {
   adminOnSeller,
   confirmableAnswer,
   logOutcome,
+  secondAdminMissing,
   registerSideOf,
   sameBasis,
   TAX_DRAFT_MINUTES,
@@ -72,6 +74,7 @@ export interface TaxRegistrationApplyDependencies {
   readonly revisions: BusinessFileRevisionRepository;
   readonly taxProfiles: TaxProfileRepository;
   readonly taxRecords: TaxRegistrationStore;
+  readonly taxControls: TaxControls;
   readonly taxEvidence: TaxEvidenceRepository;
   readonly registerChecks: RegisterCheckRepository;
   readonly flags: AdminFlagRepository;
@@ -138,6 +141,9 @@ export class TaxRegistrationApply extends UseCase<
       typeof input.draftId === 'string' ? parseId<'TaxRegistrationChange'>(input.draftId) : null;
     if (id === null || !id.ok) return err({ code: 'tax.draft-not-found' });
     const { accountId, sellerId } = who.value;
+    if (await secondAdminMissing(this.deps, context, accountId)) {
+      return err({ code: 'tax.second-admin-no-step' });
+    }
     try {
       return await this.deps.unitOfWork.run<AppliedTaxChange, TaxRegistrationApplyFailure>(
         context.market,

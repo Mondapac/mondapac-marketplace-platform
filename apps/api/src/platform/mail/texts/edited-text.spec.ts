@@ -96,12 +96,14 @@ describe('an edited mail text', () => {
       ['part.not-removable', 'next-step'],
     ]);
     const added = [{ id: 'added-1', after: 'decision', text: 'Your badge stays for ever.' }];
-    expect(codesOf(mail, { ...same, added })).toEqual([['paragraph.not-allowed', 'added-1']]);
+    const refused = [
+      ['paragraph.not-allowed', 'added-1'],
+      ['content.badge', 'added-1'],
+    ];
+    expect(codesOf(mail, { ...same, added })).toEqual(refused);
     const expiry = 'catalog.certificate-expiry';
     const badge = [{ id: 'added-1', after: 'heading', text: 'Your offers now show the badge.' }];
-    expect(codesOf(expiry, { ...unchanged(expiry), added: badge })).toEqual([
-      ['paragraph.not-allowed', 'added-1'],
-    ]);
+    expect(codesOf(expiry, { ...unchanged(expiry), added: badge })).toEqual(refused);
   });
 
   it.each([
@@ -124,9 +126,11 @@ describe('an edited mail text', () => {
   it('is not asked for when every part of the mail is locked', () => {
     const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
     expect(closed.sort()).toEqual([
+      'catalog.certificate-expiry',
       'certification.decision.approved',
       'certification.decision.revoked',
       'certification.expiry.expired',
+      'certification.expiry.warning',
       'certification.issuer-derecognised',
       'certification.issuer-request.issuer-added',
       'identity.mail.confirm-email-change.customer',

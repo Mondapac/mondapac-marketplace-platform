@@ -1512,8 +1512,8 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         status: 'changes-needed',
         changesRequested: {
           changes: [
-            { part: 'business-name', reason: 'incorrect', note: NOTE },
-            { part: 'slug', reason: 'unclear', note: null },
+            { part: 'business-name', reason: 'incorrect', note: NOTE, changed: false },
+            { part: 'slug', reason: 'unclear', note: null, changed: false },
           ],
         },
       });

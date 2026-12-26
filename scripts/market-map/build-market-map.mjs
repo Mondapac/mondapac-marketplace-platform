@@ -169,11 +169,13 @@ function buildMarketMap(configRoot, market) {
   ].join('\n');
 
   const head = { market, attribution: postal.source.attribution };
+  // The page shows this one line: it credits the councils too, which its tables group by.
+  const credits = [postal.source, ...(councils === undefined ? [] : [councils.source])];
   const files = new Map([
     [
       'outline.json',
       collection(
-        head,
+        { ...head, attribution: credits.map(({ attribution }) => attribution).join('; ') },
         regions.map((region) => ({
           type: 'Feature',
           properties: { region, box: boxes.get(region) },

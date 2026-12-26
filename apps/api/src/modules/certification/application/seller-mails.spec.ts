@@ -50,7 +50,6 @@ describe('the parts of the certificate mails', () => {
         'next-step',
         'You can choose another listed issuer in your seller panel, or contact support.',
       ],
-      ['expiry.warning', 'next-step', 'Open your seller panel to renew it.'],
     ]);
   });
 

@@ -7,6 +7,8 @@ import type {
   MarketContext,
   Result,
 } from '@mondapac/shared-kernel';
+import { secondAdminIssue } from '../../../settings';
+import type { TaxSecondAdmin } from '../ports/tax-second-admin';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { ConsumedStepUp, StepUpProofConsumer } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -59,9 +61,13 @@ export type TaxStepUpFailure =
       readonly actionKey: string;
     };
 
+/** A second admin is required, and a tax change of a category has no step for one yet. */
+export type TaxSecondAdminMissing = { readonly code: 'tax.second-admin-no-step' };
+
 export type CategoryTaxFailure =
   | CategoryWriteFailure
   | TaxStepUpFailure
+  | TaxSecondAdminMissing
   | { readonly code: 'category.parent-not-found' }
   | { readonly code: 'category.tax-rule-unchanged' }
   /** The draft is unknown, used, too old or another admin's. */
@@ -78,11 +84,25 @@ export interface CategoryTaxDependencies {
 
 export interface CategoryTaxDraftDependencies extends CategoryTaxDependencies {
   readonly ids: IdGenerator;
+  readonly secondAdmin: TaxSecondAdmin;
 }
 
 export interface CategoryTaxWriteDependencies extends CategoryTaxDependencies {
   readonly stepUp: StepUpProofConsumer;
+  readonly secondAdmin: TaxSecondAdmin;
   readonly audit: AuditWriter;
+}
+
+/**
+ * While a second admin is required, a tax change of a category is refused: the admin who prepares it is
+ * the one who confirms it (ADR-0073 decision 10.2). Read before the unit (units do not nest).
+ */
+export async function secondAdminMissing(
+  deps: { readonly secondAdmin: TaxSecondAdmin },
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<boolean> {
+  return secondAdminIssue(await deps.secondAdmin.rule(context), accountId, null) !== null;
 }
 
 /** The value a category gives or inherits, for the panel: null code is "the seller must choose". */

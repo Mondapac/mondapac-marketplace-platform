@@ -15,6 +15,8 @@ export const TAX_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'tax.rate-version-start-passed': 409,
   'tax.rate-version-start-taken': 409,
   'tax.rate-version-too-many-drafts': 409,
+  'tax.second-admin-required': 409,
+  'tax.second-admin-waiting': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
   'tax.unavailable': 503,

@@ -39,6 +39,32 @@ model SettingsMarketSettingHistory {
   @@schema("settings")
 }
 
+/// A new value for a tax control (the days to settle a difference, "second admin required") that waits
+/// for its two-step code (ADR-0073 decision 10.1; tax section PR 1.1). The code names this row and
+/// `seenVersion`, so it covers exactly this value. Its content never changes (trigger); it is closed
+/// once. At most one is open per setting (partial unique index in the migration).
+model SettingsTaxSettingProposal {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  tenantId            String    @map("tenant_id")
+  id                  String    @db.Uuid
+  code                String    @db.VarChar(64)
+  value               String    @db.VarChar(16)
+  /// The setting's version the proposal was made on; another change since makes it stale.
+  seenVersion         Int       @map("seen_version")
+  /// The proposer's reason, 1 to 500 trimmed characters (CHECK); never in an audit row or a log.
+  reason              String
+  proposedAt          DateTime  @map("proposed_at") @db.Timestamptz(6)
+  proposedByAccountId String    @map("proposed_by_account_id") @db.Uuid
+  /// open, applied, withdrawn or replaced.
+  state               String    @db.VarChar(16)
+  closedAt            DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedByAccountId   String?   @map("closed_by_account_id") @db.Uuid
+
+  @@id([marketId, id])
+  @@map("tax_setting_proposals")
+  @@schema("settings")
+}
+
 /// One blocked word of the Market, in one language (reviews v2 phase 0, PR 1b; unified blocked words
 /// phase 2 renamed `reviews_blocked_words` and gave each word a category, a source and a note). Every
 /// live word of every language is matched on every text; its category says where it acts and how.

@@ -39,6 +39,7 @@ const base: RateVersion = {
   updatedBy: 'John Smith',
   scheduled: act,
   cancelled: null,
+  blockedBy: null,
 };
 const versions: RateVersion[] = [
   {

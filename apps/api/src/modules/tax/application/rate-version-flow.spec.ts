@@ -36,6 +36,7 @@ import { DiscardRateVersion } from './use-cases/discard-rate-version.use-case';
 import { ListRateVersions } from './use-cases/list-rate-versions.use-case';
 import { ScheduleRateVersion } from './use-cases/schedule-rate-version.use-case';
 import { TryAmount } from './use-cases/try-amount.use-case';
+import { FakeTaxControls } from '../../../../test/support/tax-controls-fakes';
 import { UpdateRateVersion } from './use-cases/update-rate-version.use-case';
 
 // The rate versions of a Market on both Market fixtures: prepare, change, discard, schedule and
@@ -96,6 +97,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
   let codes: string[];
   let refusal: StepUpRefusal | null;
   let deps: TaxDependencies;
+  let taxControls: FakeTaxControls;
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -103,6 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
     entries = [];
     codes = [];
     refusal = null;
+    taxControls = new FakeTaxControls();
     const stepUp: StepUpProofConsumer = {
       consume: (_c, actionKey, subject) => {
         if (refusal !== null) return Promise.resolve(err(refusal));
@@ -119,6 +122,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       registrations: { at: () => Promise.reject(new Error('not asked here')) },
       adminNames: { namesOf: () => Promise.resolve(new Map([[ADMIN, 'Sara']])) },
       stepUp,
+      secondAdmin: taxControls,
       audit: {
         record: (_c, entry) => {
           if (!ACTIONS.has(entry.action)) throw new Error(`unknown action ${entry.action}`);
@@ -208,6 +212,7 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
         createdAt: T0,
         updatedAt: T0,
         updatedBy: 'Sara',
+        blockedBy: null,
         scheduled: null,
         cancelled: null,
       },
@@ -302,6 +307,38 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       inForceId: version.id,
       versions: [{ state: 'in-force' }],
     });
+  });
+
+  it('needs another admin than the one who prepared the draft while two are required', async () => {
+    const OTHER = id<'Account'>(0xae);
+    const other = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        ...{ population: 'admin', accountId: OTHER, sessionId: SESSION, sellerId: null },
+      }),
+      'tax-other-admin-abcd',
+    );
+    const draft = await made();
+    expect((await list()).versions).toMatchObject([{ blockedBy: null }]);
+    taxControls.require(ADMIN, OTHER);
+    expect((await list()).versions).toMatchObject([{ blockedBy: 'tax.second-admin-required' }]);
+    expect((await list(other)).versions).toMatchObject([{ blockedBy: null }]);
+    code_('schedule', draft);
+    expect(await schedule(draft)).toEqual(err({ code: 'tax.second-admin-required' }));
+    taxControls.require(ADMIN);
+    expect(await schedule(draft, {}, other)).toEqual(err({ code: 'tax.second-admin-waiting' }));
+    taxControls.require(ADMIN, OTHER);
+    const version = await schedule(draft, {}, other);
+    expect(version).toMatchObject({ ok: true });
+    expect(entries.at(-1)).toMatchObject({
+      action: 'tax.rate-version.schedule',
+      after: { decision: 'second-admin' },
+    });
+    // Cancelling before the start stays with one admin.
+    const seen = { id: draft.id, version: draft.version + 1 };
+    code_('cancel', seen);
+    expect(await cancel(seen, {}, other)).toMatchObject({ ok: true });
+    expect(entries.at(-1)).toMatchObject({ after: { decision: 'single-admin' } });
   });
 
   it('starts a version at once, and it follows the one before it', async () => {

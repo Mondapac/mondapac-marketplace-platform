@@ -22,6 +22,7 @@ import {
   type CategoryTaxDraftDependencies,
   type CategoryTaxFailure,
   type TaxDraftView,
+  secondAdminMissing,
 } from '../categories/category-tax-rules';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 
@@ -89,6 +90,9 @@ export class CategoryMoveTaxDraft extends UseCase<
     }
     const { market } = context;
     const { deps } = this;
+    if (await secondAdminMissing(deps, context, accountId)) {
+      return err({ code: 'tax.second-admin-no-step' });
+    }
     try {
       return await deps.unitOfWork.run<TaxDraftView, CategoryMoveTaxDraftFailure>(
         market,

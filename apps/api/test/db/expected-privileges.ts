@@ -989,6 +989,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['updated_at', 'updated_by_account_id', 'value', 'version'],
     },
+    // Tax section PR 1.1: a proposal is written once and closed once (trigger); never deleted.
+    'settings.tax_setting_proposals': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['closed_at', 'closed_by_account_id', 'state'],
+    },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
     // and later removed (stamped), never deleted or changed otherwise (triggers refuse the rest).

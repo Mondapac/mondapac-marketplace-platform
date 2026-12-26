@@ -1329,6 +1329,20 @@ export class IdentityFakes {
           })
           .map((a) => a.accountId),
       ),
+    activeHoldersSince: (market, roleId) =>
+      Promise.resolve(
+        [...this.assignments.values()]
+          .filter((a) => {
+            const account = this.accounts.get(a.accountId);
+            return (
+              a.marketId === market.marketId &&
+              a.roleId === roleId &&
+              account?.status === 'active' &&
+              account.emailVerifiedAt !== null
+            );
+          })
+          .map((a) => ({ accountId: a.accountId, since: a.assignedAt })),
+      ),
     countActiveHolders: (market, roleId, limit) =>
       Promise.resolve(
         Math.min(

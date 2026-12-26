@@ -140,6 +140,7 @@ export const CATEGORY_ADMIN_STATUS: Readonly<Record<string, number>> = Object.fr
   'category.tax-rule-unchanged': 409,
   'category.tax-draft-not-needed': 409,
   'category.tax-draft-not-found': 404,
+  'tax.second-admin-no-step': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
   'age-rule.region-unknown': 422,

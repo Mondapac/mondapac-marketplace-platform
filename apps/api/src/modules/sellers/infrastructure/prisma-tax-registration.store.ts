@@ -1,10 +1,12 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { TAX_CHANGE_KINDS, type TaxChangeKind } from '../domain/tax-registration-change';
 import type {
   ReplacedTaxPeriod,
   SealedTaxReason,
+  TaxReadiness,
   TaxRegistrationChange,
   TaxRegistrationDraft,
   TaxRegistrationStore,
@@ -13,6 +15,8 @@ import { identifierIndexKeyOf } from '../domain/business-identifier';
 import {
   TAX_CHECK_RESULTS,
   TAX_SETTLERS,
+  standingFor,
+  standingStateOf,
   type TaxRegistrationStanding,
 } from '../domain/tax-registration-standing';
 import { fromLocalDate, toLocalDate } from './local-date';
@@ -30,6 +34,38 @@ function oneOf<T extends string>(list: readonly T[], value: string, column: stri
   return value as T;
 }
 
+type Bytes = Uint8Array<ArrayBuffer>;
+
+/** How many sellers one step of the readiness count reads. */
+const READINESS_BATCH = 500;
+
+type StandingRow = Prisma.SellersTaxRegistrationStandingGetPayload<object>;
+
+const standingOf = (row: StandingRow): TaxRegistrationStanding => {
+  const { settledAt, settledBy, differsSince, deadlineAt, lastResult, lastCheckedAt } = row;
+  return {
+    periodId: row.periodId as Id<'TaxRegistrationPeriod'>,
+    identifierIndex: identifierIndexKeyOf(row.identifierIndex),
+    settled:
+      settledAt === null || settledBy === null
+        ? null
+        : { at: toInstant(settledAt), by: oneOf(TAX_SETTLERS, settledBy, 'settled_by') },
+    confirmedAgainst: row.confirmedAgainst,
+    difference:
+      differsSince === null || deadlineAt === null
+        ? null
+        : { since: toInstant(differsSince), deadline: toInstant(deadlineAt) },
+    lastCheck:
+      lastResult === null || lastCheckedAt === null
+        ? null
+        : {
+            result: oneOf(TAX_CHECK_RESULTS, lastResult, 'last_result'),
+            at: toInstant(lastCheckedAt),
+          },
+    version: row.version,
+  };
+};
+
 /** {@link TaxRegistrationStore} on the tables of tax section PR 0.5; every read names the Market. */
 export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
   constructor(private readonly prisma: PrismaService) {}
@@ -43,28 +79,66 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
       where: { marketId: market.marketId, sellerId, periodId },
     });
     if (row === null) return null;
-    const { settledAt, settledBy, differsSince, deadlineAt, lastResult, lastCheckedAt } = row;
-    return {
-      periodId: row.periodId as Id<'TaxRegistrationPeriod'>,
-      identifierIndex: identifierIndexKeyOf(row.identifierIndex),
-      settled:
-        settledAt === null || settledBy === null
-          ? null
-          : { at: toInstant(settledAt), by: oneOf(TAX_SETTLERS, settledBy, 'settled_by') },
-      confirmedAgainst: row.confirmedAgainst,
-      difference:
-        differsSince === null || deadlineAt === null
-          ? null
-          : { since: toInstant(differsSince), deadline: toInstant(deadlineAt) },
-      lastCheck:
-        lastResult === null || lastCheckedAt === null
-          ? null
-          : {
-              result: oneOf(TAX_CHECK_RESULTS, lastResult, 'last_result'),
-              at: toInstant(lastCheckedAt),
-            },
-      version: row.version,
-    };
+    return standingOf(row);
+  }
+
+  async readiness(market: MarketContext, now: Temporal.Instant): Promise<TaxReadiness> {
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    const instant = toDate(now);
+    const counts = { approved: 0, differs: 0, notChecked: 0 };
+    let after: string | null = null;
+    for (;;) {
+      const files: {
+        sellerId: string;
+        approvedRevision: { identifierIndex: Bytes | null } | null;
+      }[] = await tx.sellersSellerFile.findMany({
+        where: {
+          marketId,
+          approvedRevisionId: { not: null },
+          ...(after === null ? {} : { sellerId: { gt: after } }),
+        },
+        orderBy: { sellerId: 'asc' },
+        take: READINESS_BATCH,
+        select: { sellerId: true, approvedRevision: { select: { identifierIndex: true } } },
+      });
+      const periods = await tx.sellersTaxRegistrationPeriod.findMany({
+        where: {
+          marketId,
+          sellerId: { in: files.map((file) => file.sellerId) },
+          validFrom: { lte: instant },
+          replacedAt: null,
+          OR: [{ validTo: null }, { validTo: { gt: instant } }],
+        },
+        select: { id: true, sellerId: true },
+      });
+      const standings = await tx.sellersTaxRegistrationStanding.findMany({
+        // The seller leads the key of the standings, so the read stays an index scan.
+        where: {
+          marketId,
+          sellerId: { in: periods.map((period) => period.sellerId) },
+          periodId: { in: periods.map((period) => period.id) },
+        },
+      });
+      const periodOf = new Map(periods.map((period) => [period.sellerId, period.id]));
+      const rowOf = new Map(standings.map((row) => [row.periodId, row]));
+      for (const { sellerId, approvedRevision } of files) {
+        counts.approved += 1;
+        const periodId = periodOf.get(sellerId) as Id<'TaxRegistrationPeriod'> | undefined;
+        const index = approvedRevision?.identifierIndex ?? null;
+        if (periodId === undefined || index === null) {
+          counts.notChecked += 1;
+          continue;
+        }
+        const row = rowOf.get(periodId);
+        const stored = row === undefined ? null : standingOf(row);
+        const state = standingStateOf(standingFor(stored, periodId, identifierIndexKeyOf(index)));
+        if (state === 'differs') counts.differs += 1;
+        else if (state === 'not-checked') counts.notChecked += 1;
+      }
+      if (files.length < READINESS_BATCH) return counts;
+      after = files[files.length - 1]!.sellerId;
+    }
   }
 
   async saveStanding(

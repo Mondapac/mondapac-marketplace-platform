@@ -34,9 +34,11 @@ import {
   spendTaxDraft,
   taxDraftIdOf,
   type CategoryTaxDependencies,
+  secondAdminMissing,
 } from '../categories/category-tax-rules';
 import type { EditableCategory } from '../../domain/category-edit';
 import type { CategoryProbeAnswer, CategoryProbeFailure } from '../categories/category-probe';
+import type { TaxSecondAdmin } from '../ports/tax-second-admin';
 import { categoryParentValues } from '../catalogue-actions';
 import {
   CATEGORY_MOVE_SUBJECT_KIND,
@@ -57,6 +59,7 @@ const KEYS = ['categoryId', 'treeVersion', 'parentId', 'reason', 'note', 'taxDra
 export interface CategoryMoveDependencies extends CategoryRestructureRouteDependencies {
   readonly taxRules: CategoryTaxDependencies['taxRules'];
   readonly stepUp: StepUpProofConsumer;
+  readonly secondAdmin: TaxSecondAdmin;
   /** Whether the caller holds `catalog.category-tax.manage` (its own gate). */
   readonly taxProbe: {
     execute(
@@ -153,6 +156,9 @@ export class CategoryMove extends UseCase<
       if (!mayManageTax.ok) {
         const { code } = mayManageTax.error;
         return err({ code: code === 'access.unavailable' ? code : 'access.denied' });
+      }
+      if (await secondAdminMissing(this.deps, context, accountId)) {
+        return err({ code: 'tax.second-admin-no-step' });
       }
       taxDraftId = parsed.value;
     }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-tax-key-grant-prior-approval",
+  "area": "admin",
+  "title": "An admin counts as the second one only after approval",
+  "desc": "\"Second admin required\" counts a Platform Administrator 72 hours after the role was given or the account was enabled again. That only delays an admin who means harm: nobody has to approve the grant, the review of people can be switched off, and that admin can disable the real second one. Count a granted or enabled admin only after another admin who already counts approved it; the first admins are exempt.",
+  "src": "Tax section PR 1.1, ADR-0073 decision 10",
+  "date": "2026-12-26",
+  "trig": "Before \"Second admin required\" is turned on",
+  "prio": "بالا",
+  "status": "موکول"
+}

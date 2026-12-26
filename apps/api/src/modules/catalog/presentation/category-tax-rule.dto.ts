@@ -125,3 +125,9 @@ export class CategoryTaxRuleHistoryBody {
   })
   next!: number | null;
 }
+
+export class CategoryTaxReadinessBody {
+  @ApiProperty({ description: 'The live categories.' }) categories!: number;
+  @ApiProperty({ description: 'Of them, those with no tax rule of their own or above them.' })
+  withoutRule!: number;
+}

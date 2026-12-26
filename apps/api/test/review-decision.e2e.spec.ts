@@ -54,6 +54,8 @@ import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/
 import { InMemoryTaxRegistrations } from './support/sellers-tax-registration-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
+import { TAX_CONTROLS } from '../src/modules/sellers/application/ports/tax-controls';
+import { FakeTaxControls } from './support/tax-controls-fakes';
 import { TEST_AGREEMENT } from './support/seller-agreement';
 
 // The reviewer's decision over HTTP (sellers design 3.1, 6.2, 7.3, 8.3; slice 7a-decide): approve,
@@ -134,6 +136,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .useValue(sealer)
           .overrideProvider(REGISTER_CHECK_REPOSITORY)
           .useValue(checks)
+          .overrideProvider(TAX_CONTROLS)
+          .useValue(new FakeTaxControls())
           .overrideProvider(TAX_REGISTRATION_STORE)
           .useValue(new InMemoryTaxRegistrations())
           .overrideProvider(SELLER_ACCESS_READER)

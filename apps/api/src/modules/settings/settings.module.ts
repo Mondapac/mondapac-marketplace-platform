@@ -104,6 +104,22 @@ import { ViewSellerSignUpSetting } from './application/use-cases/view-seller-sig
 import { ChangeSellerSignUpSetting } from './application/use-cases/change-seller-sign-up-setting.use-case';
 import { ViewStorefrontListingSettings } from './application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from './application/use-cases/change-storefront-listing-settings.use-case';
+import { ViewTaxSettings } from './application/use-cases/view-tax-settings.use-case';
+import { ChangeTaxSettings } from './application/use-cases/change-tax-settings.use-case';
+import { ProposeTaxSetting } from './application/use-cases/propose-tax-setting.use-case';
+import { ApproveTaxProposal } from './application/use-cases/approve-tax-proposal.use-case';
+import { WithdrawTaxProposal } from './application/use-cases/withdraw-tax-proposal.use-case';
+import { ReadTaxDifferenceDays } from './application/use-cases/read-tax-difference-days.use-case';
+import { ReadTaxDifferenceDaysSystem } from './application/use-cases/read-tax-difference-days-system.use-case';
+import { ReadTaxSecondAdmin } from './application/use-cases/read-tax-second-admin.use-case';
+import type { TaxMarketFacts } from './application/tax-settings';
+import { SECOND_ADMINS, type SecondAdmins } from './application/ports/second-admins';
+import {
+  TAX_SETTING_PROPOSAL_REPOSITORY,
+  type TaxSettingProposalRepository,
+} from './application/ports/tax-setting-proposal.repository';
+import { FacadeSecondAdmins } from './infrastructure/facade-second-admins';
+import { AdminTaxSettingsController } from './presentation/tax-settings.controller';
 import { ViewFoodDataSettings } from './application/use-cases/view-food-data-settings.use-case';
 import { ChangeFoodDataSettings } from './application/use-cases/change-food-data-settings.use-case';
 import { ReadFoodDataSettings } from './application/use-cases/read-food-data-settings.use-case';
@@ -163,6 +179,7 @@ import { HostedMarketContexts } from '../../platform/languages/hosted-market-con
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { settingsProviders } from './infrastructure/settings-providers';
+import type { IdGenerator, MarketId } from '@mondapac/shared-kernel';
 import {
   AdminSettingsController,
   PublicSettingsController,
@@ -182,6 +199,17 @@ const signUpOpenAtStart =
   (markets: MarketRegistry): SignUpOpenAtStart =>
   (market) =>
     markets.get(market.marketId).identity.sellerSignUp?.open === true;
+
+/** What the Tax settings page shows from the Market's config. */
+const taxFactsOf = (markets: MarketRegistry, marketId: MarketId): TaxMarketFacts => {
+  const { defaultCurrency: currency, tax } = markets.get(marketId);
+  return {
+    currency,
+    yearStartMonth: tax?.yearStartMonth ?? null,
+    sellerThresholdMinor: tax?.sellerThresholdMinor ?? null,
+    invoiceLimitsMinor: tax?.invoice?.limitsMinor ?? null,
+  };
+};
 
 const PORTS: readonly [keyof SettingsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
@@ -223,6 +251,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   imports: [IdentityModule, ListsModule],
   controllers: [
     AdminSettingsController,
+    AdminTaxSettingsController,
     AdminBlockedWordsController,
     SellerSettingsController,
     PublicSettingsController,
@@ -315,6 +344,55 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerSignUpDefaultOf(signUpOpenAtStart(markets), answerDaysAtStart(markets)),
         ),
     })),
+    // The Tax settings page (tax section PR 1.1) and what the owners of a sensitive tax change ask.
+    {
+      provide: SECOND_ADMINS,
+      inject: [IDENTITY_FACADE],
+      useFactory: (identity: IdentityFacade): SecondAdmins => new FacadeSecondAdmins(identity),
+    },
+    ...[
+      ViewTaxSettings,
+      ChangeTaxSettings,
+      ProposeTaxSetting,
+      ApproveTaxProposal,
+      WithdrawTaxProposal,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        MarketRegistry,
+        TAX_SETTING_PROPOSAL_REPOSITORY,
+        SECOND_ADMINS,
+        SETTINGS_ADMIN_NAMES,
+        ID_GENERATOR,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        markets: MarketRegistry,
+        proposals: TaxSettingProposalRepository,
+        secondAdmins: SecondAdmins,
+        names: AdminNames,
+        ids: IdGenerator,
+        ...values: unknown[]
+      ) =>
+        new type(gate, {
+          settings: dependenciesOf(values),
+          proposals,
+          secondAdmins,
+          names,
+          ids,
+          factsOf: ({ market }) => taxFactsOf(markets, market.marketId),
+        }),
+    })),
+    ...[ReadTaxDifferenceDays, ReadTaxDifferenceDaysSystem, ReadTaxSecondAdmin].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [USE_CASE_GATE, SECOND_ADMINS, ...PORTS.map(([, token]) => token)],
+        useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
+          new type(gate, { settings: dependenciesOf(values), secondAdmins }),
+      }),
+    ),
     // The platform port identity asks, bound by SellerSignUpSwitchModule.register.
     {
       provide: SELLER_SIGN_UP_SWITCH_SOURCE,
@@ -703,6 +781,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOrderAlertsSystem,
         ReadStoreHoursLimits,
         ReadSignInMethods,
+        ReadTaxDifferenceDays,
+        ReadTaxDifferenceDaysSystem,
+        ReadTaxSecondAdmin,
         ReadSellerAnswerDays,
       ],
       useFactory: (
@@ -724,6 +805,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         orderAlertsSystem: ReadOrderAlertsSystem,
         storeHoursLimits: ReadStoreHoursLimits,
         signInMethods: ReadSignInMethods,
+        taxDays: ReadTaxDifferenceDays,
+        taxDaysSystem: ReadTaxDifferenceDaysSystem,
+        taxSecondAdmin: ReadTaxSecondAdmin,
         sellerAnswerDays: ReadSellerAnswerDays,
       ) =>
         new SettingsFacadeImplementation(
@@ -745,6 +829,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           orderAlertsSystem,
           storeHoursLimits,
           signInMethods,
+          { days: taxDays, daysSystem: taxDaysSystem, secondAdmin: taxSecondAdmin },
           sellerAnswerDays,
         ),
     },

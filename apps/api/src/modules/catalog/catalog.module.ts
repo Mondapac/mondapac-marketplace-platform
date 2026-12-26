@@ -826,10 +826,15 @@ import { CategoryAllergenPresetSet } from './application/use-cases/category-alle
 import { CategoryMoveTaxDraft } from './application/use-cases/category-move-tax-draft.use-case';
 import { CategoryTaxManageProbe } from './application/use-cases/category-tax-manage-probe.use-case';
 import { CategoryTaxRuleDraft } from './application/use-cases/category-tax-rule-draft.use-case';
+import { CategoryTaxReadiness } from './application/use-cases/category-tax-readiness.use-case';
+import { TAX_SECOND_ADMIN } from './application/ports/tax-second-admin';
 import { CategoryTaxRuleHistory } from './application/use-cases/category-tax-rule-history.use-case';
 import { CategoryTaxRuleRead } from './application/use-cases/category-tax-rule-read.use-case';
 import { CategoryTaxRuleSet } from './application/use-cases/category-tax-rule-set.use-case';
-import { AdminCategoryTaxRuleController } from './presentation/category-tax-rule.controller';
+import {
+  AdminCategoryTaxReadinessController,
+  AdminCategoryTaxRuleController,
+} from './presentation/category-tax-rule.controller';
 import { OwnCategoryAllergenPresets } from './application/use-cases/own-category-allergen-presets.use-case';
 import {
   AdminCategoryAllergenPresetController,
@@ -1170,6 +1175,7 @@ const PORT = {
   presets: CATEGORY_ALLERGEN_PRESET_STORE,
   taxRules: CATEGORY_TAX_RULE_STORE,
   taxProbe: CategoryTaxManageProbe,
+  secondAdmin: TAX_SECOND_ADMIN,
   links: PRODUCT_LINKS_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
   restructure: CATEGORY_RESTRUCTURE_STORE,
@@ -1329,6 +1335,7 @@ const CATEGORY_TAX_DRAFT_PORTS = {
   policy: true,
   clock: true,
   ids: true,
+  secondAdmin: true,
 } as const;
 
 const ATTRIBUTE_CREATE_PORTS = {
@@ -1586,6 +1593,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     FoodLabelReadController,
     FoodCategoryPresetsController,
     AdminCategoryAllergenPresetController,
+    AdminCategoryTaxReadinessController,
     AdminCategoryTaxRuleController,
     AdminProductLinksController,
     FoodBarcodeController,
@@ -1848,8 +1856,15 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       taxRules: true,
       policy: true,
       clock: true,
+      secondAdmin: true,
       stepUp: true,
       audit: true,
+    }),
+    useCaseProvider(CategoryTaxReadiness, {
+      unitOfWork: true,
+      store: true,
+      taxRules: true,
+      policy: true,
     }),
     useCaseProvider(CategoryTaxRuleHistory, { unitOfWork: true, taxRules: true, actors: true }),
     useCaseProvider(ProductLinksRead, {
@@ -2966,7 +2981,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       categoryImages: true,
       objectStore: true,
     }),
-    useCaseProvider(CategoryMove, { ...RESTRUCTURE_DEPS, stepUp: true, taxProbe: true }),
+    useCaseProvider(CategoryMove, {
+      ...RESTRUCTURE_DEPS,
+      stepUp: true,
+      taxProbe: true,
+      secondAdmin: true,
+    }),
     useCaseProvider(CategoryMoveTaxDraft, CATEGORY_TAX_DRAFT_PORTS),
     useCaseProvider(CategoryMerge, RESTRUCTURE_DEPS),
     useCaseProvider(CategoryArchive, RESTRUCTURE_DEPS),

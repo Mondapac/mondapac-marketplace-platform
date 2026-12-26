@@ -194,6 +194,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
       new IdentityFacadeImplementation({
         describeActor: describe,
         membershipOf: undefined as never,
+        settledPlatformAdmins: undefined as never,
         teamMembershipOf: undefined as never,
         confirmSellerSecondFactor: undefined as never,
         contactEmailOf: undefined as never,

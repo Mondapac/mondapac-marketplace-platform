@@ -133,7 +133,11 @@ import type { RegisterCheckRepository } from './application/ports/register-check
 import type { RegisterLookupPolicy } from './application/ports/register-lookup-policy';
 import { TaxRegistrationRead } from './application/use-cases/tax-registration-read.use-case';
 import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job';
-import { SellerTaxRegistrationController } from './presentation/tax-registration.controller';
+import { TaxReadinessRead } from './application/use-cases/tax-readiness.use-case';
+import {
+  SellerTaxReadinessController,
+  SellerTaxRegistrationController,
+} from './presentation/tax-registration.controller';
 import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
@@ -184,6 +188,7 @@ import { ReviewerBusinessDetailsRead } from './application/use-cases/reviewer-bu
 import { ReviewRead } from './application/use-cases/review-read.use-case';
 import { DraftProgressRead } from './application/use-cases/draft-progress-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
+import { TAX_CONTROLS } from './application/ports/tax-controls';
 import { ReviewRegisterRelookup } from './application/use-cases/review-register-relookup.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
@@ -493,6 +498,7 @@ const PORT = {
   registerPolicy: REGISTER_LOOKUP_POLICY,
   taxProfiles: TAX_PROFILE_REPOSITORY,
   taxRecords: TAX_REGISTRATION_STORE,
+  taxControls: TAX_CONTROLS,
   taxEvidence: TAX_EVIDENCE_REPOSITORY,
   taxEvidenceVault: TAX_EVIDENCE_VAULT,
   taxEvidenceIntake: TAX_EVIDENCE_INTAKE,
@@ -735,6 +741,7 @@ const REVIEW_DECISION_PORTS = {
   slugs: true,
   taxProfiles: true,
   taxRecords: true,
+  taxControls: true,
   outbox: true,
   audit: true,
   ids: true,
@@ -759,6 +766,7 @@ const REVIEW_DECISION_PORTS = {
     MyFileController,
     ReviewReadController,
     ReviewRegisterCheckController,
+    SellerTaxReadinessController,
     SellerTaxRegistrationController,
     ReviewDecisionController,
     BlogAccessController,
@@ -1078,6 +1086,9 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       changesRequests: true,
       noteCipher: true,
+      sealer: true,
+      activityRequests: true,
+      slugs: true,
       accessReader: true,
       policy: true,
       identifierSchemes: true,
@@ -1291,6 +1302,7 @@ const REVIEW_DECISION_PORTS = {
       taxProfiles: true,
       revisions: true,
       taxRecords: true,
+      taxControls: true,
       addressFormats: true,
       identifierSchemes: true,
       cipher: true,
@@ -1309,6 +1321,7 @@ const REVIEW_DECISION_PORTS = {
       taxProfiles: true,
       revisions: true,
       taxRecords: true,
+      taxControls: true,
       addressFormats: true,
       identifierSchemes: true,
       cipher: true,
@@ -1356,11 +1369,13 @@ const REVIEW_DECISION_PORTS = {
           clock,
         }),
     },
+    useCaseProvider(TaxReadinessRead, { unitOfWork: true, taxRecords: true, clock: true }),
     useCaseProvider(TaxRegistrationDraftPrepare, {
       unitOfWork: true,
       revisions: true,
       taxProfiles: true,
       taxRecords: true,
+      taxControls: true,
       taxEvidence: true,
       taxReasons: true,
       registerChecks: true,
@@ -1374,6 +1389,7 @@ const REVIEW_DECISION_PORTS = {
       revisions: true,
       taxProfiles: true,
       taxRecords: true,
+      taxControls: true,
       taxEvidence: true,
       registerChecks: true,
       flags: true,
@@ -1465,6 +1481,7 @@ const REVIEW_DECISION_PORTS = {
       taxProfiles: true,
       registerChecks: true,
       taxRecords: true,
+      taxControls: true,
       outbox: true,
       ids: true,
       clock: true,
@@ -1481,6 +1498,7 @@ const REVIEW_DECISION_PORTS = {
       taxProfiles: true,
       registerChecks: true,
       taxRecords: true,
+      taxControls: true,
       outbox: true,
       ids: true,
       clock: true,

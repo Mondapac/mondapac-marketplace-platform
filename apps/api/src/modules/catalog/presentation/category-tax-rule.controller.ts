@@ -38,6 +38,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { CategoryMoveTaxDraft } from '../application/use-cases/category-move-tax-draft.use-case';
+import { CategoryTaxReadiness } from '../application/use-cases/category-tax-readiness.use-case';
 import { CategoryTaxRuleDraft } from '../application/use-cases/category-tax-rule-draft.use-case';
 import { CategoryTaxRuleHistory } from '../application/use-cases/category-tax-rule-history.use-case';
 import { CategoryTaxRuleRead } from '../application/use-cases/category-tax-rule-read.use-case';
@@ -46,6 +47,7 @@ import { CATEGORY_ADMIN_STATUS } from './category-admin.controller';
 import {
   CategoryMoveTaxDraftRequest,
   CategoryTaxDraftBody,
+  CategoryTaxReadinessBody,
   CategoryTaxRuleBody,
   CategoryTaxRuleDraftRequest,
   CategoryTaxRuleHistoryBody,
@@ -300,5 +302,41 @@ export class AdminCategoryTaxRuleController {
     });
     if (outcome instanceof HttpException) throw outcome;
     return outcome;
+  }
+}
+
+/**
+ * The categories of the readiness list on the Tax settings page (tax section PR 1.1): counts only. Its
+ * own path, so it never meets the route of one category.
+ */
+@ApiTags('catalog')
+@RoutePopulation('admin')
+@ReadsSession()
+@Controller('catalog/admin/category-tax')
+export class AdminCategoryTaxReadinessController {
+  constructor(private readonly read: CategoryTaxReadiness) {}
+
+  @Get('readiness')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Count the categories without a tax rule',
+    description:
+      'Needs catalog.category-tree.view. The live categories, and those where neither the category ' +
+      'nor one above it says a tax category. "The seller must choose" is a rule.',
+  })
+  @ApiOkResponse({ type: CategoryTaxReadinessBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async counts(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<CategoryTaxReadinessBody> {
+    const result = await this.read.execute(context, {});
+    const answer = result.ok
+      ? answered<CategoryTaxReadinessBody>(response, result.value)
+      : refusalWith(CATEGORY_ADMIN_STATUS, result.error, response, context);
+    if (answer instanceof HttpException) throw answer;
+    return answer;
   }
 }

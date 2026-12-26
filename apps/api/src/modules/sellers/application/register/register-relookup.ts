@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Temporal, err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { TaxControls } from '../ports/tax-controls';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { RegisterRelookupRequested } from '../../domain/audit';
 import {
@@ -73,6 +74,7 @@ export interface RegisterRelookupDependencies extends RegisterLookupDependencies
   readonly identifierSchemes: BusinessIdentifierSchemes;
   readonly revisions: BusinessFileRevisionRepository;
   readonly taxRecords: TaxRegistrationStore;
+  readonly taxControls: TaxControls;
   readonly audit: AuditWriter;
 }
 
@@ -173,6 +175,7 @@ async function askAndStore(
   const maxAge = plan.settings.maxResultAgeDays;
   try {
     const compared = await askAndCompare(deps, context, plan, run);
+    const differenceDays = await deps.taxControls.differenceDays(context);
     const stored = await unitOfWork.run(market, async () => {
       const latest = await lockedFile(deps, market, sellerId);
       if (latest === null) return err({ code: 'conflict.stale' as const });
@@ -195,6 +198,7 @@ async function askAndStore(
           index,
           compared.tax.registered,
           now,
+          differenceDays,
         ))
       ) {
         return err({ code: 'conflict.stale' as const });

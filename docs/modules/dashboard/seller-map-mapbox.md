@@ -56,4 +56,4 @@ drawn by our page over the picture.
 - [ ] No `localhost` address is left on the tokens of the released shop and panel.
 - [ ] The admins know what Mapbox receives.
 - [ ] Where a Market's `mapboxEnabled` is off, its panel has no token set (the security policy opens with the token).
-- [ ] The council boundaries are in (`FE-20261225-seller-map-council-boundaries`).
+- [x] The council boundaries are in (`FE-20261225-seller-map-council-boundaries`, 2026-12-26).

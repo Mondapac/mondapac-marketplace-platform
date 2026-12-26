@@ -2,9 +2,11 @@ import { Badge, Banner, Button, Card } from '@mondapac/ui';
 import { formatDate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { askedOf, fixHref, isAskedPart } from './asked-changes.ts';
+import { useAskedLabel } from './asked-list.tsx';
 import { StepHeader } from './step-header.tsx';
 import { ButtonLink } from './button-link.tsx';
-import { previousHref, stepHref, type DetailStepKey } from './steps.ts';
+import { previousHref, SETUP_ROOT, stepHref, type DetailStepKey } from './steps.ts';
 import { placeOfZone } from './store-time.ts';
 import { SubmitForm } from './submit-form.tsx';
 import type { FormDescriptors, MissingPart, MyFile, SubmitDocuments } from './types.ts';
@@ -195,6 +197,9 @@ export function ReviewSubmit({
   const problems = rows.filter((row) => row.missing || row.blocked);
   const first = problems[0];
   const waiting = file.status === 'awaiting-review';
+  const asked = askedOf(file);
+  const labelOf = useAskedLabel(descriptors.identifier.labelKey);
+  const unchanged = asked.filter(({ changed }) => changed === false);
   const again = file.status === 'changes-needed' || file.mayApplyAgain === true;
   return (
     <>
@@ -202,6 +207,24 @@ export function ReviewSubmit({
       <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
         {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
         {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
+        {unchanged.length > 0 && isSubmittable(file) ? (
+          <Banner tone="attention" title={t('sellers.asked.unchanged.title')}>
+            <ul className="list-disc ps-5">
+              {unchanged.map(({ part }) => (
+                <li key={part}>
+                  {isAskedPart(part) ? (
+                    <Link href={fixHref(part)} className="underline underline-offset-2">
+                      {labelOf(part)}
+                    </Link>
+                  ) : (
+                    labelOf(part)
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p>{t('sellers.asked.unchanged.body')}</p>
+          </Banner>
+        ) : null}
         <Card title={t('sellers.submit.details')}>
           <dl className="flex flex-col divide-y divide-line">
             {rows.map((row) => (
@@ -260,7 +283,10 @@ export function ReviewSubmit({
         )}
         {isSubmittable(file) ? (
           <div>
-            <ButtonLink href={previousHref('review')} variant="secondary">
+            <ButtonLink
+              href={asked.length > 0 ? SETUP_ROOT : previousHref('review')}
+              variant="secondary"
+            >
               {t('sellers.action.back')}
             </ButtonLink>
           </div>

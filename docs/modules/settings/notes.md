@@ -537,3 +537,38 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Facade: `SettingsFacade.signInMethods(context)`, never an error; every provider off on an unreadable store.
   `settings` imports `identity`, so `SignInSwitchesBindingModule` hands the switches to identity at start
   through a restricted contract (`IDENTITY_SIGN_IN_SWITCHES`); unbound, every provider is off.
+
+## Tax settings (tax section PR 1.1, ADR-0073 decisions 6.2 and 10, 2026-12-26)
+
+- Page Settings > Tax settings, `/settings/tax`; `GET` and `PUT settings/admin/tax`. Keys `settings.tax.view` and
+  `settings.tax.manage`, both protected.
+- Saved with the Save bar and reviewed like other settings of the marketplace area: `tax-seller-threshold`
+  (`<currency>:<minor units>` or `none`; starts at the Market's `tax.sellerThresholdMinor`),
+  `tax-seller-warning-percent` (50 to 100, starts at 80) and `tax-report-period` (`month` or `quarter`).
+  **Nothing reads these three yet**: the page says so. The PR that sends the warning or builds the reports takes
+  that sentence out.
+- From the Market file, only shown: `tax.invoice.limitsMinor` and `tax.yearStartMonth`.
+- Two controls, never accepted by the `PUT`: `tax-difference-days` (0 to 30, starts at 14; a value that is not
+  allowed counts as 0) and `tax-second-admin` (starts off; an unreadable or odd value counts as on). They change
+  by a proposal with a reason (`settings.tax_setting_proposals`, one open proposal per setting), then an approval
+  with a two-step code for `<proposal id>:<version seen>` (`settings.tax-control.change`). Withdrawing needs one
+  admin, because the control stays as it is.
+- **Second admin required.** Turning it on needs two admins who count; while it is on, the proposer cannot
+  approve and both must count, so turning it off needs the second admin too. An admin counts when they are an
+  active Platform Administrator with a second factor who has held the role for 72 hours
+  (`SECOND_ADMIN_WAIT_HOURS`, `identity`'s `settledPlatformAdmins`). A role change is in force before its review;
+  the wait gives the review time to stop an admin who makes a second account. Enabling a disabled account starts
+  the wait again (`identity.accounts.enabled_at`).
+- **Before the switch is turned on for the first time:** 72 hours only delay an admin who means harm: nobody has to
+  approve the grant, and that admin can disable the other one. FE-20261226-tax-key-grant-prior-approval and
+  FE-20261226-tax-second-step-sellers-categories come first (security review of this PR).
+- Facade: `taxDifferenceDays` and `taxSecondAdmin`. Each module reads the rule **before** its unit: a change that
+  is already running when the switch turns on ends under the old rule. Accepted, because the switch works from the
+  next decision.
+- While it is on, a seller's GST details (`sellers`) and a category's tax rule (`catalog`) cannot be changed: their
+  drafts belong to one admin, so they refuse with `tax.second-admin-no-step`. The dialog says so before it is
+  turned on (FE-20261226-tax-second-step-sellers-categories).
+- If one of only two admins who count leaves, nobody can approve until a new Platform Administrator has held the
+  role for 72 hours. There is no way around it in the panel.
+- Release: migration, all API and worker nodes, then the admin panel. A node of the release before knows neither
+  control: change them only after every node runs this one.

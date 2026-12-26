@@ -634,6 +634,29 @@ export class PrismaRoleAssignmentRepository implements RoleAssignmentRepository 
     return rows.map((row) => row.accountId as Id<'Account'>);
   }
 
+  async activeHoldersSince(
+    market: MarketContext,
+    roleId: Id<'Role'>,
+  ): Promise<readonly { readonly accountId: Id<'Account'>; readonly since: Temporal.Instant }[]> {
+    // The read of activeHoldersOf, with the two instants.
+    const rows = await this.prisma.tx(market).identityRoleAssignment.findMany({
+      where: {
+        marketId: market.marketId,
+        roleId,
+        account: { status: 'active', emailVerifiedAt: { not: null } },
+      },
+      select: { accountId: true, assignedAt: true, account: { select: { enabledAt: true } } },
+    });
+    return rows.map(({ accountId, assignedAt, account }) => ({
+      accountId: accountId as Id<'Account'>,
+      since: toInstant(
+        account.enabledAt !== null && account.enabledAt > assignedAt
+          ? account.enabledAt
+          : assignedAt,
+      ),
+    }));
+  }
+
   async countActiveHolders(
     market: MarketContext,
     roleId: Id<'Role'>,

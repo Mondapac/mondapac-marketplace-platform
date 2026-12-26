@@ -169,6 +169,7 @@ function accountEvent(
 export class Account {
   #state: AccountState;
   #events: PendingEvent[] = [];
+  #enabledAt: Temporal.Instant | null = null;
   /** The credential as read from the store (null for a new account), for {@link credentialChanged}. */
   readonly #storedCredential: PasswordCredential | null;
 
@@ -380,6 +381,11 @@ export class Account {
    */
   get credentialChanged(): boolean {
     return this.#storedCredential !== this.#state.credential;
+  }
+
+  /** When this aggregate enabled a disabled account; null otherwise. The repository stores it. */
+  get enabledAt(): Temporal.Instant | null {
+    return this.#enabledAt;
   }
 
   /** Events recorded since the account was built or restored. */
@@ -852,6 +858,7 @@ export class Account {
     const refused = statusChangeRefusal(this.#state.population, this.#state.status, 'active');
     if (refused !== null) return err(refused);
     this.changeStatus('active', now);
+    this.#enabledAt = now;
     return ok(undefined);
   }
 

@@ -49,6 +49,9 @@ const VALUES = [
   'normal',
   'loud',
   'maximum',
+  // Tax settings (tax section PR 1.1): the report period.
+  'month',
+  'quarter',
 ] as const;
 
 /** Every setting code, the audit row's target id. */
@@ -156,6 +159,9 @@ export const SETTING_TARGET_IDS = [
   'buyer-sign-in-facebook',
   // Seller sign-up open or closed (seller sign-up journey PR 0.4).
   'seller-sign-up',
+  // Tax settings (tax section PR 1.1).
+  'tax-report-period',
+  'tax-second-admin',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -267,6 +273,9 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-alerts-later-seconds',
   'order-alerts-silence-minutes',
   'admin-alerts-rings',
+  // Tax settings (tax section PR 1.1).
+  'tax-seller-warning-percent',
+  'tax-difference-days',
   // Seller sign-up journey PR 2.4a.
   'seller-application-answer-days',
 ] as const;
@@ -582,6 +591,62 @@ export const MarketTextSettingChanged = defineAuditAction({
   after: { set: auditField.boolean(), version: auditField.integer() },
 });
 
+/** An admin changed the sales total at which sellers are warned to register for tax (null: none). */
+export const TaxSellerThresholdChanged = defineAuditAction({
+  action: 'settings.tax-seller-threshold.changed',
+  targetType: SETTINGS_TARGET,
+  targetId: auditField.enumOf(['tax-seller-threshold'] as const),
+  actors: ['authenticated'],
+  before: { threshold: auditField.optional(auditField.money()) },
+  after: { threshold: auditField.optional(auditField.money()), version: auditField.integer() },
+});
+
+export const TAX_SETTING_PROPOSAL_TARGET = 'settings.tax-setting-proposal';
+
+/** What a tax control stands at: the days, or whether a second admin is required. */
+const TAX_CONTROL = {
+  differenceDays: auditField.optional(auditField.integer()),
+  secondAdminRequired: auditField.optional(auditField.boolean()),
+  settingVersion: auditField.integer(),
+};
+
+/** An admin proposed another value for a tax control. Nothing has changed yet. */
+export const TaxSettingProposed = defineAuditAction({
+  action: 'settings.tax-setting.proposed',
+  targetType: TAX_SETTING_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+  before: TAX_CONTROL,
+  after: {
+    ...TAX_CONTROL,
+    reasonGiven: auditField.boolean(),
+    /** The open proposal this one takes the place of. */
+    replacedProposalId: auditField.optional(auditField.id()),
+  },
+});
+
+/** An admin withdrew a proposal: the control stays as it is. */
+export const TaxSettingWithdrawn = defineAuditAction({
+  action: 'settings.tax-setting.withdrawn',
+  targetType: TAX_SETTING_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+});
+
+/** A proposal was approved with a two-step code and its value is in force. */
+export const TaxSettingApplied = defineAuditAction({
+  action: 'settings.tax-setting.applied',
+  targetType: TAX_SETTING_PROPOSAL_TARGET,
+  actors: ['authenticated'],
+  before: TAX_CONTROL,
+  after: {
+    ...TAX_CONTROL,
+    proposedBy: auditField.id(),
+    decision: auditField.enumOf(['single-admin', 'second-admin'] as const),
+    reasonGiven: auditField.boolean(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
   AdminAlertsUrgentChanged,
   AiCapChanged,
@@ -605,4 +670,8 @@ export const SETTINGS_AUDIT_ACTIONS = [
   BlockedWordCategoryArchived,
   BlockedWordCategoryRestored,
   ReviewsTeamGroupChanged,
+  TaxSellerThresholdChanged,
+  TaxSettingApplied,
+  TaxSettingProposed,
+  TaxSettingWithdrawn,
 ] as const;

@@ -379,6 +379,24 @@ export const SETTINGS_SIGN_IN_METHODS_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/** See the Tax settings page (Settings › Money › Tax settings). */
+export const SETTINGS_TAX_VIEW = definePermission('settings', {
+  key: 'settings.tax.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Tax settings page. Protected: one setting is how long a seller with a wrong GST status
+ * may go on, another whether one admin alone may approve a tax change. Those two need a stored
+ * proposal and a two-step code for it (`settings.tax-control.change`).
+ */
+export const SETTINGS_TAX_MANAGE = definePermission('settings', {
+  key: 'settings.tax.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_AGENTS_MANAGE,
   SETTINGS_AGENTS_VIEW,
@@ -418,4 +436,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_FOOD_DATA_VIEW,
   SETTINGS_SIGN_IN_METHODS_MANAGE,
   SETTINGS_SIGN_IN_METHODS_VIEW,
+  SETTINGS_TAX_MANAGE,
+  SETTINGS_TAX_VIEW,
 ]);

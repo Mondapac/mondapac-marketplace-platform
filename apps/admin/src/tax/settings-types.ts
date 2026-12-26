@@ -1,0 +1,98 @@
+// Answers of the Tax settings page (apps/api settings tax-settings.dto.ts) and of the two readiness
+// counts beside it. Reading needs the protected `settings.tax.view`, every change `settings.tax.manage`;
+// approving a proposal also needs a two-step code given for the proposal's `subject`.
+
+export const TAX_SETTINGS_VIEW_PERMISSION = 'settings.tax.view';
+export const TAX_SETTINGS_MANAGE_PERMISSION = 'settings.tax.manage';
+export const TAX_SETTINGS_HREF = '/settings/tax';
+export const TAX_SETTINGS_PATH = 'settings/admin/tax';
+export const TAX_PROPOSALS_PATH = `${TAX_SETTINGS_PATH}/proposals`;
+export const TAX_CONTROL_ACTION = 'settings.tax-control.change';
+
+export const THRESHOLD_CODE = 'tax-seller-threshold';
+export const PERCENT_CODE = 'tax-seller-warning-percent';
+export const PERIOD_CODE = 'tax-report-period';
+export const DAYS_CODE = 'tax-difference-days';
+export const SECOND_ADMIN_CODE = 'tax-second-admin';
+export type TaxControlCode = typeof DAYS_CODE | typeof SECOND_ADMIN_CODE;
+
+/** What the API accepts. */
+export const MIN_PERCENT = 50;
+export const MAX_PERCENT = 100;
+export const MAX_DAYS = 30;
+export const PROPOSAL_REASON_MAX = 500;
+/** How many admins must count before a second admin can be required. */
+export const SECOND_ADMINS_NEEDED = 2;
+
+export interface TaxSetting {
+  readonly code: string;
+  readonly value: string;
+  readonly version: number;
+  readonly updatedAt: string | null;
+  readonly review: { readonly reviewed: boolean };
+}
+
+export interface TaxProposal {
+  readonly id: string;
+  readonly code: TaxControlCode;
+  readonly value: string;
+  readonly reason: string;
+  readonly proposedAt: string;
+  readonly proposedBy: string | null;
+  /** The setting changed since: it can only be withdrawn. */
+  readonly stale: boolean;
+  /** The code of what stops this admin from approving it. */
+  readonly blockedBy: string | null;
+  readonly subject: string;
+}
+
+export interface TaxSettings {
+  readonly settings: readonly TaxSetting[];
+  readonly currency: string;
+  readonly yearStartMonth: number | null;
+  readonly invoiceLimits: {
+    readonly requiredMinor: number;
+    readonly buyerDetailsMinor: number;
+  } | null;
+  readonly proposals: readonly TaxProposal[];
+  /** How many admins count as one of two; null when it could not be read. */
+  readonly secondAdmins: number | null;
+}
+
+/** One count of the readiness list; null when it could not be read. */
+export type Counted = { readonly open: number; readonly total: number } | null | 'no-access';
+
+export interface ReadinessCheck {
+  readonly id: 'categories' | 'sellers';
+  readonly path: string;
+  readonly href: string;
+  readonly permission: string;
+  readonly countOf: (body: unknown) => Counted;
+}
+
+const numberIn = (body: unknown, key: string): number => {
+  const value = (body as Record<string, unknown> | null)?.[key];
+  return typeof value === 'number' ? value : Number.NaN;
+};
+const counted = (open: number, total: number): Counted =>
+  Number.isNaN(open) || Number.isNaN(total) ? null : { open, total };
+
+/** The checks whose part of the tax section is built. A later part adds its own row. */
+export const READINESS_CHECKS: readonly ReadinessCheck[] = [
+  {
+    id: 'categories',
+    path: 'catalog/admin/category-tax/readiness',
+    href: '/catalog/categories',
+    permission: 'catalog.category-tree.view',
+    countOf: (body) => counted(numberIn(body, 'withoutRule'), numberIn(body, 'categories')),
+  },
+  {
+    id: 'sellers',
+    path: 'sellers/admin/tax/readiness',
+    href: '/sellers',
+    permission: 'sellers.tax-registration.view',
+    countOf: (body) =>
+      counted(numberIn(body, 'differs') + numberIn(body, 'notChecked'), numberIn(body, 'approved')),
+  },
+];
+export type Readiness = Readonly<Record<ReadinessCheck['id'], Counted>>;

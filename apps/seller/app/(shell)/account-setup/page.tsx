@@ -30,6 +30,7 @@ export default async function AccountSetupPage() {
       <SetupHub
         file={page.file}
         csrfToken={page.session.csrfToken}
+        identifierLabelKey={page.descriptors.identifier.labelKey}
         rejectionReason={status?.kind === 'ok' ? (status.body.reason ?? null) : null}
         certificates={page.session.permissionKeys.includes(CERTIFICATE_VIEW_PERMISSION)}
       />

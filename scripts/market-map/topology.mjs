@@ -141,20 +141,26 @@ export const shapeArea = (polygons) =>
     0,
   );
 
-/** The x intervals of a set of rings on the horizontal line at `y` (even-odd rule), sorted. */
-export function spansAt(rings, y) {
-  const crossings = [];
-  for (const ring of rings) {
-    for (let i = 0; i + 1 < ring.length; i++) {
-      const [xa, ya] = ring[i];
-      const [xb, yb] = ring[i + 1];
-      if (ya > y !== yb > y) crossings.push(xa + ((xb - xa) * (y - ya)) / (yb - ya));
-    }
-  }
+const crossingAt = ([xa, ya], [xb, yb], y) => xa + ((xb - xa) * (y - ya)) / (yb - ya);
+
+/** The intervals between the crossings of one line, by the even-odd rule. */
+function paired(crossings) {
   crossings.sort((a, b) => a - b);
   const spans = [];
   for (let i = 0; i + 1 < crossings.length; i += 2) spans.push([crossings[i], crossings[i + 1]]);
   return spans;
+}
+
+/** The x intervals of a set of rings on the horizontal line at `y` (even-odd rule), sorted. */
+function spansAt(rings, y) {
+  const crossings = [];
+  for (const ring of rings) {
+    for (let i = 0; i + 1 < ring.length; i++) {
+      if (ring[i][1] > y !== ring[i + 1][1] > y)
+        crossings.push(crossingAt(ring[i], ring[i + 1], y));
+    }
+  }
+  return paired(crossings);
 }
 
 /**
@@ -199,9 +205,10 @@ export function boxOf(polygons) {
 }
 
 /**
- * For each shape, the id of the holder that covers the largest part of it, or null when none
- * touches it. Measured on `LINES` horizontal lines per shape: exact along each line, so holes and
- * detached parts count. A tie goes to the smaller id.
+ * For each shape, the id of the holder that covers the largest part of it, or null when at
+ * least half of it is in no holder: a border drawn a little differently in the two sources must not
+ * give a shape a holder it only touches. Measured on `LINES` horizontal lines per shape: exact along each line, so
+ * holes and detached parts count. A tie between holders goes to the smaller id.
  */
 const LINES = 200;
 export function largestShare(shapes, holders) {
@@ -211,30 +218,41 @@ export function largestShare(shapes, holders) {
   const result = new Map();
   for (const [id, polygons] of shapes) {
     const [west, south, east, north] = boxOf(polygons);
-    const near = candidates.filter(
-      ({ box }) => box[0] < east && box[2] > west && box[1] < north && box[3] > south,
-    );
-    const rings = polygons.flat();
-    const shares = new Map();
-    for (let line = 0; line < LINES; line++) {
-      const y = south + ((line + 0.5) / LINES) * (north - south);
-      const own = spansAt(rings, y);
-      if (own.length === 0) continue;
-      for (const holder of near) {
-        if (holder.box[1] > y || holder.box[3] < y) continue;
-        let covered = 0;
-        for (const [a, b] of spansAt(holder.rings, y)) {
-          for (const [c, d] of own) covered += Math.max(0, Math.min(b, d) - Math.max(a, c));
-        }
-        if (covered > 0) shares.set(holder.id, (shares.get(holder.id) ?? 0) + covered);
-      }
-    }
+    const own = spansByLine(polygons.flat(), south, north);
+    const whole = own.flat().reduce((sum, [a, b]) => sum + b - a, 0);
+    let held = 0;
     let best = null;
-    for (const { id: holder } of near) {
-      const share = shares.get(holder) ?? 0;
-      if (share > 0 && (best === null || share > shares.get(best))) best = holder;
+    let most = 0;
+    for (const { id: holder, box, rings } of candidates) {
+      if (box[0] >= east || box[2] <= west || box[1] >= north || box[3] <= south) continue;
+      let covered = 0;
+      spansByLine(rings, south, north).forEach((spans, line) => {
+        for (const [a, b] of spans) {
+          for (const [c, d] of own[line]) covered += Math.max(0, Math.min(b, d) - Math.max(a, c));
+        }
+      });
+      held += covered;
+      if (covered > most) [best, most] = [holder, covered];
     }
-    result.set(id, best);
+    result.set(id, held > whole / 2 ? best : null);
   }
   return result;
+}
+
+/** spansAt for `LINES` lines spread evenly from `south` to `north`, in one pass over the rings. */
+function spansByLine(rings, south, north) {
+  const step = (north - south) / LINES;
+  const crossings = Array.from({ length: LINES }, () => []);
+  for (const ring of rings) {
+    for (let i = 0; i + 1 < ring.length; i++) {
+      const [a, b] = [ring[i], ring[i + 1]];
+      const [low, high] = a[1] < b[1] ? [a[1], b[1]] : [b[1], a[1]];
+      const last = Math.min(LINES - 1, Math.ceil((high - south) / step));
+      for (let line = Math.max(0, Math.floor((low - south) / step) - 1); line <= last; line++) {
+        const y = south + (line + 0.5) * step;
+        if (a[1] > y !== b[1] > y) crossings[line].push(crossingAt(a, b, y));
+      }
+    }
+  }
+  return crossings.map(paired);
 }

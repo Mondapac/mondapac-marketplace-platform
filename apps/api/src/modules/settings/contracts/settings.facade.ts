@@ -1,5 +1,6 @@
 import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { TaxSecondAdminRule } from '../domain/tax-control';
 import type { CartMode } from '../domain/definitions';
 import type { AgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
 import type { FoodDataSettings } from '../application/use-cases/read-food-data-settings.use-case';
@@ -34,6 +35,20 @@ export interface OfferQueueBacklogLimits {
  * caller's `CallContext` unchanged and answers for its Market alone.
  */
 export interface SettingsFacade {
+  /**
+   * How many days a seller gets for a new difference with the register (ADR-0073 decisions 3.1 and
+   * 6.2), for an admin's own request or the system actor. Never an error: unreadable is 0. Read before
+   * the caller's unit; a deadline that is stored never moves with it.
+   */
+  taxDifferenceDays(context: CallContext): Promise<number>;
+
+  /**
+   * Whether a sensitive tax change needs a second admin and who counts as one (decision 10.2), for the
+   * module that owns the change; `secondAdminIssue` judges with it. Never an error: a setting that
+   * cannot be read is on, and admins that cannot be read are none. Read before the caller's unit.
+   */
+  taxSecondAdmin(context: CallContext): Promise<TaxSecondAdminRule>;
+
   /**
    * The Market's Agents settings (ADR-0045 decision 9), for any caller including the system actor
    * of a job. Never an error: a store that cannot be read, a refusal or a throw answers every safe

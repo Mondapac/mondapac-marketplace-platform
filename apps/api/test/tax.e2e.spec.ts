@@ -57,6 +57,8 @@ it('maps every refusal code of the tax routes to its exact status', () => {
     'tax.rate-version-start-passed': 409,
     'tax.rate-version-start-taken': 409,
     'tax.rate-version-too-many-drafts': 409,
+    'tax.second-admin-required': 409,
+    'tax.second-admin-waiting': 409,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'tax.unavailable': 503,
@@ -222,6 +224,7 @@ describe.each(TEST_MARKETS)('rate versions over HTTP in market %s', (code) => {
     createdAt: START,
     updatedAt: START,
     updatedBy: 'Sara',
+    blockedBy: null,
     scheduled: decision,
     cancelled: null,
   };
@@ -234,7 +237,13 @@ describe.each(TEST_MARKETS)('rate versions over HTTP in market %s', (code) => {
     categories,
     builtIn: rates,
     inForceId: null,
-    versions: [version, { ...version, startsAt: null, scheduled: null }],
+    versions: [
+      version,
+      {
+        ...version,
+        ...{ startsAt: null, scheduled: null, blockedBy: 'tax.second-admin-required' },
+      },
+    ],
   };
   const versionJson = {
     ...version,
@@ -266,7 +275,16 @@ describe.each(TEST_MARKETS)('rate versions over HTTP in market %s', (code) => {
     expect(read.body).toEqual({
       ...listing,
       now: START.toString(),
-      versions: [versionJson, { ...versionJson, startsAt: null, startsOn: null, scheduled: null }],
+      versions: [
+        versionJson,
+        {
+          ...versionJson,
+          startsAt: null,
+          startsOn: null,
+          scheduled: null,
+          blockedBy: 'tax.second-admin-required',
+        },
+      ],
     });
     expect(calls).toEqual([{ name: 'list', input: {} }]);
   });

@@ -69,6 +69,14 @@ export class RateVersionBody {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ type: String, nullable: true }) updatedBy!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Of a draft: what stops this admin from scheduling it (tax.second-admin-required, ' +
+      'tax.second-admin-waiting), or null.',
+  })
+  blockedBy!: string | null;
   @ApiProperty({ type: RateVersionDecisionBody, nullable: true })
   scheduled!: RateVersionDecisionBody | null;
   @ApiProperty({ type: RateVersionDecisionBody, nullable: true })

@@ -1,11 +1,15 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_BUSINESS_IDENTITY_EDIT } from '../../contracts/permissions';
 import { addressFromJson, type AddressFormatSpec } from '../../domain/address';
-import type { Temporal } from '@mondapac/shared-kernel';
 import { isAnswerLate } from '../../domain/review-due-time';
+import {
+  partChanged,
+  type ChangedElsewhere,
+  type ChangesRequest,
+} from '../../domain/changes-request';
 import type { RevisionAuthorKind, WithdrawCause } from '../../domain/revision-kinds';
 import type { SellerRegisterResult } from '../../domain/register-check';
 import {
@@ -15,12 +19,14 @@ import {
   type OnboardingStep,
   type SellerStatus,
 } from '../../domain/seller-status';
-import type { Sealed, SealedField } from '../../domain/sealed';
+import type { BusinessFileRevision } from '../../domain/business-file-revision';
+import type { Sealed, SealedField, SealedRevisionContent } from '../../domain/sealed';
 import type { DraftPart, DraftRequirements, SellerFile } from '../../domain/seller-file';
 import type { TaxAnswer } from '../../domain/tax-answer';
 import type { ZoneState } from '../../domain/zone';
 import {
   draftRequirementsOf,
+  logDraftFailure,
   logDraftOutcome,
   sellerActorOf,
   type DraftAccessDenied,
@@ -31,6 +37,9 @@ import { openChangesRequest, type ChangesRequestedView } from '../review/changes
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { ChangeNoteCipher } from '../ports/change-note-cipher';
 import type { ChangesRequestRepository } from '../ports/changes-request.repository';
+import type { RevisionContentSealer } from '../ports/revision-content-sealer';
+import type { SellerActivityRequestRepository } from '../ports/seller-activity-request.repository';
+import type { ShopSlugRepository } from '../ports/shop-slug.repository';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
@@ -53,6 +62,14 @@ import type {
  * and no part of it may reach a log, an event or an audit row.
  */
 export type { ChangesRequestedView };
+
+/** The request with, for each part, whether the draft has another value than the submission had. */
+export interface OwnChangesRequestedView extends ChangesRequestedView {
+  readonly changes: readonly (ChangesRequestedView['changes'][number] & {
+    /** Left out when the submission cannot be read: the seller still sees what to change. */
+    readonly changed?: boolean;
+  })[];
+}
 
 export interface MyFileView {
   readonly version: number;
@@ -100,7 +117,7 @@ export interface MyFileView {
    * What the reviewer asked to change, while no newer submission waits or was decided; null
    * otherwise. The texts are for the Seller Owner, who alone holds this read's key.
    */
-  readonly changesRequested: ChangesRequestedView | null;
+  readonly changesRequested: OwnChangesRequestedView | null;
   /** The steps card of S1 (design 7.1 `onboardingSteps`). */
   readonly onboardingSteps: readonly OnboardingStep[];
   /** The pending submission, or null. */
@@ -133,6 +150,17 @@ type BaseView = Omit<
   | 'latestWithdrawal'
 >;
 
+/** An open changes request as the unit of the read loads it. */
+interface LoadedRequest {
+  readonly request: ChangesRequest;
+  /** The submission the request is about; null when it cannot be found. */
+  readonly submission: {
+    readonly revision: BusinessFileRevision;
+    readonly sealed: SealedRevisionContent;
+  } | null;
+  readonly elsewhere: ChangedElsewhere;
+}
+
 export type MyFileReadFailure = DraftAccessDenied | SellersUnavailable | FileNotFound;
 
 export interface MyFileReadDependencies {
@@ -141,6 +169,9 @@ export interface MyFileReadDependencies {
   readonly revisions: BusinessFileRevisionRepository;
   readonly changesRequests: ChangesRequestRepository;
   readonly noteCipher: ChangeNoteCipher;
+  readonly sealer: RevisionContentSealer;
+  readonly activityRequests: SellerActivityRequestRepository;
+  readonly slugs: ShopSlugRepository;
   readonly accessReader: SellerAccessReader;
   readonly policy: SellerMarketPolicy;
   readonly identifierSchemes: BusinessIdentifierSchemes;
@@ -225,11 +256,11 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
           found === null ? null : await this.deps.revisions.findLatest(market, owner.sellerId);
         // The marks stay until the next submission (ADR-0071 decision 1.5).
         const open = found?.state.changesRevisionId ?? null;
-        const request =
-          open === null || pending !== null
+        const asked =
+          found === null || open === null || pending !== null
             ? null
-            : await this.deps.changesRequests.find(market, owner.sellerId, open);
-        return ok({ found, check, pending, latest, request });
+            : await this.loadAsked(market, found, open);
+        return ok({ found, check, pending, latest, asked });
       },
       { readOnly: true },
     );
@@ -258,15 +289,13 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         registerResult,
       );
       if (!viewed.ok) return viewed;
-      const { pending, latest, request } = read.value;
+      const { pending, latest, asked } = read.value;
+      const base = viewed.value;
       const changesRequested =
-        request === null
-          ? null
-          : await openChangesRequest(this.deps.noteCipher, market, owner.sellerId, request);
-      if (request !== null && changesRequested === null) {
+        asked === null ? null : await this.openAsked(context, owner.sellerId, asked, base);
+      if (asked !== null && changesRequested === null) {
         return err({ code: 'sellers.unavailable' });
       }
-      const base = viewed.value;
       const statusInput = {
         access,
         hasApprovedRevision: file.state.hasApprovedRevision,
@@ -303,6 +332,91 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
       });
     } catch {
       return err({ code: 'sellers.unavailable' });
+    }
+  }
+
+  /**
+   * The open request with what tells whether its parts changed since; null when it has no row. Runs in
+   * the unit of the read.
+   */
+  private async loadAsked(
+    market: MarketContext,
+    file: SellerFile,
+    revisionId: Id<'BusinessFileRevision'>,
+  ): Promise<LoadedRequest | null> {
+    const { changesRequests, revisions, activityRequests, slugs } = this.deps;
+    const { sellerId, draft } = file.state;
+    const request = await changesRequests.find(market, sellerId, revisionId);
+    if (request === null) return null;
+    const revision = await revisions.findById(market, sellerId, revisionId);
+    const sealed = await revisions.readSealedContent(market, sellerId, revisionId);
+    const activity = await activityRequests.find(market, sellerId);
+    // The submission holds its slug until another one is saved.
+    const holder = draft.slug === null ? null : await slugs.findBySlug(market, draft.slug);
+    return {
+      request,
+      submission: revision === null || sealed === null ? null : { revision, sealed },
+      elsewhere: {
+        activity:
+          activity !== null &&
+          Temporal.Instant.compare(activity.requestedAt, request.requestedAt) > 0,
+        slug: !(holder?.sellerId === sellerId && holder.state === 'held'),
+      },
+    };
+  }
+
+  /** The request in clear, outside any unit; null when the seller's key is destroyed. */
+  private async openAsked(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    asked: LoadedRequest,
+    draft: BaseView,
+  ): Promise<OwnChangesRequestedView | null> {
+    const { market } = context;
+    const view = await openChangesRequest(this.deps.noteCipher, market, sellerId, asked.request);
+    if (view === null) return null;
+    const submitted = await this.openSubmitted(market, sellerId, asked.submission);
+    if (submitted === null) {
+      // What changed is only a hint: without it the seller can still correct and send again.
+      logDraftFailure('my-file-read', context, sellerId, 'sellers.asked-parts-not-compared');
+      return view;
+    }
+    const now = {
+      ...draft.general,
+      address: draft.address,
+      registeredAddress: draft.registeredAddress,
+      identifier: draft.identifier?.value ?? null,
+      taxRegistration: draft.taxRegistration,
+      operatingTimezone: draft.timezone?.operatingTimezone ?? null,
+    };
+    return {
+      requestedAt: view.requestedAt,
+      changes: view.changes.map((change) => ({
+        ...change,
+        changed: partChanged(change.part, submitted, now, asked.elsewhere),
+      })),
+    };
+  }
+
+  /** What the seller submitted, as the parts are compared; null when it cannot be read. */
+  private async openSubmitted(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    submission: LoadedRequest['submission'],
+  ) {
+    if (submission === null) return null;
+    const { revision, sealed } = submission;
+    try {
+      const content = await this.deps.sealer.open(market, sellerId, sealed);
+      if (!content.ok) return null;
+      return {
+        ...content.value,
+        identifier: content.value.identifier?.value ?? null,
+        taxRegistration: revision.taxRegistration,
+        operatingTimezone: revision.operatingTimezone,
+      };
+    } catch {
+      return null;
     }
   }
 

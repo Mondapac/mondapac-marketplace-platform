@@ -9,6 +9,11 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'settings.conflict': 409,
+  // Tax settings page (tax section PR 1.1).
+  'settings.proposal-not-found': 404,
+  'tax.second-admin-required': 409,
+  'tax.second-admin-waiting': 409,
+  'tax.second-admin-missing': 409,
   // Blocked words page (unified blocked words phase 3).
   'blocked-words.category-not-found': 404,
   'blocked-words.category-not-empty': 409,

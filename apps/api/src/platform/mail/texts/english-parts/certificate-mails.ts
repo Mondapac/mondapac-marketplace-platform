@@ -3,7 +3,7 @@
 // Certificate words follow the claim rules (ADR-0019): what a certificate is, what it counts for, until
 // when, and what the seller's offers show come from the platform, never from a person or a model. So the
 // subject, the heading, the decision and its consequence are locked in all nine. Open is only the
-// sentence that says where the seller goes next, when no rule or promise stands in it; five of
+// sentence that says where the seller goes next, when no rule or promise stands in it; six of
 // them have no such sentence. Their paragraphs are fixed too (mail-registry.ts): an added one could say
 // what the locked ones do not.
 //
@@ -145,7 +145,8 @@ export const MAIL_PARTS = {
           kept('submitWhen'),
         ),
       ),
-      nextStep('Open your seller panel to renew it.'),
+      // Open, it could say that nobody has to renew: no list of words knows every way to say that.
+      lockedNextStep('Open your seller panel to renew it.'),
     ],
     { ...TYPE, expiryDate: '2026-12-31', submitWhen: 'by 2026-12-17' },
   ),
