@@ -162,6 +162,9 @@ sale and refund".
   `platform-free-delivery`: the adviser did not answer how GST counts on a delivery that Mondapac pays, and checkout has no
   rule for it. The PR that takes the topic off both lists makes sure of that answer and builds the rule; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
   recording it.
+- **Before the release that split the topic** (free delivery on its own): no Market may hold a recorded, confirmed
+  answer on `platform-discounts` in `tax.adviser_answers`, or discounts open while old workers still run. Record it after
+  every API node and worker runs the release.
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
   `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can

@@ -346,7 +346,8 @@ This changes decision 4 and point 4 of the roll-out; nothing else.
 5. **Free delivery is a topic of its own, `platform-free-delivery`.** The adviser answered how GST counts on a
    discount that Mondapac pays and did not answer the same for a delivery (addendum of 2026-12-26, point 6).
    `platform-discounts` keeps discounts and coupons and comes off hold, so a confirmed answer opens it. The new topic
-   is on hold and has no answer. The split opens nothing by itself. Readers of `platform-free-delivery`: the Market's free delivery
+   is on hold and has no answer. The split writes no answer; it opens
+   discounts only where a confirmed answer on `platform-discounts` was already recorded during the hold. Readers of `platform-free-delivery`: the Market's free delivery
    over an amount, free-delivery promotions, a coupon for a free delivery (points), and the buyer plans of
    `memberships`, whose benefits can hold one.
 
