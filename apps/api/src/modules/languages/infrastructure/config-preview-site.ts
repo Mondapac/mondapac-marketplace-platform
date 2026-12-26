@@ -3,10 +3,11 @@ import type { MarketRegistry } from '../../../platform/market-config/market-regi
 import type { PreviewSite } from '../application/ports/preview-site';
 import type { PreviewSurface } from '../domain/preview';
 
-const POPULATION = { site: 'customer', 'seller-panel': 'seller' } as const satisfies Record<
-  PreviewSurface,
-  string
->;
+const POPULATION = {
+  site: 'customer',
+  'seller-panel': 'seller',
+  'admin-panel': 'admin',
+} as const satisfies Record<PreviewSurface, string>;
 
 /** {@link PreviewSite} from the Market's config: the first `allowedOrigins` origin of the surface. */
 export class ConfigPreviewSite implements PreviewSite {

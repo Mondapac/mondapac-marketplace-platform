@@ -6,7 +6,34 @@
   "panel": {
     "name": "Admin",
     "market": "Mondapac {marketName}",
-    "support": "Need help? Email {supportEmail}."
+    "support": "Need help? Email {supportEmail}.",
+    "language": "Language",
+    "language-now": "This page is now in {language}.",
+    "preview": {
+      "title": "Language preview:",
+      "note": "Only this browser shows it. Texts can be unfinished, and some stay in English.",
+      "exit": "Exit preview"
+    },
+    "words": {
+      "on": "On",
+      "off": "Off",
+      "loading": "Loading…",
+      "scroll-left": "Scroll tabs left",
+      "scroll-right": "Scroll tabs right",
+      "better": "better",
+      "worse": "worse",
+      "unsaved": "Not saved yet",
+      "neutral": "no judgement",
+      "no-figure": "n/a",
+      "select": {
+        "search": "Search",
+        "no-results": "No results",
+        "retry": "Try again",
+        "remove": "Remove {name}",
+        "limit-reached": "You can pick up to {max}",
+        "none": "None"
+      }
+    }
   },
   "toast": {
     "region": "Action notifications",
@@ -108,7 +135,10 @@
     "sign-out": "Sign out",
     "signing-out": "Signing out…",
     "sign-out-failed": "We couldn't sign you out. Check your connection and try again.",
-    "zone": "Times are in {zone}. <change>Change</change>"
+    "zone": "Times are in {zone}. <change>Change</change>",
+    "language": "Language",
+    "language-failed": "We couldn't save your language. Try again.",
+    "language-now": "The panel is now in {language}."
   },
   "nav": {
     "menu": "Open navigation menu",
@@ -632,6 +662,7 @@
         },
         "choose": "Choose a valid range to see figures, or",
         "back": "go back to 30 days",
+        "days": "{from} to {to}",
         "showing": "Showing {period} until you apply."
       },
       "period": {
@@ -675,7 +706,8 @@
         "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery, but not those taken with points; Promotions are those that need no code. Points rewards are what buyers took with points, also in the total and in Mondapac funded: store credit counts on the day it is given, even if it ends unused; a coupon or free delivery counts when the order that used it is paid. Paying with store credit is not counted again. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Of these costs, Net revenue takes off only two: the discounts Mondapac paid on goods, and the store credit taken with points, which is in its row Cashback and credits. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
-        "na": "Too little in the previous period to compare."
+        "na": "Too little in the previous period to compare.",
+        "points": "{points} pts"
       },
       "gmv": {
         "label": "GMV (incl. GST)",
@@ -16352,7 +16384,8 @@
       "network": "You're offline or the connection dropped. Check it and try again.",
       "unknown": "Something went wrong on our side. Try again.",
       "replace-unavailable": "Nothing is waiting to be confirmed. Start again from your current code."
-    }
+    },
+    "language-help-choose": "The panel uses this language wherever you sign in. Default is English. Texts that are not translated yet stay in English."
   },
   "sessions": {
     "title": "Signed-in devices",
@@ -17339,6 +17372,24 @@
       "won": "Won",
       "closed": "Closed",
       "unknown": "Unknown"
+    },
+    "stripe-reason": {
+      "bank-cannot-process": "Bank cannot process",
+      "check-returned": "Check returned",
+      "credit-not-processed": "Credit not processed",
+      "customer-initiated": "Customer initiated",
+      "debit-not-authorized": "Debit not authorized",
+      "duplicate": "Duplicate",
+      "fraudulent": "Fraudulent",
+      "general": "General",
+      "incorrect-account-details": "Incorrect account details",
+      "insufficient-funds": "Insufficient funds",
+      "noncompliant": "Noncompliant",
+      "product-not-received": "Product not received",
+      "product-unacceptable": "Product unacceptable",
+      "subscription-canceled": "Subscription canceled",
+      "unrecognized": "Unrecognized",
+      "other": "Other"
     },
     "footnote": "An inquiry does not move money. Only that order's seller share is held while a dispute is open.",
     "loading": "Loading disputes",

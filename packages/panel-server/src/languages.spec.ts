@@ -194,12 +194,18 @@ describe('PanelLanguageSource', () => {
       'languages/seller/preview': { language: 'de', messages: FA },
     });
     const preview = await texts.preview('AU', 'mlc1_a', read);
-    expect(preview).toMatchObject({ language: 'de', messages: { nav: { home: 'خانه' } } });
+    expect(preview).toMatchObject({
+      language: 'de',
+      messages: { nav: { home: 'خانه' } },
+      startedBy: null,
+    });
     expect(asked[0]!.headers).toEqual({ 'x-language-preview': 'mlc1_a' });
     await texts.preview('AU', 'mlc1_a', read);
     expect(asked).toHaveLength(1);
     await texts.preview('AU', 'mlc1_b', read);
     expect(asked).toHaveLength(2);
+    answers['languages/seller/preview'] = { language: 'de', messages: FA, startedBy: 'admin-1' };
+    expect(await texts.preview('AU', 'mlc1_c', read)).toMatchObject({ startedBy: 'admin-1' });
     delete answers['languages/seller/preview'];
     clock.now += LANGUAGE_TTL_MS;
     expect(await texts.preview('AU', 'mlc1_a', read)).toBeNull();

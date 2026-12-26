@@ -89,7 +89,7 @@ export function CustomerGroups({
           href={`/customers/groups/${encodeURIComponent(group.groupId)}`}
           className="font-medium text-fg wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-focus"
         >
-          {group.name}
+          <bdi>{group.name}</bdi>
         </a>
       ),
     },

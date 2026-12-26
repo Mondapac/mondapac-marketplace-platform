@@ -106,7 +106,7 @@ const publish = () => screen.getByRole('button', { name: 'Publish' });
 
 describe('PanelLanguagePanel', () => {
   it('keeps Publish and "pages seen" off while nobody can preview the panel, even with a green gate', () => {
-    expect(PANEL_PREVIEW_READY).toEqual({ 'seller-panel': true, 'admin-panel': false });
+    expect(PANEL_PREVIEW_READY).toEqual({ 'seller-panel': true, 'admin-panel': true });
     const { unmount } = show(ready, { ready: false });
     expect(screen.getByText('Do not publish this yet')).toBeTruthy();
     expect(screen.getByText(/Nobody can open the Seller panel in Persian/)).toBeTruthy();

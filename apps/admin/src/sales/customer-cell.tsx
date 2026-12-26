@@ -18,7 +18,9 @@ export function CustomerCell({
         <EmailText address={customer.email} />
       ) : (
         <>
-          <div className="font-medium">{name}</div>
+          <div className="font-medium">
+            <bdi>{name}</bdi>
+          </div>
           <div className="text-sm text-fg-muted">
             <EmailText address={customer.email} />
           </div>

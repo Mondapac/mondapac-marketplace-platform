@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-seller-panel-preview-starter",
+  "area": "seller",
+  "title": "A language preview of the seller panel is shown to whoever opens its link",
+  "desc": "The admin panel shows a running language preview to no other signed-in admin than the one who started it. The seller panel shows it to anyone who opens the one-time link, because an admin account and a seller account cannot be compared there. Somebody with the translation permission could send a seller a link whose drafts nobody has approved (for one hour at most, with the English preview bar on every page). Options: ask the starter to confirm with a code shown on Settings > Languages, or leave texts marked as sensitive in English until they are approved. Also: a translator whose languages are narrowed keeps a preview that already runs until its hour ends (preview-flow.ts checks the scope at the start only).",
+  "src": "Security review of translation plan 1.4",
+  "date": "2026-12-26",
+  "trig": "before an outside translator gets an account",
+  "prio": "پایین",
+  "status": "موکول"
+}

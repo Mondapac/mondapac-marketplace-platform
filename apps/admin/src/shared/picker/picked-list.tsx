@@ -310,7 +310,9 @@ function PickedItem({
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="min-w-0">
             {onOpen === undefined ? (
-              <span className="block text-sm break-words text-fg">{row.label}</span>
+              <span className="block text-sm break-words text-fg">
+                <bdi>{row.label}</bdi>
+              </span>
             ) : (
               <button
                 type="button"
@@ -319,7 +321,7 @@ function PickedItem({
                 className="block text-start text-sm font-medium break-words text-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-focus max-sm:min-h-11"
                 onClick={() => onOpen(row.value)}
               >
-                {row.label}
+                <bdi>{row.label}</bdi>
               </button>
             )}
             {path === undefined ? null : (

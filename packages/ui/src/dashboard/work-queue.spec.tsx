@@ -202,6 +202,10 @@ describe('status', () => {
     expect(shortAge(0, 'en-AU')).toBe('1m');
     expect(shortAge(45, 'en-AU')).toBe('45m');
     expect(shortAge(180, 'en-AU')).toBe('3h');
+    // No Latin "h" in Persian or Japanese, and a Malay day that does not read as an hour.
+    expect(shortAge(180, 'fa-AU')).toMatch(/^\u2067?3 ساعت\u2069?$/u);
+    expect(shortAge(180, 'ja-AU')).toBe('3 時間');
+    expect(shortAge(6 * 1440, 'ms-AU')).toBe('6 hari');
     expect(shortAge(47 * 60, 'en-AU')).toBe('47h');
     expect(shortAge(3 * 24 * 60, 'en-AU')).toBe('3d');
   });

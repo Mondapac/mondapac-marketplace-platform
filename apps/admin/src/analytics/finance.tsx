@@ -28,6 +28,7 @@ import {
 } from '../dashboard/kpi-types.ts';
 import { KPI_LAYOUT, useCommon } from '../dashboard/kpis.tsx';
 import { NetCard, netRevenueOf, useWithheld } from '../dashboard/net-revenue.tsx';
+import { listText } from '../shared/intl.ts';
 import { analyticsHref } from './pages.ts';
 
 /**
@@ -216,7 +217,8 @@ function BreakdownTable({
   const t = useTranslations('dashboard.kpis.breakdown');
   const locale = useLocale();
   const name = 'py-3 pe-4 text-start align-top font-normal text-fg';
-  const amount = 'py-3 text-end align-top font-medium whitespace-nowrap tabular-nums text-fg';
+  const amount =
+    'py-3 text-end rtl:text-start align-top font-medium whitespace-nowrap tabular-nums text-fg';
   const hint = 'block text-xs font-normal text-fg-muted';
   const hints: Partial<Record<NetRevenuePart, ReactNode>> = {
     commission: t('hint.commission'),
@@ -285,6 +287,7 @@ function BreakdownTable({
 /** "16 orders left out: 11 are waiting for costs, ..."; nothing when every order is counted. */
 function LeftOutNote({ coverage }: { readonly coverage: NetRevenueCoverage }) {
   const t = useTranslations('dashboard.kpis.breakdown.left-out');
+  const locale = useLocale();
   const { leftOut } = coverage;
   const reasons = (['waiting', 'disputed', 'unknown', 'notRecorded'] as const).filter(
     (reason) => leftOut[reason] > 0,
@@ -294,7 +297,10 @@ function LeftOutNote({ coverage }: { readonly coverage: NetRevenueCoverage }) {
     <p className="mt-3 mb-0 text-xs text-fg-muted">
       {t('lead', {
         count: reasons.reduce((sum, reason) => sum + leftOut[reason], 0),
-        reasons: reasons.map((reason) => t(reason, { count: leftOut[reason] })).join(', '),
+        reasons: listText(
+          reasons.map((reason) => t(reason, { count: leftOut[reason] })),
+          locale,
+        ),
       })}
     </p>
   );

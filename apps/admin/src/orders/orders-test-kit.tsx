@@ -73,8 +73,8 @@ export const DETAIL_PROPS = {
   notes: [],
   csrfToken: 'csrf',
 } as const;
-export const wrap = (node: React.ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
+export const wrap = (node: React.ReactNode, locale = 'en-AU') => (
+  <NextIntlClientProvider locale={locale} messages={messages}>
     {node}
   </NextIntlClientProvider>
 );
