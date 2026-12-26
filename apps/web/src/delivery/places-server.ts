@@ -4,7 +4,7 @@
 // browser. Sec-Fetch-Site / Referer keep other sites' pages from using it in a browser (a script
 // can forge those headers: the per-client and per-process limits are the guard against that).
 import 'server-only';
-import type { GeoPoint } from '../storefront/types.ts';
+import type { GeoPoint, Place } from '../storefront/types.ts';
 import { storefrontApiConfig } from '../storefront/config.ts';
 import { hostFor, parseStorefrontHosts, type StorefrontHost } from '../storefront/hosts.ts';
 import {
@@ -200,21 +200,52 @@ export async function answerSearch(deps: PlacesDeps, incoming: Incoming, url: UR
   return json({ places });
 }
 
-/** GET /api/deliver-to/suburb?lat=&lng=: the suburb at a pin or the device location. */
-export async function answerSuburb(deps: PlacesDeps, incoming: Incoming, url: URL) {
-  const admitted = admit(deps, incoming);
-  if ('refused' in admitted) return admitted.refused;
-  const { country } = admitted;
+/** The street address nearest to the point of `?lat=&lng=`, under the shared limits. */
+async function nearest(
+  deps: PlacesDeps,
+  incoming: Incoming,
+  country: string,
+  url: URL,
+  route: string,
+): Promise<{ readonly point: GeoPoint; readonly place: Place | undefined } | Response> {
   const point: GeoPoint | null = pointOf(url.searchParams.get('lat'), url.searchParams.get('lng'));
   if (point === null) return json({ code: 'validation.failed' }, 400);
   const limited = throttled(deps, incoming);
   if (limited) return limited;
-  const answer = await askMapbox(deps, reverseUrl(deps.config!.token, country, point), 'suburb');
+  const answer = await askMapbox(deps, reverseUrl(deps.config!.token, country, point), route);
   if (answer === null) return json({ code: 'places.unavailable' }, 503);
-  const place = placesOf(answer.body)[0];
+  return { point, place: placesOf(answer.body)[0] };
+}
+
+/** GET /api/deliver-to/suburb?lat=&lng=: the suburb at a pin or the device location. */
+export async function answerSuburb(deps: PlacesDeps, incoming: Incoming, url: URL) {
+  const admitted = admit(deps, incoming);
+  if ('refused' in admitted) return admitted.refused;
+  const found = await nearest(deps, incoming, admitted.country, url, 'suburb');
+  if (found instanceof Response) return found;
+  const { place, point } = found;
   // Only the suburb is answered, under an id of its own: no street address or address id.
   return json({
     place: place ? { ...place, id: `${place.postcode}:${place.suburb}`, street: '', point } : null,
+  });
+}
+
+/**
+ * GET /api/deliver-to/address?lat=&lng=: the street address nearest to the pin of a buyer who is
+ * adding a delivery address at checkout, to check and correct before it is saved. Only for a
+ * signed-in buyer: everyone else gets the suburb alone (`answerSuburb`). The answer is Mapbox's
+ * temporary one, so it is shown, never stored: the save asks `keep`.
+ */
+export async function answerAddress(deps: PlacesDeps, incoming: Incoming, url: URL) {
+  const admitted = admit(deps, incoming);
+  if ('refused' in admitted) return admitted.refused;
+  if (!hasSession(incoming, admitted.marketId)) return json({ code: 'auth.required' }, 401);
+  const found = await nearest(deps, incoming, admitted.country, url, 'address');
+  if (found instanceof Response) return found;
+  const { place, point } = found;
+  // At the point asked, without Mapbox's id: the pin stays where the buyer set it.
+  return json({
+    place: place ? { ...place, id: `${place.postcode}:${place.suburb}`, point } : null,
   });
 }
 
