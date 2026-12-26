@@ -8,6 +8,7 @@ import type {
 } from '../application/use-cases/view-seller-map-totals.use-case';
 import type { MoneyFigure } from '../domain/seller-map-money';
 import { MAP_SELECTIONS } from '../domain/seller-map-places';
+import { NOT_SELLING_REASONS } from '../domain/seller-map-reasons';
 import type { SellerCounts } from '../domain/seller-map-totals';
 import { KpiPeriodBody } from './dashboard.dto';
 import { money, MoneyBody } from './kpi-values.dto';
@@ -59,6 +60,13 @@ export class MapSellersFilterBody {
       '`selling` and `not-selling` need `ordering.order.view`.',
   })
   status?: string;
+  @ApiPropertyOptional({
+    enum: NOT_SELLING_REASONS,
+    description:
+      'Only with the status `not-selling`: one row of `whyNotSelling`. `no-product` and `no-order` ' +
+      'also need `catalog.product.view`.',
+  })
+  reason?: string;
   @ApiPropertyOptional({ example: 'QLD', description: 'The region of the seller\u2019s postcode.' })
   region?: string;
   @ApiPropertyOptional({
@@ -114,6 +122,12 @@ export class SellerMapFiltersBody {
     description: 'The statuses the viewer may ask.',
   })
   statuses!: string[];
+  @ApiProperty({
+    enum: NOT_SELLING_REASONS,
+    isArray: true,
+    description: 'The reasons for not selling the viewer may ask.',
+  })
+  reasons!: string[];
 }
 
 export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFiltersBody => ({
@@ -121,6 +135,7 @@ export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFilter
   regions: options.regions.map(({ code, name }) => ({ code, name })),
   postcodeLabel: options.postcodeLabel,
   statuses: [...options.statuses],
+  reasons: [...options.reasons],
 });
 
 export class SellerMapCountsBody {
@@ -226,6 +241,33 @@ const MONEY_STATE = {
   description: 'Null without `commission-payouts.settlement.view`.',
 } as const;
 
+export class SellerMapReasonsBody {
+  @ApiProperty({
+    enum: ['ok', 'error'],
+    description:
+      '`error`: the products or the store breaks could not be read. No reason is guessed.',
+  })
+  status!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'No product on sale. Null without `catalog.product.view`, or on `error`.',
+  })
+  noProduct!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'On sale and without an order in the period. Null as `noProduct`.',
+  })
+  noOrder!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Paused or closed for days, now.' })
+  paused!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Approved under 14 days ago.' })
+  recent!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'The reason cannot be said.' })
+  unknown!: number | null;
+}
+
 export class SellerMapTotalsBody {
   @ApiProperty({ type: SellerMapSettingsBody }) settings!: SellerMapSettingsBody;
   @ApiProperty({ type: KpiPeriodBody }) period!: KpiPeriodBody;
@@ -271,6 +313,14 @@ export class SellerMapTotalsBody {
       'Null without `sellers.business-details.view`.',
   })
   postcodes!: SellerMapPostcodeRowBody[] | null;
+  @ApiProperty({
+    type: SellerMapReasonsBody,
+    nullable: true,
+    description:
+      'Why the `notSelling` of `total` are not selling, each seller once: no product, then paused, ' +
+      'then recent, then no order. Null unless `selling` is `known`.',
+  })
+  whyNotSelling!: SellerMapReasonsBody | null;
 }
 
 export class SellerMapPlaceBody {
@@ -289,6 +339,20 @@ export class SellerMapSellerBody {
   @ApiProperty({ type: String, format: 'uuid', nullable: true }) mainActivityId!: string | null;
   @ApiProperty({ type: Number, nullable: true, description: 'Paid orders in the period.' })
   orders!: number | null;
+  @ApiProperty({
+    enum: NOT_SELLING_REASONS,
+    nullable: true,
+    description: 'Why a `not-selling` seller is not selling; null for others or when not known.',
+  })
+  reason!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'With `paused`: when the break ends.' })
+  pausedUntil!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The zone of the store, for the date.',
+  })
+  pausedZone!: string | null;
 }
 
 export class SellerMapPostcodeBody {
@@ -305,6 +369,8 @@ export class SellerMapPostcodeBody {
   @ApiProperty({ type: [SellerMapSellerBody] }) sellers!: SellerMapSellerBody[];
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
+  @ApiProperty({ description: 'False: the reasons of this page could not be read.' })
+  reasonsRead!: boolean;
   @ApiProperty({ description: 'Of all pages.' }) sellerCount!: number;
 }
 
@@ -334,6 +400,19 @@ const periodBody = ({ id, current, previous }: SellerMapTotals['period']): KpiPe
   current: { from: current.from, to: current.to },
   previous: { from: previous.from, to: previous.to },
 });
+
+function reasonsBody(part: SellerMapTotals['whyNotSelling']): SellerMapReasonsBody | null {
+  if (part === null) return null;
+  if (part.status === 'ok') return { status: 'ok', ...part.value };
+  return {
+    status: 'error',
+    noProduct: null,
+    noOrder: null,
+    paused: null,
+    recent: null,
+    unknown: null,
+  };
+}
 
 export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBody {
   const { settings, scope } = totals;
@@ -372,6 +451,7 @@ export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBod
         centre,
         ...figuresBody(figures, currency),
       })) ?? null,
+    whyNotSelling: reasonsBody(totals.whyNotSelling),
   };
 }
 
@@ -387,7 +467,14 @@ export function sellerMapPostcodeBody(opened: OpenedMapPostcode): SellerMapPostc
     selling: opened.selling,
     money: moneyStateBody(opened.money),
     total: figuresBody(opened.total, currencyOf(opened.money)),
-    sellers: opened.sellers.map((seller) => ({ ...seller, since: seller.since.toString() })),
+    sellers: opened.sellers.map(({ why, since, ...seller }) => ({
+      ...seller,
+      since: since.toString(),
+      reason: why?.reason ?? null,
+      pausedUntil: why?.pausedUntil?.toString() ?? null,
+      pausedZone: why?.pausedZone ?? null,
+    })),
+    reasonsRead: opened.reasonsRead,
     page: opened.page,
     pageSize: opened.pageSize,
     sellerCount: opened.sellerCount,

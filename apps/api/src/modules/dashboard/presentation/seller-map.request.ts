@@ -5,6 +5,7 @@ import { parsePeriodQuery, type PeriodId } from '../../reporting';
 import { MAP_STATUSES } from '../../sellers';
 import type { MapSellersInput } from '../application/use-cases/list-map-sellers.use-case';
 import { MAP_SELECTIONS } from '../domain/seller-map-places';
+import { NOT_SELLING_REASONS } from '../domain/seller-map-reasons';
 import type { OpenMapPostcodeInput } from '../application/use-cases/open-seller-map-postcode.use-case';
 import type { SellerMapTotalsInput } from '../application/use-cases/view-seller-map-totals.use-case';
 
@@ -77,7 +78,7 @@ const postcodeOf = (typed: unknown): string | undefined => {
   return /^[A-Z0-9]{1,10}$/u.test(postcode) ? postcode : undefined;
 };
 
-const MAP_FIELDS = ['status', 'region', 'selection', 'postcode', 'period', 'from', 'to'];
+const MAP_FIELDS = ['status', 'reason', 'region', 'selection', 'postcode', 'period', 'from', 'to'];
 
 /**
  * The body of `seller-map/sellers/list` and `.../export`: `map` is closed and checked here; the rest is
@@ -99,11 +100,15 @@ export function parseMapSellersRequest(body: unknown): Result<MapSellersInput, R
   const typed = map['postcode'] ?? null;
   const filter = {
     status: format('status', oneOrNull(map['status'], MAP_STATUSES)),
+    reason: format('reason', oneOrNull(map['reason'], NOT_SELLING_REASONS)),
     region: format('region', codeOrNull(map['region'], REGION)),
     area: format('areaCode', codeOrNull(areaCode, AREA)),
     selection: format('selection', oneOrNull(map['selection'], MAP_SELECTIONS)),
     postcode: typed === null ? null : format('postcode', postcodeOf(typed)),
   };
+  if (filter.reason !== null && filter.status !== 'not-selling') {
+    problems.push({ path: 'reason', code: 'needs-status' });
+  }
   // Never the name of an unknown field: a caller could send a postcode as one.
   if (!Object.keys(map).every((key) => MAP_FIELDS.includes(key))) {
     problems.push({ path: 'map', code: 'unknown-field' });

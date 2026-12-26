@@ -2,6 +2,7 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { MAP_STATUSES, type MapStatus } from '../../../sellers';
+import { NOT_SELLING_REASONS, type NotSellingReason } from '../../domain/seller-map-reasons';
 import {
   openMap,
   SELLER_MAP_KEYS,
@@ -17,6 +18,8 @@ export interface MapFilterOptions {
   /** Null when the viewer may not filter by postcode. */
   readonly postcodeLabel: string | null;
   readonly statuses: readonly MapStatus[];
+  /** Empty when the viewer may not see who is not selling. */
+  readonly reasons: readonly NotSellingReason[];
 }
 
 /**
@@ -53,6 +56,10 @@ export class ViewMapFilters extends UseCase<
       postcodeLabel: viewer.postcodes ? postcodeLabel : null,
       statuses: MAP_STATUSES.filter(
         (status) => viewer.orders || (status !== 'selling' && status !== 'not-selling'),
+      ),
+      reasons: NOT_SELLING_REASONS.filter(
+        (reason) =>
+          viewer.orders && (viewer.products || (reason !== 'no-product' && reason !== 'no-order')),
       ),
     });
   }

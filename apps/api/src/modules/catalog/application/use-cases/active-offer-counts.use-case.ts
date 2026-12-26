@@ -8,6 +8,7 @@ import {
   MAX_ACTIVE_OFFER_SELLER_IDS,
   type ActiveOfferCounts,
 } from '../../contracts/catalog-seller-offers.facade';
+import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import type { ActiveOfferCountsReader } from '../ports/active-offer-counts.reader';
 
 export interface ActiveOfferCountsInput {
@@ -23,9 +24,9 @@ export interface ActiveOfferCountsDependencies {
 
 /**
  * `activeOfferCounts` (seller map PR 3): how many active Offers each requested seller has, for the
- * admin reports. Rule `permissions [sellers.seller.view]`, the key of the admin Sellers list. The
- * answer holds numbers only. The request is checked whole before any read, and the Market comes
- * from the context only. Not exposed over HTTP.
+ * admin reports. Rule `permissions [sellers.seller.view, catalog.product.view]`: the keys of the
+ * admin Sellers list and Products list. The answer holds numbers only. The request is checked whole
+ * before any read, and the Market comes from the context only. Not exposed over HTTP.
  */
 export class ActiveOfferCountsQuery extends UseCase<
   ActiveOfferCountsInput,
@@ -34,7 +35,7 @@ export class ActiveOfferCountsQuery extends UseCase<
 > {
   static override readonly access: AccessDeclaration = {
     name: 'catalog.active-offer-counts',
-    rule: { kind: 'permissions', allOf: [SELLERS_SELLER_VIEW.key] },
+    rule: { kind: 'permissions', allOf: [SELLERS_SELLER_VIEW.key, CATALOG_PRODUCT_VIEW.key] },
   };
 
   constructor(

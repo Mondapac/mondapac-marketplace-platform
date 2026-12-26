@@ -323,7 +323,14 @@ describe.each(TEST_MARKETS)('the seller map in market %s (database)', (code) => 
     await revision(waiting, 'onboarding', 'pending', alone);
     await revision(gone, 'onboarding', 'rejected', alone);
     const input = {
-      filter: { status: null, region: null, area: null, selection: null, postcode: alone },
+      filter: {
+        status: null,
+        reason: null,
+        region: null,
+        area: null,
+        selection: null,
+        postcode: alone,
+      },
       period: '30d' as const,
       list: {},
     };
