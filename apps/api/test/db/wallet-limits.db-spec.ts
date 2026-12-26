@@ -239,6 +239,7 @@ describe.each(TEST_MARKETS)("the wallet's numbers in market %s (database)", (cod
     const history = await viewLimitHistory(deps, as(OMAR));
     expect(history.ok && history.value[0]).toMatchObject({
       version: { id: asked.value.id, approvedBy: OMAR },
+      before: starting.adminDailyCapMinor,
       requestedBy: 'Sara',
     });
   });

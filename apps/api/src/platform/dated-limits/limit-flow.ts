@@ -85,6 +85,8 @@ export interface LimitsView<S extends string> {
 
 export interface LimitHistoryRow<S extends string> {
   readonly version: LimitVersion<S>;
+  /** The amount in force when it was asked for; null: it cannot be told any more. */
+  readonly before: bigint | null;
   readonly requestedBy: string | null;
   readonly approvedBy: string | null;
   readonly cancelledBy: string | null;
@@ -227,17 +229,29 @@ export async function viewLimitHistory<S extends string>(
 ): Promise<Result<readonly LimitHistoryRow<S>[], LimitFailure>> {
   const { market } = context;
   if (adminOf(context) === null) return err({ code: 'access.denied' });
-  const read = await deps.unitOfWork.run<readonly LimitVersion<S>[], never>(
+  const read = await deps.unitOfWork.run<
+    Record<'latest' | 'live', readonly LimitVersion<S>[]>,
+    never
+  >(
     market,
-    async () => ok(await deps.repository.latest(market, HISTORY_ROWS)),
+    async () => {
+      const latest = await deps.repository.latest(market, HISTORY_ROWS);
+      return ok({ latest, live: await deps.repository.live(market) });
+    },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const names = await deps.namesOf(context, peopleOf(read.value));
+  const { latest, live } = read.value;
+  // A change that another one follows has started, so it is never a cancelled one.
+  const amounts = new Map(live.map(({ id, amount }) => [id, amount]));
+  const beforeOf = ({ setting, supersedesId }: LimitVersion<S>) =>
+    supersedesId === null ? deps.fileAmount(market, setting) : (amounts.get(supersedesId) ?? null);
+  const names = await deps.namesOf(context, peopleOf(latest));
   const nameOf = (id: Id<'Account'> | null) => (id === null ? null : (names.get(id) ?? null));
   return ok(
-    read.value.map((version) => ({
+    latest.map((version) => ({
       version,
+      before: beforeOf(version),
       requestedBy: nameOf(version.requestedBy),
       approvedBy: nameOf(version.approvedBy),
       cancelledBy: nameOf(version.cancelledBy),
