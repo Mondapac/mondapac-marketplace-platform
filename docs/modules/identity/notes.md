@@ -362,7 +362,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan), cut
   back to the start of that month: the exact instant would lead to the erased account through its
   audit row. The hourly `identity.purge-expired` deletes the rest. **Before the first real erasure** a
-  lawyer confirms the period and the privacy notice names the mark.
+  lawyer confirms the period and the privacy notice names the mark. The lawyer agreed to the 730 days (26 Dec 2026) and
+  the AU starting text names the mark (section 8). **Still open**: the Delete account page must name it too.
 - **Who asks.** `IDENTITY_FACADE.ownAccountReturned(context)`: the session's own account, yes or no.
   `access.unavailable` when no key is set, or a kept mark was made with a key that is no longer set: no
   reward then. The customer is never told that an earlier account existed. A later loyalty module asks
@@ -496,8 +497,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   of the site and the API must not keep the query.
 - Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
   flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
-- Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page
-  names the group.
+- Before the popup is switched on: the privacy policy names the place and the group, and the cookie page
+  names the group. Both AU starting texts do (privacy: section 4, "How you joined"); they must be published first.
 
 ## Safer sending of emailed codes (guest sign-up PR 0.1, 2026-12-25)
 

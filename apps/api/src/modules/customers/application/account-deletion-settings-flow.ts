@@ -256,7 +256,7 @@ export async function assertAccountDeletionAllowed(
 
 /**
  * The waiting period in force, whether deletion is switched on or not (version 0 is the built-in
- * 30 days). An admin's request for a buyer (package 5c) uses it without the on/off guard: the
+ * 90 days). An admin's request for a buyer (package 5c) uses it without the on/off guard: the
  * request comes from the buyer through support, so the Market's self-service switch does not apply.
  */
 export async function waitingPeriodInForce(
