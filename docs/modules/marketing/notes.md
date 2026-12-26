@@ -302,8 +302,14 @@ the reward is commission not taken (PR 3.6). PR 3.7 and 3.8 are the pages.
   off, or the program is closed and the shop is in no referral. The panel keeps that answer for a minute
   per shop (`referral-program-switch.ts`). Screenshots: `apps/seller/test/referrals-shots`.
 - **The link** is `<seller panel>/sign-up#invite=CODE`. The part after `#` never leaves the browser, so
-  the code is in no log. The sign-up form has to read it (FE-20261225-seller-referral-sign-up-code):
-  until then a link opens the form without the code, so the switch stays off.
+  the code is in no log. The sign-up page takes it out of the address bar, shows who invites
+  (`seller-referral-codes/open`) and keeps the code in `sessionStorage` (`mp.invite-code`), only from a link, only
+  for this tab and only for the address that signs up with it; signing out drops it, and a new sign-up in the tab, which names the inviting shop, takes it over. Step 1 of the setup fills it in, or takes a typed code or a pasted link, and joins with the
+  version of the terms on the page; when none is on it, or it changed, the page shows them and waits for another press
+  (seller sign-up PR 4.3, `apps/seller/src/referrals/invite-code*`). The join is no part of the application: it
+  withdraws nothing. A refusal can be passed by emptying the field, an outage by another press.
+- **Whether step 1 asks** is `marketing/seller/referral-program`, which a shop that is not approved may read too.
+  Deploy the API before the panel: an older API refuses that read, and the card stays hidden.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
   loses nothing.
 - **Figures** (PR 3.10): `marketing.view-shop-referral-figures` counts for Analytics > Marketing who joined

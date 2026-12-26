@@ -235,6 +235,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/seller/invite-link/refresh',
     // Draws a new code for a new shop; the old one stops working. No body.
     'marketing/seller/referrals/link',
+    // A new shop names the shop that invited it, before its first approval (seller sign-up PR 4.3).
+    'marketing/seller/referral',
+    // Anonymous: who invites and what for, by the invite code in the body.
+    'marketing/seller-referral-codes/open',
     // A seller promotion (the exclusive discount is of type CUSTOMER_GROUP, the cashback of type CASHBACK).
     'promotions/seller/promotions',
     // "You receive" of the discount form: prices a sample sale and saves nothing.

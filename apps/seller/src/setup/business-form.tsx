@@ -4,6 +4,11 @@ import { Card, FieldStatus, RadioGroup, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
+import {
+  InviteCodeCard,
+  useInviteCode,
+  type InviteProgram,
+} from '../referrals/invite-code-card.tsx';
 import type { FormDescriptors, IdentifierSaved, MyFile, RegisterResult } from './types.ts';
 import { sameNumber, samePhone, sameText } from './kept.ts';
 import { askedOf, type AskedPart } from './asked-changes.ts';
@@ -45,7 +50,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /**
  * Step 1: the business number, the GST question, the business name and the phone. The number is
  * sent last, because any other save after it makes the register's answer out of date. The register's
- * "no" keeps the seller here to read it; the next press goes on.
+ * "no" keeps the seller here to read it; the next press goes on. While shops can invite shops, a
+ * card asks for the code of the one that did; it is no part of the application, and is sent once the
+ * details are saved.
  */
 export function BusinessForm({
   file,
@@ -53,6 +60,7 @@ export function BusinessForm({
   csrfToken,
   signInEmail,
   fix = null,
+  invite: program = null,
 }: {
   readonly file: MyFile;
   readonly descriptors: Pick<FormDescriptors, 'identifier' | 'phone'>;
@@ -60,6 +68,8 @@ export function BusinessForm({
   readonly signInEmail: string;
   /** The part the seller opened from the list of what to change; it takes the focus. */
   readonly fix?: AskedPart | null;
+  /** Null hides the card about the shop that told the seller about us. */
+  readonly invite?: InviteProgram | null;
 }) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
@@ -82,9 +92,10 @@ export function BusinessForm({
   });
   const [savedValues, setSavedValues] = useState(values);
 
+  const invite = useInviteCode(program, csrfToken, signInEmail);
   const asked = askedOf(file);
   const fixing = fix !== null;
-  const { pending, problem, save, clear, goOn, focusKeys, leaveDialog } = useStepSave({
+  const step = useStepSave({
     step: 'business',
     version: file.version,
     csrfToken,
@@ -93,11 +104,15 @@ export function BusinessForm({
       !same(tax, savedTax),
       !same(values, savedValues),
       identifier !== savedIdentifier,
+      invite.unsaved,
     ].filter(Boolean).length,
     ...(fixing ? { next: SETUP_ROOT } : {}),
   });
+  const { problem, save, clear, goOn, leaveDialog } = step;
+  const pending = step.pending || invite.joining;
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
-  useFocusFirstInvalid(formRef, focusKeys);
+  useFocusFirstInvalid(formRef, step.focusKeys);
+  useFocusFirstInvalid(formRef, invite.focusKeys);
   useFocusAsked(formRef, fix);
   const fieldError = (name: string) => {
     const key = problem?.fields[name];
@@ -176,7 +191,7 @@ export function BusinessForm({
         ...(phoneGiven ? {} : { phone: 'sellers.error.phone.required' }),
       },
     );
-    if (saved && answer !== 'not-matched') goOn();
+    if (saved && (await invite.join()) && answer !== 'not-matched') goOn();
   }
 
   const identifierError = fieldError('identifier');
@@ -294,6 +309,7 @@ export function BusinessForm({
           </AskedField>
         )}
       </Card>
+      <InviteCodeCard invite={invite} pending={pending} />
       <StepActions step="business" pending={pending} fixing={fixing} />
     </form>
   );

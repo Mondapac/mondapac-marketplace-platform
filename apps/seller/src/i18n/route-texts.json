@@ -1,6 +1,12 @@
 {
   "": ["route"],
-  "(auth)": ["identity"],
+  "(auth)": [
+    "identity",
+    "referrals.join",
+    "referrals.progress",
+    "referrals.reward",
+    "referrals.terms"
+  ],
   "(shell)": [
     "account-menu",
     "assistant",
@@ -188,7 +194,7 @@
     "catalog.tax",
     "confirm-remove"
   ],
-  "(shell)/account-setup": ["sellers"],
+  "(shell)/account-setup": ["referrals", "sellers"],
   "(shell)/discounts/new": ["discounts"],
   "(shell)/refer-a-seller": ["referrals"],
   "(shell)/exclusive-perks": ["customers.perks"],

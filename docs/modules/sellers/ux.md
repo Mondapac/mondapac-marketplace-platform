@@ -271,6 +271,9 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
 | 3 Where you work | `/account-setup/address` | Pickup address, registered address if different, the store time with "Change" where the region has more than one zone |
 | 4 Check and send | `/account-setup/review` | Every value with "Change", the three boxes, one button |
 
+- **Who told you about us? (PR 4.3)** A card of its own at the end of step 1, only while the Market lets shops invite
+  shops: an optional invite code, filled in from the invite link. A whole code shows the inviting shop, what the seller
+  gets and the goal, before the save adds it. Added, it cannot be changed, and the card shows the terms without a field.
 - **One button.** "Save and continue" sends only what changed and opens the next step. Every problem of the step
   shows at once, under its field, and goes away when that field changes. What was saved is not sent again.
 - **Two answers keep the page** because the seller has to read them: the business number did not match the

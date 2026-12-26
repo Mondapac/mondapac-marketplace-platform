@@ -26,7 +26,7 @@ You know other good shops. If one of them joins Mondapac with your code and sell
 1. Select **Create code** if you have none yet.
 2. Read **How it works**. It tells you what you get, what the new shop gets, and the goal.
 3. Select **Copy link** and send it to the owner of the shop, or let them scan the QR code.
-4. The new shop uses the code **while it signs up**. It cannot be added later.
+4. The new shop opens the link and creates its account, or types the code under **Who told you about us?** in [step 1 of its setup](/seller/get-started/setup-steps/#who-told-you-about-us). It can do this until its store is approved, not later.
 
 Only a shop that is new to Mondapac can use your code. It cannot be a second shop of your own.
 

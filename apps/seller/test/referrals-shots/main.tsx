@@ -3,6 +3,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { SignUpForm } from '../../src/auth/sign-up-form.tsx';
+import { keepInvite, OPEN_CODE_PATH } from '../../src/referrals/invite-code.ts';
 import { ReferSeller } from '../../src/referrals/refer-seller.tsx';
 import {
   OWN_REFERRAL_PATH,
@@ -10,6 +12,8 @@ import {
   type OwnReferrals,
   type ReferralTerms,
 } from '../../src/referrals/types.ts';
+import { BusinessForm } from '../../src/setup/business-form.tsx';
+import type { FormDescriptors, MyFile } from '../../src/setup/types.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'full';
 const ZONE = 'Australia/Brisbane';
@@ -83,16 +87,66 @@ const json = (body: unknown, status = 200) =>
 globalThis.fetch = (input: RequestInfo | URL) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const path = new URL(url, 'http://x').pathname.replace(/^\/api\//, '');
+  if (path === OPEN_CODE_PATH) {
+    return scenario.endsWith('bad')
+      ? json({ code: 'marketing.referral-code-not-found' }, 404)
+      : json({ store: { slug: 'nundah-greens', name: 'Nundah Greens' }, terms });
+  }
   if (path === OWN_REFERRAL_PATH) return json({ referral: scenario === 'full' ? member : null });
   const list = LISTS[scenario];
   return list === undefined ? json({ code: 'marketing.unavailable' }, 503) : json(list);
 };
 
+// The sign-up page opened by an invite link, and step 1 of the setup (seller sign-up PR 4.3).
+const invited = scenario.startsWith('sign-up') || scenario.startsWith('step-1');
+if (invited) keepInvite('K7QM4XPD2RWA');
+const file = {
+  version: 6,
+  status: 'details-incomplete',
+  submission: null,
+  general: {
+    storeName: null,
+    businessName: 'Noor Pty Ltd',
+    phone: '0400 000 000',
+    contactEmail: null,
+  },
+  identifier: { value: '51824753556', display: '51 824 753 556' },
+  taxRegistration: { registered: false, effectiveFrom: null },
+  registerResult: 'matched',
+} as unknown as MyFile;
+const descriptors = {
+  identifier: {
+    scheme: 'abn',
+    labelKey: 'sellers.business-identifier.abn',
+    required: true,
+    maxLength: 20,
+  },
+  phone: { maxLength: 20 },
+} as unknown as FormDescriptors;
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone={ZONE}>
     <main className="mx-auto max-w-7xl p-4">
-      <PageHeader title="Refer a seller" className="mb-4" />
-      <ReferSeller timeZone={ZONE} csrfToken="tok" />
+      {scenario.startsWith('sign-up') ? (
+        <div className="mx-auto max-w-md">
+          <SignUpForm open />
+        </div>
+      ) : invited ? (
+        <div className="max-w-(--mp-size-form-max)">
+          <BusinessForm
+            file={file}
+            descriptors={descriptors}
+            csrfToken="tok"
+            signInEmail="noor@example.com"
+            invite={{ joined: scenario === 'step-1-joined' ? terms : null }}
+          />
+        </div>
+      ) : (
+        <>
+          <PageHeader title="Refer a seller" className="mb-4" />
+          <ReferSeller timeZone={ZONE} csrfToken="tok" />
+        </>
+      )}
     </main>
   </NextIntlClientProvider>,
 );

@@ -12,6 +12,7 @@ import { useTimeZone, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { callApi } from '../api/client.ts';
+import { forgetInvite } from '../referrals/invite-code.ts';
 import { forgetAtSignOut } from '../push/this-device.ts';
 import { resolveZone } from '../price/zone-time.ts';
 
@@ -106,6 +107,8 @@ export function UserMenu({
     if (result.ok || result.failure.status === 401) {
       // This browser's phone notifications end with the session.
       await forgetAtSignOut();
+      // Nor does an invite code wait here for the next person.
+      forgetInvite();
       router.replace('/sign-in?notice=signed-out');
       router.refresh();
       return true;

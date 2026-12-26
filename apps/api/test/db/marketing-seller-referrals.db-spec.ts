@@ -1,4 +1,4 @@
-import { err, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -1225,7 +1225,8 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       refusal('marketing.referral-code-not-found'),
     );
     expect(await joinByReferralCode(deps, loginAs, code)).toEqual(refusal('access.denied'));
-    // As identity answers for a shop nobody approved: the use case never runs.
+    // As identity answers for a shop nobody approved: it may ask whether it can name the shop that
+    // brought it, and never sees a code of its own.
     const pendingGate = createUseCaseGate(markets, {
       check: (_context, declaration) =>
         Promise.resolve(
@@ -1242,6 +1243,9 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
         as('seller', sellerId),
         undefined,
       ),
+    ).toEqual(ok({ shown: true }));
+    expect(
+      await new ViewOwnReferrals(pendingGate, deps).execute(as('seller', sellerId), undefined),
     ).toMatchObject(err({ code: 'access.seller-not-approved' }));
     const seller = as('seller', sellerId);
     expect((await new ViewReferralTerms(gate, deps).execute(seller, undefined)).ok).toBe(false);
