@@ -8,7 +8,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import {
+import { everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -49,6 +49,7 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 import { quote } from './quote-flow';
 import { redeem, settleRedemptions } from './redemption-flow';
 import { setBudget } from './write-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Coupons made from points in both Market fixtures: one per redemption, what is refused (the points
 // go back) and what is not known (asked again), and what the buyer and the checkout see of them. Two
@@ -70,7 +71,7 @@ const ORDER = id<'Order'>(0x0d);
 
 describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const real = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+  const real = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const { currency } = real.settings(market)!;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
@@ -98,6 +99,7 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
 
   // The adviser's answer is open in one fixture; both are tried with it given, and without.
   const policy: PromotionsPolicy = {
+    openTopics: everyTaxTopicOpen,
     settings: (of) => {
       const own = real.settings(of);
       if (own === null) return null;

@@ -3,7 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { creditKey, creditModeFor, type CreditMode } from '../domain/credit';
 import type { CreditRecord, ReferralRecord } from '../domain/credit';
-import type { PromotionRecord } from '../domain/promotion';
+import { type PromotionRecord, taxAllows } from '../domain/promotion';
 import {
   cappedReward,
   monthStart,
@@ -96,7 +96,7 @@ export function payFor(
     creditModeFor({
       promotionTestMode: testMode,
       orderIsTest: facts.testOrder,
-      gstRulingConfirmed: settings.rules.gstRulingConfirmed,
+      taxAllows: taxAllows(settings.rules, 'gifts-and-credit'),
     });
   if (own !== null) {
     const mode = modeOf(own.testMode);

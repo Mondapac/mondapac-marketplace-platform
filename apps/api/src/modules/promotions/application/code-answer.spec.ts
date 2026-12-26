@@ -37,12 +37,13 @@ import type { RedemptionRecord } from '../domain/redemption';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { quote } from './quote-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // What the quote tells a buyer about their code and names their discounts, on both Market fixtures
 // (AU: tax ruling open; ZZ: confirmed). The codes are a seller's own, as buyers have them today.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new ConfigPromotionsPolicy(markets);
+const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {

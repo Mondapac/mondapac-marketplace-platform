@@ -44,9 +44,9 @@ describe('cashbackAmount', () => {
 
 describe('creditModeFor', () => {
   it('records the credit of a test-mode promotion and never calls the wallet for it', () => {
-    for (const gstRulingConfirmed of [true, false]) {
+    for (const taxAllows of [true, false]) {
       for (const orderIsTest of [true, false]) {
-        expect(creditModeFor({ promotionTestMode: true, orderIsTest, gstRulingConfirmed })).toBe(
+        expect(creditModeFor({ promotionTestMode: true, orderIsTest, taxAllows })).toBe(
           'RECORD',
         );
       }
@@ -55,13 +55,13 @@ describe('creditModeFor', () => {
 
   it('skips platform money while the tax ruling is open, and a test order always', () => {
     expect(
-      creditModeFor({ promotionTestMode: false, orderIsTest: false, gstRulingConfirmed: false }),
+      creditModeFor({ promotionTestMode: false, orderIsTest: false, taxAllows: false }),
     ).toBe('SKIP');
     expect(
-      creditModeFor({ promotionTestMode: false, orderIsTest: true, gstRulingConfirmed: true }),
+      creditModeFor({ promotionTestMode: false, orderIsTest: true, taxAllows: true }),
     ).toBe('SKIP');
     expect(
-      creditModeFor({ promotionTestMode: false, orderIsTest: false, gstRulingConfirmed: true }),
+      creditModeFor({ promotionTestMode: false, orderIsTest: false, taxAllows: true }),
     ).toBe('REAL');
   });
 });

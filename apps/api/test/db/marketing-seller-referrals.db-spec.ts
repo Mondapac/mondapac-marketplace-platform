@@ -56,6 +56,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing plan PR 3.5 as the application role in both Market fixtures: the use cases of the shop
 // referral on the real tables. What the other modules answer (the shops, their sales and their bank
@@ -63,7 +64,7 @@ import { testDatabaseUrl } from './test-database';
 // test makes its own shops.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const own = new ConfigMarketingPolicy(markets);
+const own = new ConfigMarketingPolicy(markets, new FakeTaxTopics());
 const CHECK = '23514';
 const NO_PRIVILEGE = '42501';
 const T0 = Temporal.Instant.from('2026-12-25T00:00:00Z');
@@ -236,8 +237,9 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       policy: {
         settings: (m) => {
           const found = own.settings(m);
-          return found === null ? null : { ...found, sellerReferral: enabled, rewardsAllowed };
+          return found === null ? null : { ...found, sellerReferral: enabled };
         },
+        rewardsOpen: () => Promise.resolve(rewardsAllowed),
       },
       stepUp,
       audit: {

@@ -2,7 +2,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import {
+import { everyTaxTopicOpen,
   freeDeliveryOn,
   MemoryFirstOrder,
   MemoryPromotionsSetting,
@@ -30,6 +30,7 @@ import { CountReviewsToDecide } from './use-cases/count-reviews-to-decide.use-ca
 import { DiscountedOrdersQuery } from './use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './use-cases/discount-uses-of-orders.use-case';
 import { ListRunningDiscounts } from './use-cases/list-running-discounts.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The reads of Analytics > Marketing and the work-queue counts (marketing plan PR 0.8) in
 // memory, on both Market fixtures: what runs now with the Market's own discounts only once its tax
@@ -95,8 +96,9 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     months = [];
     names = new Map([[SELLER, 'Noor']]);
     read = [];
-    const config = new ConfigPromotionsPolicy(markets);
-    const policy: Pick<PromotionsPolicy, 'settings'> = {
+    const config = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+    const policy: PromotionsPolicy = {
+      openTopics: everyTaxTopicOpen,
       settings: (target) => {
         const own = config.settings(target);
         return own === null

@@ -11,7 +11,7 @@ import {
   type ReferralRejectReason,
   type SellerReferral,
 } from '../domain/seller-referral';
-import type { MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
+import type { ReferralRewardTax, MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
 import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
 import type { ReferralRewards } from './ports/referral-rewards';
 import type {
@@ -32,7 +32,7 @@ export interface SellerReferralDependencies {
   readonly sales: ReferralSales;
   readonly bankAccounts: ReferralBankAccounts;
   readonly rewards: ReferralRewards;
-  readonly policy: MarketingPolicy;
+  readonly policy: MarketingPolicy & ReferralRewardTax;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;

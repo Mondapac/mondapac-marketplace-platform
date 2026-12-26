@@ -15,7 +15,7 @@ import {
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
-import type { ProgramSettings } from './ports/loyalty-policy';
+import type { ProgramPolicy, ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 
@@ -24,9 +24,22 @@ import { reasonOf } from './run-tally';
 
 const logger = new Logger('LoyaltyRedeem');
 
-/** Both switches of the Market's config, as for giving points (R12). */
-export const isOpen = (settings: ProgramSettings | null): settings is ProgramSettings =>
-  settings !== null && settings.enabled && settings.taxConfirmed;
+/**
+ * The settings of a program that is open: the Market's switch is on and the tax answer is in, as for
+ * giving points (R12). Before a unit. Null: closed. Throws when the tax answer cannot be read.
+ */
+export async function openProgram(
+  { policy }: { readonly policy: ProgramPolicy },
+  context: CallContext,
+): Promise<ProgramSettings | null> {
+  const settings = policy.program(context.market);
+  if (settings === null || !settings.enabled) return null;
+  return (await policy.taxConfirmed(context)) ? settings : null;
+}
+
+/** The same for a buyer's request: what cannot be read is closed. */
+const openForBuyer = (deps: RedeemDependencies, context: CallContext) =>
+  openProgram(deps, context).catch(() => null);
 
 /**
  * Which rewards could be made now, by reward id. Outside any unit: the owners answer in their own. One
@@ -145,8 +158,8 @@ export async function viewMyPoints(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  const settings = await openForBuyer(deps, context);
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   const program = await readInForce(deps, market);
   if (!program.ok) return program;
   const version = program.value;
@@ -226,7 +239,7 @@ export async function viewMyEarning(
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const { market } = context;
-  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  if ((await openForBuyer(deps, context)) === null) return err({ code: 'loyalty.disabled' });
   const read = await deps.unitOfWork.run<
     { readonly version: ProgramVersion; readonly name: string },
     RedeemFailure
@@ -309,8 +322,9 @@ export async function redeemPoints(
   if (!program.ok) return program;
   const wanted = program.value?.rewards.filter(({ id }) => id === request.rewardId) ?? [];
   const offered = await offeredAmong(deps, context, wanted);
+  const settings = await openForBuyer(deps, context);
   return deps.unitOfWork.run<Redemption, RedeemFailure>(market, () =>
-    redeemInUnit(deps, context, request, offered),
+    redeemInUnit(deps, context, request, offered, settings),
   );
 }
 
@@ -319,6 +333,7 @@ async function redeemInUnit(
   context: CallContext,
   { accountId, rewardId, programVersion, requestKey }: RedeemRequest,
   offered: ReadonlySet<Reward['id']>,
+  settings: ProgramSettings | null,
 ): Promise<Result<Redemption, RedeemFailure>> {
   const { market } = context;
   const account = await deps.points.lockAccount(market, accountId, null);
@@ -329,8 +344,7 @@ async function redeemInUnit(
       ? ok(before)
       : err({ code: 'idempotency.key-reused' });
   }
-  const settings = deps.policy.program(market);
-  if (!isOpen(settings)) return err({ code: 'loyalty.disabled' });
+  if (settings === null) return err({ code: 'loyalty.disabled' });
   if (!(await deps.redemptions.switchState(market)).on) {
     return err({ code: 'loyalty.redemption-stopped' });
   }

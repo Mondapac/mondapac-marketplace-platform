@@ -54,7 +54,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { olderReferralPromotion } from '../support/older-referral';
-import { FakeStepUp, phase3Fakes } from '../support/promotions-fakes';
+import { everyTaxTopicOpen, FakeStepUp, phase3Fakes } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
   TEST_MARKET_CONFIG_DIRS,
@@ -68,6 +68,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { promotionsRedemptionsTestDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing plan PR 3.2 (ADR-0065) as the application role in both Market fixtures: one source per
 // buyer account and per shop. The real doors (a friend's code in promotions, a shop's invite in
@@ -87,7 +88,7 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator({ now: () => Temporal.Now.instant() });
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-  const own = new ConfigPromotionsPolicy(markets);
+  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = own.settings(market)!.currency;
   const system = testCallContext(market, 'system', 'account-sources-system');
   const as = (
@@ -295,6 +296,7 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       referrals,
       // The Market's own policy with the tax ruling taken as confirmed, so a reward is real.
       policy: {
+        openTopics: everyTaxTopicOpen,
         settings: (m: MarketContext) => {
           const found = own.settings(m);
           return found === null

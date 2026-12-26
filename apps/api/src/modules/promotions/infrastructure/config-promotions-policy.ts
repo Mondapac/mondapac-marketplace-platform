@@ -1,14 +1,29 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   FirstOrderSettings,
   PromotionsPolicy,
   PromotionsSettings,
 } from '../application/ports/promotions-policy';
+import type { PromotionTaxTopic } from '../domain/promotion';
+
+const TOPICS: readonly PromotionTaxTopic[] = ['platform-discounts', 'gifts-and-credit'];
 
 /** The Market's promotions settings from Market config; none configured means unavailable. */
 export class ConfigPromotionsPolicy implements PromotionsPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly tax: AdviserTopicsFacade,
+  ) {}
+
+  async openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>> {
+    const { promotions } = this.markets.get(context.market.marketId);
+    if (promotions?.gstRulingConfirmed !== true) return new Set();
+    const read = await this.tax.openTopics(context, TOPICS);
+    if (!read.ok) throw new Error(`tax topics: ${read.error.code}`);
+    return new Set(TOPICS.filter((topic) => read.value.has(topic)));
+  }
 
   settings(market: MarketContext): PromotionsSettings | null {
     const config = this.markets.get(market.marketId);

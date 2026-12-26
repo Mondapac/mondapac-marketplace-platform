@@ -12,7 +12,7 @@ import {
   type Redemption,
   type RedemptionRefusal,
 } from '../domain/redemption';
-import { isOpen } from './redeem-flow';
+import { openProgram } from './redeem-flow';
 import type { MakeRewardDependencies } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 
@@ -84,12 +84,16 @@ async function giveBack(
   return 'returned';
 }
 
-/** Nothing is asked of any owner: the program is off, or an admin stopped it. In the open unit. */
+/**
+ * Nothing is asked of any owner: the program is off (`open`, read before the unit), or an admin stopped
+ * it. In the open unit.
+ */
 export async function isStopped(
   deps: MakeRewardDependencies,
   market: MarketContext,
+  open: boolean,
 ): Promise<boolean> {
-  return !isOpen(deps.policy.program(market)) || !(await deps.redemptions.switchState(market)).on;
+  return !open || !(await deps.redemptions.switchState(market)).on;
 }
 
 /** Starts a try: the redemption of this try, or what became of it instead. */
@@ -97,6 +101,7 @@ function begin(
   deps: MakeRewardDependencies,
   market: MarketContext,
   id: Redemption['id'],
+  open: boolean,
 ): Promise<Redemption | MakeOutcome | null> {
   return locked<Redemption | MakeOutcome>(deps, market, id, async (held) => {
     const { account, redemption, now } = held;
@@ -109,7 +114,7 @@ function begin(
       return 'ended';
     }
     const begun = beginTry(redemption, now);
-    if (await isStopped(deps, market)) {
+    if (await isStopped(deps, market, open)) {
       if (redemption.sentAt === null) return giveBack(deps, market, held, 'STOPPED');
       // It may have been made: only its owner knows, and nobody asks while everything is stopped.
       await deps.redemptions.save(market, tryLater(begun, now));
@@ -138,7 +143,9 @@ export async function makeReward(
       marketId: market.marketId,
       correlationId: context.correlationId,
     });
-  const mine = await begin(deps, market, id);
+  // Throws when the tax answer cannot be read: nothing was begun, and it is tried again.
+  const open = (await openProgram(deps, context)) !== null;
+  const mine = await begin(deps, market, id, open);
   if (mine === null) return 'nothing-to-do';
   if (typeof mine === 'string') return mine;
 
@@ -171,7 +178,7 @@ export async function makeReward(
     if (objection !== null) return refuse(objection.refusal, objection.code);
     // Written before the owner is asked: a crash after this line is never taken for "not made".
     const sent = await settle(async (held) => {
-      if (await isStopped(deps, market)) return giveBack(deps, market, held, 'STOPPED');
+      if (await isStopped(deps, market, open)) return giveBack(deps, market, held, 'STOPPED');
       await deps.redemptions.save(market, { ...held.redemption, sentAt: held.now });
       return 'waiting';
     });

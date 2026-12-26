@@ -26,7 +26,7 @@ import {
   type RunningDiscounts,
 } from '../contracts/promotions-reporting.facade';
 import { budgetUseOf, displayStatusOf } from '../domain/display-status';
-import type { DiscountType } from '../domain/promotion';
+import { type DiscountType, taxAllows } from '../domain/promotion';
 import { budgetMonthOf } from '../domain/redemption';
 import { effectiveFirstOrder } from './admin-settings-flow';
 import { activeSettings } from './market-switch';
@@ -142,7 +142,7 @@ async function firstOrderRow(
   now: Temporal.Instant,
 ): Promise<RunningDiscount | null> {
   // As checkout does: the platform's own money needs the Market's tax ruling.
-  if (!settings.rules.gstRulingConfirmed) return null;
+  if (!taxAllows(settings.rules, 'platform-discounts')) return null;
   const { settings: offer } = await effectiveFirstOrder(deps, context, settings);
   if (offer === null || !offer.enabled) return null;
   const month = budgetMonthOf(now, settings.timeZone);
@@ -236,7 +236,7 @@ export async function runningDiscounts(
             .filter((one) => displayStatusOf({ ...one, status: 'ACTIVE' }, now) === 'ACTIVE')
             .map(promotionRow),
           ...(firstOrder === null ? [] : [firstOrder]),
-          ...(settings.rules.gstRulingConfirmed && freeDelivery ? [FREE_DELIVERY] : []),
+          ...(taxAllows(settings.rules, 'platform-discounts') && freeDelivery ? [FREE_DELIVERY] : []),
         ]);
       },
       { readOnly: true },

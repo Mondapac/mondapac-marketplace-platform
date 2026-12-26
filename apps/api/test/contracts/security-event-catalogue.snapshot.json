@@ -1,16 +1,16 @@
 {
   "recorded": [
     {
-      "ip": false,
+      "type": "commission-payouts.dispute.order-mismatch",
       "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
       "payload": {
         "disputeId": "id",
         "reason": "enumOf(unknown-order|payment-intent-mismatch|order-changed)"
-      },
-      "severity": "s2",
-      "targetRequired": false,
-      "targetType": null,
-      "type": "commission-payouts.dispute.order-mismatch"
+      }
     },
     {
       "type": "commission-payouts.payout.alert",
@@ -304,6 +304,14 @@
     },
     {
       "action": "payments.payout-schedule.resumed",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.withdraw",
       "severity": "s2"
     },
     {

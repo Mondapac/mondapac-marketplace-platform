@@ -59,6 +59,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // The limits of a gift coupon on the real stores in both Market fixtures: when admins race, and what
 // the database itself refuses for every role. Rows are never deleted and other files share the
@@ -71,7 +72,7 @@ const RESTRICT = '23001';
 
 describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code) => {
   const market = marketOf(code);
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const { perCustomerMonthlyMinor: LIMIT, monthlyPerStaffMinor } = settings.giftLimits!;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));

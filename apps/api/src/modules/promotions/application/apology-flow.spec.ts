@@ -9,26 +9,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { MemoryCoupons } from '../../../../test/support/promotions-fakes';
-import {
-  FakeBatchCodeCrypto,
-  FakeFlashSales,
-  FakePriceHistory,
-  FakeProductNames,
-  FakeSellerActivity,
-  FakeSellerCatalogue,
-  FakeSellerCommission,
-  FakeStepUp,
-  MemoryFirstOrder,
-  MemoryFreeShipping,
-  MemoryOptIns,
-  MemoryPromotions,
-  MemoryPromotionsSetting,
-  MemoryRedemptions,
-  MemoryReviewQueue,
-  MemoryThresholds,
-  phase3Fakes,
-} from '../../../../test/support/promotions-fakes';
+import { type MemoryCoupons, FakeBatchCodeCrypto, FakeFlashSales, FakePriceHistory, FakeProductNames, FakeSellerActivity, FakeSellerCatalogue, FakeSellerCommission, FakeStepUp, MemoryFirstOrder, MemoryFreeShipping, MemoryOptIns, MemoryPromotions, MemoryPromotionsSetting, MemoryRedemptions, MemoryReviewQueue, MemoryThresholds, phase3Fakes } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -46,12 +27,13 @@ import { pendingApologiesBody } from '../presentation/admin-apology-coupons.dto'
 import { cancelCoupon, forgetCouponOwner } from './coupon-flow';
 import { viewCouponOptions } from './gift-coupon-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Apology coupons in both Market fixtures, each with its own limits (AU: 20.00 an order and 200.00
 // a month; ZZ: 15.00 and 50.00). The limits under a race are in the database test.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new ConfigPromotionsPolicy(markets);
+const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {

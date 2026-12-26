@@ -37,6 +37,7 @@ const ZZ_RULES: PromotionRules = {
   newSellerDays: 14,
   platformBudgetStepUpMinor: 300000n,
   gstRulingConfirmed: true,
+  openTopics: new Set(['platform-discounts', 'gifts-and-credit']),
   giftWithPurchase: true,
   customerGroupReturningDays: 45,
   referral: {

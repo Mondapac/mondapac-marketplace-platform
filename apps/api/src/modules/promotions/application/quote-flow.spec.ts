@@ -4,15 +4,16 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { PromotionRecord } from '../domain/promotion';
+import type { PromotionRecord, PromotionTaxTopic } from '../domain/promotion';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { promotionsForCart } from './quote-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // How stored promotions become the plain input of the pure calculation, on both Market fixtures
 // (AU: tax ruling open, so platform money applies to test orders only; ZZ: ruling confirmed).
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new ConfigPromotionsPolicy(markets);
+const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const id = <T extends string>(n: number): Id<T> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
@@ -23,7 +24,10 @@ const SELLER = id<'Seller'>(0x5e1);
 const OTHER = id<'Seller'>(0x5e2);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (code) => {
-  const settings = policy.settings(testMarketContext(code, 'default'))!;
+  const own = policy.settings(testMarketContext(code, 'default'))!;
+  // As `activeSettings` gives them, with every answer of the tax adviser in.
+  const openTopics = new Set(['platform-discounts', 'gifts-and-credit'] as const);
+  const settings = { ...own, rules: { ...own.rules, openTopics } };
   const confirmed = settings.rules.gstRulingConfirmed;
 
   const record = (n: number, extra: Partial<PromotionRecord> = {}): PromotionRecord => ({
@@ -98,6 +102,26 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
     expect(cart([record(1, { testMode: true })], { testMode: true })).toHaveLength(1);
     // Seller money is never held back by the ruling.
     expect(cart([record(2, { funding: 'SELLER', ownerSellerId: SELLER })])).toHaveLength(1);
+  });
+
+  it('gives of the platform only what the answered topics cover', () => {
+    const generated = { type: 'BATCH_CODE', minSpendMinor: null } as const;
+    const batch = { promotionId: id<'Promotion'>(0x903), code: 'pack', used: false };
+    const given = (...topics: PromotionTaxTopic[]) =>
+      cart([record(1), record(3, generated)], {
+        batch,
+        settings: {
+          ...own,
+          rules: { ...own.rules, gstRulingConfirmed: true, openTopics: new Set(topics) },
+        },
+      }).length;
+    expect(given()).toBe(0);
+    expect(given('gifts-and-credit')).toBe(0);
+    expect(given('platform-discounts')).toBe(1);
+    expect(given('platform-discounts', 'gifts-and-credit')).toBe(2);
+    // The old flag stays a lock of its own.
+    const rules = { ...own.rules, gstRulingConfirmed: false, openTopics };
+    expect(cart([record(1)], { settings: { ...own, rules } })).toHaveLength(0);
   });
 
   it('leaves out a row without the terms its type needs, so one bad row never fails a quote', () => {

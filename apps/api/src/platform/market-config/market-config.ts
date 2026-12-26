@@ -2743,6 +2743,8 @@ const marketSchema = z
      * `yearStartMonth`: the month the Market's tax year starts in.
      * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
      * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
+     * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
     tax: z
       .strictObject({
@@ -2765,6 +2767,7 @@ const marketSchema = z
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         sellerThresholdMinor: z.number().int().min(1).optional(),
+        adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),
     /**

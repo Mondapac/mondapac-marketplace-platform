@@ -29,6 +29,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../suppo
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { truncateRefusal } from './truncate-support';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // The points program as the application role (marketing PR 6.2): versions, one cancellation and the
 // name on the real tables, two admins at once, and the checks, triggers and grants. The rows are
@@ -46,7 +47,7 @@ const GOLD = '01990000-0000-7000-8000-000000000001' as Id<'MembershipPlan'>;
 describe.each(TEST_MARKETS)('the points program with the settings of market %s', (code) => {
   const market = testMarketContext(`${code}_PROG`, PLATFORM_TENANT_ID);
   const { marketId } = market;
-  const policy = new ConfigLoyaltyPolicy(markets);
+  const policy = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics());
   const settings = policy.program(marketOf(code))!;
   const unit = 10n ** BigInt(minorUnitExponent(settings.currency));
   const clock = new FixedClock(T0);
@@ -111,7 +112,10 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         planNames: () => Promise.resolve(new Map()),
         adminNames: () => Promise.resolve(new Map()),
       },
-      policy: { program: () => ({ ...settings, lossNoticeOn: true }) },
+      policy: {
+        program: () => ({ ...settings, lossNoticeOn: true }),
+        taxConfirmed: () => Promise.resolve(true),
+      },
       stepUp: {
         consume: () =>
           Promise.resolve({

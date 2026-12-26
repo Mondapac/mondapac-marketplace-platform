@@ -68,7 +68,7 @@ import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
-import {
+import { everyTaxTopicOpen,
   FakePriceHistory,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -89,6 +89,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Package T2 on the real stores in both Market fixtures: two orders racing for one single-use code
 // or the last units of a flash sale (one wins, the other gets the fresh quote and nothing is
@@ -105,11 +106,12 @@ const UNIQUE = '23505';
 describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (code) => {
   const market = marketOf(code);
   const rules = markets.get(market.marketId).promotions!;
-  const configured = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+  const configured = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   // A customer adds codes of real promotions only. The tests that need one of the platform's take the
   // Market's tax ruling as confirmed; for all the others the Market's own answer holds.
   let isRulingConfirmed = false;
   const policy: PromotionsPolicy = {
+    openTopics: everyTaxTopicOpen,
     settings: (m) => {
       const settings = configured.settings(m);
       return settings === null || !isRulingConfirmed

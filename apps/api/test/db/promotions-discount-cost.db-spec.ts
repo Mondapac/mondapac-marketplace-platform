@@ -19,6 +19,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Dashboards v2, phase 2: promotions.sum-discount-cost on the real store in both Market fixtures.
 // The grouped read sums the redemptions whose payment was confirmed in the window (head rows count
@@ -31,7 +32,7 @@ const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TE
 
 describe.each(TEST_MARKETS)('promotions discount cost in market %s (database)', (code) => {
   const market = marketOf(code);
-  const currency = new ConfigPromotionsPolicy(markets).settings(market)!.currency;
+  const currency = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market)!.currency;
   const ids = new UuidV7IdGenerator(new FixedClock(Temporal.Instant.from('2026-11-25T00:00:00Z')));
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   /** A tenant of the test's own (the column's pattern), so no other run's rows are summed. */

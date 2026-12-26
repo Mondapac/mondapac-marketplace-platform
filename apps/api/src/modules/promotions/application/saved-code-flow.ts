@@ -2,7 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { openCodeTry, type CodeTry } from '../contracts/code-tries';
 import type { CodeRefusalReason } from '../contracts/promotions.facade';
-import { CODE_TYPES, normaliseCode, type PromotionRecord } from '../domain/promotion';
+import { CODE_TYPES, normaliseCode, type PromotionRecord, taxAllowsType } from '../domain/promotion';
 import type { SavedCodeRecord } from '../domain/saved-code';
 import { checkoutCustomerOf } from './caller';
 import { codeRefusalOf } from './code-answer';
@@ -110,7 +110,7 @@ async function addCode(
       forThisCustomer: await isForAccount(deps, context, promotion, accountId),
       currency: settings.currency,
       testMode: false,
-      platformMoneyAllowed: settings.rules.gstRulingConfirmed,
+      platformMoneyAllowed: taxAllowsType(settings.rules, promotion.type),
       now,
       usage: usage.get(promotion.id),
       customerUses: customerUses.get(promotion.id) ?? 0,

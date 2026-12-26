@@ -40,6 +40,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../suppo
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { truncateRefusal } from './truncate-support';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Points turned into rewards as the application role (marketing PR 6.3): requests at once, the points
 // back once, erasure, and what the checks, triggers and grants refuse whoever writes. Each Market runs
@@ -53,7 +54,7 @@ const REWARD = '01990000-0000-7000-8000-000000000001' as Id<'LoyaltyReward'>;
 describe.each(TEST_MARKETS)('redemptions with the settings of market %s (database)', (code) => {
   const market = testMarketContext(`${code}_RDM`, PLATFORM_TENANT_ID);
   const { marketId } = market;
-  const own = new ConfigLoyaltyPolicy(markets).program(marketOf(code))!;
+  const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(marketOf(code))!;
   const { currency } = own;
   const system = testCallContext(market, 'system');
   const clock = new FixedClock(T0);
@@ -97,7 +98,10 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
         hasOrdered: () => Promise.resolve(false),
         hasReturned: () => Promise.resolve(false),
       },
-      policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
+      policy: {
+        program: () => ({ ...own, enabled: true }),
+        taxConfirmed: () => Promise.resolve(true),
+      },
       makers,
       plans: { planNow: () => Promise.resolve(null), named: () => Promise.resolve([]) },
       checks: { objection: () => Promise.resolve(null) },

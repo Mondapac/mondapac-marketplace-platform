@@ -18159,6 +18159,10 @@
         }
       },
       "tax": {
+        "adviser-answer": {
+          "record": "record an answer of the tax adviser",
+          "withdraw": "withdraw an answer of the tax adviser"
+        },
         "rate-version": {
           "schedule": "schedule a tax rate version",
           "cancel": "cancel a scheduled tax rate version"

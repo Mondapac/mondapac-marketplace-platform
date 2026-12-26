@@ -2509,6 +2509,8 @@ const REVIEW_DECISION_PORTS = {
     SELLERS_BUSINESS_MATCH_FACADE,
     SELLERS_FACADE,
     SELLER_PLACED_ORDERS,
+    // Bound to tax by SellerTaxTopicsModule.
+    UNREGISTERED_SELLERS_TOPIC,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,

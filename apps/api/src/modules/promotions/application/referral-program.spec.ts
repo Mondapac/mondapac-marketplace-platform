@@ -10,7 +10,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { olderReferralPromotion } from '../../../../test/support/older-referral';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import {
+import { everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -62,6 +62,7 @@ import {
   viewReferralProgram,
 } from './referral-program-flow';
 import { changePause } from './write-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The admin side of the buyer referral reward (marketing plan PR 3.3) in memory, on both Market
 // fixtures: publishing versions, what a friend is paid under them, and the review of held referrals.
@@ -82,7 +83,7 @@ const CLEAR = { address: 'different', phone: 'different', card: 'different' } as
 
 describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const own = new ConfigPromotionsPolicy(markets);
+  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency, rules } = own.settings(market)!;
   const limits = rules.referral!;
   let gstRulingConfirmed: boolean;
@@ -165,6 +166,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       thresholds: new MemoryThresholds(),
       freeShipping: new MemoryFreeShipping(),
       policy: {
+        openTopics: everyTaxTopicOpen,
         settings: (m) => {
           const found = own.settings(m);
           return found && { ...found, rules: { ...found.rules, gstRulingConfirmed } };
@@ -668,6 +670,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       deps = {
         ...deps,
         policy: {
+          openTopics: everyTaxTopicOpen,
           settings: () => ({
             ...settings,
             rules: { ...lower, referral: { ...limits, maxRewardMinor: 500n } },

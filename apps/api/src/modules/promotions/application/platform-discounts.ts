@@ -1,4 +1,5 @@
 import type { PromotionsSettings } from './ports/promotions-policy';
+import { taxAllows } from '../domain/promotion';
 
 /** What keeps the discounts the platform pays for from reaching buyers in a Market. */
 export type PlatformDiscountsWait = 'tax-ruling';
@@ -9,4 +10,4 @@ export type PlatformDiscountsWait = 'tax-ruling';
  */
 export const platformDiscountsWait = (
   settings: PromotionsSettings,
-): PlatformDiscountsWait | null => (settings.rules.gstRulingConfirmed ? null : 'tax-ruling');
+): PlatformDiscountsWait | null => (taxAllows(settings.rules, 'platform-discounts') ? null : 'tax-ruling');

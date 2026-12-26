@@ -20,17 +20,7 @@ import type {
   CalculationPromotion,
   CustomerFacts,
 } from '../domain/calculation/types';
-import {
-  CODE_TYPES,
-  isCreditType,
-  isShopHistorySegment,
-  layerOfRecord,
-  normaliseCode,
-  platformShareBps,
-  type DiscountType,
-  type PromotionRecord,
-  type PromotionRules,
-} from '../domain/promotion';
+import { CODE_TYPES, isCreditType, isShopHistorySegment, layerOfRecord, normaliseCode, platformShareBps, type DiscountType, type PromotionRecord, type PromotionRules, taxAllows, taxAllowsType } from '../domain/promotion';
 import {
   coveredProductIds,
   coversProduct,
@@ -266,14 +256,14 @@ export function promotionsForCart(args: {
   const { settings, testMode } = args;
   // Platform money is test-mode only until the Market confirms the tax ruling; checked again here
   // so that a promotion stored before the flag changed back cannot slip into a real order.
-  const platformMoneyAllowed = settings.rules.gstRulingConfirmed || testMode;
+  const platformMoneyAllowed = taxAllows(settings.rules, 'platform-discounts') || testMode;
   const out: CalculationPromotion[] = [];
   for (const record of args.records) {
     // Wallet credit is a payment instrument, not a discount: never in a quote.
     if (!isDiscount(record)) continue;
     if (record.currency !== settings.currency) continue;
     if (record.testMode && !testMode) continue;
-    if (record.funding !== 'SELLER' && !platformMoneyAllowed) continue;
+    if (record.funding !== 'SELLER' && !testMode && !taxAllowsType(settings.rules, record.type)) continue;
     if (isSwitchedOff(record, settings.rules)) continue;
     const usage = args.usage.get(record.id);
     if (record.maxTotalUses !== null && (usage?.usesCount ?? 0) >= record.maxTotalUses) continue;
@@ -1139,7 +1129,8 @@ export async function refusalOf(
     forThisCustomer: record !== null && isForCustomer(record, request, customer),
     currency: settings.currency,
     testMode: request.testMode,
-    platformMoneyAllowed: settings.rules.gstRulingConfirmed || request.testMode,
+    platformMoneyAllowed:
+      request.testMode || (record !== null && taxAllowsType(settings.rules, record.type)),
     now,
     usage,
     customerUses:

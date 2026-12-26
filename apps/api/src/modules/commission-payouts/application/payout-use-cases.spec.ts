@@ -56,6 +56,7 @@ import { ReconcileInstructions } from './use-cases/reconcile-instructions.use-ca
 import { RunPayouts } from './use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './use-cases/view-next-payout.use-case';
 import { ViewPayout } from './use-cases/view-payout.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Package 6d: the payout run, the approval, the reconciliation with payments and what admins and
 // sellers see, on both Market fixtures. AU: AUD, Tuesday 10:00 in Sydney, minimum 5000, AUTO with
@@ -188,7 +189,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       payoutPolicy: new FixedPayoutPolicy(
         { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
         { AU: 'AUD', ZZ: 'JPY' },

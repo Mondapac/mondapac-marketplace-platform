@@ -64,9 +64,10 @@ export async function earnForOrder(
 ): Promise<GiveOutcome> {
   const { market } = context;
   const nothing = (reason: NothingReason) => decideNothing(deps, market, orderId, reason);
-  const { enabled, taxConfirmed, timeZone } = deps.policy.settings(market);
+  const { enabled, timeZone } = deps.policy.settings(market);
   if (!enabled) return nothing('PROGRAM_OFF');
-  if (!taxConfirmed) return nothing('TAX_NOT_CONFIRMED');
+  // Remembered for this order: an answer that cannot be read throws, and the event comes again.
+  if (!(await deps.policy.taxConfirmed(context))) return nothing('TAX_NOT_CONFIRMED');
 
   const purchase = await deps.peers.purchase(context, orderId);
   const { accountId, currency, placedAt } = purchase;

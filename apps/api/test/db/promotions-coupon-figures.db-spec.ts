@@ -24,6 +24,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // The counts of the Coupons card (marketing plan PR 1.6) on the real tables in both Market fixtures.
 // Other files share the Market and rows are never deleted: each test names its own promotions, and
@@ -39,7 +40,7 @@ const START = at('2031-02-01T00:00:00Z');
 
 describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marketCode) => {
   const market = marketOf(marketCode);
-  const currency = new ConfigPromotionsPolicy(markets).settings(market)!.currency;
+  const currency = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market)!.currency;
   const ids = new UuidV7IdGenerator(new FixedClock(START));
 
   let db: Persistence;

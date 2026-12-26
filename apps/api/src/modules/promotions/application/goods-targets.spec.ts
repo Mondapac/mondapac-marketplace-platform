@@ -48,6 +48,7 @@ import { QuoteDiscounts } from './use-cases/quote-discounts.use-case';
 import { QuoteOwnDiscounts } from './use-cases/quote-own-discounts.use-case';
 import { RedeemDiscounts } from './use-cases/redeem-discounts.use-case';
 import { SetCoFundingOptIn } from './use-cases/set-co-funding-opt-in.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Marketing plan PR 2.1: a promotion aimed at a category, a brand or a collection, from the write
 // to the redemption, on both Market fixtures. Which products are in the group is another module's
@@ -75,7 +76,7 @@ const BEST_SELLERS = id<'StorefrontShowcase'>(0x5c02);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const { currency } = settings;
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });

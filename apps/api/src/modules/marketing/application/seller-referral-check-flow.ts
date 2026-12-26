@@ -76,6 +76,8 @@ export async function checkSellerReferrals(
   };
   const settings = deps.policy.settings(context.market);
   if (settings === null) return ok(report);
+  // Nothing remembers a "no": what waits for the answer is asked again in the next run.
+  const rewardsAllowed = await deps.policy.rewardsOpen(context).catch(() => false);
   let after: Id<'SellerReferral'> | null = null;
   for (;;) {
     const from: Id<'SellerReferral'> | null = after;
@@ -89,7 +91,10 @@ export async function checkSellerReferrals(
       // One referral that cannot be checked does not keep the others waiting.
       let outcome: Outcome;
       try {
-        outcome = await checkOne(deps, context, referral, settings);
+        outcome = await checkOne(deps, context, referral, {
+          timeZone: settings.timeZone,
+          rewardsAllowed,
+        });
       } catch (error) {
         failed.push({
           referralId: referral.id,
@@ -110,7 +115,7 @@ async function checkOne(
   deps: SellerReferralDependencies,
   context: CallContext,
   referral: SellerReferral,
-  { timeZone, rewardsAllowed }: MarketingSettings,
+  { timeZone, rewardsAllowed }: { readonly timeZone: string; readonly rewardsAllowed: boolean },
 ): Promise<Outcome> {
   const { market } = context;
   if (referral.status === 'REJECTED') {

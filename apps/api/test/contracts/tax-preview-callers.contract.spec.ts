@@ -48,6 +48,33 @@ describe('who may call the tax facade (tax design 5.2, H1 condition b; ADR-0073)
   });
 });
 
+describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () => {
+  const reads = (pattern: RegExp) =>
+    naming(pattern).filter((file) => !file.startsWith('modules/tax/'));
+
+  it('is one provider file and one adapter for each reader', () => {
+    expect(reads(/ADVISER_TOPICS_FACADE/)).toEqual([
+      'modules/commission-payouts/infrastructure/commission-payouts-providers.ts',
+      'modules/loyalty/infrastructure/loyalty-providers.ts',
+      'modules/marketing/infrastructure/marketing-providers.ts',
+      'modules/memberships/infrastructure/memberships-providers.ts',
+      'modules/promotions/infrastructure/promotions-providers.ts',
+      'modules/sellers/seller-tax-topics.module.ts',
+    ]);
+  });
+
+  it('leaves no reader of the old flag that skips the topics', () => {
+    // Each of these asks its topic too. A file that joins them reads only half of the lock.
+    expect(reads(/^(?!\s*(?:\*|\/[/*])).*promotions\??\.gstRulingConfirmed/m)).toEqual([
+      'modules/commission-payouts/infrastructure/config-commission-policy.ts',
+      'modules/loyalty/infrastructure/config-loyalty-policy.ts',
+      'modules/marketing/infrastructure/config-marketing-policy.ts',
+      'modules/memberships/infrastructure/config-market-facts.ts',
+      'modules/promotions/infrastructure/config-promotions-policy.ts',
+    ]);
+  });
+});
+
 describe('what sellers tells tax of a registration (tax design 6.1, H4)', () => {
   it('is a yes or no and an opaque period id: no number, name or date', () => {
     const contract = files.find(

@@ -59,6 +59,7 @@ import {
 import { LOYALTY_AUDIT_ACTIONS } from './domain/audit';
 import { LOYALTY_EVENTS } from './domain/events';
 import { loyaltyInfrastructure } from './infrastructure/loyalty-providers';
+import { TaxModule } from '../tax';
 import { AdminProgramController } from './presentation/admin-program.controller';
 import { MyPointsController } from './presentation/my-points.controller';
 
@@ -101,13 +102,13 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
 
 /**
  * The points program (marketing plan section 10; ADR-0065): its ledger, which counts points and
- * nothing else, and its published rates and rewards. A leaf: it imports no other module, because the
- * modules it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
+ * nothing else, and its published rates and rewards. It imports no module but `tax`, for the adviser's
+ * topic (ADR-0073 decision 4), because the others it needs answers from reach the ones that will ask it. `LoyaltyOrderEventsModule` gives the
  * points of a purchase; `LoyaltyProgramModule` binds what the admin side asks; here a buyer's points are
  * taken for a reward, which `LoyaltyRedemptionModule` makes.
  */
 @Module({
-  imports: [PersistenceModule],
+  imports: [PersistenceModule, TaxModule],
   controllers: [AdminProgramController, MyPointsController],
   providers: [
     PersistenceModule.auditWriterFor('loyalty'),

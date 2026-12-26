@@ -31,6 +31,7 @@ import { PublishProgram } from './use-cases/publish-program.use-case';
 import { RenameProgram } from './use-cases/rename-program.use-case';
 import { SwitchRedemption } from './use-cases/switch-redemption.use-case';
 import { ViewProgram } from './use-cases/view-program.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The points program as an admin sets it, over fakes, in both Market fixtures (marketing PR 6.2).
 
@@ -92,9 +93,10 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       },
       policy: {
         program: (of) => {
-          const settings = new ConfigLoyaltyPolicy(markets).program(of);
+          const settings = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(of);
           return settings === null ? null : { ...settings, lossNoticeOn };
         },
+        taxConfirmed: () => Promise.resolve(true),
       },
       stepUp,
       audit: {

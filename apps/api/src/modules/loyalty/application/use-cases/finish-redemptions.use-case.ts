@@ -6,6 +6,7 @@ import type { Redemption } from '../../domain/redemption';
 import type { LoyaltyFailure } from '../loyalty-failure';
 import { isStopped, makeReward } from '../make-reward';
 import type { DueRedemption } from '../ports/redemption.repository';
+import { openProgram } from '../redeem-flow';
 import type { MakeRewardDependencies } from '../redemption-dependencies';
 import { RunTally, type RunResult } from '../run-tally';
 
@@ -62,11 +63,12 @@ export class FinishRedemptions extends UseCase<Record<string, never>, RunResult,
   async #finish(context: CallContext, id: Redemption['id']): Promise<void> {
     if ((await makeReward(this.deps, context, id)) !== 'waiting') return;
     const { clock, redemptions, unitOfWork } = this.deps;
+    const open = (await openProgram(this.deps, context)) !== null;
     const one = await unitOfWork.run<Redemption | null, never>(
       context.market,
       async () =>
         ok(
-          (await isStopped(this.deps, context.market))
+          (await isStopped(this.deps, context.market, open))
             ? null
             : await redemptions.find(context.market, id),
         ),

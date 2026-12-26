@@ -3,7 +3,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import { openCodeTry, type CodeTry } from '../contracts/code-tries';
 import type { ReferredCustomer } from '../contracts/promotions-referral.facade';
 import type { ReferralRecord } from '../domain/credit';
-import type { ReferralRules } from '../domain/promotion';
+import { type ReferralRules, taxAllows } from '../domain/promotion';
 import {
   cappedReward,
   rewardValue,
@@ -66,7 +66,7 @@ async function offerOf(
   now: Temporal.Instant,
 ): Promise<Offer | null> {
   const newest = await deps.referralTerms.latest(context.market);
-  const unruled = !settings.rules.gstRulingConfirmed;
+  const unruled = !taxAllows(settings.rules, 'gifts-and-credit');
   if (newest !== null) {
     if (!newest.enabled || newest.currency !== settings.currency) return null;
     return {

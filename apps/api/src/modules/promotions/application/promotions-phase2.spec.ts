@@ -12,7 +12,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import {
+import { everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -62,6 +62,7 @@ import { QuoteDiscounts } from './use-cases/quote-discounts.use-case';
 import { RedeemDiscounts } from './use-cases/redeem-discounts.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
 import { ViewBatchCodeSummary } from './use-cases/view-batch-code-summary.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The phase 2 discount types through the use cases and the quote, in memory, on both Market
 // fixtures (AU: step-up at 200 000, platform money in test mode; ZZ: step-up at 300 000, tax
@@ -97,7 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
   const market = testMarketContext(code, 'default');
   const rules = markets.get(market.marketId).promotions!;
   const batch = rules.batchCodes!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };
 
@@ -949,7 +950,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       const p = await adminCreate(batchPromotion());
       deps = {
         ...deps,
-        policy: { settings: (m) => ({ ...policy.settings(m)!, batchCodes: null }) },
+        policy: { openTopics: everyTaxTopicOpen, settings: (m) => ({ ...policy.settings(m)!, batchCodes: null }) },
       };
       expect(
         await make(GenerateBatchCodes).execute(admin(), { promotionId: p.id, count: 1 }),

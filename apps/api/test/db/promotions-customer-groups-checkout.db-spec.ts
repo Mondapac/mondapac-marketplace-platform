@@ -107,7 +107,7 @@ import {
 import { testOrderingPolicy } from '../support/ordering-policy';
 import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
 import { FakeUnitOfWork } from '../support/pricing-fakes';
-import {
+import { everyTaxTopicOpen,
   FakePriceHistory,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -123,6 +123,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing phase 0, PR 0.2: a customer-group discount reaches the buyer who is in the group. The
 // real checkout (its summary and Pay) asks the real promotions facade under the BUYER's own
@@ -157,9 +158,10 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
   const admin = as('admin', adminId);
   // Group discounts are the platform's money: no Market pays them before its tax ruling. The tests
   // take the ruling as confirmed (`confirmed`); without it the Market's own answer holds.
-  const own = new ConfigPromotionsPolicy(markets);
+  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   let confirmed = true;
   const policy: PromotionsPolicy = {
+    openTopics: everyTaxTopicOpen,
     settings: (m) => {
       const settings = own.settings(m);
       if (settings === null) return null;

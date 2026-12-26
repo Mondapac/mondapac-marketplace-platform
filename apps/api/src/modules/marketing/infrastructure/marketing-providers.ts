@@ -54,7 +54,11 @@ import { DELIVERY_ZONES, type DeliveryZones } from '../application/ports/deliver
 import { CAMPAIGN_PUSH_REGISTRY, type CampaignPushRegistry } from '../contracts/campaign-push';
 import { EMAIL_AUDIENCE, type EmailAudience } from '../application/ports/email-audience';
 import { EMAIL_SAMPLE_LIMIT, type EmailSampleLimit } from '../application/ports/email-sample-limit';
-import { MARKETING_POLICY, type MarketingPolicy } from '../application/ports/marketing-policy';
+import {
+  MARKETING_POLICY,
+  type MarketingPolicy,
+  type ReferralRewardTax,
+} from '../application/ports/marketing-policy';
 import {
   OCCASION_DATES_REPOSITORY,
   type OccasionDatesRepository,
@@ -82,6 +86,10 @@ import {
 } from '../application/ports/seller-referral.repository';
 import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
 import { TEXT_LANGUAGES, type TextLanguages } from '../application/ports/text-languages';
+import {
+  ADVISER_TOPICS_FACADE,
+  type AdviserTopicsFacade,
+} from '../../tax/contracts/adviser-topics.contract';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
 import { FacadeEmailAudience } from './facade-email-audience';
 import { PrismaCampaignEmailRepository } from './prisma-campaign-email.repository';
@@ -193,8 +201,11 @@ export const marketingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MARKETING_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): MarketingPolicy => new ConfigMarketingPolicy(markets),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+    ): MarketingPolicy & ReferralRewardTax => new ConfigMarketingPolicy(markets, tax),
   },
   {
     provide: SOURCE_REPOSITORY,

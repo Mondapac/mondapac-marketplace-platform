@@ -76,8 +76,10 @@ export async function findingsOf(
   market: MarketContext,
   { program, plan, plans }: PlanOfProgram,
   content: DraftContent,
+  /** `marketFacts.taxConfirmed`, asked before the unit. */
+  gstRulingConfirmed: boolean,
 ): Promise<PublishFindings> {
-  const { currency, gstRulingConfirmed } = deps.marketFacts.of(market);
+  const { currency } = deps.marketFacts.of(market);
   const on = program.status === 'on';
   const changes = versionChanges(plan.live === null ? null : contentOf(plan.live), content);
   const { members, versionIds } = await deps.members.onPlan(market, plan.id);
@@ -128,6 +130,7 @@ export async function checkPublish(
   if (planId === null) return invalid({ path: 'planId', code: 'type' });
   const { market } = context;
   const policy = await deps.review.areaPolicy(context, MEMBERSHIPS_REVIEW_AREA);
+  const taxConfirmed = await deps.marketFacts.taxConfirmed(context).catch(() => false);
   const now = deps.clock.now();
   return deps.unitOfWork.run<PublishCheckView, MembershipsFailure>(
     market,
@@ -136,7 +139,13 @@ export async function checkPublish(
       if (found === null) return err({ code: 'memberships.not-found' });
       const { plan, program } = found;
       if (plan.draft === null) return invalid({ path: 'draftVersion', code: 'no-draft' });
-      const findings = await findingsOf(deps, market, found, contentOf(plan.draft));
+      const findings = await findingsOf(
+        deps,
+        market,
+        found,
+        contentOf(plan.draft),
+        taxConfirmed,
+      );
       const [openSchedule = null] = await deps.schedules.openOf(market, [planId]);
       return ok({
         ...findings,
@@ -195,6 +204,7 @@ export async function publishPlan(
     return invalid(...fields);
   }
   const { market } = context;
+  const taxConfirmed = await deps.marketFacts.taxConfirmed(context).catch(() => false);
   const result = await deps.unitOfWork.run<PublishPlanResult, MembershipsFailure>(
     market,
     async () => {
@@ -222,7 +232,7 @@ export async function publishPlan(
         return err({ code: 'memberships.schedule-open' });
       }
       const content = contentOf(draft);
-      const findings = await findingsOf(deps, market, found, content);
+      const findings = await findingsOf(deps, market, found, content, taxConfirmed);
       if (findings.conflicts.some((conflict) => conflict.blocking)) {
         return err({ code: 'memberships.plan-conflicts', conflicts: findings.conflicts });
       }

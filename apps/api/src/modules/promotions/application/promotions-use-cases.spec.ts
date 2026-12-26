@@ -4,7 +4,7 @@ import { ListStaleRedemptions } from './use-cases/list-stale-redemptions.use-cas
 import { SettleRedemptions } from './use-cases/settle-redemptions.use-case';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
-import type { PromotionRecord } from '../domain/promotion';
+import { CREATABLE_TYPES, type PromotionRecord } from '../domain/promotion';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -107,6 +107,7 @@ import { ViewFirstOrderSettings } from './use-cases/view-first-order-settings.us
 import { ViewPromotion } from './use-cases/view-promotion.use-case';
 import { ViewPromotionFormOptions } from './use-cases/view-promotion-form-options.use-case';
 import { ViewPromotionsSettings } from './use-cases/view-promotions-settings.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The promotions core in memory on both Market fixtures (AU: step-up at 200 000, new seller under
 // 30 days, review above 50%; ZZ: 300 000, 14 days, 40%, its tax ruling confirmed): the switch (off
@@ -147,7 +148,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
   const rules = config.promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };
 
@@ -2437,6 +2438,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         currency,
         timeZone: config.timezone,
         testModeOnly: !rules.gstRulingConfirmed,
+        testModeTypes: rules.gstRulingConfirmed ? [] : [...CREATABLE_TYPES],
         gifts: false,
         stepUpAbove: BigInt(rules.platformBudgetStepUpMinor),
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,

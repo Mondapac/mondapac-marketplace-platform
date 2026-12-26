@@ -1,16 +1,24 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 
 export interface LoyaltySettings {
   /** Whether purchases earn points at all. */
   readonly enabled: boolean;
-  /** Whether the Market's tax answer for rewards the platform pays is in. */
-  readonly taxConfirmed: boolean;
   /** The zone of the Market: its months are the months of the missions. */
   readonly timeZone: string;
 }
 
+/** The tax answer on rewards the platform pays. Points are given and turned into rewards only with it. */
+export interface RewardTax {
+  /**
+   * Whether it is in: the Market's own lock (`promotions.gstRulingConfirmed`) and the adviser topic
+   * `gifts-and-credit` are both open (ADR-0073 decision 4). Asked before a unit, never inside one.
+   * Throws when it cannot be read: a job tries again, a request does as if it were closed.
+   */
+  taxConfirmed(context: CallContext): Promise<boolean>;
+}
+
 /** The Market's settings of the points program. */
-export interface LoyaltyPolicy {
+export interface LoyaltyPolicy extends RewardTax {
   settings(market: MarketContext): LoyaltySettings;
 }
 
@@ -28,7 +36,7 @@ export interface ProgramSettings extends LoyaltySettings {
   readonly maxReturnBps: number;
 }
 
-export interface ProgramPolicy {
+export interface ProgramPolicy extends RewardTax {
   /** Null when the Market configures no points program. */
   program(market: MarketContext): ProgramSettings | null;
 }

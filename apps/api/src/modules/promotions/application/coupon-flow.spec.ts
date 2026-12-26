@@ -63,6 +63,7 @@ import { couponOffers, MAX_COUPON_OFFERS } from './coupon-offers-flow';
 import { quote } from './quote-flow';
 import { saveCode } from './saved-code-flow';
 import { redeem, settleRedemptions } from './redemption-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Personal coupons in both Market fixtures (AU: tax ruling open; ZZ: confirmed): who may be given
 // one, what its owner and everybody else are told, and its states. The races are in the database
@@ -70,7 +71,7 @@ import { redeem, settleRedemptions } from './redemption-flow';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 // The limits of a gift have their own tests (gift-coupon-flow.spec.ts).
-const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {
@@ -99,7 +100,10 @@ describe('the reference of a coupon', () => {
 
 describe.each([['AU'], ['ZZ']] as const)('personal coupons in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const settings = policy.settings(market)!;
+  const own = policy.settings(market)!;
+  // As `activeSettings` gives them, with every answer of the tax adviser in.
+  const openTopics = new Set(['platform-discounts', 'gifts-and-credit'] as const);
+  const settings = { ...own, rules: { ...own.rules, openTopics } };
   const { currency } = settings;
   const { gstRulingConfirmed } = settings.rules;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>

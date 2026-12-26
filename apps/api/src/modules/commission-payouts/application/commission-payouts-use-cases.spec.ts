@@ -62,6 +62,7 @@ import { ViewCommissionRate } from './use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from './use-cases/view-own-exclusive-commission.use-case';
 import { ViewOwnLedger } from './use-cases/view-own-ledger.use-case';
 import { ViewSellerLedger } from './use-cases/view-seller-ledger.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Commission and the seller ledger in memory on both Market fixtures (AU: AUD, 15 %, prices with
 // GST 10 %; ZZ: JPY, 12 %, prices without tax): the Market rate and a seller's own rate, each
@@ -335,7 +336,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       unitOfWork: new FakeUnitOfWork(),
       rates,
       ledger,
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       ...payoutStores(new ConfigPayoutTermsPolicy(markets)),
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) => Promise.resolve(known.has(sellerId)),
@@ -671,9 +672,10 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         ...deps,
         policy: {
           settings: (m: MarketContext) => {
-            const own = new ConfigCommissionPolicy(markets).settings(m);
+            const own = new ConfigCommissionPolicy(markets, new FakeTaxTopics()).settings(m);
             return own === null ? null : { ...own, exclusiveCustomer: null };
           },
+          rewardsOpen: () => Promise.resolve(true),
         },
       };
       expect(
@@ -1306,9 +1308,10 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         ...deps,
         policy: {
           settings: (m: MarketContext) => {
-            const own = new ConfigCommissionPolicy(markets).settings(m);
+            const own = new ConfigCommissionPolicy(markets, new FakeTaxTopics()).settings(m);
             return own === null ? null : { ...own, exclusiveCustomer: null };
           },
+          rewardsOpen: () => Promise.resolve(true),
         },
       };
       expect(

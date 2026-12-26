@@ -8,28 +8,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { MemoryCoupons } from '../../../../test/support/promotions-fakes';
-import {
-  FakeBatchCodeCrypto,
-  FakeFlashSales,
-  FakePriceHistory,
-  FakeProductNames,
-  FakeSellerActivity,
-  FakeSellerCatalogue,
-  FakeSellerCommission,
-  FakeStepUp,
-  MemoryCouponList,
-  MemoryFirstOrder,
-  MemoryFreeShipping,
-  MemoryOptIns,
-  MemoryPromotions,
-  MemoryPromotionsSetting,
-  MemoryRedemptions,
-  MemoryReviewQueue,
-  MemoryThresholds,
-  phase3Fakes,
-  withRoomyGiftLimits,
-} from '../../../../test/support/promotions-fakes';
+import { type MemoryCoupons, FakeBatchCodeCrypto, FakeFlashSales, FakePriceHistory, FakeProductNames, FakeSellerActivity, FakeSellerCatalogue, FakeSellerCommission, FakeStepUp, MemoryCouponList, MemoryFirstOrder, MemoryFreeShipping, MemoryOptIns, MemoryPromotions, MemoryPromotionsSetting, MemoryRedemptions, MemoryReviewQueue, MemoryThresholds, phase3Fakes, withRoomyGiftLimits } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -41,13 +20,14 @@ import { cancelCoupon } from './coupon-flow';
 import { giveGiftCoupon } from './gift-coupon-flow';
 import { countCouponList, exportCouponList, listCouponPage } from './coupon-list-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The admin list of coupons in both Market fixtures: what a row is, the tabs and filters over both
 // halves (promotions and personal coupons), the pages where they meet, and who sees what. The
 // queries of the personal half are in the database test.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {

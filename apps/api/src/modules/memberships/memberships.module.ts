@@ -1,4 +1,5 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import { TaxModule } from '../tax';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -274,7 +275,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
  */
 @Module({
-  imports: [SellersModule, ListsModule],
+  imports: [SellersModule, ListsModule, TaxModule],
   controllers: [
     AdminMembershipsController,
     AdminPlanBuilderController,

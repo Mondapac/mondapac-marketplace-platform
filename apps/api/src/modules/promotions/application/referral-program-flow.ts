@@ -2,8 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp } from '../../../platform/authz';
 import { ReferralProgramPublished } from '../domain/audit';
-import type { FieldIssue, PromotionRecord, ReferralRules } from '../domain/promotion';
-import { parseDraft } from '../domain/promotion';
+import { type FieldIssue, type PromotionRecord, type ReferralRules, parseDraft, taxAllows } from '../domain/promotion';
 import {
   monthStart,
   readReferralTerms,
@@ -96,7 +95,7 @@ export async function viewReferralProgram(
           maxRewardedPerReferrer: limits.maxRewardedPerReferrer,
           qualifyWithinDays: limits.qualifyWithinDays,
         },
-        testModeOnly: !settings.rules.gstRulingConfirmed,
+        testModeOnly: !taxAllows(settings.rules, 'gifts-and-credit'),
         usedInMonthMinor:
           current === null ? 0n : await deps.referrals.costSince(market, current.promotionId, from),
       });
@@ -258,7 +257,7 @@ function mostFirstOrderCosts(
 
 /** Also while it is off: turned on again it would pay by these terms. */
 const needsRuling = (draft: ReferralTermsDraft, settings: PromotionsSettings): boolean =>
-  !draft.testMode && !settings.rules.gstRulingConfirmed;
+  !draft.testMode && !taxAllows(settings.rules, 'gifts-and-credit');
 
 /** The cost check of a draft (R17). Saves nothing. */
 export async function previewReferralProgram(

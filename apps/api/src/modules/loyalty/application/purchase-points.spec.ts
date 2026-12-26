@@ -31,6 +31,7 @@ import { EarnOrderPoints } from './use-cases/earn-order-points.use-case';
 import { SettleDuePoints } from './use-cases/settle-due-points.use-case';
 import { SettleOrderPoints } from './use-cases/settle-order-points.use-case';
 import { SweepPoints } from './use-cases/sweep-points.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The points of a purchase from the paid order to the end of its refund window, over fakes of the
 // other modules, in both Market fixtures (marketing PR 6.1).
@@ -55,15 +56,13 @@ const [GOLD, BUYER, SHOP, OWN_SHOP] = [
 ];
 
 it('is off in the real Market and waits for its tax answer; the fixture has both', () => {
-  const policy = new ConfigLoyaltyPolicy(markets);
+  const policy = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics());
   expect(policy.settings(testMarketContext('AU', 'default'))).toEqual({
     enabled: false,
-    taxConfirmed: false,
     timeZone: markets.get(testMarketContext('AU', 'default').marketId).timezone,
   });
   expect(policy.settings(testMarketContext('ZZ', 'default'))).toEqual({
     enabled: true,
-    taxConfirmed: true,
     timeZone: markets.get(testMarketContext('ZZ', 'default').marketId).timezone,
   });
 });
@@ -79,6 +78,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
   let points: InMemoryPoints;
   let activities: InMemoryActivities;
   let settings: LoyaltySettings;
+  let taxConfirmed: boolean | 'fault';
   let orders: Map<string, Purchase>;
   let releases: Map<string, Release>;
   let plan: Awaited<ReturnType<PurchasePeers['planAt']>> | 'unknown';
@@ -111,7 +111,8 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
         activities: null,
       },
     ];
-    settings = { enabled: true, taxConfirmed: true, timeZone };
+    settings = { enabled: true, timeZone };
+    taxConfirmed = true;
     orders = new Map();
     releases = new Map();
     plan = null;
@@ -156,7 +157,13 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       refunded: (_c, _w, after) => page(refunded, after),
       lostSince: () => Promise.resolve(lost),
     };
-    const policy: LoyaltyPolicy = { settings: () => settings };
+    const policy: LoyaltyPolicy = {
+      settings: () => settings,
+      taxConfirmed: () =>
+        taxConfirmed === 'fault'
+          ? Promise.reject(new Error('tax topics: tax.unavailable'))
+          : Promise.resolve(taxConfirmed),
+    };
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       points,
@@ -233,7 +240,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
 
   it.each([
     ['PROGRAM_OFF', () => (settings = { ...settings, enabled: false })],
-    ['TAX_NOT_CONFIRMED', () => (settings = { ...settings, taxConfirmed: false })],
+    ['TAX_NOT_CONFIRMED', () => (taxConfirmed = false)],
     ['NO_RATES', () => (points.programs = [])],
     ['CURRENCY_DIFFERS', () => (points.programs = [{ ...points.programs[0]!, currency: 'EUR' }])],
     ['ACCOUNT_GONE', () => (erased = true)],
@@ -244,6 +251,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     expect(await earn(placed)).toEqual(outcome('nothing'));
     expect(points.decisions.get(placed.orderId)).toEqual({ outcome: 'NOTHING', reason });
     ({ settings } = before);
+    taxConfirmed = true;
     points.programs = before.programs;
     erased = false;
     await sweep();
@@ -261,6 +269,16 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     });
     expect(await reasonOf(order(part(80), part(null)))).toMatchObject({ reason: 'AMOUNT_UNKNOWN' });
     expect(await reasonOf(order(part(0)))).toMatchObject({ reason: 'BELOW_ONE_POINT' });
+  });
+
+  it('decides nothing while the tax answer cannot be read, and gives the points later', async () => {
+    const placed = order(part(80));
+    taxConfirmed = 'fault';
+    await expect(earn(placed)).rejects.toThrow('tax.unavailable');
+    expect(points.decisions.size).toBe(0);
+    taxConfirmed = true;
+    expect(await sweep()).toEqual({ ok: true, value: { done: 1, failed: 0, finished: true } });
+    expect(balance()).toEqual([80, 0]);
   });
 
   it('decides nothing while an answer is missing; the sweep gives the points when it is there', async () => {
@@ -458,7 +476,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       offer([way('FIRST_ORDER', 100)]);
       await earn(order(part(80, { sellerId: OWN_SHOP })));
       await earn(order(part(0)));
-      settings = { ...settings, taxConfirmed: false };
+      taxConfirmed = false;
       await earn(order(part(80)));
       expect(awards()).toEqual([]);
       expect(balance()).toEqual([0, 0]);
