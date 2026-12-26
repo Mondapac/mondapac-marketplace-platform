@@ -70,7 +70,7 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
 
 ## The account mails of a customer (`parts/account-mails.ts`, 1.2)
 
-`identity` composes them in `CatalogueMailComposer`, which reads `MAIL_TEXTS` for these mails only. The mails of sellers, admins
+`identity` composes them in `CatalogueMailComposer`, which reads `MAIL_TEXTS` only for one that can be edited. The mails of sellers, admins
 and agents still come from `config/locales/en/identity.json`.
 
 **One sentence may be edited**: "If you forgot your password, you can reset it on the sign-in page." of `existing-account`. The
@@ -140,7 +140,8 @@ the nine. A test pins this. The parts are cut fine enough to open a sentence lat
   `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
 - **1.6, the panel.** Eight of the nine account mails have no editable part: show them, and say why.
 - **2.1, seller and agent account mails.** Their shared sentences are in `identity.json` and, for the ones customers share, in
-  `parts/account-mails.ts`: a test keeps the English equal. Invitations hold a link that signs in: `paragraphs: 'fixed'`. `mailKeysOfStates` gives
+  `parts/account-mails.ts`: a test keeps the English equal. Invitations hold a link that signs in: `paragraphs: 'fixed'`. `composeTyped` must pass the mail's
+  state to `composeInForce`, null today; `mailKeysOfStates` gives
   the keys of a mail with states; `generate-manifest.mjs` and `body-carry-over.ts` know no states yet. English-only mails must not reach the translation manifest, which reads every file of `parts/`.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
   `version` too, so accept a version greater than the last one, not the next one.
