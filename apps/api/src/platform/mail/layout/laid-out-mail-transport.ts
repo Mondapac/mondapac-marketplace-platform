@@ -77,6 +77,7 @@ export async function mailLayoutSettings(
     supportEmail: layout?.supportEmail ?? null,
     companyLine,
     linkOrigins: layout?.linkOrigins ?? [],
+    trackingHosts: layout?.trackingHosts ?? [],
   };
 }
 

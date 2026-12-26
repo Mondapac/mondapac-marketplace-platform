@@ -1161,6 +1161,40 @@ describe('relay allowlist for seller decisions', () => {
     },
   );
 
+  it('relays the GST card of a seller: its routes only, for UUIDs only', async () => {
+    const base = `sellers/admin/${ID}/tax-registration`;
+    const ask = (method: string, target: string) =>
+      method === 'GET'
+        ? relay(
+            config,
+            new Request(`http://admin.localhost:3002/api/${target}`, { headers: sameOrigin }),
+            target.split('/'),
+            upstreamOk(),
+          )
+        : call(method, target);
+    for (const [method, target] of [
+      ['GET', base],
+      ['POST', `${base}/check`],
+      ['POST', `${base}/evidence`],
+      ['POST', `${base}/drafts`],
+      ['POST', `${base}/changes`],
+      ['GET', `${base}/evidence/${ID}`],
+      ['DELETE', `${base}/evidence/${ID}`],
+    ] as const) {
+      expect((await ask(method, target)).status).toBe(200);
+    }
+    for (const [method, target] of [
+      ['GET', 'sellers/admin/nope/tax-registration'],
+      ['POST', base],
+      ['DELETE', base],
+      ['GET', `${base}/drafts`],
+      ['GET', `${base}/evidence/nope`],
+      ['PUT', `${base}/evidence/${ID}`],
+    ] as const) {
+      expect((await ask(method, target)).status).toBe(404);
+    }
+  });
+
   it('relays approve, reject and the manual check for a seller UUID only', async () => {
     expect((await call('POST', `sellers/admin/${ID}/review/approve`)).status).toBe(200);
     expect((await call('POST', `sellers/admin/${ID}/review/reject`)).status).toBe(200);
@@ -7723,6 +7757,19 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
         .status,
     ).toBe(403);
     expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {
+    const upstream = upstreamOk();
+    const base = 'sellers/admin/0190a000-0000-7000-8000-000000000001/tax-registration';
+    const target = `${base}/evidence`;
+    const large = JSON.stringify({ file: 'A'.repeat(7 * 1024 * 1024) });
+    expect((await relay(config, send(target, large), path(target), upstream)).status).toBe(200);
+    const tooLarge = JSON.stringify({ file: 'A'.repeat(7_300 * 1024) });
+    expect((await relay(config, send(target, tooLarge), path(target), upstream)).status).toBe(413);
+    const drafts = `${base}/drafts`;
+    expect((await relay(config, send(drafts, large), path(drafts), upstream)).status).toBe(413);
+    expect(upstream).toHaveBeenCalledTimes(1);
   });
 
   it('lets a lawyer sign-off carry a 5 MiB PDF as base64, and keeps the other writes at 16 KB', async () => {

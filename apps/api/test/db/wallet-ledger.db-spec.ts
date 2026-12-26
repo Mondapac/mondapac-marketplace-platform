@@ -24,7 +24,8 @@ import { ClawBackCredit } from '../../src/modules/wallet/application/use-cases/c
 import { GrantCredit } from '../../src/modules/wallet/application/use-cases/grant-credit.use-case';
 import { PlaceHold } from '../../src/modules/wallet/application/use-cases/place-hold.use-case';
 import { RecordingModuleOutbox } from '../support/recording-module-outbox';
-import { WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
+import { PointsCreditGiven, WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
+import { PointsCreditCostQuery } from '../../src/modules/wallet/application/use-cases/points-credit-cost.use-case';
 import { ReleaseHold } from '../../src/modules/wallet/application/use-cases/release-hold.use-case';
 import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
 import { SetWalletStatus } from '../../src/modules/wallet/application/use-cases/set-wallet-status.use-case';
@@ -36,7 +37,11 @@ import { ViewMyHistory } from '../../src/modules/wallet/application/use-cases/vi
 import { ViewMyWallet } from '../../src/modules/wallet/application/use-cases/view-my-wallet.use-case';
 import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/config-wallet-policy';
 import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastructure/prisma-market-setting.repository';
+import { PointsCreditsByIdQuery } from '../../src/modules/wallet/application/use-cases/points-credits-by-id.use-case';
+import { PointsCreditsGivenQuery } from '../../src/modules/wallet/application/use-cases/points-credits-given.use-case';
+import { PrismaPointsCreditReader } from '../../src/modules/wallet/infrastructure/prisma-points-credit.reader';
 import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
+import { POINTS_CREDIT_REASON } from '../../src/modules/wallet/contracts';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -180,12 +185,13 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     source: 'promo' | 'refund' = 'promo',
     idempotencyKey = key('grant'),
     context = system,
+    reasonCode = 'welcome',
   ) =>
     new GrantCredit(gate, deps).execute(context, {
       customerAccountId,
       source,
       amount: amount(minor),
-      reasonCode: 'welcome',
+      reasonCode,
       idempotencyKey,
     });
   const hold = (customerAccountId: Id<'Account'>, orderId: Id<'Order'>, minor: bigint, hours = 2) =>
@@ -2828,5 +2834,102 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
       await read(elsewhere, () => deps.wallet.customersWithCredit(elsewhere, 10_000)),
     ).not.toContain(rich);
     expect((await settle('release', empty, order)).ok).toBe(true);
+  });
+
+  // ---- the Marketing cost card --------------------------------------------------------------
+
+  it('sums the credits given for points once, when they are given (marketing 6.3)', async () => {
+    await turn('active');
+    // Nothing else of this file is given in this window.
+    clock.advance(Temporal.Duration.from({ hours: 24 * 400 }));
+    const from = clock.now();
+    const cost = new PointsCreditCostQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      credits: new PrismaPointsCreditReader(db.service),
+    });
+    const sum = async (
+      window = { from, to: clock.now().add({ hours: 1 }) },
+      inCurrency: string = currency,
+    ) => {
+      const answer = await cost.execute(adminCtx, {
+        window,
+        currency: inCurrency,
+      });
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value;
+    };
+    const none = { count: 0, amount: 0n };
+    const [first, second] = [ids.next<'Account'>(), ids.next<'Account'>()];
+    const forPoints = (to: Id<'Account'>, minor: bigint, idempotencyKey = key('points')) =>
+      grant(to, minor, 'promo', idempotencyKey, system, POINTS_CREDIT_REASON);
+    const repeated = key('points');
+    expect((await forPoints(first, 300n, repeated)).ok).toBe(true);
+    expect((await forPoints(first, 300n, repeated)).ok).toBe(true);
+    // A welcome credit and money given back for an order are no reward for points.
+    expect((await grant(first, 50n)).ok).toBe(true);
+    expect((await grant(first, 70n, 'refund')).ok).toBe(true);
+    expect(await sum()).toEqual({ count: 1, amount: 300n });
+    // Reporting is told once, by the grant's journal and nothing else.
+    const told = deps.outbox as RecordingModuleOutbox;
+    const [firstCredit, ...more] = told.events.filter(
+      (event) => event.type === PointsCreditGiven.type,
+    );
+    expect(more).toEqual([]);
+
+    // The start of a window is in it, its end is not.
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
+    const secondAt = clock.now();
+    expect((await forPoints(second, 200n)).ok).toBe(true);
+    expect(await sum({ from, to: secondAt })).toEqual({ count: 1, amount: 300n });
+    expect(await sum({ from: secondAt, to: secondAt.add({ hours: 1 }) })).toEqual({
+      count: 1,
+      amount: 200n,
+    });
+    expect(await sum(undefined, 'XXX')).toEqual(none);
+    const elsewhere = marketOf(otherMarketOf(code));
+    const there = await db.unitOfWork.run(elsewhere, async () =>
+      ok(
+        await new PrismaPointsCreditReader(db.service).given(
+          elsewhere,
+          { from, to: clock.now().add({ hours: 1 }) },
+          currency,
+        ),
+      ),
+    );
+    expect(there).toEqual(ok(none));
+
+    // Paying with it is no new cost, and neither its use nor its end takes it back.
+    const order = ids.next<'Order'>();
+    expect((await hold(first, order, 300n)).ok).toBe(true);
+    expect((await settle('capture', first, order)).ok).toBe(true);
+    const window = { from, to: clock.now().add({ hours: 1 }) };
+    clock.advance(Temporal.Duration.from({ hours: 24 * 31 * promoMonths }));
+    expect((await new ExpireWalletCredit(gate, deps).execute(system, {})).ok).toBe(true);
+    expect((await balanceOf(second))[0]).toBe(0n);
+    expect(await sum(window)).toEqual({ count: 2, amount: 500n });
+
+    // What reporting reads of them: by id, and a page at a time.
+    const units = { unitOfWork: db.unitOfWork, reader: new PrismaPointsCreditReader(db.service) };
+    const creditId = (firstCredit!.payload as { creditId: Id<'WalletJournal'> }).creditId;
+    const given = { creditId, amount: 300n, currency, givenAt: from };
+    const [welcome] = await rows(
+      `SELECT id FROM wallet.journals WHERE market_id = $1 AND reason_code = 'welcome' LIMIT 1`,
+      [market.marketId],
+    );
+    const byId = new PointsCreditsByIdQuery(gate, units);
+    const ask = { creditIds: [creditId, welcome!.id as Id<'WalletJournal'>] };
+    expect(await byId.execute(system, ask)).toEqual(ok([given]));
+    expect(
+      await byId.execute(testCallContext(elsewhere, 'system', 'wallet-db-system-2'), ask),
+    ).toEqual(ok([]));
+    const pages = new PointsCreditsGivenQuery(gate, units);
+    const page = async (after: string | null) => {
+      const read = await pages.execute(system, { window, after, limit: 1 });
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value;
+    };
+    const one = await page(null);
+    expect(one).toEqual({ credits: [given], next: creditId });
+    expect(await page(one.next)).toMatchObject({ credits: [{ amount: 200n }], next: null });
   });
 });

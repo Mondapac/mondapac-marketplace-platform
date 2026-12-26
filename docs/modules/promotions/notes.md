@@ -714,14 +714,16 @@ Two more since marketing plan PR 1.6 (`application/coupon-figures-flow.ts`), bot
 themselves:
 
 - `codePromotions` (`promotions.list-code-promotions`): which of at most 5,000 promotion keys are used
-  with a code, `public` (`CART_CODE`) or `generated` (`BATCH_CODE`, personal coupons too). A key that is
-  not in the answer needs no code. `discountCost` tells the same split in `codes`.
+  with a code, `public` (`CART_CODE`), `generated` (`BATCH_CODE`, personal coupons too) or, since marketing PR
+  6.3 D, `points` (the one promotion behind the coupons made from points). A key that is not in the answer
+  needs no code. `discountCost` tells the same split in `codes` and `points`, one beside the other.
 - `couponFigures` (`promotions.view-coupon-figures`): `endedUnused`, the generated codes and personal
   coupons without one use whose own end or promotion's end, whichever came first, is in the window and
   has passed; cancelled and test-mode ones are not in it. `now`: those that can be used now, and those
   of them that end within 7 days in the Market's zone; null while promotions are off or the tax ruling
   is missing, as at checkout. `apologyUses`: order, promotion key and amount of the apology coupons in
   the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
+  Coupons made from points are in neither `endedUnused` nor `now`: they are no part of the Coupons card.
 
 Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
 run one after the other in part and read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored

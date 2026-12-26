@@ -512,8 +512,12 @@ export interface ZeroResultSearchesKpis {
 }
 
 export interface DiscountKindCost {
-  /** `seller-referral`: commission not taken, no discount; absent where the Market gives none. */
-  readonly kind: 'promotion' | 'first-order' | 'free-shipping' | 'coupon' | 'seller-referral';
+  /**
+   * `points-reward`: what buyers took with points, absent without any. `seller-referral`: commission
+   * not taken, no discount; absent where the Market gives none.
+   */
+  readonly kind:
+    'promotion' | 'first-order' | 'free-shipping' | 'coupon' | 'points-reward' | 'seller-referral';
   /** Null: 1 to 4 uses, every figure of the kind held back ("fewer than 5"), never 0. */
   readonly uses: number | null;
   readonly amount: KpiMoney | null;

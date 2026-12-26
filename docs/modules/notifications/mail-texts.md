@@ -146,5 +146,5 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before
   (FE-20261225-mail-frame-translated).
-- A tracking button of an outside carrier has no link in the HTML, in every language, as before
-  (FE-20261225-mail-tracking-button-dead).
+- The tracking button links only to the hosts in `mailLayout.trackingHosts` of the Market. A carrier whose host is not
+  there (today Mondapac Drive, whose tracking address is not known yet: FE-20261226-mondapac-drive-tracking-host) has no button in the HTML; the plain text has the link.

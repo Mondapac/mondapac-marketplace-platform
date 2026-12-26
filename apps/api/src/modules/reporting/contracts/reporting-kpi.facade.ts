@@ -233,9 +233,10 @@ export interface ReportingKpiFacade {
   /**
    * The discount cost of the period against the period before (dashboards v2, phase 2): the
    * discounts of the orders paid in its Market days that still stand, Mondapac's and the sellers'
-   * shares, by kind, and what those orders gave back since; read from promotions, nothing stored.
-   * `not-enough-data` below five discounted orders. Keys `commission-payouts.settlement.view` and
-   * `promotions.promotion.manage`, platform admin only.
+   * shares, by kind, and what those orders gave back since; with the commission not taken for shop
+   * referrals and the store credit given for points. `not-enough-data` below five discounted orders;
+   * without any, below five such commission orders, or without those too below five credits. Keys
+   * `commission-payouts.settlement.view` and `promotions.promotion.manage`, platform admin only.
    */
   marketplaceDiscountCost(
     context: CallContext,
@@ -388,7 +389,7 @@ export interface ReportingKpiFacade {
    * PR 3.1), before GST on Mondapac's own fees and costs: the seven parts, their total, the take rate
    * over the GMV of the counted orders, how many orders count and why the others do not, the credits
    * given without an order, and how many delivery costs are estimates. `withheld`, with its reason
-   * and no amount, until the Market's three histories are loaded and its ledger is ready, and while
+   * and no amount, until all histories of the Market are loaded and its ledger is ready, and while
    * under 80% of the orders or of their GMV counts. Keys `commission-payouts.settlement.view`,
    * `reporting.delivery-report.view` and `promotions.promotion.manage`, all three: without one
    * nothing is answered. Platform admin only.

@@ -1381,6 +1381,12 @@ const sellersSchema = z
      * it is checked in the use case, never a database CHECK (the bound depends on the currency).
      */
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    /**
+     * How many days the evidence files of a tax registration change are kept after the period they
+     * prove has ended (ADR-0073 decision 10.4). Left out: the Market has no retention period and
+     * keeps them. 1 to 20 years.
+     */
+    taxEvidenceRetentionDays: z.number().int().min(365).max(7305).optional(),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */
@@ -1510,6 +1516,23 @@ const mailLayoutSchema = z.strictObject({
    * every page the Market's mails link to (checked at start-up).
    */
   linkOrigins: z.array(z.url().max(200)).min(1).max(20),
+  /**
+   * Hosts of the delivery companies' tracking pages. Only the tracking button of the shipped mail may
+   * point to one, or to a subdomain of it, over https; without its host the HTML part has no such
+   * button and the plain text keeps the link. Absent: none.
+   */
+  trackingHosts: z
+    .array(
+      z
+        .string()
+        .max(100)
+        .regex(
+          /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/u,
+          'must be a host name in lower case',
+        ),
+    )
+    .max(20)
+    .optional(),
   /** The footer's "Need help?" address. Absent: the line is left out. */
   supportEmail: z.email().max(254).optional(),
   /**

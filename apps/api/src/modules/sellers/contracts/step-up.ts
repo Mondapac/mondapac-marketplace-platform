@@ -17,6 +17,13 @@ export const SELLERS_SERVICE_AREA_SWITCH_STEP_UP = 'sellers.service-area.switch'
 export const SELLERS_SERVICE_AREA_SAVE_STEP_UP = 'sellers.service-area.save';
 
 /**
+ * An admin's recorded change of a seller's tax registration (`POST
+ * sellers/admin/:sellerId/tax-registration/changes`; ADR-0073 decision 10.1): the code is given for
+ * one stored draft, `<draft id>:<profile version>`, and spent in the change's unit.
+ */
+export const SELLERS_TAX_REGISTRATION_STEP_UP = 'sellers.tax-registration.change';
+
+/**
  * The step-up actions sellers owns (seller OTP policy): a seller's own rule decides whether each asks
  * for a fresh two-step code. Guarded on the seller route with `@RequiresStepUp`.
  */
@@ -59,5 +66,13 @@ export const SELLERS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     defaultRequired: true,
     locked: true,
     audience: 'admin',
+  },
+  // ADR-0073 decision 10: what a seller's invoices will say about tax, for one prepared change.
+  {
+    key: SELLERS_TAX_REGISTRATION_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
   },
 ];

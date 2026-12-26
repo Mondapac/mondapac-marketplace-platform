@@ -270,6 +270,29 @@ export const SELLERS_STORE_STATUS_MANAGE = definePermission('sellers', {
   protected: false,
 });
 
+/**
+ * Read a seller's tax registration on the admin seller page (ADR-0073 decision 10): the periods and
+ * their corrections, the register's answers, the reasons and the evidence files. Platform scope,
+ * protected.
+ */
+export const SELLERS_TAX_REGISTRATION_VIEW = definePermission('sellers', {
+  key: 'sellers.tax-registration.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Record, change, correct or confirm a seller's tax registration with evidence, and ask the register
+ * again for an approved seller (ADR-0073 decisions 2.6, 2.7, 3.1, 3.3 and 10). Platform scope,
+ * protected; every change also needs a reason and a fresh two-step code
+ * (`sellers.tax-registration.change`).
+ */
+export const SELLERS_TAX_REGISTRATION_MANAGE = definePermission('sellers', {
+  key: 'sellers.tax-registration.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_BLOG_ACCESS_EDIT,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
@@ -293,4 +316,6 @@ export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_STORE_PROFILE_VIEW,
   SELLERS_STORE_SETTINGS_EDIT,
   SELLERS_STORE_STATUS_MANAGE,
+  SELLERS_TAX_REGISTRATION_MANAGE,
+  SELLERS_TAX_REGISTRATION_VIEW,
 ]);

@@ -51,6 +51,8 @@ import type { ChangeNoteCipher } from '../ports/change-note-cipher';
 import type { ChangesRequestRepository } from '../ports/changes-request.repository';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
+import type { TaxRegistrationStore } from '../ports/tax-registration.store';
+import { firstPeriodIdOf, taxHoldOf } from '../tax-registration/tax-standing';
 import type { ReviewCheckRepository } from '../ports/review-check.repository';
 import type { RevisionContentSealer } from '../ports/revision-content-sealer';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
@@ -136,6 +138,11 @@ export interface ReviewRegisterView {
    * `review.approve` runs, so the page and the decision never disagree.
    */
   readonly blocksApproval: boolean;
+  /**
+   * Whether the register's other answer about the tax registration holds the approval (ADR-0073
+   * decision 3.3): the very rule `review.approve` runs.
+   */
+  readonly taxHold: boolean;
   /** What the reviewer read in the register by hand for the pending revision, or null. */
   readonly manualCheck: {
     readonly observedOutcome: ManualRegisterCheck['observed'];
@@ -188,6 +195,7 @@ export interface ReviewReadDependencies {
   readonly noteCipher: ChangeNoteCipher;
   readonly registerChecks: RegisterCheckRepository;
   readonly registerPolicy: RegisterLookupPolicy;
+  readonly taxRecords: TaxRegistrationStore;
   readonly reviewChecks: ReviewCheckRepository;
   readonly accessReader: SellerAccessReader;
   readonly identifierSchemes: BusinessIdentifierSchemes;
@@ -206,6 +214,7 @@ interface Loaded {
   readonly previousSealed: SealedRevisionContent | null;
   readonly check: RegisterCheck | null;
   readonly manual: ManualRegisterCheck | null;
+  readonly taxHold: boolean;
   readonly fileChangedAt: Temporal.Instant;
   readonly fileVersion: number;
   readonly decisionInProgress: boolean;
@@ -416,6 +425,13 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
       previousSealed,
       check,
       manual,
+      taxHold:
+        current.status === 'pending' &&
+        taxHoldOf(
+          current,
+          await this.deps.taxRecords.standing(market, sellerId, firstPeriodIdOf(current)),
+          check,
+        ),
       fileChangedAt: file.state.lastChangedAt,
       fileVersion: file.state.version,
       decisionInProgress: file.state.decisionIntent !== null,
@@ -503,6 +519,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         staleReason: null,
         checkedAt: null,
         blocksApproval: blocked,
+        taxHold: data.taxHold,
         manualCheck,
       };
     }
@@ -524,6 +541,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
           : null,
       checkedAt: state === 'not-performed' || check === null ? null : check.checkedAt,
       blocksApproval: blocked,
+      taxHold: data.taxHold,
       manualCheck,
     };
   }

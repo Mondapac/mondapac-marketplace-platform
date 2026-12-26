@@ -74,7 +74,11 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
   }
   const held = new Map<string, Held>();
   const ledgerRows = new Map<string, LedgerSourceEntry[]>();
-  const given: Record<PlatformCreditSource, PlatformCredit[]> = { promotions: [], wallet: [] };
+  const given: Record<PlatformCreditSource, PlatformCredit[]> = {
+    promotions: [],
+    wallet: [],
+    'wallet-points': [],
+  };
   const changed: Record<OrderChangeList, string[]> = { orders: [], refunds: [] };
   let history: string[] = [];
   let failing = false;
@@ -268,11 +272,16 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
     if (ledger) await within(() => deps.ledger.recorder.record(market, [row]));
     return order;
   };
+  const KIND_OF = {
+    promotions: 'referrer-reward',
+    wallet: 'admin-credit',
+    'wallet-points': 'points-reward',
+  } as const;
   const credit = (source: PlatformCreditSource, over: Partial<PlatformCredit> = {}) => {
     const value: PlatformCredit = {
       source,
       creditId: ids.next<'Credit'>(),
-      kind: source === 'wallet' ? 'admin-credit' : 'referrer-reward',
+      kind: KIND_OF[source],
       currency,
       givenAt: daysAgo(3),
       amount: 1000n,
@@ -471,13 +480,15 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
       expect(await rowOf(orders[8]!.orderId)).toMatchObject({ status: 'counted' });
     });
 
-    it('reads the credits of both owners again', async () => {
+    it('reads the credits of each source again', async () => {
       const reward = credit('promotions', { amount: 0n });
       const gift = credit('wallet');
+      const points = credit('wallet-points');
       const wrong = credit('wallet', { currency: 'EUR' });
-      expect(await reconcile()).toMatchObject({ ok: true, value: { credits: 2, failedFacts: 1 } });
+      expect(await reconcile()).toMatchObject({ ok: true, value: { credits: 3, failedFacts: 1 } });
       expect(await creditOf(reward.creditId)).toMatchObject({ amount: 0n });
       expect(await creditOf(gift.creditId)).toMatchObject({ kind: 'admin-credit', amount: 1000n });
+      expect(await creditOf(points.creditId)).toMatchObject({ kind: 'points-reward' });
       expect(await creditOf(wrong.creditId)).toBeNull();
       expect(windows.at(-1)?.window.from).toEqual(daysAgo(90));
     });
@@ -517,15 +528,17 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
       refused.currency = 'EUR';
       const gift = credit('wallet');
       const reward = credit('promotions');
+      const points = credit('wallet-points');
 
       // The credits need nothing; the orders wait for the other three histories.
       await finish('seller-orders');
       await finish('ledger');
       expect(await backfill()).toEqual(
-        ok({ orders: 0, credits: 2, failedFacts: 0, pages: 2, finished: false }),
+        ok({ orders: 0, credits: 4, failedFacts: 0, pages: 3, finished: false }),
       );
       expect(await creditOf(gift.creditId)).not.toBeNull();
       expect(await creditOf(reward.creditId)).not.toBeNull();
+      expect(await creditOf(points.creditId)).not.toBeNull();
       expect(await rowOf(history[0]!)).toBeNull();
       await finish('delivery-costs');
 

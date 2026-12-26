@@ -20,7 +20,6 @@ import {
 import type { BusinessActivityChecklists } from '../ports/business-activity-directory';
 import type { AccessUnavailable, SellersUnavailable } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
-import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
 import type { ReviewCheckRepository } from '../ports/review-check.repository';
@@ -30,6 +29,7 @@ import type { ServiceAreas } from '../ports/seller-market-formats';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
+import { firstPeriodIdOf, taxHoldOf } from '../tax-registration/tax-standing';
 import {
   releaseDecision,
   settleDecision,
@@ -112,6 +112,12 @@ export type ReviewDecisionFailure =
    */
   | { readonly code: 'address.outside-service-area' }
   | RegisterGuardRefused
+  /**
+   * The official register gives another answer about the tax registration than the seller did
+   * (ADR-0073 decision 3.3): an admin confirms the answer with evidence, or the reviewer asks the
+   * seller for changes.
+   */
+  | { readonly code: 'review.tax-registration-differs' }
   | { readonly code: IdentityRefusal }
   /** The reason's length or characters (identity's HF13), or a missing or malformed field. */
   | {
@@ -124,7 +130,6 @@ export interface ReviewDecisionDependencies extends SettlementDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accessReader: SellerAccessReader;
   readonly decider: SellerAccessDecider;
-  readonly registerChecks: RegisterCheckRepository;
   readonly registerPolicy: RegisterLookupPolicy;
   readonly reviewChecks: ReviewCheckRepository;
   readonly businessActivities: SellerBusinessActivityRepository;
@@ -442,6 +447,10 @@ async function beginDecision(
     now,
   });
   if (!guarded.ok) return guarded;
+  const standing = await deps.taxRecords.standing(market, sellerId, firstPeriodIdOf(revision));
+  if (taxHoldOf(revision, standing, check)) {
+    return err({ code: 'review.tax-registration-differs' });
+  }
 
   if (index !== null) {
     const claim = await deps.claims.take(market, { sellerId, revisionId, index, now });

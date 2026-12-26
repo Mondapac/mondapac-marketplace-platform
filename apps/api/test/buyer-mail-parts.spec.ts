@@ -27,6 +27,10 @@ import {
   type TypedMail,
 } from '../src/modules/notifications/application/typed-mail';
 import { renderTemplate } from '../src/modules/notifications/domain/message-templates';
+import { AUSPOST_TRACKING_URL } from '../src/modules/shipping/infrastructure/auspost-carrier';
+import { DOORDASH_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/doordash-drive-carrier';
+import { UBER_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/uber-direct-carrier';
+import { ZOOM2U_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/zoom2u-carrier';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import { readMailText } from '../src/platform/mail/layout/mail-document';
 import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transport';
@@ -284,6 +288,7 @@ async function layOut(message: MailMessage): Promise<OutgoingMail> {
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [SITE],
+      trackingHosts: ['t.example'],
     }),
   ).send(message);
   return sent[0]!;
@@ -303,6 +308,20 @@ const pinned = async (message: MailMessage) => {
   };
 };
 
+it("lets the shipped mail link to the tracking page of each of the Market's fleets", () => {
+  const { mailLayout } = JSON.parse(
+    readFileSync(join(__dirname, '../../../config/markets/AU.json'), 'utf8'),
+  ) as { mailLayout: { trackingHosts: string[] } };
+  expect(mailLayout.trackingHosts).toEqual(
+    expect.arrayContaining([
+      new URL(AUSPOST_TRACKING_URL('AP1')).hostname,
+      DOORDASH_TRACKING_HOSTS.exact,
+      UBER_TRACKING_HOSTS.exact,
+      ZOOM2U_TRACKING_HOSTS.exact,
+    ]),
+  );
+});
+
 it('covers every mail with typed parts', () => {
   expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(new Set(Object.keys(TYPED_MAILS)));
 });
@@ -317,7 +336,16 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     expect(document).toBeDefined();
     const { family, subject, text } = message;
     expect(document!.body).toBe(readMailText(text, family, subject).body);
-    expect(await layOut({ ...message, document })).toEqual(await layOut(message));
+    const typed = await layOut({ ...message, document });
+    const read = await layOut(message);
+    expect(typed.text).toBe(read.text);
+    // Only a typed part may link to a delivery company; a text that is read never does.
+    if (document!.actions.some(({ tracking }) => tracking)) {
+      expect(typed.html).toContain('href="https://t.example/x"');
+      expect(read.html).not.toContain('href="https://t.example/x"');
+    } else {
+      expect(typed.html).toBe(read.html);
+    }
   });
 });
 

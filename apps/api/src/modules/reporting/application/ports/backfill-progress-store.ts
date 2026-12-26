@@ -11,6 +11,7 @@ export const DISCOUNT_USES_BACKFILL_KIND = 'discount-uses';
 export const NET_REVENUE_BACKFILL_KIND = 'net-revenue';
 export const REFERRAL_CREDITS_BACKFILL_KIND = 'referral-credits';
 export const ADMIN_CREDITS_BACKFILL_KIND = 'admin-credits';
+export const POINTS_CREDITS_BACKFILL_KIND = 'points-credits';
 /** The backfills that start when they are deployed, each with its own row and window end. */
 export type OwnBackfillKind =
   | typeof LEDGER_BACKFILL_KIND
@@ -18,7 +19,8 @@ export type OwnBackfillKind =
   | typeof DISCOUNT_USES_BACKFILL_KIND
   | typeof NET_REVENUE_BACKFILL_KIND
   | typeof REFERRAL_CREDITS_BACKFILL_KIND
-  | typeof ADMIN_CREDITS_BACKFILL_KIND;
+  | typeof ADMIN_CREDITS_BACKFILL_KIND
+  | typeof POINTS_CREDITS_BACKFILL_KIND;
 export type BackfillKind = SalesBackfillKind | OwnBackfillKind;
 
 /** Where the history backfill of one kind of fact stands in one Market. */

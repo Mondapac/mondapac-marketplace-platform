@@ -173,6 +173,7 @@ import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
 import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
+import { SellerOrdersPlacedIn } from './application/use-cases/seller-orders-placed-in.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
 import { RefundNoticeQuery } from './application/use-cases/refund-notice.use-case';
@@ -800,6 +801,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminOpenObligationsOfQuery,
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
+      SellerOrdersPlacedIn,
       OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
@@ -1193,6 +1195,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OwnOpenOrdersBetween,
         CompareOrderContact,
         ComparablePaymentsQuery,
+        SellerOrdersPlacedIn,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1223,6 +1226,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         openBetween: OwnOpenOrdersBetween,
         contactComparison: CompareOrderContact,
         comparable: ComparablePaymentsQuery,
+        placedIn: SellerOrdersPlacedIn,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1253,6 +1257,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           openBetween,
           contactComparison,
           comparable,
+          placedIn,
         ),
     },
     {

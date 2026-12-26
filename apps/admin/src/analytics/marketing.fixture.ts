@@ -72,6 +72,48 @@ export const COST_ALL: DiscountCostKpis = {
     { kind: 'coupon', uses: 92, amount: aud(115_000), platformShare: aud(0), shareBp: 767 },
   ],
 };
+/** Rewards taken with points: beside the coupons. */
+export const COST_POINTS: DiscountCostKpis = {
+  ...COST_ALL,
+  amount: aud(1_530_000),
+  platformShare: aud(610_000),
+  platformShareBp: 3987,
+  gmvShareBp: 755,
+  byKind: [
+    { kind: 'promotion', uses: 176, amount: aud(805_000), platformShare: aud(0), shareBp: 5262 },
+    {
+      kind: 'first-order',
+      uses: 108,
+      amount: aud(108_000),
+      platformShare: aud(108_000),
+      shareBp: 706,
+    },
+    {
+      kind: 'free-shipping',
+      uses: 304,
+      amount: aud(472_000),
+      platformShare: aud(472_000),
+      shareBp: 3085,
+    },
+    { kind: 'coupon', uses: 92, amount: aud(115_000), platformShare: aud(0), shareBp: 751 },
+    {
+      kind: 'points-reward',
+      uses: 38,
+      amount: aud(30_000),
+      platformShare: aud(30_000),
+      shareBp: 196,
+    },
+  ],
+};
+/** The first days of points: 1 to 4 rewards are held back. */
+const COST_POINTS_FEW: DiscountCostKpis = {
+  ...COST_POINTS,
+  byKind: COST_POINTS.byKind!.map((row) =>
+    row.kind === 'points-reward'
+      ? { ...row, uses: null, amount: null, platformShare: null, shareBp: null }
+      : row,
+  ),
+};
 /** A Market that gives commission rewards for shop referrals. */
 export const COST_REFERRALS: DiscountCostKpis = {
   ...COST_ALL,
@@ -443,6 +485,8 @@ export const FEW_REFERRALS = referrals(
 
 const SCENARIOS: Readonly<Record<string, Answer>> = {
   'mk-all': ALL_ON,
+  'mk-points': { ...ALL_ON, discountCost: { status: 'ok', kpis: COST_POINTS } },
+  'mk-points-few': { ...ALL_ON, discountCost: { status: 'ok', kpis: COST_POINTS_FEW } },
   'mk-preparing': STILL_READING,
   'mk-empty': NOTHING,
   'mk-held-back': { ...ALL_ON, campaignLinkSales: { status: 'ok', kpis: HELD_BACK } },

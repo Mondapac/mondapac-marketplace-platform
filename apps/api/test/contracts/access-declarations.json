@@ -1662,6 +1662,7 @@
   { "name": "sellers.published-store-slugs-system", "rule": "system" },
   { "name": "sellers.purge-expired", "rule": "system" },
   { "name": "sellers.purge-seller-health", "rule": "system" },
+  { "name": "sellers.purge-tax-evidence", "rule": "system" },
   {
     "name": "sellers.read-own-seller-health",
     "rule": "own-resources",
@@ -1877,6 +1878,8 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "wallet.place-hold", "rule": "system" },
+  { "name": "wallet.points-credits-by-id", "rule": "system" },
+  { "name": "wallet.points-credits-given", "rule": "system" },
   { "name": "wallet.reconcile-wallet", "rule": "system" },
   { "name": "wallet.release-hold", "rule": "system" },
   { "name": "wallet.release-own-credit", "rule": "own-resources", "whenSellerNotApproved": "deny" },
