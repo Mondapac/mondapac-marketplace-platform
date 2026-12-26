@@ -11,7 +11,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { shortId } from '../customers/seller-names.tsx';
+import { shortId } from '../shared/short-id.ts';
 import { DiscountStatus } from '../promotions-settings/discount-status.tsx';
 import { PROMOTIONS_SETTINGS_HREF } from '../promotions/types.ts';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
@@ -159,7 +159,6 @@ export function OwnAmountsList({
           return {
             id,
             header,
-            corner: true,
             cell: (row) =>
               row.ownMinor === null ? (
                 <span className="text-fg-muted">{tp('source.default')}</span>

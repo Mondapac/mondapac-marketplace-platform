@@ -6,7 +6,7 @@ import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
-import { callApi } from '../api/client.ts';
+import { callApi, type ApiResult } from '../api/client.ts';
 import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
 import { expectToast } from '../../test/toast-spy.ts';
 import { OwnAmountsList } from './own-amounts-list.tsx';
@@ -56,7 +56,7 @@ const bulks = () =>
 const lists = (kind = AREAS) =>
   call.mock.calls.filter(([method, path]) => method === 'GET' && path.startsWith(`${kind}?`));
 
-type Bulk = (body: { dryRun?: boolean; ids?: readonly string[] }) => unknown;
+type Bulk = (body: { dryRun?: boolean; ids?: readonly string[] }) => ApiResult<unknown>;
 function serve(
   rows: readonly OwnAmountRow[],
   over: Partial<OwnAmountSettings>,
@@ -64,9 +64,9 @@ function serve(
   total: number | null,
 ) {
   call.mockImplementation((method, path, body) => {
-    if (method === 'POST') return Promise.resolve(bulk(body as object)) as never;
+    if (method === 'POST') return Promise.resolve(bulk(body as object));
     if (path.includes('/counts')) {
-      return Promise.resolve(ok({ all: 40, own: 1, default: 39, unknown: 1 })) as never;
+      return Promise.resolve(ok({ all: 40, own: 1, default: 39, unknown: 1 }));
     }
     if (path.includes('/free-delivery/')) {
       return Promise.resolve(
@@ -80,9 +80,9 @@ function serve(
           settings: settings(over),
           regions: ['NSW', 'QLD'],
         }),
-      ) as never;
+      );
     }
-    return Promise.resolve(ok({ items: [] })) as never;
+    return Promise.resolve(ok({ items: [] }));
   });
 }
 const counted: Bulk = ({ dryRun, ids }) =>
@@ -325,7 +325,7 @@ describe('Free delivery by seller', () => {
       over: { currency: 'JPY', mode: 'PER_SELLER' },
     });
     expect(screen.queryByText('State')).toBeNull();
-    expect(screen.getByText('Store 0190b000')).toBeTruthy();
+    expect(screen.getByText('Store 0000000B')).toBeTruthy();
     expect(screen.getByText('Honey Shop').closest('tr')?.textContent).toMatch(/3,000/);
     expect(screen.queryByText('Amounts by seller are not used now')).toBeNull();
     fireEvent.click(button('Actions for Honey Shop'));

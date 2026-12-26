@@ -67,7 +67,7 @@ function useAmountTask({
   asked.current.onOutdated = onOutdated;
 
   /** Says what went wrong; an outdated list is the page's to say, as the dialog closes. */
-  const refused = useRef((_failure: ApiFailure): void => undefined);
+  const refused = useRef<(failure: ApiFailure) => void>(() => undefined);
   refused.current = (failure) => {
     if (failure.status === 401) {
       window.location.assign('/session-ended');

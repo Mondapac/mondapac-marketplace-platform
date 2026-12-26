@@ -343,7 +343,15 @@ function sorted(
   return [...rows].sort((a, b) => compare(a, b) || (a.id < b.id ? -1 : 1));
 }
 
-const shown = ({ rowId: _rowId, text: _text, ...row }: LoadedRow): OwnAmountRow => row;
+const shown = (row: LoadedRow): OwnAmountRow => ({
+  id: row.id,
+  name: row.name,
+  region: row.region,
+  delivers: row.delivers,
+  known: row.known,
+  ownMinor: row.ownMinor,
+  amountMinor: row.amountMinor,
+});
 
 export interface OwnAmountInput {
   readonly kind: OwnAmountKind;
