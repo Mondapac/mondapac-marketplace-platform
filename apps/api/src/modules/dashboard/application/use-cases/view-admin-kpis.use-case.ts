@@ -42,6 +42,7 @@ import type {
   ReportingKpiFacade,
   RunningDiscountsAnswer,
   SellerSignUpsAnswer,
+  PointsProgramAnswer,
   ShopReferralsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
@@ -245,6 +246,11 @@ export interface AdminKpisAnswer {
   /** How shops referred by shops did; null without the two and `marketing.seller-referral.view`. */
   readonly shopReferrals: KpiSection<ShopReferralsAnswer> | null;
   /**
+   * How the points program did (marketing plan PR 6.9); null unless asked for by name and without the
+   * two keys and `loyalty.program.view`.
+   */
+  readonly pointsProgram: KpiSection<PointsProgramAnswer> | null;
+  /**
    * What the period's courier deliveries brought in and cost (the delivery cost report's totals);
    * null without `reporting.delivery-report.view`, which the Viewer role does not hold.
    */
@@ -381,6 +387,7 @@ export class ViewAdminKpis extends UseCase<
       campaignLinkSales,
       friendReferrals,
       shopReferrals,
+      pointsProgram,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
@@ -408,6 +415,7 @@ export class ViewAdminKpis extends UseCase<
       ask('campaign-link-sales', () => reporting.marketplaceCampaignLinkSales(context, input)),
       ask('friend-referrals', () => reporting.marketplaceFriendReferrals(context, input)),
       ask('shop-referrals', () => reporting.marketplaceShopReferrals(context, input)),
+      ask('points-program', () => reporting.marketplacePointsProgram(context, input)),
       ask('abandoned-carts', () => reporting.marketplaceAbandonedCarts(context, input)),
       ask('delivery-costs', () => reporting.marketplaceDeliveryCosts(context, input)),
       may('delivery-costs') && held.has(ORDERING_ORDER_VIEW.key)
@@ -439,6 +447,7 @@ export class ViewAdminKpis extends UseCase<
       campaignLinkSales,
       friendReferrals,
       shopReferrals,
+      pointsProgram,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,

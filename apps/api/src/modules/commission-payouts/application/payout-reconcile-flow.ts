@@ -5,6 +5,12 @@ import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
 import { moveTo, type Payout } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
+import {
+  alertFailure,
+  MAX_UNRECORDED_FAILURES,
+  PayoutFailuresUnrecordedError,
+  type FailureCounts,
+} from './payout-failures';
 import { sendWithRecheck } from './payout-run-flow';
 import { followSplit, type Stale } from './split-flow';
 import type { TransferLookup } from './ports/payout-gateways';
@@ -17,6 +23,10 @@ import type { VoidedPart } from './ports/payout.repository';
 // `abandonTransfer`; a fenced key waits out a quarantine and is asked once more before the payout
 // is closed as NOT_SENT. The event `payments.transfer-changed.v1` is only a trigger: the state is
 // read by key.
+//
+// An error at one payout never stops the pass: it is logged, an admin is alerted (`reconcile-failed`)
+// and the others are settled. The payout keeps its state and is asked about again in the next pass,
+// always under the same key.
 
 const logger = new Logger('CommissionPayoutsReconcile');
 
@@ -29,6 +39,11 @@ const SEND_TIMEOUT_LEASES = 2;
 export const RECONCILE_INTERVAL = Temporal.Duration.from({ minutes: 5 });
 /** A part sent this long ago and not reported paid keeps the parts after it: an alert every day. */
 export const PART_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
+/**
+ * A payout that cannot be settled is alerted about in one pass of each hour since its last change of
+ * state; in the other passes the job is reported as failed.
+ */
+const FAILURE_ALERT_EVERY = Temporal.Duration.from({ hours: 1 });
 /** For how long after it was voided the key of a part above the limit is looked at. */
 const FENCE_LOOK_BACK = Temporal.Duration.from({ hours: 7 * 24 });
 
@@ -40,9 +55,11 @@ export interface ReconcileSummary {
   readonly notSent: number;
   readonly fenced: number;
   readonly waiting: number;
+  /** Payouts this pass could not settle because of an error. */
+  readonly errors: number;
 }
 
-class Counts {
+class Counts implements FailureCounts {
   asked = 0;
   paid = 0;
   failed = 0;
@@ -50,6 +67,11 @@ class Counts {
   notSent = 0;
   fenced = 0;
   waiting = 0;
+  errors = 0;
+  failureAlerts = 0;
+  unrecorded = 0;
+  /** Errors this pass raised no alert about: the job is reported as failed. */
+  unalerted = 0;
 }
 
 type Settlement =
@@ -151,7 +173,31 @@ export async function reconcileInstructions(
     seconds: SEND_TIMEOUT_LEASES * limits.sendLeaseSeconds,
   });
 
-  await fenceVoidedPermits(deps, context);
+  await fenceVoidedPermits(deps, context, counts);
+  await settleOpen(deps, context, counts, sendTimeout);
+
+  const summary = summaryOf(counts);
+  if (summary.asked > 0) {
+    logger.log({
+      msg: 'commission-payouts.reconcile-instructions',
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+      ...summary,
+    });
+  }
+  const silent = counts.unrecorded + counts.unalerted;
+  if (silent > 0) throw new PayoutFailuresUnrecordedError(silent);
+  return ok(summary);
+}
+
+/** Settles the open payouts one by one with what payments says about their keys. */
+async function settleOpen(
+  deps: PayoutDependencies,
+  context: CallContext,
+  counts: Counts,
+  sendTimeout: Temporal.Duration,
+): Promise<void> {
+  const market = context.market;
 
   const open = await deps.unitOfWork.run(
     market,
@@ -159,16 +205,24 @@ export async function reconcileInstructions(
       ok(await deps.payouts.listByState(market, ['instructing', 'instructed'], BATCH_SIZE)),
     { readOnly: true },
   );
-  if (!open.ok || open.value.length === 0) return ok(summaryOf(counts));
+  if (!open.ok || open.value.length === 0) return;
   // Before payments is asked: a part also waits while payments does not answer.
-  for (const payout of open.value) await alertWaitingPart(deps, context, payout);
+  for (const payout of open.value) {
+    try {
+      await alertWaitingPart(deps, context, payout);
+    } catch (error) {
+      // Only the alert failed: the payout itself is still settled below.
+      counts.unalerted += 1;
+      logFailure(context, 'commission-payouts.reconcile.waiting-alert-failed', payout.id, error);
+    }
+  }
   const lookups = await deps.payments.lookup(
     context,
     open.value.map((payout) => payout.id),
   );
   if (lookups === 'unavailable') {
     counts.waiting += open.value.length;
-    return ok(summaryOf(counts));
+    return;
   }
   const byKey = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup]));
   counts.asked = open.value.length;
@@ -179,26 +233,70 @@ export async function reconcileInstructions(
       counts.waiting += 1;
       continue;
     }
-    await reconcileOne(deps, context, payout, lookup, sendTimeout, counts);
+    try {
+      await reconcileOne(deps, context, payout, lookup, sendTimeout, counts);
+    } catch (error) {
+      await recordFailure(deps, context, counts, payout, error);
+    }
+    if (counts.unrecorded >= MAX_UNRECORDED_FAILURES) return;
   }
-  const summary = summaryOf(counts);
-  if (summary.asked > 0) {
-    logger.log({
-      msg: 'commission-payouts.reconcile-instructions',
-      marketId: market.marketId,
-      correlationId: context.correlationId,
-      ...summary,
-    });
-  }
-  return ok(summary);
+}
+
+const logFailure = (context: CallContext, msg: string, payoutId: string | null, err: unknown) =>
+  logger.error({
+    msg,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+    payoutId,
+    err,
+  });
+
+/** Logs what stopped one payout and alerts an admin, once an hour while it lasts. Never throws. */
+async function recordFailure(
+  deps: PayoutDependencies,
+  context: CallContext,
+  counts: Counts,
+  payout: Payout,
+  error: unknown,
+): Promise<void> {
+  counts.errors += 1;
+  logFailure(context, 'commission-payouts.reconcile.payout-failed', payout.id, error);
+  const waited = deps.clock.now().epochMilliseconds - payout.stateChangedAt.epochMilliseconds;
+  const since = waited % FAILURE_ALERT_EVERY.total('milliseconds');
+  const attempted =
+    since < RECONCILE_INTERVAL.total('milliseconds') &&
+    (await alertFailure(deps, context, logger, counts, {
+      sellerId: payout.sellerId,
+      payoutId: payout.id,
+      reason: 'reconcile-failed',
+    }));
+  if (!attempted) counts.unalerted += 1;
 }
 
 /**
  * A part above the limit may hold an admin's permit at payments. When it is voided its key is given
  * up there, so no transfer can ever be made with that permit. Asked again in each pass until
- * payments has answered.
+ * payments has answered. An error at one key leaves the others, and never keeps the open payouts
+ * from being settled.
  */
-async function fenceVoidedPermits(deps: PayoutDependencies, context: CallContext): Promise<void> {
+async function fenceVoidedPermits(
+  deps: PayoutDependencies,
+  context: CallContext,
+  counts: Counts,
+): Promise<void> {
+  try {
+    await fencePages(deps, context, counts);
+  } catch (error) {
+    counts.unalerted += 1;
+    logFailure(context, 'commission-payouts.reconcile.fence-failed', null, error);
+  }
+}
+
+async function fencePages(
+  deps: PayoutDependencies,
+  context: CallContext,
+  counts: Counts,
+): Promise<void> {
   const market = context.market;
   const since = deps.clock.now().subtract(FENCE_LOOK_BACK);
   const read = (after: VoidedPart | null) =>
@@ -214,7 +312,14 @@ async function fenceVoidedPermits(deps: PayoutDependencies, context: CallContext
     const lookups = keys.length === 0 ? [] : await deps.payments.lookup(context, keys);
     if (lookups === 'unavailable') return;
     for (const lookup of lookups) {
-      if (lookup.state === 'none') await deps.payments.abandon(context, lookup.instructionKey);
+      if (lookup.state !== 'none') continue;
+      try {
+        await deps.payments.abandon(context, lookup.instructionKey);
+      } catch (error) {
+        counts.unalerted += 1;
+        const key = lookup.instructionKey;
+        logFailure(context, 'commission-payouts.reconcile.fence-failed', key, error);
+      }
     }
     if (page.value.length < BATCH_SIZE) return;
     page = await read(page.value.at(-1)!);
@@ -244,7 +349,16 @@ async function alertWaitingPart(
   });
 }
 
-const summaryOf = (counts: Counts): ReconcileSummary => ({ ...counts });
+const summaryOf = (counts: Counts): ReconcileSummary => ({
+  asked: counts.asked,
+  paid: counts.paid,
+  failed: counts.failed,
+  instructed: counts.instructed,
+  notSent: counts.notSent,
+  fenced: counts.fenced,
+  waiting: counts.waiting,
+  errors: counts.errors,
+});
 
 /**
  * Whether the transfer payments holds under the payout's key is the payout's own: the same amount

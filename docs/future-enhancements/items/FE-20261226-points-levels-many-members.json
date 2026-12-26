@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-levels-many-members",
+  "area": "admin",
+  "title": "Members by level above 20,000 points members",
+  "desc": "The points card of Analytics sends the ids of all points members to memberships to count them by level, and leaves the levels out above 20,000. For more, keep the counts in a nightly row or let the club count from an event of loyalty.",
+  "src": "Marketing PR 6.9",
+  "date": "2026-12-26",
+  "trig": "A Market near 20,000 points members",
+  "prio": "پایین",
+  "status": "موکول"
+}

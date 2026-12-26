@@ -1,6 +1,7 @@
 import type { UseCaseGate } from '../../src/platform/authz';
 import type { MembersDependencies } from '../../src/modules/memberships/application/members-dependencies';
 import type { MembershipsDependencies } from '../../src/modules/memberships/application/memberships-dependencies';
+import { CountBuyersOnPlans } from '../../src/modules/memberships/application/use-cases/count-buyers-on-plans.use-case';
 import { ListProgramChoices } from '../../src/modules/memberships/application/use-cases/list-program-choices.use-case';
 import { ReadBuyerLevel } from '../../src/modules/memberships/application/use-cases/read-buyer-level.use-case';
 import { ReadBuyerPlanAt } from '../../src/modules/memberships/application/use-cases/read-buyer-plan-at.use-case';
@@ -19,7 +20,7 @@ import { MembershipsFacadeImplementation } from '../../src/modules/memberships/p
 /** The memberships facade over one dependency object, as the module builds it. */
 export const facadeOf = (
   gate: UseCaseGate,
-  /** The two admin reads of the Customers list also need the Members list's ports. */
+  /** The admin reads of customers' plans also need the Members list's ports. */
   deps: MembershipsDependencies & Partial<MembersDependencies>,
 ) =>
   new MembershipsFacadeImplementation({
@@ -36,4 +37,5 @@ export const facadeOf = (
     planNames: new ReadBuyerPlanNames(gate, deps),
     buyerPlans: new ReadBuyerPlans(gate, deps as MembersDependencies),
     buyersOnPlan: new ReadBuyersOnPlan(gate, deps as MembersDependencies),
+    buyerCounts: new CountBuyersOnPlans(gate, deps as MembersDependencies),
   });

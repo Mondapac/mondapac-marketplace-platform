@@ -1,4 +1,5 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import type { CountBuyersOnPlans } from '../application/use-cases/count-buyers-on-plans.use-case';
 import type { ListProgramChoices } from '../application/use-cases/list-program-choices.use-case';
 import type { ReadOwnEntitlements } from '../application/use-cases/read-own-entitlements.use-case';
 import type { ReadPreviewProgram } from '../application/use-cases/read-preview-program.use-case';
@@ -40,12 +41,13 @@ export interface MembershipsReads {
   readonly planNames: ReadBuyerPlanNames;
   readonly buyerPlans: ReadBuyerPlans;
   readonly buyersOnPlan: ReadBuyersOnPlan;
+  readonly buyerCounts: CountBuyersOnPlans;
 }
 
 /**
  * {@link MembershipsFacade} over the read use cases. A refused call answers like an unreadable store:
  * the default plan and no entitlement (own: null for a caller that is not a seller), `unknown`,
- * or no program. The two admin reads of the Customers list pass the refusal on.
+ * or no program. The admin reads of customers' plans pass the refusal on.
  */
 export class MembershipsFacadeImplementation implements MembershipsFacade {
   constructor(private readonly reads: MembershipsReads) {}
@@ -123,5 +125,9 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
 
   adminBuyersOnPlan(context: CallContext, planId: Id<'MembershipPlan'>, limit: number) {
     return this.reads.buyersOnPlan.execute(context, { planId, limit });
+  }
+
+  adminBuyerCounts(context: CallContext, accountIds: readonly Id<'Account'>[]) {
+    return this.reads.buyerCounts.execute(context, { accountIds });
   }
 }

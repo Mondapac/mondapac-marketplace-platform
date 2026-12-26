@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-food-consent-covers-basket",
+  "area": "users",
+  "title": "Food preference consent names the assistant basket",
+  "desc": "The consent text (apps/web/messages/en.json) covers only pointing out foods to avoid. The Privacy draft also names leaving those foods out of a basket the assistant plans, when it is switched on. Update the consent text and FOOD_CONSENT_VERSION first.",
+  "src": "PR 2595, reviews by Hassan and Hadi, 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "Before the diet basket of the assistant is switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

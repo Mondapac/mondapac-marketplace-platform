@@ -667,6 +667,8 @@ const EVERY_KEY = [
   'marketing.campaign.view',
   'promotions.referral.view',
   'marketing.seller-referral.view',
+  'loyalty.program.view',
+  'loyalty.member.view',
   'commission-payouts.payout.view',
 ];
 

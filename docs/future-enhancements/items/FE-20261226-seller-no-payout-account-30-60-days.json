@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-seller-no-payout-account-30-60-days",
+  "area": "seller",
+  "title": "Stop sales after 30 days and review after 60 days without a payout account",
+  "desc": "Lawyer answer 8 (Q-O1). Section 3 of the AU Seller terms draft says that new sales stop after 30 days without a payout account and that a person reviews the case after 60 days, and that both are not in use yet. Neither is built. Day 90 waits for an answer: where the money goes, and from which day the days count. The change that builds it removes \"not in use yet\" from config/storefront-page-seeds/AU.json (or from the published page).",
+  "src": "PR of the legal drafts after the advisers' answers, 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "Before the first real seller payout",
+  "prio": "بالا",
+  "status": "موکول"
+}

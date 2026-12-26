@@ -95,6 +95,7 @@ import { BackfillDiscountUses } from './application/use-cases/backfill-discount-
 import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
 import { ViewMarketplaceCampaignLinkSales } from './application/use-cases/view-marketplace-campaign-link-sales.use-case';
 import { ViewMarketplaceFriendReferrals } from './application/use-cases/view-marketplace-friend-referrals.use-case';
+import { ViewMarketplacePointsProgram } from './application/use-cases/view-marketplace-points-program.use-case';
 import { ViewMarketplaceShopReferrals } from './application/use-cases/view-marketplace-shop-referrals.use-case';
 import { ViewMarketplaceCoupons } from './application/use-cases/view-marketplace-coupons.use-case';
 import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
@@ -111,6 +112,7 @@ import {
 } from '../promotions';
 import { FacadeEngagementSources } from './infrastructure/facade-engagement-sources';
 import { snapshotDailyEngagementJob } from './presentation/jobs/snapshot-daily-engagement.job';
+import { LOYALTY_REPORT_FACADE, LoyaltyModule, type LoyaltyReportFacade } from '../loyalty';
 import { SEARCH_REPORTING_FACADE, SearchModule, type SearchReportingFacade } from '../search';
 import { SEARCH_SOURCES, type SearchSources } from './application/ports/search-sources';
 import { SEARCH_STORE, type SearchStore } from './application/ports/search-store';
@@ -372,6 +374,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     CartModule,
     SellersModule,
     MarketingModule,
+    LoyaltyModule,
     IdentityModule,
   ],
   controllers: [
@@ -1139,6 +1142,16 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       ) => new ViewMarketplaceShopReferrals(gate, { sources, rewards, zone, clock }),
     },
     {
+      provide: ViewMarketplacePointsProgram,
+      inject: [USE_CASE_GATE, LOYALTY_REPORT_FACADE, MARKET_ZONE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        loyalty: LoyaltyReportFacade,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplacePointsProgram(gate, { loyalty, zone, clock }),
+    },
+    {
       provide: ViewMarketplaceCampaignLinkSales,
       inject: [
         USE_CASE_GATE,
@@ -1339,6 +1352,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceCampaignLinkSales,
         ViewMarketplaceFriendReferrals,
         ViewMarketplaceShopReferrals,
+        ViewMarketplacePointsProgram,
         ViewMarketplaceSellerOrders,
         ViewMarketplaceSellerSales,
         ViewMarketplaceSellerSignUps,
@@ -1377,6 +1391,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         campaignLinkSales: ViewMarketplaceCampaignLinkSales,
         friendReferrals: ViewMarketplaceFriendReferrals,
         shopReferrals: ViewMarketplaceShopReferrals,
+        pointsProgram: ViewMarketplacePointsProgram,
         sellerOrders: ViewMarketplaceSellerOrders,
         sellerSales: ViewMarketplaceSellerSales,
         sellerSignUps: ViewMarketplaceSellerSignUps,
@@ -1409,6 +1424,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
             campaignLinkSales,
             friendReferrals,
             shopReferrals,
+            pointsProgram,
           },
           { orders: sellerOrders, sales: sellerSales },
           sellerSignUps,
