@@ -17,26 +17,29 @@ export interface PointsCreditCost {
   readonly amount: bigint;
 }
 
-/** The most ids one read of admin credits answers; more is refused. */
+/** The most ids one read of admin or points credits answers; more is refused. */
 export const MAX_ADMIN_CREDIT_REPORT_IDS = 100;
-/** The most rows one page of admin credits holds. */
+/** The most rows one page of admin or points credits holds. */
 export const MAX_ADMIN_CREDIT_REPORT_PAGE = 500;
 
 export type AdminCreditReportFailure = AccessDenied | { readonly code: 'validation.failed' };
 
 /**
- * One admin credit that was given, as reporting records it (Net revenue PR 1.2). Id and money only:
- * no customer, admin, note, reason or journal. The cost is always the platform's, belongs to no
- * order, and never changes once given.
+ * One credit that was given, as reporting records it (Net revenue PR 1.2). Id and money only: no
+ * customer, admin, note or reason. The cost is always the platform's, belongs to no order, and never
+ * changes once given.
  */
-export interface AdminCreditReportRow {
-  readonly creditId: Id<'WalletCreditRequest'>;
+export interface GivenCreditRow<K extends string> {
+  readonly creditId: Id<K>;
   /** Minor units, above 0. */
   readonly amount: bigint;
   readonly currency: string;
-  /** When the wallet was credited: at the request when granted at once, else at the approval. */
+  /** When the wallet was credited; an admin credit at the request when granted at once, else at the approval. */
   readonly givenAt: Temporal.Instant;
 }
+export type AdminCreditReportRow = GivenCreditRow<'WalletCreditRequest'>;
+/** A credit a buyer took with points; its id is the grant's journal, which `loyalty` keeps too. */
+export type PointsCreditReportRow = GivenCreditRow<'WalletJournal'>;
 
 /** A half-open window `[from, to)` of `givenAt`; `from` null means from the first credit. */
 export interface AdminCreditReportWindow {
@@ -44,17 +47,19 @@ export interface AdminCreditReportWindow {
   readonly to: Temporal.Instant;
 }
 
-export interface AdminCreditReportPage {
-  readonly credits: readonly AdminCreditReportRow[];
+export interface GivenCreditPage<K extends string> {
+  readonly credits: readonly GivenCreditRow<K>[];
   /** The credit id to pass as `after` for the next page; null on the last page. */
   readonly next: string | null;
 }
+export type AdminCreditReportPage = GivenCreditPage<'WalletCreditRequest'>;
+export type PointsCreditReportPage = GivenCreditPage<'WalletJournal'>;
 
 /**
- * What `reporting` may read of the wallet (Net revenue PR 1.2): the credits admins gave, and nothing
- * else but {@link pointsCreditCost}. A promotion's cashback or referral reward also reaches the wallet as
- * a grant, and is read from promotions only, so it is never counted twice. Every other method is rule
- * `system`: only reporting's worker calls it, as the Market's system actor. The Market's wallet switch does not
+ * What `reporting` may read of the wallet (Net revenue PR 1.2): the credits admins gave and
+ * those buyers took with points. A promotion's cashback or referral reward also reaches the wallet as
+ * a grant, and is read from promotions only, so it is never counted twice. Every method but
+ * {@link pointsCreditCost} is rule `system`: only reporting's worker calls it, as the Market's system actor. The Market's wallet switch does not
  * matter: money already given stays given.
  */
 export interface WalletReportingFacade {
@@ -79,6 +84,22 @@ export interface WalletReportingFacade {
       readonly limit: number;
     },
   ): Promise<Result<AdminCreditReportPage, AdminCreditReportFailure>>;
+
+  /** As {@link adminCredits}, the credits taken with points. Any other grant's journal is absent. */
+  pointsCredits(
+    context: CallContext,
+    request: { readonly creditIds: readonly Id<'WalletJournal'>[] },
+  ): Promise<Result<readonly PointsCreditReportRow[], AdminCreditReportFailure>>;
+
+  /** As {@link adminCreditsGiven}, the credits taken with points. */
+  pointsCreditsGiven(
+    context: CallContext,
+    request: {
+      readonly window: AdminCreditReportWindow;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ): Promise<Result<PointsCreditReportPage, AdminCreditReportFailure>>;
 
   /**
    * The store credits of the row Points rewards of the Marketing cost card. Asked by the admin who

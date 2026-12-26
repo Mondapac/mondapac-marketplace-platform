@@ -24,7 +24,7 @@ import { ClawBackCredit } from '../../src/modules/wallet/application/use-cases/c
 import { GrantCredit } from '../../src/modules/wallet/application/use-cases/grant-credit.use-case';
 import { PlaceHold } from '../../src/modules/wallet/application/use-cases/place-hold.use-case';
 import { RecordingModuleOutbox } from '../support/recording-module-outbox';
-import { WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
+import { PointsCreditGiven, WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
 import { PointsCreditCostQuery } from '../../src/modules/wallet/application/use-cases/points-credit-cost.use-case';
 import { ReleaseHold } from '../../src/modules/wallet/application/use-cases/release-hold.use-case';
 import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
@@ -37,6 +37,8 @@ import { ViewMyHistory } from '../../src/modules/wallet/application/use-cases/vi
 import { ViewMyWallet } from '../../src/modules/wallet/application/use-cases/view-my-wallet.use-case';
 import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/config-wallet-policy';
 import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastructure/prisma-market-setting.repository';
+import { PointsCreditsByIdQuery } from '../../src/modules/wallet/application/use-cases/points-credits-by-id.use-case';
+import { PointsCreditsGivenQuery } from '../../src/modules/wallet/application/use-cases/points-credits-given.use-case';
 import { PrismaPointsCreditReader } from '../../src/modules/wallet/infrastructure/prisma-points-credit.reader';
 import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
 import { POINTS_CREDIT_REASON } from '../../src/modules/wallet/contracts';
@@ -2867,6 +2869,12 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     expect((await grant(first, 50n)).ok).toBe(true);
     expect((await grant(first, 70n, 'refund')).ok).toBe(true);
     expect(await sum()).toEqual({ count: 1, amount: 300n });
+    // Reporting is told once, by the grant's journal and nothing else.
+    const told = deps.outbox as RecordingModuleOutbox;
+    const [firstCredit, ...more] = told.events.filter(
+      (event) => event.type === PointsCreditGiven.type,
+    );
+    expect(more).toEqual([]);
 
     // The start of a window is in it, its end is not.
     clock.advance(Temporal.Duration.from({ hours: 1 }));
@@ -2899,5 +2907,29 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     expect((await new ExpireWalletCredit(gate, deps).execute(system, {})).ok).toBe(true);
     expect((await balanceOf(second))[0]).toBe(0n);
     expect(await sum(window)).toEqual({ count: 2, amount: 500n });
+
+    // What reporting reads of them: by id, and a page at a time.
+    const units = { unitOfWork: db.unitOfWork, reader: new PrismaPointsCreditReader(db.service) };
+    const creditId = (firstCredit!.payload as { creditId: Id<'WalletJournal'> }).creditId;
+    const given = { creditId, amount: 300n, currency, givenAt: from };
+    const [welcome] = await rows(
+      `SELECT id FROM wallet.journals WHERE market_id = $1 AND reason_code = 'welcome' LIMIT 1`,
+      [market.marketId],
+    );
+    const byId = new PointsCreditsByIdQuery(gate, units);
+    const ask = { creditIds: [creditId, welcome!.id as Id<'WalletJournal'>] };
+    expect(await byId.execute(system, ask)).toEqual(ok([given]));
+    expect(
+      await byId.execute(testCallContext(elsewhere, 'system', 'wallet-db-system-2'), ask),
+    ).toEqual(ok([]));
+    const pages = new PointsCreditsGivenQuery(gate, units);
+    const page = async (after: string | null) => {
+      const read = await pages.execute(system, { window, after, limit: 1 });
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value;
+    };
+    const one = await page(null);
+    expect(one).toEqual({ credits: [given], next: creditId });
+    expect(await page(one.next)).toMatchObject({ credits: [{ amount: 200n }], next: null });
   });
 });

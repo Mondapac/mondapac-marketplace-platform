@@ -177,6 +177,7 @@ describe('what holds every amount of a Market back', () => {
     orders: done,
     referralCredits: done,
     adminCredits: done,
+    pointsCredits: done,
     ...over,
   });
   const ready = { ready: true } as LedgerReadiness;
@@ -190,6 +191,7 @@ describe('what holds every amount of a Market back', () => {
     ['net-revenue', { orders: open }, NET_REVENUE_PARTS],
     ['referral-credits', { referralCredits: open }, ['cashbackAndCredits']],
     ['admin-credits', { adminCredits: open }, ['cashbackAndCredits']],
+    ['points-credits', { pointsCredits: open }, ['cashbackAndCredits']],
     [
       'a refused referral credit',
       { referralCredits: { finished: true, failedFacts: 1 } },

@@ -205,7 +205,7 @@ model ReportingBackfillProgress {
   marketId    String    @map("market_id") @db.VarChar(8)
   tenantId    String    @map("tenant_id")
   /// The kind of fact (CHECK). "ledger", "delivery-costs", "net-revenue", "referral-credits",
-  /// "admin-credits" and "discount-uses" are backfills with a window end of their own.
+  /// "admin-credits", "points-credits" and "discount-uses" are backfills with a window end of their own.
   kind        String    @db.VarChar(16)
   until       DateTime  @db.Timestamptz(6)
   after       String?   @db.Uuid
@@ -356,16 +356,17 @@ model ReportingOrderNetRevenue {
 }
 
 /// Credit the platform gave outside an order (net revenue, PR 2.1): both referral rewards, also one
-/// an order caused, and the credit admins gave, on the day given. A cashback is never here: it
+/// an order caused, the credit admins gave and the credit buyers took with points, on the day given. A cashback is never here: it
 /// belongs to its order. Written again when its owner reports it differently; a write never replaces
 /// a later read (`read_at`). No customer, admin, note or reason.
 model ReportingPlatformCredit {
   marketId        String   @map("market_id") @db.VarChar(8)
   tenantId        String   @map("tenant_id")
-  /// The module that owns the id: promotions | wallet (CHECK).
+  /// The owner's list the id is of: promotions | wallet | wallet-points (CHECK).
   source          String   @db.VarChar(16)
   creditId        String   @map("credit_id") @db.Uuid
-  /// referrer-reward | referee-reward (promotions) | admin-credit (wallet) (CHECK).
+  /// referrer-reward | referee-reward (promotions) | admin-credit (wallet) | points-reward
+  /// (wallet-points) (CHECK).
   kind            String   @db.VarChar(16)
   currency        String   @db.Char(3)
   givenAt         DateTime @map("given_at") @db.Timestamptz(6)

@@ -440,7 +440,10 @@ the figure. The events, the nightly check and the backfills are in the next sect
 - **An older read never replaces a newer one**, owner by owner.
 - The ledger writer finds the order through `reporting.seller_orders`; a ledger row that arrives
   before that fact refreshes nothing. The row then still waits, and the next read settles it.
-- **Credits.** `recordPlatformCredits` takes referral rewards (promotions) and admin credits (wallet).
+- **Credits.** `recordPlatformCredits` takes referral rewards (promotions), admin credits (wallet) and,
+  since marketing PR 6.3, the store credits buyers take with points (wallet, source `wallet-points`, kind
+  `points-reward`, the id is the grant's journal). Paying with such a credit is never a cost again, and one
+  that ends unused stays a cost, as in Marketing cost.
   A cashback and a reward that a seller funds are left out; a failed credit is kept with 0.
 
 ### Net revenue: events, nightly check and backfill (net revenue, PR 2.2)
@@ -456,7 +459,7 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
 | `commission-payouts.seller-order-dispute-decided.v1` (new) | who bears a lost dispute was decided |
 | `payments.fee-charged.v1`, `payments.dispute-changed.v1` | the card fee, the dispute's fee, the dispute |
 | `promotions.credit-changed.v1` | a cashback goes to its order, a referral reward to `platform_credits` |
-| `wallet.admin-credit-given.v1` | to `platform_credits` |
+| `wallet.admin-credit-given.v1`, `wallet.points-credit-given.v1` | to `platform_credits` |
 
 - The two new events have a type of their own, not a new `cause` of `ledger-recorded`: a worker of the
   older release dead-letters a value it does not know, and the catalogue contract refuses the change.
@@ -486,12 +489,12 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
 - An order paid more than 182 days ago whose event was lost stays wrong until its next event. So does
   one between two checkpoints until the next of them.
 
-**The backfill** `reporting.backfill-net-revenue` (5 min, 20 pages or one minute a run) has three rows
-in `reporting.backfill_progress`: `referral-credits`, `admin-credits` and `net-revenue`. The orders
+**The backfill** `reporting.backfill-net-revenue` (5 min, 20 pages or one minute a run) has four rows
+in `reporting.backfill_progress`: `referral-credits`, `admin-credits`, `points-credits` and `net-revenue`. The orders
 start only when `seller-orders`, `ledger` and `delivery-costs` have ended. A run after the end reads
 only the progress rows.
 
-- No amount shows until all three rows of the Market have `finished_at` (next heading).
+- No amount shows until all four rows of the Market have `finished_at` (next heading).
 - A refused order or credit is logged by id (`reporting.fact-write-failed`), counted in `failed_facts`
   and passed over; the rest of its batch is written. Fix the cause and delete the kind's progress row to
   read the history again. A fact that failed for a passing reason stops that kind before its cursor
@@ -502,6 +505,13 @@ subscribers and dead-letter it (`unknown-subscriber`). The backfill reads every 
 started and the nightly check the days after, so nothing has to be done by hand. After a rollback the
 rows stop moving; the nightly check of the next release repairs the last 7 days, the checkpoints and
 all that wait.
+
+**Points credits, deploy** (migration `reporting_points_credits`). The migration first, then API and worker
+together, before `loyalty.enabled`. An older node reads both tables as before; only the new worker writes the
+new values. From the moment the new API answers until the first run of the backfill (5 minutes) no amount of
+net revenue shows (`history-not-loaded`), because the history of the points credits is not read yet. Rolling
+back: the code first; `down.sql` removes the rows, which are derived data. While older workers run beside the
+new API, a credit event one of them takes may be lost; the nightly check brings it.
 
 ### Net revenue: the figure (net revenue, PR 3.1)
 
@@ -525,7 +535,7 @@ admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
 - **Take rate** = total ÷ GMV without GST of the counted orders; null with no sales.
 - **No amount** (`withheld`), in this order of reasons:
   1. `history-not-loaded`: `net-revenue` has not ended (all seven parts are in `missing`), or
-     `referral-credits` or `admin-credits` has not, or refused a credit (`cashbackAndCredits`). A
+     `referral-credits`, `admin-credits` or `points-credits` has not, or refused a credit (`cashbackAndCredits`). A
      refused credit is in no count, so nothing else would show it; see the backfill above for the
      repair. A refused order is `waiting` and shows in the coverage.
   2. `ledger-not-ready`: the week of matching ledger (FE-066), as for the seller's net earnings.
@@ -535,7 +545,7 @@ admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
 - The coverage is answered in every state. The change against the period before needs both whole.
 - The commission read takes every order whose commission is known, also one that waits for a fee, so it
   can differ a little from the breakdown's row. The panel never shows the two side by side.
-  It waits for all three histories too; showing it earlier is deferred
+  It waits for all four histories too; showing it earlier is deferred
   (FE-20261225-commission-without-credit-history).
 - `estimatedDeliveries` is every estimate of the period's days less those of the orders left out. Read
   only when an amount shows, so at most a fifth of the orders' ids are fetched.

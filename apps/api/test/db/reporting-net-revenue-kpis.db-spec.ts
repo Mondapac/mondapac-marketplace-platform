@@ -39,7 +39,7 @@ const ZONES: Record<string, string> = { AU: 'Australia/Brisbane', ZZ: 'Asia/Toky
 const CURRENCIES: Record<string, string> = { AU: 'AUD', ZZ: 'JPY' };
 // Years of its own, one for each Market: the database is shared with the other specs.
 const YEARS: Record<string, number> = { AU: 2038, ZZ: 2040 };
-const KINDS = ['net-revenue', 'referral-credits', 'admin-credits'] as const;
+const KINDS = ['net-revenue', 'referral-credits', 'admin-credits', 'points-credits'] as const;
 
 describe.each(TEST_MARKETS)('the net revenue figure in market %s (database)', (code) => {
   const market = marketOf(code);
@@ -283,6 +283,7 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s (database)', (c
       'net-revenue': 7,
       'referral-credits': 1,
       'admin-credits': 1,
+      'points-credits': 1,
     };
     // The other Market's histories say nothing about this one's.
     for (const kind of KINDS) await finish(kind, NOW, other);

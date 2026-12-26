@@ -187,8 +187,7 @@ module. Owners check the topic of their own reward too, after the key.
 
 **Before `loyalty.enabled`:** the stop button, the shared card, an alert on `job.failed` and on the two
 `loyalty.reward-made-after-*` lines, the daily check of the sums, the most a free delivery may
-cost, what a paused or cancelled coupon gives back, and Net revenue that takes off the store credit
-given for points (FE-20261226-net-revenue-points-credit, FE-20261225-points-stop-button,
+cost, and what a paused or cancelled coupon gives back (FE-20261225-points-stop-button,
 FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check,
 FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused).
 

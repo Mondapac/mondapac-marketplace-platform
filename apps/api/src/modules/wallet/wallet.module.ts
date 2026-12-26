@@ -42,6 +42,8 @@ import { WALLET_POLICY } from './application/ports/wallet-policy';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
 import { AdminCreditsByIdQuery } from './application/use-cases/admin-credits-by-id.use-case';
+import { PointsCreditsByIdQuery } from './application/use-cases/points-credits-by-id.use-case';
+import { PointsCreditsGivenQuery } from './application/use-cases/points-credits-given.use-case';
 import { AdminCreditsGivenQuery } from './application/use-cases/admin-credits-given.use-case';
 import { AdminBalanceOf } from './application/use-cases/admin-balance-of.use-case';
 import { AdminCustomerCreditsOf } from './application/use-cases/admin-customer-credits-of.use-case';
@@ -324,6 +326,12 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: AdminCreditReportReader) =>
         new type(gate, { unitOfWork, reader }),
     })),
+    ...[PointsCreditsByIdQuery, PointsCreditsGivenQuery].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, POINTS_CREDIT_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: PointsCreditReader) =>
+        new type(gate, { unitOfWork, reader }),
+    })),
     {
       provide: PointsCreditCostQuery,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, POINTS_CREDIT_READER],
@@ -332,12 +340,20 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     {
       provide: WALLET_REPORTING_FACADE,
-      inject: [AdminCreditsByIdQuery, AdminCreditsGivenQuery, PointsCreditCostQuery],
+      inject: [
+        AdminCreditsByIdQuery,
+        AdminCreditsGivenQuery,
+        PointsCreditCostQuery,
+        PointsCreditsByIdQuery,
+        PointsCreditsGivenQuery,
+      ],
       useFactory: (
         byId: AdminCreditsByIdQuery,
         given: AdminCreditsGivenQuery,
         points: PointsCreditCostQuery,
-      ) => new WalletReportingFacadeImplementation(byId, given, points),
+        pointsById: PointsCreditsByIdQuery,
+        pointsGiven: PointsCreditsGivenQuery,
+      ) => new WalletReportingFacadeImplementation(byId, given, points, pointsById, pointsGiven),
     },
     registerJobsFrom(
       'wallet',

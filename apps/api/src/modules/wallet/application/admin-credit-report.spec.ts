@@ -15,9 +15,12 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import { WalletReportingFacadeImplementation } from '../presentation/wallet-reporting.facade';
-import type { AdminCreditReportDependencies } from './admin-credit-report-flow';
+import type { CreditReportDependencies } from './admin-credit-report-flow';
 import { AdminCreditsByIdQuery } from './use-cases/admin-credits-by-id.use-case';
 import { AdminCreditsGivenQuery } from './use-cases/admin-credits-given.use-case';
+import type { PointsCreditReader } from './ports/admin-credit-report.reader';
+import { PointsCreditsByIdQuery } from './use-cases/points-credits-by-id.use-case';
+import { PointsCreditsGivenQuery } from './use-cases/points-credits-given.use-case';
 import { PointsCreditCostQuery } from './use-cases/points-credit-cost.use-case';
 
 // Net revenue PR 1.2: reporting's reads of the credits admins gave are rule `system`. A signed-in
@@ -39,7 +42,7 @@ const at = (text: string) => Temporal.Instant.from(text);
 describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in market %s', (code) => {
   const market = testMarketContext(code, PLATFORM_TENANT_ID);
   let asked: unknown[];
-  let deps: AdminCreditReportDependencies;
+  let deps: CreditReportDependencies<'WalletCreditRequest'>;
 
   beforeEach(() => {
     asked = [];
@@ -49,7 +52,7 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
           expect(options).toEqual({ readOnly: true });
           return work();
         },
-      } as unknown as AdminCreditReportDependencies['unitOfWork'],
+      } as unknown as CreditReportDependencies<'WalletCreditRequest'>['unitOfWork'],
       reader: {
         creditsOf: (_market, ids) => {
           asked.push(ids);
@@ -62,20 +65,30 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
       },
     };
   });
-  const facade = () =>
-    new WalletReportingFacadeImplementation(
+  const facade = () => {
+    const points: PointsCreditReader = {
+      creditsOf: (_market, ids) => {
+        asked.push({ points: ids });
+        return Promise.resolve([]);
+      },
+      creditsGiven: (_market, given, after, limit) => {
+        asked.push({ points: { given, after, limit } });
+        return Promise.resolve({ credits: [], next: null });
+      },
+      given: (_market, given, currency) => {
+        asked.push({ given, currency });
+        return Promise.resolve({ count: 2, amount: 700n });
+      },
+    };
+    const { unitOfWork } = deps;
+    return new WalletReportingFacadeImplementation(
       new AdminCreditsByIdQuery(gate, deps),
       new AdminCreditsGivenQuery(gate, deps),
-      new PointsCreditCostQuery(gate, {
-        unitOfWork: deps.unitOfWork,
-        credits: {
-          given: (_market, given, currency) => {
-            asked.push({ given, currency });
-            return Promise.resolve({ count: 2, amount: 700n });
-          },
-        },
-      }),
+      new PointsCreditCostQuery(gate, { unitOfWork, credits: points }),
+      new PointsCreditsByIdQuery(gate, { unitOfWork, reader: points }),
+      new PointsCreditsGivenQuery(gate, { unitOfWork, reader: points }),
     );
+  };
 
   const person = (population: 'admin' | 'seller' | 'customer') =>
     testCallContext(
@@ -97,6 +110,8 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
       for (const result of [
         await facade().adminCredits(context, { creditIds: [id(1)] }),
         await facade().adminCreditsGiven(context, { window, after: null, limit: 10 }),
+        await facade().pointsCredits(context, { creditIds: [id(1)] }),
+        await facade().pointsCreditsGiven(context, { window, after: null, limit: 10 }),
       ]) {
         expect(result).toMatchObject({ ok: false, error: { code: 'access.denied' } });
       }
@@ -112,12 +127,23 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
       await facade().adminCreditsGiven(system, { window, after: id(4), limit: 500 }),
     ).toMatchObject({ ok: true });
     expect(asked).toEqual([[id(1), id(2)], { given: window, after: id(4), limit: 500 }]);
+
+    asked = [];
+    expect((await facade().pointsCredits(system, { creditIds: [id(1), id(1)] })).ok).toBe(true);
+    expect(
+      (await facade().pointsCreditsGiven(system, { window, after: id(4), limit: 500 })).ok,
+    ).toBe(true);
+    expect(asked).toEqual([
+      { points: [id(1)] },
+      { points: { given: window, after: id(4), limit: 500 } },
+    ]);
   });
 
   it('refuses a malformed, empty or oversized request before any read', async () => {
     const invalid = { ok: false, error: { code: 'validation.failed' } };
     for (const ids of [[], null, ['x'], Array.from({ length: 101 }, (_, n) => id(n + 1))]) {
       expect(await facade().adminCredits(system, { creditIds: ids } as never)).toEqual(invalid);
+      expect(await facade().pointsCredits(system, { creditIds: ids } as never)).toEqual(invalid);
     }
     for (const input of [
       { window: { from: window.to, to: window.to }, after: null, limit: 1 },
@@ -129,6 +155,7 @@ describe.each(TEST_MARKETS)('the admin credit reads of reporting (wallet) in mar
       { window, after: null, limit: 1.5 },
     ]) {
       expect(await facade().adminCreditsGiven(system, input as never)).toEqual(invalid);
+      expect(await facade().pointsCreditsGiven(system, input as never)).toEqual(invalid);
     }
     expect(asked).toEqual([]);
   });

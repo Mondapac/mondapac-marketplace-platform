@@ -381,7 +381,10 @@ of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
   keys of that card, for a platform admin acting as themselves. The grants are told by their reason
   (`POINTS_CREDIT_REASON`, which loyalty uses to give them) and counted on the day of the grant, whatever became
   of the credit. No customer, account or journal leaves the module.
-- Reporting subscribes (`reporting.net-revenue-admin-credit`, net revenue PR 2.2).
+- The credits taken with points, one by one, for Net revenue: `pointsCredits` and `pointsCreditsGiven`, rule
+  `system`, as the two reads of admin credits. The id is the grant's journal. `wallet.points-credit-given.v1`
+  (payload `{ creditId }`, aggregate = the journal, version 1) goes out in the unit of the grant, once per key.
+- Reporting subscribes (`reporting.net-revenue-admin-credit`, `reporting.net-revenue-points-credit`).
 - The window read has no index on `decided_at`: it walks the given requests of the Market. Fine while
   admin credits are few (FE-20261224-referral-credits-window-index).
 - Migration `20261225105000_promotions_wallet_outbox` (with promotions' outbox).
