@@ -6,6 +6,8 @@ export interface ApiFailure {
   readonly details?: {
     readonly rule?: string;
     readonly retryAfterSeconds?: number;
+    /** `notifications.mail-text-limit`: the instant the next publish is possible. */
+    readonly retryAt?: string;
     /** The action a guarded route asks a fresh two-step code for (`second-factor.required`). */
     readonly actionKey?: string;
     /** The record that code has to be for, when the server names it itself. */

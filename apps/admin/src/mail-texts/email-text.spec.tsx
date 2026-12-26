@@ -13,6 +13,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { toast } from '@mondapac/ui';
 import { callApi } from '../api/client.ts';
+import { GuardedCallContext, STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
 import { TRANSLATION_EDIT_PERMISSION } from '../translations/types.ts';
 import { EmailTextPage } from './email-text-page.tsx';
 import {
@@ -21,6 +22,8 @@ import {
   frameDocument,
   isSameText,
   paragraphsOf,
+  publishBlock,
+  slotLine,
   slotFaults,
   startingText,
   type EmailDraft,
@@ -28,10 +31,18 @@ import {
   type EmailPreview,
   type EmailText,
 } from './text-types.ts';
-import { EMAIL_TEXTS_EDIT, EMAIL_TEXTS_VIEW, emailOfTextHref, emailTextHref } from './types.ts';
+import {
+  EMAIL_TEXTS_EDIT,
+  EMAIL_TEXTS_PUBLISH,
+  EMAIL_TEXTS_VIEW,
+  emailOfTextHref,
+  emailTextHref,
+  isMailId,
+} from './types.ts';
 
 const call = vi.mocked(callApi);
 const PATH = 'notifications/admin/mail-texts/ordering.shipped';
+const ALL = [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT, EMAIL_TEXTS_PUBLISH];
 
 const part = (
   id: string,
@@ -74,6 +85,8 @@ const EMAIL: EmailText = {
   editability: 'editable',
   version: 2,
   isEditingOn: true,
+  revision: 0,
+  translationLanguages: 0,
   parts: PARTS,
   samples: { orderNumber: 'MP-1', storeName: 'Sample store' },
   limits: { subject: 100, part: 600 },
@@ -90,6 +103,7 @@ const draftOf = (heading: string, over: Partial<EmailDraft> = {}): EmailDraft =>
     isBaseChanged: false,
     problems: [],
     warnings: [],
+    publishSubject: `subject of ${heading}`,
     ...over,
   };
 };
@@ -107,15 +121,16 @@ const PREVIEW: EmailPreview = {
 };
 
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
-const refused = (status: number, code: string) => ({
+const refused = (status: number, code: string, details?: { readonly retryAt?: string }) => ({
   ok: false as const,
-  failure: { status, code },
+  failure: { status, code, ...(details === undefined ? {} : { details }) },
 });
 type Answer = ReturnType<typeof ok> | ReturnType<typeof refused>;
 
 let preview: () => Answer;
 let stored: EmailText;
 let change: () => Answer;
+let history: (path: string) => Answer;
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -127,10 +142,17 @@ beforeEach(() => {
   preview = () => ok(PREVIEW);
   stored = EMAIL;
   change = () => ok({ version: 3 });
+  history = () => ok({ items: [], next: null });
   call.mockReset();
   call.mockImplementation((method: string, path: string) =>
     Promise.resolve(
-      path.endsWith('/preview') ? preview() : method === 'GET' ? ok(stored) : change(),
+      path.endsWith('/preview')
+        ? preview()
+        : path.includes('/history')
+          ? history(path)
+          : method === 'GET'
+            ? ok(stored)
+            : change(),
     ),
   );
   // A page wide enough for the preview beside the fields.
@@ -195,8 +217,8 @@ describe('the rules of the form', () => {
       added: [{ id: 'added-1', after: 'opening', text: 'A' }],
     };
     expect(differences(PARTS, one, two)).toEqual([
-      { id: 'next', name: 'Next step', first: 'Default next', second: 'New' },
-      { id: 'added-1', name: null, first: 'A', second: 'A' },
+      { id: 'next', name: 'Next step', first: 'Default next', second: 'New', places: null },
+      { id: 'added-1', name: null, first: 'A', second: 'A', places: ['heading', 'opening'] },
     ]);
   });
 
@@ -213,6 +235,11 @@ describe('the rules of the form', () => {
     expect(emailTextHref({ mail: 'a.b', state: 'late' })).toBe('/settings/emails/a.b?state=late');
     expect(emailOfTextHref(undefined)).toBe('/settings/emails');
     expect(emailOfTextHref('../x')).toBe('/settings/emails');
+    // The page takes the names its server relays, and no others.
+    expect(['a.b', 'identity.mail.sign-in'].map(isMailId)).toEqual([true, true]);
+    for (const none of ['ab', '1a.b', '-a.b', '..', 'a..b', 'A.b', `a.${'b'.repeat(99)}`]) {
+      expect(isMailId(none)).toBe(false);
+    }
   });
 });
 
@@ -435,10 +462,323 @@ describe('the editor of one email', () => {
     expect(screen.getByText(/You have changes that are not saved/)).toBeTruthy();
   });
 
-  it('offers no publish, history or reset yet, and says so while editing is off', () => {
-    mount({ ...EMAIL, isEditingOn: false });
+  it('offers no publish while editing is off, and says so', () => {
+    mount({ ...EMAIL, isEditingOn: false, draft: draftOf('Mine') }, ALL);
     expect(screen.getByText(/Edited texts cannot be published yet/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /publish|history|reset/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(button('History')).toBeTruthy();
+  });
+});
+
+describe('publishing', () => {
+  const READY: EmailText = { ...EMAIL, version: 3, draft: draftOf('Mine') };
+  const PUBLISHED: EmailText = {
+    ...EMAIL,
+    version: 4,
+    revision: 1,
+    published: draftOf('Mine').text,
+  };
+  const dialog = () => within(screen.getByRole('dialog'));
+  const publish = () => fireEvent.click(dialog().getByRole('button', { name: 'Publish' }));
+  const open = (email: EmailText = READY, keys = ALL) => {
+    mount(email, keys);
+    fireEvent.click(button('Publish'));
+  };
+  const DONE = { version: 4, revision: 1, requestNumber: null };
+
+  it('says what stands against it, in the order it has to be dealt with', () => {
+    const problems = [{ code: 'part.blank', part: 'heading' }];
+    const same = draftOf('Default heading');
+    const old = draftOf('Old').text;
+    const kept = { ...EMAIL, published: draftOf('Mine').text, draft: draftOf('Mine') };
+    const changed = { reason: 'default-changed', problems: [] } as const;
+    const cases: [EmailText, boolean, ReturnType<typeof publishBlock>][] = [
+      [EMAIL, false, 'none'],
+      [EMAIL, true, 'unsaved'],
+      [READY, true, 'unsaved'],
+      [{ ...EMAIL, draft: draftOf('x', { problems, isBaseChanged: true }) }, false, 'mistakes'],
+      [{ ...EMAIL, draft: draftOf('x', { isBaseChanged: true }) }, false, 'default-changed'],
+      [{ ...EMAIL, draft: same }, false, 'same'],
+      [{ ...EMAIL, draft: same, published: old }, false, null],
+      [kept, false, 'same'],
+      // "Keep my text": the same words on the new default.
+      [{ ...kept, attention: changed }, false, null],
+      [READY, false, null],
+    ];
+    expect(cases.map(([email, dirty]) => publishBlock(email, dirty))).toEqual(
+      cases.map(([, , block]) => block),
+    );
+  });
+
+  it('waits for the draft to be saved, and says why', () => {
+    mount(EMAIL, ALL);
+    expect(screen.getByText('There is no draft to publish.')).toBeTruthy();
+    type('Heading', 'Mine');
+    const waiting = button('Publish');
+    expect(waiting.getAttribute('aria-disabled')).toBe('true');
+    const why = document.getElementById(waiting.getAttribute('aria-describedby') ?? '');
+    expect(why?.textContent).toBe('Save the draft before you publish.');
+    fireEvent.click(waiting);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows what changes and asks the code for exactly these words', async () => {
+    const guarded = vi.fn(() => Promise.resolve(ok(DONE)));
+    render(
+      <GuardedCallContext.Provider value={guarded as never}>
+        <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
+          <EmailTextPage
+            initial={READY}
+            permissionKeys={ALL}
+            csrfToken="tok"
+            address="admin@example.com"
+            zone="Australia/Brisbane"
+          />
+        </NextIntlClientProvider>
+      </GuardedCallContext.Provider>,
+    );
+    fireEvent.click(button('Publish'));
+    expect(dialog().getByText('Default heading')).toBeTruthy();
+    expect(dialog().getByText('Mine')).toBeTruthy();
+    expect(dialog().queryByRole('radio')).toBeNull();
+    fireEvent.change(dialog().getByRole('textbox'), { target: { value: ' Shorter ' } });
+    stored = PUBLISHED;
+    publish();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(guarded).toHaveBeenCalledExactlyOnceWith(
+      'POST',
+      `${PATH}/publish`,
+      { state: null, expectedVersion: 3, changeKind: 'meaning-changed', note: 'Shorter' },
+      'tok',
+      { actionKey: 'notifications.mail-text.publish', subject: 'subject of Mine' },
+    );
+    expect(screen.getByText('Edited')).toBeTruthy();
+    expect(screen.queryByText('Draft')).toBeNull();
+    expect(button('Publish').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('asks what becomes of the translations only where there are some', async () => {
+    open({ ...READY, translationLanguages: 2 });
+    expect(dialog().getByRole('group', { name: /Translations \(2 languages\)/ })).toBeTruthy();
+    const [meaning, small] = dialog().getAllByRole<HTMLInputElement>('radio');
+    expect(meaning!.checked).toBe(true);
+    fireEvent.click(small!);
+    change = () => refused(409, 'notifications.mail-text-not-a-small-fix');
+    publish();
+    await screen.findByText(/This is more than a small fix/);
+    expect(sent('POST', '/publish')[0]![2]).toMatchObject({ changeKind: 'small-fix', note: null });
+    expect(meaning!.checked).toBe(true);
+  });
+
+  it('names the System request a second admin looks at it in', async () => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    open();
+    stored = PUBLISHED;
+    change = () => ok({ ...DONE, requestNumber: 1204 });
+    publish();
+    await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining('SR-1204')));
+  });
+
+  it.each([
+    [
+      refused(429, 'notifications.mail-text-limit', { retryAt: '2026-12-26T02:30:00.000Z' }),
+      /You can publish again on 26 Dec 2026 at 12:30/,
+    ],
+    [refused(429, 'notifications.mail-text-limit'), /Try again later/],
+    [refused(403, 'access.denied'), /Your role does not include this/],
+    [refused(0, 'network'), /We could not tell whether it was published/],
+    [refused(400, 'validation.failed'), /It was not published. The draft stays/],
+  ])('keeps the question open when it is refused: %j', async (answer, words) => {
+    open();
+    change = () => answer;
+    publish();
+    expect(await dialog().findByText(words)).toBeTruthy();
+    expect(field('Heading').value).toBe('Mine');
+  });
+
+  it('stays as it was when the code is not given', async () => {
+    open();
+    change = () => refused(0, STEP_UP_CANCELLED);
+    publish();
+    await waitFor(() =>
+      expect(dialog().getByRole('button', { name: 'Publish' }).getAttribute('aria-disabled')).toBe(
+        null,
+      ),
+    );
+    expect(dialog().queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the text of the admin who was first beside these words', async () => {
+    open();
+    change = () => refused(409, 'notifications.conflict');
+    stored = { ...EMAIL, version: 5, draft: draftOf('Theirs', { version: 5 }) };
+    publish();
+    const told = await screen.findByText('Somebody else saved this email first');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement?.contains(told)).toBe(true));
+    expect(screen.getByText(/It was not published, because this email changed/)).toBeTruthy();
+    expect(field('Heading').value).toBe('Mine');
+  });
+
+  it('says that the text is in force when only the first answer was lost', async () => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    open();
+    change = () => refused(502, 'upstream');
+    publish();
+    await dialog().findByText(/We could not tell/);
+    change = () => refused(409, 'notifications.conflict');
+    stored = PUBLISHED;
+    publish();
+    await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining('already')));
+    expect(screen.queryByText(/It was not published/)).toBeNull();
+  });
+
+  it('says so when publishing was switched off meanwhile', async () => {
+    open();
+    change = () => refused(409, 'notifications.mail-text-editing-off');
+    stored = { ...READY, isEditingOn: false };
+    publish();
+    await screen.findByText(/because publishing was switched off/);
+  });
+
+  it('shows how the email stands when it is not like the page any more', async () => {
+    open();
+    change = () => refused(409, 'notifications.mail-text-default-changed');
+    stored = { ...READY, draft: draftOf('Mine', { isBaseChanged: true }) };
+    publish();
+    await screen.findByText(/It was not published, because this email changed/);
+    expect(screen.getByText('The default text changed')).toBeTruthy();
+    expect(button('Publish').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('says what becomes of the translations where there is nothing to choose', () => {
+    const attention = { reason: 'default-changed', problems: [] } as const;
+    const kept = { ...READY, published: draftOf('Old').text, attention };
+    open({ ...kept, translationLanguages: 2 });
+    expect(dialog().getByText('Translations (2 languages)')).toBeTruthy();
+    expect(dialog().getByText(/get the English text until/)).toBeTruthy();
+    expect(dialog().queryByRole('radio')).toBeNull();
+    cleanup();
+    open({ ...READY, translationLanguages: null });
+    expect(dialog().getByText(/The translations could not be checked/)).toBeTruthy();
+  });
+
+  it('shows where a paragraph went that only moved', () => {
+    const added = (after: string) => [{ id: 'added-1', after, text: 'More' }];
+    const text = defaultText(PARTS);
+    open({
+      ...READY,
+      published: { ...text, added: added('heading') },
+      draft: draftOf('x', { text: { ...text, added: added('opening') } }),
+    });
+    expect(dialog().getByText('After Heading')).toBeTruthy();
+    expect(dialog().getByText('After Opening text')).toBeTruthy();
+  });
+
+  it('calls the default by its name', () => {
+    open({ ...PUBLISHED, draft: draftOf('Default heading', { version: 4 }) });
+    expect(
+      screen.getByRole('dialog', { name: 'Put "Order shipped" back on its default text?' }),
+    ).toBeTruthy();
+  });
+
+  it('is for the admins with the permission, also without the one to edit', () => {
+    mount(READY, [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT]);
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(screen.getByText(/Your role can write drafts but not publish them/)).toBeTruthy();
+    cleanup();
+    mount(READY, [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_PUBLISH]);
+    expect(button('Publish').getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
+  it('makes the default the draft after a question', async () => {
+    mount(PUBLISHED, ALL);
+    fireEvent.click(button('More actions'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reset to default…' }));
+    expect(sent('POST', '/draft/reset')).toEqual([]);
+    stored = { ...PUBLISHED, version: 5, draft: draftOf('Default heading', { version: 5 }) };
+    fireEvent.click(button('Reset to default'));
+    await waitFor(() => expect(field('Heading').value).toBe('Default heading'));
+    expect(sent('POST', '/draft/reset')[0]![2]).toEqual({ state: null, expectedVersion: 4 });
+    // The draft is the default already.
+    fireEvent.click(button('More actions'));
+    expect(screen.queryByRole('menuitem', { name: 'Reset to default…' })).toBeNull();
+  });
+});
+
+describe('the history', () => {
+  const version = (revision: number, over: object = {}) => ({
+    revision,
+    action: 'published',
+    changeKind: 'meaning-changed',
+    note: null,
+    at: '2026-12-20T02:00:00.000Z',
+    byDisplayName: 'Sample Admin',
+    changes: [
+      { part: 'subject', name: 'Subject', before: null, after: `Words ${revision} {orderNumber}` },
+    ],
+    ...over,
+  });
+  const EDITED: EmailText = { ...EMAIL, version: 9, revision: 22, published: draftOf('Now').text };
+
+  it('shows who, when, what and the note, and reads older ones on request', async () => {
+    history = (path) =>
+      path.includes('before=')
+        ? ok({ items: [version(1, { action: 'all-reset', byDisplayName: null })], next: null })
+        : ok({
+            items: [version(22, { note: 'Shorter' }), version(21, { changeKind: 'small-fix' })],
+            next: 21,
+          });
+    mount({ ...EDITED, state: 'late' }, ALL);
+    fireEvent.click(button('History'));
+    await screen.findByText('Published. Note: Shorter');
+    expect(screen.getAllByText('Sent now')).toHaveLength(1);
+    expect(screen.getByText('Words 22 [order number]')).toBeTruthy();
+    expect(screen.getByText('Published as a small fix')).toBeTruthy();
+    fireEvent.click(button('Show older'));
+    const older = await screen.findByRole('button', { name: /together with all emails/ });
+    await waitFor(() => expect(document.activeElement).toBe(older));
+    expect(sent('GET', '/history?state=late&before=21')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Show older' })).toBeNull();
+    expect(slotLine('{storeName} x')).toBe('[store name] x');
+  });
+
+  it('makes an old text the draft after a question', async () => {
+    history = () => ok({ items: [version(22), version(21)], next: null });
+    mount({ ...EDITED, draft: draftOf('Mine') }, ALL);
+    fireEvent.click(button('History'));
+    // The one that is sent now has nothing to restore.
+    fireEvent.click(await screen.findByRole('button', { name: /Version 21/ }));
+    fireEvent.click(button('Restore version 21…'));
+    expect(screen.queryByRole('button', { name: 'Restore version 22…' })).toBeNull();
+    const question = within(screen.getByRole('dialog', { name: 'Restore version 21?' }));
+    expect(question.getByText(/The draft you have now is replaced/)).toBeTruthy();
+    expect(sent('POST', '/draft/restore')).toEqual([]);
+    stored = { ...EDITED, version: 10, draft: draftOf('Old') };
+    fireEvent.click(question.getByRole('button', { name: 'Restore as draft' }));
+    await waitFor(() => expect(field('Heading').value).toBe('Old'));
+    expect(sent('POST', '/draft/restore')[0]![2]).toEqual({
+      state: null,
+      expectedVersion: 9,
+      revision: 21,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is there to read without the permission to edit, and says when it is empty or fails', async () => {
+    mount(EMAIL, [EMAIL_TEXTS_VIEW]);
+    fireEvent.click(button('History'));
+    await screen.findByText(/Nothing was published yet/);
+    cleanup();
+    history = () => refused(500, 'internal');
+    mount(EDITED, [EMAIL_TEXTS_VIEW]);
+    fireEvent.click(button('History'));
+    await screen.findByText(/The history could not be loaded/);
+    history = () => ok({ items: [version(22), version(21)], next: null });
+    fireEvent.click(button('Try again'));
+    fireEvent.click(await screen.findByRole('button', { name: /Version 21/ }));
+    expect(screen.queryByRole('button', { name: /^Restore/ })).toBeNull();
   });
 });
 

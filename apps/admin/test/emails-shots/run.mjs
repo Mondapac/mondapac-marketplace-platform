@@ -38,7 +38,7 @@ const browser = await chromium.launch(
 );
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const step of ['list', 'filter', 'test', 'reset', 'empty']) {
+    for (const step of ['list', 'filter', 'test', 'reset', 'return-all', 'empty']) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -62,6 +62,11 @@ for (const scheme of ['light', 'dark']) {
         const item = step === 'test' ? 'Send me a test…' : 'Reset to default…';
         await page.getByRole('menuitem', { name: item }).click();
       }
+      if (step === 'return-all') {
+        await page.getByRole('button', { name: 'More actions' }).click();
+        await page.getByRole('menuitem', { name: 'Return all emails to default…' }).click();
+        await page.getByText('2 edited emails go back').waitFor();
+      }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
@@ -75,13 +80,24 @@ for (const scheme of ['light', 'dark']) {
     }
   }
 }
+/** The steps of an email that can be published. */
+const ready = ['publish', 'history', 'restore'];
 // The editor of one email, beside its preview and with the preview in a window.
 for (const scheme of ['light', 'dark']) {
   for (const width of [1440, 375]) {
-    for (const step of ['edit', 'problem', 'conflict', 'preview', 'locked']) {
+    for (const step of [
+      'edit',
+      'problem',
+      'conflict',
+      'preview',
+      'locked',
+      'publish',
+      'history',
+      'restore',
+    ]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.goto(
-        `http://127.0.0.1:${port}/?email=${step === 'locked' ? 'locked' : 'shipped'}`,
+        `http://127.0.0.1:${port}/?email=${step === 'locked' ? 'locked' : ready.includes(step) ? 'ready' : 'shipped'}`,
       );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
@@ -96,6 +112,16 @@ for (const scheme of ['light', 'dark']) {
         await page.getByRole('button', { name: 'Save draft' }).click();
         await page.getByRole('button', { name: 'Compare' }).click();
       }
+      if (step === 'publish') await page.getByRole('button', { name: 'Publish' }).click();
+      if (step === 'history' || step === 'restore') {
+        if (width === 375) await page.getByRole('button', { name: 'More actions' }).click();
+        await page.getByRole(width === 375 ? 'menuitem' : 'button', { name: 'History' }).click();
+        await page.getByText('Sent now').waitFor();
+      }
+      if (step === 'restore') {
+        await page.getByRole('button', { name: /Version 1/ }).click();
+        await page.getByRole('button', { name: 'Restore version 1…' }).click();
+      }
       if (step === 'preview' && width === 375) {
         await page.getByRole('button', { name: 'Preview' }).click();
       }
@@ -107,7 +133,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `email-${step}-${width}-${scheme}.png`),
-        fullPage: step !== 'preview',
+        fullPage: !['preview', ...ready].includes(step),
       });
       await page.close();
     }

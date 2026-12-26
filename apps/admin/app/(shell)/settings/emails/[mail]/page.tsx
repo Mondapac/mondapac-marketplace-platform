@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { EmailTextPage } from '../../../../../src/mail-texts/email-text-page.tsx';
 import { emailTextPath, type EmailText } from '../../../../../src/mail-texts/text-types.ts';
-import { EMAIL_TEXTS_VIEW } from '../../../../../src/mail-texts/types.ts';
+import { EMAIL_TEXTS_VIEW, isMailId } from '../../../../../src/mail-texts/types.ts';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../../src/server/settings-shell.tsx';
@@ -49,8 +49,7 @@ export default async function EmailTextRoute({
       />,
     );
   }
-  // The name of an email holds letters, digits, dots and hyphens; anything else names none.
-  if (!/^[a-z0-9.-]{1,100}$/u.test(mail) || Array.isArray(state)) notFound();
+  if (!isMailId(mail) || Array.isArray(state)) notFound();
   const read = await serverGet<EmailText>(emailTextPath(mail, state ?? null));
   if (read.kind === 'signed-out') redirect('/session-ended');
   if (read.kind === 'not-found') notFound();
