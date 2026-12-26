@@ -542,6 +542,69 @@
       "title": "Nothing to show here yet",
       "body": "Your role has no dashboard widgets. Use the menu to open the sections you can use."
     },
+    "today": {
+      "title": "Today so far",
+      "scope": "Until {time}, against last {weekday} until the same time",
+      "compared": "vs last {weekday}",
+      "sales": "Sales",
+      "orders": "Seller orders",
+      "first-time": "First-time buyers",
+      "no-change": {
+        "too-few-orders": "Too early to compare",
+        "small-base": "Last week is too small to compare",
+        "none": "No comparison"
+      },
+      "sales-failed": "Sales could not be loaded. Reload the page to try again.",
+      "orders-failed": "Orders could not be loaded. Reload the page to try again."
+    },
+    "in-progress": {
+      "title": "Orders in progress",
+      "scope": "Paid orders not delivered yet, at {time}",
+      "stage": {
+        "awaiting-acceptance": "Waiting for the shop to accept",
+        "to-prepare": "To prepare",
+        "ready": "Ready",
+        "pickup-waiting": "Ready for pickup",
+        "shipped": "On the way"
+      },
+      "ready-note": "For the courier or pickup"
+    },
+    "to-sellers": {
+      "title": "Money to sellers",
+      "scope": "Now and the last 7 days",
+      "on-its-way": "On its way to banks",
+      "next-run": "Next payout run",
+      "no-run": "Not planned yet",
+      "paid": "Paid in the last 7 days",
+      "payouts": "{count, plural, one {# payout} other {# payouts}}",
+      "shops": "{count, plural, one {# shop scheduled} other {# shops scheduled}}"
+    },
+    "next-days": {
+      "title": "Next 7 days",
+      "scope": "In Market time",
+      "today": "Today",
+      "item": {
+        "campaign-starts": "\"{name}\" starts",
+        "campaign-ends": "\"{name}\" ends",
+        "campaign-email": "Email of \"{name}\" goes out",
+        "campaign-push": "Notification of \"{name}\" goes out",
+        "promotion-starts": "\"{name}\" starts",
+        "promotion-ends": "\"{name}\" ends",
+        "coupon-starts": "Coupon \"{name}\" starts",
+        "coupon-ends": "Coupon \"{name}\" ends",
+        "certificates-end": "{count, plural, one {# seller certificate expires} other {# seller certificates expire}}"
+      },
+      "kind": {
+        "campaign": "Campaign",
+        "email": "Campaign email",
+        "push": "Notification",
+        "discount": "Discount",
+        "certificates": "Certificates"
+      },
+      "empty": "Nothing starts, ends or goes out in the next 7 days.",
+      "more": "{count, plural, one {And # more in these days.} other {And # more in these days.}}",
+      "incomplete": "Some items could not be loaded. Reload the page to try again."
+    },
     "states": {
       "title": "Sellers by access state",
       "scope": "Seller accounts, all of them",
@@ -29077,11 +29140,12 @@
     "pages": {
       "home": {
         "title": "Dashboard",
-        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now.",
+        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now. Below them: today so far, orders in progress, money to sellers and what comes in the next 7 days.",
         "good": [
           "Each card shows only what your role can open.",
           "Key numbers show how many minutes ago they were updated.",
           "Analytics highlights shows one figure from each Analytics page. Select a tile to open that page for the same period.",
+          "The cards below the highlights do not follow the period. They show today, the last 7 days or the next 7 days, in Market time.",
           "To invite an admin or create a role, open search and type the name of the action."
         ],
         "related": [

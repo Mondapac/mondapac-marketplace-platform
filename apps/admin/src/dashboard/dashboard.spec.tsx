@@ -28,8 +28,13 @@ import { COMMISSION, NET, okSection } from './net-revenue.fixture.ts';
 
 /** Every read the dashboard makes beside its KPI figures, awaited. */
 async function loadAdminDashboard(session: AdminSession): Promise<AdminDashboardData> {
-  const { workQueue, sellerCounts } = startAdminDashboard(session);
-  return { workQueue: await workQueue, sellerCounts: await sellerCounts };
+  const { workQueue, sellerCounts, now, ahead } = startAdminDashboard(session);
+  return {
+    workQueue: await workQueue,
+    sellerCounts: await sellerCounts,
+    now: await now,
+    ahead: await ahead,
+  };
 }
 
 const NOW = '2026-10-14T03:00:00.000Z';
@@ -241,6 +246,8 @@ const answerFor = (keys: readonly string[], parts: Partial<AdminKpis> = {}): Kpi
     },
   };
 };
+/** The added cards have their own spec (added-cards.spec.tsx). */
+const NOT_ADDED = { now: null, ahead: null };
 const QUEUE: AdminDashboardData['workQueue'] = { kind: 'ok', value: workQueue };
 
 type Props = Parameters<typeof AdminDashboard>[0];
@@ -250,7 +257,8 @@ const show = ({ permissionKeys = ALL_KEYS, ...props }: Partial<Props> = {}) =>
       <AdminDashboard
         title="Dashboard"
         zone="Australia/Brisbane"
-        data={{ workQueue: QUEUE, sellerCounts: null }}
+        marketZone="Australia/Brisbane"
+        data={{ workQueue: QUEUE, sellerCounts: null, ...NOT_ADDED }}
         permissionKeys={permissionKeys}
         kpis={dashboardSections(permissionKeys).length === 0 ? null : answerFor(permissionKeys)}
         selection={{ id: '30d' }}
@@ -319,7 +327,7 @@ describe('admin dashboard', () => {
     expect(open.getAttribute('href')).toBe('/work-queue');
   });
 
-  it('is seven cards and Analytics highlights, and nothing else', () => {
+  it('is seven cards and Analytics highlights above the added cards, and nothing else', () => {
     show();
     expect(cards()).toEqual([
       ...HEADLINES,
@@ -385,7 +393,7 @@ describe('admin dashboard', () => {
     ['catalog.product.view', [], 1],
     ['reporting.delivery-report.view', [], 1],
   ])('with %s alone shows its own cards', (key, headlines, tiles) => {
-    show({ permissionKeys: [key], data: { workQueue: null, sellerCounts: null } });
+    show({ permissionKeys: [key], data: { workQueue: null, sellerCounts: null, ...NOT_ADDED } });
     const shown = cards();
     expect(shown.filter((name) => [...HEADLINES, ...COMMISSION_HEADLINES].includes(name))).toEqual(
       headlines,
@@ -416,7 +424,7 @@ describe('admin dashboard', () => {
   });
 
   it('gives the place of an absent card to the one beside it', () => {
-    show({ permissionKeys: [MONEY], data: { workQueue: null, sellerCounts: null } });
+    show({ permissionKeys: [MONEY], data: { workQueue: null, sellerCounts: null, ...NOT_ADDED } });
     for (const title of ['Revenue analytics', 'Analytics highlights']) {
       const { row, cell } = rowOf(title);
       expect(filled(row)).toBe(1);
@@ -438,7 +446,7 @@ describe('admin dashboard', () => {
   });
 
   it('says the work queue could not be loaded in its card and still renders the rest', () => {
-    show({ data: { workQueue: { kind: 'error' }, sellerCounts: null } });
+    show({ data: { workQueue: { kind: 'error' }, sellerCounts: null, ...NOT_ADDED } });
     const card = within(screen.getByRole('region', { name: 'Needs action' }));
     expect(card.getByText('This could not be loaded. Reload the page to try again.')).toBeTruthy();
     expect(screen.getByText('$200,000.00')).toBeTruthy();
@@ -463,7 +471,7 @@ describe('admin dashboard', () => {
   it('says there is nothing to show for a role without any dashboard card', () => {
     show({
       permissionKeys: ['notifications.support-contact.view'],
-      data: { workQueue: null, sellerCounts: null },
+      data: { workQueue: null, sellerCounts: null, ...NOT_ADDED },
     });
     expect(screen.getByText('Nothing to show here yet')).toBeTruthy();
     expect(cards()).toEqual([]);
@@ -475,7 +483,7 @@ describe('admin dashboard', () => {
     const queueRead = new Promise<AdminDashboardData['workQueue']>((done) => (answerQueue = done));
     const kpiRead = new Promise<KpiResult>((done) => (answerKpis = done));
     await act(async () => {
-      show({ data: { workQueue: queueRead, sellerCounts: null }, kpis: kpiRead });
+      show({ data: { workQueue: queueRead, sellerCounts: null, ...NOT_ADDED }, kpis: kpiRead });
       await Promise.resolve();
     });
     // Both are out: every card is a skeleton with its real title, and the page is busy.
@@ -502,7 +510,7 @@ describe('admin dashboard', () => {
     await act(async () => {
       show({
         permissionKeys: [ORDERS],
-        data: { workQueue: null, sellerCounts: null },
+        data: { workQueue: null, sellerCounts: null, ...NOT_ADDED },
         kpis: new Promise(() => undefined),
       });
       await Promise.resolve();
@@ -514,7 +522,7 @@ describe('admin dashboard', () => {
 
   it('drops the work queue when the API shows no queue the panel knows', async () => {
     await act(async () => {
-      show({ data: { workQueue: Promise.resolve(null), sellerCounts: null } });
+      show({ data: { workQueue: Promise.resolve(null), sellerCounts: null, ...NOT_ADDED } });
       await Promise.resolve();
     });
     expect(screen.queryByRole('region', { name: 'Needs action' })).toBeNull();
@@ -524,7 +532,12 @@ describe('admin dashboard', () => {
   it('says there is nothing to show when every read is refused after the skeletons', async () => {
     await act(async () => {
       show({
-        data: { workQueue: Promise.resolve(null), sellerCounts: null },
+        data: {
+          workQueue: Promise.resolve(null),
+          sellerCounts: null,
+          now: Promise.resolve(null),
+          ahead: Promise.resolve(null),
+        },
         kpis: Promise.resolve(null),
       });
       await Promise.resolve();
@@ -558,14 +571,18 @@ describe('startAdminDashboard', () => {
   it('asks for nothing the session has no key for', async () => {
     const data = await loadAdminDashboard(session([]));
     expect(mocks.get).not.toHaveBeenCalled();
-    expect(data).toEqual({ workQueue: null, sellerCounts: null });
+    expect(data).toEqual({ workQueue: null, sellerCounts: null, ...NOT_ADDED });
   });
 
   it('reads the work queue and the counts of the sellers list, and none of the old lists', async () => {
     mocks.get.mockResolvedValue({ kind: 'ok', body: {} });
     await loadAdminDashboard(session(ALL_KEYS));
     const paths = mocks.get.mock.calls.map((call) => call[0] as string).sort();
-    expect(paths).toEqual(['dashboard/admin/work-queue', 'sellers/admin/list']);
+    expect(paths).toEqual([
+      'dashboard/admin/now',
+      'dashboard/admin/work-queue',
+      'sellers/admin/list',
+    ]);
     const sellers = mocks.get.mock.calls.find((call) => call[0] === 'sellers/admin/list');
     // One row at most, as a CSRF-protected read; only its counts are kept.
     expect(sellers?.[1]).toMatchObject({ post: { body: { limit: 1 }, csrfToken: 'csrf-1' } });
