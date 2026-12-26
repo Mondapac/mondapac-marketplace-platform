@@ -242,6 +242,18 @@ export interface SellersFacade {
   >;
 
   /**
+   * `approvedStoreNames` (free delivery by seller): the approved public store name of every seller
+   * of the Market, for an admin list of another module that is searched and sorted by store name.
+   * Also stores that are approved but may not sell now, so any other actor than an admin is
+   * `access.denied`; the caller checks its own permission first. More than
+   * {@link MAX_BULK_SELLER_IDS} sellers, or a failed read, is `sellers.unavailable`: never a cut or
+   * an empty list. Not exposed over HTTP.
+   */
+  approvedStoreNames(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, AccessDenied | SellersUnavailable>>;
+
+  /**
    * The may-sell contract (sellers design 7.2): per distinct requested id, `eligible`. Yes only
    * when `identity` says `approved`, the seller has an approved revision in the context's Market,
    * that revision has an identifier when the Market's current rule requires one, its operating

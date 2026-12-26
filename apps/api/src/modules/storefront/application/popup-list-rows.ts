@@ -15,6 +15,7 @@ import {
 import type { CategoryParents } from '../domain/popup-overlap';
 import { offerStateAt, UNAVAILABLE_OFFER } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
+import { signUpFormsOn } from './guest-sign-up-forms';
 import {
   MAX_POPUPS_LISTED,
   POPUP_ATTENTION,
@@ -277,6 +278,7 @@ export async function readPopupRows(
   const read = await deps.unitOfWork.run<Stored[], never>(
     context.market,
     async () => {
+      const signUpForms = signUpFormsOn(deps, context);
       const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
       const isActive = (popup: PopupRecord): boolean =>
         popup.liveVersionId !== null && popup.state !== 'archived' && !reached(popup.endsAt, now);
@@ -299,7 +301,12 @@ export async function readPopupRows(
           return {
             popup,
             shown,
-            summary: summaryOf(popup, now, popup.liveVersionId === null ? null : shown),
+            summary: summaryOf(
+              popup,
+              now,
+              popup.liveVersionId === null ? null : shown,
+              signUpForms,
+            ),
             targeting: shown === null ? null : readTargeting(shown.targeting),
             layout: content?.layout ?? null,
             offer,

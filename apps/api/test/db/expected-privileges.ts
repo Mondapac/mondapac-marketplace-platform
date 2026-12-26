@@ -1491,7 +1491,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.free_shipping_modes': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['mode', 'seller_default_minor', 'updated_at', 'updated_by_account_id'],
+      columnUpdate: [
+        'default_threshold_minor',
+        'enabled',
+        'mode',
+        'seller_default_minor',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
     },
     'promotions.free_shipping_thresholds': {
       table: ['DELETE', 'INSERT', 'SELECT'],

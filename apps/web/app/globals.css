@@ -16455,6 +16455,79 @@ button.login {
     padding-block-start: 28px;
   }
 }
+/* A picture with the form (guest sign-up PR 1.4), beside it or above it: use-art-place.ts says which
+   of the two there is room for, and without one the window is as above. A designed picture is always
+   whole; only one beside its text may be cut to fill the column. */
+.pu-dialog.pu-side {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: min(800px, 100%);
+}
+.pu-side > .pu-handle {
+  display: none;
+}
+.pu-side .pu-scroll {
+  align-content: safe center;
+}
+.pu-art {
+  background: var(--sf-surface);
+}
+.pu-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pu-side .pu-art {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+/* The height the picture asks for; it gets less where a keyboard leaves less, and is then smaller. */
+.pu-side .pu-art::before {
+  content: '';
+  display: block;
+  height: 425px;
+}
+.pu-side .pu-art img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: contain;
+}
+.pu-side[data-look='picture-text'] .pu-art img {
+  object-fit: cover;
+}
+.pu-top .pu-art {
+  margin: -28px -24px 0;
+}
+.pu-top .pu-art img {
+  aspect-ratio: 8 / 3;
+}
+/* On the picture, whatever its colours. */
+.pu-top .pu-x {
+  z-index: 2;
+  box-shadow: 0 1px 4px var(--sf-shadow-modal);
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  /* The picture reaches the top of the sheet, under the handle. */
+  .pu-top .pu-handle {
+    position: relative;
+    z-index: 1;
+    margin-block-end: -44px;
+  }
+  .pu-top .pu-handle::before {
+    background: var(--sf-surface);
+    box-shadow: 0 0 3px var(--sf-shadow-modal);
+  }
+  .pu-top .pu-art {
+    margin-block-start: 0;
+  }
+  /* The handle goes while the email is sent; the picture stays where it is. */
+  .pu-sign.pu-top > .pu-x + .pu-scroll:nth-child(2) {
+    padding-block-start: 0;
+  }
+}
 /* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most
    480px wide and 80% of the screen high, and as much smaller as its own shape needs. It is centred on
    a phone too (70% high, tall when it has a phone picture), never a sheet. */

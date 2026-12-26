@@ -2456,7 +2456,7 @@ const marketSchema = z
         lineDiscountCapBps: z.number().int().min(1).max(10000),
         sellerMaxDiscountBps: z.number().int().min(1).max(10000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        freeShippingThresholdMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
@@ -2657,6 +2657,13 @@ const marketSchema = z
           ),
       })
       .optional(),
+    /**
+     * Sign-up forms for guests (guest sign-up phase 1), owned by `storefront`. Only `enabled: true`
+     * lets one be approved, resumed or shown; without this section, or with false, none is (fail
+     * closed). Turn it on after bot control, the hourly cap of code mails and the Privacy and Cookie
+     * policy texts are ready (docs/modules/storefront/storefront.md, "Guest sign-up PR 1.3").
+     */
+    guestSignUpForms: z.strictObject({ enabled: z.boolean() }).optional(),
     /**
      * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
      * strategy of their own. `categoryRatesBps`: the rate of each tax category of

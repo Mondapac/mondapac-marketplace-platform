@@ -47,7 +47,7 @@ export function useUpload(tools: Pick<SliderTools, 'csrfToken' | 'remember' | 'u
     setFailure(null);
     tools.uploading(1);
     try {
-      const sent = await (shape === 'popup' || shape === 'popup-phone'
+      const sent = await (shape === 'popup' || shape === 'popup-phone' || shape === 'side'
         ? uploadPopupPicture(file, shape === 'popup' ? 'popup' : 'mobile', tools.csrfToken, crop)
         : uploadLibraryPicture(file, shape === 'tall' ? 'same' : null, tools.csrfToken, crop));
       if (sent.kind === 'signed-out') window.location.assign('/session-ended');
@@ -93,7 +93,7 @@ export function UploadButton({
   disabled,
   onFile,
 }: {
-  readonly label: string;
+  readonly label: ReactNode;
   readonly disabled: boolean;
   readonly onFile: (file: File) => void;
 }) {
@@ -332,23 +332,36 @@ function ReadyPictureDialog({
 }
 
 /** The languages the Market writes in, read once; null while (or because) they are not known. */
-function useLanguages(): readonly TranslationLanguage[] | null {
-  const [languages, setLanguages] = useState<readonly TranslationLanguage[] | null>(null);
+export function useLanguageRead(): {
+  readonly languages: readonly TranslationLanguage[] | null;
+  /** The read failed, or this admin may not see them. */
+  readonly failed: boolean;
+} {
+  const [read, setRead] = useState<ReturnType<typeof useLanguageRead>>({
+    languages: null,
+    failed: false,
+  });
   useEffect(() => {
     let live = true;
     void callApi<{ readonly languages: readonly TranslationLanguage[] }>(
       'GET',
       TRANSLATION_LANGUAGES_PATH,
-    ).then((read) => {
-      if (live && read.ok) {
-        setLanguages(read.body.languages.filter(({ state }) => state !== 'turned-off'));
-      }
+    ).then((answer) => {
+      if (!live) return;
+      setRead(
+        answer.ok
+          ? {
+              languages: answer.body.languages.filter(({ state }) => state !== 'turned-off'),
+              failed: false,
+            }
+          : { languages: null, failed: true },
+      );
     });
     return () => {
       live = false;
     };
   }, []);
-  return languages;
+  return read;
 }
 
 function LanguagePictures({
@@ -366,7 +379,7 @@ function LanguagePictures({
 }) {
   const t = useTranslations('content.sliders');
   const upload = useUpload(tools);
-  const known = useLanguages();
+  const { languages: known } = useLanguageRead();
   const removal = useConfirmRemove();
   const [picked, setPicked] = useState('');
   const nameOf = (code: string) =>

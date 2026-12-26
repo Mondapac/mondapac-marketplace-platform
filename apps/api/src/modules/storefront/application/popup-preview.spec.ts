@@ -541,6 +541,41 @@ describe.each([
       expect((await follow(changed)).picture?.description).toBe('New');
     });
 
+    it('shows the pictures of a sign-up form drawn for it, and the text look without', async () => {
+      const other = PICTURE.replace(/.$/u, 'f');
+      for (const each of [PICTURE, other]) {
+        await slideImages.insert(market, { id: each, hasMobile: true } as never);
+      }
+      const pictures = { desktop: { ref: PICTURE }, phone: null, description: 'Weekly shop' };
+      const fa = { ...pictures, desktop: { ref: other } };
+      const signUp = (byLanguage: object) =>
+        draft(
+          {},
+          {
+            content: {
+              layout: 'sign-up',
+              headline: 'Join',
+              look: 'designed',
+              art: { ...pictures, byLanguage },
+            },
+            targeting: { audience: 'guests', pages: [{ scope: 'home' }] },
+            timing: { trigger: 'page-number' },
+          },
+        );
+      const shown = async (byLanguage: object, language?: string) =>
+        (
+          await follow(
+            await form(editor, {
+              draft: signUp(byLanguage),
+              ...(language === undefined ? {} : { language }),
+            }),
+          )
+        ).signUp;
+      expect(await shown({ fa })).toMatchObject({ art: { desktop: { key: PICTURE } } });
+      expect(await shown({ fa }, 'fa')).toMatchObject({ art: { desktop: { key: other } } });
+      expect(await shown({}, 'fa')).toMatchObject({ look: 'text' });
+    });
+
     it('refuses a language or a popup that is not one, and never spends less for it', async () => {
       for (const [over, path] of [
         [{ language: 'fa-IR' }, 'language'],
