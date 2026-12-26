@@ -312,6 +312,10 @@ const PROMOTIONAL = compileBlockedTerms([
 
 /** What a fake mail asks for, in any mail that is not marketing. */
 const DEMANDS = compileBlockedTerms([
+  'arrears',
+  'cash',
+  'debt',
+  'debts',
   'deposit',
   'fee',
   'fees',
@@ -323,6 +327,7 @@ const DEMANDS = compileBlockedTerms([
   'owed',
   'owing',
   'pay a',
+  'pay cash',
   'pay for',
   'pay now',
   'pay the',
@@ -333,20 +338,29 @@ const DEMANDS = compileBlockedTerms([
   'payment is due',
   'penalty',
   'settle',
+  'unpaid',
 ]);
 const MONEY = compileBlockedTerms([
+  'a fine',
+  'balance',
   'bill',
   'charge',
   'charged',
   'charges',
   'cost',
   'costs',
+  'funds',
   'money',
+  'paid',
   'pay',
+  'payable',
   'paying',
   'payment',
   'payments',
   'price',
+  'purchase',
+  'remit',
+  'subscription',
   'top up',
   'transfer',
 ]);
@@ -354,9 +368,19 @@ const DECISIONS = compileBlockedTerms([
   'accepted',
   'approved',
   'banned',
+  'blocked',
   'closed',
   'declined',
+  'deleted',
+  'is active',
+  'is live',
+  'is open',
   'lifted',
+  'mistake',
+  'new orders',
+  'no review',
+  'open again',
+  'order from you',
   'receive orders',
   'refused',
   'reinstated',
@@ -365,11 +389,23 @@ const DECISIONS = compileBlockedTerms([
   'selling',
   'suspended',
   'take orders',
+  'taking orders',
+  'trading',
   'turned down',
   'unsuspended',
   'verified',
 ]);
-const REASONS = compileBlockedTerms(['because', 'due to', 'owing to', 'reason', 'reasons']);
+const REASONS = compileBlockedTerms([
+  'because',
+  'cause',
+  'complaints',
+  'due to',
+  'mondapac says',
+  'owing to',
+  'reason',
+  'reasons',
+  'since your',
+]);
 
 /** What an account mail says only in its locked parts. */
 const inKind = (kind: MailKind): readonly (readonly [ContentProblemCode, Matcher])[] => [
@@ -380,8 +416,8 @@ const inKind = (kind: MailKind): readonly (readonly [ContentProblemCode, Matcher
 ];
 
 const SLOT = /\{\w+\}/gu;
-/** Letters set apart ("p a s s", "p.a.s.s"). */
-export const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s._*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
+/** Letters set apart ("p a s s", "p.a.s.s", "p/a/s/s"). */
+export const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s.,/_*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
 const DIGIT_AS_LETTER: Readonly<Record<string, string>> = { 3: 'e', 4: 'a', 5: 's', 7: 't' };
 
 /** An accent changes no word: "c\u00f6de" reads as "code". */
@@ -394,7 +430,7 @@ function readingsOf(text: string): readonly string[] {
     .replace(/[‘’]/gu, "'")
     .replace(KNOWN_NUMBER, 'reference');
   const joined = plain
-    .replace(APART, (letters) => letters.replace(/[\s._*-]/gu, ''))
+    .replace(APART, (letters) => letters.replace(/[\s.,/_*-]/gu, ''))
     .replace(/(?<=\p{L})[3457]|[3457](?=\p{L})/gu, (digit) => DIGIT_AS_LETTER[digit]!);
   return joined === plain ? [plain] : [plain, joined];
 }
@@ -494,8 +530,15 @@ function problemsTogether(
     codes.push('content.secret');
   }
   if (anyHolds(DISMISSALS, own) && anyHolds(WARNINGS, own)) codes.push('content.warning-undone');
+  // "Top, up" and "top-up" are "top up".
+  const unsigned = own.map((sentence) => ({
+    ...sentence,
+    readings: sentence.readings.map((reading) =>
+      reading.replace(/[\s,;:/\u2010-\u2015-]+/gu, ' ').trim(),
+    ),
+  }));
   for (const [code, matcher] of inKind(kind)) {
-    if (anyHolds(matcher, own) || holdsTogether(matcher, own)) codes.push(code);
+    if (anyHolds(matcher, unsigned) || holdsTogether(matcher, unsigned)) codes.push(code);
   }
   const words = own.map(({ text }) => text).join(' ');
   if (holdsAddress(withoutAccents(words.replace(SLOT, 'x')))) codes.push('content.address');

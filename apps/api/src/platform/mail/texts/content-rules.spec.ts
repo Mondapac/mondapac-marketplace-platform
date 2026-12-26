@@ -266,6 +266,13 @@ describe('the open sentences of the mails about an account', () => {
     'Your deposit is late.',
     'Have the money ready when you contact Mondapac support.',
     'Top. Up your account first.',
+    'Top, up your account first.',
+    'Your account needs a top-up.',
+    'You can P/a/y at the desk.',
+    'You can P,a,y at the desk.',
+    'Your account has an unpaid balance.',
+    'Your debt has to be cleared.',
+    'Send the funds to Mondapac support.',
   ])('never ask for money: %s', (text) => {
     expect(said(SUSPENDED, null, text)).toContain('content.payment');
     expect(said('identity.mail.existing-account.customer', null, text)).toContain(
@@ -276,6 +283,7 @@ describe('the open sentences of the mails about an account', () => {
   it.each([
     'You owe a small amount for the delivery',
     'Pay the driver when it arrives',
+    'Pay cash to the driver',
     'A redelivery fee is waiting',
   ])('nor does a mail about an order: %s', (text) => {
     expect(heading(text)).toContain('content.payment');
@@ -290,6 +298,8 @@ describe('the open sentences of the mails about an account', () => {
     'The réason is that your papers are missing.',
     'It happened because your papers are missing.',
     'This is due to late parcels.',
+    'This is due, to late parcels.',
+    'The cause is late parcels.',
   ])('give no reason beside the one of the admin: %s', (text) => {
     expect(said(SUSPENDED, null, text)).toContain('content.reason');
     expect(said('identity.mail.seller-rejected.seller', null, text)).toContain('content.reason');
@@ -298,6 +308,10 @@ describe('the open sentences of the mails about an account', () => {
   it.each([
     ['identity.mail.welcome.seller', 'approval', 'You can sell now.'],
     ['identity.mail.welcome.seller', 'approval', 'Sign in and start selling.'],
+    ['identity.mail.welcome.seller', 'approval', 'Your shop is open.'],
+    ['identity.mail.welcome.seller', 'approval', 'You can start trading.'],
+    [SUSPENDED, null, 'Your shop is open again.'],
+    [SUSPENDED, null, 'Your shop was turned, down.'],
     ['identity.mail.seller-rejected.seller', null, 'Your shop is approved after all.'],
     [SUSPENDED, null, 'Your shop is reinstated.'],
     [SUSPENDED, null, 'You can still take. Orders as before.'],
