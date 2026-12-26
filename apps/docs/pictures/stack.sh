@@ -88,9 +88,10 @@ down() {
 case "${1:-}" in
   up)
     docker compose up -d --wait postgres redis mailpit
-    MIGRATION_DATABASE_URL=$MIGRATION pnpm db:migrate
+    MIGRATION_DATABASE_URL=$MIGRATION node apps/docs/pictures/database.mjs --new
     MIGRATION_DATABASE_URL=$MIGRATION OPS_SUPERUSER_DATABASE_URL=$SUPERUSER \
       node scripts/ops-data/mark-database.mjs
+    MIGRATION_DATABASE_URL=$MIGRATION pnpm db:migrate
     # High limits: the loader and the camera all come from 127.0.0.1.
     LOCAL_MAIL_ORIGIN_LIMIT=1000 LOCAL_SIGN_IN_ORIGIN_LIMIT=1000 LOCAL_REQUEST_ORIGIN_LIMIT=100000 \
       LOCAL_REFUND_CREDIT=1 LOCAL_FAKE_TEST_FLEET=1 node scripts/dev-panels-market.mjs AU
@@ -106,6 +107,7 @@ case "${1:-}" in
     echo "Ready. Take the pictures with: node apps/docs/pictures/shoot.mjs"
     ;;
   apps)
+    MIGRATION_DATABASE_URL=$MIGRATION node apps/docs/pictures/database.mjs
     down
     services
     front_ends

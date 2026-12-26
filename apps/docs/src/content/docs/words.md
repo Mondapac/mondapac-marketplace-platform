@@ -13,7 +13,7 @@ sources:
 | **Variant** | One size, colour or pack of a product | 1 kg and 5 kg of the same rice |
 | **Offer** | One store selling one variant, at its own price and with its own stock | Store A sells the 5 kg bag for $18 |
 | **Order** | What a buyer paid for in one checkout | Bread and meat, paid together |
-| **Seller order** | The part of an order that one store prepares | Only the bread |
+| **Seller order** | The part of an order that one store prepares. The seller panel calls it an order | Only the bread |
 | **Pickup code** | The 4 digits a buyer shows when collecting an order | 4821 |
 | **Certificate** | A document that proves a claim about a store or a product, checked by Mondapac | A halal certificate of a butcher |
 | **Badge** | The mark a buyer sees when an approved certificate covers the offer | Halal |

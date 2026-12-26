@@ -23,7 +23,7 @@ At the end of this page the whole platform runs on your computer, with an empty 
 
 1. Clone the repository and open its folder.
 2. Start Docker Desktop.
-3. Run `scripts\dev-local.bat`. Add `seed` to fill the database with sample stores: `scripts\dev-local.bat seed`.
+3. Run `scripts\dev-local.bat`. Add `seed` to fill the database with sample stores: `scripts\dev-local.bat seed`. The two panels then show these stores. The buyer site keeps its own built-in sample data.
 4. Wait until the window shows the addresses. The API, the worker, the panels and the buyer site each run in a window of their own.
 
 To stop, close the windows and run `docker compose down`.
@@ -38,6 +38,7 @@ To stop, close the windows and run `docker compose down`.
    cp .env.example .env
    cp apps/seller/.env.example apps/seller/.env.local
    cp apps/admin/.env.example apps/admin/.env.local
+   cp apps/web/.env.example apps/web/.env.local
    pnpm install
    docker compose up -d --wait postgres redis mailpit
    pnpm db:migrate
@@ -58,6 +59,13 @@ To stop, close the windows and run `docker compose down`.
    pnpm dev:seller
    pnpm dev:admin
    pnpm dev:web
+   ```
+
+   The buyer site shows built-in sample data. To see your own database there, set these in `apps/web/.env.local` and start it again:
+
+   ```bash
+   API_BASE_URL=http://localhost:3000
+   STOREFRONT_HOSTS=http://storefront.localhost:3003=AU
    ```
 
 ## Open it

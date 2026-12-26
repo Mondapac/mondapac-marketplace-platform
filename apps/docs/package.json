@@ -13,13 +13,11 @@
     "touched": "node scripts/touched.mjs",
     "test": "node --test \"test/*.test.mjs\" && node scripts/check-docs.mjs"
   },
-  "dependencies": {
+  "devDependencies": {
     "@astrojs/starlight": "0.43.4",
+    "@mondapac/api": "workspace:*",
     "astro": "7.4.2",
     "sharp": "^0.35.0",
     "yaml": "^2.8.0"
-  },
-  "devDependencies": {
-    "@mondapac/api": "workspace:*"
   }
 }

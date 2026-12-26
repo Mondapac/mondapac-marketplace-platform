@@ -3,7 +3,7 @@
 //   - every page of the panels, the buyer site and every API module has a page here, or a line in
 //     apps/docs/pending/ that says its page is still to be written;
 //   - every page names code that exists, has a review day and is in the side menu.
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { GUIDES } from '../audience.mjs';
 import { GROUPS, START } from '../src/nav/index.mjs';
@@ -14,8 +14,11 @@ import { readPending, subjects } from './lib/subjects.mjs';
 
 export function sourceProblem(source) {
   const { path, part } = parseSource(source);
-  const found = existsSync(join(REPO, path)) || globSync(path, { cwd: REPO }).length > 0;
-  if (!found) return `the source ${path} does not exist`;
+  const file = statSync(join(REPO, path), { throwIfNoEntry: false });
+  if (file?.isDirectory()) return `the source ${path} is a folder; write ${join(path, '**')}`;
+  if (!file && globSync(path, { cwd: REPO }).length === 0) {
+    return `the source ${path} does not exist (write a folder like [id] as *)`;
+  }
   if (part === null) return null;
   const value = part.reduce(
     (one, key) => one?.[key],
@@ -24,12 +27,17 @@ export function sourceProblem(source) {
   return value === undefined ? `the source ${path} has no part "${part.join('.')}"` : null;
 }
 
+/** Tomorrow in UTC: the day a writer in Australia may already have. A later day would hide the page. */
+const lastDay = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
 export function problemsOf({ pages, known, pending, menu }) {
   const problems = [];
   const covered = new Map();
   for (const { slug, path, data } of pages) {
     if (slug === '') continue; // the home page only links to the guides
-    if (!dayOf(data.reviewed)) problems.push(`${path}: "reviewed" must be a day, like 2026-12-26`);
+    const day = dayOf(data.reviewed);
+    if (!day) problems.push(`${path}: "reviewed" must be a day, like 2026-12-26`);
+    else if (day > lastDay()) problems.push(`${path}: "reviewed" is in the future`);
     if (!(data.sources?.length > 0))
       problems.push(`${path}: "sources" must name the code it describes`);
     for (const source of data.sources ?? []) {
@@ -51,13 +59,17 @@ export function problemsOf({ pages, known, pending, menu }) {
     }
   }
   for (const [subject, file] of pending) {
-    if (!known.has(subject))
-      problems.push(`pending/${file}: "${subject}" does not exist any more; remove the line`);
-    else if (covered.has(subject))
+    if (covered.has(subject))
       problems.push(`pending/${file}: "${subject}" has a page now; remove the line`);
   }
   return problems;
 }
+
+/** Lines without a screen: it is gone, or its pull request is not merged yet. Named, never an error. */
+export const unknownPending = ({ known, pending }) =>
+  [...pending]
+    .filter(([subject]) => !known.has(subject))
+    .map(([subject, file]) => `${file}: ${subject}`);
 
 if (import.meta.main) {
   const pages = readPages();
@@ -68,6 +80,8 @@ if (import.meta.main) {
     ...GUIDES.flatMap((guide) => GROUPS[guide.id].flatMap((group) => group.items ?? [])),
   ]);
   const problems = problemsOf({ pages, known, pending, menu });
+  for (const line of unknownPending({ known, pending }))
+    console.warn(`docs: no such screen or module now, in pending/${line}`);
   if (problems.length > 0) {
     console.error(`docs: ${problems.length} problem(s). How to fix them: apps/docs/README.md`);
     for (const problem of problems) console.error(`  ${problem}`);

@@ -9,12 +9,12 @@ sources:
   - apps/seller/src/orders/seller-orders.tsx
 ---
 
-The **Orders** page shows every paid order of your store. Use it to answer new orders, see what to pack next, and tell Mondapac when an order is ready.
+The **Orders** page shows every paid order of your store. Use it to answer new orders, see what to pack next, and tell Mondapac when an order is ready. New to a word on this page? See [Words we use](/words/).
 
 - **Where:** in the menu of the seller panel, select **Orders**.
 - **Who can use it:** members of your team whose role lets them see orders.
 
-![The Orders page as a table, with the tabs for each state](../../../../assets/seller/orders-table.webp)
+![The Orders page as a table. Tabs for each status with a count. Each new order shows Needs your answer and the time left](../../../../assets/seller/orders-table.webp)
 
 ## What happens to an order
 
@@ -25,7 +25,7 @@ The **Orders** page shows every paid order of your store. Use it to answer new o
 | **Ready** | It is packed | Wait for the courier, or for the customer to collect it |
 | **Shipped** | The courier has it | Nothing |
 | **Delivered** | The customer has it | Nothing |
-| **Rejected**, **Expired** or **Cancelled** | The customer was refunded | Nothing. The units go back to your stock |
+| **Rejected**, **Expired** or **Cancelled** | The customer was refunded | Nothing. The items are added back to your stock |
 
 If your store's orders are accepted automatically, an order starts at **Preparing** and you skip the first step.
 
@@ -33,14 +33,22 @@ If your store's orders are accepted automatically, an order starts at **Preparin
 
 1. Select the **New orders** tab.
 2. Look at the time left. It is shown as, for example, "1 h 20 min left".
-3. Open the order and check that you have every item.
+3. Select the order number, for example MP-7K3D-9QXA-1, to open the order. Check that you have every item.
 4. Select **Accept order**. The customer is told that you accepted it.
 
 :::caution[Answer before the time runs out]
 If you do not answer in time, Mondapac cancels the order and refunds the customer.
 :::
 
-If you cannot supply the order, select **Reject order**, choose a reason, and select **Reject and refund**. The customer is refunded in full, the refund comes out of your earnings, and you cannot undo it.
+## Reject an order
+
+Reject an order only when you cannot supply it. You cannot undo this: the customer gets all the money back, and it comes out of your earnings.
+
+1. Open the order and select **Reject order**.
+2. Choose a reason.
+3. Select **Reject and refund**.
+
+If only some items are missing, accept the order and select **Mark unavailable** for those items instead.
 
 ## Mark an order ready
 
@@ -69,12 +77,12 @@ If the dates had run out while Sam was packing, Sam would open the order before 
 
 Select **Board** to see the orders as cards in columns, one column for each stage. It is useful on a screen in the kitchen or the packing room. Select **Table** to go back.
 
-![The same orders on the board](../../../../assets/seller/orders-board.webp)
+![The Orders page as a board. A column for each stage, and cards with the buttons Accept, Reject and Mark ready](../../../../assets/seller/orders-board.webp)
 
 ## Find an order
 
-- **By number:** type the whole order reference in the search box, for example `MP-7K3D-9QXA`. You cannot search by a product or a customer yet.
-- **By state:** select a tab, for example **Preparing** or **Closed**. **Closed** holds the rejected, expired and cancelled orders.
+- **By number:** type the whole order number in the search box (**Search by order reference**), for example `MP-7K3D-9QXA`. You cannot search by a product or a customer yet.
+- **By status:** select a tab, for example **Preparing** or **Closed**. **Closed** holds the rejected, expired and cancelled orders.
 - **By day:** select **Filter** and choose the dates the orders were paid.
 - **By size:** select **Sort**, then **Total**, to see the largest orders first.
 
@@ -90,5 +98,5 @@ Tick the orders you want, then open **Bulk action**:
 | You see | Why | What to do |
 | --- | --- | --- |
 | "This order has already moved on." | Somebody else changed it while your page was open | Reload the page |
-| "Your role cannot do this." | Your role has no permission for this step | Ask the Seller Owner to do it or to change your role |
+| "Your role cannot do this." | Your role has no permission for this step | Ask the owner of the store (role **Seller Owner**) to do it or to change your role |
 | "Too many wrong codes. This order is locked." | The pickup code was typed wrong too many times | Ask the customer to get a new code from their order, then reload the page |

@@ -7,3 +7,15 @@ const day = reviewed?.toLocaleDateString('en-AU', { day: 'numeric', month: 'long
 {generated && <p class="mp-reviewed">This page is made from the code at every build.</p>}
 {!generated && day && <p class="mp-reviewed">Checked against the platform on {day}.</p>}
 <Default><slot /></Default>
+
+<script>
+  // A picture opens in full size, because its text is too small to read on a phone.
+  for (const picture of document.querySelectorAll<HTMLImageElement>('.sl-markdown-content img')) {
+    const link = document.createElement('a');
+    link.href = picture.getAttribute('src') ?? '';
+    link.className = 'mp-picture';
+    link.title = 'Open the picture in full size';
+    picture.replaceWith(link);
+    link.append(picture);
+  }
+</script>

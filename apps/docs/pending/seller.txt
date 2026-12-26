@@ -69,3 +69,4 @@ seller:/tag-suggestions/new
 seller:/tasks
 seller:/value-suggestions
 seller:/value-suggestions/new
+seller:/sign-up/code

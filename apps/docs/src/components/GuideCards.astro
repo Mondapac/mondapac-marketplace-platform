@@ -13,4 +13,5 @@ const TEXT: Record<string, string> = {
 
 <CardGrid>
   {guides.map((guide) => <LinkCard title={guide.label} href={guide.href} description={TEXT[guide.id]} />)}
+  <LinkCard title="Words we use" href="/words/" description="Short meanings with an example: offer, pickup code, payout and more." />
 </CardGrid>

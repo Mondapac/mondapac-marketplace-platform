@@ -45,6 +45,11 @@
   --sl-color-accent-low: #1b2645;
   --sl-color-accent: #3d68e6;
   --sl-color-accent-high: #8fb0ff;
+  --sl-color-white: #e8ebf0;
+  --sl-color-gray-1: #e8ebf0;
+  --sl-color-gray-2: #c3c9d3;
+  --sl-color-gray-3: #98a1b0;
+  --sl-color-gray-4: #6b7484;
   --sl-color-gray-5: #2a303b;
   --sl-color-gray-6: #161a21;
   --sl-color-black: #0e1116;
@@ -184,9 +189,37 @@ header.header > div:first-child {
   overflow-wrap: anywhere;
 }
 
-/* With room for it, the name in the first column stays whole, so it can be read and copied. */
-@media (min-width: 50rem) {
-  .sl-markdown-content td:first-child > code:first-child {
-    overflow-wrap: break-word;
+/* A name with its meaning: the table always fits the page, and is a list on a phone. */
+.sl-markdown-content table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child) {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+}
+.sl-markdown-content table:has(td:first-child > code:first-child) th:first-child {
+  width: 40%;
+  min-width: 10rem;
+}
+@media (max-width: 50rem) {
+  .sl-markdown-content
+    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
+    :is(tbody, tr, td) {
+    display: block;
+  }
+  .sl-markdown-content
+    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
+    thead {
+    display: none;
+  }
+  .sl-markdown-content
+    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
+    td {
+    border: 0;
+    padding: 0.25rem 0;
+  }
+  .sl-markdown-content
+    table:has(td:first-child > code:first-child):has(th:nth-child(2):last-child)
+    tr {
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
   }
 }

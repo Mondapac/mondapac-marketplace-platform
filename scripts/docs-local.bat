@@ -17,7 +17,8 @@ call pnpm install --frozen-lockfile || goto :fail
 echo [2/3] Building the documentation (the first time takes a few minutes)
 call pnpm --filter "@mondapac/docs..." build || goto :fail
 echo [3/3] Starting the site
-start "" "http://localhost:3005"
+rem Opens the browser a few seconds later, when the site answers.
+start "" /b cmd /c "timeout /t 4 /nobreak >nul & start http://localhost:3005"
 echo To stop: close this window.
 call pnpm --filter @mondapac/docs start %EDITION% || goto :fail
 endlocal

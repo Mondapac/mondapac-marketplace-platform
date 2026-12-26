@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { contentPatterns, readAudience } from '../audience.mjs';
 import { withSwitchesOn } from '../pictures/switches.mjs';
-import { problemsOf } from '../scripts/check-docs.mjs';
+import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs.mjs';
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
@@ -75,10 +75,9 @@ test('every screen needs a page or a pending line, and a line that is no longer 
     problems({ pending: new Map([...given.pending, ['seller:/orders', 'seller.txt']]) }),
     /has a page now/,
   );
-  assert.match(
-    problems({ pending: new Map([...given.pending, ['seller:/old', 'seller.txt']]) }),
-    /does not exist any more/,
-  );
+  const early = { ...given, pending: new Map([...given.pending, ['seller:/new', 'seller.txt']]) };
+  assert.deepEqual(problemsOf(early), []);
+  assert.deepEqual(unknownPending(early), ['seller.txt: seller:/new']);
   assert.match(problems({ menu: new Set() }), /in no menu/);
   assert.match(
     problems({ pages: [{ ...page, data: { ...page.data, sources: ['no/such/file.ts'] } }] }),
@@ -92,6 +91,16 @@ test('every screen needs a page or a pending line, and a line that is no longer 
     problems({ pages: [{ ...page, data: { ...page.data, reviewed: undefined } }] }),
     /must be a day/,
   );
+  assert.match(
+    problems({ pages: [{ ...page, data: { ...page.data, reviewed: '2099-01-01' } }] }),
+    /in the future/,
+  );
+});
+
+test('a source that could never be touched is refused', () => {
+  assert.match(sourceProblem('apps/docs/scripts'), /is a folder/);
+  assert.equal(sourceProblem('apps/docs/scripts/**'), null);
+  assert.match(sourceProblem('apps/seller/app/(shell)/orders/[sellerOrderId]/*'), /does not exist/);
 });
 
 test('a page file becomes the address a person opens', () => {
@@ -139,6 +148,19 @@ test('.env.example: a comment describes its variable, and lines that follow shar
       ['LIMIT_A', '1', true, 'Two limits.'],
       ['LIMIT_B', '2', true, 'Two limits.'],
       ['ALONE', '', false, ''],
+    ],
+  );
+});
+
+test('.env.example: a sentence that names a variable is not a variable', () => {
+  const found = readEnvExample(
+    '# Optional, the engine. Off unless\n# ALLOWED=true. The file must exist.\n# ENGINE=none\n# ALLOWED=false\n',
+  );
+  assert.deepEqual(
+    found.map((one) => [one.name, one.example, one.description]),
+    [
+      ['ENGINE', 'none', 'The engine. Off unless ALLOWED=true. The file must exist.'],
+      ['ALLOWED', 'false', 'The engine. Off unless ALLOWED=true. The file must exist.'],
     ],
   );
 });

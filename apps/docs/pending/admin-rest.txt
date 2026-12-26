@@ -127,3 +127,4 @@ admin:/settings/tax/rates
 admin:/settings/wallet
 admin:/wallet/credit-requests
 admin:/wallet/credits
+admin:/settings/emails
