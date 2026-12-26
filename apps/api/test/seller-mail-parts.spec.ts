@@ -12,6 +12,7 @@ import {
   categoryMoveMail,
   certificateExpiryMail,
   missingDetailsMail,
+  taxCorrectionMail,
   topicSuggestionMail,
   variantRequestMail,
   type SellerMail,
@@ -57,6 +58,12 @@ function mails(): Readonly<Record<string, SellerMail>> {
     zone: 'Australia/Brisbane',
   };
   const tea = { productName: 'Loose black tea, 500 g', missingLabels: ['Origin', 'Caffeine'] };
+  const corrected = {
+    productCode: 'P-7K3D9Q',
+    name: 'Loose black tea, 500 g',
+    fromTaxCode: 'taxable',
+    toTaxCode: 'gst_free',
+  };
   const missing = { sellerName: 'Sam', products: [tea], productsPage: `${PANEL}/products` };
   return {
     'brand-proposal.approved': brandProposalMail(
@@ -203,6 +210,17 @@ function mails(): Readonly<Record<string, SellerMail>> {
         productCode: 'P-7K3D9Q',
         fromName: 'Tea',
         toName: 'Black tea',
+      },
+      NO_EDITED_TEXTS,
+    ),
+    'tax-correction': taxCorrectionMail({ products: [corrected] }, NO_EDITED_TEXTS),
+    'tax-correction:many': taxCorrectionMail(
+      {
+        products: [
+          { ...corrected, name: null },
+          { ...corrected, name: ODD },
+          ...Array.from({ length: 50 }, () => corrected),
+        ],
       },
       NO_EDITED_TEXTS,
     ),

@@ -276,7 +276,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         tenantId: market.tenantId,
         revisionId: decision.revisionId,
         outcome: decision.outcome,
-        publishKind: published ? 'reviewed' : null,
+        publishKind: published ? (decision.publishKind ?? 'reviewed') : null,
         reasonCode: decision.reasonCode,
         taxReason: decision.taxReason ?? null,
         requiredChecks: [...decision.requiredChecks],

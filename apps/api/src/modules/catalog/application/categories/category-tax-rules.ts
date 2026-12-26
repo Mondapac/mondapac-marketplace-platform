@@ -336,11 +336,17 @@ export async function spendTaxDraft(
   draft: CategoryTaxDraft,
 ): Promise<Result<ConsumedStepUp, TaxStepUpFailure>> {
   await deps.taxRules.deleteDraft(context.market, draft.id);
-  const spent = await deps.stepUp.consume(
-    context,
-    CATALOG_CATEGORY_TAX_STEP_UP,
-    taxDraftSubject(draft),
-  );
+  return spendTaxCode(deps, context, CATALOG_CATEGORY_TAX_STEP_UP, taxDraftSubject(draft));
+}
+
+/** Spends a two-step code of this admin given for exactly this subject, in the open unit. */
+export async function spendTaxCode(
+  deps: { readonly stepUp: StepUpProofConsumer },
+  context: CallContext,
+  actionKey: string,
+  subject: string,
+): Promise<Result<ConsumedStepUp, TaxStepUpFailure>> {
+  const spent = await deps.stepUp.consume(context, actionKey, subject);
   if (spent.ok) return ok(spent.value);
   const { error } = spent;
   if (

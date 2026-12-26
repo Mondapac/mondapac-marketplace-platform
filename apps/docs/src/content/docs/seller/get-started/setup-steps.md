@@ -58,7 +58,11 @@ If we are not in your area yet, your details are saved. You can send your applic
 
 ## Prepare your first products
 
-While you wait for an answer, you can already [add products](/seller/catalogue/add-a-product/) as drafts. Customers cannot see them. You send them for review after we approve your store.
+After you send your application, you can [get ready while you wait](/seller/get-started/submit/#get-ready-while-you-wait).
+
+:::note[Off by default]
+Adding products as drafts before we approve your store is built but switched off. When it is on, customers cannot see the drafts, and you send them for review after we approve your store.
+:::
 
 ## Example: a honey maker
 

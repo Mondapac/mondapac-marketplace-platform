@@ -2233,6 +2233,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['settled_at', 'state'],
     },
     'loyalty.activity_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['given'] },
+    'loyalty.point_corrections': { table: ['INSERT', 'SELECT'], columnUpdate: ['note'] },
+    'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
+    'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -2989,6 +2992,33 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.product_tax_acceptances': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['end_kind', 'ended_at', 'ended_by'],
+    },
+    // Tax section 1.6: what a correction says is written once; only its progress moves.
+    // DELETE reaches drafts only: triggers refuse the rest.
+    'catalog.product_tax_corrections': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'confirmed_at',
+        'finished_at',
+        'lease_expires_at',
+        'lease_holder',
+        'state',
+        'version',
+      ],
+    },
+    'catalog.product_tax_correction_items': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'handled_at',
+        'notice_attempts',
+        'notice_failed_at',
+        'notice_next_attempt_at',
+        'revision_id',
+        'seller_notified_at',
+        'skip_code',
+        'state',
+      ],
     },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
