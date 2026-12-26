@@ -23,16 +23,20 @@ const NOW = Temporal.Instant.from('2026-10-19T23:00:00Z');
 const clock = { now: () => NOW };
 const nowSeconds = NOW.epochMilliseconds / 1000;
 
-/** The test Markets, with Google sign-in configured for AU only. */
-function registry(): MarketRegistry {
+/** The test Markets, with Google sign-in configured for AU only, or for both with `zz`. */
+function registry(oneTap?: boolean, zz = false): MarketRegistry {
   const configs = new Map<MarketId, MarketConfig>(
     loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS),
   );
-  const au = configs.get(AU.marketId)!;
-  configs.set(AU.marketId, {
-    ...au,
-    identity: { ...au.identity, socialSignIn: { google: { redirectUri: REDIRECT } } },
-  });
+  const google = { redirectUri: REDIRECT, ...(oneTap === undefined ? {} : { oneTap }) };
+  for (const { marketId } of [AU, ZZ]) {
+    const config = configs.get(marketId)!;
+    const on = marketId === AU.marketId || zz;
+    configs.set(marketId, {
+      ...config,
+      identity: { ...config.identity, socialSignIn: on ? { google } : undefined },
+    });
+  }
   return new MarketRegistry(configs);
 }
 
@@ -227,7 +231,163 @@ describe('OidcSignInProviders (social sign-in, Google)', () => {
   });
 });
 
+describe('OidcSignInProviders (Google One Tap)', () => {
+  const secrets = new HmacFlowSecrets();
+  const secret = secrets.issue();
+  const nonce = secrets.oneTapNonce(secret, AU, 'google')!;
+  const redirectFlow = secrets.derive(secret, AU, 'google', 'sign-in')!;
+  const REJECTED = { ok: false, error: 'provider.rejected' };
+  const claims = (change: object = {}) => ({
+    iss: 'https://accounts.google.com',
+    aud: CLIENT.clientId,
+    azp: CLIENT.clientId,
+    sub: '1234567890',
+    email: 'shopper@example.com',
+    email_verified: true,
+    name: 'Ada Shopper',
+    picture: 'https://lh3.googleusercontent.com/a/x',
+    nonce,
+    iat: nowSeconds - 10,
+    exp: nowSeconds + 3600,
+    ...change,
+  });
+  /** Google with its key set; the token endpoint answers `idTokenOfCode`. */
+  const providersOf = (idTokenOfCode = '', markets = registry(true)) => {
+    const urls: string[] = [];
+    const fetchImpl: FetchLike = (url) => {
+      urls.push(url);
+      const body = url === GOOGLE_OIDC.tokenEndpoint ? { id_token: idTokenOfCode } : JWKS;
+      return Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify(body)) });
+    };
+    const providers = new OidcSignInProviders(markets, { googleSignIn: CLIENT }, clock, fetchImpl);
+    return { providers, urls };
+  };
+  const verify = (token: string) =>
+    providersOf().providers.verifyCredential(AU, 'google', token, nonce);
+
+  it('gives the client id only with the keys, the redirect URI and the Market switch', () => {
+    const clientId = (markets: MarketRegistry, googleSignIn: typeof CLIENT | null = CLIENT) =>
+      new OidcSignInProviders(markets, { googleSignIn }, clock).oneTapClientId(AU, 'google');
+    expect(clientId(registry(true))).toBe(CLIENT.clientId);
+    expect(clientId(registry(false))).toBeNull();
+    expect(clientId(registry())).toBeNull();
+    expect(clientId(registry(true), null)).toBeNull();
+    const { providers } = providersOf();
+    expect(providers.oneTapClientId(ZZ, 'google')).toBeNull();
+    expect(providers.oneTapClientId(AU, 'facebook')).toBeNull();
+  });
+
+  it('verifies a credential without asking the token endpoint, and keeps no name or picture', async () => {
+    const { providers, urls } = providersOf();
+    expect(await providers.verifyCredential(AU, 'google', idToken(claims()), nonce)).toEqual({
+      ok: true,
+      value: {
+        subject: '1234567890',
+        email: 'shopper@example.com',
+        // Ten minutes after `iat`, and the minute of clock skew.
+        deadFrom: NOW.add({ seconds: 650 }),
+      },
+    });
+    expect(urls).not.toContain(GOOGLE_OIDC.tokenEndpoint);
+  });
+
+  it('refuses every credential while the switch is off', async () => {
+    const { providers, urls } = providersOf('', registry(false));
+    const result = await providers.verifyCredential(AU, 'google', idToken(claims()), nonce);
+    expect(result.ok).toBe(false);
+    expect(urls).toEqual([]);
+  });
+
+  it.each([
+    ['another nonce', { nonce: 'replayed' }],
+    ['no nonce', { nonce: undefined }],
+    ['another audience', { aud: 'someone-else' }],
+    ['several audiences without azp', { aud: [CLIENT.clientId, 'x'], azp: undefined }],
+    ['another authorised party', { azp: 'someone-else' }],
+    ['another issuer', { iss: 'https://evil.example' }],
+    ['an expired token', { exp: nowSeconds - 120 }],
+    ['a token from the future', { iat: nowSeconds + 600 }],
+    ['a token without iat', { iat: undefined }],
+    ['a token older than ten minutes', { iat: nowSeconds - 700 }],
+    ['no subject', { sub: undefined }],
+  ])('rejects %s', async (_name, change) => {
+    expect(await verify(idToken(claims(change)))).toEqual(REJECTED);
+  });
+
+  it.each([
+    ['false', false],
+    ['missing', undefined],
+    ['a text', 'true'],
+  ])('never accepts an address whose email_verified is %s', async (_name, value) => {
+    expect((await verify(idToken(claims({ email_verified: value })))).ok).toBe(false);
+  });
+
+  it('never accepts a credential without an address', async () => {
+    expect((await verify(idToken(claims({ email: undefined })))).ok).toBe(false);
+  });
+
+  it('rejects another key, an unknown key id, alg none, an HMAC token and no token at all', async () => {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const hmacHead = `${part({ alg: 'HS256', kid: 'key-1' })}.${part(claims())}`;
+    const mac = createHmac('sha256', CLIENT.clientSecret).update(hmacHead).digest('base64url');
+    for (const token of [
+      idToken(claims(), other.privateKey),
+      idToken(claims(), privateKey, 'key-9'),
+      `${part({ alg: 'none', kid: 'key-1' })}.${part(claims())}.`,
+      `${hmacHead}.${mac}`,
+      'not-a-token',
+      '',
+    ]) {
+      expect(await verify(token)).toEqual(REJECTED);
+    }
+  });
+
+  it('keeps the two flows apart: neither accepts a token made for the other', async () => {
+    const ofRedirect = idToken(claims({ nonce: redirectFlow.nonce }));
+    expect(await verify(ofRedirect)).toEqual(REJECTED);
+    const exchanged = await providersOf(idToken(claims())).providers.exchange(
+      AU,
+      'google',
+      'c',
+      redirectFlow,
+    );
+    expect(exchanged).toEqual(REJECTED);
+  });
+
+  it('answers unavailable while the key set cannot be read', async () => {
+    const down = new OidcSignInProviders(registry(true), { googleSignIn: CLIENT }, clock, () =>
+      Promise.reject(new Error('ECONNRESET')),
+    );
+    expect(await down.verifyCredential(AU, 'google', idToken(claims()), nonce)).toEqual({
+      ok: false,
+      error: 'provider.unavailable',
+    });
+  });
+});
+
 describe('HmacFlowSecrets', () => {
+  it('derives the One Tap nonce per Market and provider, apart from the redirect flow', () => {
+    const own = new HmacFlowSecrets();
+    const secret = own.issue();
+    const nonce = own.oneTapNonce(secret, AU, 'google')!;
+    expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(own.oneTapNonce(secret, AU, 'google')).toBe(nonce);
+    const flow = own.derive(secret, AU, 'google', 'sign-in')!;
+    const others = [
+      secret,
+      flow.nonce,
+      flow.state,
+      flow.codeVerifier,
+      own.oneTapNonce(secret, ZZ, 'google'),
+      own.oneTapNonce(secret, AU, 'facebook'),
+      own.oneTapNonce(own.issue(), AU, 'google'),
+    ];
+    expect(others).not.toContain(nonce);
+    expect(own.oneTapNonce('short', AU, 'google')).toBeNull();
+    expect(own.oneTapHash(nonce)).toHaveLength(32);
+    expect(own.oneTapHash('short')).toBeNull();
+  });
+
   const secrets = new HmacFlowSecrets();
 
   it('derives independent values, different per Market, provider and intent', () => {

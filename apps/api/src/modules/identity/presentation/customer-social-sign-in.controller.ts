@@ -110,7 +110,8 @@ const queryString = (value: unknown): string | null => (typeof value === 'string
  * nonce (see `verifyProviderCallback`).
  *
  * - `GET social/providers`: the providers configured for the Market, for the storefront's
- *   buttons (empty: no button).
+ *   buttons (empty: no button), and Google's client id while its One Tap window is on
+ *   (`CustomerGoogleOneTapController`).
  * - `GET social/:provider/start?intent=sign-in|link`: sets the flow cookie and redirects to the
  *   provider. A provider not configured answers 404 `sign-in-provider.not-configured`.
  * - `GET social/:provider/callback`: the provider's redirect. Reads the customer session (for
@@ -147,7 +148,11 @@ export class CustomerSocialSignInController {
     const described = await this.describeSocialSignIn.execute(context, {});
     if (!described.ok) throw fail(503, 'access.unavailable');
     response.setHeader('Cache-Control', 'no-store');
-    return { providers: [...described.value.providers] };
+    const { providers, googleOneTapClientId } = described.value;
+    return {
+      providers: [...providers],
+      ...(googleOneTapClientId === null ? {} : { googleOneTapClientId }),
+    };
   }
 
   @Get(':provider/start')

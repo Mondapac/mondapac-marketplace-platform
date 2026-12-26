@@ -1,11 +1,12 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { AppConfig } from '../../../../platform/config/app-config';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import {
   SIGN_IN_PROVIDERS,
+  type CredentialIdentity,
   type ProviderExchangeFailure,
   type ProviderIdentity,
   type SignInProviderFlow,
@@ -46,6 +47,8 @@ const DESCRIPTORS: Readonly<Partial<Record<SignInProviderName, OidcProviderDescr
 
 /** Allowed clock difference for `exp` and `iat`. */
 const CLOCK_SKEW_SECONDS = 60;
+/** How long ago a credential that came through the browser may have been issued. */
+const CREDENTIAL_MAX_AGE_SECONDS = 10 * 60;
 /** How long fetched signing keys are used before they are fetched again. */
 const KEYS_TTL_MS = 60 * 60 * 1000;
 /** An unknown `kid` fetches the keys again at most this often (key rotation). */
@@ -56,6 +59,17 @@ interface OidcSettings {
   readonly client: ProviderClient;
   readonly redirectUri: string;
   readonly descriptor: OidcProviderDescriptor;
+  /** The Market switches the provider's One Tap window on. */
+  readonly oneTap: boolean;
+}
+
+/** The claims of an ID token that passed every check both flows share. */
+interface VerifiedClaims {
+  readonly subject: string;
+  readonly email: string;
+  /** `iat`, in seconds. */
+  readonly issuedAt: number;
+  readonly claims: Readonly<Record<string, unknown>>;
 }
 
 interface KeySet {
@@ -74,6 +88,10 @@ interface KeySet {
  * again for an unknown `kid` at most once a minute), `iss`, `aud` (and `azp` when there are
  * several audiences), `exp` and `iat` within a minute of the Clock, and the flow's `nonce`. The
  * client secret, the code, the tokens and the person's email or subject are never logged.
+ *
+ * A One Tap credential is an ID token that came through the browser. It passes the same checks with
+ * the One Tap nonce, and three more: any `azp` is our client, `email_verified` is true, and `iat` is
+ * at most ten minutes ago.
  */
 export class OidcSignInProviders implements SignInProviders {
   readonly #logger = new Logger('OidcSignInProviders');
@@ -155,25 +173,78 @@ export class OidcSignInProviders implements SignInProviders {
     if (answer.value.status !== 200 || !isRecord(body) || typeof body.id_token !== 'string') {
       return err('provider.rejected');
     }
-    return this.#verifyIdToken(market, provider, settings, body.id_token, flow);
+    const verified = await this.#verifyIdToken(
+      market,
+      provider,
+      settings,
+      body.id_token,
+      flow.nonce,
+    );
+    if (!verified.ok) return verified;
+    const { subject, email, claims } = verified.value;
+    return ok({
+      subject,
+      email,
+      emailVerified: claims.email_verified === true || claims.email_verified === 'true',
+    });
   }
 
+  oneTapClientId(market: MarketContext, provider: SignInProviderName): string | null {
+    const settings = this.#settings(market, provider);
+    return settings !== null && settings.oneTap ? settings.client.clientId : null;
+  }
+
+  async verifyCredential(
+    market: MarketContext,
+    provider: SignInProviderName,
+    credential: string,
+    nonce: string,
+  ): Promise<Result<CredentialIdentity, ProviderExchangeFailure>> {
+    const settings = this.#settings(market, provider);
+    if (settings === null || !settings.oneTap) return err('provider.unavailable');
+    const verified = await this.#verifyIdToken(market, provider, settings, credential, nonce);
+    if (!verified.ok) return verified;
+    const { subject, email, issuedAt, claims } = verified.value;
+    if (claims.azp !== undefined && claims.azp !== settings.client.clientId) {
+      return this.#rejected(market, provider, 'azp');
+    }
+    if (claims.email_verified !== true) return this.#rejected(market, provider, 'email-verified');
+    if (this.clock.now().epochMilliseconds / 1000 - issuedAt > CREDENTIAL_MAX_AGE_SECONDS) {
+      return this.#rejected(market, provider, 'age');
+    }
+    return ok({
+      subject,
+      email,
+      deadFrom: Temporal.Instant.fromEpochMilliseconds(
+        Math.ceil((issuedAt + CREDENTIAL_MAX_AGE_SECONDS + CLOCK_SKEW_SECONDS) * 1000),
+      ),
+    });
+  }
+
+  /** Logs why a token was refused (a fixed word, never a claim) and answers the one refusal. */
+  #rejected(
+    market: MarketContext,
+    provider: SignInProviderName,
+    reason: string,
+  ): Result<never, ProviderExchangeFailure> {
+    this.#logger.warn({
+      msg: 'identity.id-token.rejected',
+      provider,
+      reason,
+      marketId: market.marketId,
+    });
+    return err('provider.rejected');
+  }
+
+  /** The checks both flows share, on a token of `provider` for our client that carries `nonce`. */
   async #verifyIdToken(
     market: MarketContext,
     provider: SignInProviderName,
     { client: { clientId }, descriptor }: OidcSettings,
     token: string,
-    flow: SignInProviderFlow,
-  ): Promise<Result<ProviderIdentity, ProviderExchangeFailure>> {
-    const rejected = (reason: string): Result<never, ProviderExchangeFailure> => {
-      this.#logger.warn({
-        msg: 'identity.id-token.rejected',
-        provider,
-        reason,
-        marketId: market.marketId,
-      });
-      return err('provider.rejected');
-    };
+    nonce: string,
+  ): Promise<Result<VerifiedClaims, ProviderExchangeFailure>> {
+    const rejected = (reason: string) => this.#rejected(market, provider, reason);
     const parts = token.split('.');
     if (parts.length !== 3) return rejected('format');
     const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
@@ -203,16 +274,12 @@ export class OidcSignInProviders implements SignInProviders {
       return rejected('exp');
     if (typeof claims.iat !== 'number' || claims.iat - CLOCK_SKEW_SECONDS > now)
       return rejected('iat');
-    if (claims.nonce !== flow.nonce) return rejected('nonce');
+    if (claims.nonce !== nonce) return rejected('nonce');
     if (typeof claims.sub !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) {
       return rejected('sub');
     }
     if (typeof claims.email !== 'string') return rejected('email');
-    return ok({
-      subject: claims.sub,
-      email: claims.email,
-      emailVerified: claims.email_verified === true || claims.email_verified === 'true',
-    });
+    return ok({ subject: claims.sub, email: claims.email, issuedAt: claims.iat, claims });
   }
 
   /** The provider's signing key by `kid`; null when the set has none; 'unavailable' when unreachable. */
@@ -259,8 +326,11 @@ export class OidcSignInProviders implements SignInProviders {
     const client = this.#clients[provider];
     const descriptor = DESCRIPTORS[provider];
     if (client === undefined || descriptor === undefined) return null;
-    const redirectUri = this.markets.get(market.marketId).identity.socialSignIn?.[provider]
-      ?.redirectUri;
-    return redirectUri === undefined ? null : { client, redirectUri, descriptor };
+    const { socialSignIn } = this.markets.get(market.marketId).identity;
+    const redirectUri = socialSignIn?.[provider]?.redirectUri;
+    if (redirectUri === undefined) return null;
+    // Only Google has a One Tap window; a provider added to this adapter starts without one.
+    const oneTap = provider === 'google' && socialSignIn?.google?.oneTap === true;
+    return { client, redirectUri, descriptor, oneTap };
   }
 }

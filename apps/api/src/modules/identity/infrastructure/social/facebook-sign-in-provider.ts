@@ -5,6 +5,7 @@ import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { AppConfig } from '../../../../platform/config/app-config';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type {
+  CredentialIdentity,
   ProviderExchangeFailure,
   ProviderIdentity,
   SignInProviderFlow,
@@ -88,6 +89,15 @@ export class FacebookSignInProvider implements SignInProviders {
       code_challenge_method: 'S256',
     }).toString();
     return url.toString();
+  }
+
+  /** Facebook has no One Tap window. */
+  oneTapClientId(): null {
+    return null;
+  }
+
+  verifyCredential(): Promise<Result<CredentialIdentity, ProviderExchangeFailure>> {
+    return Promise.resolve(err('provider.unavailable'));
   }
 
   async exchange(

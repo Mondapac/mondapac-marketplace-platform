@@ -1,4 +1,4 @@
-import type { MarketContext, Result } from '@mondapac/shared-kernel';
+import type { MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 
 /** The sign-in providers a customer may use (social sign-in). Others are added here by name. */
 export const SIGN_IN_PROVIDERS = ['google', 'facebook'] as const;
@@ -36,6 +36,16 @@ export interface SignInProviderFlowSecrets {
   ): SignInProviderFlow | null;
   /** Whether a presented state equals the flow's, compared in constant time. */
   stateMatches(flow: SignInProviderFlow, presented: string): boolean;
+  /**
+   * Google One Tap: the nonce of a presented secret, under a label of its own, so it is never the
+   * nonce of a redirect flow. Null when the secret does not have a secret's shape.
+   */
+  oneTapNonce(secret: string, market: MarketContext, provider: SignInProviderName): string | null;
+  /**
+   * The SHA-256 (32 bytes) under which a One Tap nonce or ticket is stored, or null when the value
+   * has neither's shape. A ticket is a value of {@link issue}.
+   */
+  oneTapHash(value: string): Uint8Array | null;
 }
 
 /** Nest token of the {@link SignInProviderFlowSecrets}. */
@@ -56,6 +66,18 @@ export interface ProviderIdentity {
  * check (`provider.rejected`), or the provider could not be reached (`provider.unavailable`).
  */
 export type ProviderExchangeFailure = 'provider.rejected' | 'provider.unavailable';
+
+/** A person proved by a credential the browser presented, always with a verified email. */
+export interface CredentialIdentity {
+  /** The provider's stable id of the person (`sub`); never shown, logged or put in an event. */
+  readonly subject: string;
+  readonly email: string;
+  /**
+   * From this instant on the credential fails its age check on every node, clock difference
+   * included: its single-use mark must be kept at least until then.
+   */
+  readonly deadFrom: Temporal.Instant;
+}
 
 /**
  * The sign-in providers of a Market. A provider is configured for a Market when the server holds
@@ -80,6 +102,23 @@ export interface SignInProviders {
     code: string,
     flow: SignInProviderFlow,
   ): Promise<Result<ProviderIdentity, ProviderExchangeFailure>>;
+  /**
+   * The public client id for the provider's One Tap window, or null: the provider is not configured,
+   * has no such window, or the Market does not switch it on (`oneTap`; missing means off).
+   */
+  oneTapClientId(market: MarketContext, provider: SignInProviderName): string | null;
+  /**
+   * Proves who is behind a credential (an ID token) that came through the browser: every check of
+   * {@link exchange}, an email the provider verified, and an issue time at most ten minutes ago.
+   * `nonce` is the One Tap nonce, so a redirect flow's token fails here and the other way round.
+   * It does not make the credential single-use: the caller marks the nonce as used.
+   */
+  verifyCredential(
+    market: MarketContext,
+    provider: SignInProviderName,
+    credential: string,
+    nonce: string,
+  ): Promise<Result<CredentialIdentity, ProviderExchangeFailure>>;
 }
 
 /** Nest token of the {@link SignInProviders}. */

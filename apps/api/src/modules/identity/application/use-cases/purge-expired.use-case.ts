@@ -11,6 +11,7 @@ import type { CreditConfirmationRepository } from '../ports/credit-confirmation.
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
+import type { OneTapTokenRepository } from '../ports/one-tap-token.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
 import type { SellerSignUpRequestRepository } from '../ports/seller-sign-up-request.repository';
 import type { SessionRepository } from '../ports/session.repository';
@@ -52,6 +53,8 @@ export interface PurgeExpiredOutput {
   readonly creditCodes?: number;
   /** Guest sign-up 1.2: source rows past their 34 days, rolled up or not. */
   readonly signUpSources?: number;
+  /** Guest sign-up phase 4: used One Tap nonces and confirm tickets past their time. */
+  readonly oneTapTokens?: number;
 }
 
 export type PurgeExpiredFailure = { readonly code: 'access.denied' };
@@ -81,6 +84,8 @@ export interface PurgeExpiredDependencies {
   readonly creditConfirmations?: CreditConfirmationRepository;
   /** Guest sign-up 1.2: where accounts were created (absent in tests that predate it). */
   readonly signUpSources?: SignUpSourceRepository;
+  /** Guest sign-up phase 4: the One Tap nonces and tickets (absent in tests that predate them). */
+  readonly oneTapTokens?: OneTapTokenRepository;
 }
 
 const logger = new Logger('PurgeExpired');
@@ -99,7 +104,8 @@ const logger = new Logger('PurgeExpired');
  *   dispatched, once older than their kind's lifetime from Market configuration (slice 7b, Ali's
  *   ruling 4; a kind without a configured lifetime is left alone);
  * - where accounts were created, 34 days after their UTC day, also when the daily roll-up never
- *   counted them (guest sign-up PR 1.2).
+ *   counted them (guest sign-up PR 1.2);
+ * - used One Tap nonces and confirm tickets past their time (guest sign-up phase 4).
  *
  * Each statement runs in its own short unit. Rule `system`: run by the hourly job only.
  */
@@ -256,7 +262,16 @@ export class PurgeExpired extends UseCase<
         : await unitOfWork.run(market, async () =>
             ok(await creditConfirmations.purgeExpired(market, now)),
           );
+    // Also where the Market has One Tap off now: a ticket holds an address.
+    const oneTapTokens = this.deps.oneTapTokens;
+    const purgedOneTap =
+      oneTapTokens === undefined
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(await oneTapTokens.purgeExpired(market, now)),
+          );
     return ok({
+      ...(purgedOneTap === null ? {} : { oneTapTokens: purgedOneTap.ok ? purgedOneTap.value : 0 }),
       ...(purgedSources === null
         ? {}
         : { signUpSources: purgedSources.ok ? purgedSources.value : 0 }),

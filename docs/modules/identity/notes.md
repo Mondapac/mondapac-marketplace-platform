@@ -659,6 +659,43 @@ the API: the test data loaders use them, and links in mails already sent must wo
 - Deploy: every API node with PR 1.1 first, then the seller panel, then the buyer site. A `/sell` page opened
   before the deploy fails its send once ("Please try again") and works after a reload.
 
+## Google One Tap: the API (guest sign-up PR 4.1b, 2026-12-26)
+
+Built and switched off. It is on for a Market only with all of: `identity.socialSignIn.google.oneTap: true`, the
+server's Google keys, `google.redirectUri`, and the admin's Google switch. Every route asks again, so switching off also
+stops what is under way (404 `sign-in-provider.not-configured`). `GET .../social/providers` carries
+`googleOneTapClientId` only while it is on.
+
+| Route (`POST identity/customer/social/google/one-tap...`) | Body | Answer |
+|---|---|---|
+| `/start` | none | 200 `one-tap.started` + `nonce`; sets the flow cookie; stores nothing |
+| `` (the root) | `{credential}` | 200 `signed-in` + `csrfToken` and the session, `link-required`, or `confirm-needed` + `windowSeconds` and the ticket cookie |
+| `/confirm` | optional `source` (`other`), `arm` | 200 `signed-in` + `created` + `csrfToken` and the session, or `link-required` |
+| `/dismiss` ("Not now") | none | 204; deletes the ticket, also when One Tap is off |
+
+- Refusals: 400 `one-tap.rejected` (any doubt about the credential, a second use included: start again), 400
+  `one-tap.expired` (confirm: start again), 403 `account.disabled`, 409 `session.exists`, 413 above 4 KiB, 503 (try
+  again; the cookies stay). The log line has the exact internal code.
+- Cookies `__Host-one-tap-customer-<Market>` (the secret the nonce is derived from) and
+  `__Host-one-tap-ticket-customer-<Market>` (the ticket), both `SameSite=Strict`, 10 minutes.
+- No account exists before `/confirm`. An address that has an account is never connected: `link-required`.
+- A credential works once and for 10 minutes after Google issued it (table `identity.one_tap_tokens`). A credential of
+  the redirect flow fails here and the other way round: the two nonces are derived under different labels.
+- The credential, nonce, ticket, address and Google id are in no log and no error, and in no answer except the nonce of
+  `/start`. Google's name and picture are not stored.
+
+For the site (PR 4.1c):
+
+- The relay must send the customer session cookie, if there is one, to `/start`, the root and `/confirm`, or refuse such
+  a request itself. The API cannot see a session the relay holds back, and `session.exists` protects it from being
+  replaced.
+- The relay's strict same-origin check is part of the design: the API checks `Origin` and `Sec-Fetch-Site` as for every
+  customer route, which lets a request with neither header through.
+- The page shows the address of the confirm step from the credential it already holds; the API never answers it.
+- Send `source: 'other'` and the browser's `arm` with `/confirm`, neither under Global Privacy Control.
+- Deploy: the migration, every API node and the worker, then the site; the Market switch last.
+- The page of the buyer documentation, marked "Off by default", comes with 4.1c.
+
 ## Forms with credentials
 
 - Every form in a file with a password, one-time code or email field says `method="post"`, or hands a server
