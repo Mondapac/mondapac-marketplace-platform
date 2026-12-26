@@ -26,7 +26,7 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 
 | Field      | Meaning                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `lock`     | Why nobody may edit it: `data` (labels of values), `safety`, `shared`, `condition` (a promise or limit); `null` = editable                                         |
+| `lock`     | Why nobody may edit it: `data` (labels of values), `safety`, `shared` (said by several mails, or the layout goes by its words), `condition` (a promise or limit); `null` = editable                                         |
 | `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
 | `optional` | Left out when its value is empty (tracking number); a text, when a slot it must keep has no value (the reason of an admin)                                         |

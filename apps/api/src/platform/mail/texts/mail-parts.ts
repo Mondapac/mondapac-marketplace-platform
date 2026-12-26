@@ -29,8 +29,8 @@ export type MailPartType = TextPartType | ValuePartType | NotePartType;
 
 /**
  * Why nobody may edit a part: `data` is the label of a value of the platform, `safety` a sentence
- * that protects the reader, `shared` a sentence that several mails say in the same words, `condition` a
- * promise or a limit that the buyer may hold us to, or, to a seller, what a certificate
+ * that protects the reader, `shared` a sentence that several mails say in the same words, or one
+ * the layout goes by, `condition` a promise or a limit that the buyer may hold us to, or, to a seller, what a certificate
  * counts for, what happens to a product and what we check.
  */
 export type MailPartLock = 'data' | 'safety' | 'shared' | 'condition';
