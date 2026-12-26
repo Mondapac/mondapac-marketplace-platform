@@ -45,17 +45,27 @@ describe('clearDevCache', () => {
     expect(existsSync(cache)).toBe(false);
   });
 
-  it('deletes the cache when the lock file is unreadable', () => {
-    lock('{');
+  it.each([
+    ['damaged', '{'],
+    ["a stale one with this process's own pid", JSON.stringify({ pid: process.pid })],
+  ])('deletes the cache when the lock file is %s', (_name, content) => {
+    lock(content);
     clearDevCache(app, warn);
     expect(existsSync(cache)).toBe(false);
   });
 
   it('keeps the cache of a dev server that still runs, and says so', () => {
-    lock(JSON.stringify({ pid: process.pid, port: 3003 }));
+    lock(JSON.stringify({ pid: process.ppid, port: 3003 }));
     clearDevCache(app, warn);
     expect(existsSync(cache)).toBe(true);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('another dev server'));
+  });
+
+  it('keeps the cache when the lock file cannot be read', () => {
+    mkdirSync(join(app, '.next/dev/lock')); // Reading a directory fails (EISDIR), like a locked file.
+    clearDevCache(app, warn);
+    expect(existsSync(cache)).toBe(true);
+    expect(warn).toHaveBeenCalledOnce();
   });
 });
 

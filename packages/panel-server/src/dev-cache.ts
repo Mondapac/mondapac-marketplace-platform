@@ -1,16 +1,20 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** The process that holds Next.js's dev lock file, when it still runs. */
-function runningDevServer(devDir: string): number | undefined {
+/** Whether another dev server of this app still runs, by Next.js's dev lock file. */
+function devServerRuns(devDir: string): boolean {
   try {
     const { pid } = JSON.parse(readFileSync(join(devDir, 'lock'), 'utf8')) as { pid?: unknown };
-    if (typeof pid !== 'number' || pid <= 0) return undefined;
+    // Our own pid is a stale lock: Next.js has not started here yet.
+    if (typeof pid !== 'number' || pid <= 0 || pid === process.pid) return false;
     process.kill(pid, 0); // Sends nothing: it only throws when there is no such process.
-    return pid;
+    return true;
   } catch (error) {
-    // EPERM: the process runs under another user. Anything else: no lock, or a dead process.
-    return (error as NodeJS.ErrnoException).code === 'EPERM' ? 0 : undefined;
+    // No lock file, a damaged one, or a dead process. Any other error (a lock that Windows does not
+    // let us read, a process of another user) can mean a live server.
+    if (error instanceof SyntaxError) return false;
+    const { code } = error as NodeJS.ErrnoException;
+    return code !== 'ENOENT' && code !== 'ESRCH';
   }
 }
 
@@ -31,7 +35,7 @@ export function clearDevCache(
   const devDir = join(appDir, '.next', 'dev');
   const cache = join(devDir, 'cache', 'turbopack');
   const byHand = `If pages keep reloading, stop the server, delete ${cache} and start it again.`;
-  if (runningDevServer(devDir) !== undefined) {
+  if (devServerRuns(devDir)) {
     warn(`The old build cache stays: another dev server seems to use it. ${byHand}`);
     return;
   }
