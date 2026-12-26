@@ -15,6 +15,9 @@ export interface FoundAddress {
   readonly postcode: string;
 }
 
+/** How long the browser waits for an answer: a stalled connection must not hold the page. */
+export const ANSWER_TIMEOUT_MS = 10_000;
+
 /** What a browser calls each address field. */
 export const AUTOCOMPLETE: Readonly<Record<string, string>> = {
   line1: 'address-line1',
@@ -63,6 +66,10 @@ export function filled(
   return next;
 }
 
+/** The unit line: the one field a found address says nothing about. */
+export const unitKey = (format: AddressFormat): string | undefined =>
+  keyFor(format, 'address-line2');
+
 export type LookupProblem = 'throttled' | 'failed';
 type Answer<T> =
   { readonly ok: true; readonly body: T } | { readonly ok: false; readonly problem: LookupProblem };
@@ -76,6 +83,7 @@ async function ask<T>(route: 'search' | 'keep', q: string): Promise<Answer<T>> {
       body: JSON.stringify({ q }),
       credentials: 'same-origin',
       cache: 'no-store',
+      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
     });
     if (response.ok) return { ok: true, body: (await response.json()) as T };
     return { ok: false, problem: response.status === 429 ? 'throttled' : 'failed' };

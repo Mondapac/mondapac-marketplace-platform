@@ -110,7 +110,10 @@ const pickFirst = async () => {
   type('12 exam');
   fireEvent.click((await screen.findAllByRole('option', { name: /^12 Example Street/ }))[0]!);
 };
-const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+const value = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label).value;
+const UNIT = /^Apartment, suite or unit/;
+const typeIn = (label: string | RegExp, text: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 const puts = () => call.mock.calls.filter(([method]) => method === 'PUT');
 
@@ -192,7 +195,7 @@ describe('the address search of the setup', () => {
     expect(await screen.findByText(/can't search addresses right now/)).toBeTruthy();
     search = () => new Response('{}', { status: 429 });
     type('nowhere 2');
-    expect(await screen.findByText(/Too many searches/)).toBeTruthy();
+    expect(await screen.findByText(/can't search again yet/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Enter the address myself' })).toBeTruthy();
   });
 
@@ -215,6 +218,53 @@ describe('the address search of the setup', () => {
     expect(puts()).toEqual([]);
     act(() => answer(Response.json({ place: EXAMPLE })));
     await screen.findByText(/^Filled in/);
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+  });
+
+  it('keeps a unit typed while the picked address is on its way, and asks to check it', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    keep = () => new Promise<Response>((done) => (answer = done));
+    show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
+    await pickFirst();
+    typeIn(UNIT, 'Shop 3');
+    act(() => answer(Response.json({ place: EXAMPLE })));
+    expect(await screen.findByText(/Check that "Shop 3" is still right/)).toBeTruthy();
+    expect(value(UNIT)).toBe('Shop 3');
+    expect(value('Street address')).toBe('12 Example Street');
+  });
+
+  it('drops a pick that is still on its way when the address is typed by hand', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    keep = () => new Promise<Response>((done) => (answer = done));
+    show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
+    await pickFirst();
+    typeIn('Street address', '7 King Street');
+    expect(screen.queryByText('Filling in the address…')).toBeNull();
+    await act(async () => {
+      answer(Response.json({ place: EXAMPLE }));
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(value('Street address')).toBe('7 King Street');
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+  });
+
+  it('holds the first save when the box has a text nobody picked', async () => {
+    show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
+    type('12 exam');
+    save();
+    expect(await screen.findByText(/You didn't pick an address/)).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(router.push).not.toHaveBeenCalled();
+    save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
+  it('does not hold a save after the fields were typed in', async () => {
+    show({ ...file, address: { ...KEPT, line1: '1 Queen Street' } });
+    type('nowhere');
+    typeIn('Street address', '7 King Street');
     save();
     await waitFor(() => expect(puts()).toHaveLength(1));
   });

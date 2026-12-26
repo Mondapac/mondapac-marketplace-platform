@@ -14,6 +14,7 @@ import { useAreaAnswer } from './use-area-answer.ts';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
 
+type Prefix = 'address' | 'registeredAddress';
 type Fields = FormDescriptors['address']['fields'];
 
 const isInput = (path: string) =>
@@ -80,6 +81,10 @@ export function AddressForm({
   const [tried, setTried] = useState(false);
   // The addresses picked in a search that are not in the fields yet: a save waits for them.
   const [filling, setFilling] = useState<ReadonlySet<string>>(new Set());
+  // The addresses whose search box holds a text nobody picked: a save would take the fields below
+  // it, so the first try says that instead.
+  const unpicked = useRef(new Set<Prefix>());
+  const [held, setHeld] = useState<{ prefix: Prefix; times: number } | null>(null);
   const waiting = pending || filling.size > 0;
   const postcode = (address[postcodeField] ?? '').trim();
   const whole = postcode !== '' && new RegExp(postcodePattern, 'u').test(postcode);
@@ -101,10 +106,10 @@ export function AddressForm({
   const unresolved = result !== null && !result.outside && result.timezone === null;
 
   function renderAddress(
-    prefix: 'address' | 'registeredAddress',
+    prefix: Prefix,
     values: AddressValues,
     update: (next: AddressValues) => void,
-    searchLabel: string,
+    texts: { readonly label: string; readonly byHandLabel: string },
   ) {
     return (
       <AddressFields
@@ -119,9 +124,20 @@ export function AddressForm({
           const message = problem?.fields[`${prefix}.${key}`];
           return message === undefined ? undefined : t(message);
         }}
-        searchLabel={searchOn ? searchLabel : null}
+        search={
+          searchOn
+            ? {
+                ...texts,
+                held: held?.prefix === prefix ? held.times : 0,
+                onBusy: (busy) => markFilling(prefix, busy),
+                onUnpicked: (is) => {
+                  if (is) unpicked.current.add(prefix);
+                  else unpicked.current.delete(prefix);
+                },
+              }
+            : null
+        }
         tried={tried}
-        onBusy={(busy) => markFilling(prefix, busy)}
       />
     );
   }
@@ -139,6 +155,15 @@ export function AddressForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (waiting) return;
+    const typed = { address, registeredAddress: registered };
+    const stray = [...unpicked.current].find((prefix) =>
+      Object.values(typed[prefix]).some((value) => value !== ''),
+    );
+    if (stray !== undefined) {
+      unpicked.current.delete(stray);
+      setHeld((before) => ({ prefix: stray, times: (before?.times ?? 0) + 1 }));
+      return;
+    }
     setTried(true);
     void guard.run(current !== savedAs, persist);
   }
@@ -185,7 +210,10 @@ export function AddressForm({
       {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card title={t('sellers.address.title')}>
-        {renderAddress('address', address, setAddress, t('sellers.address.search.label'))}
+        {renderAddress('address', address, setAddress, {
+          label: t('sellers.address.search.label'),
+          byHandLabel: t('sellers.address.search.by-hand'),
+        })}
         {hint === undefined || storeZone === null ? null : choosingZone || zoneError ? (
           <Select
             name="timezone"
@@ -214,7 +242,30 @@ export function AddressForm({
             ) : null}
           </div>
         )}
-        <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
+        {hint === undefined || storeZone === null ? null : (
+          <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
+        )}
+        {result?.outside && current === savedAs ? (
+          <Banner tone="attention" title={t('sellers.address.outside-title')}>
+            {t('sellers.address.outside-body')}
+          </Banner>
+        ) : null}
+        {unresolved && current === savedAs ? (
+          <Banner tone="attention" title={t('sellers.address.unresolved-title')}>
+            {t('sellers.address.unresolved-body')}
+          </Banner>
+        ) : null}
+        {result && !result.outside && result.timezone && current === savedAs ? (
+          <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
+        ) : null}
+        {areaAnswer === 'open' ? (
+          <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
+        ) : null}
+        {areaAnswer === 'not-yet' ? (
+          <Banner tone="attention" title={t('sellers.address.outside-title')}>
+            {t('sellers.address.outside-before-save')}
+          </Banner>
+        ) : null}
       </Card>
       <CheckboxRow
         label={t('sellers.address.different')}
@@ -223,41 +274,20 @@ export function AddressForm({
         onChange={(event) => {
           setDiffers(event.target.checked);
           markFilling('registeredAddress', false);
+          unpicked.current.delete('registeredAddress');
+          setHeld(null);
           clear(...fields.map((field) => `registeredAddress.${field.key}`));
         }}
       />
       {differs ? (
         <Card title={t('sellers.address.registered-title')}>
-          {renderAddress(
-            'registeredAddress',
-            registered,
-            setRegistered,
-            t('sellers.address.search.registered-label'),
-          )}
+          {renderAddress('registeredAddress', registered, setRegistered, {
+            label: t('sellers.address.search.registered-label'),
+            byHandLabel: t('sellers.address.search.registered-by-hand'),
+          })}
         </Card>
       ) : null}
-      {result?.outside && current === savedAs ? (
-        <Banner tone="attention" title={t('sellers.address.outside-title')}>
-          {t('sellers.address.outside-body')}
-        </Banner>
-      ) : null}
-      {unresolved && current === savedAs ? (
-        <Banner tone="attention" title={t('sellers.address.unresolved-title')}>
-          {t('sellers.address.unresolved-body')}
-        </Banner>
-      ) : null}
-      {result && !result.outside && result.timezone && current === savedAs ? (
-        <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
-      ) : null}
-      {areaAnswer === 'open' ? (
-        <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
-      ) : null}
-      {areaAnswer === 'not-yet' ? (
-        <Banner tone="attention" title={t('sellers.address.outside-title')}>
-          {t('sellers.address.outside-before-save')}
-        </Banner>
-      ) : null}
-      <StepActions step="address" pending={waiting} />
+      <StepActions step="address" pending={pending} waiting={filling.size > 0} />
     </form>
   );
 }

@@ -291,8 +291,9 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   a picked one fills street, suburb, region and postcode, and a line says the address in words. There is no map. The
   fields of an empty address wait behind "Enter the address myself"; they open by that button, a pick or a save. They
   stay editable, and typing by hand always works: with no search in the panel, no result, a failure or a limit. The unit
-  line is never touched. The registered address has the same search.
-- **The area, before the save.** As soon as the pickup postcode is whole the page says "We take new stores in your
+  line is never touched. A text in the search box that nobody picked holds the first save, which would take the fields
+  below it, and the box says so. The registered address has the same search.
+- **The area, before the save.** As soon as the pickup postcode is whole the pickup card says, under the store time, "We take new stores in your
   area." or "We're not in your area yet." The save still decides; no other area is ever named.
 
 **3.1a S7 Settings card: minimum order (D 18, slice 20; Reza).** Built from existing `Card`, `Field`, `Input`

@@ -15,8 +15,8 @@ import {
 } from './address-lookup.ts';
 
 type Note =
-  | { readonly kind: 'none' | 'filling' | 'not-filled' | LookupProblem }
-  | { readonly kind: 'filled'; readonly address: string };
+  | { readonly kind: 'none' | 'filling' | 'not-filled' | 'not-picked' | LookupProblem }
+  | { readonly kind: 'filled'; readonly address: string; readonly unit: string };
 
 /**
  * Finds a street address while the seller types, and hands over the one that is picked. The search
@@ -24,13 +24,23 @@ type Note =
  */
 export function AddressSearch({
   label,
+  edits,
+  held,
   onBusy,
+  onUnpicked,
   onPicked,
 }: {
   readonly label: string;
+  /** Rises when a field that a pick fills is typed in: a pick still on its way is dropped. */
+  readonly edits: number;
+  /** Rises when a save was held for a text nobody picked: the box says so and takes the focus. */
+  readonly held: number;
   /** A picked address is on its way: a save has to wait for it. */
   readonly onBusy: (busy: boolean) => void;
-  readonly onPicked: (found: FoundAddress | null) => void;
+  /** Whether the box holds a text that was typed and not picked. */
+  readonly onUnpicked: (unpicked: boolean) => void;
+  /** Answers the unit that stays in the fields beside the picked address. */
+  readonly onPicked: (found: FoundAddress | null) => string;
 }) {
   const t = useTranslations();
   const [text, setText] = useState('');
@@ -42,6 +52,8 @@ export function AddressSearch({
   const round = useRef(0);
   /** The text the suggestions are about: coming back to the field does not search again. */
   const answered = useRef('');
+  const picking = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(
     () => () => {
@@ -51,13 +63,38 @@ export function AddressSearch({
     [],
   );
 
+  function busy(now: boolean) {
+    picking.current = now;
+    onBusy(now);
+  }
+
+  // Only an edit drops the pick.
+  useEffect(() => {
+    if (!picking.current) return;
+    round.current += 1;
+    busy(false);
+    setNote(null);
+  }, [edits]);
+
+  useEffect(() => {
+    if (held === 0) return;
+    clearTimeout(timer.current);
+    round.current += 1;
+    // The focus must not search again: its list would cover the message.
+    answered.current = text.trim();
+    setSearching(false);
+    setFound([]);
+    setNote({ kind: 'not-picked' });
+    box.current?.querySelector('input')?.focus();
+  }, [held]);
+
   function search(typed: string) {
     const query = typed.trim();
     if (query === answered.current) return;
     answered.current = query;
     clearTimeout(timer.current);
     const mine = (round.current += 1);
-    onBusy(false);
+    busy(false);
     setNote(null);
     if (query.length < MIN_SEARCH) {
       setFound([]);
@@ -87,24 +124,28 @@ export function AddressSearch({
     setFound([]);
     setSearching(false);
     setNote({ kind: 'filling' });
-    onBusy(true);
+    busy(true);
+    onUnpicked(false);
     void keepAddress(picked).then((kept) => {
       if (mine !== round.current) return;
-      onBusy(false);
+      busy(false);
+      const unit = onPicked(kept);
       setNote(
-        kept === null ? { kind: 'not-filled' } : { kind: 'filled', address: foundLine(kept) },
+        kept === null ? { kind: 'not-filled' } : { kind: 'filled', address: foundLine(kept), unit },
       );
-      onPicked(kept);
     });
   }
 
   return (
     // Enter in the search box never sends the step.
-    <div onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}>
+    <div ref={box} onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}>
       <SuggestField
         label={label}
         value={text}
-        onChange={setText}
+        onChange={(typed) => {
+          setText(typed);
+          onUnpicked(typed.trim() !== '');
+        }}
         onSearch={search}
         onPick={(option) => pick(option.value)}
         options={found.map((place) => ({
@@ -129,7 +170,9 @@ function SearchNote({ note }: { readonly note: Note }) {
     case 'filled':
       return (
         <FieldStatus tone="success">
-          {t('sellers.address.search.filled', { address: note.address })}
+          {note.unit === ''
+            ? t('sellers.address.search.filled', { address: note.address })
+            : t('sellers.address.search.filled-unit', { address: note.address, unit: note.unit })}
         </FieldStatus>
       );
     case 'filling':
@@ -138,6 +181,8 @@ function SearchNote({ note }: { readonly note: Note }) {
       return <FieldStatus tone="info">{t('sellers.address.search.none')}</FieldStatus>;
     case 'not-filled':
       return <FieldStatus tone="attention">{t('sellers.address.search.not-filled')}</FieldStatus>;
+    case 'not-picked':
+      return <FieldStatus tone="attention">{t('sellers.address.search.not-picked')}</FieldStatus>;
     case 'throttled':
       return <FieldStatus tone="attention">{t('sellers.address.search.throttled')}</FieldStatus>;
     case 'failed':

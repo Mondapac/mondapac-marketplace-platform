@@ -444,10 +444,12 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   (`apps/seller/src/server/address-search.ts`). A POST, so what is typed stays out of access logs. Same-origin and a
   live seller session (asked from the API each time) come before any call to Mapbox.
 - **Limits, per account:** 60 searches a minute and 500 a day; 5 picks a minute and 40 a day. Per process: 600 and 60 a
-  minute. In memory, so several instances each allow them; the usage alert in the Mapbox account is the guard over all.
+  minute, 20,000 and 2,000 a day; what an account's own limit refuses is not counted there. In memory, so several
+  instances each allow them; the usage alert in the Mapbox account is the guard over all.
 - **What may be stored:** a search answer may not be kept. A picked address is asked again with `permanent=true`, and
   only that answer goes into the fields, if it is the same street and postcode.
 - **Mapbox gets** the typed text and the country. Never the seller's network address, name, account or browser.
 - **The area line** is `GET sellers/onboarding-area` through the relay, without the session cookie.
 - **Switch:** `MAPBOX_SEARCH_TOKEN` and `MAPBOX_COUNTRIES` of the panel (`SELLER_MAPBOX_*` in production), a token of its
-  own. Empty: no search, and the page is a form to type in. A malformed value stops the panel at start-up.
+  own; a public token (`pk.`) with the default scopes is enough. **Set the usage alert in the Mapbox account before
+  the token.** Empty: no search, and the page is a form to type in. A malformed value stops the panel at start-up.

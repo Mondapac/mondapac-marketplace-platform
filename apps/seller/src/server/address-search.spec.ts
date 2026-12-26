@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 vi.mock('next/headers', () => ({ headers: vi.fn(), cookies: vi.fn() }));
 
 import {
+  KEEPS_PER_DAY,
   KEEPS_PER_MINUTE,
+  PROCESS_KEEPS_PER_MINUTE,
   SEARCHES_PER_MINUTE,
   addressSearchLimits,
   answerAddress,
@@ -66,11 +68,14 @@ function post(body: unknown = { q: '12 example st' }, headers: Record<string, st
 const asked = (deps: AddressSearchDeps) =>
   vi.mocked(deps.fetch).mock.calls.map(([url]) => new URL(url as string));
 
-let warn: ReturnType<typeof vi.spyOn>;
+let warn: MockInstance<typeof console.warn>;
 beforeEach(() => {
   warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("the setup's address search", () => {
   it('answers street addresses only, without a position or an id', async () => {
@@ -180,6 +185,43 @@ describe("the setup's address search", () => {
     accountId = 'account-2';
     expect(await status('search')).toBe(200);
     expect(await status('keep')).toBe(200);
+  });
+
+  it('does not count against everybody what one account may no longer ask', async () => {
+    vi.useFakeTimers();
+    let accountId = '';
+    const deps = depsWith({ session: () => Promise.resolve({ kind: 'ok', body: { accountId } }) });
+    const status = async () => (await answerAddress(deps, post(), 'keep')).status;
+    // As many accounts as fill the shared minute, each asking all it may.
+    const fillMinute = async () => {
+      const seen = new Set<number>();
+      for (let i = 0; i < PROCESS_KEEPS_PER_MINUTE; i += 1) {
+        accountId = `greedy-${i % (PROCESS_KEEPS_PER_MINUTE / KEEPS_PER_MINUTE)}`;
+        seen.add(await status());
+      }
+      return [...seen];
+    };
+    for (let minute = 0; minute < KEEPS_PER_DAY / KEEPS_PER_MINUTE; minute += 1) {
+      expect(await fillMinute()).toEqual([200]);
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(await fillMinute()).toEqual([429]);
+    accountId = 'honest';
+    expect(await status()).toBe(200);
+  });
+
+  it('stops everybody once the shared minute is spent, and says so once', async () => {
+    let accountId = '';
+    const deps = depsWith({ session: () => Promise.resolve({ kind: 'ok', body: { accountId } }) });
+    for (let i = 0; i < PROCESS_KEEPS_PER_MINUTE; i += 1) {
+      accountId = `account-${i}`;
+      expect((await answerAddress(deps, post(), 'keep')).status).toBe(200);
+    }
+    accountId = 'late';
+    for (let i = 0; i < 2; i += 1) {
+      expect((await answerAddress(deps, post(), 'keep')).status).toBe(429);
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('logs a failure without the token or the address', async () => {

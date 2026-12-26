@@ -3,7 +3,7 @@
 import { Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { AUTOCOMPLETE, canFill, filled } from './address-lookup.ts';
+import { AUTOCOMPLETE, canFill, filled, unitKey } from './address-lookup.ts';
 import { AddressSearch } from './address-search.tsx';
 import type { FormDescriptors } from './types.ts';
 
@@ -20,9 +20,8 @@ export function AddressFields({
   values,
   onChange,
   errorOf,
-  searchLabel,
+  search,
   tried,
-  onBusy,
 }: {
   readonly format: FormDescriptors['address'];
   /** The path of the address in the API: `address` or `registeredAddress`. */
@@ -31,17 +30,22 @@ export function AddressFields({
   /** The new values, and which fields they changed. */
   readonly onChange: (next: AddressValues, keys: readonly string[]) => void;
   readonly errorOf: (key: string) => string | undefined;
-  /** The label of the search; null: the panel has no search here. */
-  readonly searchLabel: string | null;
+  /** The search of this address; null: the panel has none. */
+  readonly search: {
+    readonly label: string;
+    readonly byHandLabel: string;
+    readonly held: number;
+    readonly onBusy: (busy: boolean) => void;
+    readonly onUnpicked: (unpicked: boolean) => void;
+  } | null;
   /** A save was tried: what is missing has to show. */
   readonly tried: boolean;
-  readonly onBusy: (busy: boolean) => void;
 }) {
   const t = useTranslations();
   const { fields, regionField, regions } = format;
-  const searches = searchLabel !== null && canFill(format);
+  const finder = canFill(format) ? search : null;
   const [opened, setOpened] = useState(() => fields.some(({ key }) => values[key]));
-  const open = opened || tried || !searches;
+  const open = opened || tried || finder === null;
   const box = useRef<HTMLDivElement>(null);
   const [byHand, setByHand] = useState(false);
   // The first field takes the focus of the button that opened it.
@@ -54,21 +58,36 @@ export function AddressFields({
     // messages: sellers.address
     return t.has(key) ? t(key) : fallback;
   }
-  const change = (key: string, value: string) => onChange({ ...values, [key]: value }, [key]);
+  // A picked address arrives later: what was typed meanwhile stays.
+  const latest = useRef(values);
+  useEffect(() => {
+    latest.current = values;
+  }, [values]);
+  const [edits, setEdits] = useState(0);
+  const change = (key: string, value: string) => {
+    onChange({ ...values, [key]: value }, [key]);
+    finder?.onUnpicked(false);
+    if (key !== unitKey(format)) setEdits((before) => before + 1);
+  };
 
   return (
     <>
-      {searches ? (
+      {finder ? (
         <AddressSearch
-          label={searchLabel}
-          onBusy={onBusy}
+          label={finder.label}
+          edits={edits}
+          held={finder.held}
+          onBusy={finder.onBusy}
+          onUnpicked={finder.onUnpicked}
           onPicked={(found) => {
             setOpened(true);
-            if (found === null) return;
+            const unit = latest.current[unitKey(format) ?? '']?.trim() ?? '';
+            if (found === null) return unit;
             onChange(
-              filled(format, values, found),
+              filled(format, latest.current, found),
               fields.map((field) => field.key),
             );
+            return unit;
           }}
         />
       ) : null}
@@ -117,7 +136,7 @@ export function AddressFields({
             setByHand(true);
           }}
         >
-          {t('sellers.address.search.by-hand')}
+          {finder?.byHandLabel}
         </button>
       )}
     </>

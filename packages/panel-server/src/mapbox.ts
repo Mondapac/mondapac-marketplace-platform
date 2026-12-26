@@ -99,7 +99,7 @@ export function forwardUrl(token: string, country: string, query: string, near?:
   });
   // About 1 km is enough to rank by distance; a finer pin is not passed on.
   if (near) params.set('proximity', `${near.lng.toFixed(2)},${near.lat.toFixed(2)}`);
-  return `${BASE}/forward?${params}`;
+  return `${BASE}/forward?${params.toString()}`;
 }
 
 /**
@@ -115,7 +115,7 @@ export function streetUrl(token: string, country: string, query: string): string
     limit: String(MAX_SUGGESTIONS),
     access_token: token,
   });
-  return `${BASE}/forward?${params}`;
+  return `${BASE}/forward?${params.toString()}`;
 }
 
 /**
@@ -133,7 +133,7 @@ export function keepUrl(token: string, country: string, line: string): string {
     limit: '1',
     access_token: token,
   });
-  return `${BASE}/forward?${params}`;
+  return `${BASE}/forward?${params.toString()}`;
 }
 
 /**
@@ -150,7 +150,7 @@ export function postcodeUrl(token: string, country: string, point: GeoPoint): st
     limit: '1',
     access_token: token,
   });
-  return `${BASE}/reverse?${params}`;
+  return `${BASE}/reverse?${params.toString()}`;
 }
 
 /** The postcode of a reverse `types=postcode` answer, or '' when there is none. */
@@ -172,7 +172,7 @@ export function localityUrl(token: string, country: string, point: GeoPoint): st
     limit: '1',
     access_token: token,
   });
-  return `${BASE}/reverse?${params}`;
+  return `${BASE}/reverse?${params.toString()}`;
 }
 
 /** The suburb name of a reverse `types=locality` answer, or '' when there is none. */
@@ -194,7 +194,7 @@ export function reverseUrl(token: string, country: string, point: GeoPoint): str
     limit: '1',
     access_token: token,
   });
-  return `${BASE}/reverse?${params}`;
+  return `${BASE}/reverse?${params.toString()}`;
 }
 
 interface Named {

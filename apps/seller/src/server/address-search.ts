@@ -24,21 +24,26 @@ import { SESSION_READ_TIMEOUT_MS } from './session.ts';
 
 export type AddressAsk = 'search' | 'keep';
 
-/** What one account may ask, and what this process answers in all, in the shortest window. */
+/** What one account may ask, and what this process asks Mapbox for all accounts together. */
 export const SEARCHES_PER_MINUTE = 60;
 export const SEARCHES_PER_DAY = 500;
 export const PROCESS_SEARCHES_PER_MINUTE = 600;
+export const PROCESS_SEARCHES_PER_DAY = 20_000;
 /** The permanent answer of a picked address is the dearer one: a seller picks a few. */
 export const KEEPS_PER_MINUTE = 5;
 export const KEEPS_PER_DAY = 40;
 export const PROCESS_KEEPS_PER_MINUTE = 60;
+export const PROCESS_KEEPS_PER_DAY = 2000;
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const TIMEOUT_MS = 4000;
 const MAX_BODY_BYTES = 2048;
 
-/** The limits of one ask, the shortest window first: a request must pass them all. */
+/**
+ * The limits of one ask; a request must pass them all, in this order. Those of the account come
+ * first: what they refuse does not use up what everybody shares.
+ */
 type Limits = readonly { readonly limiter: RateLimiter; readonly retryAfterSeconds: number }[];
 
 export interface AddressSearchDeps {
@@ -152,22 +157,40 @@ export async function answerAddress(
   return json({ place: places[0] === undefined ? null : foundOf(places[0]) });
 }
 
-const limitsOf = (ask: AddressAsk, minute: number, total: number, day: number): Limits => [
-  {
-    limiter: fixedWindowLimiter(minute, MINUTE_MS, {
-      total,
-      // Once per minute at most: an alert rule can watch this message.
-      onTotalSpent: () => log({ msg: 'panel.address-search.process-limit', ask }),
+type Caps = Readonly<Record<'minute' | 'day', number>>;
+
+const WINDOWS = [
+  { window: 'minute', ms: MINUTE_MS, retryAfterSeconds: 60 },
+  { window: 'day', ms: DAY_MS, retryAfterSeconds: 3600 },
+] as const;
+
+const limitsOf = (ask: AddressAsk, account: Caps, all: Caps): Limits => [
+  ...WINDOWS.map(({ window, ms, retryAfterSeconds }) => ({
+    limiter: fixedWindowLimiter(account[window], ms),
+    retryAfterSeconds,
+  })),
+  ...WINDOWS.map(({ window, ms, retryAfterSeconds }) => ({
+    limiter: fixedWindowLimiter(Infinity, ms, {
+      total: all[window],
+      // Once per window at most: an alert rule can watch this message.
+      onTotalSpent: () => log({ msg: 'panel.address-search.process-limit', ask, window }),
     }),
-    retryAfterSeconds: 60,
-  },
-  { limiter: fixedWindowLimiter(day, DAY_MS), retryAfterSeconds: 3600 },
+    retryAfterSeconds,
+  })),
 ];
 
 /** Fresh limits: one set per process, or per test. */
 export const addressSearchLimits = (): AddressSearchDeps['limits'] => ({
-  search: limitsOf('search', SEARCHES_PER_MINUTE, PROCESS_SEARCHES_PER_MINUTE, SEARCHES_PER_DAY),
-  keep: limitsOf('keep', KEEPS_PER_MINUTE, PROCESS_KEEPS_PER_MINUTE, KEEPS_PER_DAY),
+  search: limitsOf(
+    'search',
+    { minute: SEARCHES_PER_MINUTE, day: SEARCHES_PER_DAY },
+    { minute: PROCESS_SEARCHES_PER_MINUTE, day: PROCESS_SEARCHES_PER_DAY },
+  ),
+  keep: limitsOf(
+    'keep',
+    { minute: KEEPS_PER_MINUTE, day: KEEPS_PER_DAY },
+    { minute: PROCESS_KEEPS_PER_MINUTE, day: PROCESS_KEEPS_PER_DAY },
+  ),
 });
 
 let cached: AddressSearchDeps | undefined;
