@@ -128,7 +128,7 @@ describe('checkout address picker', () => {
     ]);
     expect(within(box).queryByRole('searchbox')).toBeNull();
     fireEvent.click(radios[2]!);
-    fireEvent.click(within(box).getByRole('button', { name: 'Use this address' }));
+    fireEvent.click(within(box).getByRole('button', { name: 'Deliver here' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     const section = document.getElementById('checkout-address')!;
     expect(within(section).getByText('Person2 Tester')).toBeTruthy();
@@ -150,63 +150,15 @@ describe('checkout address picker', () => {
     expect(within(box).getByText('No saved address matches your search.')).toBeTruthy();
   });
 
-  it('adds a new address inside the dialog and uses it', () => {
-    renderCheckout(book(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add a new address' }));
-    const box = screen.getByRole('dialog', { name: 'Add a new address' });
-    const use = within(box).getByRole('button', { name: 'Use this address' });
-    expect(use).toHaveProperty('disabled', true);
-    fireEvent.click(within(box).getByRole('button', { name: 'Enter address manually' }));
-    for (const [label, text] of [
-      ['Full name', 'Alex Nguyen'],
-      ['Mobile number', '0400 111 222'],
-      ['Street address and unit', '9 New Street'],
-      ['Suburb', 'Kedron'],
-      ['Postcode', '4031'],
-    ] as const)
-      fireEvent.change(within(box).getByLabelText(label), { target: { value: text } });
-    expect(use).toHaveProperty('disabled', false);
-    fireEvent.click(use);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const section = document.getElementById('checkout-address')!;
-    expect(within(section).getByText('Alex Nguyen')).toBeTruthy();
-    expect(within(section).getByText(/9 New Street/)).toBeTruthy();
-  });
-
   it('goes back to the list on Escape in the add view and keeps the rest of the page inert', () => {
     renderCheckout(book(2));
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(document.querySelector('.cwrap')!.closest('[inert]')).not.toBeNull();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Add a new address' }));
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add a new address' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add a delivery address' }), { key: 'Escape' });
     expect(dialog()).toBeTruthy();
     fireEvent.keyDown(dialog(), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('[inert]')).toBeNull();
-  });
-
-  it('lets Escape close the place suggestions before it leaves the add view', () => {
-    renderCheckout(book(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Add a new address' }));
-    const box = screen.getByRole('dialog', { name: 'Add a new address' });
-    const search = within(box).getByRole('combobox', { name: 'Address' });
-    fireEvent.change(search, { target: { value: '403' } });
-    expect(search.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(search.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByRole('dialog', { name: 'Add a new address' })).toBeTruthy();
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(search).toHaveProperty('value', '');
-    expect(screen.getByRole('dialog', { name: 'Add a new address' })).toBeTruthy();
-    fireEvent.keyDown(search, { key: 'Escape' });
-    expect(dialog()).toBeTruthy();
-  });
-
-  it('keeps the plain form for a buyer with no saved address', () => {
-    renderCheckout([]);
-    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
-    expect(screen.getByRole('radio', { name: /Add a new address/ })).toBeTruthy();
   });
 });

@@ -299,9 +299,11 @@ export async function loadCheckout(): Promise<CheckoutSource> {
   if (config !== null && card.kind === 'stripe') {
     country = storefrontHostFor(config, (await headers()).get('host'))?.marketId;
   }
+  const [area, locator] = await Promise.all([loadServiceArea(), loadDeliveryLocator()]);
   return {
     ...SAMPLE_CHECKOUT,
-    ...(await loadServiceArea()),
+    ...area,
+    locator,
     card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
   };
 }

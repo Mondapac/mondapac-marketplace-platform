@@ -5,11 +5,11 @@ import { sampleProduct } from './sample-product.ts';
 import type {
   CartItem,
   CartSource,
-  CheckoutPlace,
   CheckoutSource,
   Money,
   SellerTerms,
 } from './types.ts';
+import { SAMPLE_DELIVERY_LOCATOR } from './sample-delivery.ts';
 
 // Sample data of the cart and checkout (approved design, cart-a-teal v3). It stands in for the
 // cart read's line details, each seller's minimum order, delivery fee and window, the
@@ -87,44 +87,6 @@ function build(): CartSource {
 
 export const SAMPLE_CART_SOURCE: CartSource = build();
 
-/** The suburbs of the stubbed address search and three made-up street addresses in each. */
-function samplePlaces(): CheckoutPlace[] {
-  const suburbs: readonly (readonly [string, string])[] = [
-    ['Kedron', '4031'],
-    ['Brisbane City', '4000'],
-    ['Chermside', '4032'],
-    ['Paddington', '4064'],
-    ['Mount Gravatt', '4122'],
-    ['West End', '4101'],
-    ['Indooroopilly', '4068'],
-    ['Toowong', '4066'],
-    ['Carindale', '4152'],
-    ['Sunnybank', '4109'],
-    ['New Farm', '4005'],
-    ['Nundah', '4012'],
-  ];
-  const streets = [
-    'Example Street',
-    'Sample Road',
-    'Test Avenue',
-    'Demo Lane',
-    'Sandgate Road',
-    'Brunswick Street',
-    'Hill Terrace',
-  ];
-  const numbers = [12, 48, 7, 31];
-  const places: CheckoutPlace[] = [];
-  suburbs.forEach(([suburb, postcode], i) => {
-    const key = suburb.toLowerCase().replace(/\s+/g, '-');
-    places.push({ id: key, street: '', suburb, regionCode: 'QLD', postcode });
-    for (const j of [0, 1, 2]) {
-      const street = `${numbers[(i + j) % numbers.length]} ${streets[(i + j * 2) % streets.length]}`;
-      places.push({ id: `${key}-${j}`, street, suburb, regionCode: 'QLD', postcode });
-    }
-  });
-  return places;
-}
-
 export const SAMPLE_CHECKOUT: CheckoutSource = {
   areaCheck: 'sample',
   card: { kind: 'sample' },
@@ -169,5 +131,5 @@ export const SAMPLE_CHECKOUT: CheckoutSource = {
     postcodeInput: 'numeric',
   },
   orderReference: 'MP-20481',
-  places: samplePlaces(),
+  locator: SAMPLE_DELIVERY_LOCATOR,
 };

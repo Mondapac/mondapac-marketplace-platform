@@ -6421,6 +6421,10 @@ p.csave {
   color: var(--sf-ink);
   font: inherit;
 }
+/* An English value on a right-to-left page keeps its order but stays on the page's side. */
+[dir='rtl'] :is(.fld input, .fld textarea, .lmin input)[dir='auto'] {
+  text-align: right;
+}
 .fld textarea {
   height: auto;
   min-height: 72px;
@@ -6756,9 +6760,6 @@ p.csave {
   .frow.two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .frow.three {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
 }
 @media (min-width: 1000px) {
   .cgrid {
@@ -6892,95 +6893,6 @@ p.csave {
   line-height: calc(26px * var(--fs));
   font-weight: 800;
 }
-.adg {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(0, 1fr);
-  container-type: inline-size;
-}
-.adg .aopt {
-  align-items: center;
-}
-.adg .aopt input {
-  margin: 0;
-}
-/* The wide row follows the width of the list, not the window: beside the order summary the
-   list is much narrower than the window, and a four-column row broke the address apart. */
-@container (min-width: 600px) {
-  .adg .aopt {
-    grid-template-columns: 24px minmax(130px, 170px) minmax(0, 1fr) auto;
-    gap: 4px 14px;
-    padding: 14px 16px;
-  }
-  .adg .aopt b {
-    grid-column: 2;
-  }
-  .adg .aopt span:not(.badge) {
-    grid-column: 3;
-  }
-  .adg .aopt span + span:not(.badge) {
-    grid-column: 4;
-    color: var(--sf-ink);
-  }
-  .adg .aopt:last-child span:not(.badge) {
-    grid-column: 3 / -1;
-  }
-}
-.fld.ac,
-.acw {
-  position: relative;
-}
-.aclist {
-  position: absolute;
-  top: calc(100% + 4px);
-  inset-inline-end: 0;
-  inset-inline-start: 0;
-  z-index: 5;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-  background: var(--sf-white);
-  border: 1px solid var(--sf-line);
-  border-radius: 12px;
-  box-shadow: 0 12px 28px var(--sf-shadow-bar);
-}
-.aclist:empty {
-  display: none;
-}
-.fld.ac:has(.aclist:not(:empty)) > small,
-.fld.ac:has(.aclist:not(:empty)) > .acm {
-  visibility: hidden;
-}
-.aclist li {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  min-height: 48px;
-  padding: 8px 14px;
-  cursor: pointer;
-}
-.aclist li + li {
-  border-top: 1px solid var(--sf-line);
-}
-.aclist li.on,
-.aclist li:hover {
-  background: var(--sf-mist-soft);
-}
-.aclist li .ico {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  color: var(--sf-teal);
-}
-.aclist li span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.aclist li small {
-  display: block;
-  color: var(--sf-slate);
-}
 .acst:empty {
   display: none;
 }
@@ -6990,75 +6902,6 @@ p.csave {
 }
 .acm {
   justify-self: start;
-}
-.acchip {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: var(--sf-mist);
-  color: var(--sf-teal);
-  font-weight: 700;
-}
-.acchip span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.acchip .ico {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.acsel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  padding: 12px 14px;
-  border: 1px solid var(--sf-teal);
-  border-radius: 12px;
-  background: var(--sf-mist-soft);
-}
-.acsel > .lnk {
-  margin-inline-start: auto;
-}
-.acsel.bad {
-  border-color: var(--sf-error);
-}
-.acsel > .ico {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  color: var(--sf-teal);
-}
-.acsel > div {
-  flex: 1;
-  min-width: 150px;
-}
-.acsel b {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.acsel small {
-  color: var(--sf-slate);
-}
-.acok {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  color: var(--sf-teal);
-  font-weight: 700;
-  font-size: calc(13px * var(--fs));
-}
-.acok .ico {
-  width: 16px;
-  height: 16px;
 }
 .dcard {
   display: grid;
@@ -8146,6 +7989,13 @@ p.csave {
   margin: 0;
   color: var(--sf-slate);
   font-size: calc(13px * var(--fs));
+}
+.lmpin[hidden] {
+  display: none;
+}
+.lmpin:disabled,
+.lmmap.still {
+  cursor: default;
 }
 .lmpin svg {
   display: block;
@@ -16038,7 +15888,7 @@ button.login {
   height: 16px;
 }
 
-/* The checkout's address card and its Change dialog (a bottom sheet on a phone). */
+/* The checkout's delivery address: the chosen one as a card, or the message to add one. */
 .pkc {
   display: grid;
   gap: 6px;
@@ -16077,58 +15927,6 @@ button.login {
 .pknote {
   color: var(--sf-slate);
 }
-.pkw {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-}
-.pkscrim {
-  position: absolute;
-  inset: 0;
-  background: var(--sf-scrim);
-}
-.pkbox {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  pointer-events: none;
-}
-.pkdlg {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  width: min(560px, 100%);
-  max-height: min(680px, 100%);
-  overflow: hidden;
-  border-radius: 18px;
-  background: var(--sf-white);
-  box-shadow: 0 18px 60px var(--sf-shadow-modal);
-}
-.pkh {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 8px;
-  padding-inline: 20px 8px;
-  border-bottom: 1px solid var(--sf-line);
-}
-.pkh h2 {
-  font-family: var(--sf-font-head);
-  font-size: calc(18px * var(--fs));
-  font-weight: 800;
-}
-.pkb {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  padding: 16px 20px;
-}
 .pklist {
   display: grid;
   gap: 10px;
@@ -16150,23 +15948,149 @@ button.login {
   width: 18px;
   height: 18px;
 }
-.pkf {
-  display: flex;
+.adnone {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 26px 20px;
+  border: 1.5px dashed var(--sf-teal);
+  border-radius: 14px;
+  background: var(--sf-mist-soft);
+  text-align: center;
+}
+.adnone > .ico {
+  width: 34px;
+  height: 34px;
+  color: var(--sf-teal);
+}
+.adnone b {
+  font-size: calc(18px * var(--fs));
+}
+.adnone p {
+  max-width: 46ch;
+  color: var(--sf-slate);
+}
+.adnone small {
+  color: var(--sf-slate);
+}
+.adnone .btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--sf-line);
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.adnone .btn .ico {
+  width: 18px;
+  height: 18px;
+}
+/* The address modal: the Deliver to dialog's frame, over the Pay bar, with a wider form side. */
+.adm {
+  z-index: 40;
+}
+.adm .lmdlg {
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  width: min(940px, 100%);
+}
+.adm .lmdlg.nomap {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(480px, 100%);
+}
+.adm .lmdlg.nomap .lmside {
+  border-inline-end: 0;
+}
+.adm .lmh h2 {
+  outline: 0;
+}
+.adm .lmf {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.adm .lmf .btn:only-child {
+  flex: 1 1 auto;
+}
+.adm .lmf .lmerr {
+  flex: 1 0 100%;
+}
+.adm .lmf .lnk {
+  flex: 0 0 auto;
+}
+.adm .fld textarea {
+  min-height: 62px;
+}
+.adpick {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--sf-teal);
+  border-radius: 12px;
+  background: var(--sf-mist-soft);
+}
+.adpick .ico {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  color: var(--sf-teal);
+}
+.adpick .lmst .ico {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: inherit;
+}
+.adpick b,
+.adpick small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.adpick small {
+  color: var(--sf-slate);
+}
+.adpick .lmst {
+  margin-top: 4px;
+}
+.adpick.bad {
+  border-color: var(--sf-error);
+  background: var(--sf-error-soft);
+}
+.adpick.bad > .ico {
+  color: var(--sf-error);
 }
 @media (max-width: 760px) {
-  .pkbox {
-    padding: 0;
-    place-items: end stretch;
+  .adnone {
+    padding: 22px 14px;
   }
-  .pkdlg {
+  .adnone .btn {
     width: 100%;
-    max-height: 88vh;
-    border-radius: 18px 18px 0 0;
+  }
+  .adm .lmdlg {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 150px minmax(0, 1fr);
+    width: 100%;
+  }
+  .adm .lmdlg.find {
+    grid-template-rows: 230px minmax(0, 1fr);
+  }
+  .adm .lmdlg.nomap {
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+  }
+  .adm .lmdlg.nomap .lmh .iconbtn {
+    display: grid;
+  }
+  .adm .frow.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) and (max-height: 520px) {
+  .adm .lmdlg,
+  .adm .lmdlg.find {
+    grid-template-rows: 110px minmax(0, 1fr);
+  }
+  .adm .lmdlg.nomap {
+    grid-template-rows: minmax(0, 1fr);
   }
 }
 
