@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-payout-position-parameter-limit",
+  "area": "orders",
+  "title": "Payouts of a seller with more than 10,900 paid orders",
+  "desc": "PrismaPayoutRepository.position reads all payout items with their payout through a four-column relation. From 10,922 items of one seller the query has too many parameters and fails (P2029), so the payout run and the seller's earnings page cannot work that seller out; the run has no catch around one seller. Read the items without the relation and keep one failing seller from stopping the run.",
+  "src": "docs/design/data/commission-payouts.md",
+  "date": "2026-12-26",
+  "trig": "Before live seller payouts",
+  "prio": "بالا",
+  "status": "موکول"
+}
