@@ -85,7 +85,7 @@ export interface RequestListView {
   readonly rows: readonly RequestView[];
   /** Every view's count for the same search and filters (at most 10,000 each). */
   readonly counts: Readonly<Record<RequestTab, number>>;
-  /** Page mode: the rows that match (at most 10,000); null in cursor mode. */
+  /** Page mode: the rows that match (counted up to 1,000,000); null in cursor mode. */
   readonly total: number | null;
   readonly page: number | null;
   readonly pageSize: number;

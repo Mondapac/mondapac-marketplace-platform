@@ -775,18 +775,20 @@ export class PrismaOwnCatalogReader implements OwnCatalogReader {
       readonly revisions: RevisionQueueFilter | null;
     },
     rank: number,
+    fromEnd: boolean,
   ): Promise<{ readonly submittedAt: Temporal.Instant; readonly id: string } | null> {
     const tx = this.prisma.tx(market);
     // With one kind its row is read alone. With both, their first `rank` positions (an instant and
     // an id each) are merged here: the queue's own length bounds them, not the Market's Offers.
     const single = filters.offers === null || filters.revisions === null;
+    const direction = fromEnd ? ('desc' as const) : ('asc' as const);
     const window = single ? { skip: rank - 1, take: 1 } : { take: rank };
     const offers =
       filters.offers === null
         ? []
         : await tx.catalogOffer.findMany({
             where: pendingOffersWhere(market, filters.offers),
-            orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+            orderBy: [{ submittedAt: direction }, { id: direction }],
             select: { id: true, submittedAt: true },
             ...window,
           });
@@ -795,14 +797,14 @@ export class PrismaOwnCatalogReader implements OwnCatalogReader {
         ? []
         : await tx.catalogProduct.findMany({
             where: pendingRevisionsWhere(market, filters.revisions),
-            orderBy: [{ pendingSubmittedAt: 'asc' }, { id: 'asc' }],
+            orderBy: [{ pendingSubmittedAt: direction }, { id: direction }],
             select: { id: true, pendingSubmittedAt: true },
             ...window,
           });
     const positions = [
       ...offers.map((row) => ({ id: row.id, at: row.submittedAt?.getTime() ?? 0 })),
       ...revisions.map((row) => ({ id: row.id, at: row.pendingSubmittedAt?.getTime() ?? 0 })),
-    ].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    ].sort((a, b) => (a.at - b.at || (a.id < b.id ? -1 : 1)) * (fromEnd ? -1 : 1));
     const found = positions[single ? 0 : rank - 1];
     return found === undefined
       ? null

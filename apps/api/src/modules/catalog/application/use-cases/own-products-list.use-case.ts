@@ -185,7 +185,7 @@ export const OWN_PRODUCT_ACTION_RULES: readonly RowActionRule<
  * list key (`view`, `q`, `status`, `categoryId`, `paused`, `typeCode`, `sort`, `direction`, `page`,
  * `pageSize`) the list mode answers one numbered page with the total and the five tab counts for
  * the same search and filters; the closed query refuses unknown keys, bad values and a page past
- * row 10,000. Rule: the key `catalog.own-product.view` and the seller population; the seller comes
+ * row 1,000,000. Rule: the key `catalog.own-product.view` and the seller population; the seller comes
  * from the actor and the reader takes it from there, so another seller's product is never read.
  * No price and no stock. Runs in one read-only unit (ADR-0025).
  */

@@ -28,7 +28,7 @@ export type ListPagingMode = (typeof LIST_PAGING_MODES)[number];
 
 /**
  * Page numbers stop at this row: a bound on a request, not on a list. A page of a list is an OFFSET
- * read beside a count of every matching row, so a deep page costs about what its count costs, and
+ * read beside a count of every matching row: a deep page costs a few times that count, and
  * every row of a panel list must be reachable by its page numbers. A list that holds its rows in
  * memory has its own, lower cap and says when it was cut.
  */

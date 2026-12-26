@@ -15,11 +15,12 @@ export type PageItem = number | 'gap';
  */
 export function pageItems(current: number, last: number, compact = false): PageItem[] {
   if (compact) {
-    // A phone: the first, the last and the current page with one on each side, gaps between.
+    // A phone: the first, the current and the last page, gaps between; at either end also the page
+    // beside it. A middle page shows no neighbours: with four-digit numbers they push Next off the
+    // screen, and Previous and Next reach them.
     if (last <= 5) return Array.from({ length: last }, (_, index) => index + 1);
-    const shown = [...new Set([1, current - 1, current, current + 1, last])]
-      .filter((page) => page >= 1 && page <= last)
-      .sort((a, b) => a - b);
+    const beside = current === 1 ? [2] : current === last ? [last - 1] : [];
+    const shown = [...new Set([1, ...beside, current, last])].sort((a, b) => a - b);
     return shown.flatMap((page, index) =>
       index > 0 && page - shown[index - 1]! > 1 ? (['gap', page] as PageItem[]) : [page],
     );

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-list-go-to-page",
+  "area": "admin",
+  "title": "Go to page field in the page bar",
+  "desc": "A list of 1,093 pages opens its first pages and its last one directly; a middle page needs many clicks. Add a page number field to the shared page bar above about 10 pages, also on a phone.",
+  "src": "PR 2572 review (Reza)",
+  "date": "2026-12-26",
+  "trig": "People ask for a middle page, or lists of thousands of pages become common",
+  "prio": "پایین",
+  "status": "موکول"
+}

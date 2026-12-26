@@ -367,8 +367,9 @@ export interface OwnCatalogReader {
   /**
    * The submit instant and id of the row at `rank` (from 1) of the review queue, oldest submit
    * first, then by id: the Offers `offers` keeps and the products `revisions` keeps in one order
-   * (null leaves a kind out). Null when the queue is shorter. A page that starts after this row
-   * reads only its own rows, however deep it is.
+   * (null leaves a kind out). `fromEnd` counts the rank from the newest row. Null when the queue
+   * is shorter. With both kinds up to `rank` positions of each are read, so a caller counts from
+   * the nearer end; the full rows of a page are then read after this place only.
    */
   pendingQueuePositionAt(
     market: MarketContext,
@@ -377,6 +378,7 @@ export interface OwnCatalogReader {
       readonly revisions: RevisionQueueFilter | null;
     },
     rank: number,
+    fromEnd: boolean,
   ): Promise<{ readonly submittedAt: Temporal.Instant; readonly id: string } | null>;
 
   /**

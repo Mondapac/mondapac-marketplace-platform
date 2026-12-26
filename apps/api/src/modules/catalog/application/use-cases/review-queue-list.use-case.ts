@@ -560,23 +560,29 @@ export class ReviewQueueList extends UseCase<
           : 0;
         const total = offerTotal + revisionTotal;
         // The sources walk oldest first, so a page is a window of that order: from `start`, and a
-        // descending page is the window counted from the end, turned around. The read starts after
-        // the row before the window, so a deep page loads its own rows only.
+        // descending page is the window counted from the end, turned around. The full rows are read
+        // from after the row before the window, so a deep page never loads the rows above it.
         const end = descending ? Math.max(0, total - offset) : offset + limit;
         const start = descending ? Math.max(0, end - limit) : offset;
         const fetchCount = cursorMode ? limit + 1 : end - start;
-        const beyond = !cursorMode && offset >= total;
-        const from =
-          cursorMode || beyond || start === 0
-            ? after
+        const inQueue = cursorMode || offset < total;
+        const fromEnd = start > total / 2;
+        const before =
+          cursorMode || !inQueue || start === 0
+            ? null
             : await this.deps.ownReader.pendingQueuePositionAt(
                 market,
                 {
                   offers: withOffers ? offerFilter : null,
                   revisions: withRevisions ? revisionFilter : null,
                 },
-                start,
+                fromEnd ? total - start + 1 : start,
+                fromEnd,
               );
+        // Decisions made since the count can leave the queue shorter than `start`: the page is then
+        // empty, never the first rows again.
+        const beyond = !inQueue || (!cursorMode && start > 0 && before === null);
+        const from = cursorMode ? after : before;
         const offers =
           withOffers && !beyond
             ? await readChunks(

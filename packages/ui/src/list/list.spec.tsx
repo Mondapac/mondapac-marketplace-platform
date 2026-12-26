@@ -53,18 +53,19 @@ const pagination = (over: Partial<ListPaginationProps> = {}) =>
   );
 
 describe('pageItems on a phone', () => {
-  it('keeps the first, the last and the current page with one on each side', () => {
+  it('keeps the first, the current and the last page, with a neighbour only at an end', () => {
     expect(pageItems(1, 497, true)).toEqual([1, 2, 'gap', 497]);
-    expect(pageItems(2, 497, true)).toEqual([1, 2, 3, 'gap', 497]);
-    expect(pageItems(6, 497, true)).toEqual([1, 'gap', 5, 6, 7, 'gap', 497]);
+    expect(pageItems(2, 497, true)).toEqual([1, 2, 'gap', 497]);
+    expect(pageItems(546, 1093, true)).toEqual([1, 'gap', 546, 'gap', 1093]);
+    expect(pageItems(1092, 1093, true)).toEqual([1, 'gap', 1092, 1093]);
     expect(pageItems(497, 497, true)).toEqual([1, 'gap', 496, 497]);
-    expect(pageItems(3, 6, true)).toEqual([1, 2, 3, 4, 'gap', 6]);
+    expect(pageItems(3, 6, true)).toEqual([1, 'gap', 3, 'gap', 6]);
   });
 
-  it('lists every page up to five, and never more than seven entries', () => {
+  it('lists every page up to five, and never more than five entries', () => {
     expect(pageItems(2, 5, true)).toEqual([1, 2, 3, 4, 5]);
     for (let current = 1; current <= 50; current++) {
-      expect(pageItems(current, 50, true).length).toBeLessThanOrEqual(7);
+      expect(pageItems(current, 50, true).length).toBeLessThanOrEqual(5);
     }
   });
 });

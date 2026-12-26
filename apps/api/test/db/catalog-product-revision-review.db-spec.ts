@@ -810,16 +810,24 @@ describe.each(TEST_MARKETS)(
         filters: Parameters<typeof reader.pendingQueuePositionAt>[1],
         read = inUnit,
         at = market,
+        fromEnd = false,
       ) => {
         const found: (string | null)[] = [];
         for (const rank of [1, 2, 3, 4]) {
-          const place = await read(() => reader.pendingQueuePositionAt(at, filters, rank), true);
+          const place = await read(
+            () => reader.pendingQueuePositionAt(at, filters, rank, fromEnd),
+            true,
+          );
           found.push(place?.id ?? null);
         }
         return found;
       };
       expect(await places({ offers: own, revisions: own })).toEqual([
         ...merged.map((row) => row.id),
+        null,
+      ]);
+      expect(await places({ offers: own, revisions: own }, inUnit, market, true)).toEqual([
+        ...merged.map((row) => row.id).reverse(),
         null,
       ]);
       expect(await places({ offers: own, revisions: null })).toEqual([

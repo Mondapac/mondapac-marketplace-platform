@@ -295,6 +295,7 @@ describe('admin product revision review over HTTP (integration)', () => {
                 revisions: RevisionQueueFilter | null;
               },
               rank: number,
+              fromEnd: boolean,
             ) => {
               const { offers: ofOffers, revisions: ofRevisions } = filters;
               const places = [
@@ -313,7 +314,7 @@ describe('admin product revision review over HTTP (integration)', () => {
                   a.submittedAt.epochMilliseconds - b.submittedAt.epochMilliseconds ||
                   (a.id < b.id ? -1 : 1),
               );
-              return Promise.resolve(places[rank - 1] ?? null);
+              return Promise.resolve(places.at(fromEnd ? -rank : rank - 1) ?? null);
             },
             listPendingRevisions: (
               _m: MarketContext,

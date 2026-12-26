@@ -60,6 +60,12 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
   ].sort((a, b) => byPosition(a, b) || (a.kind < b.kind ? -1 : 1));
 
   let loaded: number;
+  let ranks: number[];
+  /** Decisions took the rows before the page away after the count. */
+  let shrunk = false;
+  beforeEach(() => {
+    shrunk = false;
+  });
   const window = (all: readonly Row[], page: Page): readonly Row[] => {
     const after = page.after;
     const found = all
@@ -101,12 +107,16 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
           _m: MarketContext,
           filters: { offers: unknown; revisions: unknown },
           rank: number,
+          fromEnd: boolean,
         ) => {
-          const row = whole.filter((entry) =>
+          ranks.push(rank);
+          if (shrunk) return Promise.resolve(null);
+          const kept = whole.filter((entry) =>
             entry.kind === 'product-revision'
               ? filters.revisions !== null
               : filters.offers !== null,
-          )[rank - 1];
+          );
+          const row = kept.at(fromEnd ? -rank : rank - 1);
           return Promise.resolve(row === undefined ? null : { submittedAt: row.at, id: row.id });
         },
         listPendingRevisions: (_m: MarketContext, page: Page) =>
@@ -143,6 +153,7 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
 
   const page = async (input: Record<string, unknown>) => {
     loaded = 0;
+    ranks = [];
     const result = await build().execute(context(), input);
     if (!result.ok) throw new Error(result.error.code);
     return {
@@ -171,6 +182,8 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
       hasNext = read.hasNext;
       // A page and, with Previous and Next, the one row that says more follow: from each source.
       expect(loaded).toBeLessThanOrEqual(2 * 51);
+      // The place of the row before the page is counted from the nearer end.
+      expect(Math.max(0, ...ranks)).toBeLessThanOrEqual(1313 / 2 + 1);
     }
     expect(number).toBe(27);
     expect(seen).toEqual(expected);
@@ -180,6 +193,15 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
     const read = await page({ paging: 'pages', page: 28, pageSize: 50 });
     expect([read.ids, read.total, read.hasNext, loaded]).toEqual([[], 1313, false, 0]);
   });
+
+  it.each(['asc', 'desc'] as const)(
+    'answers no rows, never the first ones again, when the queue got shorter, %s',
+    async (direction) => {
+      shrunk = true;
+      const read = await page({ direction, paging: 'pages', page: 3, pageSize: 50 });
+      expect([read.ids, loaded]).toEqual([[], 0]);
+    },
+  );
 
   it('pages one kind to its last row', async () => {
     const read = await page({
