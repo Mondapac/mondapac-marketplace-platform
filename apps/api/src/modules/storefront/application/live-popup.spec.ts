@@ -69,9 +69,11 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
       });
     }
   };
+  let signUpForms: boolean;
   const read = async (popupId: string = POPUP) => {
+    const guestSignUpForms = { enabledIn: () => signUpForms };
     const result = await livePopup(
-      { unitOfWork, popups, clock },
+      { unitOfWork, popups, clock, guestSignUpForms },
       testCallContext(market, 'anonymous'),
       { id: popupId },
     );
@@ -80,6 +82,7 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
   };
 
   beforeEach(() => {
+    signUpForms = true;
     popups = new MemoryPopups();
     clock = new FixedClock(T0);
     unitOfWork = new FakeUnitOfWork();
@@ -94,6 +97,18 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
   it('says when the live version is a sign-up form (guest sign-up PR 1.2)', async () => {
     await add({}, market, { layout: 'sign-up' });
     expect(await read()).toEqual({ id: POPUP, versionNo: 2, signUpForm: true });
+  });
+
+  it('answers null for a sign-up form while the Market has them turned off', async () => {
+    await add({}, market, { layout: 'sign-up' });
+    signUpForms = false;
+    expect(await read()).toBeNull();
+    // Without the switch at all, too.
+    expect(
+      await livePopup({ unitOfWork, popups, clock }, testCallContext(market, 'anonymous'), {
+        id: POPUP,
+      }),
+    ).toEqual({ ok: true, value: null });
   });
 
   it('answers null before and after the window of the popup', async () => {

@@ -9,6 +9,9 @@ import {
   type PopupPage,
   type PopupTiming,
   type PopupVersion,
+  type SignUpArt,
+  type SignUpLook,
+  type SignUpPictures,
 } from './popup-types.ts';
 
 // What a draft changes against the approved version (popup upgrade PR 3.5): pure data in, one row
@@ -28,6 +31,9 @@ export const CHANGE_FIELDS = {
   ctaLabel: 'content',
   ctaPath: 'content',
   dismissLabel: 'content',
+  look: 'content',
+  artPictures: 'content',
+  artDescriptions: 'content',
   image: 'content',
   alt: 'content',
   phoneImage: 'content',
@@ -54,6 +60,10 @@ export interface ChangeWords {
   readonly image: (ref: string) => string;
   /** The description of a picture that screen readers skip. */
   readonly decorative: string;
+  readonly look: (look: SignUpLook) => string;
+  /** One language's pictures of a sign-up form, or their description; null: the default language. */
+  readonly artPictures: (language: string | null, pictures: SignUpPictures) => string;
+  readonly artDescription: (language: string | null, description: string | null) => string;
   readonly alignment: (alignment: NonNullable<PopupContent['alignment']>) => string;
   readonly offer: (ref: PopupOfferRef) => string;
   readonly holdout: (percent: number) => string;
@@ -92,6 +102,14 @@ interface Fact {
   readonly value: ChangeValue;
 }
 
+/** The pictures of a sign-up form by language, the default one (null) first. */
+export const artLanguages = (
+  art: SignUpArt,
+): readonly (readonly [language: string | null, pictures: SignUpPictures])[] => [
+  [null, art],
+  ...Object.entries(art.byLanguage).sort(([a], [b]) => a.localeCompare(b)),
+];
+
 const pageKey = (page: PopupPage): string =>
   `${page.scope}|${page.scopeId ?? ''}|${page.includeSubcategories ? 'sub' : ''}`;
 
@@ -125,6 +143,24 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
     facts.ctaLabel = text(content.ctaLabel);
     facts.ctaPath = text(content.ctaPath);
     facts.dismissLabel = text(content.dismissLabel);
+    if (content.layout === 'sign-up') {
+      const look = content.look ?? 'text';
+      facts.look = said(look, words.look(look));
+      const art = content.art == null ? [] : artLanguages(content.art);
+      facts.artPictures = {
+        key: art
+          .map(([code, { desktop, phone }]) => [code, desktop.ref, phone?.ref].join())
+          .join('|'),
+        value: art.map(([code, pictures]) => words.artPictures(code, pictures)),
+      };
+      facts.artDescriptions = {
+        key:
+          art.length === 0
+            ? ''
+            : JSON.stringify(art.map(([code, each]) => [code, each.description])),
+        value: art.map(([code, { description }]) => words.artDescription(code, description)),
+      };
+    }
     facts.image = image === null ? text(null) : said(image.ref, words.image(image.ref));
     facts.alt =
       image === null

@@ -261,6 +261,7 @@
       }
     ]
   },
+  "guestSignUpForms": { "enabled": false },
   "tax": {
     "defaultRateBps": 1000,
     "categoryRatesBps": { "taxable": 1000, "gst_free": 0 },

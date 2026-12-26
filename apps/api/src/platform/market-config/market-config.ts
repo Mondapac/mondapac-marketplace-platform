@@ -2658,6 +2658,13 @@ const marketSchema = z
       })
       .optional(),
     /**
+     * Sign-up forms for guests (guest sign-up phase 1), owned by `storefront`. Only `enabled: true`
+     * lets one be approved, resumed or shown; without this section, or with false, none is (fail
+     * closed). Turn it on after bot control, the hourly cap of code mails and the Privacy and Cookie
+     * policy texts are ready (docs/modules/storefront/storefront.md, "Guest sign-up PR 1.3").
+     */
+    guestSignUpForms: z.strictObject({ enabled: z.boolean() }).optional(),
+    /**
      * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
      * strategy of their own. `categoryRatesBps`: the rate of each tax category of
      * `catalog.taxCategories`, every one named and no other (checked below), so a tax-free category

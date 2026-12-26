@@ -28,4 +28,6 @@ export const fieldKeyOf = (path: string): string =>
   path
     .replace(/^content\./u, '')
     .replace(/\[\d+\]$/u, '')
+    // The description of a sign-up form's pictures, in any language.
+    .replace(/^art\.byLanguage\.[^.]+/u, 'art')
     .replace('.', '-');

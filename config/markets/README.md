@@ -389,6 +389,15 @@ delivery address sharing one count; a further attempt answers 429 `request.throt
 records a security event, kept as one live security-centre alert per admin (`admin-bulk-pii-reveal`). Each 1 to 1000. Without the
 section those admin actions answer `access.unavailable` (503).
 
+## `guestSignUpForms` section (optional)
+
+Owned by `storefront`. `enabled`: whether sign-up forms (a popup that lets a guest make an account)
+may be shown in this Market. Off (false or absent) approving and resuming one are refused, one approved
+before is hidden, and the panel says why; writing, previewing and sending one for approval still work. AU:
+`false`. Turn it on only after everything under "Before a sign-up form is approved" in
+`docs/modules/storefront/storefront.md` is done: bot control at the edge, the hourly cap of code mails,
+the Privacy policy text and the Cookie policy text.
+
 ## `search` section (optional)
 
 Owned by `search`. One key: `textSearchConfig`, the built-in PostgreSQL text search configuration
