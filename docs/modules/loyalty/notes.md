@@ -331,7 +331,8 @@ ledger; the database refuses, at commit, one without the other or with other poi
   refuses instead (`loyalty.correction-limit`).
 - The audit row holds the numbers and the reason, never the note. The note goes when the buyer is erased; that of
   a request stays with the request, where everybody who may read System requests sees it: the page asks for no
-  personal data in it (FE-20261226-points-correction-request-note).
+  personal data in it (FE-20261226-points-correction-request-note); the two-step proof of a filed
+  correction is in no audit row yet (FE-20261226-points-correction-filed-proof-audit).
 
 **What is owed** (`GET loyalty/admin/liability`): the usable points of open accounts plus the points of rewards
 that are still being made (HELD). Waiting points can still be sent back, so they stand apart, and so does what
@@ -348,6 +349,13 @@ usable points (docs/modules/customers/notes.md).
 
 Before `loyalty.enabled`: FE-20261226-points-correction-own-request-reject (an admin can reject, though never
 approve, a request about their own points).
+
+In the admin panel (second PR of 6.6): Points program has three pages, Program, Members and Report, in one
+row of tabs; an admin with `loyalty.member.view` alone starts at Members. A correction is made on the page of
+the member. The dialog works out from `limits` whether it goes to a second admin and says so before it is sent;
+the server decides. One press keeps its `requestKey` until what is asked changes. On Customers the points are a
+column to choose (not shown at first, because the eight others just fit 1280 px), a filter, two columns of the
+file and a tile. `/points-program/report` warns from the level on, and so does the program page.
 
 Not here: points that end soon and members by level (6.7 and 6.9).
 

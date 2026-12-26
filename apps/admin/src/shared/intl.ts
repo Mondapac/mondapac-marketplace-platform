@@ -2,7 +2,13 @@
 // the files of this panel use. The locale is the page's (`useLocale()`, `getLocale()`).
 import { directionOf, isolate, listFormat, phrase } from '@mondapac/ui/format';
 
+import { numberFormat } from '@mondapac/ui/format';
+
 export { dateFormat, numberFormat, relativeTimeFormat } from '@mondapac/ui/format';
+
+/** A whole number kept as digits (points), written for the locale. */
+export const digitsText = (digits: string, locale: string): string =>
+  numberFormat(locale, {}).format(BigInt(digits));
 
 export const isEnglish = (locale: string): boolean => new Intl.Locale(locale).language === 'en';
 
