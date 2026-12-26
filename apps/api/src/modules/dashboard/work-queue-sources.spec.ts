@@ -60,6 +60,8 @@ describe('the bound work-queue sources', () => {
       pickupsUncollected: record('ordering.pickupsUncollected'),
       deliveryProblems: record('ordering.deliveryProblems'),
       costOverCap: record('ordering.costOverCap'),
+      // The dashboard's "Orders in progress", not a queue.
+      ordersInProgress: () => Promise.reject(new Error('not a queue')),
     },
     catalog: {
       claimsWithoutCertificate: record('catalog.claimsWithoutCertificate'),
