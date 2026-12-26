@@ -1,6 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PointCorrection } from '../../domain/corrections';
-import type { EntryKind } from '../../domain/ledger';
+import type { EntryKind, InviteSide } from '../../domain/ledger';
 import type { PointsMemberFilter, PointsMemberSort } from '../../domain/member-points';
 
 export interface MemberPoints {
@@ -25,6 +25,8 @@ export interface MemberEntry {
   readonly orderId: Id<'Order'> | null;
   /** Of points for an activity or mission: which. */
   readonly activity: string | null;
+  /** The points of an invite: which side the buyer was. */
+  readonly invite: InviteSide | null;
   /** Of a SPEND: the kind of the reward. */
   readonly reward: string | null;
   readonly correction: PointCorrection | null;

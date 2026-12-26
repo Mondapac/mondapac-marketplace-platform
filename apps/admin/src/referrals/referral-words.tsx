@@ -3,6 +3,7 @@
 import { Badge, DataList, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
+import { andText } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import {
@@ -15,12 +16,12 @@ import {
   type TermsDraft,
 } from './types.ts';
 
-/** "$10.00 store credit and a $5.00 coupon, good for 30 days". */
+/** "$10.00 store credit, 500 points and $5.00 coupon, good for 30 days": the coupon last, as its days follow it. */
 export function useRewardWords(): (reward: RewardTerms, currency: string) => string {
   const t = useTranslations('buyer-referral.reward');
   const locale = useLocale();
   return useCallback(
-    ({ creditMinor, coupon }, currency) => {
+    ({ creditMinor, coupon, points }, currency) => {
       const credit =
         creditMinor === null
           ? null
@@ -32,8 +33,10 @@ export function useRewardWords(): (reward: RewardTerms, currency: string) => str
               amount: formatMinor(coupon.amountMinor, currency, locale),
               count: coupon.days ?? 0,
             });
-      if (credit !== null && given !== null) return t('both', { credit, coupon: given });
-      return credit ?? given ?? '—';
+      const parts = [credit, points === null ? null : t('points', { count: points }), given].filter(
+        (part) => part !== null,
+      );
+      return parts.length === 0 ? '—' : andText(parts, locale);
     },
     [t, locale],
   );

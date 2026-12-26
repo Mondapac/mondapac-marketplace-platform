@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { PointEntry, PointsAccount } from '../../domain/ledger';
+import type { InviteSide, PointEntry, PointsAccount } from '../../domain/ledger';
 import type { OrderPoints } from '../../domain/order-points';
 import type { ProgramTerms } from '../../domain/program-terms';
 
@@ -66,6 +66,8 @@ export interface PointsRepository {
     after: Id<'Account'> | null,
     limit: number,
   ): Promise<readonly PointsAccount[]>;
+  /** Whether this side of a rewarded referral has its points. */
+  hasInvite(market: MarketContext, referralId: Id<'Referral'>, side: InviteSide): Promise<boolean>;
   /** Writes an account's new state with the entries that led to it. */
   saveMovement(
     market: MarketContext,

@@ -3,7 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { MemberPoints, MemberPointsReader } from '../application/ports/member-points.reader';
-import type { EntryKind } from '../domain/ledger';
+import { INVITE_SIDES, type EntryKind } from '../domain/ledger';
 import type { PointsMemberFilter, PointsMemberSort } from '../domain/member-points';
 import { correctionOf } from './prisma-corrections.repository';
 
@@ -155,6 +155,7 @@ export class PrismaMemberPointsReader implements MemberPointsReader {
       at: toInstant(row.recordedAt),
       orderId: (row.orderId ?? row.award?.orderId ?? null) as Id<'Order'> | null,
       activity: row.award?.kind ?? null,
+      invite: row.sourceKind === 'INVITE' ? (INVITE_SIDES[Number(row.sourceStep)] ?? null) : null,
       reward: row.redemption?.kind ?? null,
       correction: row.correction && correctionOf(row.correction),
     }));

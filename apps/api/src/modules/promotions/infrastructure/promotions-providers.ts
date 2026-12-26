@@ -10,6 +10,7 @@ import {
   type CustomersCheckoutFacade,
   type CustomersReadFacade,
 } from '../../customers';
+import { LOYALTY_INVITES_FACADE, type LoyaltyInvitesFacade } from '../../loyalty';
 import { ENGAGEMENT_FACADE, type EngagementFacade } from '../../engagement';
 import { FacadeStoreFollows } from './facade-store-follows';
 import {
@@ -56,6 +57,7 @@ import {
   type StoreFollows,
 } from '../application/ports/customer-facts';
 import { DELIVERED_ORDER_FACTS } from '../application/ports/order-facts';
+import { INVITE_POINTS, type InvitePoints } from '../application/ports/invite-points';
 import { REFERRAL_SIGNALS, type ReferralSignals } from '../application/ports/referral-signals';
 import { WALLET_CREDIT, type WalletCredit } from '../application/ports/wallet-credit';
 import { FLASH_SALES, type FlashSales } from '../application/ports/flash-sales';
@@ -121,6 +123,7 @@ import { PrismaRewardHistoryReader } from './prisma-reward-history.reader';
 import { PrismaCreditRepository } from './prisma-credit.repository';
 import { PrismaCreditReportReader } from './prisma-credit-report.reader';
 import { PrismaReferralRepository } from './prisma-referral.repository';
+import { FacadeInvitePoints } from './facade-invite-points';
 import { BoundReferralSignals } from './bound-referral-signals';
 import { BoundDeliveredOrderFacts } from './bound-delivered-order-facts';
 import { FacadeSellerCashbackLedger } from './facade-seller-cashback-ledger';
@@ -175,10 +178,15 @@ import {
   type ReferralListReader,
 } from '../application/ports/referral-list.reader';
 import {
+  REFERRAL_POINTS_REPOSITORY,
+  type ReferralPointsRepository,
+} from '../application/ports/referral-points.repository';
+import {
   REFERRAL_TERMS_REPOSITORY,
   type ReferralTermsRepository,
 } from '../application/ports/referral-terms.repository';
 import { PrismaReferralListReader } from './prisma-referral-list.reader';
+import { PrismaReferralPointsRepository } from './prisma-referral-points.repository';
 import { PrismaReferralTermsRepository } from './prisma-referral-terms.repository';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
 import { RedemptionFlashSales } from './redemption-flash-sales';
@@ -395,6 +403,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   // Bound to ordering's facade by `PromotionsOrderEventsModule` (ordering imports promotions).
   { provide: DELIVERED_ORDER_FACTS, useFactory: () => new BoundDeliveredOrderFacts() },
+  {
+    provide: INVITE_POINTS,
+    inject: [LOYALTY_INVITES_FACADE],
+    useFactory: (loyalty: LoyaltyInvitesFacade): InvitePoints => new FacadeInvitePoints(loyalty),
+  },
   { provide: REFERRAL_SIGNALS, useFactory: (): ReferralSignals => new BoundReferralSignals() },
   {
     provide: SELLER_CASHBACK_LEDGER,
@@ -439,6 +452,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReferralTermsRepository =>
       new PrismaReferralTermsRepository(prisma),
+  },
+  {
+    provide: REFERRAL_POINTS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ReferralPointsRepository =>
+      new PrismaReferralPointsRepository(prisma),
   },
   {
     provide: REFERRAL_LIST_READER,
