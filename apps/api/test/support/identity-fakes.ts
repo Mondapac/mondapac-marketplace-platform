@@ -170,6 +170,11 @@ import {
 } from '../../src/modules/identity/domain/credit-confirmation';
 import type { EmailSignInCode } from '../../src/modules/identity/domain/email-sign-in-code';
 import {
+  SELLER_SIGN_UP_REQUEST_REPOSITORY,
+  type SellerSignUpRequestRepository,
+} from '../../src/modules/identity/application/ports/seller-sign-up-request.repository';
+import type { SellerSignUpRequest } from '../../src/modules/identity/domain/seller-sign-up-request';
+import {
   SIGN_IN_CHALLENGE_REPOSITORY,
   type SignInChallengeRepository,
 } from '../../src/modules/identity/application/ports/sign-in-challenge.repository';
@@ -275,6 +280,11 @@ export class IdentityFakes {
   readonly emailCodes = new Map<
     string,
     { code: EmailSignInCode; browserTokenHash: string; codeHash: string | null }
+  >();
+  /** Seller sign-up requests by "market|email" (ADR-0071 decision 6), with their hashes in hex. */
+  readonly sellerSignUps = new Map<
+    string,
+    { request: SellerSignUpRequest; holder: string; codeHash: string | null }
   >();
   /** Credit confirmation codes by id (marketing 3.1e), and when an account's sign-in changed. */
   readonly creditCodes = new Map<
@@ -382,6 +392,7 @@ export class IdentityFakes {
     this.factors.clear();
     this.challenges.clear();
     this.emailCodes.clear();
+    this.sellerSignUps.clear();
     this.creditCodes.clear();
     this.signInChanges.clear();
     this.invitations.clear();
@@ -2236,6 +2247,102 @@ export class IdentityFakes {
     purgeExpired: () => Promise.resolve(0),
   };
 
+  private sellerSignUpEntry(marketId: string, id: string) {
+    return [...this.sellerSignUps.values()].find(
+      (entry) => entry.request.id === id && entry.request.marketId === marketId,
+    );
+  }
+
+  /** As the guarded statements: `when` decides, `change` applies; true when it did. */
+  private changeSignUp(
+    entry: ReturnType<IdentityFakes['sellerSignUpEntry']>,
+    when: (found: NonNullable<typeof entry>) => boolean,
+    change: Partial<SellerSignUpRequest>,
+  ): Promise<boolean> {
+    if (entry === undefined || !when(entry)) return Promise.resolve(false);
+    entry.request = { ...entry.request, ...change };
+    return Promise.resolve(true);
+  }
+
+  readonly sellerSignUpRepository: SellerSignUpRequestRepository = {
+    findByEmail: (market, emailNormalized) =>
+      Promise.resolve(
+        this.sellerSignUps.get(`${market.marketId}|${emailNormalized}`)?.request ?? null,
+      ),
+    findByBrowserTokenHash: (market, hash) =>
+      Promise.resolve(
+        [...this.sellerSignUps.values()].find(
+          (entry) =>
+            entry.holder === `browser:${hex(hash)}` && entry.request.marketId === market.marketId,
+        )?.request ?? null,
+      ),
+    findById: (market, id) =>
+      Promise.resolve(this.sellerSignUpEntry(market.marketId, id)?.request ?? null),
+    replace: (market, request, holder, latest) => {
+      const current = this.sellerSignUps.get(`${market.marketId}|${request.emailNormalized}`);
+      if (
+        latest !== null &&
+        (current?.request.id !== latest.id ||
+          (current.request.verifiedAt === null) !== (latest.verifiedAt === null))
+      ) {
+        return Promise.resolve(false);
+      }
+      this.sellerSignUps.set(`${market.marketId}|${request.emailNormalized}`, {
+        request,
+        holder: `${holder.kind}:${hex(holder.hash)}`,
+        codeHash: null,
+      });
+      return Promise.resolve(true);
+    },
+    open: (market, referenceHash, browserTokenHash, now) => {
+      const entry = [...this.sellerSignUps.values()].find(
+        (candidate) =>
+          candidate.holder === `reference:${hex(referenceHash)}` &&
+          candidate.request.marketId === market.marketId &&
+          Temporal.Instant.compare(candidate.request.expiresAt, now) > 0,
+      );
+      if (entry !== undefined) entry.holder = `browser:${hex(browserTokenHash)}`;
+      return Promise.resolve(entry !== undefined);
+    },
+    storeCode: (market, id, codeHash, now) => {
+      const entry = this.sellerSignUpEntry(market.marketId, id);
+      const open =
+        entry?.codeHash === null && Temporal.Instant.compare(entry.request.expiresAt, now) > 0;
+      if (open) entry.codeHash = hex(codeHash);
+      return this.changeSignUp(entry, () => open, { mailed: true });
+    },
+    reserveAttempt: (market, id, maxAttempts, now) => {
+      const entry = this.sellerSignUpEntry(market.marketId, id);
+      return this.changeSignUp(
+        entry,
+        ({ request, codeHash }) =>
+          codeHash !== null &&
+          request.attempts < maxAttempts &&
+          request.verifiedAt === null &&
+          Temporal.Instant.compare(request.expiresAt, now) > 0,
+        { attempts: (entry?.request.attempts ?? 0) + 1 },
+      );
+    },
+    codeMatches: (market, id, codeHash) =>
+      Promise.resolve(this.sellerSignUpEntry(market.marketId, id)?.codeHash === hex(codeHash)),
+    markVerified: (market, id, now) =>
+      this.changeSignUp(
+        this.sellerSignUpEntry(market.marketId, id),
+        ({ request, codeHash }) =>
+          codeHash !== null &&
+          request.verifiedAt === null &&
+          Temporal.Instant.compare(request.expiresAt, now) > 0,
+        { verifiedAt: now },
+      ),
+    markCompleted: (market, id, now) =>
+      this.changeSignUp(
+        this.sellerSignUpEntry(market.marketId, id),
+        ({ request }) => request.verifiedAt !== null && request.completedAt === null,
+        { completedAt: now },
+      ),
+    purgeExpired: () => Promise.resolve(0),
+  };
+
   readonly emailSignInCodeRepository: EmailSignInCodeRepository = {
     findByEmail: (market, emailNormalized) =>
       Promise.resolve(this.emailCodes.get(`${market.marketId}|${emailNormalized}`)?.code ?? null),
@@ -2678,6 +2785,8 @@ export class IdentityFakes {
       .useValue(this.creditConfirmationRepository)
       .overrideProvider(EMAIL_SIGN_IN_CODE_REPOSITORY)
       .useValue(this.emailSignInCodeRepository)
+      .overrideProvider(SELLER_SIGN_UP_REQUEST_REPOSITORY)
+      .useValue(this.sellerSignUpRepository)
       .overrideProvider(INVITATION_REPOSITORY)
       .useValue(this.invitationRepository)
       .overrideProvider(MAIL_TRANSPORT)

@@ -12,6 +12,7 @@ import type { EmailCodePolicy } from '../domain/email-sign-in-code';
 import type { InvitationKind } from '../domain/invitation';
 import type { LinkPurpose } from '../domain/one-time-link';
 import type { PasswordRules } from '../domain/password-policy';
+import type { SellerSignUpCodePolicy } from '../domain/seller-sign-up-request';
 import type { SessionLifetime } from '../domain/session';
 import type { ChallengePolicy } from '../domain/sign-in-challenge';
 import type { ThrottleRule } from '../domain/throttle';
@@ -126,6 +127,13 @@ export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTar
     const identity = this.markets.get(market.marketId).identity;
     if (identity.emailCode === undefined || identity.challenges === undefined) return null;
     return { challenge: identity.challenges, ...identity.emailCode };
+  }
+
+  /** `identity.sellerSignUpCode` with the challenge policy; null unless both are configured. */
+  sellerSignUpCodePolicy(market: MarketContext): SellerSignUpCodePolicy | null {
+    const identity = this.markets.get(market.marketId).identity;
+    if (identity.sellerSignUpCode === undefined || identity.challenges === undefined) return null;
+    return { challenge: identity.challenges, ...identity.sellerSignUpCode };
   }
 
   /** Marketing 3.1e: `identity.creditConfirmation` with the sign-in code's policy; null while off. */

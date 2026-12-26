@@ -1,6 +1,6 @@
 # ADR-0071: Seller Sign-up Journey: Changes Requested, Drafting Before Approval, Register Name, Tax Answer
 
-**Status:** Accepted, 2026-12-25 (owner decision), **except decision 6, which is Proposed.** The project
+**Status:** Accepted, 2026-12-25 (owner decision); decision 6 was accepted later the same day. The project
 owner said «ساخت» (build) for the seller sign-up plan and chose on three cards the same day: product
 drafts while waiting, at most 20 (decision 2), the register's name confirmed with one click (decision 3)
 and an answer within two business days (decision 5). Reviewed by Ali, Mohammad and Hassan.
@@ -131,9 +131,9 @@ decision 4, ADR-0018 decisions 3 and 4, ADR-0019 (R2), ADR-0024, ADR-0042, ADR-0
    nothing and never approves: it reminds the reviewers and tells the seller.
 5. No page or mail names a time before the due time is built.
 
-### 6. Sign-up by code (Proposed)
-**Not decided.** The owner has not yet said whether the password moves from the public page to the seller
-panel, after the code. Nothing of this is built before that; an answer changes only this section.
+### 6. Sign-up by code (Accepted, 2026-12-25)
+The project owner chose on a card: the password moves from the public page to the seller panel and is set
+after the code.
 1. The public page takes name and email and creates a **request, not an account**. Page, mail and
    reference look and time the same for every address. The mail holds a code and no link.
 2. The reference is 32 random bytes; only its hash is stored. It works once, for 5 minutes, and travels in

@@ -12,6 +12,7 @@ import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repo
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
 import type { OneTimeLinkRepository } from '../ports/one-time-link.repository';
+import type { SellerSignUpRequestRepository } from '../ports/seller-sign-up-request.repository';
 import type { SessionRepository } from '../ports/session.repository';
 import type { SignInChallengeRepository } from '../ports/sign-in-challenge.repository';
 import type { SignUpSourceRepository } from '../ports/sign-up-source.repository';
@@ -25,6 +26,8 @@ export const SESSION_KEPT_AFTER_EXPIRY_HOURS = 30 * 24;
 export const THROTTLE_KEPT_HOURS = 48;
 /** Links leave a day after they were consumed or expired (data design 9; slice 3). */
 export const LINK_KEPT_AFTER_SPENT_HOURS = 24;
+/** The longest `identity.sellerSignUpCode.passwordWindowMinutes` a Market may set. */
+const LONGEST_PASSWORD_WINDOW_MINUTES = 60;
 /** At most this many one-day deletes of sign-in records per run; the next run continues. */
 export const MAX_RECORD_DAYS_PER_RUN = 400;
 /** Accepted and revoked invitations leave 30 days after the decision (data design 9; slice 7). */
@@ -41,6 +44,8 @@ export interface PurgeExpiredOutput {
   readonly pendingEmails?: number;
   /** Buyer sign-in phase 1: sign-in code requests that can no longer be used. */
   readonly emailCodes?: number;
+  /** ADR-0071 decision 6: seller sign-up requests that can no longer be used. */
+  readonly sellerSignUps?: number;
   /** Marketing 3.2 (R22): marks of erased accounts' addresses past their retention. */
   readonly emailMarks?: number;
   /** Marketing 3.1e: expired credit confirmation codes. */
@@ -68,6 +73,8 @@ export interface PurgeExpiredDependencies {
   readonly emailChanges?: EmailChangeStore;
   /** Buyer sign-in phase 1: the sign-in code requests (absent in tests that predate them). */
   readonly emailSignInCodes?: EmailSignInCodeRepository;
+  /** ADR-0071 decision 6: the seller sign-up requests (absent in tests that predate them). */
+  readonly sellerSignUps?: SellerSignUpRequestRepository;
   /** Marketing 3.2: the marks of erased accounts' addresses (absent in tests that predate them). */
   readonly emailMarks?: EmailMarks;
   /** Marketing 3.1e: the credit confirmation codes (absent in tests that predate them). */
@@ -226,6 +233,17 @@ export class PurgeExpired extends UseCase<
               ),
             ),
           );
+    const signUps = this.deps.sellerSignUps;
+    // Names and addresses go also where the Market no longer has the code rules (Hassan L1).
+    const signUpWindow =
+      this.deps.policy.sellerSignUpCodePolicy(market)?.passwordWindowMinutes ??
+      LONGEST_PASSWORD_WINDOW_MINUTES;
+    const purgedSignUps =
+      signUps === undefined
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(await signUps.purgeExpired(market, now.subtract({ minutes: signUpWindow }))),
+          );
     const marks = this.deps.emailMarks;
     const purgedMarks =
       marks === undefined
@@ -246,6 +264,9 @@ export class PurgeExpired extends UseCase<
       ...(purgedCreditCodes === null
         ? {}
         : { creditCodes: purgedCreditCodes.ok ? purgedCreditCodes.value : 0 }),
+      ...(purgedSignUps === null
+        ? {}
+        : { sellerSignUps: purgedSignUps.ok ? purgedSignUps.value : 0 }),
       ...(purgedCodes === null ? {} : { emailCodes: purgedCodes.ok ? purgedCodes.value : 0 }),
       ...(purgedPending === null
         ? {}

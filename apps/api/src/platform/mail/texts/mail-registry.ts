@@ -319,6 +319,11 @@ export const MAILS = {
     topic: 'account',
     sentWhen: 'when a seller signs up',
   }),
+  'identity.mail.seller-sign-up-code.seller': seller({
+    name: 'Sign-up code',
+    topic: 'security',
+    sentWhen: 'when somebody starts to create a seller account',
+  }),
   'identity.mail.existing-account.seller': seller({
     name: 'Account already exists',
     topic: 'account',

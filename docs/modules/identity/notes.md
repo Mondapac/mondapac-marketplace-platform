@@ -579,3 +579,49 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   the browser out of the comparison; it is never sent.
 - A log-in at Google or Facebook that was cancelled, came too late or failed takes a guest back to the page they
   pressed the button on (checkout too), with a line that says so (`account/social-return.tsx`).
+
+## Seller sign-up with an emailed code (ADR-0071 decision 6; seller sign-up PR 1.1, 2026-12-25)
+
+API only. The public page, the panel's code page and the end of the password on the public page are PR 1.2;
+until then `POST identity/seller/sign-up` with a password and its `ml1_` links work as before.
+
+| Route under `identity/seller/sign-up/code` | Body | Answer |
+|---|---|---|
+| `POST` (also from the storefront, HF14) | `displayName`, `email` | 202 `seller-sign-up.code-sent` with `reference`, `expiresInSeconds`, `resendAfterSeconds` |
+| `POST open` | `reference` | 200 `seller-sign-up.opened` with the email and the times; sets `__Host-sign-up-seller-<MARKET>` |
+| `POST resend` | `{}` | 202; the same browser keeps the request |
+| `POST verify` | `code` | 200 `password-required` (`email`, `windowSeconds`) or `account-exists` |
+| `POST password` | `password` | 200 `signed-in` with the session cookie; `account-exists` (409) |
+
+- The first step creates a request, not an account, and reads no account. The answer, the mail and the work
+  are the same for every address. Who already has a confirmed account is told only after the right code.
+- The reference (`sr1_`) and the browser token (`sc1_`) are 32 random bytes; only hashes are stored. The code
+  is minted while the mail is written, and only its keyed hash is kept, under an HMAC domain of its own, so no
+  buyer code or cookie fits here.
+- The table is separate from the buyers' (`docs/design/data/identity.md` 3.14). The build brief asked for a
+  population column; the reasons for the difference are there.
+- Limits (`identity.sellerSignUpCode`): the seller population's own counters for mails and wrong codes, and an
+  hourly number of its own (AU 100, our figure). When it is reached no code goes out and an error with
+  `alarm: 'abuse'` is logged; an admin bell is FE-20261225-seller-code-cap-bell.
+- A request held by a limit (a second press within 45 seconds) gets the same answer with a reference that
+  opens nothing, and the first request still works. **For PR 1.2:** stop a double press on the public page, and
+  answer `reference.rejected` with "start again".
+- After the right code nobody else can end the request by asking for a code for the same address: until the
+  password is set or its window ends, such a request is held. **For PR 1.2:** someone who loses that browser
+  waits up to 30 minutes; say so. Disable double submit of the code: of two at once, one gets `code.expired`.
+- Accepted (Hassan, low): a reference that opens nothing tells a stranger who tries it that somebody asked for
+  a code for this address a moment ago, or is choosing a password now. A used up mail limit looks the same.
+- Before seller sign-up opens in Australia (Hassan): a stranger can lock an address for 24 hours with ten
+  wrong codes, or use its three mails an hour (FE-20261225-seller-code-address-lockout), and the hourly number
+  is cheap to use up (the bell above).
+- A verified request compares the code again on a second press or a reload; any other six digits are refused.
+- The password step claims a sign-up nobody confirmed: password, name, second factor, links, challenges,
+  sign-in counters and sessions of whoever made it are gone, and its seller stays the same one. A confirmed
+  account is never changed, also when it was confirmed after the code was entered.
+- The sign-up switch is asked at the first step, at a new code and at the password step. Closed: 403
+  `seller-sign-up.closed`.
+- **For PR 1.2:** the reference goes in the URL fragment; the panel posts it once and removes it from the
+  address bar. The page keeps its state for a reload in sessionStorage, as checkout does; there is no status
+  route. The panel's relay must pass the new cookie both ways.
+- Deploy: the migration first, then every API and worker node, before any page calls the routes: an old worker
+  does not know the event of the mail.

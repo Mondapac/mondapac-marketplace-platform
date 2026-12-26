@@ -102,6 +102,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // ADR-0071 decision 6: as the sign-in codes, for a seller sign-up.
+    'identity.seller_sign_up_requests': {
+      table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
+      columnUpdate: [],
+    },
     // docs/design/data/identity.md section 7 (slice 5): ordinary tables, except the keys of a
     // role, which are added or removed and never edited.
     'identity.seller_access': {
