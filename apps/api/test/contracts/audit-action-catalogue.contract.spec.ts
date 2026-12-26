@@ -282,6 +282,10 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // target, never Cost).
   'settings.monthly-revenue-target.changed.after.target',
   'settings.monthly-revenue-target.changed.before.target',
+  // Tax section PR 1.1: the turnover a seller is warned at, an amount of the Market's law and never of
+  // one seller.
+  'settings.tax-seller-threshold.changed.after.threshold',
+  'settings.tax-seller-threshold.changed.before.threshold',
   // Customer wallet package 2a: the amount of promo credit an admin issued, asked for or approved
   // (platform-issued store credit, never Cost).
   'wallet.admin-credit.approved.after.amount',

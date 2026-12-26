@@ -116,6 +116,22 @@ export function taxChainOf(parentOf: ParentOf, id: Id<'Category'>): Id<'Category
   return chain;
 }
 
+/** The live categories where neither they nor a category above them hold a rule ("not set"). */
+export function categoriesWithoutTaxRule(
+  nodes: readonly TaxTreeNode[],
+  rules: TaxRules,
+): Id<'Category'>[] {
+  const parents = new Map(nodes.map((node) => [node.id as string, node.parentId]));
+  const parentOf: ParentOf = (id) => parents.get(id) ?? null;
+  return nodes
+    .filter(
+      ({ id, status }) =>
+        isEditable(status) &&
+        effectiveTaxRule(taxChainOf(parentOf, id), rules, []).sourceCategoryId === null,
+    )
+    .map(({ id }) => id);
+}
+
 /** One live category whose new products would start with another value. */
 export interface InheritedTaxChange {
   readonly categoryId: Id<'Category'>;

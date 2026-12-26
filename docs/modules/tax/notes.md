@@ -32,8 +32,7 @@ an admin sets are ADR-0039, amended by ADR-0073.
 - `kind`, `config` and `active` stay for nodes of the release before
   (FE-20261225-tax-rates-drop-old-columns). `tax_strategy_id` on an order names a version; the page of an
   order calls it "Tax rate version".
-- Page: Settings > Tax rates, `/settings/tax/rates`. `/settings/tax` leads there until PR 1.1 builds Tax
-  settings on it.
+- Page: Settings > Tax rates, `/settings/tax/rates`, beside Settings > Tax settings, `/settings/tax`.
 
 **Release (ADR-0073, release order 2):**
 
@@ -102,3 +101,16 @@ an admin sets are ADR-0039, amended by ADR-0073.
   instant; a corrected period is left out there, so an old instant can answer differently after a correction.
 - Orders are not recomputed. Whoever issues documents for old orders must use what is frozen on the order, or decide
   about the difference: the change records how many paid orders lie in the changed time.
+
+## Tax settings and "Second admin required" (tax section PR 1.1, ADR-0073 decisions 6.2 and 10, 26 Dec 2026)
+
+- `settings` owns the page's data and the rule: `docs/modules/settings/notes.md`, "Tax settings". `tax` reads the
+  rule through its port `second-admin-policy.ts`.
+- Scheduling a rate version reads the rule before its unit. While it is on, the admin who last changed the draft
+  cannot schedule it, and both must count. The list answers `blockedBy` per draft for the asking admin, and the
+  dialog explains it. The audit row says `single` or `second-admin`. Cancelling a version before its start stays
+  with one admin (decision 10.2).
+- The readiness list (admin panel `src/tax/settings-types.ts`, `READINESS_CHECKS`) has a row only for a check that
+  is built: categories without a tax rule (`catalog`) and approved sellers without a checked GST status
+  (`sellers`). The panel puts the two answers together; no module reads another for it. A later PR adds its row
+  there. A count that cannot be read, or that the admin may not see, is "Not known", never done.

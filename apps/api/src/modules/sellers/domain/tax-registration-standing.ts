@@ -31,12 +31,6 @@ export interface TaxRegistrationStanding {
   readonly version: number;
 }
 
-/**
- * How long a seller has to settle a new difference. The days become a setting with PR 1.1; a stored
- * deadline never moves with it.
- */
-export const TAX_DIFFERENCE_DAYS = 14;
-
 const sameNumber = (a: IdentifierIndexKey, b: IdentifierIndexKey): boolean =>
   Buffer.from(a).equals(Buffer.from(b));
 
@@ -76,7 +70,8 @@ export const taxCheckResult = (register: boolean | null, registered: boolean): T
 
 /**
  * The standing after one check. A match settles it and clears a deadline. The first check that
- * differs stores the deadline; later ones, whatever they say, neither move nor clear it. A
+ * differs stores the deadline, `differenceDays` (the Market's setting) from now; later checks and a
+ * later setting, whatever they say, neither move nor clear it. A
  * difference an admin has confirmed against is known, so it opens no deadline; it becomes new again
  * after the register once agreed. "Not checked" changes nothing but the time of the check.
  */
@@ -84,6 +79,7 @@ export function standingAfterCheck(
   standing: TaxRegistrationStanding,
   check: { readonly register: boolean | null; readonly registered: boolean },
   now: Temporal.Instant,
+  differenceDays: number,
 ): TaxRegistrationStanding {
   const result = taxCheckResult(check.register, check.registered);
   const next = { ...standing, lastCheck: { result, at: now }, version: standing.version + 1 };
@@ -99,7 +95,7 @@ export function standingAfterCheck(
   if (result === 'not-checked' || known || standing.difference !== null) return next;
   return {
     ...next,
-    difference: { since: now, deadline: now.add({ hours: 24 * TAX_DIFFERENCE_DAYS }) },
+    difference: { since: now, deadline: now.add({ hours: 24 * differenceDays }) },
   };
 }
 

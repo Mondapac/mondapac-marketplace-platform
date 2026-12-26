@@ -50,6 +50,15 @@ export type ReplacedTaxPeriod = TaxRegistrationPeriod & {
   readonly replacedBy: Id<'TaxRegistrationPeriod'>;
 };
 
+/** The approved sellers of a Market and how many of them have no settled tax answer. */
+export interface TaxReadiness {
+  readonly approved: number;
+  /** The register says something else, and nobody settled it. */
+  readonly differs: number;
+  /** Never settled by the register or an admin, or no answer is in force at all. */
+  readonly notChecked: number;
+}
+
 /**
  * Standings, drafts and changes of a seller's tax registration (tax section PR 0.5). Every method
  * runs in the open unit; a seller of another Market has nothing here.
@@ -66,6 +75,9 @@ export interface TaxRegistrationStore {
     sellerId: Id<'Seller'>,
     standing: TaxRegistrationStanding,
   ): Promise<boolean>;
+
+  /** The approved sellers by where the answer in force stands for the number they have now. */
+  readiness(market: MarketContext, now: Temporal.Instant): Promise<TaxReadiness>;
 
   addDraft(market: MarketContext, draft: TaxRegistrationDraft): Promise<void>;
   /** The account's own draft for this seller. */

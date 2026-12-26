@@ -6,6 +6,7 @@ import type { AdminNames } from './ports/admin-names';
 import type { RateVersionRepository } from './ports/rate-version.repository';
 import type { SellerRegistrations } from './ports/seller-registrations';
 import type { TaxPolicy } from './ports/tax-policy';
+import type { SecondAdminPolicy } from './ports/second-admin-policy';
 
 /** What every tax use case may need; one object built from the same ports. */
 export interface TaxDependencies {
@@ -14,6 +15,7 @@ export interface TaxDependencies {
   readonly policy: TaxPolicy;
   readonly registrations: SellerRegistrations;
   readonly adminNames: AdminNames;
+  readonly secondAdmin: SecondAdminPolicy;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;

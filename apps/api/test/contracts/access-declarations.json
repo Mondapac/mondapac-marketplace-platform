@@ -810,6 +810,11 @@
   { "name": "identity.send-seller-sign-up-code-mail", "rule": "system" },
   { "name": "identity.send-welcome-mail", "rule": "system" },
   { "name": "identity.seo-indexing-alert-recipients", "rule": "system" },
+  {
+    "name": "identity.settled-platform-admins",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.sign-in-admin", "rule": "anonymous" },
   { "name": "identity.sign-in-agent", "rule": "anonymous" },
   { "name": "identity.sign-in-customer", "rule": "anonymous" },
@@ -1786,6 +1791,17 @@
   { "name": "settings.read-reviews-settings-system", "rule": "system" },
   { "name": "settings.read-sign-in-methods", "rule": "anonymous" },
   { "name": "settings.read-store-hours-limits", "rule": "anonymous" },
+  {
+    "name": "settings.read-tax-difference-days",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "settings.read-tax-difference-days-system", "rule": "system" },
+  {
+    "name": "settings.read-tax-second-admin",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "settings.seed-blocked-words", "rule": "system" },
   {
     "name": "settings.view-offer-review-emergency-stop",

@@ -1196,6 +1196,81 @@ export const SELLER_SIGN_UP_CODE = 'seller-sign-up';
 export const SELLER_SIGN_UP_VALUES = ['off', 'on'] as const;
 
 /**
+ * The Tax settings page (ADR-0073 decision 6.2; tax section PR 1.1). Dated facts of tax (rates, GST
+ * statuses, adviser answers) are never here.
+ *
+ * The first three are ordinary settings. A Market without a row of the threshold uses its own Market
+ * config value (`tax.sellerThresholdMinor`); `none`: no seller is warned.
+ */
+export const TAX_SELLER_THRESHOLD_CODE = 'tax-seller-threshold';
+export const TAX_SELLER_THRESHOLD_NONE = 'none';
+/** From what share of the threshold a seller is warned. */
+export const TAX_SELLER_WARNING_PERCENT_CODE = 'tax-seller-warning-percent';
+/** The period a tax report opens on. */
+export const TAX_REPORT_PERIOD_CODE = 'tax-report-period';
+export const TAX_REPORT_PERIOD_VALUES = ['month', 'quarter'] as const;
+export const TAX_PAGE_CODES: readonly string[] = Object.freeze([
+  TAX_SELLER_THRESHOLD_CODE,
+  TAX_SELLER_WARNING_PERCENT_CODE,
+  TAX_REPORT_PERIOD_CODE,
+]);
+
+/**
+ * The tax controls (decision 10): changed only through a stored proposal, a reason and a two-step
+ * code for that proposal. `tax-difference-days`: how long a seller has to settle a difference with
+ * the register; a deadline that is stored never moves with it. `tax-second-admin`: whether the admin
+ * who proposes a sensitive tax change may also approve it; unreadable counts as on.
+ */
+export const TAX_DIFFERENCE_DAYS_CODE = 'tax-difference-days';
+export const TAX_DIFFERENCE_DAYS_MAX = 30;
+export const TAX_SECOND_ADMIN_CODE = 'tax-second-admin';
+export const TAX_CONTROL_CODES: readonly string[] = Object.freeze([
+  TAX_DIFFERENCE_DAYS_CODE,
+  TAX_SECOND_ADMIN_CODE,
+]);
+
+const TAX_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: TAX_SELLER_THRESHOLD_CODE,
+    label: 'Tax: seller warning threshold',
+    values: [TAX_SELLER_THRESHOLD_NONE],
+    pattern: MONEY_VALUE,
+    defaultValue: TAX_SELLER_THRESHOLD_NONE,
+    safeValue: TAX_SELLER_THRESHOLD_NONE,
+  },
+  {
+    code: TAX_SELLER_WARNING_PERCENT_CODE,
+    label: 'Tax: seller warning from percent of the threshold',
+    values: [],
+    integer: { min: 50, max: 100 },
+    defaultValue: '80',
+    safeValue: '80',
+  },
+  {
+    code: TAX_REPORT_PERIOD_CODE,
+    label: 'Tax: report period',
+    values: TAX_REPORT_PERIOD_VALUES,
+    defaultValue: 'quarter',
+    safeValue: 'quarter',
+  },
+  {
+    code: TAX_DIFFERENCE_DAYS_CODE,
+    label: 'Tax: days to settle a difference with the register',
+    values: [],
+    integer: { min: 0, max: TAX_DIFFERENCE_DAYS_MAX },
+    defaultValue: '14',
+    safeValue: '0',
+  },
+  {
+    code: TAX_SECOND_ADMIN_CODE,
+    label: 'Tax: second admin required',
+    values: ['off', 'on'],
+    defaultValue: 'off',
+    safeValue: 'on',
+  },
+];
+
+/**
  * The Orders › Order alerts page (panel sound phase 1): how the seller panel rings for an order that
  * waits for its seller. The tone, the volume and "repeat" are what a shop starts with and may change
  * for itself; the timing, "outside business hours" and "sellers may turn it off" are the Market's
@@ -2396,6 +2471,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     // An unreadable store is never read as a target; the dashboard section answers `error`.
     safeValue: MONTHLY_REVENUE_TARGET_NONE,
   },
+  ...TAX_DEFINITIONS,
   ...SOCIAL_DEFINITIONS,
   ...BUSINESS_DEFINITIONS,
   ...AGENTS_DEFINITIONS,

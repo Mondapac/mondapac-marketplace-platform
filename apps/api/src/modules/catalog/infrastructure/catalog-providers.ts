@@ -571,6 +571,7 @@ import { PrismaVariantTypeSettingsStore } from './prisma-variant-type-settings.s
 
 import { AiGateway } from '../../../platform/ai/ai-gateway';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { TAX_SECOND_ADMIN, type TaxSecondAdmin } from '../application/ports/tax-second-admin';
 import {
   DESCRIPTION_WRITER_MODEL,
   DESCRIPTION_WRITER_SWITCHES,
@@ -731,6 +732,13 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: LABEL_PHOTO_PREPARER,
     useFactory: (): LabelPhotoPreparer => new SharpLabelPhotoPreparer(),
+  },
+  {
+    provide: TAX_SECOND_ADMIN,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TaxSecondAdmin => ({
+      rule: (context) => settings.taxSecondAdmin(context),
+    }),
   },
   {
     provide: DESCRIPTION_WRITER_SWITCHES,

@@ -94,6 +94,7 @@ export async function recordTaxCheck(
   index: IdentifierIndexKey,
   register: boolean | null,
   at: Temporal.Instant,
+  differenceDays: number,
 ): Promise<boolean> {
   // The register was asked about another number than the answer stands on.
   if (!sameIndex(answer.identifierIndex, index)) return true;
@@ -103,6 +104,7 @@ export async function recordTaxCheck(
     standingFor(stored, periodId, index),
     { register, registered },
     at,
+    differenceDays,
   );
   return store.saveStanding(market, sellerId, next);
 }
@@ -116,6 +118,7 @@ export async function seedStanding(
   market: MarketContext,
   revision: BusinessFileRevision,
   check: RegisterCheck | null,
+  differenceDays: number,
 ): Promise<boolean> {
   const { sellerId, identifierIndex: index, taxRegistration: answer } = revision;
   if (index === null || answer === null || check === null) return true;
@@ -130,5 +133,6 @@ export async function seedStanding(
     index,
     registerTaxAnswerOf(check, registered),
     check.checkedAt,
+    differenceDays,
   );
 }

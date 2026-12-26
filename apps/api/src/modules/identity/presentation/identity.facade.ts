@@ -8,6 +8,7 @@ import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-
 import type { CustomerPushSessions } from '../application/use-cases/customer-push-sessions.use-case';
 import type { OrderAlertSessions } from '../application/use-cases/order-alert-sessions.use-case';
 import type { MailTextAlert } from '../application/use-cases/mail-text-alert.use-case';
+import type { SettledPlatformAdmins } from '../application/use-cases/settled-platform-admins.use-case';
 import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnAdminEmail } from '../application/use-cases/own-admin-email.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
@@ -84,6 +85,7 @@ export interface IdentityFacadeUseCases {
   readonly customerLanguageOf: CustomerLanguageOf;
   readonly offerReviewAlertRecipients: OfferReviewAlertRecipients;
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
+  readonly settledPlatformAdmins: SettledPlatformAdmins;
   readonly mailTextAlert: MailTextAlert;
   readonly orderAlertSessions: OrderAlertSessions;
   readonly customerPushSessions: CustomerPushSessions;
@@ -344,6 +346,10 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     accountIds: readonly Id<'Account'>[],
   ): Promise<Result<readonly ChangeActorLabel[], AccessDenied | IdentityValidationFailed>> {
     return this.useCases.changeActorLabels.execute(context, { accountIds });
+  }
+
+  settledPlatformAdmins(context: CallContext) {
+    return this.useCases.settledPlatformAdmins.execute(context, {});
   }
 
   async endOtherCustomerSessions(

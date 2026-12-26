@@ -134,7 +134,8 @@
     "settings.view-only",
     "ship-to-retention",
     "social-media-settings",
-    "tax"
+    "tax",
+    "tax-settings"
   ],
   "(shell)/analytics": [
     "analytics.marketing.coupons",

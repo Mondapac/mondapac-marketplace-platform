@@ -17,6 +17,7 @@ import {
   type CategoryTaxFailure,
   type CategoryTaxRuleView,
   type CategoryTaxWriteDependencies,
+  secondAdminMissing,
 } from '../categories/category-tax-rules';
 
 /**
@@ -59,6 +60,9 @@ export class CategoryTaxRuleSet extends UseCase<
     if (!id.ok) return id;
     const draftId = taxDraftIdOf(body.value['draftId']);
     if (!draftId.ok) return draftId;
+    if (await secondAdminMissing(this.deps, context, accountId)) {
+      return err({ code: 'tax.second-admin-no-step' });
+    }
     try {
       return await this.#set(context, accountId, id.value, draftId.value);
     } catch (error) {

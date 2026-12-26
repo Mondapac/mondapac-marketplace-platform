@@ -22,6 +22,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { FakeTaxControls } from '../support/tax-controls-fakes';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The category tax rule store on PostgreSQL, for both Market fixtures (tax section PR 1.3, migration
@@ -404,6 +405,7 @@ describe.each(TEST_MARKETS)('catalog category tax rules in market %s (database)'
       taxRules: store,
       policy,
       stepUp,
+      secondAdmin: new FakeTaxControls(),
       clock: { now: () => T0 },
       ids: { next: <B extends string>() => uuid7() as Id<B> },
       audit: {

@@ -24,6 +24,7 @@ import {
   type CategoryTaxDraftDependencies,
   type CategoryTaxFailure,
   type TaxDraftView,
+  secondAdminMissing,
 } from '../categories/category-tax-rules';
 
 const KEYS = ['categoryId', 'treeVersion', 'choice', 'taxCategoryCode', 'reason'] as const;
@@ -74,6 +75,9 @@ export class CategoryTaxRuleDraft extends UseCase<
     const offered = deps.policy.taxCategoryCodes(market);
     const value = taxRuleValueOf(body.value['choice'], body.value['taxCategoryCode'], offered);
     if (!value.ok) return value;
+    if (await secondAdminMissing(deps, context, accountId)) {
+      return err({ code: 'tax.second-admin-no-step' });
+    }
     try {
       return await deps.unitOfWork.run<TaxDraftView, CategoryTaxFailure>(market, async () => {
         const stored = await deps.categories.treeVersion(market);

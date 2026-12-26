@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { secondAdminIssue } from '../../../settings';
+import type { TaxControls } from '../ports/tax-controls';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { BusinessFileRevision } from '../../domain/business-file-revision';
 import type { IdentifierIndexKey } from '../../domain/business-identifier';
@@ -41,6 +43,8 @@ export type TaxChangeFailure =
   | { readonly code: 'tax.evidence-not-found' }
   /** The prepared change is gone: used, older than 30 minutes, or another admin's. */
   | { readonly code: 'tax.draft-not-found' }
+  /** A second admin is required, and this change has no step for one (ADR-0073 decision 10.2). */
+  | { readonly code: 'tax.second-admin-no-step' }
   /** The tax registration, the business number or the register's answer changed since then. */
   | { readonly code: 'conflict.stale' }
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldProblem[] };
@@ -195,6 +199,19 @@ export const usableEvidence = (
 ): boolean =>
   files.length === ids.length &&
   files.every((file) => file.changeId === null && file.uploadedBy === accountId);
+
+/**
+ * While a second admin is required, a change of a seller's tax registration is refused: the admin who
+ * prepares it is the one who applies it, and the page has no step for another one yet. Read before the
+ * unit (units do not nest); a rule that cannot be read counts as on.
+ */
+export async function secondAdminMissing(
+  deps: { readonly taxControls: Pick<TaxControls, 'secondAdmin'> },
+  context: CallContext,
+  accountId: Id<'Account'>,
+): Promise<boolean> {
+  return secondAdminIssue(await deps.taxControls.secondAdmin(context), accountId, null) !== null;
+}
 
 const logger = new Logger('SellersTaxRegistration');
 

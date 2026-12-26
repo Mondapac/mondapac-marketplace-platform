@@ -294,6 +294,7 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       newStanding(periodId, INDEX),
       { register: true, registered: false },
       NOW,
+      14,
     );
     expect(await inUnit(() => store.standing(market, sellerId, periodId))).toBeNull();
     expect(await inUnit(() => store.saveStanding(market, sellerId, first))).toBe(true);
@@ -441,5 +442,53 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       [sellerId],
     );
     expect(rows).toEqual([{ cleared_by_account_id: ADMIN }]);
+  });
+
+  it('counts approved sellers by where the answer in force stands for their number', async () => {
+    const readiness = () => inUnit(() => store.readiness(market, NOW));
+    const before = await readiness();
+    // Not approved: never counted.
+    await newSeller();
+    expect(await readiness()).toEqual(before);
+    const approved = async (index: Uint8Array = INDEX) => {
+      const sellerId = await newSeller();
+      const revisionId = ids.next<'BusinessFileRevision'>();
+      await owner.query(
+        `INSERT INTO sellers.business_file_revisions
+          (id, market_id, tenant_id, seller_id, kind, revision_no, status, author_kind, author_account_id,
+           content_ciphertext, content_schema_version, content_hash, operating_timezone, service_area_code,
+           register_outcome, register_mismatches, created_at, status_changed_at, decided_at, identifier_index)
+         VALUES ($1, $2, $3, $4, 'onboarding', 1, 'approved', 'seller', $5, $6, 1, $7, $8, 'open',
+                 'not-performed', '{}', $9, $9, $9, $10)`,
+        [
+          ...[revisionId, code, market.tenantId, sellerId, ADMIN, `v1.${'A'.repeat(77)}`],
+          ...[`hmac-sha256:${'2'.padStart(64, '0')}`, zone, NOW.toString(), Buffer.from(index)],
+        ],
+      );
+      await owner.query(
+        `UPDATE sellers.seller_files SET approved_revision_id = $3, public_store_name = 'Shop'
+          WHERE market_id = $1 AND seller_id = $2`,
+        [code, sellerId, revisionId],
+      );
+      return sellerId;
+    };
+    const period = (sellerId: Id<'Seller'>) =>
+      amend(sellerId, { kind: 'first', effectiveFromLocal: day('2026-01-12') });
+    const standing = async (sellerId: Id<'Seller'>, says: boolean, index = INDEX) => {
+      const check = { register: says, registered: true };
+      const next = standingAfterCheck(newStanding(await period(sellerId), index), check, NOW, 14);
+      expect(await inUnit(() => store.saveStanding(market, sellerId, next))).toBe(true);
+    };
+    await approved(); // no answer at all
+    await period(await approved()); // an answer nobody checked
+    await standing(await approved(), true);
+    await standing(await approved(), false);
+    // Settled for another number than the seller has now: not settled.
+    await standing(await approved(), true, identifierIndexKeyOf(new Uint8Array(32).fill(77)));
+    expect(await readiness()).toEqual({
+      approved: before.approved + 5,
+      differs: before.differs + 1,
+      notChecked: before.notChecked + 3,
+    });
   });
 });

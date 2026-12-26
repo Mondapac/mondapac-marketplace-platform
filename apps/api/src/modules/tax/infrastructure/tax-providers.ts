@@ -20,6 +20,11 @@ import { ConfigTaxPolicy } from './config-tax-policy';
 import { IdentityAdminNames } from './identity-admin-names';
 import { PrismaRateVersionRepository } from './prisma-rate-version.repository';
 import { SellersRegistrations } from './sellers-registrations';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  TAX_SECOND_ADMIN_POLICY,
+  type SecondAdminPolicy,
+} from '../application/ports/second-admin-policy';
 
 /** Binds the ports of tax. Only this layer may reach `PrismaService`. */
 export const taxProviders: readonly FactoryProvider[] = [
@@ -33,6 +38,13 @@ export const taxProviders: readonly FactoryProvider[] = [
     provide: TAX_ADMIN_NAMES,
     inject: [IDENTITY_FACADE],
     useFactory: (identity: IdentityFacade): AdminNames => new IdentityAdminNames(identity),
+  },
+  {
+    provide: TAX_SECOND_ADMIN_POLICY,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): SecondAdminPolicy => ({
+      rule: (context) => settings.taxSecondAdmin(context),
+    }),
   },
   {
     provide: TAX_POLICY,

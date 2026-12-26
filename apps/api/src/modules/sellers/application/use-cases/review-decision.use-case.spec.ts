@@ -66,6 +66,7 @@ import { ReviewReject } from './review-reject.use-case';
 import { ReviewRequestChanges } from './review-request-changes.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
 import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
+import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
 import { newStanding, standingAfterConfirmation } from '../../domain/tax-registration-standing';
 
 // The reviewer's decision of slice 7a-decide (sellers design 3.1, 3.4, 3.6, 7.3; AC 10, 21, 22, 31,
@@ -185,6 +186,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let flags: InMemoryFlags;
   let taxProfiles: InMemoryTaxProfiles;
   let taxRecords: InMemoryTaxRegistrations;
+  let taxControls: FakeTaxControls;
   let outbox: RecordingOutbox;
   let slugs: InMemorySlugs;
   let reviewChecks: InMemoryReviewChecks;
@@ -336,6 +338,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     flags = new InMemoryFlags();
     taxProfiles = new InMemoryTaxProfiles();
     taxRecords = new InMemoryTaxRegistrations(taxProfiles);
+    taxControls = new FakeTaxControls();
     outbox = new RecordingOutbox();
     slugs = new InMemorySlugs();
     reviewChecks = new InMemoryReviewChecks();
@@ -400,6 +403,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       slugs,
       taxProfiles,
       taxRecords,
+      taxControls,
       outbox,
       ids,
       clock,

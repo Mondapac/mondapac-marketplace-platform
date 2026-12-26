@@ -48,6 +48,11 @@ import { RunAiEvaluation } from '../src/modules/settings/application/use-cases/r
 import { CancelAiEvaluation } from '../src/modules/settings/application/use-cases/cancel-ai-evaluation.use-case';
 import { ViewAiPlaygroundSamples } from '../src/modules/settings/application/use-cases/view-ai-playground-samples.use-case';
 import { RunAiPlayground } from '../src/modules/settings/application/use-cases/run-ai-playground.use-case';
+import { ViewTaxSettings } from '../src/modules/settings/application/use-cases/view-tax-settings.use-case';
+import { ChangeTaxSettings } from '../src/modules/settings/application/use-cases/change-tax-settings.use-case';
+import { ProposeTaxSetting } from '../src/modules/settings/application/use-cases/propose-tax-setting.use-case';
+import { ApproveTaxProposal } from '../src/modules/settings/application/use-cases/approve-tax-proposal.use-case';
+import { WithdrawTaxProposal } from '../src/modules/settings/application/use-cases/withdraw-tax-proposal.use-case';
 import { ViewAiModelUsage } from '../src/modules/settings/application/use-cases/view-ai-model-usage.use-case';
 
 // The settings routes over HTTP: the real guards and controllers; the use cases are stubs, so this
@@ -87,6 +92,10 @@ it('maps every refusal code of the settings routes to its exact status', () => {
   expect(SETTINGS_STATUS).toEqual({
     'validation.failed': 400,
     'settings.conflict': 409,
+    'settings.proposal-not-found': 404,
+    'tax.second-admin-required': 409,
+    'tax.second-admin-waiting': 409,
+    'tax.second-admin-missing': 409,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
     'ai.evaluation-not-found': 404,
@@ -159,6 +168,16 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
           .useValue(stub('change-stop'))
           .overrideProvider(ViewReviewsSettings)
           .useValue(stub('view-reviews'))
+          .overrideProvider(ViewTaxSettings)
+          .useValue(stub('view-tax'))
+          .overrideProvider(ChangeTaxSettings)
+          .useValue(stub('change-tax'))
+          .overrideProvider(ProposeTaxSetting)
+          .useValue(stub('propose-tax'))
+          .overrideProvider(ApproveTaxProposal)
+          .useValue(stub('approve-tax'))
+          .overrideProvider(WithdrawTaxProposal)
+          .useValue(stub('withdraw-tax'))
           .overrideProvider(ViewSignInMethods)
           .useValue(stub('view-sign-in-methods'))
           .overrideProvider(ChangeSignInMethods)
@@ -791,6 +810,66 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
     prove(12, 'settings.sign-in-methods.change');
     expect((await call('put', path, 'admin', session, { changes, extra: 1 })).status).toBe(400);
     expect(calls.map((c) => c.name)).toEqual(['view-sign-in-methods', 'change-sign-in-methods']);
+  });
+
+  it('reads the Tax settings, saves the plain ones, and proposes, approves and withdraws a control', async () => {
+    await boot();
+    const session = sessionOf('admin', 13);
+    const path = '/settings/admin/tax';
+    const proposal = {
+      ...{ id: id<'TaxSettingProposal'>(0x7a), code: 'tax-difference-days', value: '21' },
+      ...{ reason: 'Agreed', proposedBy: 'Sara', stale: false, blockedBy: null, subject: 'x:0' },
+    };
+    const settings = [{ ...LIST[0], code: 'tax-report-period', value: 'quarter' }];
+    next = ok({
+      settings,
+      facts: {
+        ...{ currency: 'AUD', yearStartMonth: 7, sellerThresholdMinor: 1 },
+        invoiceLimitsMinor: { required: 8250, buyerDetails: 100000 },
+      },
+      proposals: [{ ...proposal, proposedAt: START }],
+      secondAdmins: 1,
+    });
+    const read = await call('get', path, 'admin', session);
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body).toEqual({
+      settings,
+      ...{ currency: 'AUD', yearStartMonth: 7, secondAdmins: 1 },
+      invoiceLimits: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
+      proposals: [{ ...proposal, proposedAt: START.toString() }],
+    });
+
+    const at = `${path}/proposals`;
+    const changes = [{ code: 'tax-report-period', value: 'month', expectedVersion: 0 }];
+    next = ok([]);
+    expect((await call('put', path, 'admin', session, { changes })).status).toBe(200);
+    const control = { code: 'tax-second-admin', value: 'on', expectedVersion: 0, reason: 'Agreed' };
+    next = ok({ id: proposal.id, subject: 'x:0' });
+    const made = await call('post', at, 'admin', session, control);
+    expect(made.status).toBe(201);
+    expect(made.body).toEqual({ id: proposal.id, subject: 'x:0' });
+    next = ok({ id: proposal.id });
+    const one = `${at}/${proposal.id}`;
+    expect((await call('post', `${one}/withdraw`, 'admin', session, {})).status).toBe(200);
+    expect((await call('post', `${one}/approve`, 'admin', session, {})).status).toBe(200);
+    for (const code_ of ['tax.second-admin-required', 'tax.second-admin-missing'] as const) {
+      next = err({ code: code_ });
+      const refused = await call('post', `${one}/approve`, 'admin', session, {});
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({ code: code_ });
+    }
+    expect((await call('post', at, 'admin', session, { ...control, extra: 1 })).status).toBe(400);
+    expect((await call('post', `${one}/approve`, 'admin', session, { extra: 1 })).status).toBe(400);
+    const noCsrf = { cookie: session.cookie };
+    expect((await call('post', `${one}/approve`, 'admin', noCsrf, {})).status).toBe(403);
+    expect(calls.map(({ name, input }) => [name, input])).toEqual([
+      ['view-tax', {}],
+      ['change-tax', { changes, note: undefined }],
+      ['propose-tax', control],
+      ['withdraw-tax', { proposalId: proposal.id }],
+      ...[1, 2, 3].map(() => ['approve-tax', { proposalId: proposal.id }]),
+    ]);
   });
 
   it('reads the AI Gateway settings and saves the caps and the AI stop with closed bodies (G4a)', async () => {

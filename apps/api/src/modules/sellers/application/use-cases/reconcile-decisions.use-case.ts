@@ -167,11 +167,17 @@ export class ReconcileDecisions extends UseCase<
           return alert('unexpected-decision-kind');
         }
         const outcome = decision.kind;
+        const differenceDays = await this.deps.taxControls.differenceDays(context);
+        const { decisionId } = decision;
         const result = await this.deps.unitOfWork.run(market, () =>
-          settleDecision(this.deps, context, sellerId, revisionId, {
-            outcome,
-            decisionId: decision.decisionId,
-          }),
+          settleDecision(
+            this.deps,
+            context,
+            sellerId,
+            revisionId,
+            { outcome, decisionId },
+            differenceDays,
+          ),
         );
         return result.ok ? 'settled' : 'left';
       }

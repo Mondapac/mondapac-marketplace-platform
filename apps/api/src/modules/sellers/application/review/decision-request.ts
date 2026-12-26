@@ -318,11 +318,17 @@ export async function decideOnRevision(
   if (answer.kind === 'decided') {
     const outcome = kind === 'approve' ? 'approved' : 'rejected';
     try {
+      const differenceDays = await deps.taxControls.differenceDays(context);
+      const { decisionId } = answer;
       const settled = await deps.unitOfWork.run(market, () =>
-        settleDecision(deps, context, sellerId, revisionId, {
-          outcome,
-          decisionId: answer.decisionId,
-        }),
+        settleDecision(
+          deps,
+          context,
+          sellerId,
+          revisionId,
+          { outcome, decisionId },
+          differenceDays,
+        ),
       );
       // A lost race means another path settled (or is settling) the same decision.
       return ok({ decision: settled.ok ? outcome : 'in-progress', revisionId });

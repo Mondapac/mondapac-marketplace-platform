@@ -3,7 +3,7 @@
 import { Banner, Button, Dialog, TextAreaField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { isOutdated } from './errors.ts';
+import { blockedText, isOutdated } from './errors.ts';
 import { percentOf, rateOf, rateRows, reasonProblem, startInMarket } from './rates.ts';
 import {
   TAX_CANCEL_ACTION,
@@ -81,7 +81,10 @@ export function DecisionDialog({
     kind === 'schedule' &&
     version.startsAt !== null &&
     instantOf(version.startsAt) <= instantOf(list.now);
-  const shown = problem ?? (passed ? 'start-passed' : null);
+  // While a second admin is required, the one who prepared the draft cannot schedule it.
+  const blocked =
+    kind === 'schedule' && version.blockedBy !== null ? blockedText(version.blockedBy) : null;
+  const shown = problem ?? (passed ? 'start-passed' : blocked);
   const editFirst = shown !== null && EDIT_FIRST.has(shown);
 
   useEffect(() => {
@@ -171,6 +174,7 @@ export function DecisionDialog({
             <Button
               variant={kind === 'cancel' ? 'destructive-solid' : 'primary'}
               loading={pending}
+              disabled={blocked !== null}
               onClick={() => void confirm()}
             >
               {tk('confirm')}
@@ -180,7 +184,9 @@ export function DecisionDialog({
       }
     >
       <div ref={form} className="flex flex-col gap-4">
-        {shown === null ? null : <Banner tone="critical">{errors(shown)}</Banner>}
+        {shown === null ? null : (
+          <Banner tone={shown === blocked ? 'attention' : 'critical'}>{errors(shown)}</Banner>
+        )}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
           <div>
             <dt className="text-sm text-fg-muted">{tk('changes')}</dt>

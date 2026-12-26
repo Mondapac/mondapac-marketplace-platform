@@ -625,3 +625,9 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
   route. The panel's relay must pass the new cookie both ways.
 - Deploy: the migration first, then every API and worker node, before any page calls the routes: an old worker
   does not know the event of the mail.
+
+## Admins who count as one of two (tax section PR 1.1, 2026-12-26)
+
+- `settledPlatformAdmins(context)` answers the active Platform Administrators with a second factor who have held the
+  system role for at least `SECOND_ADMIN_WAIT_HOURS` (72). A custom role with the same keys does not count. Only
+  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").

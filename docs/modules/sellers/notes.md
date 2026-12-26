@@ -410,3 +410,7 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   node stores leaves the register's answer unknown until the next check. A roll back after a correction
   loses the changes and their evidence.
 - **Not here.** The seller cannot answer again in their own panel (PR 4.1): they send the evidence and an admin records it.
+- Tax section PR 1.1: the days of a new deadline come from the setting `tax-difference-days`, read before the unit; a
+  stored deadline never moves, and an unreadable setting gives 0 days. While "Second admin required" is on, a draft
+  and its change are refused with `tax.second-admin-no-step`. `GET sellers/admin/tax/readiness` counts the approved
+  sellers without a settled answer (key `sellers.tax-registration.view`), counts only.

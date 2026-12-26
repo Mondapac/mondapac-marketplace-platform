@@ -29,6 +29,11 @@ import {
   SIGN_IN_METHODS_SAFE,
   type ReadSignInMethods,
 } from '../application/use-cases/read-sign-in-methods.use-case';
+import type {
+  ReadTaxDifferenceDays,
+  ReadTaxDifferenceDaysSystem,
+  ReadTaxSecondAdmin,
+} from '../application/use-cases/read-tax-controls.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
@@ -54,7 +59,36 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
     private readonly readStoreHoursLimits?: ReadStoreHoursLimits,
     private readonly readSignInMethods?: ReadSignInMethods,
+    private readonly readTax?: {
+      readonly days: ReadTaxDifferenceDays;
+      readonly daysSystem: ReadTaxDifferenceDaysSystem;
+      readonly secondAdmin: ReadTaxSecondAdmin;
+    },
   ) {}
+
+  async taxDifferenceDays(context: CallContext) {
+    try {
+      // The gate admits the system actor under `system` rules only: a job reads its own twin.
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readTax?.daysSystem.execute(context, {})
+          : await this.readTax?.days.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // The safe value below.
+    }
+    return 0;
+  }
+
+  async taxSecondAdmin(context: CallContext) {
+    try {
+      const answer = await this.readTax?.secondAdmin.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Required, and nobody counts, below.
+    }
+    return { required: true, admins: [] };
+  }
 
   async signInMethods(context: CallContext) {
     try {

@@ -30,9 +30,11 @@ import {
 import type { EditableCategory } from '../../domain/category-edit';
 import { ConfigCatalogMarketPolicy } from '../../infrastructure/config-catalog-market-policy';
 import { CategoryMoveTaxDraft } from './category-move-tax-draft.use-case';
+import { CategoryTaxReadiness } from './category-tax-readiness.use-case';
 import { CategoryTaxRuleDraft } from './category-tax-rule-draft.use-case';
 import { CategoryTaxRuleHistory } from './category-tax-rule-history.use-case';
 import { CategoryTaxRuleRead } from './category-tax-rule-read.use-case';
+import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
 import { CategoryTaxRuleSet } from './category-tax-rule-set.use-case';
 
 // The category tax rule use cases in memory (tax section PR 1.3; ADR-0073 decisions 8 and 10.1), on
@@ -113,6 +115,7 @@ describe.each(['AU', 'ZZ'] as const)('category tax rule use cases in market %s',
     },
   } as unknown as UnitOfWork;
 
+  let taxControls: FakeTaxControls;
   const build = () => {
     const gate = createUseCaseGate(markets, check);
     const clock = { now: () => now };
@@ -126,6 +129,7 @@ describe.each(['AU', 'ZZ'] as const)('category tax rule use cases in market %s',
       clock,
       ids,
       stepUp,
+      secondAdmin: taxControls,
       audit: {
         record: (_c: CallContext, entry: AuditEntry) => {
           audits.push(entry);
@@ -143,6 +147,7 @@ describe.each(['AU', 'ZZ'] as const)('category tax rule use cases in market %s',
       set: new CategoryTaxRuleSet(gate, deps),
       history: new CategoryTaxRuleHistory(gate, deps),
       draftMove: new CategoryMoveTaxDraft(gate, deps),
+      readiness: new CategoryTaxReadiness(gate, deps),
     };
   };
   const put = (n: number, parent: number | null, status: EditableCategory['status'] = 'active') =>
@@ -188,6 +193,7 @@ describe.each(['AU', 'ZZ'] as const)('category tax rule use cases in market %s',
     tree = new MemoryTreeVersion();
     taxRules = new MemoryCategoryTaxRuleStore(market.marketId);
     stepUp = new MemoryStepUp();
+    taxControls = new FakeTaxControls();
     audits = [];
     allowed = [
       CATALOG_CATEGORY_TAX_MANAGE.key,
@@ -389,6 +395,38 @@ describe.each(['AU', 'ZZ'] as const)('category tax rule use cases in market %s',
     expect(audits).toEqual([]);
     stepUp.proofs.add(first.value.subject);
     expect(await set.execute(context(), apply)).toMatchObject({ ok: true });
+  });
+
+  it('drafts and sets nothing while a second admin is required', async () => {
+    const { draft, draftMove, set } = build();
+    const drafted = await draft.execute(context(), input(1));
+    if (!drafted.ok) throw new Error(drafted.error.code);
+    stepUp.proofs.add(drafted.value.subject);
+    taxControls.require();
+    const refusedStep = { ok: false, error: { code: 'tax.second-admin-no-step' } };
+    const { draftId } = drafted.value;
+    expect(await set.execute(context(), { categoryId: cat(1), draftId })).toEqual(refusedStep);
+    expect(await draft.execute(context(), input(1))).toEqual(refusedStep);
+    const move = { categoryId: cat(2), treeVersion: 1, parentId: null };
+    expect(await draftMove.execute(context(), move)).toEqual(refusedStep);
+    expect(taxRules.rules.size).toBe(0);
+    expect(stepUp.asked).toEqual([]);
+  });
+
+  it('counts the live categories with no rule of their own or above them', async () => {
+    const counted = async () => {
+      const answer = await build().readiness.execute(context(), {});
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value;
+    };
+    const { categories, withoutRule } = await counted();
+    expect(withoutRule).toBe(categories);
+    // The subtree of 1 is covered, also by "the seller must choose".
+    taxRules.put(cat(1), null);
+    const after = await counted();
+    expect(after.categories).toBe(categories);
+    expect(after.withoutRule).toBeLessThan(categories);
+    expect(after.withoutRule).toBeGreaterThan(0);
   });
 
   it('refuses a draft that is too old, used, of another admin, category or Market', async () => {

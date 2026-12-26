@@ -37,8 +37,6 @@ const REDIRECT_ONLY = new Set([
   '/content/navigation',
   // Seller plans are edited on Memberships › Plans (plan builder PR 0.4).
   '/settings/membership-plans',
-  // The older address of the tax rates (tax section PR 0.3).
-  '/settings/tax',
 ]);
 
 describe('page header', () => {

@@ -32,6 +32,7 @@ const KNOWN = new Set([
   'category.tax-rule-unchanged',
   'category.tax-draft-not-found',
   'category.tax-draft-not-needed',
+  'tax.second-admin-no-step',
   'category.claim-word',
   'category.locale-uncheckable',
   'age-rule.region-unknown',

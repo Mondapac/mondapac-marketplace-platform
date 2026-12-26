@@ -38,6 +38,8 @@ import { taxProviders } from './infrastructure/tax-providers';
 import { TaxPreviewFacadeImplementation } from './presentation/tax-preview.facade';
 import { TaxFacadeImplementation } from './presentation/tax.facade';
 import { AdminRateVersionsController } from './presentation/rate-versions.controller';
+import { SettingsModule } from '../settings';
+import { TAX_SECOND_ADMIN_POLICY } from './application/ports/second-admin-policy';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: TaxDependencies) => U;
 
@@ -47,6 +49,7 @@ const PORTS: readonly [keyof TaxDependencies, InjectionToken][] = [
   ['policy', TAX_POLICY],
   ['registrations', SELLER_REGISTRATIONS],
   ['adminNames', TAX_ADMIN_NAMES],
+  ['secondAdmin', TAX_SECOND_ADMIN_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -79,7 +82,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * money until the registered tax agent's written confirmation.
  */
 @Module({
-  imports: [IdentityModule, SellersModule],
+  imports: [IdentityModule, SellersModule, SettingsModule],
   controllers: [AdminRateVersionsController],
   providers: [
     PersistenceModule.auditWriterFor('tax'),

@@ -42,6 +42,7 @@ const version = (n: number, patch: Partial<RateVersion> = {}): RateVersion => ({
   updatedBy: 'Sara',
   scheduled: null,
   cancelled: null,
+  blockedBy: null,
   ...patch,
 });
 const scheduled = { at: '2026-12-20T00:00:00Z', by: 'Sara', reason: REASON };
@@ -300,6 +301,13 @@ describe('a draft', () => {
 });
 
 describe('scheduling', () => {
+  it('waits for another admin while a second one is required', () => {
+    mount(listOf([version(1, { blockedBy: 'tax.second-admin-required' })]));
+    pick('Food rates 1', 'Schedule…');
+    expect(screen.getByText(/another admin has to approve it/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Schedule' }).disabled).toBe(true);
+  });
+
   const needsCode = fail(403, 'second-factor.required', { actionKey: 'tax.rate-version.schedule' });
 
   it('says what changes, takes a reason and a code for this version only, and keeps the reason', async () => {

@@ -1339,6 +1339,10 @@ version changes.
 - Undoing a move (Admin Inbox > System requests) never changes inherited tax: a decision carries no code, so it answers `not-permitted`, in `check` and again under the tree lock. The admin moves the category back on its page, with a draft and a code, and then closes the request.
 - Panel: `category-tax-rule.tsx` on the Product rules tab, `category-tax-history.tsx`, and the tax part of `restructure-dialog.tsx`. Pictures: `apps/admin/test/category-tax-shots`.
 - No starting values are seeded. A proposal waits for the owner and the tax adviser: FE-20261225-category-tax-starting-values.
+- Tax section PR 1.1: while "Second admin required" is on, a change of the rule, and a move that changes inherited
+  tax, are refused with `tax.second-admin-no-step`. `GET catalog/admin/category-tax/readiness` counts the live
+  categories with no rule of their own or from a parent (key `catalog.category-tree.view`); "Seller must choose"
+  is a rule.
 
 ## Picked related products (related products phase 5, 2026-12-22)
 

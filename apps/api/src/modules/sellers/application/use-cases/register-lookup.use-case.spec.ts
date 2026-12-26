@@ -59,6 +59,7 @@ import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { ReviewRegisterCheckRead } from './review-register-check-read.use-case';
 import type { BusinessFileRevision } from '../../domain/business-file-revision';
 import { ReviewRegisterRelookup } from './review-register-relookup.use-case';
+import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
 import { TaxRegistrationCheck } from './tax-registration-check.use-case';
 
 // The register lookup of slice 4a (sellers design 3.4, 7.7, 6.5; data design 3.4), on both Market
@@ -296,6 +297,7 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     taxProfiles,
     revisions,
     taxRecords: new InMemoryTaxRegistrations(taxProfiles),
+    taxControls: new FakeTaxControls(),
     addressFormats: formats,
     identifierSchemes,
     cipher,

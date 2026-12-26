@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-tax-second-step-sellers-categories",
+  "area": "admin",
+  "title": "A second step for seller GST details and category tax rules",
+  "desc": "While \"Second admin required\" is on, a change of a seller's GST details, of a category tax rule and a move that changes inherited tax are refused, because their drafts belong to one admin. Let another admin see and approve such a draft.",
+  "src": "Tax section PR 1.1, ADR-0073 decision 10",
+  "date": "2026-12-26",
+  "trig": "Before \"Second admin required\" is turned on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

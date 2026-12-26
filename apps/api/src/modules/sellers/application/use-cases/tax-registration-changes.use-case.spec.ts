@@ -52,6 +52,7 @@ import { TaxEvidenceRemove } from './tax-evidence-remove.use-case';
 import { TaxEvidenceUpload } from './tax-evidence-upload.use-case';
 import { TaxRegistrationApply } from './tax-registration-apply.use-case';
 import { TaxRegistrationDraftPrepare } from './tax-registration-draft.use-case';
+import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
 import { TaxRegistrationRead } from './tax-registration-read.use-case';
 
 type Spans = Parameters<SellerPlacedOrders['countIn']>[2];
@@ -90,6 +91,7 @@ function setUp(code: 'AU' | 'ZZ') {
   const revisions = new InMemoryRevisions();
   const taxProfiles = new InMemoryTaxProfiles();
   const taxRecords = new InMemoryTaxRegistrations(taxProfiles);
+  const taxControls = new FakeTaxControls();
   const taxEvidence = new InMemoryTaxEvidence();
   const registerChecks = new InMemoryRegisterChecks();
   const flags = new InMemoryFlags();
@@ -139,6 +141,7 @@ function setUp(code: 'AU' | 'ZZ') {
     revisions,
     taxProfiles,
     taxRecords,
+    taxControls,
     taxEvidence,
     registerChecks,
     registerPolicy: new FixedRegisterLookupPolicy({}),
@@ -272,7 +275,12 @@ function setUp(code: 'AU' | 'ZZ') {
     taxRecords.saveStanding(
       market,
       sellerId,
-      standingAfterCheck(newStanding(periodId, INDEX), { register: true, registered: false }, NOW),
+      standingAfterCheck(
+        newStanding(periodId, INDEX),
+        { register: true, registered: false },
+        NOW,
+        14,
+      ),
     );
   const registerSays = (sellerId: Id<'Seller'>, registered: boolean) =>
     registerChecks.record(market, sellerId, INDEX, {
@@ -294,6 +302,7 @@ function setUp(code: 'AU' | 'ZZ') {
       revisions,
       taxEvidence,
       taxRecords,
+      taxControls,
       taxProfiles,
     },
     ...{ seller, upload, prepare, prepared, apply, read, periodsOf, differs, registerSays },
@@ -453,6 +462,21 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     // One draft, one change.
     t.codes.add(draft.subject);
     expect(await t.apply(sellerId, draft.draftId)).toEqual(err({ code: 'tax.draft-not-found' }));
+  });
+
+  it('prepares and applies nothing while a second admin is required', async () => {
+    const t = setUp(code);
+    const { sellerId, periodId } = await t.seller(true);
+    const body = { kind: 'confirm', targetPeriodId: periodId, registered: false };
+    const draft = await t.prepared(sellerId, body);
+    t.taxControls.require();
+    expect(await t.apply(sellerId, draft.draftId)).toEqual(
+      err({ code: 'tax.second-admin-no-step' }),
+    );
+    expect(t.taxRecords.changeRows.size).toBe(0);
+    expect(
+      await t.prepare(sellerId, { ...body, reason: REASON, evidenceIds: draft.evidenceIds }),
+    ).toEqual(err({ code: 'tax.second-admin-no-step' }));
   });
 
   it('refuses a draft that is old, another admin`s, another seller`s or overtaken', async () => {

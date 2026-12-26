@@ -2711,13 +2711,33 @@ const marketSchema = z
      * `invoice.enabled`: the order document is a numbered tax invoice (tax step 4); off (false or
      * absent) it is an order confirmation without a number. Gap-free numbering is not built yet
      * (AG-11), so switched on the document fails closed.
+     * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
+     * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
+     * `yearStartMonth`: the month the Market's tax year starts in.
+     * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
+     * Market's currency; where an admin's setting starts from. Absent: the Market has none.
      */
     tax: z
       .strictObject({
         defaultRateBps: z.number().int().min(0).max(5000),
         categoryRatesBps: z.record(z.string(), z.number().int().min(0).max(5000)),
         refundCredit: z.strictObject({ enabled: z.boolean() }).optional(),
-        invoice: z.strictObject({ enabled: z.boolean() }).optional(),
+        invoice: z
+          .strictObject({
+            enabled: z.boolean(),
+            limitsMinor: z
+              .strictObject({
+                required: z.number().int().min(0),
+                buyerDetails: z.number().int().min(0),
+              })
+              .refine(({ required, buyerDetails }) => required <= buyerDetails, {
+                message: 'required must not be above buyerDetails',
+              })
+              .optional(),
+          })
+          .optional(),
+        yearStartMonth: z.number().int().min(1).max(12).optional(),
+        sellerThresholdMinor: z.number().int().min(1).optional(),
       })
       .optional(),
     /**

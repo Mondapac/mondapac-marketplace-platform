@@ -269,7 +269,8 @@ export class AdminRateVersionsController {
     ...ERROR,
     description:
       'conflict.stale (the draft or the version it follows changed), tax.rate-version-state, ' +
-      'tax.rate-version-start-passed or tax.rate-version-start-taken',
+      'tax.rate-version-start-passed, tax.rate-version-start-taken, tax.second-admin-required or ' +
+      'tax.second-admin-waiting',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   plan(

@@ -10,12 +10,14 @@ import type { BusinessFileRevisionRepository } from '../ports/business-file-revi
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
 import type { SellerPlacedOrders } from '../ports/seller-placed-orders';
 import { MAX_TAX_EVIDENCE_FILES, type TaxEvidenceRepository } from '../ports/tax-evidence';
+import type { TaxControls } from '../ports/tax-controls';
 import type { TaxProfileRepository } from '../ports/tax-profile.repository';
 import type { TaxReasonCipher, TaxRegistrationStore } from '../ports/tax-registration.store';
 import {
   adminOnSeller,
   confirmableAnswer,
   logOutcome,
+  secondAdminMissing,
   MAX_TAX_REASON_CHARS,
   MIN_TAX_REASON_CHARS,
   registerSideOf,
@@ -55,6 +57,7 @@ export interface TaxRegistrationDraftDependencies {
   readonly revisions: BusinessFileRevisionRepository;
   readonly taxProfiles: TaxProfileRepository;
   readonly taxRecords: TaxRegistrationStore;
+  readonly taxControls: TaxControls;
   readonly taxEvidence: TaxEvidenceRepository;
   readonly taxReasons: TaxReasonCipher;
   readonly registerChecks: RegisterCheckRepository;
@@ -219,6 +222,9 @@ export class TaxRegistrationDraftPrepare extends UseCase<
     const parsed = parseChange(input.body);
     if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.error });
     const change = parsed.value;
+    if (await secondAdminMissing(this.deps, context, accountId)) {
+      return err({ code: 'tax.second-admin-no-step' });
+    }
     const { market } = context;
     const { unitOfWork, taxProfiles, taxRecords, taxEvidence, ids, clock } = this.deps;
     try {
