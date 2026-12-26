@@ -13,13 +13,11 @@ import {
   buildSettingsMenuGroups,
   type SettingsMenu,
   type Crumb,
-  THEME_COOKIE,
   navOpenGroups,
   navTrail,
   Topbar,
   panelToolsLabels,
   sidebarCollapsed,
-  themeChoice,
 } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
@@ -39,7 +37,6 @@ import {
 import { UserMenu } from '../auth/user-menu.tsx';
 import { SellerHelpButton, SellerHelpPanel, SellerHelpProvider } from '../help/seller-help.tsx';
 import { PanelKitWords } from '../i18n/kit-words.tsx';
-import { languageChoice, readPanelLanguage } from '../i18n/panel-language.ts';
 import { sellerNav, sellerNavItems } from '../nav.ts';
 import { sellerGoShortcuts, sellerPaletteEntries } from '../palette.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
@@ -52,6 +49,7 @@ import { TasksNavBadge } from '../work-queue/tasks-badge.tsx';
 import { mayHaveTasks } from '../work-queue/queues.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
+import { accountMenuOf } from './account-menu.ts';
 import { panelHostFor } from './bff.ts';
 import { panelConfig } from './config.ts';
 import { openBeforeApproval } from './prepare-store.ts';
@@ -124,10 +122,7 @@ export async function SellerShell({
     ASSISTANT_MENU_IDS.includes(activeId) &&
     (await assistantShown());
   const status = await storeStatusShown(session);
-  // A preview shows its own language whatever is chosen here, so there is nothing to choose.
-  const language = (await readPanelLanguage()).preview
-    ? null
-    : await languageChoice(session.locale);
+  const accountMenu = await accountMenuOf(session);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(
     session.sellerAccessState,
@@ -209,14 +204,7 @@ export async function SellerShell({
                           seesOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}
                         />
                       ) : null}
-                      <UserMenu
-                        name={session.displayName}
-                        email={session.email}
-                        theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
-                        language={language}
-                        security={session.sellerAccessState !== 'rejected'}
-                        csrfToken={session.csrfToken}
-                      />
+                      <UserMenu {...accountMenu} />
                     </>
                   }
                 />

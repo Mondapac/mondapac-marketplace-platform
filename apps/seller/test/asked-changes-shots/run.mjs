@@ -35,22 +35,37 @@ const { chromium } = process.env.PLAYWRIGHT_PATH
 const browser = await chromium.launch();
 // name, address, whole page (the others show what is in view after the focus moved)
 const views = [
-  ['list', 's=hub', true],
-  ['list-all-changed', 's=hub&done', true],
+  ['1-empty', 's=business&f=fresh', false],
+  ['1-filled', 's=business&f=ready&invite', true],
+  ['1-no-match', 's=business&f=half', false],
+  ['2-store', 's=store&f=ready', false],
+  ['3-first', 's=address&f=fresh', false],
+  ['3-address', 's=address&f=ready', false],
+  ['4-send', 's=review&f=ready', true],
+  ['4-missing', 's=review&f=half', true],
+  ['4-no-terms', 's=review&f=ready&noterms', false],
+  ['sent', 's=review&f=waiting', true],
+  ['sent-edit', 's=store&f=waiting', false],
+  ['account', 's=hub&f=half', true],
+  ['account-waiting', 's=hub&f=waiting', true],
+  ['asked', 's=hub', true],
+  ['asked-all-changed', 's=hub&done', true],
   ['fix-number', 's=business&fix=identifier', false],
   ['fix-address', 's=address&fix=address', false],
   ['fix-time', 's=address&fix=timezone', false],
-  ['send', 's=review', true],
-];
-for (const [width, scheme] of [
-  [390, 'light'],
-  [390, 'dark'],
-  [1280, 'light'],
-]) {
+  ['asked-send', 's=review', true],
+].filter(([name]) => new RegExp(process.env.SHOTS_ONLY ?? '').test(name));
+const sizes = process.env.SHOTS_WIDTHS?.split(',').map(Number) ?? [390, 900, 1280, 1509, 2560];
+const looks = (process.env.SHOTS_LOOKS ?? 'light,dark,rtl').split(',');
+for (const [width, look] of sizes.flatMap((width) => looks.map((look) => [width, look]))) {
+  const scheme = look === 'dark' ? 'dark' : 'light';
   for (const [name, query, fullPage] of views) {
-    const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme });
+    const ctx = await browser.newContext({
+      viewport: { width, height: width < 760 ? 844 : 900 },
+      colorScheme: scheme,
+    });
     const page = await ctx.newPage();
-    await page.goto(`http://localhost:${port}/?${query}`);
+    await page.goto(`http://localhost:${port}/?${query}${look === 'rtl' ? '&dir=rtl' : ''}`);
     await page.evaluate(
       (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
       scheme,
@@ -61,9 +76,9 @@ for (const [width, scheme] of [
       overflow: globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       focus: globalThis.document.activeElement?.getAttribute('name') ?? null,
     }));
-    console.log(name, width, scheme, JSON.stringify(seen));
+    console.log(name, width, look, JSON.stringify(seen));
     await page.screenshot({
-      path: join(out, `${width}-${scheme}-${name}.jpg`),
+      path: join(out, `${width}-${look}-${name}.jpg`),
       type: 'jpeg',
       quality: 70,
       fullPage,

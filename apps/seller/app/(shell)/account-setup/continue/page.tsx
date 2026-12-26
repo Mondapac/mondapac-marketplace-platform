@@ -1,7 +1,7 @@
-import { LoadError } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { PreparingPage } from '../../../../src/server/preparing-page.tsx';
+import { SetupUnavailable } from '../../../../src/server/setup-unavailable.tsx';
 import { loadSetupPage } from '../../../../src/server/setup-page.ts';
 import { landingHref } from '../../../../src/setup/steps.ts';
 
@@ -17,9 +17,6 @@ export async function generateMetadata() {
 export default async function ContinueSetupPage() {
   const page = await loadSetupPage();
   if (page.kind === 'preparing') return <PreparingPage session={page.session} />;
-  if (page.kind !== 'ok') {
-    const t = await getTranslations();
-    return <LoadError message={t('sellers.page.unavailable')} retryLabel={t('load.retry')} />;
-  }
+  if (page.kind !== 'ok') return <SetupUnavailable />;
   redirect(landingHref(page.file));
 }
