@@ -107,11 +107,9 @@ import { ChangeTaxSettings } from './application/use-cases/change-tax-settings.u
 import { ProposeTaxSetting } from './application/use-cases/propose-tax-setting.use-case';
 import { ApproveTaxProposal } from './application/use-cases/approve-tax-proposal.use-case';
 import { WithdrawTaxProposal } from './application/use-cases/withdraw-tax-proposal.use-case';
-import {
-  ReadTaxDifferenceDays,
-  ReadTaxDifferenceDaysSystem,
-  ReadTaxSecondAdmin,
-} from './application/use-cases/read-tax-controls.use-case';
+import { ReadTaxDifferenceDays } from './application/use-cases/read-tax-difference-days.use-case';
+import { ReadTaxDifferenceDaysSystem } from './application/use-cases/read-tax-difference-days-system.use-case';
+import { ReadTaxSecondAdmin } from './application/use-cases/read-tax-second-admin.use-case';
 import type { TaxMarketFacts } from './application/tax-settings';
 import { SECOND_ADMINS, type SecondAdmins } from './application/ports/second-admins';
 import {

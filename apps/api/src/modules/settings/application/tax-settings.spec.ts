@@ -38,11 +38,9 @@ import type { TaxSettingsDependencies } from './tax-settings';
 import { ApproveTaxProposal } from './use-cases/approve-tax-proposal.use-case';
 import { ChangeTaxSettings } from './use-cases/change-tax-settings.use-case';
 import { ProposeTaxSetting } from './use-cases/propose-tax-setting.use-case';
-import {
-  ReadTaxDifferenceDays,
-  ReadTaxDifferenceDaysSystem,
-  ReadTaxSecondAdmin,
-} from './use-cases/read-tax-controls.use-case';
+import { ReadTaxDifferenceDays } from './use-cases/read-tax-difference-days.use-case';
+import { ReadTaxDifferenceDaysSystem } from './use-cases/read-tax-difference-days-system.use-case';
+import { ReadTaxSecondAdmin } from './use-cases/read-tax-second-admin.use-case';
 import { ViewTaxSettings } from './use-cases/view-tax-settings.use-case';
 import { WithdrawTaxProposal } from './use-cases/withdraw-tax-proposal.use-case';
 
