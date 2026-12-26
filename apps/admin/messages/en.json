@@ -15436,7 +15436,8 @@
           "orderNumber": "Order number",
           "follows": "Store followed",
           "club": "Club level",
-          "credit": "Wallet balance"
+          "credit": "Wallet balance",
+          "points": "Points"
         },
         "chip": {
           "status": "Status",
@@ -15453,7 +15454,8 @@
           "orderNumber": "Order",
           "follows": "Store followed",
           "club": "Club level",
-          "credit": "Wallet balance"
+          "credit": "Wallet balance",
+          "points": "Points"
         },
         "status": {
           "active": "Active",
@@ -15483,7 +15485,11 @@
           "no": "No credit"
         },
         "club-unknown": "A level that is no longer there",
-        "club-unnamed": "Selected level"
+        "club-unnamed": "Selected level",
+        "points": {
+          "yes": "Has points",
+          "no": "No points"
+        }
       },
       "sort": {
         "button": "Sort",
@@ -15533,7 +15539,8 @@
         "actions": "Actions",
         "groups": "Groups",
         "club": "Club level",
-        "credit": "Wallet"
+        "credit": "Wallet",
+        "points": "Points"
       },
       "never": "Never",
       "chip": "{field}: {value}",
@@ -15548,7 +15555,7 @@
         "invalid": "This search or filter can't be used. Change it and try again.",
         "unavailable": "Customers could not be loaded. Try again.",
         "filter-denied": "You don't have access to one of these filters. Remove it and try again.",
-        "too-broad": "Too many customers match the club or wallet filter. Choose another one."
+        "too-broad": "Too many customers match the club, wallet or points filter. Choose another one."
       },
       "empty": {
         "none": "No customers yet",
@@ -15686,6 +15693,8 @@
       "club-off": "Program off",
       "club-paused": "Paused",
       "wallet-off": "Off",
+      "points-off": "Off",
+      "points-waiting": "{points} waiting",
       "not-read": "Could not be read"
     },
     "page": {
@@ -15748,7 +15757,10 @@
         "account-id": "Account ID",
         "not-given": "Not given",
         "first-order-on": "First order {date}",
-        "wallet-off": "Wallet off"
+        "wallet-off": "Wallet off",
+        "points": "Points to use",
+        "points-failed": "Could not be read",
+        "points-off": "Program off"
       },
       "range": "{from}–{to} of {total}",
       "paging": {
@@ -28890,7 +28902,8 @@
       "system-requests--review-due-days": "Review period",
       "memberships--plan-publish": "Membership plan",
       "notifications--mail-text": "Email text",
-      "memberships--program-status": "Membership program switch"
+      "memberships--program-status": "Membership program switch",
+      "loyalty--points-correction": "Points of a customer"
     },
     "badge": {
       "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}"
@@ -34079,8 +34092,48 @@
         ],
         "related": [
           {
+            "label": "Points members",
+            "href": "/points-program/members"
+          },
+          {
             "label": "Coupons",
             "href": "/coupons"
+          }
+        ]
+      },
+      "points-members": {
+        "title": "Points members",
+        "about": "Every customer whose points ever moved, with what they can use now and what still waits. Open a customer to see each change and to correct the points.",
+        "good": [
+          "Waiting points come from orders that can still be returned. They can be used after that.",
+          "A balance below zero means points were used and the order was refunded later. New points fill it first.",
+          "A correction needs a reason, a note and your two-step code. Nobody can correct their own points.",
+          "Over a monthly limit a second admin decides in System requests. Nothing changes before that.",
+          "The export asks for your two-step code and is recorded."
+        ],
+        "related": [
+          {
+            "label": "Points program",
+            "href": "/points-program"
+          },
+          {
+            "label": "System requests",
+            "href": "/system-requests"
+          }
+        ]
+      },
+      "points-report": {
+        "title": "Points report",
+        "about": "What the platform owes customers in points, in money at the best reward in force.",
+        "good": [
+          "Waiting points are shown apart, because their orders can still be returned.",
+          "Customers below zero are not taken off what is owed to the others.",
+          "The warning level shows a warning on the Program and Report pages. It sends no email."
+        ],
+        "related": [
+          {
+            "label": "Points members",
+            "href": "/points-program/members"
           }
         ]
       },
@@ -40489,6 +40542,12 @@
   },
   "points-program": {
     "title": "Points program",
+    "section": {
+      "label": "Points program pages",
+      "program": "Program",
+      "members": "Members",
+      "report": "Report"
+    },
     "no-access": "You do not have access to the points program.",
     "unavailable": "The points program can’t be loaded right now. Try again in a minute.",
     "tabs": "Points program sections",
@@ -40810,6 +40869,301 @@
       "not-scheduled": "This change does not wait any more. The page shows the newest state.",
       "notice-off": "You cannot take something away from buyers yet: the email that tells them is not ready.",
       "generic": "Something went wrong. Nothing was changed."
+    },
+    "members": {
+      "title": "Points members",
+      "permission-view": "Points members: view",
+      "no-access": "You don't have access to the members of the points program.",
+      "failed": "This member can't be loaded right now. Try again in a minute.",
+      "off": "The points program is off in this Market. The points stay as they are, and nobody can correct them.",
+      "unnamed": "Customer {id}",
+      "unnamed-closed": "Deleted account {id}",
+      "closed-on": "Account deleted {day}",
+      "short": "Below zero",
+      "names-hidden": "Customer names are hidden, because you don't have access to customers. Search by customer ID.",
+      "names-unavailable": "Customer names can't be read right now, so members show by ID.",
+      "views": "Member views",
+      "view": {
+        "all": "All",
+        "usable": "Has points",
+        "waiting": "Has waiting points",
+        "short": "Below zero",
+        "closed": "Deleted accounts"
+      },
+      "search": {
+        "label": "Search",
+        "placeholder": "Name, email or customer ID",
+        "too-short": "Type at least {min} characters.",
+        "capped": "Too many names match, so some members are left out. Type more of the name."
+      },
+      "chip-search": "Search: \"{text}\"",
+      "match": "{count, plural, one {# member matches} other {# members match}}",
+      "loading": "Loading members...",
+      "range": "{from} to {to} of {total}",
+      "sorted": "Sorted by {field}: {order}",
+      "col": {
+        "member": "Customer",
+        "available": "Points to use",
+        "pending": "Waiting points",
+        "last-change": "Last change",
+        "joined": "Joined"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "available": "Points to use",
+          "pending": "Waiting points",
+          "joined": "Joined"
+        },
+        "date": {
+          "first": "Latest first",
+          "second": "Earliest first"
+        },
+        "number": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        }
+      },
+      "filter": {
+        "title": "Filter members",
+        "name": {
+          "minPoints": "Points to use, at least",
+          "maxPoints": "Points to use, at most",
+          "minPending": "Waiting points, at least",
+          "joinedFrom": "Joined from",
+          "joinedTo": "Joined to"
+        },
+        "chip": {
+          "minPoints": "Points at least",
+          "maxPoints": "Points at most",
+          "minPending": "Waiting at least",
+          "joinedFrom": "Joined from",
+          "joinedTo": "Joined to"
+        },
+        "error": {
+          "points": "Enter a whole number. It can be below zero.",
+          "waiting": "Enter a whole number.",
+          "points-range": "The most can't be less than the least.",
+          "day": "Enter a real date.",
+          "day-range": "The last day can't be before the first."
+        }
+      },
+      "row": {
+        "header": "Actions",
+        "menu": "Actions for {name}",
+        "view": "View points",
+        "correct": "Correct points…"
+      },
+      "select": {
+        "page": "Select all members on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# member selected} other {# members selected}}",
+        "all": "{count, plural, one {The # matching member is selected} other {All # matching members are selected}}",
+        "all-open": "All matching members are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# member selected} other {# members selected}}",
+        "all-open": "All matching members selected",
+        "export-body": "The file has the columns shown, plus the email, the day the account was deleted and the customer ID. It asks for your two-step code, and the export is recorded.",
+        "error": {
+          "too-large": "Too many rows to export: one file holds up to {max, number}. Narrow the filter or select fewer rows.",
+          "too-broad": "This search matches too many names to export. Type more of the name.",
+          "enrol": "Set up two-step verification on your profile to export members.",
+          "denied": "You can't export this. While customer names are hidden from you, a search by name can't be exported.",
+          "cancelled": "Export cancelled.",
+          "unavailable": "The file could not be made. Try again."
+        }
+      },
+      "empty": {
+        "no-match": "No members match",
+        "no-match-help": "Try other filters or clear them.",
+        "help": "A customer shows here once an order gives the first points.",
+        "all": "No members yet",
+        "usable": "Nobody has points to use",
+        "waiting": "No points are waiting",
+        "short": "Nobody is below zero",
+        "closed": "No member deleted the account"
+      },
+      "error": {
+        "unavailable": "Members couldn't be loaded.",
+        "refused": "This search can't be run. Change the text or the filters, or clear them."
+      },
+      "member": {
+        "title": "Points of a member",
+        "back": "Back to members",
+        "closed": "Account deleted",
+        "customer": "View customer",
+        "figures": "Points",
+        "worth": "Worth up to {amount} in rewards",
+        "pending-note": "Can be used once the order can no longer be returned",
+        "never": "Not yet",
+        "stale": "The newest points couldn't be loaded.",
+        "again": "Try again",
+        "missing": "No such member",
+        "missing-help": "This account has no points here, or the link is wrong."
+      },
+      "entry": {
+        "title": "Changes",
+        "col": {
+          "what": "What happened",
+          "at": "When",
+          "available": "Points to use",
+          "pending": "Waiting",
+          "after": "Balance after"
+        },
+        "kind": {
+          "PENDING": "Points for an order, waiting",
+          "FINAL": "Points ready to use",
+          "REVERSAL": "Taken back after a refund",
+          "SPEND": "Used for a reward",
+          "EXPIRY": "Ended unused",
+          "CORRECTION": "Corrected by an admin"
+        },
+        "activity": {
+          "PENDING": "{way}, waiting",
+          "FINAL": "{way}, ready to use",
+          "REVERSAL": "{way}, taken back"
+        },
+        "way": {
+          "FIRST_ORDER": "First order",
+          "ACCOUNT_COMPLETE": "Complete account",
+          "SHOPS_IN_MONTH": "Different stores in one month",
+          "NEW_SHOP": "New store",
+          "NEW_CATEGORY": "New category"
+        },
+        "a-way": "Another way to earn",
+        "reward": {
+          "COUPON": "Used for a coupon",
+          "FREE_DELIVERY": "Used for free delivery",
+          "STORE_CREDIT": "Used for store credit",
+          "PLAN": "Used for a higher plan"
+        },
+        "reward-back": "Given back, the reward couldn't be made",
+        "given": "Given by an admin",
+        "taken": "Taken by an admin",
+        "other": "Points changed",
+        "order": "Order {id}",
+        "by": "{reason}, by {who}",
+        "an-admin": "an admin",
+        "approved-by": "{reason}, approved by {who}",
+        "request": "Open the request",
+        "empty": "No changes yet",
+        "failed": "More changes couldn't be loaded. Try again.",
+        "more": "Show older changes"
+      },
+      "correct": {
+        "title": "Correct the points of {name}",
+        "direction": "What to do",
+        "give": "Give points",
+        "take": "Take points",
+        "points": "Points",
+        "points-error": "Enter a whole number above zero.",
+        "points-max": "One correction is at most {max, number} points.",
+        "points-short": "This customer has {available} points to use.",
+        "reason": "Reason",
+        "reason-choose": "Choose a reason",
+        "reason-error": "Choose a reason.",
+        "reason-name": {
+          "MISSING_POINTS": "Points were missing",
+          "WRONG_POINTS": "Points were wrong",
+          "SERVICE_PROBLEM": "Service problem",
+          "MISUSE": "Misuse of the program",
+          "OTHER": "Another reason"
+        },
+        "note": "Note for the admins",
+        "note-help": "Say what happened and name the order, if there is one. The customer doesn't see it. Don't write private details.",
+        "note-error": "Write a note of 1 to {max} characters.",
+        "balance": "Points to use",
+        "balance-after": "{before} now, {after} after this",
+        "limit": {
+          "buyerMonth": "Corrected for this customer this month",
+          "staffMonth": "Corrected by you this month"
+        },
+        "limit-used": "{used} of {limit}",
+        "second": "This is over a monthly limit, so a second admin decides. Nothing changes until they approve.",
+        "send": "Send for approval",
+        "cancel": "Cancel",
+        "done": "Points corrected. The customer now has {available} to use.",
+        "filed": "Request SR-{number} waits for a second admin. Nothing has changed yet.",
+        "open-request": "Open the request",
+        "problem": {
+          "network": "The connection failed. Check it and try again. The points are never corrected twice.",
+          "done-before": "Your first try did go through, with the values you sent then. Close this to see the new balance.",
+          "own-account": "You can't correct your own points. Ask another admin.",
+          "not-enough": "The customer has fewer points now. Close this and load the page again.",
+          "waiting": "Request SR-{number} for this customer already waits for a second admin. It must be decided first.",
+          "limit": "This is over a monthly limit, and nobody in this Market can approve more.",
+          "gone": "This customer has no account any more.",
+          "off": "The points program is off, so points can't be corrected.",
+          "unavailable": "The points program can't be reached right now. Try again in a minute.",
+          "check": "Check what you entered.",
+          "denied": "You don't have access to correct points.",
+          "generic": "Something went wrong. Try again: the points are never corrected twice."
+        }
+      }
+    },
+    "report": {
+      "title": "Points report",
+      "failed": "The report can't be loaded right now. Try again in a minute.",
+      "off": "The points program is off in this Market, so no points are given. The figures are those from before.",
+      "passed": "{owed} is owed to customers in points. Your warning level is {level}.",
+      "open": "Open the report",
+      "figures": "Points owed",
+      "no-price": "No price yet",
+      "points": "{points} points",
+      "owed": {
+        "title": "Owed to customers",
+        "help": "Counted at the best reward in force.",
+        "no-price": "No reward in force gives money, so points have no price."
+      },
+      "pending": {
+        "title": "Waiting, not owed yet",
+        "help": "From orders that can still be returned."
+      },
+      "parts": {
+        "title": "What is owed",
+        "usable": "Points customers can use",
+        "held": "In rewards that are being made",
+        "short": "Customers below zero, not taken off"
+      },
+      "at": "Counted {when}",
+      "alert": {
+        "title": "Warning level",
+        "label": "Warn from ({currency})",
+        "help": "The Program and Report pages show a warning once this much is owed. Leave it empty for no warning.",
+        "wrong": "Enter an amount above zero in {currency}, or leave it empty.",
+        "too-high": "Enter at most {max}.",
+        "save": "Save level",
+        "done": "Warning level saved",
+        "done-off": "No warning any more",
+        "none": "There is no warning level.",
+        "at-level": "A warning shows from {amount}.",
+        "load-again": "Load again",
+        "problem": {
+          "changed": "Another admin changed the level. Load it again to see it.",
+          "denied": "You don't have access to change the level.",
+          "generic": "The level wasn't saved. Try again."
+        }
+      },
+      "moved": {
+        "title": "Points by month",
+        "what": "What moved",
+        "so-far": "{month}, so far",
+        "given": "Earned, waiting at first",
+        "used": "Used for rewards",
+        "takenBack": "Taken back after refunds",
+        "ended": "Ended unused",
+        "correctedUp": "Given by admins",
+        "correctedDown": "Taken by admins"
+      }
     }
   },
   "coupons": {

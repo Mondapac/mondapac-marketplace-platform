@@ -1,7 +1,12 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import {
+  POINTS_MEMBERS_HREF,
+  POINTS_MEMBER_VIEW,
+} from '../../../src/points-program/members/types.ts';
 import { PointsView } from '../../../src/points-program/points-view.tsx';
+import { LIABILITY_PATH, type PointsLiability } from '../../../src/points-program/report/types.ts';
 import {
   POINTS_PROGRAM_PATH,
   POINTS_PUBLISH,
@@ -46,8 +51,15 @@ export default async function PointsProgramPage({
       </>,
     );
   const denied = <p className="text-fg-muted">{t('points-program.no-access')}</p>;
-  if (!keys.has(POINTS_VIEW)) return notice(denied);
-  const program = await serverGet<PointsProgram>(POINTS_PROGRAM_PATH);
+  if (!keys.has(POINTS_VIEW)) {
+    // An admin who may only see the members starts there.
+    if (keys.has(POINTS_MEMBER_VIEW)) redirect(POINTS_MEMBERS_HREF);
+    return notice(denied);
+  }
+  const [program, liability] = await Promise.all([
+    serverGet<PointsProgram>(POINTS_PROGRAM_PATH),
+    serverGet<PointsLiability>(LIABILITY_PATH),
+  ]);
   if (program.kind === 'signed-out') redirect('/session-ended');
   if (program.kind === 'forbidden') return notice(denied);
   if (program.kind !== 'ok') {
@@ -60,6 +72,8 @@ export default async function PointsProgramPage({
     <PointsView
       initialTab={POINTS_TABS.find((one) => one === tab) ?? 'earning'}
       initial={program.body}
+      liability={liability.kind === 'ok' ? liability.body : null}
+      permissionKeys={permissionKeys}
       publisher={keys.has(POINTS_PUBLISH)}
       csrfToken={csrfToken}
       zone={localZone(timezone, marketTimezone)}

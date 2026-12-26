@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-member-waiting-request",
+  "area": "admin",
+  "title": "Show a waiting points correction on the member's page",
+  "desc": "After a correction is sent for approval, the member's page does not say that a request waits. Another admin learns it only after filling in the correction. The API should send the waiting request with the member, and the page should show it with a link.",
+  "src": "UI review of PR 2582",
+  "date": "2026-12-26",
+  "trig": "When several admins correct points",
+  "prio": "پایین",
+  "status": "موکول"
+}

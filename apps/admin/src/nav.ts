@@ -333,7 +333,8 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.points-program',
       href: '/points-program',
       group: 'marketing',
-      anyOf: ['loyalty.program.view'],
+      // Members alone (PR 6.6): the page sends them on.
+      anyOf: ['loyalty.program.view', 'loyalty.member.view'],
     },
     {
       // Marketing plan PR 4.1: campaigns and, from there, the occasion calendar.

@@ -71,6 +71,16 @@ export function formatMinor(minor: string, currency: string, locale: string): st
   }
 }
 
+/** Minor units as the amount an admin types ("25000" is "250"); an odd currency shows nothing. */
+export function typedAmount(minor: string | undefined, currency: string): string {
+  const decimals = decimalsOf(currency);
+  if (minor === undefined || decimals === null) return '';
+  const padded = minor.padStart(decimals + 1, '0');
+  const fraction = decimals === 0 ? '' : padded.slice(-decimals);
+  const whole = decimals === 0 ? padded : padded.slice(0, -decimals);
+  return /^0*$/.test(fraction) ? whole : `${whole}.${fraction}`;
+}
+
 export type AmountParse =
   | { readonly ok: true; readonly minor: string }
   | { readonly ok: false; readonly problem: 'required' | 'format' | 'zero' | 'currency' };

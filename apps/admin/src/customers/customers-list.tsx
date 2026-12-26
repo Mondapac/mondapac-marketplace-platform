@@ -24,7 +24,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { digitsText, numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { CustomerStatusDialog, type StatusTarget } from './customer-status.tsx';
 import { CustomersBulk } from './customers-bulk.tsx';
@@ -221,7 +221,9 @@ export function CustomersList({
         setFailure(
           result.failure.status === 403
             ? // A filter another admin shared may need a key this one does not hold.
-              next.filters.club !== undefined || next.filters.credit !== undefined
+              next.filters.club !== undefined ||
+              next.filters.credit !== undefined ||
+              next.filters.points !== undefined
               ? 'filter-denied'
               : 'denied'
             : result.failure.details?.fields?.some(({ code }) => code === 'too-broad') === true
@@ -293,9 +295,10 @@ export function CustomersList({
     row.orderCount === 0 || row.currency === null
       ? '—'
       : formatMinor(row.spentMinor, row.currency, locale);
-  // The club and the wallet are other modules' data: what they did not answer is named, never zero.
+  // The club, the wallet and the points are other modules' data: what they did not answer is named, never zero.
   const club = answer?.club;
   const credit = answer?.credit;
+  const points = answer?.points;
   const programs = club?.programs ?? [];
   const levels = programs.flatMap((program) =>
     program.plans.map((plan) => ({
@@ -329,7 +332,7 @@ export function CustomersList({
         t(club?.state === 'shown' ? 'filter.club-unknown' : 'filter.club-unnamed')
       );
     }
-    if (key === 'credit') return t(`filter.credit.${value}`);
+    if (key === 'credit' || key === 'points') return t(`filter.${key}.${value}`);
     if (key === 'follows') {
       return sellers.names.get(value) ?? t('filter.follows-unknown', { id: shortId(value) });
     }
@@ -481,6 +484,27 @@ export function CustomersList({
               </span>
             ),
         };
+      case 'points':
+        return {
+          id,
+          header: t('col.points'),
+          numeric: true,
+          cell: (row) =>
+            row.points == null ? (
+              <span className="text-fg-muted">
+                {t(points?.state === 'off' ? 'points-off' : 'not-read')}
+              </span>
+            ) : (
+              <span className="flex flex-col">
+                <span>{digitsText(row.points.available, locale)}</span>
+                {row.points.pending === '0' ? null : (
+                  <span className="text-sm text-fg-muted">
+                    {t('points-waiting', { points: digitsText(row.points.pending, locale) })}
+                  </span>
+                )}
+              </span>
+            ),
+        };
     }
   };
 
@@ -594,11 +618,12 @@ export function CustomersList({
               total: failure === null ? total : 0,
             }}
             query={scoped(query)}
-            // A column its owner has nothing for (wallet off, no club) is left out of the file.
+            // A column its owner has nothing for (wallet or points off, no club) is left out of the file.
             columns={allowed.filter(
               (column) =>
                 !(column === 'club' && club?.state === 'none') &&
-                !(column === 'credit' && credit?.state === 'off'),
+                !(column === 'credit' && credit?.state === 'off') &&
+                !(column === 'points' && points?.state === 'off'),
             )}
             permissionKeys={permissionKeys}
             csrfToken={csrfToken}
@@ -664,6 +689,7 @@ export function CustomersList({
             groups={fixedGroup === null ? groups : null}
             levels={club?.state === 'shown' ? levels : null}
             credit={credit?.state === 'shown'}
+            points={points?.state === 'shown'}
             seller={
               canReadSellers
                 ? {

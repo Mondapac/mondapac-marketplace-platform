@@ -57,17 +57,25 @@ async function failureOf(response: Response): Promise<ApiFailure> {
   };
 }
 
+/** A list's own export route and the name of its file when the API gives none. */
+export interface ExportTarget {
+  readonly path: string;
+  readonly fileName: string;
+}
+const MEMBERS: ExportTarget = { path: MEMBERS_EXPORT_API_PATH, fileName: 'club-members' };
+
 /**
  * Asks for the file (with a fresh two-step code when the API wants one) and hands it to the browser.
  * Resolves to its rows, or null when the format does not say.
  */
 export async function downloadMembers(
-  body: ReturnType<typeof exportBody>,
+  body: { readonly format: ExportFormat },
   csrfToken: string,
   prove: StepUpProof,
+  target: ExportTarget = MEMBERS,
 ): Promise<number | null> {
   const send = () =>
-    fetch(`/api/${MEMBERS_EXPORT_API_PATH}`, {
+    fetch(`/api/${target.path}`, {
       method: 'POST',
       headers: {
         accept: `${TYPES[body.format]}, application/json`,
@@ -95,7 +103,7 @@ export async function downloadMembers(
     const type = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
     if (type !== TYPES[body.format]) throw new MembersExportFailure('unavailable');
     const named = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
-    const name = safeFileName(named ?? '') || `club-members.${body.format}`;
+    const name = safeFileName(named ?? '') || `${target.fileName}.${body.format}`;
     const bytes = await response.arrayBuffer();
     saveFile(new Blob([bytes], { type: response.headers.get('content-type') ?? type }), name);
     return body.format === 'csv' ? csvRecords(new TextDecoder().decode(bytes)) : null;

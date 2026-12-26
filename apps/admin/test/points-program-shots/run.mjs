@@ -56,6 +56,12 @@ const wrongWays = async (page) => {
   await page.getByLabel('Points budget for all buyers a month').fill('');
   await press('Review and publish')(page);
 };
+const correct = (points) => async (page) => {
+  await press('Correct points…')(page);
+  await page.getByRole('textbox', { name: 'Points' }).fill(points);
+  await page.getByLabel('Reason').selectOption('SERVICE_PROBLEM');
+  await page.getByLabel('Note for the admins').fill('The order came two days late.');
+};
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
   ['earning', 'earning', 'The points give back', nothing, true],
@@ -75,6 +81,15 @@ const views = [
   ['history', 'earning', 'The points give back', press('History'), false],
   ['name', 'earning', 'The points give back', press('Change the name'), false],
   ['viewer', 'viewer', 'In force now', nothing, true],
+  ['members', 'members', 'Omar Haddad', nothing, true],
+  ['members-filter', 'members', 'Omar Haddad', press('Filter'), false],
+  ['members-empty', 'members-empty', 'No members yet', nothing, true],
+  ['member', 'member', 'Used for a coupon', nothing, true],
+  ['member-correct', 'member', 'Used for a coupon', correct('150'), false],
+  ['member-second', 'member', 'Used for a coupon', correct('900'), false],
+  ['report', 'report', 'Points by month', nothing, true],
+  ['report-new', 'report-new', 'Points by month', nothing, true],
+  ['customers', 'customers', 'Omar Haddad', nothing, true],
 ];
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

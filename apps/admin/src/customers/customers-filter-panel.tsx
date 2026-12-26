@@ -40,6 +40,7 @@ const draftOf = (filters: Filters, currency: string | null): Draft => ({
   follows: filters.follows ?? '',
   club: filters.club ?? '',
   credit: filters.credit ?? '',
+  points: filters.points ?? '',
 });
 
 /**
@@ -55,6 +56,7 @@ export function CustomersFilterPanel({
   groups = null,
   levels = null,
   credit = false,
+  points = false,
   orderNumber,
   onApplyOrderNumber,
   seller,
@@ -87,6 +89,8 @@ export function CustomersFilterPanel({
   readonly levels?: readonly { readonly id: string; readonly name: string }[] | null;
   /** The Wallet balance filter shows: the admin may see balances and the wallet is on. */
   readonly credit?: boolean;
+  /** The points can be read: offers the filter by points. */
+  readonly points?: boolean;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
@@ -120,6 +124,8 @@ export function CustomersFilterPanel({
     if (level !== undefined && level !== '') next['club'] = level;
     const balance = credit ? draft.credit : filters.credit;
     if (balance !== undefined && balance !== '') next['credit'] = balance;
+    const usable = points ? draft.points : filters.points;
+    if (usable !== undefined && usable !== '') next['points'] = usable;
     for (const key of ['joinedFrom', 'joinedTo', 'lastOrderFrom', 'lastOrderTo'] as const) {
       const value = draft[key].trim();
       if (value === '') continue;
@@ -260,6 +266,18 @@ export function CustomersFilterPanel({
               { value: 'no', label: t('credit.no') },
             ]}
             onChange={(event) => set('credit', event.target.value)}
+          />
+        ) : null}
+        {points ? (
+          <Select
+            label={t('name.points')}
+            value={draft.points}
+            placeholder={t('any')}
+            options={[
+              { value: 'yes', label: t('points.yes') },
+              { value: 'no', label: t('points.no') },
+            ]}
+            onChange={(event) => set('points', event.target.value)}
           />
         ) : null}
       </div>
