@@ -414,6 +414,10 @@ export function fill(template: string, values: Readonly<Record<string, string>>)
  */
 export type TranslatedTexts = Readonly<Record<string, string>>;
 
+/** Whether a template is written in the buyer's language when it gets these texts. */
+export const isTranslated = (id: TemplateId, translated: TranslatedTexts | undefined): boolean =>
+  translatedFor(id, translated) !== null;
+
 /**
  * The translated text of a template, or null: a text is used only when its body is there and, for
  * a template that has a subject, its subject too, so one mail never mixes two languages.

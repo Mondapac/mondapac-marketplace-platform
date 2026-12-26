@@ -13,8 +13,9 @@ import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { MAIL_SENDER_IDENTITY } from '../../platform/mail/layout/company-details';
-import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_PREVIEWER, MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -57,6 +58,10 @@ import { PublishMailText } from './application/use-cases/publish-mail-text.use-c
 import { ReturnMailTexts } from './application/use-cases/return-mail-texts.use-case';
 import { SaveMailTextDraft } from './application/use-cases/save-mail-text-draft.use-case';
 import { ViewMailTextHistory } from './application/use-cases/view-mail-text-history.use-case';
+import { PreviewMailText } from './application/use-cases/preview-mail-text.use-case';
+import { TestMailTexts } from './application/use-cases/test-mail-texts.use-case';
+import type { MailTextPreviewDependencies } from './application/mail-text-preview-flow';
+import { MAIL_TEST_LIMIT } from './application/ports/mail-test-limit';
 import { ViewMailText } from './application/use-cases/view-mail-text.use-case';
 import {
   SendMailTextNotice,
@@ -440,6 +445,33 @@ function mailTextProvider<U>(
     inject: [USE_CASE_GATE, ...MAIL_TEXT_PORTS.map(([, token]) => token)],
     useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
       new type(gate, mailTextPortsOf(values)),
+  };
+}
+
+const MAIL_TEXT_PREVIEW_PORTS: readonly [keyof MailTextPreviewDependencies, InjectionToken][] = [
+  ...MAIL_TEXT_PORTS,
+  ['identity', IDENTITY_FACADE],
+  ['languages', LANGUAGES_FACADE],
+  ['previewer', MAIL_PREVIEWER],
+  ['transport', MAIL_TRANSPORT],
+  ['sender', MAIL_SENDER_IDENTITY],
+  ['testLimit', MAIL_TEST_LIMIT],
+];
+
+/** The preview and the test of an email's text (email texts plan PR 1.5). */
+function mailTextPreviewProvider<U>(
+  type: new (gate: UseCaseGate, deps: MailTextPreviewDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MAIL_TEXT_PREVIEW_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          MAIL_TEXT_PREVIEW_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as MailTextPreviewDependencies,
+      ),
   };
 }
 
@@ -885,6 +917,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     mailTextProvider(DiscardMailTextDraft),
     mailTextProvider(PublishMailText),
     mailTextProvider(ReturnMailTexts),
+    SubjectRateLimits,
+    mailTextPreviewProvider(PreviewMailText),
+    mailTextPreviewProvider(TestMailTexts),
     {
       provide: MAIL_TEXT_REVERTER,
       inject: MAIL_TEXT_PORTS.map(([, token]) => token),

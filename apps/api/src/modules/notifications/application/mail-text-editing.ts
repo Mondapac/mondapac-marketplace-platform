@@ -53,6 +53,10 @@ export type MailTextFailure =
   | { readonly code: 'notifications.mail-text-not-found' }
   /** Nobody edits this mail: a security mail of admins, or one that has no parts yet. */
   | { readonly code: 'notifications.mail-text-not-editable' }
+  /** It has no typed parts yet, so there is nothing to show or test. */
+  | { readonly code: 'notifications.mail-text-not-ready' }
+  /** The admin's own address is not confirmed, so a test has nowhere to go. */
+  | { readonly code: 'notifications.mail-text-test-no-address' }
   | { readonly code: 'notifications.mail-text-editing-off' }
   | { readonly code: 'notifications.mail-text-no-draft' }
   | { readonly code: 'notifications.mail-text-unchanged' }

@@ -3,7 +3,7 @@
 Email texts plan PR 0.1 (25 December 2026). Every mail the platform sends is in one registry, and the
 19 customer mails about orders, cart reminders and review requests are cut into typed parts. No text
 of a mail changed. PR 0.2 added the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
-them. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
+them, PR 1.5 the preview and the test. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
 Code: `apps/api/src/platform/mail/texts/`.
 
@@ -129,6 +129,39 @@ without states.
 - **Switch**: Market configuration `notifications.mailTexts.editing`, off when it is missing. Off, no new words come in force
   (a rejected review puts the default back); what is in force is still sent.
 
+## Preview and test (PR 1.5)
+
+Code: `application/mail-text-preview-flow.ts`. Both compose with the renderer of the real mails and with the `samples` of the registry:
+nothing reads an order, a customer or a seller. Both work while the Market's switch is off.
+
+| Route                 | Key             | What it does                                                                                       |
+| --------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `POST /:mail/preview` | `view`          | Lays a mail out. Stores, sends and audits nothing. A POST because the words on the screen are in it |
+| `POST /test`          | `view` + `edit` | Sends 1 to 10 mails to the calling admin's own address                                             |
+
+**Preview.** Body `{ state, source, text, language }`.
+
+- `source`: `written` (the unsaved words in `text`), `saved` (the draft, else what is sent now), `in-force`, `default`. `from` in the answer says
+  whose words it shows.
+- Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code.
+- `language` is one of `languages`: the Published ones for a customer mail, else only the Market's default. The answer's `language` is the one
+  the mail is really in: the default when a part has no translation, and for every edited text until 1.3, as in a real send.
+- `html` is a string in JSON, never a page of the API. It is null in a Market without HTML mail. **The panel must show it in a sandboxed frame without scripts.**
+- An unsubscribe page or contact address that the Market has not set up stays visible as `{unsubscribeUrl}` or `{contactEmail}`.
+
+**Test.** Body `{ mails: [{ mail, state }] }`. It takes no address: the mail goes to the confirmed address of the session's own account
+(`identity.ownAdminEmail`), and the answer does not name it.
+
+- It sends the saved draft, or what is sent now when there is none, in the default language. Unsaved words are not tested: save first.
+- The subject starts with `[Test]`, and the first line of the mail says that it is a test with examples. Codes and links are made up; the unsubscribe
+  link has the token `sample`, which is of nobody.
+- The answer is 200 with an outcome for each mail: `sent`, `problems`, `not-ready` (no typed parts yet), `sender-unconfigured` (a marketing mail
+  before Business details, the unsubscribe page and the contact address are there), `limit` (with `retryAt`), `not-sent`, or `unknown` (it may still arrive).
+- **Limit**: 20 mails an hour for one admin in one Market, counted in PostgreSQL. When the count cannot be read, nothing is sent. It uses the class
+  `campaign-email-sample` with a subject of its own, so campaign samples are counted apart and no migration was needed.
+- **Audit**: `notifications.mail-texts.tested`, written before the first mail leaves: how many mails, how many drafts, and the ids of the edited texts.
+  No address and no word of a text; the ids and outcomes of the mails are in the log line `notifications.mail-text-test.done`.
+
 ## Translations
 
 - One key per part: `<mail id>.<part id>` instead of `<mail id>.body`. The subject key did not change.
@@ -173,6 +206,10 @@ without states.
 - **1.5 and 1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
   allow-list (`apps/admin/src/server/bff.ts`) with its guard test, the name of the email and a link to the panel notice (`textId`), and the
   page to `subjectHref` of System requests. The list has the subject only of mails with typed parts. Switch `mailTexts.editing` on only when the page and 1.3 are live.
+- **1.6 and 1.7, preview and test.** Add both routes to the panel's allow-list. Show `html` with `srcdoc` in an `iframe` whose `sandbox` is empty, and check that
+  the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
+  (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
+- **1.3, preview.** Once translations follow an edited text, `sampleMail` must give them to `composeInForce`; until then an edited text shows in the default language.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
 

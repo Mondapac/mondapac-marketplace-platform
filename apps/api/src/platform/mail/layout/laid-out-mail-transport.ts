@@ -4,8 +4,11 @@ import { marketIntlLocale } from '../../market-config/market-config';
 import type { MarketRegistry } from '../../market-config/market-registry';
 import {
   MailSendError,
+  type LaidOutMail,
+  type LaidOutMessage,
   type MailAdapter,
   type MailMessage,
+  type MailPreviewer,
   type MailTransport,
 } from '../mail-transport';
 import {
@@ -21,7 +24,7 @@ import { renderHtml, renderPlainText, type MailLayoutSettings } from './render-m
 export interface MailCompanySource {
   readonly details: MailCompanyDetailsSource;
   /** The Market's context for the read; null when the Market is not hosted here. */
-  readonly marketOf: (message: MailMessage) => MarketContext | null;
+  readonly marketOf: (message: LaidOutMessage) => MarketContext | null;
 }
 
 const logger = new Logger('MailLayout');
@@ -39,9 +42,22 @@ const logger = new Logger('MailLayout');
  */
 export async function mailLayoutSettings(
   markets: MarketRegistry,
-  message: MailMessage,
+  message: LaidOutMessage,
   company: MailCompanySource | null = null,
 ): Promise<MailLayoutSettings> {
+  const { settings, isSenderNamed } = await readLayoutSettings(markets, message, company);
+  if (message.family === 'marketing' && company !== null && !isSenderNamed) {
+    throw new MailSendError('mail.transport-unconfigured');
+  }
+  return settings;
+}
+
+/** The settings of {@link mailLayoutSettings}, and whether Business details name the sender in full. */
+async function readLayoutSettings(
+  markets: MarketRegistry,
+  message: LaidOutMessage,
+  company: MailCompanySource | null,
+): Promise<{ readonly settings: MailLayoutSettings; readonly isSenderNamed: boolean }> {
   const market = markets.get(message.marketId);
   const layout = market.mailLayout;
   let companyLine = layout?.companyLine ?? null;
@@ -66,17 +82,43 @@ export async function mailLayoutSettings(
       });
     }
   }
-  if (message.family === 'marketing' && company !== null && !identified) {
-    throw new MailSendError('mail.transport-unconfigured');
-  }
   return {
-    // `lang` of the HTML part: the Market's language with its region (ADR-0057 decision 3).
-    locale: marketIntlLocale(market),
-    html: layout?.html ?? false,
-    assetBaseUrl: layout?.assetBaseUrl ?? null,
-    supportEmail: layout?.supportEmail ?? null,
-    companyLine,
-    linkOrigins: layout?.linkOrigins ?? [],
+    settings: {
+      // `lang` of the HTML part: the Market's language with its region (ADR-0057 decision 3).
+      locale: marketIntlLocale(market),
+      html: layout?.html ?? false,
+      assetBaseUrl: layout?.assetBaseUrl ?? null,
+      supportEmail: layout?.supportEmail ?? null,
+      companyLine,
+      linkOrigins: layout?.linkOrigins ?? [],
+    },
+    isSenderNamed: identified,
+  };
+}
+
+/** The two parts of a mail, as an adapter sends them. */
+function layOut(message: LaidOutMessage, market: MailLayoutSettings): LaidOutMail {
+  const settings =
+    message.language === undefined ? market : { ...market, locale: message.language };
+  const doc = message.document ?? readMailText(message.text, message.family, message.subject);
+  return {
+    text: renderPlainText(doc, settings),
+    html: renderHtml(doc, message.subject, settings, message.marketingTopic),
+  };
+}
+
+/**
+ * {@link MailPreviewer} by the same settings and the same layout as a mail that is sent. It shows a marketing
+ * mail also while the Market's Business details would stop its send, and it has no way to send one.
+ */
+export function mailPreviewer(
+  markets: MarketRegistry,
+  company: MailCompanySource | null,
+): MailPreviewer {
+  return {
+    async layOut(message) {
+      return layOut(message, (await readLayoutSettings(markets, message, company)).settings);
+    },
   };
 }
 
@@ -126,16 +168,12 @@ export class LaidOutMailTransport implements MailTransport {
     if (message.document !== undefined && message.document.family !== message.family) {
       throw new MailSendError('mail.transport-unconfigured');
     }
-    const market = await this.settingsOf(message);
-    const settings =
-      message.language === undefined ? market : { ...market, locale: message.language };
-    const doc = message.document ?? readMailText(message.text, message.family, message.subject);
-    const html = renderHtml(doc, message.subject, settings, message.marketingTopic);
+    const { text, html } = layOut(message, await this.settingsOf(message));
     await this.adapter.send({
       to: message.to,
       from: message.from,
       subject: message.subject,
-      text: renderPlainText(doc, settings),
+      text,
       ...(html === null ? {} : { html }),
       ...(message.listUnsubscribe === undefined
         ? {}

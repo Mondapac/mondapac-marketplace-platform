@@ -10,6 +10,16 @@ import type {
   MailEditability,
   MailTextListView,
 } from '../application/use-cases/list-mail-texts.use-case';
+import {
+  PREVIEW_SOURCES,
+  type MailTextPreview,
+  type PreviewSource,
+} from '../application/use-cases/preview-mail-text.use-case';
+import type {
+  MailTextTestView,
+  TestOutcome,
+} from '../application/use-cases/test-mail-texts.use-case';
+import { MAX_MAILS_PER_TEST } from '../domain/audit';
 import type { DraftView } from '../application/use-cases/save-mail-text-draft.use-case';
 import type { MailTextHistoryView } from '../application/use-cases/view-mail-text-history.use-case';
 import type { MailTextView } from '../application/use-cases/view-mail-text.use-case';
@@ -309,6 +319,115 @@ export class MailTextsReturnedBody {
   mails!: number;
 }
 
+export class PreviewMailTextRequest {
+  @ApiProperty({ required: false, ...STATE })
+  state?: string | null;
+  @ApiProperty({
+    enum: PREVIEW_SOURCES,
+    description:
+      'written: the words in `text`. saved: the draft, or what is sent now when there is none. in-force: what is sent now. default: the words of the code.',
+  })
+  source!: PreviewSource;
+  @ApiProperty({
+    type: EditedMailTextBody,
+    required: false,
+    nullable: true,
+    description: 'The words on the screen, for `written` only.',
+  })
+  text?: EditedMailTextBody | null;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    description: 'One of `languages`. Null: the default language of the Market.',
+  })
+  language?: string | null;
+}
+
+const SHOWN = ['written', 'draft', 'published', 'default'] as const;
+
+export class MailTextPreviewBody {
+  @ApiProperty({ enum: SHOWN, description: 'Whose words it shows.' })
+  from!: (typeof SHOWN)[number];
+  @ApiProperty({ type: [String], description: 'The default language first.' })
+  languages!: readonly string[];
+  @ApiProperty({
+    description:
+      'The language the email is in: the default one unless every part is translated. An edited email is in the default one.',
+  })
+  language!: string;
+  @ApiProperty()
+  senderName!: string;
+  @ApiProperty()
+  subject!: string;
+  @ApiProperty({ description: 'What an inbox shows after the subject.' })
+  previewLine!: string;
+  @ApiProperty({ description: 'The plain text part.' })
+  text!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The HTML part, or null when the Market sends none. Show it in a sandboxed frame without scripts only.',
+  })
+  html!: string | null;
+  @ApiProperty({ type: [MailTextIssueBody], description: 'What stops a publish and a test.' })
+  problems!: readonly MailTextIssueBody[];
+  @ApiProperty({ type: [MailTextIssueBody] })
+  warnings!: readonly MailTextIssueBody[];
+}
+
+export class TestedMailRequest {
+  @ApiProperty()
+  mail!: string;
+  @ApiProperty({ required: false, ...STATE })
+  state?: string | null;
+}
+
+export class TestMailTextsRequest {
+  @ApiProperty({ type: [TestedMailRequest], minItems: 1, maxItems: MAX_MAILS_PER_TEST })
+  mails!: readonly TestedMailRequest[];
+}
+
+const OUTCOMES = [
+  'sent',
+  'problems',
+  'not-ready',
+  'sender-unconfigured',
+  'limit',
+  'not-sent',
+  'unknown',
+] as const satisfies readonly TestOutcome[];
+
+export class TestedMailBody {
+  @ApiProperty()
+  mail!: string;
+  @ApiProperty(STATE)
+  state!: string | null;
+  @ApiProperty({ enum: SHOWN, nullable: true, description: 'Whose words were tested.' })
+  from!: (typeof SHOWN)[number] | null;
+  @ApiProperty({
+    enum: OUTCOMES,
+    description:
+      'problems: see `problems`. not-ready: the email has no typed parts yet. sender-unconfigured: a marketing email, and Business details or the support address are missing. limit: see `retryAt`. unknown: the mail server did not answer in time, so it may still arrive.',
+  })
+  outcome!: TestOutcome;
+  @ApiProperty({ type: [MailTextIssueBody] })
+  problems!: readonly MailTextIssueBody[];
+}
+
+export class MailTextsTestedBody {
+  @ApiProperty({ type: [TestedMailBody], description: 'In the order asked.' })
+  mails!: readonly TestedMailBody[];
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When tests are possible again; null unless the hour is full.',
+  })
+  retryAt!: string | null;
+}
+
 const issues = (list: readonly { readonly code: string; readonly part?: string }[]) =>
   list.map(({ code, part }) => ({ code, part: part ?? null }));
 
@@ -398,4 +517,28 @@ export const mailTextHistoryBody = ({ items, next }: MailTextHistoryView): MailT
     changes: item.changes.map(({ part, name, before, after }) => ({ part, name, before, after })),
   })),
   next,
+});
+
+export const mailTextPreviewBody = (view: MailTextPreview): MailTextPreviewBody => ({
+  from: view.from,
+  languages: view.languages,
+  language: view.language,
+  senderName: view.senderName,
+  subject: view.subject,
+  previewLine: view.previewLine,
+  text: view.text,
+  html: view.html,
+  problems: issues(view.problems),
+  warnings: issues(view.warnings),
+});
+
+export const mailTextsTestedBody = ({ mails, retryAt }: MailTextTestView): MailTextsTestedBody => ({
+  mails: mails.map(({ mailId, stateId, from, outcome, problems }) => ({
+    mail: mailId,
+    state: stateId,
+    from,
+    outcome,
+    problems: issues(problems),
+  })),
+  retryAt: retryAt?.toString() ?? null,
 });

@@ -46,6 +46,8 @@ import {
   type MailTextFailure,
 } from '../application/use-cases/save-mail-text-draft.use-case';
 import { ViewMailTextHistory } from '../application/use-cases/view-mail-text-history.use-case';
+import { PreviewMailText } from '../application/use-cases/preview-mail-text.use-case';
+import { TestMailTexts } from '../application/use-cases/test-mail-texts.use-case';
 import { ViewMailText } from '../application/use-cases/view-mail-text.use-case';
 import { closedBody, refusal } from './http-answers';
 import {
@@ -57,6 +59,12 @@ import {
   mailTextHistoryBody,
   MailTextListBody,
   mailTextListBody,
+  MailTextPreviewBody,
+  mailTextPreviewBody,
+  MailTextsTestedBody,
+  mailTextsTestedBody,
+  PreviewMailTextRequest,
+  TestMailTextsRequest,
   MailTextPublishedBody,
   MailTextsReturnedBody,
   MailTextVersionBody,
@@ -109,6 +117,8 @@ export class AdminMailTextsController {
     private readonly discarding: DiscardMailTextDraft,
     private readonly publishing: PublishMailText,
     private readonly returning: ReturnMailTexts,
+    private readonly previewing: PreviewMailText,
+    private readonly testing: TestMailTexts,
   ) {}
 
   @Get()
@@ -151,6 +161,79 @@ export class AdminMailTextsController {
     const result = await this.returning.execute(context, {});
     const { mails } = this.answer('return-mail-texts-route', context, response, result);
     return { mails };
+  }
+
+  @Post('test')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Send tests of up to ten emails to your own address (admin)',
+    description:
+      'Needs notifications.mail-text.view and .edit. Sends the saved draft, or what is sent now when ' +
+      'there is none, with sample values and marked as a test, to the confirmed address of the ' +
+      'signed-in admin and to nobody else. Twenty emails an hour for one admin. Audited. The answer ' +
+      'says for each email what became of it.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: TestMailTextsRequest })
+  @ApiOkResponse({ type: MailTextsTestedBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'notifications.mail-text-test-no-address: your own address is not confirmed',
+  })
+  async test(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<MailTextsTestedBody> {
+    const { mails } = this.closed(request, response, body, ['mails']);
+    const result = await this.testing.execute(context, { mails });
+    return mailTextsTestedBody(this.answer('test-mail-texts-route', context, response, result));
+  }
+
+  @Post(':mail/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Show an email as its reader would get it, with sample values (admin)',
+    description:
+      'Needs notifications.mail-text.view. Laid out by the renderer of the real emails. Stores and ' +
+      'sends nothing. Words with problems are shown too, with the problems. A POST because the ' +
+      'words on the screen are in it.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(MAIL)
+  @ApiBody({ type: PreviewMailTextRequest })
+  @ApiOkResponse({ type: MailTextPreviewBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(REFUSED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'notifications.mail-text-not-ready: the email has no typed parts yet',
+  })
+  async preview(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('mail') mailId: string,
+    @Body() body: unknown,
+  ): Promise<MailTextPreviewBody> {
+    const allowed = ['state', 'source', 'text', 'language'];
+    const sent = this.closed(request, response, body, allowed);
+    const { state: stateId = null, source, text = null, language = null } = sent;
+    const result = await this.previewing.execute(context, {
+      mailId,
+      stateId,
+      source,
+      text,
+      language,
+    });
+    return mailTextPreviewBody(this.answer('preview-mail-text-route', context, response, result));
   }
 
   @Get(':mail')

@@ -46,7 +46,7 @@ function messageIn(code: string): MailMessage {
   } as unknown as MailMessage;
 }
 
-const contextOf = (message: MailMessage): MarketContext =>
+const contextOf = (message: Pick<MailMessage, 'marketId'>): MarketContext =>
   mintMarketContext(message.marketId, PLATFORM_TENANT_ID);
 
 describe('companyLineOf', () => {

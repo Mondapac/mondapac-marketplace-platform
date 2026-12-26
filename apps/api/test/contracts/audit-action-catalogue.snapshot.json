@@ -4382,6 +4382,18 @@
     }
   },
   {
+    "action": "notifications.mail-texts.tested",
+    "targetType": "notifications.mail-texts-test",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "drafts": "integer",
+      "mails": "integer",
+      "textIds": "listOf(id, max 10)"
+    }
+  },
+  {
     "action": "ordering.order.cancel-requested",
     "targetType": "ordering.order",
     "targetId": "id",
