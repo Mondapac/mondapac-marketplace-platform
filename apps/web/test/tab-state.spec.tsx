@@ -318,7 +318,6 @@ describe('a page the browser shows again as it was left', () => {
 describe('the order just placed', () => {
   it('hides an order that took the last of the stock too', async () => {
     const more = '11111111-1111-4111-8111-111111111111';
-    keepOrder(ORDER, { [LINE]: 1, [more]: 2 });
     answers['GET identity/customer/session'] = signedIn;
     const body = cartBody(1);
     const [line] = body.groups[0]!.lines;
@@ -331,6 +330,12 @@ describe('the order just placed', () => {
     });
     const initialLiveCart = liveCartOf(body, null)!;
     expect(initialLiveCart.unavailable).toHaveLength(1);
+    // The bank's return page is the first to read the cart after the order.
+    await open(
+      { initialCustomer: JO, initialLiveCart },
+      <PaymentReturned reference={null} orderId={ORDER} />,
+    );
+    expect(store.unavailable).toEqual([]);
     await open({ initialCustomer: JO, initialLiveCart });
     expect(store.cart).toEqual({});
     expect(store.unavailable).toEqual([]);

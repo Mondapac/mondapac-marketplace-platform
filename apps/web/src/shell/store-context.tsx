@@ -711,14 +711,17 @@ export function StoreProvider({
         keepOrder(
           orderId,
           Object.fromEntries(
-            Object.entries(cartRef.current).flatMap(([id, line]) => {
-              const lineId = lineIds.current[id];
-              return lineId === undefined ? [] : [[lineId, line.quantity]];
-            }),
+            // Back from the bank, a line the order took the last of reads as unavailable, without
+            // its units: it counts as one, and is compared by its id alone (`withoutOrdered`).
+            Object.entries(lineIds.current).map(([id, lineId]) => [
+              lineId,
+              cartRef.current[id]?.quantity ?? 1,
+            ]),
           ),
         );
       }
       clearCart();
+      setUnavailable([]);
     },
     [clearCart],
   );
