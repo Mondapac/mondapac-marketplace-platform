@@ -1,3 +1,8 @@
 export const adminRest = [
   { label: 'Content', icon: 'layout', items: ['admin/content/guest-sign-up-form'] },
+  {
+    label: 'Settings',
+    icon: 'sliders',
+    items: ['admin/settings/emails', 'admin/settings/email-text'],
+  },
 ];

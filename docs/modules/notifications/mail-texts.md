@@ -330,6 +330,32 @@ or for each state of a mail, by its `mailKey`.
 - The page says so while `mailTexts.editing` is off. The list is for the view key; the test and the reset need the edit key.
 - Saved filters use the list key `admin.notifications.mail-texts`; to share one needs the edit key.
 
+## The editor and the preview (PR 1.7)
+
+`/settings/emails/<mail>?state=<state>` (`email-text-page.tsx`) opens from a row of the list. It saves drafts only: publishing, the history,
+the return to the default and the return of every email come with 1.8.
+
+| Route under `notifications/admin/mail-texts` | Key  | What it answers                                                            |
+| -------------------------------------------- | ---- | -------------------------------------------------------------------------- |
+| `GET /by-text/:id`                           | view | `{ mail, state }` of a stored text; not found for a mail that is gone       |
+
+- A notice (`textId`) and a System request (`subjectRef`) know only the id of the stored text. They link to
+  `/settings/emails/open/<id>`, which asks that route and goes on to the email, or to the list.
+- The form holds the whole `EditedMailText`, fitted to the parts of today (`startingText`): a new open part has its default words, a part that is
+  gone is dropped. The rules are not copied into the panel: after a pause in typing the preview of the words (`written`) answers with their
+  problems and warnings, shown beside the field. A code the panel does not know gets a general sentence; a new code needs words in
+  `emails.editor.problem` (`email-text.spec.tsx` lists them).
+- A locked part is shown as words with the reason (`lock`), a mail nobody edits says why at the top: a security mail to
+  admins, a mail about certificates, or every part fixed. Parts with `gap: 'space'` stand together as one paragraph.
+- `sellers.changes-requested` and `sellers.application-receipt` have a warning above the fields (ADR-0071): no check knows every way to break the rule.
+- **A conflict** (409) keeps the words, reads the other version and compares the two in full. The next save goes over it.
+- **A changed default** (`isBaseChanged`, `attention`): the page compares the default with the words; Keep my text saves the same words on the new default.
+- **The frame** is a `srcdoc` with an empty `sandbox`, so nothing in it runs or opens. It takes over the policy of the page, so
+  `emailImageSource` (`security-headers.ts`) adds the buyer site's origin to `img-src` on `/settings/emails` alone, for the logo. A link to the page
+  must load it (no move inside the panel), or the old policy stays: the list, the notices and the requests do.
+  A Market whose `assetBaseUrl` is not on `PANEL_STOREFRONT_ORIGIN` shows no logo in the preview.
+- The panel server lets 60 KB through for a draft and a preview; the API takes 48,000 bytes.
+
 ## Translations
 
 - One key per part: `<mail id>.<part id>` instead of `<mail id>.body`, or the part's own `key`. A mail with states has the
@@ -397,8 +423,6 @@ or for each state of a mail, by its `mailKey`.
 - **1.4, the customer's language.** `compose` needs the reader's language (the page's for a visitor); `valuesOf` must format
   dates and durations in it, not in the Market's; `composeTyped` passes the texts of that language and hands on
   `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
-- **1.7, the editor.** Mails without an editable part are in the list with the reason; the editor must say it too. Show an open
-  sentence inside its whole paragraph, so that a contradiction with the locked words beside it is seen.
 - **A translated mail with states** (none today): `isProtectedMailText` reads the parts of the mail: give it those of the
   state when a state has its own. `composeInForce`, the boot checks and the follow job share `mailKey`.
 - The table key and the read port of edited texts hold a **state id**, null for a mail without states. Parts that differ per state are in `MailState.texts`.
@@ -406,15 +430,11 @@ or for each state of a mail, by its `mailKey`.
 - Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
   typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
   required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive.
-- `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
 - **1.8.** The publish dialog shows the two choices only when `translationLanguages` is above 0; with 0 or null it sends `meaning-changed`. A small fix is the choice that keeps them.
   The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail; a list uses `outdatedMailKeys`.
-- **1.7, the notice and the review.** The panel notice about a changed text and the System requests line both link to the
-  list. With the editor they link to the email itself: `textId` of the notice names the row of the store, so the API must say which mail it is.
-- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live.
-- **1.7, preview.** Add the preview route to the panel's allow-list (the test is there). Show `html` with `srcdoc` in an `iframe` whose `sandbox` is empty, and check that
-  the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
-  (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
+- **1.8, the panel.** Publish, History, Reset to default and Return all go beside the actions of `email-text-page.tsx` and into the list's More actions; the relay refuses
+  their routes until then (`bff.spec.ts`). `emails.editor` and the page `apps/docs/.../admin/settings/email-text.md` say that a draft cannot be published yet: change both.
+- Switch `mailTexts.editing` on only when 1.3 and the panel pages are live, and remove `offByDefault` from that page.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **Next mails.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
@@ -422,8 +442,6 @@ or for each state of a mail, by its `mailKey`.
 - **Claims in certificate mails.** The last sentence of `certification.decision.approved` is locked, and no paragraph can be added.
   `next-step` stays open in `changes-requested`, `declined` and `not-accepted`: `content.badge` and `content.decision` keep promises out of it.
   In `expiry.warning` and `catalog.certificate-expiry` it is locked: no list of words knows every way to say that nobody has to renew.
-- **1.7, from 2.4.** `next-step` and the button of `sellers.changes-requested` never name a part of the application or a reason, and the
-  open parts of `sellers.application-receipt` never state an answer time or a decision (ADR-0071): say so beside their fields.
 
 ## Add or change a mail
 

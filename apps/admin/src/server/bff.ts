@@ -1670,6 +1670,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // Which email a stored text is of: a notice and a System request know only its id (notifications).
+    'notifications/admin/mail-texts/by-text/:id',
     // The GST card's answer and one evidence file, an attachment the API audits (sellers).
     'sellers/admin/:id/tax-registration',
     'sellers/admin/:id/tax-registration/evidence/:id',
@@ -5894,6 +5896,8 @@ const pageDeleteKeys = (target: string): Readonly<Record<string, RegExp>> | unde
 const QUERY_SHAPES_OF_PAGE_ROUTE: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   // Without it the API answers the history of the site.
   'languages/admin/languages/:language/history': { surface: /^(site|seller-panel|admin-panel)$/ },
+  // The state of an email that has some; without it the API answers not found, never another state.
+  'notifications/admin/mail-texts/:mail': { state: /^[a-z][a-z0-9-]{0,59}$/ },
 };
 const pageGetShapes = (target: string): Readonly<Record<string, RegExp>> | undefined =>
   QUERY_SHAPES_OF_PAGE_ROUTE[pageRouteOf('GET', target.split('/')) ?? ''];
@@ -6039,6 +6043,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
 const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The history of one buyer language (languages, ADR-0057).
   GET: [
+    // One email with its default, the text in force and the draft (notifications, email texts PR 1.7).
+    'notifications/admin/mail-texts/:mail',
     // One storefront page with its slots and draft, read by the showcase page's Add to a page.
     'storefront/admin/pages/:page',
     'languages/admin/languages/:language/history',
@@ -6057,6 +6063,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
+    // The draft of an email's text, saved as a whole at the version seen; nothing that is sent changes.
+    'notifications/admin/mail-texts/:mail/draft',
     'storefront/admin/pages/:page',
     // One module's settings and switch, and the order of a slot's modules.
     'storefront/admin/pages/:page/slots/:slot/modules/:placement',
@@ -6075,6 +6083,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The terms of an occasion, with the version seen.
   PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
+    // An email as its reader would get it, from the words on the screen; stores and sends nothing.
+    'notifications/admin/mail-texts/:mail/preview',
     // The draft of an email's text, back to the default or thrown away; nothing that is sent changes.
     'notifications/admin/mail-texts/:mail/draft/reset',
     'notifications/admin/mail-texts/:mail/draft/discard',
@@ -6250,6 +6260,9 @@ const CERT_TYPE_SAVE_PATH = /^certification\/admin\/types(?:\/[0-9a-f-]{36}\/rev
 /** A brand's page: its short description in every language, 1,000 characters each (catalog). */
 const BRAND_PAGE_PATH = /^catalog\/admin\/brands\/[0-9a-f-]{36}\/page$/i;
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
+/** Every part of an email, saved or shown at once: the API takes at most 48,000 bytes of it (notifications). */
+const MAIL_TEXT_WORDS_PATH =
+  /^notifications\/admin\/mail-texts\/[a-z0-9.-]{1,100}\/(?:draft|preview)$/;
 /**
  * A category image (categories C3c) is a picture of at most 4 MiB as base64 (about 5.6 MB). The API
  * accepts 5800 kB for this one route and checks the real size itself.
@@ -6337,6 +6350,9 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && BRAND_PAGE_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if ((method === 'PUT' || method === 'POST') && MAIL_TEXT_WORDS_PATH.test(target)) {
+    return MAX_DOCUMENT_BODY_BYTES;
+  }
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SITE_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;

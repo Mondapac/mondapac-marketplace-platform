@@ -101,11 +101,26 @@ const MARKETING_TOPIC: Partial<Record<MailTopic, MarketingTopic>> = {
   offers: 'offers',
 };
 
+/**
+ * The registry's samples, with the example of a tracking link on a delivery company of the Market: the layout
+ * leaves out a tracking button to any other, and its words would be missing from the preview.
+ */
+function samplesFor({ parts, samples }: MailTexts, host: string | null): MailTexts['samples'] {
+  const tracking = parts.find((part) => 'tracking' in part);
+  const slot = tracking !== undefined && 'value' in tracking ? tracking.value : null;
+  const link = slot === null ? undefined : samples[slot];
+  if (slot === null || link === undefined || host === null) return samples;
+  const url = new URL(link);
+  url.host = host;
+  return { ...samples, [slot]: url.href };
+}
+
 /** The mail with these words and the registry's samples, translated as a real one would be: when every part follows them. */
 function sampleMail(
   { mailId, stateId, texts }: TypedNamedMail,
   { edit }: Words,
   chosen: BuyerLanguage | undefined,
+  trackingHost: string | null,
 ): TypedMail {
   const own = isSameText(edit, defaultEdit(texts)) ? null : mailTextsWithDraft(texts, edit);
   // A translated marketing mail has a translated footer, or it is not translated.
@@ -114,9 +129,15 @@ function sampleMail(
       ? undefined
       : chosen;
   // Typed, because it has parts.
-  return composeInForce(mailId as MailWithPartsId, stateId, texts.samples, translated, {
-    of: () => own,
-  });
+  return composeInForce(
+    mailId as MailWithPartsId,
+    stateId,
+    samplesFor(texts, trackingHost),
+    translated,
+    {
+      of: () => own,
+    },
+  );
 }
 
 interface MarketingFrame {
@@ -223,7 +244,7 @@ export async function previewMailText(
     const row = await readRow(deps, market, named);
     words = source === 'saved' ? savedWords(mail, row) : wordsInForce(mail, row);
   }
-  const composed = sampleMail(mail, words, chosen);
+  const composed = sampleMail(mail, words, chosen, deps.policy.sampleTrackingHost(market));
   // What a Market has not set up yet stays visible as the name of the value.
   const frame: MarketingFrame | null =
     texts.family === 'marketing'
@@ -396,7 +417,9 @@ export async function testMailTexts(
       refused('sender-unconfigured', words.from);
       continue;
     }
-    const composed = asTest(sampleMail(typed, words, undefined));
+    const composed = asTest(
+      sampleMail(typed, words, undefined, deps.policy.sampleTrackingHost(market)),
+    );
     prepared.push({
       mail: { mailId, stateId, from: words.from, problems: [] },
       rowId: row?.id ?? null,

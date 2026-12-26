@@ -19,7 +19,7 @@ import { onSellerMap } from '../seller-map/leave-map.tsx';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
-import { EMAILS_HREF } from '../mail-texts/types.ts';
+import { emailOfTextHref, EMAILS_HREF } from '../mail-texts/types.ts';
 import { languageName } from '../shared/intl.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
 import {
@@ -174,7 +174,7 @@ function hrefOf(notice: AdminNotice): string | null {
   }
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
-  if (notice.kind === MAIL_TEXT_CHANGED) return EMAILS_HREF;
+  if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
     return cause === 'store-hours' && sellerId !== undefined && UUID.test(sellerId)
@@ -237,7 +237,8 @@ export function AdminNotifications({
     if (!item.read) await feed.markRead(item.id);
     if (item.href === null) return;
     feed.close();
-    if (onSellerMap()) window.location.assign(item.href);
+    // The preview of an email needs the policy of its own page too.
+    if (onSellerMap() || item.href.startsWith(EMAILS_HREF)) window.location.assign(item.href);
     else router.push(item.href);
   }
 

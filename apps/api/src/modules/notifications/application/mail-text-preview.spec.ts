@@ -334,6 +334,32 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
       }
     });
 
+    it('shows the words of every open part in the laid out email', async () => {
+      for (const { mail, state, texts: each } of typed) {
+        const open = each.parts.filter(({ lock }) => lock === null);
+        if (open.length === 0) continue;
+        const marks = new Map(open.map((part, at) => [part.id, `Marked${'abcdefghijklm'[at]}`]));
+        const text = {
+          texts: Object.fromEntries(open.map((p) => [p.id, `${p.text} ${marks.get(p.id)}`])),
+          removed: [],
+          added: [],
+        };
+        const { html, subject } = await shown({
+          mailId: mail,
+          stateId: state,
+          source: 'written',
+          text,
+        });
+        if (html === null) continue;
+        const missing = open.filter(({ id: part, type }) =>
+          type === 'subject'
+            ? !subject.includes(marks.get(part)!)
+            : !html.includes(marks.get(part)!),
+        );
+        expect([mail, missing.map(({ id: part }) => part)]).toEqual([mail, []]);
+      }
+    });
+
     it('shows a view-only email, and says that no other words can come in force', async () => {
       const mailId = 'notifications.mail-text-changed';
       expect(await shown({ mailId, source: 'default' })).toMatchObject({

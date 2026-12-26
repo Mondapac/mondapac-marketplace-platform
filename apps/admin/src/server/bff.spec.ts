@@ -8669,7 +8669,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   });
 });
 
-describe('relay of the Emails list (email texts plan PR 1.6)', () => {
+describe('relay of the Emails pages (email texts plan PR 1.6 and 1.7)', () => {
   const list = 'notifications/admin/mail-texts';
   const mail = `${list}/ordering.order.confirmation`;
   const editor = '0190a000-0000-7000-8000-000000000001';
@@ -8703,6 +8703,11 @@ describe('relay of the Emails list (email texts plan PR 1.6)', () => {
     ['POST', `${list}/test`],
     ['POST', `${mail}/draft/reset`],
     ['POST', `${mail}/draft/discard`],
+    ['GET', mail],
+    ['GET', `${mail}?state=application-approved`],
+    ['GET', `${list}/by-text/${editor}`],
+    ['PUT', `${mail}/draft`],
+    ['POST', `${mail}/preview`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -8730,11 +8735,46 @@ describe('relay of the Emails list (email texts plan PR 1.6)', () => {
     ['GET', `${list}/test`],
     ['GET', `${mail}/draft/reset`],
     ['POST', `${mail}/publish`],
+    ['GET', `${mail}/history`],
+    ['GET', `${mail}/preview`],
+    ['PUT', mail],
+    ['GET', `${list}/by-text/me`],
+    ['PUT', `${list}/order/draft`],
+    ['POST', `${list}/return-all`],
     ['POST', `${list}/Ordering.order/draft/reset`],
     ['POST', `${list}/order/draft/reset`],
     ['POST', `${list}/..%2Forders/draft/reset`],
     ['POST', `${list}/a.${'b'.repeat(100)}/draft/reset`],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it('leaves out a state that is no name of one', async () => {
+    const { address } = await send('GET', `${mail}?state=Late%2F&other=1`);
+    expect(address).toBe(`http://api.test/${mail}`);
+  });
+
+  it('takes every part of an email at its full length, and no more', async () => {
+    const answer = async (method: string, target: string, size: number) =>
+      (
+        await relay(
+          config,
+          new Request(`http://admin.localhost:3002/api/${target}`, {
+            method,
+            headers: sameOrigin,
+            body: JSON.stringify({ text: 'a'.repeat(size) }),
+          }),
+          target.split('/'),
+          upstreamOk(),
+        )
+      ).status;
+    for (const [method, target] of [
+      ['PUT', `${mail}/draft`],
+      ['POST', `${mail}/preview`],
+    ] as const) {
+      expect(await answer(method, target, 48_000)).toBe(200);
+      expect(await answer(method, target, 61_440)).toBe(413);
+    }
+    expect(await answer('POST', `${mail}/draft/discard`, 20_000)).toBe(413);
   });
 });

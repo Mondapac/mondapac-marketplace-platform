@@ -553,7 +553,7 @@ describe('AdminNotifications assistant spend cap notice', () => {
 });
 
 describe('AdminNotifications email text notice', () => {
-  it('links to the Emails page', async () => {
+  it('links to the email', async () => {
     const item = notice(NEW, {
       kind: 'admin.mail-text-changed',
       params: { textId: '0190a000-0000-7000-8000-000000000031' },
@@ -569,7 +569,9 @@ describe('AdminNotifications email text notice', () => {
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
     const links = await screen.findAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toContain('/settings/emails');
+    expect(links.map((link) => link.getAttribute('href'))).toContain(
+      '/settings/emails/open/0190a000-0000-7000-8000-000000000031',
+    );
   });
 });
 

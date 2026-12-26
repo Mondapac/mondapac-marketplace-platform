@@ -120,11 +120,14 @@ export function TestEmailsDialog({
   csrfToken,
   address,
   zone,
+  note,
   onClose,
 }: EmailTaskDialogProps & {
   /** The signed-in admin's address, to show where the tests go. */
   readonly address: string;
   readonly zone: string;
+  /** Something to know before the test goes (words that are not saved yet). */
+  readonly note?: string;
 }) {
   const t = useTranslations('emails.test');
   const td = useTranslations('emails.dialog');
@@ -216,6 +219,7 @@ export function TestEmailsDialog({
         {answer === null && canSend ? (
           <>
             <p className="m-0">{t.rich('body', { count: ready.length, address, name: bdi })}</p>
+            {note === undefined ? null : <Banner tone="attention">{note}</Banner>}
             <Names rows={ready} />
             {isRead && rows.length > ready.length ? (
               <p className="m-0 text-sm text-fg-muted">

@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { REQUESTED_PATH_HEADER } from '@mondapac/panel-server/return-to';
-import { previewFrameSource, securityHeaders } from './src/server/security-headers.ts';
+import {
+  emailImageSource,
+  previewFrameSource,
+  securityHeaders,
+} from './src/server/security-headers.ts';
 import { reachesMapbox } from './src/server/seller-map-config.ts';
 
 // Runs before every page (Next 16 "proxy"): sets the nonce and the security headers. Access
@@ -21,6 +25,8 @@ export function proxy(request: NextRequest) {
     previewFrameSource(request.nextUrl.pathname, process.env['PANEL_STOREFRONT_ORIGIN']),
     // The policy is the document's: every link to and from the map loads a new one.
     reachesMapbox(request.nextUrl.pathname, process.env),
+    // The preview of an email loads the email's logo from the buyer site.
+    emailImageSource(request.nextUrl.pathname, process.env['PANEL_STOREFRONT_ORIGIN']),
   );
   const forwarded = new Headers(request.headers);
   forwarded.set('x-nonce', nonce);

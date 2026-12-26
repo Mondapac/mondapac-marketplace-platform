@@ -88,7 +88,6 @@ admin:/settings/blocked-words
 admin:/settings/business-details
 admin:/settings/buyer-sign-in
 admin:/settings/delivery
-admin:/settings/emails
 admin:/settings/emergency-stop
 admin:/settings/fleets
 admin:/settings/food-data

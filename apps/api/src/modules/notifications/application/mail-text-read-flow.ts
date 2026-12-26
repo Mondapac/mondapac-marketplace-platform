@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LastChanged } from '../../../platform/audit/change-trail';
 import {
@@ -308,6 +308,33 @@ export interface MailTextHistoryView {
   readonly items: readonly MailTextHistoryItem[];
   /** The `before` of the next page, or null. */
   readonly next: number | null;
+}
+
+export interface FindMailTextInput {
+  readonly textId: unknown;
+}
+
+/** An email and its state, by the names the other reads take. */
+export type MailTextName = Pick<NamedMail, 'mailId' | 'stateId'>;
+
+/** Which email a stored text is of: a notice and a System request know the text only by its id. */
+export async function findMailText(
+  deps: Pick<MailTextDependencies, 'texts' | 'unitOfWork'>,
+  { market }: CallContext,
+  { textId }: FindMailTextInput,
+): Promise<Result<MailTextName, MailTextFailure>> {
+  const id = typeof textId === 'string' ? parseId<'MailText'>(textId) : null;
+  if (id?.ok !== true) return err({ code: 'notifications.mail-text-not-found' });
+  const read = await deps.unitOfWork.run<MailTextRow | null, never>(
+    market,
+    async () => ok(await deps.texts.findById(market, id.value)),
+    { readOnly: true },
+  );
+  // A text of an email that is not sent any more has nothing to open.
+  const named = read.ok && read.value !== null ? namedMail(read.value) : null;
+  return named === null
+    ? err({ code: 'notifications.mail-text-not-found' })
+    : ok({ mailId: named.mailId, stateId: named.stateId });
 }
 
 export const HISTORY_PAGE = 20;

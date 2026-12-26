@@ -2,7 +2,7 @@
 // queue's query and the small rules the screens share. Every instant is an ISO 8601 string in UTC;
 // people are account ids, with an optional name when the API sends one.
 
-import { EMAILS_HREF } from '../mail-texts/types.ts';
+import { emailOfTextHref } from '../mail-texts/types.ts';
 import type { ListPaging } from '../orders/orders-query.ts';
 import { startOfDay } from '../sales/day-start.ts';
 import { ltr } from '@mondapac/ui/format';
@@ -485,7 +485,7 @@ export function subjectHref(kind: string, ref: string): string | null {
     case 'memberships.member-move':
       return '/memberships/members';
     case 'notifications.mail-text':
-      return EMAILS_HREF;
+      return emailOfTextHref(ref);
     case 'wallet.market-status':
       return '/settings/wallet';
     case 'system-requests.policy-area':

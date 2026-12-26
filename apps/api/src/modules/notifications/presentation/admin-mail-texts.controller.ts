@@ -47,6 +47,7 @@ import {
   type MailTextListFailure,
 } from '../application/use-cases/export-mail-texts.use-case';
 import { DiscardMailTextDraft } from '../application/use-cases/discard-mail-text-draft.use-case';
+import { FindMailText } from '../application/use-cases/find-mail-text.use-case';
 import {
   ListMailTexts,
   MAIL_TEXT_SORTS,
@@ -73,6 +74,7 @@ import {
   mailTextHistoryBody,
   MailTextCountsBody,
   MailTextListBody,
+  MailTextNameBody,
   mailTextListBody,
   MailTextPreviewBody,
   mailTextPreviewBody,
@@ -128,6 +130,7 @@ export class AdminMailTextsController {
     private readonly listed: ListMailTexts,
     private readonly counted: CountMailTexts,
     private readonly exporting: ExportMailTexts,
+    private readonly found: FindMailText,
     private readonly viewed: ViewMailText,
     private readonly past: ViewMailTextHistory,
     private readonly saving: SaveMailTextDraft,
@@ -250,6 +253,28 @@ export class AdminMailTextsController {
       });
       response.destroy();
     }
+  }
+
+  @Get('by-text/:id')
+  @ApiOperation({
+    summary: 'Which email a stored text is of (admin)',
+    description:
+      'Needs notifications.mail-text.view. For the links of a notice and of a System request, which know ' +
+      'only the id of the text.',
+  })
+  @ApiParam({ name: 'id', description: 'The id of the stored text.' })
+  @ApiOkResponse({ type: MailTextNameBody })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  async byText(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id') textId: string,
+  ): Promise<MailTextNameBody> {
+    const result = await this.found.execute(context, { textId });
+    const { mailId, stateId } = this.answer('find-mail-text-route', context, response, result);
+    return { mail: mailId, state: stateId };
   }
 
   @Post('return-all')

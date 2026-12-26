@@ -291,7 +291,7 @@
     "title": "Emails",
     "permission-view": "See the texts of the emails",
     "automatic": "Automatic emails",
-    "editing-off": "Edited texts cannot be published yet. This page lists every email and shows whether it is sent with its default or an edited text.",
+    "editing-off": "Edited texts cannot be published yet. You can already open an email, write its text as a draft and see how it looks.",
     "list": {
       "title": "Emails",
       "tabs": "Email views",
@@ -523,7 +523,187 @@
       "draft-many": "{count, plural, one {# draft is deleted and cannot be brought back. That email is still sent with its default text.} other {# drafts are deleted and cannot be brought back. Those emails are still sent with their default text.}}",
       "publishing-off": "Publishing is not switched on yet."
     },
-    "translations-unknown": "The translations could not be checked, so emails with an outdated translation may be missing from Needs attention. Reload the page to try again."
+    "translations-unknown": "The translations could not be checked, so emails with an outdated translation may be missing from Needs attention. Reload the page to try again.",
+    "preview": {
+      "title": "Preview",
+      "device": "Size of the screen",
+      "desktop": "Desktop",
+      "mobile": "Phone",
+      "format": "What to show",
+      "format-email": "Email",
+      "plain": "Plain text",
+      "look": "Mail app",
+      "light": "Light",
+      "dark": "Dark",
+      "language": "Language of the email",
+      "close": "Close",
+      "sender": "From",
+      "subject": "Subject",
+      "preview-line": "Line after the subject in the inbox",
+      "frame": "The email with made-up details",
+      "loading": "Loading the preview",
+      "failed": "The preview could not be loaded, so the checks may be out of date. You can keep writing and save.",
+      "retry": "Try again",
+      "not-translated": "These words are not fully translated into {asked}, so this reader gets the email in {shown}.",
+      "open-translations": "Open Translations"
+    },
+    "editor": {
+      "preview": "Preview",
+      "test": "Send me a test",
+      "more": "More actions",
+      "cancel": "Cancel",
+      "sent-when": "When it is sent",
+      "changed": "{at}, {name}",
+      "text": "Text",
+      "intro": "Change the open parts. Parts marked Locked stay as they are in every email.",
+      "save": "Save draft",
+      "save-note": "Saving keeps a draft. What people get does not change.",
+      "saved": "Draft saved. What people get has not changed.",
+      "discarded": "Draft discarded.",
+      "test-unsaved": "You have changes that are not saved. The test has the last saved words: save first to test what you see.",
+      "publishing-off": "Edited texts cannot be published yet. You can write a draft, see it in the preview and send yourself a test.",
+      "view-only": "View only",
+      "soon": "Editing opens soon",
+      "why": {
+        "not-yet": "The text of this email cannot be shown or changed here yet. It is sent with its default text.",
+        "admin-security": "This is a security email to admins. Its text is fixed, so that nobody can weaken a warning the team relies on.",
+        "certificates": "Every part of this email is fixed. It says what a certificate counts for and what happens to the offers, and that has to match what the platform really does.",
+        "fixed": "Every part of this email is fixed: it holds warnings, promises or details that have to stay as they are.",
+        "role": "Your role can see the texts of the emails but not change them. Ask an admin who manages roles."
+      },
+      "shows": {
+        "written": "Your changes, not saved yet, with made-up details.",
+        "draft": "The draft, with made-up details.",
+        "sent": "The text that is sent now, with made-up details.",
+        "unused": "The edited text, which is not sent now, with made-up details."
+      },
+      "locked": "Locked",
+      "link": "link",
+      "lock": {
+        "data": "This is the label of a detail that the platform fills in.",
+        "safety": "This protects the reader, so it stays in every email.",
+        "shared": "Several emails use the same words, or the layout depends on them.",
+        "condition": "This is a promise, a limit or a decision that people can hold us to."
+      },
+      "one-paragraph": "These parts are one paragraph in the email",
+      "no-heading": "This email has no heading of its own. The subject is also shown as its heading.",
+      "note": {
+        "changes-requested": "In the open parts, do not say which part of the application needs a change, or why. The seller sees that after signing in.",
+        "application-receipt": "In the open parts, do not say when an answer comes or what it will be. A locked line gives the day when there is one."
+      },
+      "length": "{count, number} of {max, number} characters.",
+      "length-subject": "{count, number} of {max, number} characters. Most phones show the first {phone, number}.",
+      "button-link": "The link behind the button cannot be changed.",
+      "keeps": "{count, plural, one {Must keep the detail {details}.} other {Must keep the details {details}.}}",
+      "insert": "Insert detail",
+      "insert-into": "Insert a detail into {part}",
+      "sample": "For example: {value}",
+      "remove": "Remove",
+      "remove-named": "Remove {part}",
+      "remove-title": "Remove {part}?",
+      "remove-body": "The email is then sent without this paragraph. You can put it back at any time.",
+      "remove-added-body": "The words of this paragraph are lost.",
+      "left-out": "{part} is left out of the email",
+      "put-back": "Put back",
+      "put-back-named": "Put back {part}",
+      "add": "Add paragraph",
+      "added": "Added paragraph {number}",
+      "added-count": "{count, number} of {max, number} added",
+      "after": "After {part}",
+      "place": "Where it stands",
+      "place-choose": "Choose a place",
+      "compare": {
+        "show": "Compare",
+        "hide": "Hide comparison",
+        "same": "The words are the same.",
+        "absent": "Not in the email",
+        "theirs": "Their text",
+        "yours": "Your text",
+        "default": "Default text now"
+      },
+      "conflict": {
+        "title": "Somebody else saved this email first",
+        "title-named": "{name} saved this email first",
+        "body": "Your words are still here and are not saved. Save draft replaces their text with yours.",
+        "use": "Use their text",
+        "use-title": "Use their text?",
+        "use-body": "The words you wrote and did not save are lost."
+      },
+      "base": {
+        "title": "The default text changed",
+        "misfit-title": "The edited text is not used",
+        "draft": "The default text of this email changed after the draft was written. Compare the two, then keep your text or change it.",
+        "changed": "The default text of this email changed after it was edited. The edited text is still sent. Compare the two, then keep your text or change it.",
+        "misfit": "The edited text does not fit this email any more, so the default text is sent. Put the marked parts right and save, or keep the text below as your draft.",
+        "waiting": "Your draft follows the new default. It takes effect when it is published.",
+        "keep": "Keep my text",
+        "writing": "The default text of this email changed after this text was written. Compare the two. Save draft keeps your text."
+      },
+      "discard": {
+        "action": "Discard draft…",
+        "title": "Discard the draft of {name}?",
+        "confirm": "Discard draft",
+        "body-default": "The draft is deleted and cannot be brought back. The email is still sent with its default text.",
+        "body-edited": "The draft is deleted and cannot be brought back. The edited text that is sent now stays.",
+        "unsaved": "Your changes that are not saved are lost too."
+      },
+      "error": {
+        "too-long": "Some of the text is far too long to save. Shorten it and save again.",
+        "denied": "Your role does not include this. Ask an admin who manages roles.",
+        "not-editable": "This email cannot be changed any more. Reload the page.",
+        "failed": "That did not work. Your words are still here. Check your connection and try again."
+      },
+      "problem": {
+        "other": "These words cannot be used here. Change them.",
+        "details-missing": "{count, plural, one {Put the detail {details} back.} other {Put the details {details} back.}}",
+        "details-unknown": "{count, plural, one {{details} cannot be used in this part. Take it out.} other {{details} cannot be used in this part. Take them out.}}",
+        "mail": {
+          "unknown": "This email is not sent any more.",
+          "view-only": "This email cannot be edited."
+        },
+        "text": {
+          "unreadable": "The saved text cannot be read. Save it again."
+        },
+        "part": {
+          "unknown": "The text has a part that this email does not have any more. Save it again to take it out.",
+          "locked": "The text changes a part that is locked now. Save it again to take the change out.",
+          "missing": "The email has a new part that the text does not have yet. Save it again to add it.",
+          "not-removable": "A part that has to stay was left out. Save it again to bring it back.",
+          "blank": "Write some words here.",
+          "too-long": "Too long. Shorten it.",
+          "hidden-characters": "There is a character here that nobody can see. Delete the text and type it again.",
+          "slots": "A detail in curly brackets is missing or wrong. Use Insert detail."
+        },
+        "paragraph": {
+          "not-allowed": "No paragraph can be added to this email. Remove it.",
+          "misplaced": "A paragraph cannot stand here any more. Choose another place."
+        },
+        "content": {
+          "letters": "Use plain English letters and digits only.",
+          "address": "Take out the web address, email address or phone number. The button has the link.",
+          "markup": "Take out the signs < and > and any code.",
+          "secret": "An email never asks for a code, a password or payment details.",
+          "reply": "Nobody reads answers to this email, so do not ask for one.",
+          "warning-undone": "Do not tell people to ignore a warning.",
+          "brand": "Write our name as Mondapac.",
+          "claim": "Do not promise or claim this here. Certificates and guarantees are shown by the platform only.",
+          "advertising": "This email is not for advertising. Take out the offer.",
+          "fixed-offer": "Do not type an amount, a percentage or a date. Use Insert detail, so that it is always right.",
+          "payment": "Do not ask for money here. What has to be paid is shown after signing in.",
+          "decision": "Do not say here what was decided. A locked part says it.",
+          "reason": "Do not give a reason here. A locked line has the real one.",
+          "badge": "Do not say here what a certificate counts for or what offers show. A locked part says it.",
+          "exclamation": "Better with fewer exclamation marks: mail apps may take it for spam.",
+          "emoji": "Some mail apps do not show emoji well.",
+          "promotional": "This reads like advertising, so mail apps may put it in the promotions or spam folder."
+        },
+        "subject": {
+          "long": "Long for a subject: phones cut it off."
+        }
+      },
+      "saved-with-mistakes": "Draft saved. It has mistakes to correct before you can test or publish it.",
+      "warning": "Warning: {warning}"
+    }
   },
   "analytics": {
     "page-name": "Analytics / {page}",
@@ -32872,6 +33052,27 @@
           {
             "label": "Automatic emails",
             "href": "/automatic-emails"
+          }
+        ]
+      },
+      "settings-emails-mail": {
+        "title": "One email",
+        "about": "The text of one email: which parts you can change, and how the email looks to its reader.",
+        "good": [
+          "What you save is a draft. What people get changes only after the draft is published.",
+          "Locked parts are warnings, promises and details the platform fills in. Each one says why it is locked.",
+          "A detail in curly brackets, such as an order number, is filled in for each reader. Add one with Insert detail.",
+          "The preview follows what you type and uses made-up details. Its links do nothing.",
+          "A test sends the last saved words to your own address only."
+        ],
+        "related": [
+          {
+            "label": "Emails",
+            "href": "/settings/emails"
+          },
+          {
+            "label": "Translations",
+            "href": "/content/translations"
           }
         ]
       },
