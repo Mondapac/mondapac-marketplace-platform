@@ -320,7 +320,8 @@ export function AddressModal({
   };
 
   // --- The dialog ---
-  useEffect(() => {
+  // A layout effect: the page is usable again in the same step as the dialog leaves it.
+  useLayoutEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     // The rest of the page is inert, so focus and screen readers stay in the dialog.
