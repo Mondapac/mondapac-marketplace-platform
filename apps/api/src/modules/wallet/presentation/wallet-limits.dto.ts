@@ -62,7 +62,7 @@ export class WalletLimitBody {
 }
 
 export class WalletLimitsBody {
-  @ApiProperty({ example: 'AUD' }) currency!: string;
+  @ApiProperty({ description: 'ISO 4217: the currency of the Market.' }) currency!: string;
   @ApiProperty({ type: [WalletLimitBody] }) limits!: WalletLimitBody[];
 }
 

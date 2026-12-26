@@ -1,6 +1,6 @@
 // The wallet's numbers an admin sets (commission, payouts and money settings, PR 6), with the hard
 // limits no admin session can pass. `limit_versions_amount_check` holds the same ones, and
-// `limit_versions_second_admin_check` the two caps that need a second admin to go up.
+// `limit_versions_direction_check` the two caps that need a second admin to go up.
 
 export const WALLET_LIMIT_SETTINGS = [
   'balance-cap',

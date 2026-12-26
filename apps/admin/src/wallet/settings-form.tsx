@@ -63,9 +63,9 @@ export function SettingsForm({
 }: {
   readonly canManage: boolean;
   readonly csrfToken: string;
-  /** The section of the wallet's numbers, and its dialogs, which stay outside the page's form. */
   /** The admin may change those limits: the page then does not call itself view only. */
   readonly canManageLimits?: boolean;
+  /** The section of the wallet's numbers, and its dialogs, which stay outside the page's form. */
   readonly limits?: { readonly section: ReactNode; readonly overlay: ReactNode };
 }) {
   const t = useTranslations('wallet');

@@ -141,9 +141,9 @@ export const parseLimitAmount = (raw: unknown): bigint | null =>
 /** The trimmed reason; null when it is too short, too long or holds control characters. */
 export function parseLimitReason(raw: unknown): string | null {
   const reason = typeof raw === 'string' ? raw.trim() : '';
-  // Characters, as the database counts them.
-  const { length } = Array.from(reason);
-  const fits = length >= MIN_LIMIT_REASON && length <= MAX_LIMIT_REASON;
-  // Persian and other scripts write with the zero-width joiner and non-joiner.
+  // Characters, as the database counts them. Persian and other scripts write with the zero-width joiner
+  // and non-joiner; nobody sees them, so they do not help a reason to be long enough.
+  const visible = Array.from(reason.replace(/[\u200c\u200d]/gu, '')).length;
+  const fits = visible >= MIN_LIMIT_REASON && Array.from(reason).length <= MAX_LIMIT_REASON;
   return fits && !/[^\P{C}\n\r\t\u200c\u200d]/u.test(reason) ? reason : null;
 }

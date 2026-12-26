@@ -457,6 +457,7 @@ it('reads amounts and reasons strictly', () => {
   expect(parseLimitReason(`  ${REASON} `)).toBe(REASON);
   // Persian joins and separates letters with zero-width characters.
   expect(parseLimitReason('می\u200cخواهیم سقف را بالا ببریم')).not.toBeNull();
+  expect(parseLimitReason('\u200c'.repeat(12))).toBeNull();
   expect(parseLimitReason('too short')).toBeNull();
   expect(parseLimitReason('x'.repeat(501))).toBeNull();
   expect(parseLimitReason(`${REASON}\u0000`)).toBeNull();
