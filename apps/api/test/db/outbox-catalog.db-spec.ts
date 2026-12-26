@@ -315,6 +315,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers 4b follow-up: the seller's savings by month read only the rows with a saving.
   'commission_payouts.ledger_entries_market_id_seller_id_occurred_at_saving_idx':
     'CREATE INDEX ledger_entries_market_id_seller_id_occurred_at_saving_idx ON commission_payouts.ledger_entries USING btree (market_id, seller_id, occurred_at) WHERE (saved_amount IS NOT NULL)',
+  // ADR-0077: one first version of a commission setting, one uncancelled follower of a version.
+  'commission_payouts.market_commission_versions_first_key':
+    'CREATE UNIQUE INDEX market_commission_versions_first_key ON commission_payouts.market_commission_versions USING btree (market_id, setting) WHERE (starts_at IS NULL)',
+  'commission_payouts.market_commission_versions_supersedes_key':
+    'CREATE UNIQUE INDEX market_commission_versions_supersedes_key ON commission_payouts.market_commission_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   'commission_payouts.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON commission_payouts.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'commission_payouts.payout_holds_active_seller_idx':

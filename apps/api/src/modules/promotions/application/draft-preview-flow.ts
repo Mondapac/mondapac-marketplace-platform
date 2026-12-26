@@ -57,8 +57,11 @@ export async function quoteDraft(
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
   const settings = switched.value;
-  const commission = settings.standardCommission;
-  if (commission === null) return err({ code: 'promotions.unavailable' });
+  const taxRateBps = settings.provisionalTaxRateBps;
+  const commissionRateBps = await deps.generalCommission.rateBps(context);
+  if (taxRateBps === null || commissionRateBps === null) {
+    return err({ code: 'promotions.unavailable' });
+  }
 
   const { request } = input;
   const shape = checkQuoteShape(deps, context, request);
@@ -174,8 +177,8 @@ export async function quoteDraft(
         lineCommission({
           amount: line.unitPrice.amount * BigInt(line.quantity) - (shares.get(line.id) ?? 0n),
           taxInclusive: settings.pricesIncludeTax,
-          taxBps: commission.taxRateBps,
-          rateBps: commission.rateBps,
+          taxBps: taxRateBps,
+          rateBps: commissionRateBps,
         }).commission,
       0n,
     );
@@ -210,7 +213,7 @@ export async function quoteDraft(
     draft: {
       promotionId: record.id,
       limitedByCommission: free.ok && taken(free.value) > taken(quoted.value),
-      commissionRateBps: commission.rateBps,
+      commissionRateBps,
     },
   });
 }

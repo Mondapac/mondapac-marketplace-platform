@@ -197,6 +197,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),

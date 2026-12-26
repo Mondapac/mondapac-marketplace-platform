@@ -48,6 +48,22 @@ describe('who may call the tax facade (tax design 5.2, H1 condition b; ADR-0073)
   });
 });
 
+describe('the usual commission of "Try an amount" (ADR-0077)', () => {
+  it('is given to tax by one module, which uses nothing else of tax', () => {
+    const outside = naming(/\bTAX_USUAL_COMMISSION\b/).filter(
+      (file) => !file.startsWith('modules/tax/'),
+    );
+    expect(outside).toEqual(['modules/commission-payouts/usual-commission-binding.module.ts']);
+    const { text } = files.find(({ file }) => file === outside[0])!;
+    const names = /import \{([^}]*)\} from '\.\.\/tax';/.exec(text)![1]!;
+    expect(names.split(',').map((name) => name.replace('type', '').trim())).toEqual([
+      'TAX_USUAL_COMMISSION',
+      'TaxModule',
+      'LateBoundUsualCommission',
+    ]);
+  });
+});
+
 describe('what sellers tells tax of a registration (tax design 6.1, H4)', () => {
   it('is a yes or no and an opaque period id: no number, name or date', () => {
     const contract = files.find(

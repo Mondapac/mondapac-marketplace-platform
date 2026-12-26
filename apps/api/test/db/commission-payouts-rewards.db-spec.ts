@@ -24,6 +24,8 @@ import type {
   CommissionRewardGrant,
   RewardedSellerOrder,
 } from '../../src/modules/commission-payouts/contracts';
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
@@ -94,6 +96,10 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     deps = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      marketCommission: new MarketCommissionReader(
+        policy,
+        new PrismaMarketCommissionRepository(db.service),
+      ),
       rewards,
       ledger,
       policy: {

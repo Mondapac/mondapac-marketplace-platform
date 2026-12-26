@@ -2,6 +2,7 @@ import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { UsualCommission } from '../contracts/usual-commission.contract';
 import type { AdminNames } from './ports/admin-names';
 import type { RateVersionRepository } from './ports/rate-version.repository';
 import type { SellerRegistrations } from './ports/seller-registrations';
@@ -16,6 +17,7 @@ export interface TaxDependencies {
   readonly registrations: SellerRegistrations;
   readonly adminNames: AdminNames;
   readonly secondAdmin: SecondAdminPolicy;
+  readonly usualCommission: UsualCommission;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;

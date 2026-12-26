@@ -930,7 +930,7 @@ card, the storefront's invite banner and the admin list's screens follow in the 
   It passes the answer to commission-payouts' `commissionRates`, which lowers the exclusive
   seller's rate while the window is open, and freezes on every line `exclusive_seller` and
   `commission_rate_reason` (`standard` | `exclusive`).
-- Market setting `commissionPayouts.exclusiveCustomer` `{ reductionBps, floorBps, months }`
+- First value of the dated rule (ADR-0077), Market setting `commissionPayouts.exclusiveCustomer` `{ reductionBps, floorBps, months }`
   (AU 5000/300/12: half, floor 3 %, 12 months; ZZ 2500/500/6). It lives with the commission
   settings (commission-payouts owns the rate), not under `customers` as the handoff named it.
   The window runs from the attribution (`since`), in UTC months. A Market without it has no lower
