@@ -1,9 +1,9 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, minorUnitExponent, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { RewardRequested } from '../domain/events';
 import { takePoints } from '../domain/ledger';
-import type { ProgramVersion } from '../domain/program-terms';
+import { rateFor, type ProgramVersion } from '../domain/program-terms';
 import {
   limitReached,
   limitsSince,
@@ -13,6 +13,7 @@ import {
 } from '../domain/redemption';
 import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
+import type { NamedPlan } from './ports/buyer-plans';
 import type { ProgramSettings } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
@@ -63,6 +64,9 @@ async function offeredAmong(
   return new Set(offered.flat());
 }
 
+/** How many of a buyer's newest redemptions their page shows. */
+const NEWEST = 5;
+
 export type RewardStanding =
   'AVAILABLE' | 'NOT_ENOUGH_POINTS' | 'MONTH_LIMIT' | 'YEAR_LIMIT' | 'NOT_AVAILABLE';
 
@@ -77,6 +81,12 @@ export interface MyPoints {
   readonly currency: string | null;
   /** The rewards that are on, the cheapest first. */
   readonly rewards: readonly { readonly reward: Reward; readonly standing: RewardStanding }[];
+  /** Points end after this many months without a purchase; null before the program begins. */
+  readonly expiryMonths: number | null;
+  /** The newest first: how a buyer who lost the id of one finds where the points went. */
+  readonly redemptions: readonly Redemption[];
+  /** The plans the rewards and redemptions above name; one that is absent cannot be named. */
+  readonly plans: readonly NamedPlan[];
 }
 
 function readInForce(
@@ -105,7 +115,7 @@ export async function viewMyPoints(
   const version = program.value;
   const rewards = (version?.rewards ?? []).filter(({ on }) => on);
   const offered = await offeredAmong(deps, context, rewards);
-  return deps.unitOfWork.run<MyPoints, RedeemFailure>(
+  const read = await deps.unitOfWork.run<Omit<MyPoints, 'plans'>, never>(
     market,
     async () => {
       const now = deps.clock.now();
@@ -129,10 +139,69 @@ export async function viewMyPoints(
         rewards: [...rewards]
           .sort((a, b) => a.points - b.points)
           .map((reward) => ({ reward, standing: standingOf(reward) })),
+        expiryMonths: version?.expiryMonths ?? null,
+        redemptions: await deps.redemptions.newest(market, accountId, NEWEST),
       });
     },
     { readOnly: true },
   );
+  if (!read.ok) return read;
+  const shown = [...read.value.rewards.map(({ reward }) => reward), ...read.value.redemptions];
+  const planIds = shown.flatMap(({ benefit }) => (benefit.kind === 'PLAN' ? [benefit.planId] : []));
+  const plans = planIds.length === 0 ? [] : await deps.plans.named(context, [...new Set(planIds)]);
+  return ok({ ...read.value, plans });
+}
+
+export interface MyEarning {
+  readonly name: string;
+  readonly currency: string;
+  /** A purchase of `goods` minor units gives `goods x rate / divisor` points, rounded down. */
+  readonly divisor: bigint;
+  /** This buyer's rate, by the amount of the whole order: the last row that is not above it. */
+  readonly rates: readonly { readonly fromMinor: bigint; readonly rate: number }[];
+}
+
+/**
+ * What a purchase would give the buyer now, for the product page and the cart. The order itself is
+ * counted by `purchase-points.ts` when it is paid: less for a share paid with store credit, and nothing
+ * for the buyer's own shop.
+ */
+export async function viewMyEarning(
+  deps: RedeemDependencies,
+  context: CallContext,
+): Promise<Result<MyEarning, RedeemFailure>> {
+  const accountId = customerOf(context);
+  if (accountId === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  if (!isOpen(deps.policy.program(market))) return err({ code: 'loyalty.disabled' });
+  const read = await deps.unitOfWork.run<
+    { readonly version: ProgramVersion; readonly name: string },
+    RedeemFailure
+  >(
+    market,
+    async () => {
+      const version = await deps.programs.inForce(market, deps.clock.now());
+      const name = await deps.programs.name(market);
+      // Before the program begins there is nothing to earn.
+      return version === null || name === null
+        ? err({ code: 'loyalty.disabled' })
+        : ok({ version, name: name.name });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const { version, name } = read.value;
+  const planId = await deps.plans.planNow(context, accountId);
+  // Never the base rate as a guess: the buyer would be told a wrong number.
+  if (planId === 'unknown') return err({ code: 'loyalty.unavailable' });
+  return ok({
+    name,
+    currency: version.currency,
+    divisor: 100n * 10n ** BigInt(minorUnitExponent(version.currency)),
+    rates: version.rows
+      .filter(({ on }) => on)
+      .map(({ fromMinor }) => ({ fromMinor, rate: rateFor(version, fromMinor, planId) })),
+  });
 }
 
 export interface RedeemInput {

@@ -24,6 +24,18 @@ export class InMemoryRedemptions implements RedemptionRepository {
     );
   }
 
+  newest(_market: MarketContext, accountId: Id<'Account'>, limit: number) {
+    const own = [...this.rows.values()].filter((one) => one.accountId === accountId);
+    return Promise.resolve(
+      own
+        .sort(
+          (a, b) =>
+            b.createdAt.epochMilliseconds - a.createdAt.epochMilliseconds || (a.id < b.id ? 1 : -1),
+        )
+        .slice(0, limit),
+    );
+  }
+
   takenSince(_market: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
     return Promise.resolve(
       [...this.rows.values()].filter(

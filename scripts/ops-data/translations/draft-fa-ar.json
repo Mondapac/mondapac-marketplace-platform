@@ -1858,6 +1858,12 @@
       ],
       ["cart.coupon-refused-no-saving", "f3fbe557e022", "از این سفارش چیزی کم نمی‌کند."],
       ["cart.coupon-refused-held", "67c309b09276", "در سفارشی است که هنوز پرداخت نکرده‌اید."],
+      ["cart.coupon-free-delivery", "c2e0c1167b5c", "ارسال رایگان از یک فروشگاه"],
+      [
+        "cart.coupon-refused-delivery-not-chosen",
+        "7834ba8989e5",
+        "هنگام پرداخت، در سفارشی که هزینهٔ ارسال دارد استفاده کنید."
+      ],
       ["cart.summary-discount-coupon", "152428da2871", "کوپن"],
       ["cart.summary-discount", "f290a6635c46", "تخفیف ({code})"],
       ["cart.summary-discounts", "bbf45efe4f37", "تخفیف‌ها"],
@@ -4284,6 +4290,175 @@
       ["account.rewards.see-past", "b66044f84d47", "استفاده‌شده و تمام‌شده ({count})"],
       ["account.rewards.benefits", "f6275e0d32ce", "مزایای سطح {plan}"],
       ["account.rewards.club-details", "026ec30046b0", "جزئیات باشگاه"],
+      ["account.rewards.use-free-delivery", "72a478c40b11", "ارسال رایگانتان را استفاده کنید"],
+      ["account.rewards.free-delivery", "199b169ede9c", "ارسال رایگان"],
+      ["account.rewards.one-delivery", "21477f753981", "از یک فروشگاه در سفارش شما"],
+      ["account.points.points", "77deabe238de", "امتیاز"],
+      ["account.points.failed", "c6319503480e", "اکنون نمی‌توانیم امتیازهای شما را نشان دهیم."],
+      ["account.points.count", "6d050f0e7268", "{count, plural, one {# امتیاز} other {# امتیاز}}"],
+      ["account.points.none", "0c41ef5c5e5a", "هنوز امتیازی ندارید"],
+      [
+        "account.points.none-body",
+        "896917341516",
+        "با هر خرید امتیاز می‌گیرید. امتیازها اینجا دیده می‌شوند."
+      ],
+      [
+        "account.points.below-zero",
+        "a678c85cf173",
+        "{count, plural, one {# امتیاز زیر صفر} other {# امتیاز زیر صفر}}"
+      ],
+      [
+        "account.points.below-zero-body",
+        "1e72e1432145",
+        "امتیاز سفارشی را خرج کرده‌اید که بعداً پولش برگشت. امتیازهای تازه اول این کمبود را پر می‌کنند. هیچ پولی از شما گرفته نمی‌شود."
+      ],
+      [
+        "account.points.on-the-way",
+        "0f13b696c25a",
+        "{count, plural, one {# امتیاز دیگر از سفارش‌های شما در راه است.} other {# امتیاز دیگر از سفارش‌های شما در راه است.}}"
+      ],
+      [
+        "account.points.on-the-way-short",
+        "3e07cf66bf77",
+        "{count, plural, one {# در راه} other {# در راه}}"
+      ],
+      [
+        "account.points.stay",
+        "d10011c1b087",
+        "{months, plural, one {اگر دست‌کم ماهی یک بار خرید کنید، امتیازهایتان می‌ماند.} other {اگر دست‌کم هر # ماه یک بار خرید کنید، امتیازهایتان می‌ماند.}}"
+      ],
+      ["account.points.use-title", "d24309a93745", "امتیازها را خرج کنید"],
+      [
+        "account.points.nothing",
+        "fa6687c85311",
+        "اکنون نمی‌توانید امتیاز خرج کنید. امتیازهای شما محفوظ است."
+      ],
+      ["account.points.get", "5fb9c3aba7ad", "گرفتن"],
+      ["account.points.get-named", "b50938230c6b", "گرفتن {reward}"],
+      [
+        "account.points.to-go",
+        "ed3061d76a80",
+        "{count, plural, one {# امتیاز مانده} other {# امتیاز مانده}}"
+      ],
+      ["account.points.next-month", "980cd960a4b6", "دوباره از ماه بعد"],
+      ["account.points.next-year", "f6eeeadb6e85", "دوباره از سال بعد"],
+      ["account.points.coupon", "55c53ec785c7", "{amount} تخفیف"],
+      ["account.points.free-delivery", "72689a80a45a", "ارسال رایگان"],
+      ["account.points.credit", "0660480c306e", "{amount} اعتبار فروشگاهی"],
+      [
+        "account.points.plan",
+        "ecf6dac2ec6a",
+        "{months, plural, one {{plan} برای # ماه} other {{plan} برای # ماه}}"
+      ],
+      [
+        "account.points.some-plan",
+        "b3a98c7d3021",
+        "{months, plural, one {یک سطح باشگاه برای # ماه} other {یک سطح باشگاه برای # ماه}}"
+      ],
+      ["account.points.plan-after", "d8f6ad6d977d", "پس از آن به سطح خودتان برمی‌گردید"],
+      [
+        "account.points.within",
+        "742f94aec024",
+        "{days, plural, one {تا # روز قابل استفاده} other {تا # روز قابل استفاده}}"
+      ],
+      [
+        "account.points.per-month",
+        "175f6bbee3f1",
+        "{count, plural, one {ماهی # بار} other {ماهی # بار}}"
+      ],
+      [
+        "account.points.per-year",
+        "43508e6ac535",
+        "{count, plural, one {سالی # بار} other {سالی # بار}}"
+      ],
+      ["account.points.used-title", "ad95af1698af", "امتیازهایتان کجا رفت"],
+      ["account.points.being-made", "8d6d65bf43e9", "در حال آماده شدن است"],
+      ["account.points.ask", "4af013bd621e", "{reward} را می‌گیرید؟"],
+      ["account.points.cost", "45345529f5d3", "هزینه"],
+      ["account.points.left", "235956bfc6d1", "برای شما می‌ماند"],
+      [
+        "account.points.needs-email",
+        "7e01d34554df",
+        "ایمیل شما باید تأیید شده باشد. اگر نباشد، امتیازها برمی‌گردد."
+      ],
+      ["account.points.no-way-back", "968ddedd4565", "پاداش دوباره به امتیاز تبدیل نمی‌شود."],
+      [
+        "account.points.use",
+        "46132f406daf",
+        "{count, plural, one {خرج کردن # امتیاز} other {خرج کردن # امتیاز}}"
+      ],
+      ["account.points.cancel", "19766ed6ccb2", "انصراف"],
+      ["account.points.close", "7d9eb7acb13e", "بستن"],
+      ["account.points.try-again", "d8b8392e2c54", "تلاش دوباره"],
+      ["account.points.working", "6d1474a1e6d0", "پاداش شما آماده می‌شود…"],
+      ["account.points.done", "a5109473ad34", "مال شما شد"],
+      ["account.points.done-coupon", "200349f11ffd", "{reward} حالا در کوپن‌های شماست."],
+      ["account.points.done-free-delivery", "200349f11ffd", "{reward} حالا در کوپن‌های شماست."],
+      ["account.points.done-credit", "1d9e2cff767b", "{reward} حالا در حساب شماست."],
+      ["account.points.done-plan", "de01d7b30801", "حالا این را دارید: {reward}."],
+      ["account.points.returned", "f1f121742d9a", "امتیازهایتان برگشت"],
+      ["account.points.returned-body", "273b7382a0b2", "هیچ امتیازی از دست ندادید."],
+      ["account.points.returned-STOPPED", "021454479ff3", "اکنون نمی‌توانید امتیاز خرج کنید."],
+      [
+        "account.points.returned-EMAIL_NOT_VERIFIED",
+        "aeae55daf9a0",
+        "ایمیل شما هنوز تأیید نشده است."
+      ],
+      [
+        "account.points.returned-ACCOUNT_CHECK",
+        "8dd396e05745",
+        "اکنون نمی‌توانیم این پاداش را به حساب شما بدهیم."
+      ],
+      ["account.points.returned-NOT_AVAILABLE", "87797d43f173", "این پاداش اکنون در دسترس نیست."],
+      ["account.points.refused", "25f9459483d0", "انجام نشد"],
+      ["account.points.refused-body", "c0123d79315c", "هیچ امتیازی خرج نشد."],
+      [
+        "account.points.refused-changed",
+        "5ad4f0deab78",
+        "پاداش‌ها عوض شده‌اند. اول فهرست تازه را ببینید."
+      ],
+      [
+        "account.points.refused-not-enough",
+        "3c0f9fb4c8ec",
+        "دیگر امتیاز کافی برای این پاداش ندارید."
+      ],
+      [
+        "account.points.refused-limit",
+        "28de8eddd6ee",
+        "این پاداش را فعلاً به تعداد مجاز گرفته‌اید."
+      ],
+      ["account.points.refused-stopped", "021454479ff3", "اکنون نمی‌توانید امتیاز خرج کنید."],
+      ["account.points.refused-not-available", "87797d43f173", "این پاداش اکنون در دسترس نیست."],
+      [
+        "account.points.refused-too-many",
+        "2f19b6ffc849",
+        "امروز بارها امتیاز خرج کرده‌اید. فردا دوباره امتحان کنید."
+      ],
+      ["account.points.waiting", "cc9d26aab57b", "پاداش شما در راه است"],
+      [
+        "account.points.waiting-body",
+        "1ea8e87d3e72",
+        "بیش از معمول طول کشیده است. می‌توانید این پنجره را ببندید. پاداش پس از آماده شدن در همین صفحه دیده می‌شود. اگر ساخته نشود، امتیازهایتان برمی‌گردد."
+      ],
+      ["account.points.unknown", "84b83ebb0c45", "پاسخی نگرفتیم"],
+      [
+        "account.points.unknown-body",
+        "bb3fad539db8",
+        "هنوز نمی‌دانیم امتیازهایتان خرج شد یا نه. دوباره امتحان کنید. امتیاز هیچ‌وقت دو بار کم نمی‌شود."
+      ],
+      ["account.points.step-title", "b50938230c6b", "{reward} بگیرید"],
+      ["account.points.step-body", "8b1f5581652f", "هزینه‌اش {cost} است. شما {have} دارید."],
+      ["account.points.step-button", "d24309a93745", "امتیازها را خرج کنید"],
+      [
+        "account.points.earn-product",
+        "a0e8ce06bdbe",
+        "{count, plural, one {{name}: حدود # امتیاز} other {{name}: حدود # امتیاز}}"
+      ],
+      [
+        "account.points.earn-cart",
+        "896d3d34177a",
+        "{count, plural, one {{name}: حدود # امتیاز برای این سفارش} other {{name}: حدود # امتیاز برای این سفارش}}"
+      ],
       [
         "seo.descriptions.account-invite",
         "a50377bbb804",
@@ -6392,6 +6567,12 @@
       ["cart.coupon-refused-minimum-spend", "47b408367a4d", "أضف {amount} أخرى لاستخدامها."],
       ["cart.coupon-refused-no-saving", "f3fbe557e022", "لا تخصم شيئًا من هذا الطلب."],
       ["cart.coupon-refused-held", "67c309b09276", "هي في طلب لم تدفع ثمنه بعد."],
+      ["cart.coupon-free-delivery", "c2e0c1167b5c", "توصيل مجاني من متجر واحد"],
+      [
+        "cart.coupon-refused-delivery-not-chosen",
+        "7834ba8989e5",
+        "استخدمه عند الدفع، في طلب عليه رسوم توصيل."
+      ],
       ["cart.summary-discount-coupon", "152428da2871", "القسيمة"],
       ["cart.summary-discount", "f290a6635c46", "الخصم ({code})"],
       ["cart.summary-discounts", "bbf45efe4f37", "الخصومات"],
@@ -8592,6 +8773,171 @@
       ["account.rewards.see-past", "b66044f84d47", "المستخدمة والمنتهية ({count})"],
       ["account.rewards.benefits", "f6275e0d32ce", "مزايا مستوى {plan}"],
       ["account.rewards.club-details", "026ec30046b0", "تفاصيل النادي"],
+      ["account.rewards.use-free-delivery", "72a478c40b11", "استخدم توصيلك المجاني"],
+      ["account.rewards.free-delivery", "199b169ede9c", "توصيل مجاني"],
+      ["account.rewards.one-delivery", "21477f753981", "من متجر واحد في طلبك"],
+      ["account.points.points", "77deabe238de", "النقاط"],
+      ["account.points.failed", "c6319503480e", "لا يمكننا عرض نقاطك الآن."],
+      [
+        "account.points.count",
+        "6d050f0e7268",
+        "{count, plural, zero {# نقطة} one {نقطة واحدة} two {نقطتان} few {# نقاط} many {# نقطة} other {# نقطة}}"
+      ],
+      ["account.points.none", "0c41ef5c5e5a", "لا نقاط لديك بعد"],
+      ["account.points.none-body", "896917341516", "تحصل على نقاط عندما تشتري. ستظهر هنا."],
+      [
+        "account.points.below-zero",
+        "a678c85cf173",
+        "{count, plural, zero {# نقطة تحت الصفر} one {نقطة واحدة تحت الصفر} two {نقطتان تحت الصفر} few {# نقاط تحت الصفر} many {# نقطة تحت الصفر} other {# نقطة تحت الصفر}}"
+      ],
+      [
+        "account.points.below-zero-body",
+        "1e72e1432145",
+        "استخدمت نقاطًا من طلب أُعيد ثمنه لاحقًا. النقاط الجديدة تسد هذا النقص أولًا. لن تدفع أي مال مقابله."
+      ],
+      [
+        "account.points.on-the-way",
+        "0f13b696c25a",
+        "{count, plural, zero {# نقطة أخرى في الطريق من طلباتك.} one {نقطة واحدة أخرى في الطريق من طلباتك.} two {نقطتان أخرى في الطريق من طلباتك.} few {# نقاط أخرى في الطريق من طلباتك.} many {# نقطة أخرى في الطريق من طلباتك.} other {# نقطة أخرى في الطريق من طلباتك.}}"
+      ],
+      [
+        "account.points.on-the-way-short",
+        "3e07cf66bf77",
+        "{count, plural, zero {# في الطريق} one {# في الطريق} two {# في الطريق} few {# في الطريق} many {# في الطريق} other {# في الطريق}}"
+      ],
+      [
+        "account.points.stay",
+        "d10011c1b087",
+        "{months, plural, zero {تبقى نقاطك ما دمت تشتري مرة كل # شهر.} one {تبقى نقاطك ما دمت تشتري مرة كل شهر.} two {تبقى نقاطك ما دمت تشتري مرة كل شهرين.} few {تبقى نقاطك ما دمت تشتري مرة كل # أشهر.} many {تبقى نقاطك ما دمت تشتري مرة كل # شهرًا.} other {تبقى نقاطك ما دمت تشتري مرة كل # شهر.}}"
+      ],
+      ["account.points.use-title", "d24309a93745", "استخدم نقاطك"],
+      ["account.points.nothing", "fa6687c85311", "لا يمكنك استخدام النقاط الآن. نقاطك محفوظة."],
+      ["account.points.get", "5fb9c3aba7ad", "احصل عليه"],
+      ["account.points.get-named", "b50938230c6b", "احصل على {reward}"],
+      [
+        "account.points.to-go",
+        "ed3061d76a80",
+        "{count, plural, zero {بقيت # نقطة} one {بقيت نقطة واحدة} two {بقيت نقطتان} few {بقيت # نقاط} many {بقيت # نقطة} other {بقيت # نقطة}}"
+      ],
+      ["account.points.next-month", "980cd960a4b6", "مجددًا الشهر القادم"],
+      ["account.points.next-year", "f6eeeadb6e85", "مجددًا السنة القادمة"],
+      ["account.points.coupon", "55c53ec785c7", "خصم {amount}"],
+      ["account.points.free-delivery", "72689a80a45a", "توصيل مجاني"],
+      ["account.points.credit", "0660480c306e", "{amount} من رصيد المتجر"],
+      [
+        "account.points.plan",
+        "ecf6dac2ec6a",
+        "{months, plural, zero {{plan} لمدة # شهر} one {{plan} لمدة شهر واحد} two {{plan} لمدة شهرين} few {{plan} لمدة # أشهر} many {{plan} لمدة # شهرًا} other {{plan} لمدة # شهر}}"
+      ],
+      [
+        "account.points.some-plan",
+        "b3a98c7d3021",
+        "{months, plural, zero {مستوى في النادي لمدة # شهر} one {مستوى في النادي لمدة شهر واحد} two {مستوى في النادي لمدة شهرين} few {مستوى في النادي لمدة # أشهر} many {مستوى في النادي لمدة # شهرًا} other {مستوى في النادي لمدة # شهر}}"
+      ],
+      ["account.points.plan-after", "d8f6ad6d977d", "بعد ذلك تعود إلى مستواك"],
+      [
+        "account.points.within",
+        "742f94aec024",
+        "{days, plural, zero {استخدمه خلال # يوم} one {استخدمه خلال يوم واحد} two {استخدمه خلال يومين} few {استخدمه خلال # أيام} many {استخدمه خلال # يومًا} other {استخدمه خلال # يوم}}"
+      ],
+      [
+        "account.points.per-month",
+        "175f6bbee3f1",
+        "{count, plural, zero {# مرة في الشهر} one {مرة واحدة في الشهر} two {مرتان في الشهر} few {# مرات في الشهر} many {# مرة في الشهر} other {# مرة في الشهر}}"
+      ],
+      [
+        "account.points.per-year",
+        "43508e6ac535",
+        "{count, plural, zero {# مرة في السنة} one {مرة واحدة في السنة} two {مرتان في السنة} few {# مرات في السنة} many {# مرة في السنة} other {# مرة في السنة}}"
+      ],
+      ["account.points.used-title", "ad95af1698af", "أين ذهبت نقاطك"],
+      ["account.points.being-made", "8d6d65bf43e9", "نجهّزه لك الآن"],
+      ["account.points.ask", "4af013bd621e", "هل تريد {reward}؟"],
+      ["account.points.cost", "45345529f5d3", "التكلفة"],
+      ["account.points.left", "235956bfc6d1", "يبقى لديك"],
+      [
+        "account.points.needs-email",
+        "7e01d34554df",
+        "يجب أن يكون بريدك الإلكتروني مؤكدًا. إن لم يكن كذلك، تعود نقاطك."
+      ],
+      ["account.points.no-way-back", "968ddedd4565", "لا يمكن تحويل المكافأة إلى نقاط مرة أخرى."],
+      [
+        "account.points.use",
+        "46132f406daf",
+        "{count, plural, zero {استخدم # نقطة} one {استخدم نقطة واحدة} two {استخدم نقطتين} few {استخدم # نقاط} many {استخدم # نقطة} other {استخدم # نقطة}}"
+      ],
+      ["account.points.cancel", "19766ed6ccb2", "إلغاء"],
+      ["account.points.close", "7d9eb7acb13e", "إغلاق"],
+      ["account.points.try-again", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.points.working", "6d1474a1e6d0", "نجهّز مكافأتك…"],
+      ["account.points.done", "a5109473ad34", "أصبحت لك"],
+      ["account.points.done-coupon", "200349f11ffd", "{reward} الآن ضمن قسائمك."],
+      ["account.points.done-free-delivery", "200349f11ffd", "{reward} الآن ضمن قسائمك."],
+      ["account.points.done-credit", "1d9e2cff767b", "{reward} الآن في حسابك."],
+      ["account.points.done-plan", "de01d7b30801", "لديك الآن {reward}."],
+      ["account.points.returned", "f1f121742d9a", "عادت نقاطك"],
+      ["account.points.returned-body", "273b7382a0b2", "لم تخسر أي نقاط."],
+      ["account.points.returned-STOPPED", "021454479ff3", "لا يمكنك استخدام النقاط الآن."],
+      [
+        "account.points.returned-EMAIL_NOT_VERIFIED",
+        "aeae55daf9a0",
+        "لم يتم تأكيد بريدك الإلكتروني بعد."
+      ],
+      [
+        "account.points.returned-ACCOUNT_CHECK",
+        "8dd396e05745",
+        "لا يمكننا منح هذه المكافأة لحسابك الآن."
+      ],
+      ["account.points.returned-NOT_AVAILABLE", "87797d43f173", "هذه المكافأة غير متاحة الآن."],
+      ["account.points.refused", "25f9459483d0", "لم ينجح ذلك"],
+      ["account.points.refused-body", "c0123d79315c", "لم تُستخدم أي نقاط."],
+      [
+        "account.points.refused-changed",
+        "5ad4f0deab78",
+        "تغيّرت المكافآت. اطّلع على القائمة الجديدة أولًا."
+      ],
+      [
+        "account.points.refused-not-enough",
+        "3c0f9fb4c8ec",
+        "لم تعد لديك نقاط كافية لهذه المكافأة."
+      ],
+      [
+        "account.points.refused-limit",
+        "28de8eddd6ee",
+        "حصلت على هذه المكافأة بالعدد المسموح به حاليًا."
+      ],
+      ["account.points.refused-stopped", "021454479ff3", "لا يمكنك استخدام النقاط الآن."],
+      ["account.points.refused-not-available", "87797d43f173", "هذه المكافأة غير متاحة الآن."],
+      [
+        "account.points.refused-too-many",
+        "2f19b6ffc849",
+        "استخدمت النقاط مرات كثيرة اليوم. حاول مرة أخرى غدًا."
+      ],
+      ["account.points.waiting", "cc9d26aab57b", "مكافأتك في الطريق"],
+      [
+        "account.points.waiting-body",
+        "1ea8e87d3e72",
+        "يستغرق الأمر وقتًا أطول من المعتاد. يمكنك إغلاق هذه النافذة. ستظهر المكافأة في هذه الصفحة عندما تجهز. إن لم نتمكن من إعدادها، تعود نقاطك."
+      ],
+      ["account.points.unknown", "84b83ebb0c45", "لم يصلنا رد"],
+      [
+        "account.points.unknown-body",
+        "bb3fad539db8",
+        "لا نعرف بعد إن كانت نقاطك قد استُخدمت. حاول مرة أخرى. لا تُخصم النقاط مرتين أبدًا."
+      ],
+      ["account.points.step-title", "b50938230c6b", "احصل على {reward}"],
+      ["account.points.step-body", "8b1f5581652f", "التكلفة {cost}. لديك {have}."],
+      ["account.points.step-button", "d24309a93745", "استخدم نقاطك"],
+      [
+        "account.points.earn-product",
+        "a0e8ce06bdbe",
+        "{count, plural, zero {{name}: حوالي # نقطة} one {{name}: حوالي نقطة واحدة} two {{name}: حوالي نقطتين} few {{name}: حوالي # نقاط} many {{name}: حوالي # نقطة} other {{name}: حوالي # نقطة}}"
+      ],
+      [
+        "account.points.earn-cart",
+        "896d3d34177a",
+        "{count, plural, zero {{name}: حوالي # نقطة لهذا الطلب} one {{name}: حوالي نقطة واحدة لهذا الطلب} two {{name}: حوالي نقطتين لهذا الطلب} few {{name}: حوالي # نقاط لهذا الطلب} many {{name}: حوالي # نقطة لهذا الطلب} other {{name}: حوالي # نقطة لهذا الطلب}}"
+      ],
       [
         "seo.descriptions.account-invite",
         "a50377bbb804",

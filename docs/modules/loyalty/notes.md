@@ -185,11 +185,42 @@ month are `freeDeliveriesPerMonth`: both are set by the admin in the published v
 `gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
 module. Owners check the topic of their own reward too, after the key.
 
-**Before `loyalty.enabled`:** the stop button, the shared card, an alert on `job.failed` and on the two
+**Before `loyalty.enabled`:** `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` set on API and worker (without it the check of
+the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
+PR 6.4), the stop button, the shared card, an alert on `job.failed` and on the two
 `loyalty.reward-made-after-*` lines, the daily check of the sums, the most a free delivery may
 cost, and what a paused or cancelled coupon gives back (FE-20261225-points-stop-button,
 FE-20261225-points-shared-card-check, FE-20261225-points-daily-sum-check,
 FE-20261225-points-free-delivery-cap, FE-20261225-points-coupon-cancel-paused).
+
+## The buyer's pages (PR 6.4)
+
+`GET loyalty/mine` feeds "Points" on `/account/rewards`: balance, points on their way, the rewards with what
+stops each, how long points stay, and the newest five redemptions, so that a buyer who closed the window
+sees where the points went. `plans` names the plans these speak of. Memberships decides which names a buyer
+may read (`MembershipsRewardsFacade.ownPlanNames`: a public plan, one whose months are open to them, the one
+they are on); the site shows no reward of a plan without a name.
+
+`GET loyalty/mine/earning` feeds the line on the product page and in the cart. It gives the rates of the
+buyer's own level, and the site counts `goods x rate / divisor`, rounded down, as `domain/order-points.ts`
+does. The number is an "about", for signed-in buyers only: the line does not know that a share paid with store
+credit gives nothing, that goods of the buyer's own shop give nothing, or that the level can change
+before the order. A level that cannot be read answers 503 `loyalty.unavailable`, never the base rate, and the
+site then says nothing. Both facades of memberships are bound by `LoyaltyPlanRewardModule`
+(`BUYER_PLANS`); `LoyaltyModule` stays a leaf.
+
+Rules of the site (`apps/web/src/account/rewards/`):
+
+- The name comes from the setting; the unit is always the plain word "points".
+- Before the press the window says the cost, what is left, that the email address must be confirmed and that
+  a reward does not turn back into points.
+- One `requestKey` per reward and price until its answer is clear. After a lost answer Try again, or a new
+  window, asks about the same redemption.
+- Then it looks at `GET loyalty/redemptions/:id` for about half a minute. A reward that takes longer is said
+  to be on its way, and the list of redemptions has it.
+- Free deliveries of a month of a plan are not promised while memberships cannot give them
+  (FE-20261225-points-plan-free-deliveries).
+- While the program is off, or before the first version, no page says anything about points.
 
 ## An erased buyer (R22)
 
@@ -198,6 +229,9 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.4: no migration. API first, then the site; when rolling back, the site first. An older API answers
+404 for the earning route, and the site then says nothing.
 
 PR 6.3: migration `loyalty_redemptions`, then API and worker together: an older worker does not know
 `loyalty.reward-requested.v1`. `down.sql` refuses once a redemption exists; stop redemptions first when

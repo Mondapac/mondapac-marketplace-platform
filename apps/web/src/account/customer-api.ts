@@ -237,6 +237,8 @@ async function callOnce<T>(
       path === 'customers/me/store-invitation' ||
       // A friend's code this account cannot use.
       path === 'promotions/referral/apply' ||
+      // Points that were not turned into a reward: not enough, a limit, or other prices by now.
+      path === 'loyalty/redemptions' ||
       // Store credit is locked after a change of the sign-in details: until when is shown.
       path === CREDIT_CONFIRMATION ||
       path === `${CREDIT_CONFIRMATION}/verify` ||

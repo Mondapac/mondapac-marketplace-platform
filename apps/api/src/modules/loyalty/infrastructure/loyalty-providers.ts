@@ -4,12 +4,14 @@ import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
+import { BUYER_PLANS } from '../application/ports/buyer-plans';
 import { POINTS_REPOSITORY, type PointsRepository } from '../application/ports/points.repository';
 import { PROGRAM_PEERS } from '../application/ports/program-peers';
 import { PROGRAM_REPOSITORY } from '../application/ports/program.repository';
 import { REDEMPTION_REPOSITORY } from '../application/ports/redemption.repository';
 import { REWARD_MAKERS } from '../application/ports/reward-makers';
 import { ConfigLoyaltyPolicy } from './config-loyalty-policy';
+import { LateBoundBuyerPlans } from './late-bound-buyer-plans';
 import { LateBoundProgramPeers } from './late-bound-program-peers';
 import { LateBoundRewardMakers } from './late-bound-reward-makers';
 import { PrismaPointsRepository } from './prisma-points.repository';
@@ -40,5 +42,6 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService) => new PrismaRedemptionRepository(prisma),
   },
   { provide: REWARD_MAKERS, useFactory: () => new LateBoundRewardMakers() },
+  { provide: BUYER_PLANS, useFactory: () => new LateBoundBuyerPlans() },
   { provide: PROGRAM_PEERS, useFactory: () => new LateBoundProgramPeers() },
 ];

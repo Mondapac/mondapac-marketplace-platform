@@ -28,6 +28,7 @@ import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { PurchaseLedger } from './testing/purchase-ledger';
 import { EvaluateBuyer } from './use-cases/evaluate-buyer.use-case';
 import { GivePlanMonths } from './use-cases/give-plan-months.use-case';
+import { ReadOwnPlanNames } from './use-cases/read-own-plan-names.use-case';
 import { ReadOwnPlanMonths } from './use-cases/read-own-plan-months.use-case';
 import { SeedBuyerClub } from './use-cases/seed-buyer-club.use-case';
 
@@ -142,6 +143,7 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     new MembershipsRewardsFacadeImplementation(
       new ReadOwnPlanMonths(gate, deps),
       new GivePlanMonths(gate, deps),
+      new ReadOwnPlanNames(gate, deps),
     );
   const offered = (...keys: string[]) => facade().ownPlanMonthsOffered(buyer, keys.map(planId));
   const give = (
@@ -270,6 +272,46 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     };
     expect(await offered('gold')).toEqual([false]);
     expect(await give()).toEqual(refused('not-for-buyer'));
+  });
+
+  it('names a plan by invitation only to the buyer who may have it or is on it', async () => {
+    const named = async (context = buyer) =>
+      (await facade().ownPlanNames(context, [planId('gold'), planId('silver'), id(0xee)])).map(
+        (plan) => plan.id,
+      );
+    const [silver, gold] = [planId('silver'), planId('gold')];
+    expect((await named()).sort()).toEqual([silver, gold].sort());
+    expect(await facade().ownPlanNames(buyer, [gold])).toEqual([
+      { id: gold, names: expect.objectContaining({ en: 'Gold' }) as unknown, tone: 'gold' },
+    ]);
+    expect(await facade().ownPlanNames(buyer, [])).toEqual([]);
+
+    const index = builder.versions.findIndex((version) => version.planId === gold);
+    const version = builder.versions[index]!;
+    const { content } = version;
+    const hidden = {
+      ...content,
+      presentation: { ...content.presentation!, visibility: 'invite' as const },
+    };
+    const items = [
+      {
+        key: 'orders.count',
+        value: { count: 1, days: 90, minOrder: { amountMinor: 1, currency } },
+      },
+    ];
+    builder.versions[index] = { ...version, content: hidden };
+    // Its months are open to the buyer, so its name is too.
+    expect(await named()).toContain(gold);
+    builder.versions[index] = {
+      ...version,
+      content: { ...hidden, audience: { mode: 'all', items } },
+    };
+    expect(await named()).toEqual([silver]);
+    builder.versions[index] = { ...version, content: hidden };
+    expect((await give()).ok).toBe(true);
+    expect(await named()).toContain(gold);
+    // A job is no buyer.
+    expect(await named(system)).toEqual([]);
   });
 
   it('asks again while a level that ran out waits for the purchases of its last days', async () => {

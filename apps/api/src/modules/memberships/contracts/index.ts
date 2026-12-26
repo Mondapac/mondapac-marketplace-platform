@@ -28,6 +28,7 @@ export {
   MEMBERSHIPS_REWARDS_FACADE,
   type GivenPlanMonths,
   type MembershipsRewardsFacade,
+  type NamedPlan,
   type PlanMonthsOrder,
   type PlanMonthsRefusal,
 } from './memberships-rewards.facade';
