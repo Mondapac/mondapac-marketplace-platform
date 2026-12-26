@@ -92,7 +92,7 @@ export function LeftMenuPreview({
             <span key={width} className="h-2 rounded-xs bg-muted" style={{ width: `${width}%` }} />
           ))}
         </div>
-        <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+        <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
           {t('more-from')}
         </p>
         {none ? (

@@ -102,11 +102,11 @@ export function usePageTypes({
                 <Badge tone="info">{tc('changed')}</Badge>
               )}
             </span>
-            <span dir="ltr" className="text-start">
+            <span>
               <span className="text-fg-muted">{t('col.title')}: </span>
               <bdi dir="ltr">{shown(templates[type].title)}</bdi>
             </span>
-            <span dir="ltr" className="text-start">
+            <span>
               <span className="text-fg-muted">{t('col.description')}: </span>
               <bdi dir="ltr">{shown(templates[type].description)}</bdi>
             </span>

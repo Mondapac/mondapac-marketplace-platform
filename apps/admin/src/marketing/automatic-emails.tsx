@@ -128,7 +128,7 @@ export function AutomaticEmailsView({
       numeric: true,
       headClassName: 'min-w-52',
       cell: ({ counts }) => (
-        <span className="flex flex-col lg:items-end">
+        <span className="flex flex-col lg:items-end lg:rtl:items-start">
           <span className="font-semibold">{numberFormat(locale).format(counts.sent)}</span>
           {OTHERS.filter((state) => counts[state] > 0).map((state) => (
             <span key={state} className="text-sm text-fg-muted">

@@ -97,7 +97,7 @@ function CostCell({
   if (column === 'result') {
     // A loss is said in words and marked, not by the sign or a colour alone.
     return (
-      <span className="inline-flex flex-col items-start gap-1 lg:items-end">
+      <span className="inline-flex flex-col items-start gap-1 lg:items-end lg:rtl:items-start">
         <span className="font-medium whitespace-nowrap tabular-nums">
           {signedMinor(money.amount, money.currency, locale)}
         </span>
@@ -106,7 +106,7 @@ function CostCell({
     );
   }
   return (
-    <span className="inline-flex flex-col items-start lg:items-end">
+    <span className="inline-flex flex-col items-start lg:items-end lg:rtl:items-start">
       <MoneyCell money={money} />
       {told === undefined ? null : (
         <span className="text-xs text-fg-muted" title={t(`${told}-title`)}>

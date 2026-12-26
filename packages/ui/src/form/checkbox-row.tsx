@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type InputHTMLAttributes } from 'react';
+import { wholeName } from '../format/whole-name.tsx';
 
 export interface CheckboxRowProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -46,8 +47,7 @@ export function CheckboxRow({
           htmlFor={id}
           className={`text-sm font-medium text-fg ${touch ? 'max-lg:py-3.5' : ''}`}
         >
-          {/* A name in a language of its own keeps its order ("1 kg" on a right-to-left page). */}
-          {typeof label === 'string' ? <bdi>{label}</bdi> : label}
+          {wholeName(label)}
         </label>
         {help ? (
           <p id={helpId} className="text-sm text-fg-muted">

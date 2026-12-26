@@ -52,7 +52,7 @@ export function ChangeList({
           ? t('change.not-in-plan')
           : text.benefitText({ key: key ?? '', value });
       case 'lifeCycle':
-        if (Array.isArray(value)) return listText(value, locale) || t('none');
+        if (Array.isArray(value)) return listText(value.map(String), locale) || t('none');
         return value === null ? t('life.no-end') : t('unit.days', { count: Number(value) });
       case 'offers':
         return value === null ? t('change.not-in-plan') : text.offerText(value as Offer);

@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { Badge } from '../form/badge.tsx';
+import { wholeName } from '../format/whole-name.tsx';
 
 /** The element a list's buttons are placed in, so they sit on the title's row on every page. */
 export const PAGE_ACTIONS_ID = 'mp-page-actions';
@@ -49,8 +50,7 @@ export function PageHeader({
           {...(headingRef === undefined ? {} : { tabIndex: -1 })}
           className={`min-w-0 break-words text-2xl font-semibold ${headingRef === undefined ? '' : 'outline-none'}`}
         >
-          {/* A name in a language of its own keeps its order ("1 kg" on a right-to-left page). */}
-          {typeof title === 'string' ? <bdi>{title}</bdi> : title}
+          {wholeName(title)}
         </h1>
         {status === undefined ? null : <Badge tone="neutral">{status}</Badge>}
         {badges}

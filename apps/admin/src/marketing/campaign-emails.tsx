@@ -275,7 +275,7 @@ export function CampaignEmailsSection({
           ['heldOut', 'weeklyLimit', 'noConsent', 'noAddress', 'failed', 'uncertain'] as const
         ).filter((state) => recipients[state] > 0);
         return (
-          <span className="flex flex-col lg:items-end">
+          <span className="flex flex-col lg:items-end lg:rtl:items-start">
             <span className="font-semibold">{number(recipients.sent)}</span>
             {others.map((state) => (
               <span key={state} className="text-sm text-fg-muted">

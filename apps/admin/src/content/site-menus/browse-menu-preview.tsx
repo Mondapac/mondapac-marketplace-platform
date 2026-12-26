@@ -80,7 +80,7 @@ export function BrowseMenuPreview({
         {t('title')}
         <Icon name="x" />
       </p>
-      <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+      <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
         {t('shortcuts')}
       </p>
       {shortcuts.length === 0 ? (
@@ -102,7 +102,7 @@ export function BrowseMenuPreview({
           ))}
         </ul>
       )}
-      <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+      <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
         {t('categories')}
       </p>
       {categories.length === 0 ? (
@@ -127,7 +127,7 @@ export function BrowseMenuPreview({
           <bdi>{t('none-live')}</bdi>
         </p>
       ) : null}
-      <p className="m-0 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+      <p className="m-0 text-xs font-semibold tracking-wide rtl:tracking-normal text-fg-muted uppercase">
         {t('more-from')}
       </p>
       <p className="m-0 text-sm text-fg-muted">
