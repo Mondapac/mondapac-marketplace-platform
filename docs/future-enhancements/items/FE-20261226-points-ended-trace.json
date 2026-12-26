@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-points-ended-trace",
+  "area": "storefront",
+  "title": "Show the buyer that points ended",
+  "desc": "After unused points ended, Your rewards says how many ended and when, instead of only 'No points yet'.",
+  "src": "marketing PR 6.7 (review of the product owner)",
+  "date": "2026-12-26",
+  "trig": "before the first points end",
+  "prio": "پایین",
+  "status": "موکول"
+}

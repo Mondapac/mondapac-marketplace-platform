@@ -30,5 +30,5 @@ The older panel's query (`status`, `cursor`, `limit`) keeps working unchanged.
   action exists). CSV or XLSX through the shared writer; `ids` (at most 200, all the Market's or
   `payout-not-found`) or the list's selector, at most 10,000 (`batch.too-large`, 413, with the
   total). Amounts are decimals of the currency (AUD `123.45`, JPY `12345`).
-- **Saved filters:** the list key `admin.commission-payouts.payouts` is registered once the generic
-  saved-filter registry (B0-1b, #918) is on main.
+- **Saved filters:** the list key `admin.commission-payouts.payouts` is registered with
+  `lists`; the document keeps the view, the filter panel's words (dates as presets) and the sort.

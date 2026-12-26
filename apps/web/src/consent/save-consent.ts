@@ -10,11 +10,13 @@ import {
 } from '../campaign-link/campaign-link.ts';
 import { loadLinkCounting } from '../campaign-link/link-counting.ts';
 import { analyticsIdOf } from '../analytics/ga4-config.ts';
+import { loadOneTapAvailable } from '../one-tap/one-tap-source.ts';
 import { loadSiteSeo } from '../seo/seo-settings.ts';
 import {
   CONSENT_COOKIE,
   CONSENT_MAX_AGE_SECONDS,
   ENGAGEMENT_COOKIE_PREFIX,
+  ONE_TAP_STATE_COOKIE,
   consentValue,
   isAnalyticsCookie,
 } from './consent.ts';
@@ -27,25 +29,39 @@ import {
  * (src/analytics/ga4.tsx), so expiring them here removes them. Analytics is kept off where the
  * Market has no measurement ID: there is nothing to agree to. The same holds for campaign links
  * where the Market counts none. Agreeing to them keeps the link the buyer came by (`link`, from the
- * page's memory; the API checks it at checkout); refusing removes one kept before.
+ * page's memory; the API checks it at checkout); refusing removes one kept before. Quick sign-in with
+ * Google is kept the same way, only while it is on; refusing removes the cookie of Google's window.
+ * `google` is null when the buyer was not asked: the page was drawn while it was off. Then no answer is
+ * kept, and the bar asks later.
  */
 export async function saveConsent(
   personalization: boolean,
   analytics: boolean,
   campaigns = false,
   link: string | null = null,
+  google: boolean | null = null,
 ): Promise<void> {
-  if ([personalization, analytics, campaigns].some((choice) => typeof choice !== 'boolean')) {
+  if (
+    [personalization, analytics, campaigns, google ?? false].some(
+      (choice) => typeof choice !== 'boolean',
+    )
+  ) {
     throw new TypeError('consent');
   }
-  const [jar, incoming, site, counting] = await Promise.all([
+  const [jar, incoming, site, counting, oneTap] = await Promise.all([
     cookies(),
     headers(),
     loadSiteSeo(),
     loadLinkCounting(),
+    loadOneTapAvailable(),
   ]);
   const analyticsOn = analytics && analyticsIdOf(site, incoming.get('host')) !== null;
-  const choice = { personalization, analytics: analyticsOn, ...(counting ? { campaigns } : {}) };
+  const choice = {
+    personalization,
+    analytics: analyticsOn,
+    ...(counting ? { campaigns } : {}),
+    ...(oneTap && google !== null ? { google } : {}),
+  };
   jar.set(CONSENT_COOKIE, consentValue(choice), {
     path: '/',
     maxAge: CONSENT_MAX_AGE_SECONDS,
@@ -64,7 +80,8 @@ export async function saveConsent(
     const goes =
       (!personalization && name.startsWith(ENGAGEMENT_COOKIE_PREFIX)) ||
       (!analyticsOn && isAnalyticsCookie(name)) ||
-      (!campaignsOn && name === CAMPAIGN_COOKIE);
+      (!campaignsOn && name === CAMPAIGN_COOKIE) ||
+      (!(oneTap && google === true) && name === ONE_TAP_STATE_COOKIE);
     if (goes)
       jar.set(name, '', { path: '/', maxAge: 0, sameSite: 'lax', secure: true, httpOnly: true });
   }

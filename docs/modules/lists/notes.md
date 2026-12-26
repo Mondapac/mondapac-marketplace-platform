@@ -118,6 +118,10 @@ true`), `sort`, `direction`. Search text and the deep-link subject are never sav
   lower case, instants as ISO text in UTC, minor units as digits). Every saved text (`q` and each filter
   value) must be a string: `null` or another type is `type`, a control, private-use, surrogate or
   unassigned character is `format`, and blank text is left out.
+- Accounting PR 0.1 moved lists 21 to 24 to `closedListPayloadParser` when the admin panel got their
+  saved filters: `{v: 1, view, filters?, sort?, direction?}` in the words of the filter panel, dates
+  as relative presets, no `q`, no ids. List 22 saves its status tab as `view`. No panel ever wrote the
+  older shape. The panel side is `useSavedTabs` (`apps/admin/src/sales/use-saved-tabs.tsx`).
 - The compact lists 27 and 28 got saved filters in seller page v2 phase 6 (`admin.commission-payouts.seller-ledger`
   and `admin.commission-payouts.seller-holds`, view key `commission-payouts.settlement.view`, share key
   `commission-payouts.saved-filter.share`): closed document `{v: 1, view: 'all', filters, sort, direction}`;

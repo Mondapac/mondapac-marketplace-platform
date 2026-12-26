@@ -24,6 +24,8 @@ export interface OpenLayers {
   readonly pageWindow: boolean;
   /** The buyer assistant's chat, docked or as a sheet. */
   readonly assistant: boolean;
+  /** A press in Google's One Tap window that is being answered; its own window is a `dialog` too. */
+  readonly oneTap: boolean;
 }
 
 interface LayerRule {
@@ -53,6 +55,7 @@ export const LAYER_RULES: Readonly<Record<keyof OpenLayers, LayerRule>> = {
   dialog: OVERLAY,
   pageWindow: BESIDE_PAGE,
   assistant: BESIDE_PAGE,
+  oneTap: BESIDE_PAGE,
 };
 
 const LAYERS = Object.keys(LAYER_RULES) as readonly (keyof OpenLayers)[];

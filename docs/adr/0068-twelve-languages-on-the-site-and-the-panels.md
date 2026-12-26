@@ -4,7 +4,8 @@
 25 December 2026. The owner's own decisions are: the languages and Simplified Chinese (1), mail to
 sellers and admins in English (4), one approver for an AI draft (5, apart from the exception written there), who checks what in the panels
 (6), legal pages in English (7) and the picker (8). Reviewed on 2026-12-25 by Mohammad
-(software-architect) and Ali (cto): approved with changes, all applied here.
+(software-architect) and Ali (cto): approved with changes, all applied here. Changed on 2026-12-26 by the
+project owner: every AI draft may be approved together (5 and 6).
 **Amends:** ADR-0057 decisions 2, 8, 9 (new claim words in panel texts), 10 (caching for guests),
 11 and 12, and what decisions 1, 5 and 7 say about one state per language; ADR-0002 as amended by ADR-0057 (guests always get English); ADR-0046 decision 3
 (who may write a translation of a fixed list).
@@ -69,8 +70,14 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
      `consent.`, `cookies.` and `review-policy.` need two different people. The first approval of an AI
      draft makes that person its author and leaves it in Needs approval; somebody else then approves
      it. A person's own translation of these texts is sensitive, so somebody else approves it too.
-   - Texts of the kinds `site`, `page` and `email` are approved one by one. Panel texts that are not
-     sensitive may be approved in bulk, and the audit row says how many.
+   - **AI drafts may be approved together, of every kind of text** (project owner, 26 December 2026,
+     in place of "site, page and email texts one by one"): the whole language, one kind, or one area.
+     The doubtful texts and those about money, certificates and deleting are among them. A translator
+     corrects texts afterwards. What stays: the approval is a person's act, takes only what the same person could
+     approve one by one, and runs every check again. The person sees how many texts are doubtful or
+     sensitive and a sample with such texts in it. The site texts that need two people need them here
+     too, and the protected email texts need a two-step code. The native review, the lawyer's sign-off
+     and the publish step are not changed. The audit row says how many texts there were of each sort.
    - R7: product code calls a model only through `platform/ai`, with its route, budget and off
      switch. Drafts made outside the product come in through the import as an untrusted file
      (ADR-0057 decision 13) in a mode that can only write AI drafts.
@@ -88,8 +95,8 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
 6. **A second person in the panels only for sensitive texts.** For the kinds `admin` and `seller`
    the claim-word rule of ADR-0057 decision 8 is replaced by a list of key prefixes in code: seller
    declarations, certificate decisions, money and the dialogs that delete. A claim word that the
-   English does not have is a warning there, not a refusal, and such a row is never approved in
-   bulk; if the check cannot run, the save is still refused. `claimWordsCovered` counts for the
+   English does not have is a warning there, not a refusal, and such a row is approved
+   in bulk only as an AI draft (decision 5); if the check cannot run, the save is still refused. `claimWordsCovered` counts for the
    `site` gate only. The site, mail and pages keep the claim-word rule.
 7. **Legal pages are English only.** They are not translated in any language. A line in the reader's
    language above the text says so. The lawyer's sign-off of ADR-0057 decision 8 per translated page

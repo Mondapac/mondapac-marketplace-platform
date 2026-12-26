@@ -3142,6 +3142,234 @@ C
 }
 `;
 
+exports[`points-ending in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "See your points",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 12 months without an order.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.",
+      },
+    ],
+    "body": "Your Mondapoint points end on 12 March 2027
+
+You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 12 months without an order.
+
+You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your Mondapoint points end on 12 March 2027",
+    "marketingFooter": null,
+    "preheader": "You have 1,240 Mondapoint points.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "8a860c2943fe974a4b529850aef1114eb2157e752202857b58cf377b37dd119b",
+  "subject": "Your Mondapoint points end on 12 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your Mondapoint points end on 12 March 2027
+
+You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 12 months without an order.
+
+You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-ending in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "دیدن امتیازهای شما",
+        "note": "باید وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "شما 1,240 امتیاز Mondapoint دارید. این امتیازها در پایان 12 March 2027 تمام می‌شود. امتیازها پس از 12 ماه بدون سفارش تمام می‌شوند.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "اگر تا آن روز سفارش بدهید و پرداخت کنید، امتیازها می‌مانند. اگر امتیاز کافی دارید، می‌توانید آن‌ها را به پاداش هم تبدیل کنید.",
+      },
+    ],
+    "body": "امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود
+
+شما 1,240 امتیاز Mondapoint دارید. این امتیازها در پایان 12 March 2027 تمام می‌شود. امتیازها پس از 12 ماه بدون سفارش تمام می‌شوند.
+
+اگر تا آن روز سفارش بدهید و پرداخت کنید، امتیازها می‌مانند. اگر امتیاز کافی دارید، می‌توانید آن‌ها را به پاداش هم تبدیل کنید.
+
+دیدن امتیازهای شما (باید وارد شوید):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود",
+    "marketingFooter": null,
+    "preheader": "شما 1,240 امتیاز Mondapoint دارید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "a85b86d82f9e9a9f18181a09bc08b7b0ac6a3ce4823777ffee4061fa3de060b4",
+  "subject": "امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود",
+  "text": "MONDAPAC
+--------------------------------------------
+
+امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود
+
+شما 1,240 امتیاز Mondapoint دارید. این امتیازها در پایان 12 March 2027 تمام می‌شود. امتیازها پس از 12 ماه بدون سفارش تمام می‌شوند.
+
+اگر تا آن روز سفارش بدهید و پرداخت کنید، امتیازها می‌مانند. اگر امتیاز کافی دارید، می‌توانید آن‌ها را به پاداش هم تبدیل کنید.
+
+دیدن امتیازهای شما (باید وارد شوید):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-ending:one-month in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "See your points",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 1 month without an order.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.",
+      },
+    ],
+    "body": "Your Mondapoint points end on 12 March 2027
+
+You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 1 month without an order.
+
+You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your Mondapoint points end on 12 March 2027",
+    "marketingFooter": null,
+    "preheader": "You have 1,240 Mondapoint points.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "4fadcd977d59b1f75a28c05dd5c47927b25f00960947ab9d5e267f4cac56090e",
+  "subject": "Your Mondapoint points end on 12 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your Mondapoint points end on 12 March 2027
+
+You have 1,240 Mondapoint points. They end at the end of 12 March 2027. Points end after 1 month without an order.
+
+You keep them if you place and pay for an order by then. If you have enough points, you can also use them for a reward.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-ending:one-month in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "دیدن امتیازهای شما",
+        "note": "باید وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "شما 1,240 امتیاز Mondapoint دارید. این امتیازها در پایان 12 March 2027 تمام می‌شود. امتیازها پس از ۱ ماه بدون سفارش تمام می‌شوند.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "اگر تا آن روز سفارش بدهید و پرداخت کنید، امتیازها می‌مانند. اگر امتیاز کافی دارید، می‌توانید آن‌ها را به پاداش هم تبدیل کنید.",
+      },
+    ],
+    "body": "امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود
+
+شما 1,240 امتیاز Mondapoint دارید. این امتیازها در پایان 12 March 2027 تمام می‌شود. امتیازها پس از ۱ ماه بدون سفارش تمام می‌شوند.
+
+اگر تا آن روز سفارش بدهید و پرداخت کنید، امتیازها می‌مانند. اگر امتیاز کافی دارید، می‌توانید آن‌ها را به پاداش هم تبدیل کنید.
+
+دیدن امتیازهای شما (باید وارد شوید):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود",
+    "marketingFooter": null,
+    "preheader": "شما 1,240 امتیاز Mondapoint دارید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "5986e63dc842749948031280039a255c6c1f8ab08f5b36223a2701b4bd4aace2",
+  "subject": "امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود",
+  "text": "MONDAPAC
+--------------------------------------------
+
+امتیازهای Mondapoint شما در 12 March 2027 تمام می‌شود
+
+شما 1,240 امتیاز Mondapoint دارید. این امتیازها در پایان 12 March 2027 تمام می‌شود. امتیازها پس از ۱ ماه بدون سفارش تمام می‌شوند.
+
+اگر تا آن روز سفارش بدهید و پرداخت کنید، امتیازها می‌مانند. اگر امتیاز کافی دارید، می‌توانید آن‌ها را به پاداش هم تبدیل کنید.
+
+دیدن امتیازهای شما (باید وارد شوید):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`refund:acceptance-expired in English is what the buyer got before, byte by byte 1`] = `
 {
   "document": {

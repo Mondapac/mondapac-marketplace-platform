@@ -150,21 +150,19 @@ export interface TranslationFilePart {
   readonly texts: number;
 }
 
-/** An area of a panel that holds AI drafts of a language. */
+/** An area of the site, the mails, the pages or a panel that holds AI drafts of a language. */
 export interface AiDraftPart {
-  readonly kind: 'admin' | 'seller';
+  readonly kind: KeyKind;
   readonly area: string;
-  /** The ones that may be approved together: not sensitive, and without a doubt. */
   readonly texts: number;
-  /** The ones a person reads one by one. */
-  readonly alone: number;
 }
 
-/** One page of the AI drafts of an area. */
+/** One page of the AI drafts of a language, of some places or of one area. */
 export interface AiDraftQuery {
   readonly language: string;
-  readonly kind: AiDraftPart['kind'];
-  readonly area: string;
+  readonly kinds: readonly KeyKind[];
+  /** Null: every area. */
+  readonly area: string | null;
   /** The last key of the page before; null for the first page. */
   readonly after: string | null;
   readonly limit: number;
@@ -335,14 +333,14 @@ export interface TranslationRepository {
     language: string,
     keys: readonly string[],
   ): Promise<ReadonlyMap<string, readonly string[]>>;
-  /** The areas of these panels that hold AI drafts of the language. Keys without an area are left out. */
+  /** The areas of these kinds that hold AI drafts of the language. Keys without an area are left out. */
   aiDraftParts(
     market: MarketContext,
     language: string,
-    kinds: readonly ('admin' | 'seller')[],
+    kinds: readonly KeyKind[],
   ): Promise<readonly AiDraftPart[]>;
-  /** The AI drafts of an area that are not sensitive and have no doubt, in key order from after the key `after`. */
-  plainAiDrafts(
+  /** The AI drafts of active keys, in key order from after the key `after`. */
+  aiDraftPage(
     market: MarketContext,
     query: AiDraftQuery,
   ): Promise<readonly { readonly key: TranslationKeyRecord; readonly row: TranslationRecord }[]>;

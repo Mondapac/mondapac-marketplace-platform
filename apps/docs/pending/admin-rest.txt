@@ -50,7 +50,6 @@ admin:/content/slides/[slideId]/placement
 admin:/content/slides/[slideId]/versions
 admin:/content/slides/new
 admin:/content/slides/order
-admin:/content/translations
 admin:/content/translations/import
 admin:/coupons
 admin:/disputes

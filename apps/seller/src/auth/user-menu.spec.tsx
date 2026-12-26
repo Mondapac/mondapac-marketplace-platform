@@ -9,6 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { keepInvite, recallInvite } from '../referrals/invite-code.ts';
 import { SignInLanguage } from './sign-in-language.tsx';
 import { UserMenu } from './user-menu.tsx';
 
@@ -93,4 +94,13 @@ it('before sign-in the choice stays in this browser: a cookie and nothing to the
   expect(document.cookie).toBe('mp-language=fa');
   expect(router.refresh).toHaveBeenCalledTimes(1);
   expect(call).not.toHaveBeenCalled();
+});
+
+it('leaves no invite code in this tab for the next person', async () => {
+  keepInvite('K7QM4XPD2RWA');
+  call.mockResolvedValue({ ok: true, status: 200, body: {} });
+  open(null);
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/sign-in?notice=signed-out'));
+  expect(recallInvite()).toBeNull();
 });

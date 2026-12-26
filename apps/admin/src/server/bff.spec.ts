@@ -5106,11 +5106,15 @@ describe('relay of the wallet and step-up routes', () => {
     const sample = 'languages/admin/translations/ai-draft-sample';
     for (const [query, passed] of [
       ['language=fa&kind=admin&area=serviceAreas', '?language=fa&kind=admin&area=serviceAreas'],
-      ['language=fa&kind=site&area=a%20b', '?language=fa'],
+      ['language=fa&kind=site&area=cart', '?language=fa&kind=site&area=cart'],
+      ['language=fa', '?language=fa'],
     ] as const) {
       const sent = await run('GET', `${sample}?${query}`, readHeaders);
       expect(sent.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${sample}${passed}`);
     }
+    // Dropping the area would show a sample of the whole place.
+    const wider = await run('GET', `${sample}?language=fa&kind=site&area=a%20b`, readHeaders);
+    expect(wider.response.status).toBe(400);
     expect(
       (await run('GET', 'languages/admin/translations/file-parts', readHeaders)).response.status,
     ).toBe(200);

@@ -203,6 +203,12 @@ and the admin Disputes list (`admin.commission-payouts.disputes`, key
 unprotected key `commission-payouts.saved-filter.share`; no role is seeded with it. The seller
 Payouts list (33) joins when `lists` has the seller routes. See docs/modules/lists/notes.md.
 
+Accounting PR 0.1 (26 Dec 2026) put them in the admin panel. Both admin lists now keep the words of
+their filter panel (`closedListPayloadParser`): dates as relative presets (`created`, `opened`,
+`evidenceDue`), amounts as whole-unit steps; search text and the seller of a link are never saved.
+No default role gets the share key (Ali, CTO): none that may see payouts exists, and Viewer only
+reads. The Platform Administrator holds it; others get it in a custom role with the view key.
+
 ## Ledger posting event (dashboards upgrade phase 3, PR 11)
 
 `commission-payouts.ledger-recorded.v1` (aggregate `ledger-posting`, a fresh id, version 1) is
@@ -363,3 +369,10 @@ a new state after `paid` must keep the moment of payment somewhere else first.
 
 `SellersSellerPayoutAccess.eligible` reads `approved` of `sellingEligibility`, not `eligible`: a seller whose GST status closes it
 for buying keeps getting the money of the orders it has. Suspension, a missing number and a claim conflict still stop a payout.
+
+## Speed of the accounting lists (accounting 0.6, 2026-12-26)
+
+Every accounting list, badge and payout-run read was measured on large synthetic data. One index was
+added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
+of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
+docs/design/data/commission-payouts.md 6.3.
