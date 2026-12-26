@@ -3,7 +3,10 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
-import { computeSellerHealth } from '../../src/modules/sellers/domain/seller-health';
+import {
+  SELLER_HEALTH_METRICS,
+  computeSellerHealth,
+} from '../../src/modules/sellers/domain/seller-health';
 import type { SellerHealthDay } from '../../src/modules/sellers/domain/seller-health-days';
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
 import { PrismaSellerHealthStore } from '../../src/modules/sellers/infrastructure/prisma-seller-health.store';
@@ -413,6 +416,46 @@ describe.each(TEST_MARKETS)('the seller health store in market %s', (code) => {
     const roomy = await run(market, () => store.unhealthy(market, from, to, 3));
     expect(roomy.truncated).toBe(false);
     expect(roomy.sellers).toHaveLength(3);
+  });
+
+  // The CHECK repeats the list of the domain. A metric added there without a migration made every
+  // score it set fail to save (late-accept, 2026-11-30 to 2026-12-26).
+  it.each(SELLER_HEALTH_METRICS)('stores a score whose lowest metric is %s', async (metric) => {
+    const seller = await newSeller();
+    const health = {
+      kind: 'scored' as const,
+      band: 'at-risk' as const,
+      score: 50,
+      lowestMetric: metric,
+      metrics: [{ metric, kind: 'scored' as const, band: 'at-risk' as const, score: 50 }],
+      formulaVersion: 'v2',
+    };
+    const inputs = {
+      orders: 12,
+      sellerCancellations: { count: 0, base: 0 },
+      lateReady: { count: 0, base: 12 },
+      lateAccept: { count: 0, base: 12 },
+      lostDisputes: { count: 0, base: 12 },
+      customerRating: { count: 0, averageHundredths: 0 },
+      reports: null,
+    };
+    const snapshot = { day: Temporal.PlainDate.from('2026-11-10'), health, inputs, computedAt: T0 };
+    await run(market, () => store.saveSnapshot(market, seller, snapshot));
+    expect(
+      await run(market, () => store.snapshots(market, seller, snapshot.day, snapshot.day)),
+    ).toEqual([snapshot]);
+  });
+
+  it('allows exactly the metrics of the domain as the lowest metric', async () => {
+    const found = await sql.query<{ definition: string; convalidated: boolean }>(
+      `SELECT pg_get_constraintdef(oid) AS definition, convalidated FROM pg_constraint
+       WHERE conname = 'seller_health_snapshots_metric_check'
+         AND conrelid = 'sellers.seller_health_snapshots'::regclass`,
+    );
+    expect(found.rows).toHaveLength(1);
+    const allowed = [...found.rows[0]!.definition.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    expect(allowed.sort()).toEqual([...SELLER_HEALTH_METRICS].sort());
+    expect(found.rows[0]!.convalidated).toBe(true);
   });
 
   it('refuses rows the rules forbid', async () => {
