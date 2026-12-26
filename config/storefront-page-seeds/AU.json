@@ -823,7 +823,7 @@
                   ],
                   [
                     {
-                      "text": "Quick sign-in with Google (g_state): lets a small Google window offer to log you in while you shop. Google learns that you visit us when the window loads. The cookie remembers that you closed the window. {{How long it stays, from the trial with real Google}}"
+                      "text": "Quick sign-in with Google (g_state): lets a small Google window offer to log you in while you shop. Google learns that you visit us as soon as it loads, even if no window shows. The cookie remembers that you closed the window. {{How long it stays, from the trial with real Google}}"
                     }
                   ]
                 ]

@@ -448,19 +448,23 @@
         "connect-not-configured": "Google cannot be connected right now. You can still log in with your email."
       },
       "one-tap": {
-        "checking": "Logging you in with Google…",
+        "checking": "Checking with Google…",
         "logged-in": "You're logged in.",
         "confirm-title": "Create your account?",
         "confirm-text": "You do not have a Mondapac account yet. We will create one for <address>{email}</address>, and you can log in with Google next time.",
         "link-title": "You already have an account",
         "link-text": "<address>{email}</address> already has an account with us. Log in once with an emailed code or your password, then connect Google in Your account.",
         "problem-title": "We could not log you in",
-        "expired": "That took too long. Log in with your email, or press Continue with Google.",
+        "expired": "You can still log in or create your account another way.",
         "failed": "Something went wrong between Google and us. Log in another way, or try again later.",
         "log-in": "Log in",
         "other-way": "Log in another way",
         "not-now": "Not now",
-        "close": "Close"
+        "close": "Close",
+        "created": "Your account is ready. You're logged in.",
+        "expired-title": "That took too long",
+        "throttled": "Too many requests. Wait a few minutes, then log in another way.",
+        "support": "Contact support"
       },
       "facebook": {
         "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Facebook.",
@@ -1722,20 +1726,21 @@
   },
   "consent": {
     "title": "Cookies on Mondapac",
-    "body": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products. You can change this at any time.",
+    "body": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products.",
     "accept": "Accept all",
     "reject": "Necessary only",
     "settings": "Cookie settings",
-    "short": "We use cookies to run the shop and, if you agree, to suggest products. <settings>Cookie settings</settings>",
-    "body-analytics": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products, and measure how the shop is used and how fast it loads with Google Analytics. Analytics data is processed by Google outside Australia. You can change this at any time.",
-    "body-campaigns": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products, and the campaign link you came by, for 7 days, to count the sales it brings. You can change this at any time.",
-    "body-analytics-campaigns": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products, and the campaign link you came by, for 7 days, to count the sales it brings, and measure how the shop is used and how fast it loads with Google Analytics. Analytics data is processed by Google outside Australia. You can change this at any time.",
-    "short-campaigns": "We use cookies to run the shop and, if you agree, to suggest products and count the sales of campaign links. <settings>Cookie settings</settings>",
-    "short-analytics-campaigns": "We use cookies to run the shop and, if you agree, to suggest products, measure visits and count the sales of campaign links. <settings>Cookie settings</settings>",
-    "short-analytics": "We use cookies to run the shop and, if you agree, to suggest products and measure visits. <settings>Cookie settings</settings>",
+    "short": "We use cookies to run the shop and, if you agree, to suggest products.",
+    "body-analytics": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products, and measure how the shop is used and how fast it loads with Google Analytics. Analytics data is processed by Google outside Australia.",
+    "body-campaigns": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products, and the campaign link you came by, for 7 days, to count the sales it brings.",
+    "body-analytics-campaigns": "We use necessary cookies to keep you signed in and remember your cart and settings. With your permission we also remember what you view and search for, to suggest products, and the campaign link you came by, for 7 days, to count the sales it brings, and measure how the shop is used and how fast it loads with Google Analytics. Analytics data is processed by Google outside Australia.",
+    "short-campaigns": "We use cookies to run the shop and, if you agree, to suggest products and count the sales of campaign links.",
+    "short-analytics-campaigns": "We use cookies to run the shop and, if you agree, to suggest products, measure visits and count the sales of campaign links.",
+    "short-analytics": "We use cookies to run the shop and, if you agree, to suggest products and measure visits.",
     "error": "We could not save your choice. Try again.",
-    "google": "With your permission we also offer quick sign-in with Google: a small Google window opens on our pages, and Google learns that you visit us.",
-    "google-short": "If you agree, we also offer quick sign-in with Google, which then learns of your visit."
+    "google": "With your permission we also load quick sign-in with Google: a small Google window that can log you in. Google learns that you visit us as soon as it loads, even if no window shows or you do not use it.",
+    "google-short": "If you agree, we also load quick sign-in with Google, which tells Google that you visit us.",
+    "change": "You can change this at any time."
   },
   "unsubscribe": {
     "title": "Stop marketing emails",
@@ -1786,7 +1791,7 @@
     "saved": "Saved. Your choice is kept for one year.",
     "error": "We could not save your choice. Try again.",
     "google": "Quick sign-in with Google",
-    "google-body": "Lets a small Google window offer to log you in while you shop. Google learns that you visit Mondapac when the window loads, also if you do not use it. Turning it off deletes its cookie."
+    "google-body": "Lets a small Google window offer to log you in while you shop. Google learns that you visit Mondapac as soon as this loads, even if no window shows or you do not use it. Turning it off deletes its cookie."
   },
   "product": {
     "photos": "Photos",

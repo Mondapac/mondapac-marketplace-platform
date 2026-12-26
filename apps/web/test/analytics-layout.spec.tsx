@@ -8,7 +8,11 @@ const request = vi.hoisted(() => ({
   csp: null as string | null,
   consent: undefined as string | undefined,
   ga4: undefined as undefined | { id: string; nonce: string | null; enabled: boolean },
-  shell: undefined as undefined | { analyticsAvailable?: boolean },
+  shell: undefined as
+    undefined | { analyticsAvailable?: boolean; googleAvailable?: boolean; oneTap?: unknown },
+  /** The proxy's mark for Google One Tap, and whether the switch is on for this visitor. */
+  mark: null as string | null,
+  oneTap: false,
 }));
 
 vi.mock('next-intl', () => ({
@@ -32,6 +36,7 @@ vi.mock('next/headers', () => ({
       new Headers({
         host: request.host,
         ...(request.csp === null ? {} : { 'content-security-policy': request.csp }),
+        ...(request.mark === null ? {} : { 'x-mp-one-tap': request.mark }),
       }),
     ),
 }));
@@ -40,6 +45,9 @@ vi.mock('../src/shell/store-shell.tsx', () => ({
     request.shell = props;
     return props.children;
   },
+}));
+vi.mock('../src/one-tap/one-tap-source.ts', () => ({
+  loadOneTapAvailable: () => Promise.resolve(request.oneTap),
 }));
 vi.mock('../src/analytics/ga4.tsx', () => ({
   Ga4: (props: { id: string; nonce: string | null; enabled: boolean }) => {
@@ -72,6 +80,8 @@ beforeEach(() => {
   request.consent = undefined;
   request.ga4 = undefined;
   request.shell = undefined;
+  request.mark = null;
+  request.oneTap = false;
   vi.stubEnv('STOREFRONT_HOSTS', 'http://storefront.localhost:3003=AU');
   vi.stubEnv('STOREFRONT_GA4_IDS', 'AU=G-ABC123XYZ9');
 });
@@ -110,5 +120,31 @@ describe('root layout analytics', () => {
     request.consent = 'v2.p1.a1';
     await render();
     expect(request.ga4).toEqual({ id: 'G-ABC123XYZ9', nonce: 'nonce123==', enabled: true });
+  });
+});
+
+describe('root layout and Google One Tap (guest sign-up PR 4.1c)', () => {
+  const draw = async (oneTapAllowed?: boolean) => {
+    renderToStaticMarkup(
+      await SiteDocument({
+        children: 'page',
+        ...(oneTapAllowed === undefined ? {} : { oneTapAllowed }),
+      }),
+    );
+    return request.shell;
+  };
+
+  it('hands on the mark with the nonce, only where the layout allows it', async () => {
+    request.mark = 'client-1.apps.googleusercontent.com';
+    expect((await draw(true))?.oneTap).toEqual({ clientId: request.mark, nonce: 'nonce123==' });
+    expect((await draw())?.oneTap).toBeNull();
+    request.mark = null;
+    expect((await draw(true))?.oneTap).toBeNull();
+  });
+
+  it('lets the cookie choice ask about it while it is on', async () => {
+    expect((await draw(true))?.googleAvailable).toBe(false);
+    request.oneTap = true;
+    expect((await draw(true))?.googleAvailable).toBe(true);
   });
 });

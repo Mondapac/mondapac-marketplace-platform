@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { useLegalLinks } from '../account/legal-links.tsx';
 import { useDialog } from '../account/use-dialog.ts';
@@ -99,13 +100,19 @@ export function OneTapDialog({
         <div className="pu-scroll">
           <div className="pu-text">
             <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
-              {t(`${step.at}-title`)}
+              {t(
+                step.at === 'problem' && step.why === 'expired'
+                  ? 'expired-title'
+                  : `${step.at}-title`,
+              )}
             </h2>
             <p className="pu-sent" id={`${id}-text`}>
               {step.at === 'confirm'
                 ? t.rich('confirm-text', { address, email: step.email })
                 : step.at === 'problem'
-                  ? words(step.why)
+                  ? step.why === 'throttled'
+                    ? t('throttled')
+                    : words(step.why)
                   : step.email === null
                     ? tgoogle('link-required')
                     : t.rich('link-text', { address, email: step.email })}
@@ -141,7 +148,11 @@ export function OneTapDialog({
               <button className="btn" type="button" onClick={onLogIn}>
                 {t(step.at === 'link' ? 'log-in' : 'other-way')}
               </button>
-            ) : null}
+            ) : (
+              <Link className="btn" href="/help" onClick={close}>
+                {t('support')}
+              </Link>
+            )}
             <button className="pu-no" type="button" onClick={close}>
               {t(step.at === 'problem' ? 'close' : 'not-now')}
             </button>

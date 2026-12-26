@@ -44,7 +44,8 @@ const shots = [
     [at, phone],
     [at, desk],
   ]),
-  ['failed', phone],
+  ...['failed', 'expired', 'disabled', 'throttled', 'created'].map((at) => [at, phone]),
+  ['bar', [320, 640]],
   ['confirm', phone, 'palette=D'],
   ['done', desk, 'palette=C'],
   ['confirm', phone, 'rtl'],
@@ -71,6 +72,10 @@ async function shoot([at, [width, height], query = '']) {
   };
   await page.locator(ready[at] ?? '.pu-dialog').waitFor();
   if (at === 'done') await page.getByText("You're logged in.").first().waitFor();
+  if (at === 'created') {
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByText('Your account is ready.').waitFor();
+  }
   if (at === 'failed') {
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('alert').waitFor();

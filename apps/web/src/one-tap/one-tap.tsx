@@ -26,6 +26,7 @@ import { emailIn } from './credential.ts';
 import { cancelGoogle, googleScriptInDocument, loadGoogle } from './google-script.ts';
 import { OneTapDialog, type OneTapProblem, type OneTapStep } from './one-tap-dialog.tsx';
 import { oneTapPage } from './one-tap-pages.ts';
+import { hearOtherTabs, tellOtherTabs } from './other-tabs.ts';
 
 // Google One Tap (guest sign-up PR 4.1c): Google's own window offers a guest who is logged in to
 // Google to log in here. One press logs in a buyer whose account has that Google account; for
@@ -105,16 +106,21 @@ export function OneTap({
   const [first] = useState(markNow);
   const mark = markNow === null ? null : first;
   const [phase, setPhase] = useState<Phase>(IDLE);
-  const [welcomed, setWelcomed] = useState(false);
-  // What the API gave for this document's one try, kept when something opened before the window did.
-  const started = useRef<{ readonly nonce: string; readonly at: number } | null>(null);
-  const prompted = useRef(false);
+  const [welcomed, setWelcomed] = useState<'logged-in' | 'created' | null>(null);
+  // Another tab asks now: Google's window comes no more in this document.
+  const [elsewhere, setElsewhere] = useState(false);
+  /** This document took the turn of the visit; it keeps it when something opens before the window. */
+  const turn = useRef(false);
+  /** The window opened, or the API said no: not again in this document. */
+  const done = useRef(false);
+  const starting = useRef<ReturnType<typeof startOneTap> | null>(null);
 
   const guest = customer === null && sessionReady && !sessionUnknown;
   const wanted =
     mark !== null &&
     agreed &&
     !consentPending &&
+    !elsewhere &&
     guest &&
     phase.at === 'idle' &&
     !claimed &&
@@ -137,43 +143,73 @@ export function OneTap({
     }
     if (!wasAgreed.current) return;
     wasAgreed.current = false;
+    tellOtherTabs('asking');
     if (!googleScriptInDocument()) return;
     cancelGoogle();
     document.cookie = `${ONE_TAP_STATE_COOKIE}=; Max-Age=0; Path=/; Secure; SameSite=Lax`;
     browser.reload();
   }, [agreed]);
 
-  const loggedIn = useCallback(async () => {
-    // It was not the sign-up popup's doing.
-    clearSignUpMarker();
-    if ((await finishCodeSignIn()) === 'ok') {
-      setPhase(IDLE);
-      setWelcomed(true);
-    } else setPhase({ at: 'problem', why: 'failed' });
-  }, [finishCodeSignIn]);
+  const loggedIn = useCallback(
+    async (created: boolean) => {
+      // It was not the sign-up popup's doing.
+      clearSignUpMarker();
+      if ((await finishCodeSignIn()) === 'ok') {
+        setPhase(IDLE);
+        setWelcomed(created ? 'created' : 'logged-in');
+      } else setPhase({ at: 'problem', why: 'failed' });
+    },
+    [finishCodeSignIn],
+  );
 
-  /** Goes on with what the API said to Google's answer or to "Create account". */
+  // Why an answer that is still on its way opens no window any more: the buyer closed ours, or
+  // pressed Google's window in another tab, which then has the browser's one ticket.
+  const over = useRef<'closed' | 'elsewhere' | null>(null);
+  const stepsMayOpen = useRef(true);
+  useEffect(() => {
+    // The mega menu opens under a passing mouse: no reason to drop what the buyer asked for.
+    const others = { ...layers, oneTap: false, megaPanel: false };
+    stepsMayOpen.current = oneTapPage(pathname) && !holdsPopup(others);
+  });
+
+  /** Goes on with what the API said to Google's answer, or to "Create account" (`creating`). */
   const goOn = useCallback(
-    async (result: ApiResult<OneTapAnswer>, email: string | null): Promise<void> => {
-      if (result.kind === 'ok') {
-        if (result.value === 'signed-in') return loggedIn();
-        if (result.value === 'link') return setPhase({ at: 'link', email });
-        if (email !== null) return setPhase({ at: 'confirm', email, busy: false, problem: null });
-        // Nobody is asked to make an account for an address we cannot show.
-        void dismissOneTap();
-        return setPhase({ at: 'problem', why: 'failed' });
+    async (
+      result: ApiResult<OneTapAnswer>,
+      email: string | null,
+      creating: boolean,
+    ): Promise<void> => {
+      // Always finished, whatever happened here meanwhile. `session.exists`: somebody logged in
+      // meanwhile, in another tab.
+      if (result.kind === 'ok' && result.value === 'signed-in') return loggedIn(creating);
+      if (result.kind === 'invalid' && result.code === 'session.exists') return loggedIn(false);
+      const again =
+        creating && (result.kind === 'failed' || result.kind === 'throttled')
+          ? problemOf(result)
+          : null;
+      // The API still holds a new account that waits for a yes.
+      const waits = again !== null || (result.kind === 'ok' && result.value !== 'link');
+      // Our window is never put over the cart or another window; our own open step counts as one.
+      if (over.current !== null || (!creating && !stepsMayOpen.current)) {
+        if (waits && over.current !== 'elsewhere') void dismissOneTap();
+        return setPhase(IDLE);
       }
-      // Somebody logged in meanwhile, in another tab.
-      if (result.kind === 'invalid' && result.code === 'session.exists') return loggedIn();
-      setPhase({ at: 'problem', why: problemOf(result) });
+      if (result.kind === 'ok' && result.value === 'link') return setPhase({ at: 'link', email });
+      if (waits && email !== null)
+        return setPhase({ at: 'confirm', email, busy: false, problem: again });
+      // Nobody is asked to make an account for an address we cannot show.
+      if (waits) void dismissOneTap();
+      setPhase({ at: 'problem', why: result.kind === 'ok' ? 'failed' : problemOf(result) });
     },
     [loggedIn],
   );
 
   const answered = useCallback(
     async (credential: string) => {
+      over.current = null;
+      tellOtherTabs('pressed');
       setPhase({ at: 'checking' });
-      await goOn(await answerOneTap(credential), emailIn(credential));
+      await goOn(await answerOneTap(credential), emailIn(credential), false);
     },
     [goOn],
   );
@@ -185,35 +221,37 @@ export function OneTap({
 
   // Google's window: opened when all is right for it, taken away as soon as something is not.
   useEffect(() => {
-    if (!wanted || mark === null || prompted.current || window.top !== window.self) return;
+    if (!wanted || mark === null || done.current || window.top !== window.self) return;
     let here = true;
     let open = false;
+    let until = 0;
     let timer = window.setTimeout(() => void ask(), ONE_TAP_DELAY_MS);
     async function ask() {
       if (pagesOfVisit() < 2 || memberThisVisit() || navigator.onLine === false) return;
       await inFront();
+      // An older start that is still on its way would put its cookie over the new one.
+      await starting.current;
       if (!here || mark === null) return;
-      if (started.current === null) {
-        // Another tab may have logged in, or out, since this page read who is here.
-        if ((await readSession()).kind !== 'signed-out' || !here || !takeTurn()) return;
-        // Asked before Google is: with the switch off, or consent withdrawn in another tab, the API
-        // or the relay says no, and Google's script is never loaded.
-        const at = Date.now();
-        const begun = await startOneTap();
-        if (begun.kind !== 'ok') return;
-        started.current = { nonce: begun.value, at };
-        if (!here) return;
-      }
-      const { nonce, at } = started.current;
-      const left = at + ONE_TAP_OPEN_MS - Date.now();
-      if (left <= 0) return;
+      // Each time anew, also when something opened before the window did: another tab may have logged
+      // in, or out, since this page read who is here.
+      if ((await readSession()).kind !== 'signed-out' || !here) return;
+      if (!turn.current && !takeTurn()) return;
+      turn.current = true;
+      // Asked before Google is: with the switch off, or consent withdrawn in another tab, the API or
+      // the relay says no, and Google's script is never loaded.
+      tellOtherTabs('asking');
+      const at = Date.now();
+      starting.current = startOneTap();
+      const begun = await starting.current;
+      if (begun.kind !== 'ok') done.current = true;
+      if (!here || begun.kind !== 'ok') return;
       const google = await loadGoogle(mark.nonce);
       if (!here || google === null) return;
-      prompted.current = true;
+      done.current = true;
       open = true;
       google.initialize({
         client_id: mark.clientId,
-        nonce,
+        nonce: begun.value,
         callback: ({ credential }) => {
           if (!here || typeof credential !== 'string') return;
           void latestAnswered.current(credential);
@@ -223,17 +261,42 @@ export function OneTap({
         context: 'signin',
       });
       google.prompt();
-      timer = window.setTimeout(cancelGoogle, left);
+      until = at + ONE_TAP_OPEN_MS;
+      timer = window.setTimeout(cancelGoogle, until - Date.now());
     }
+    // A timer stands still while the computer sleeps or the page is kept for Back.
+    const tooOld = () => {
+      if (open && Date.now() >= until) cancelGoogle();
+    };
+    document.addEventListener('visibilitychange', tooOld);
+    window.addEventListener('pageshow', tooOld);
     return () => {
       here = false;
       window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tooOld);
+      window.removeEventListener('pageshow', tooOld);
       if (open) cancelGoogle();
     };
   }, [wanted, mark, pathname]);
 
+  const hears = mark !== null && agreed;
+  useEffect(() => {
+    if (!hears) return;
+    return hearOtherTabs((news) => {
+      // One try for the whole browser: this tab had its turn too.
+      takeTurn();
+      setElsewhere(true);
+      if (news !== 'pressed') return;
+      over.current = 'elsewhere';
+      // No "Not now" to the API: what waits there is the other tab's.
+      setPhase((now) => (now.at === 'confirm' ? IDLE : now));
+    });
+  }, [hears]);
+
   // Our own step belongs to the page it opened on: Back or Forward is "Not now".
   const notNow = useCallback(() => {
+    // While the account is being made, what the answer leaves waiting is dropped when it comes.
+    over.current = 'closed';
     if (phase.at === 'confirm' && !phase.busy) void dismissOneTap();
     setPhase(IDLE);
   }, [phase]);
@@ -250,45 +313,35 @@ export function OneTap({
   }, [pathname, stepOpen]);
 
   const create = async (email: string) => {
+    over.current = null;
     setPhase({ at: 'confirm', email, busy: true, problem: null });
-    const result = await confirmOneTap();
-    const again =
-      result.kind === 'failed' || result.kind === 'throttled' ? problemOf(result) : null;
-    if (again !== null) {
-      // What waits is still there: the buyer may press again, unless they closed the window.
-      setPhase((now) =>
-        now.at === 'confirm' ? { at: 'confirm', email, busy: false, problem: again } : now,
-      );
-      return;
-    }
-    await goOn(result, email);
+    await goOn(await confirmOneTap(), email, true);
   };
 
-  // The window is gone and somebody is logged in: the page's title is where they are now.
+  // Our window is gone. A keyboard that is nowhere now goes on at the page's title, and so does a
+  // buyer who has just been logged in.
   const hadWindow = useRef(false);
   useEffect(() => {
     if (stepOpen) hadWindow.current = true;
-    else if (phase.at === 'idle' && !welcomed) hadWindow.current = false;
-  }, [stepOpen, phase, welcomed]);
+    if (phase.at !== 'idle' || !hadWindow.current || layers.dialog) return;
+    hadWindow.current = false;
+    if (welcomed !== null || document.activeElement === document.body) focusPageTitle();
+  }, [stepOpen, phase, welcomed, layers.dialog]);
   useEffect(() => {
-    if (!welcomed) return;
-    if (hadWindow.current && !layers.dialog) {
-      hadWindow.current = false;
-      focusPageTitle();
-    }
-    const timer = window.setTimeout(() => setWelcomed(false), SAID_MS);
+    if (welcomed === null) return;
+    const timer = window.setTimeout(() => setWelcomed(null), SAID_MS);
     return () => window.clearTimeout(timer);
-  }, [welcomed, layers.dialog]);
+  }, [welcomed]);
 
   if (first === null) return null;
-  const said = phase.at === 'checking' ? t('checking') : welcomed ? t('logged-in') : null;
+  const said = phase.at === 'checking' ? t('checking') : welcomed === null ? null : t(welcomed);
   return (
     <>
       {/* Always there, so that what is put in it later is read out. */}
       <div className="ot-live" role="status">
         {said === null ? null : (
           <p className="ot-note">
-            <Icon name={welcomed ? 'check' : 'info'} />
+            <Icon name={phase.at !== 'checking' ? 'check' : 'info'} />
             <span>{said}</span>
           </p>
         )}

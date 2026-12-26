@@ -29,7 +29,7 @@ If you are logged in to Google in your browser, a small Google window can offer 
 2. Turn **Quick sign-in with Google** on or off.
 3. Select **Save my choice**.
 
-**Accept all** in the cookie bar turns it on too. It is off until you agree, because Google learns that you visit Mondapac when its window loads, also if you do not use it. When you turn it off, the page loads again without Google, and the cookie of Google's window is deleted.
+**Accept all** in the cookie bar turns it on too. It is off until you agree, because Google learns that you visit Mondapac as soon as its script loads, even if no window shows or you do not use it. When you turn it off, the page loads again without Google, and the cookie of Google's window is deleted.
 
 If your browser sends the Global Privacy Control signal, the window never shows and we do not ask about it.
 
@@ -42,6 +42,8 @@ The window opens once in a visit, from the second page on, when nothing else is 
 | Logged in with Google here before | You are logged in at once. Your cart stays |
 | Have no account with us | We show the address and ask first. Select **Create account** to make the account, or **Not now**. There is no account before you select **Create account** |
 | Have an account with this address, but never connected Google | Select **Log in** and log in once with an emailed code or your password. Then open **Your account** and select **Connect Google** |
+
+If you shop in two tabs, the window shows only in the tab that opened it last.
 
 You can close Google's window. You can still log in with **Log in** at the top of the page.
 

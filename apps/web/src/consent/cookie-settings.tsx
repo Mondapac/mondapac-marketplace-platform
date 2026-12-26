@@ -39,7 +39,8 @@ export function CookieSettings({
           analyticsAvailable && measure,
           campaignsAvailable && links,
           pendingLink(),
-          googleAvailable && google,
+          // No answer to a question that is not on this page.
+          googleAvailable ? google : null,
         );
         forgetPendingLink();
         setStatus('saved');

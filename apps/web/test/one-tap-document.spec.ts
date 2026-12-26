@@ -13,6 +13,7 @@ const ID = '3f2b8c1e-9a4d-4e6b-8f10-2d7c5a9b0e11';
 const CLIENT = 'client-1.apps.googleusercontent.com';
 const PROVIDERS = 'identity/customer/social/providers';
 const answers = new Map<string, ApiRead<unknown>>();
+const reads: unknown[] = [];
 vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   storefrontApiConfig: () => ({
@@ -23,8 +24,16 @@ vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
 }));
 vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  apiGetWith: (_config: unknown, _headers: unknown, path: string) =>
-    Promise.resolve(answers.get(path) ?? { kind: 'ok', body: {} }),
+  apiGetWith: (
+    _config: unknown,
+    _headers: unknown,
+    path: string,
+    _now: unknown,
+    options: unknown,
+  ) => {
+    if (path === PROVIDERS) reads.push(options);
+    return Promise.resolve(answers.get(path) ?? { kind: 'ok', body: {} });
+  },
 }));
 const { proxy } = await import('../proxy.ts');
 
@@ -42,6 +51,7 @@ const NONE = { mark: null, google: false };
 
 beforeEach(() => {
   answers.clear();
+  reads.length = 0;
   answers.set(PROVIDERS, { kind: 'ok', body: { providers: [], googleOneTapClientId: CLIENT } });
 });
 
@@ -91,6 +101,17 @@ describe('the mark of a document', () => {
       expect(await documentAt(path, { [ONE_TAP_HEADER]: 'mine' })).toMatchObject(NONE);
     },
   );
+
+  it('costs one shared read of at most a second, and none where nothing is marked', async () => {
+    await documentAt('/');
+    expect(reads).toEqual([{ share: expect.any(Function) as unknown, timeoutMs: 1000 }]);
+    reads.length = 0;
+    for (const header of ['next-router-prefetch', 'next-router-segment-prefetch'])
+      expect(await documentAt('/', { [header]: '1' })).toMatchObject({ mark: null });
+    await documentAt('/', { 'sec-gpc': '1' });
+    await documentAt('/checkout');
+    expect(reads).toEqual([]);
+  });
 
   it('knows a client id and a path it cannot read', () => {
     expect(clientIdOf(CLIENT)).toBe(CLIENT);

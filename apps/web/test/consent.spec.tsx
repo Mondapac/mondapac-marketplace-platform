@@ -455,8 +455,11 @@ describe('quick sign-in with Google in the cookie choice (guest sign-up PR 4.1c)
     withIntl(<ConsentBar initial={consentOf('v2.p1.a0')} googleAvailable />);
     for (const form of ['.consent-long', '.consent-short'])
       expect(document.querySelector(form)?.textContent).toMatch(
-        /(With your permission|[Ii]f you agree)[^.]*quick sign-in with Google.*learns/,
+        /(With your permission|[Ii]f you agree)[^.]*quick sign-in with Google.*(learns|tells Google)/,
       );
+    // The way back is said last, so it covers Google too.
+    expect(document.querySelector('.consent-long')?.textContent).toMatch(/at any time\.$/);
+    expect(document.querySelector('.consent-short')?.textContent).toMatch(/Cookie settings$/);
   });
 
   it.each([
@@ -469,6 +472,20 @@ describe('quick sign-in with Google in the cookie choice (guest sign-up PR 4.1c)
       await Promise.resolve();
     });
     expect(jar.set).toHaveBeenCalledWith('sf-consent', value, expect.anything());
+  });
+
+  it.each([
+    ['the bar', <ConsentBar key="bar" initial={null} />, 'Accept all', 'v2.p1.a0'],
+    ['the settings', <CookieSettings key="set" initial={null} />, 'Save my choice', 'v2.p0.a0'],
+  ])('keeps no answer to a question %s did not ask', async (_, shown, name, value) => {
+    // Drawn while One Tap was off or could not be read; it is on when the buyer presses.
+    withIntl(shown);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }));
+      await Promise.resolve();
+    });
+    expect(jar.set).toHaveBeenCalledWith('sf-consent', value, expect.anything());
+    expect(mustAsk(consentOf(value), false, true)).toBe(true);
   });
 
   it('has a switch of its own in the settings, off at first', async () => {

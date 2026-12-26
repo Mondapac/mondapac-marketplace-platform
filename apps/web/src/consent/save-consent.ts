@@ -31,16 +31,20 @@ import {
  * where the Market counts none. Agreeing to them keeps the link the buyer came by (`link`, from the
  * page's memory; the API checks it at checkout); refusing removes one kept before. Quick sign-in with
  * Google is kept the same way, only while it is on; refusing removes the cookie of Google's window.
+ * `google` is null when the buyer was not asked: the page was drawn while it was off. Then no answer is
+ * kept, and the bar asks later.
  */
 export async function saveConsent(
   personalization: boolean,
   analytics: boolean,
   campaigns = false,
   link: string | null = null,
-  google = false,
+  google: boolean | null = null,
 ): Promise<void> {
   if (
-    [personalization, analytics, campaigns, google].some((choice) => typeof choice !== 'boolean')
+    [personalization, analytics, campaigns, google ?? false].some(
+      (choice) => typeof choice !== 'boolean',
+    )
   ) {
     throw new TypeError('consent');
   }
@@ -56,7 +60,7 @@ export async function saveConsent(
     personalization,
     analytics: analyticsOn,
     ...(counting ? { campaigns } : {}),
-    ...(oneTap ? { google } : {}),
+    ...(oneTap && google !== null ? { google } : {}),
   };
   jar.set(CONSENT_COOKIE, consentValue(choice), {
     path: '/',
@@ -77,7 +81,7 @@ export async function saveConsent(
       (!personalization && name.startsWith(ENGAGEMENT_COOKIE_PREFIX)) ||
       (!analyticsOn && isAnalyticsCookie(name)) ||
       (!campaignsOn && name === CAMPAIGN_COOKIE) ||
-      (!(oneTap && google) && name === ONE_TAP_STATE_COOKIE);
+      (!(oneTap && google === true) && name === ONE_TAP_STATE_COOKIE);
     if (goes)
       jar.set(name, '', { path: '/', maxAge: 0, sameSite: 'lax', secure: true, httpOnly: true });
   }

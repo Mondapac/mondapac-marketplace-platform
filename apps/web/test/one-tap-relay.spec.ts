@@ -29,20 +29,23 @@ const send = async (
   upstream: typeof fetch,
   headers: Record<string, string> = {},
   method = 'POST',
+  without?: string,
 ) => {
   const log: object[] = [];
+  const all = new Headers({
+    host: 'storefront.localhost:3003',
+    origin: ORIGIN,
+    'sec-fetch-site': 'same-origin',
+    'content-type': 'application/json',
+    cookie: AGREED,
+    ...headers,
+  });
+  if (without !== undefined) all.delete(without);
   const answer = await relaySession(
     config,
     new Request(`${ORIGIN}/api/${path}`, {
       method,
-      headers: {
-        host: 'storefront.localhost:3003',
-        origin: ORIGIN,
-        'sec-fetch-site': 'same-origin',
-        'content-type': 'application/json',
-        cookie: AGREED,
-        ...headers,
-      },
+      headers: all,
       ...(method === 'GET' ? {} : { body: '{"credential":"secret.credential"}' }),
     }),
     path.split('/'),
@@ -104,10 +107,14 @@ describe('One Tap relay', () => {
     const upstream = vi.fn<typeof fetch>();
     const others: Record<string, string>[] = [
       { 'sec-fetch-site': 'cross-site' },
+      { 'sec-fetch-site': 'same-site' },
       { origin: 'https://evil.example' },
     ];
     for (const headers of others)
       expect((await send(BASE, upstream, headers)).answer.status).toBe(403);
+    // The API lets a request without these two headers through, so the relay is the only guard.
+    for (const missing of ['origin', 'sec-fetch-site'])
+      expect((await send(BASE, upstream, {}, 'POST', missing)).answer.status).toBe(403);
     expect(upstream).not.toHaveBeenCalled();
   });
 

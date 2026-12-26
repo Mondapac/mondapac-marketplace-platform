@@ -80,14 +80,51 @@ type Settings = Record<string, unknown> & {
 };
 const google = {
   comes: true,
+  /** The script is asked for and still on its way. */
+  hangs: false,
   settings: null as Settings | null,
   prompt: vi.fn(),
   cancel: vi.fn(),
   scripts: [] as HTMLScriptElement[],
 };
 
+/** The other tabs of the browser: what they say, and what this page told them. */
+let told: string[];
+class Channel {
+  static all = new Set<Channel>();
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  constructor() {
+    Channel.all.add(this);
+  }
+  postMessage(data: { news: string }) {
+    told.push(data.news);
+    for (const each of Channel.all) if (each !== this) each.onmessage?.({ data });
+  }
+  close() {
+    Channel.all.delete(this);
+  }
+}
+const otherTab = async (news: string) => {
+  act(() => {
+    for (const each of Channel.all) each.onmessage?.({ data: { from: 'other', news } });
+  });
+  await pass(50);
+};
+/** An answer of the API that comes when the test says so. */
+function later(path: string) {
+  let send: (value: Answer) => void = () => undefined;
+  answers[`POST ${path}`] = () => new Promise<Answer>((resolve) => (send = resolve));
+  return async (value: Answer) => {
+    send(value);
+    await pass(50);
+  };
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
+  told = [];
+  Channel.all.clear();
+  vi.stubGlobal('BroadcastChannel', Channel);
   nav.pathname = '/';
   popups = [];
   signedIn = false;
@@ -97,7 +134,7 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   document.documentElement.removeAttribute('data-popup');
-  Object.assign(google, { comes: true, settings: null, scripts: [] });
+  Object.assign(google, { comes: true, hangs: false, settings: null, scripts: [] });
   google.prompt.mockReset();
   google.cancel.mockReset();
   const append = document.head.append.bind(document.head);
@@ -106,6 +143,7 @@ beforeEach(() => {
     for (const node of nodes) {
       if (!(node instanceof HTMLScriptElement) || node.src !== GOOGLE_SCRIPT_SRC) continue;
       google.scripts.push(node);
+      if (google.hangs) continue;
       queueMicrotask(() => {
         if (!google.comes) {
           node.onerror?.(new Event('error'));
@@ -399,16 +437,14 @@ describe('a popup of the page wins', () => {
 
 describe('after a press in Google’s window', () => {
   it('logs in a buyer whose account is connected, and says so', async () => {
-    let answer: (value: Answer) => void = () => undefined;
-    answers[`POST ${ONE_TAP}`] = () => new Promise<Answer>((resolve) => (answer = resolve));
+    const answer = later(ONE_TAP);
     await openPage(2);
     await pressGoogle();
     expect(calls(ONE_TAP)).toEqual([{ path: ONE_TAP, body: { credential: CREDENTIAL } }]);
     const live = document.querySelector('.ot-live')!;
-    expect(live.textContent).toBe('Logging you in with Google…');
+    expect(live.textContent).toBe('Checking with Google…');
     signedIn = true;
-    answer(SIGNED_IN);
-    await pass(50);
+    await answer(SIGNED_IN);
     expect(live.textContent).toBe("You're logged in.");
     expect(dialog()).toBeNull();
     await pass(7000);
@@ -430,7 +466,9 @@ describe('after a press in Google’s window', () => {
     await press('Create account');
     expect(calls(`${ONE_TAP}/confirm`)[0]!.body).toEqual({ source: 'other', arm: 'B' });
     expect(dialog()).toBeNull();
-    expect(document.querySelector('.ot-live')!.textContent).toBe("You're logged in.");
+    expect(document.querySelector('.ot-live')!.textContent).toBe(
+      "Your account is ready. You're logged in.",
+    );
     expect(document.activeElement?.textContent).toBe('Home');
     expect(calls(`${ONE_TAP}/dismiss`)).toEqual([]);
   });
@@ -449,8 +487,62 @@ describe('after a press in Google’s window', () => {
     } else await press(how);
     await pass(50);
     expect(dialog()).toBeNull();
+    // A keyboard that was in the window goes on at the page's title.
+    expect(document.activeElement?.textContent).toBe('Home');
     expect(calls(`${ONE_TAP}/dismiss`)).toHaveLength(1);
     expect(calls(`${ONE_TAP}/confirm`)).toEqual([]);
+  });
+
+  it.each<[string, Answer, number]>([
+    ['the time was over', refused(400, 'one-tap.expired'), 0],
+    ['the address has an account', { status: 200, body: { code: 'link-required' } }, 0],
+    ['the API was away', { status: 503 }, 1],
+    ['it was too often', refused(429, 'request.throttled'), 1],
+  ])('stays closed after "Not now" while it is being made: %s', async (_, answer, dropped) => {
+    answers[`POST ${ONE_TAP}`] = CONFIRM;
+    const send = later(`${ONE_TAP}/confirm`);
+    await openPage(2);
+    await pressGoogle();
+    await press('Create account');
+    await press('Not now');
+    expect(calls(`${ONE_TAP}/dismiss`)).toEqual([]);
+    await send(answer);
+    expect(dialog()).toBeNull();
+    // What still waits in the API goes.
+    expect(calls(`${ONE_TAP}/dismiss`)).toHaveLength(dropped);
+  });
+
+  it('says so when the account was made after all, though the window was closed', async () => {
+    answers[`POST ${ONE_TAP}`] = CONFIRM;
+    const send = later(`${ONE_TAP}/confirm`);
+    await openPage(2);
+    await pressGoogle();
+    await press('Create account');
+    await press('Not now');
+    signedIn = true;
+    await send(SIGNED_IN);
+    expect(document.querySelector('.ot-live')!.textContent).toContain('Your account is ready.');
+  });
+
+  it.each([
+    ['the cart page', CONFIRM, 1],
+    ['the cart page', { status: 503 }, 0],
+    ['the open cart', CONFIRM, 1],
+  ])('puts no window over %s', async (where, answer, dropped) => {
+    const send = later(ONE_TAP);
+    const { rerender } = await openPage(2);
+    await pressGoogle();
+    if (where === 'the open cart')
+      fireEvent.click(screen.getByRole('button', { name: 'Open cart' }));
+    else {
+      nav.pathname = '/cart';
+      rerender(page());
+    }
+    await pass(50);
+    await send(answer);
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('.ot-live')!.textContent).toBe('');
+    expect(calls(`${ONE_TAP}/dismiss`)).toHaveLength(dropped);
   });
 
   it('keeps the step for another try when "Create account" did not get through', async () => {
@@ -462,8 +554,8 @@ describe('after a press in Google’s window', () => {
     expect(within(dialog()!).getByRole('alert').textContent).toMatch(/Try again in a moment/);
     answers[`POST ${ONE_TAP}/confirm`] = refused(400, 'one-tap.expired');
     await press('Create account');
-    expect(title().textContent).toBe('We could not log you in');
-    expect(dialog()!.textContent).toContain('That took too long.');
+    expect(title().textContent).toBe('That took too long');
+    expect(within(dialog()!).getByRole('button', { name: 'Log in another way' })).toBeTruthy();
   });
 
   it('sends the owner of an account to log in first, with the address filled in', async () => {
@@ -496,6 +588,10 @@ describe('after a press in Google’s window', () => {
     expect(within(dialog()!).queryByRole('button', { name: 'Log in another way' }) !== null).toBe(
       otherWay,
     );
+    // Whoever may not log in finds the way to a person.
+    expect(within(dialog()!).queryByRole('link', { name: 'Contact support' }) === null).toBe(
+      otherWay,
+    );
   });
 
   it('finds out who is here when somebody logged in meanwhile', async () => {
@@ -518,8 +614,112 @@ describe('after a press in Google’s window', () => {
   });
 });
 
+describe('something changes before the window opens', () => {
+  it('starts the whole order again: who is here, the API, then Google', async () => {
+    const send = later(`${ONE_TAP}/start`);
+    const { rerender } = await openPage(2);
+    // The start is on its way when the buyer goes to the cart.
+    nav.pathname = '/cart';
+    rerender(page());
+    await pass(50);
+    await send({ status: 200, body: { code: 'one-tap.started', nonce: 'old' } });
+    nothingOfGoogle();
+    nav.pathname = '/offers';
+    rerender(page());
+    await pass(1500);
+    expect(calls(`${ONE_TAP}/start`)).toHaveLength(2);
+    await send({ status: 200, body: { code: 'one-tap.started', nonce: 'new' } });
+    expect(google.settings).toMatchObject({ nonce: 'new' });
+  });
+
+  it('opens nothing for a buyer who logged in, or withdrew, in another tab meanwhile', async () => {
+    const send = later(`${ONE_TAP}/start`);
+    const { rerender } = await openPage(2);
+    nav.pathname = '/cart';
+    rerender(page());
+    await send({ status: 200, body: { code: 'one-tap.started', nonce: 'old' } });
+    signedIn = true;
+    nav.pathname = '/offers';
+    rerender(page());
+    await pass(1500);
+    nothingOfGoogle();
+    signedIn = false;
+    answers[`POST ${ONE_TAP}/start`] = refused(403, 'one-tap.not-allowed');
+    nav.pathname = '/deals';
+    rerender(page());
+    await pass(1500);
+    nothingOfGoogle();
+  });
+
+  it('opens nothing on a page the buyer left while Google’s script was loading', async () => {
+    const { rerender } = await openPage(2, {}, 750);
+    google.hangs = true;
+    await pass(750);
+    expect(calls(`${ONE_TAP}/start`)).toHaveLength(1);
+    nav.pathname = '/cart';
+    rerender(page());
+    await pass(3000);
+    window.google = {
+      accounts: { id: { initialize: vi.fn(), prompt: google.prompt, cancel: google.cancel } },
+    };
+    google.scripts[0]!.onload?.(new Event('load'));
+    await pass(50);
+    expect(google.prompt).not.toHaveBeenCalled();
+  });
+
+  it('takes an old window away when the page comes back', async () => {
+    await openPage(2);
+    vi.setSystemTime(Date.now() + ONE_TAP_OPEN_MS);
+    expect(google.cancel).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pageshow'));
+    expect(google.cancel).toHaveBeenCalled();
+  });
+});
+
+describe('several tabs of one browser', () => {
+  it('tells the others, and goes when another one asks', async () => {
+    const { rerender } = await openPage(2);
+    expect(told).toEqual(['asking']);
+    expect(google.cancel).not.toHaveBeenCalled();
+    await otherTab('asking');
+    expect(google.cancel).toHaveBeenCalled();
+    nav.pathname = '/offers';
+    rerender(page());
+    await pass(3000);
+    expect(google.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks no more in a tab that heard another one ask', async () => {
+    const { unmount } = await openPage(1);
+    await otherTab('asking');
+    unmount();
+    await openPage(2);
+    nothingOfGoogle();
+  });
+
+  it('closes "Create your account?" when Google was pressed elsewhere, and leaves the ticket', async () => {
+    answers[`POST ${ONE_TAP}`] = CONFIRM;
+    await openPage(2);
+    await pressGoogle();
+    expect(told).toEqual(['asking', 'pressed']);
+    // Another tab that only asks changes nothing here.
+    await otherTab('asking');
+    expect(dialog()).not.toBeNull();
+    await otherTab('pressed');
+    expect(dialog()).toBeNull();
+    expect(calls(`${ONE_TAP}/dismiss`)).toEqual([]);
+  });
+
+  it('works in a browser without such a channel', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    await openPage(2);
+    expect(google.prompt).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('withdrawing the consent', () => {
   it('loads the page anew when the script was there, and only then', async () => {
+    const cookie = vi.spyOn(document, 'cookie', 'set');
     const { rerender } = await openPage(1);
     rerender(page({ agreed: false }));
     expect(browser.reload).not.toHaveBeenCalled();
@@ -527,7 +727,23 @@ describe('withdrawing the consent', () => {
     const second = await openPage(2);
     second.rerender(page({ agreed: false }));
     expect(browser.reload).toHaveBeenCalledTimes(1);
+    expect(told.at(-1)).toBe('asking');
+    expect(cookie.mock.calls.flat().join()).toMatch(/^g_state=; Max-Age=0; Path=\//);
     expect(google.cancel).toHaveBeenCalled();
+  });
+});
+
+describe('the mark of the document', () => {
+  it('stops when a later render has none, and keeps the first nonce', async () => {
+    const off = await openPage(2, {}, 500);
+    off.rerender(page({ mark: null }));
+    await pass(3000);
+    nothingOfGoogle();
+    cleanup();
+    const { rerender } = await openPage(2, {}, 500);
+    rerender(page({ mark: { ...MARK, nonce: 'later' } }));
+    await pass(3000);
+    expect(google.scripts.map((script) => script.nonce)).toEqual(['abc123']);
   });
 });
 

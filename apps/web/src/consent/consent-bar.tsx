@@ -65,7 +65,8 @@ export function ConsentBar({
     setFailed(false);
     startTransition(async () => {
       try {
-        await saveConsent(on, on, on, pendingLink(), on);
+        // Nothing is agreed to, or refused, that this bar did not name.
+        await saveConsent(on, on, on, pendingLink(), googleAvailable ? on : null);
         forgetPendingLink();
         setDecided(true);
       } catch {
@@ -81,13 +82,12 @@ export function ConsentBar({
         <h2 id="consent-title">{t('title')}</h2>
         <p className="consent-long">
           {t(text.long)}
-          {googleAvailable ? <> {t('google')}</> : null}
+          {googleAvailable ? <> {t('google')}</> : null} {t('change')}
         </p>
         <p className="consent-short">
-          {t.rich(text.short, {
-            settings: (chunks) => <Link href="/cookies">{chunks}</Link>,
-          })}
-          {googleAvailable ? <> {t('google-short')}</> : null}
+          {t(text.short)}
+          {googleAvailable ? <> {t('google-short')}</> : null}{' '}
+          <Link href="/cookies">{t('settings')}</Link>
         </p>
         {failed ? (
           <p className="consent-error" role="alert">

@@ -6,7 +6,8 @@ import type { KeepRule } from '../storefront/page-read-cache.ts';
 import { oneTapClientIdIn } from './document-mark.ts';
 
 const PROVIDERS = 'identity/customer/social/providers';
-const keep: KeepRule = (answer) => answer.kind === 'ok';
+/** A failure is kept too: it means "off", and a slow API then holds up a page only once in a while. */
+const keep: KeepRule = () => true;
 
 /** A browser that sends Global Privacy Control never gets One Tap and is never asked about it. */
 const optedOut = (incoming: { get(name: string): string | null }): boolean =>

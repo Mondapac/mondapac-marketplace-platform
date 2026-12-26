@@ -12,7 +12,7 @@ import { PageFrame } from '../../src/shell/page-frame.tsx';
 import { StoreProvider } from '../../src/shell/store-context.tsx';
 import { loadCheckout } from '../../src/storefront/source.ts';
 
-// ?at=confirm|link|problem|failed|checking|done|bar|settings, ?rtl, ?palette=D (the other colours an admin may choose), ?long (a long address).
+// ?at=confirm|created|link|problem|expired|disabled|throttled|failed|checking|done|bar|settings, ?rtl, ?palette=D (the other colours an admin may choose), ?long (a long address).
 const q = new URLSearchParams(location.search);
 const at = q.get('at') ?? 'confirm';
 if (q.has('rtl')) document.documentElement.dir = 'rtl';
@@ -49,8 +49,14 @@ const root = {
   confirm: { code: 'confirm-needed', windowSeconds: 600 },
   failed: { code: 'confirm-needed', windowSeconds: 600 },
   link: { code: 'link-required' },
+  created: { code: 'confirm-needed', windowSeconds: 600 },
   done: { code: 'signed-in', csrfToken: 'c' },
 }[at];
+const refusal: readonly [number, string] = {
+  expired: [400, 'one-tap.expired'] as const,
+  disabled: [403, 'account.disabled'] as const,
+  throttled: [429, 'request.throttled'] as const,
+}[at] ?? [400, 'one-tap.rejected'];
 let signedIn = false;
 window.fetch = async (input, init) => {
   const path = (input as string).replace(/^\/api\//, '');
@@ -61,11 +67,15 @@ window.fetch = async (input, init) => {
       ? reply(200, { accountId: 'a1', email, displayName: 'Jo', csrfToken: 'c' })
       : reply(401, { code: 'session.invalid' });
   if (path.endsWith('/one-tap/start')) return reply(200, { code: 'one-tap.started', nonce: 'n' });
-  if (path.endsWith('/one-tap/confirm')) return reply(503);
+  if (path.endsWith('/one-tap/confirm')) {
+    if (at !== 'created') return reply(503);
+    signedIn = true;
+    return reply(200, { code: 'signed-in', csrfToken: 'c' });
+  }
   if (path.endsWith('/one-tap')) {
     if (at === 'checking') await new Promise(() => undefined);
     signedIn = at === 'done';
-    return root === undefined ? reply(400, { code: 'one-tap.rejected' }) : reply(200, root);
+    return root === undefined ? reply(refusal[0], { code: refusal[1] }) : reply(200, root);
   }
   if (path === 'customers/me/addresses') return reply(200, { addresses: [], limit: 10 });
   return reply(init?.method === 'POST' ? 204 : 404);
