@@ -2,6 +2,11 @@ import { CountFailedPayouts } from './application/use-cases/count-failed-payouts
 import { CountPayoutsToApprove } from './application/use-cases/count-payouts-to-approve.use-case';
 import { CountPayoutHolds } from './application/use-cases/count-payout-holds.use-case';
 import { CountDisputesDue } from './application/use-cases/count-disputes-due.use-case';
+import {
+  MONEY_TO_SELLERS_READER,
+  type MoneyToSellersReader,
+} from './application/ports/money-to-sellers.reader';
+import { ViewMoneyToSellers } from './application/use-cases/view-money-to-sellers.use-case';
 import { CountDisputesOpened } from './application/use-cases/count-disputes-opened.use-case';
 import { CountSellerDisputesNeedingReply } from './application/use-cases/count-seller-disputes-needing-reply.use-case';
 import { CountSellerPayoutHolds } from './application/use-cases/count-seller-payout-holds.use-case';
@@ -31,6 +36,7 @@ import { LedgerReportEntriesQuery } from './application/use-cases/ledger-report-
 import { CommissionRewardCostQuery } from './application/use-cases/commission-reward-cost.use-case';
 import { LedgerEntriesRecordedQuery } from './application/use-cases/ledger-entries-recorded.use-case';
 import { CommissionPayoutsReportingFacadeImplementation } from './presentation/commission-payouts-reporting.facade';
+import { MarketRegistry } from '../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
@@ -531,6 +537,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, policy, access }),
     },
     {
+      provide: ViewMoneyToSellers,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, MONEY_TO_SELLERS_READER, MarketRegistry],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: MoneyToSellersReader,
+        markets: MarketRegistry,
+      ) =>
+        new ViewMoneyToSellers(gate, {
+          unitOfWork,
+          counts,
+          marketOf: (market) => markets.get(market.marketId),
+        }),
+    },
+    {
       provide: COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
       inject: [
         CountFailedPayouts,
@@ -540,6 +561,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountSellerPayoutHolds,
         CountDisputesOpened,
         CountPayoutsToApprove,
+        ViewMoneyToSellers,
       ],
       useFactory: (
         failedPayouts: CountFailedPayouts,
@@ -549,6 +571,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerHolds: CountSellerPayoutHolds,
         disputesOpened: CountDisputesOpened,
         payoutsToApprove: CountPayoutsToApprove,
+        moneyToSellers: ViewMoneyToSellers,
       ) =>
         new CommissionPayoutsWorkQueueFacadeImplementation(
           failedPayouts,
@@ -558,6 +581,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerHolds,
           disputesOpened,
           payoutsToApprove,
+          moneyToSellers,
         ),
     },
     // Reporting's reads of the ledger (dashboards v2, phase 1, PR 4): rule `system`, read only.

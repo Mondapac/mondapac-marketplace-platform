@@ -70,6 +70,7 @@ export {
   CERTIFICATION_WORK_QUEUE_FACADE,
   type CertificationWorkQueueFacade,
   type ExpiringCertificates,
+  type CertificatesEnding,
   type ExpiringCertificatesQuery,
 } from './certification-work-queue.facade';
 

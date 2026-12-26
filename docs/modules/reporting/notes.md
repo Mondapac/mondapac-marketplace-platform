@@ -1408,3 +1408,17 @@ without that key gets `null` from the server for that half; one that fails leave
   automatic winner, and no price, reward or targeting from it. Say that shoppers who ask not to be tracked are not counted.
   The threshold is applied in the use case, with a test, never only on the page: a stored row can be of one account, and
   with the account's sign-up day somebody with database access could link it back (Hassan L1, accepted here).
+
+## Today so far (dashboard v3 PR 2, 2026-12-26)
+
+`marketplaceTodaySales` and `marketplaceTodayOrders` read `reporting.seller_orders` for one Market day, not the
+rollups, because a rollup has no time of day (`domain/today-so-far.ts`, `PrismaTodayReader`).
+
+- **Compared with** the same weekday last week up to the same time on the clock, not 168 hours ago: when the clocks
+  changed in between, it is 167 or 169. A time that last week skipped is read an hour later; of a time it had twice, the first counts.
+  So in the hour after a skipped one, last week's figure can step back once.
+- **Sales** are goods with tax before refunds: the GMV card for `today`. The KPI period `today` keeps its own comparison,
+  with the whole of yesterday.
+- **Orders** are seller orders paid. **First-time buyers** are distinct orders known to be the buyer's first; an unknown one is
+  not counted.
+- **No percentage** (`na`) below 5 paid seller orders on either side, nor on a base the KPI cards refuse; `naReason` says which. The values are always given.

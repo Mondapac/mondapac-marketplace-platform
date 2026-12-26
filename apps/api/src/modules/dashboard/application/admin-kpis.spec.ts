@@ -755,6 +755,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('paid-orders');
         return Promise.resolve(ok(paidOrders));
       },
+      // The "now" parts have their own answer (admin-now.spec.ts).
+      marketplaceTodaySales: () => Promise.reject(new Error('not a KPI section')),
+      marketplaceTodayOrders: () => Promise.reject(new Error('not a KPI section')),
       // Not composed by the dashboard yet (dashboards v2, PR 6 and PR 8).
       sellerNetEarnings: () => Promise.reject(new Error('not used')),
     };

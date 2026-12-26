@@ -60,6 +60,8 @@ describe('the bound work-queue sources', () => {
       pickupsUncollected: record('ordering.pickupsUncollected'),
       deliveryProblems: record('ordering.deliveryProblems'),
       costOverCap: record('ordering.costOverCap'),
+      // The dashboard's "Orders in progress", not a queue.
+      ordersInProgress: () => Promise.reject(new Error('not a queue')),
     },
     catalog: {
       claimsWithoutCertificate: record('catalog.claimsWithoutCertificate'),
@@ -86,6 +88,8 @@ describe('the bound work-queue sources', () => {
       productCertificates: record('certification.productCertificates'),
       // A dashboard number of the KPI answer, not a work queue.
       expiringCertificates: () => Promise.reject(new Error('not a queue')),
+      // The dashboard's "Next 7 days", not a work queue.
+      certificatesEnding: () => Promise.reject(new Error('not a queue')),
     },
     payments: {
       failedWebhooks: record('payments.failedWebhooks'),
@@ -101,6 +105,8 @@ describe('the bound work-queue sources', () => {
       sellerPayoutHolds: record('commissionPayouts.sellerPayoutHolds'),
       // A dashboard number of the KPI answer, not a work queue.
       disputesOpened: () => Promise.reject(new Error('not a queue')),
+      // The dashboard's "Money to sellers", not a work queue.
+      moneyToSellers: () => Promise.reject(new Error('not a queue')),
     },
     reviews: {
       sellerUnanswered: record('reviews.sellerUnanswered'),

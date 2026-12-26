@@ -500,6 +500,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX seller_orders_market_id_ready_deadline_open_idx ON ordering.seller_orders USING btree (market_id, ready_deadline_at) WHERE ((ready_deadline_at IS NOT NULL) AND (ready_at IS NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
   'ordering.seller_orders_market_id_collect_deadline_open_idx':
     "CREATE INDEX seller_orders_market_id_collect_deadline_open_idx ON ordering.seller_orders USING btree (market_id, collect_deadline_at) WHERE ((collect_deadline_at IS NOT NULL) AND (cancelled_at IS NULL) AND (fulfilment = 'to-ship'::text))",
+  // The dashboard's Orders in progress: paid parts still to ship, and those on their way.
+  'ordering.seller_orders_market_id_open_to_ship_idx':
+    "CREATE INDEX seller_orders_market_id_open_to_ship_idx ON ordering.seller_orders USING btree (market_id, order_id) INCLUDE (accepted_at, ready_at, delivery_method) WHERE ((fulfilment = 'to-ship'::text) AND (paid_at IS NOT NULL) AND (cancelled_at IS NULL) AND (refunded_in_full = false))",
+  'ordering.seller_orders_market_id_shipped_idx':
+    "CREATE INDEX seller_orders_market_id_shipped_idx ON ordering.seller_orders USING btree (market_id, order_id) WHERE ((fulfilment = 'shipped'::text) AND (paid_at IS NOT NULL))",
   // The admin Shipments and Invoices lists: paid seller orders, and the to-ship working tabs.
   'ordering.seller_orders_market_id_paid_at_id_idx':
     'CREATE INDEX seller_orders_market_id_paid_at_id_idx ON ordering.seller_orders USING btree (market_id, paid_at DESC, id DESC) WHERE (paid_at IS NOT NULL)',

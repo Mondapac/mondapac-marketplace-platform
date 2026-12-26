@@ -112,6 +112,7 @@ import {
   type WalletWorkQueueFacade,
 } from '../wallet';
 import { VIEWER_PERMISSIONS, type ViewerPermissions } from './application/ports/viewer-permissions';
+import { ViewAdminAhead } from './application/use-cases/view-admin-ahead.use-case';
 import {
   ViewAdminWorkQueue,
   type DashboardDependencies,
@@ -125,6 +126,11 @@ import { SELLER_MAP_SOURCE, type SellerMapSource } from './application/ports/sel
 import { SELLER_MAP_TIMEOUT_MS } from './application/seller-map-flow';
 import { OpenMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
 import { ViewSellerMapTotals } from './application/use-cases/view-seller-map-totals.use-case';
+import {
+  NOW_TIMEOUT_MS,
+  ViewAdminNow,
+  type AdminNowDependencies,
+} from './application/use-cases/view-admin-now.use-case';
 import { ViewSellerTasks } from './application/use-cases/view-seller-tasks.use-case';
 import { WorkQueueCache } from './application/work-queue-cache';
 import { WORK_QUEUE_TIMEOUT_MS } from './application/work-queue-flow';
@@ -725,6 +731,65 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         reporting: ReportingKpiFacade,
       ) => new type(gate, { viewer, source, sellers, reporting, timeoutMs: SELLER_MAP_TIMEOUT_MS }),
     })),
+    {
+      provide: ViewAdminNow,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        REPORTING_KPI_FACADE,
+        ORDERING_WORK_QUEUE_FACADE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        reporting: ReportingKpiFacade,
+        ordering: OrderingWorkQueueFacade,
+        clock: Clock,
+      ) => {
+        const deps: AdminNowDependencies = {
+          viewer,
+          reporting,
+          ordering,
+          clock,
+          timeoutMs: NOW_TIMEOUT_MS,
+        };
+        return new ViewAdminNow(gate, deps);
+      },
+    },
+    {
+      provide: ViewAdminAhead,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
+        MARKETING_REPORT_FACADE,
+        PROMOTIONS_REPORTING_FACADE,
+        CERTIFICATION_WORK_QUEUE_FACADE,
+        CLOCK,
+        MarketRegistry,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        payouts: CommissionPayoutsWorkQueueFacade,
+        marketing: MarketingReportFacade,
+        promotions: PromotionsReportingFacade,
+        certification: CertificationWorkQueueFacade,
+        clock: Clock,
+        markets: MarketRegistry,
+      ) =>
+        new ViewAdminAhead(gate, {
+          viewer,
+          payouts,
+          marketing,
+          promotions,
+          certification,
+          clock,
+          zoneOf: (market) => markets.get(market.marketId).timezone,
+          timeoutMs: KPI_TIMEOUT_MS,
+        }),
+    },
     { provide: WorkQueueCache, useFactory: () => new WorkQueueCache() },
     ...[ViewAdminWorkQueue, ViewSellerTasks].map((type) => ({
       provide: type,
