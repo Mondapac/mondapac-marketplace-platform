@@ -157,6 +157,11 @@ import {
   type SubjectKeyService,
 } from '../../src/platform/subject-keys/subject-key-service';
 import {
+  ONE_TAP_TOKEN_REPOSITORY,
+  type OneTapTicket,
+  type OneTapTokenRepository,
+} from '../../src/modules/identity/application/ports/one-tap-token.repository';
+import {
   EMAIL_SIGN_IN_CODE_REPOSITORY,
   type EmailSignInCodeRepository,
 } from '../../src/modules/identity/application/ports/email-sign-in-code.repository';
@@ -333,6 +338,9 @@ export class IdentityFakes {
   throttlesDown = false;
   /** Provider identities (social sign-in) by "market|provider|subject". */
   readonly externalIdentities = new Map<string, ExternalIdentity & { marketId: string }>();
+  /** One Tap: used nonces and confirm tickets by "market|hash". */
+  readonly oneTapNonces = new Map<string, Temporal.Instant>();
+  readonly oneTapTickets = new Map<string, OneTapTicket>();
   /** Where accounts were created, by `market|account`. */
   readonly signUpSources = new Map<string, SignUpSource & { day: string }>();
   /**
@@ -350,6 +358,10 @@ export class IdentityFakes {
     /** Runs during an exchange: what happens while the provider answers. */
     onExchange: (() => void) | null;
     readonly exchanges: { code: string; codeVerifier: string; nonce: string }[];
+    /** The Market's One Tap switch; off unless a test turns it on. */
+    oneTap: boolean;
+    /** Every One Tap credential the fake was asked to verify, with the nonce it had to carry. */
+    readonly credentials: { credential: string; nonce: string }[];
   } = {
     name: 'google',
     configured: false,
@@ -358,6 +370,8 @@ export class IdentityFakes {
     failure: null,
     onExchange: null,
     exchanges: [],
+    oneTap: false,
+    credentials: [],
   };
 
   /** The Seller sign-up switch of every Market; these tests create sellers through sign-up. */
@@ -379,6 +393,10 @@ export class IdentityFakes {
     this.provider.failure = null;
     this.provider.onExchange = null;
     this.provider.exchanges.length = 0;
+    this.provider.oneTap = false;
+    this.provider.credentials.length = 0;
+    this.oneTapNonces.clear();
+    this.oneTapTickets.clear();
     this.accounts.clear();
     this.emailChangeNotices.clear();
     this.emailMarkRows.length = 0;
@@ -1943,6 +1961,27 @@ export class IdentityFakes {
     },
   };
 
+  readonly oneTapTokenRepository: OneTapTokenRepository = {
+    useNonce: (market, _provider, nonceHash, keptUntil) => {
+      const key = `${market.marketId}|${hex(nonceHash)}`;
+      if (this.oneTapNonces.has(key)) return Promise.resolve(false);
+      this.oneTapNonces.set(key, keptUntil);
+      return Promise.resolve(true);
+    },
+    addTicket: (market, ticketHash, ticket) => {
+      this.oneTapTickets.set(`${market.marketId}|${hex(ticketHash)}`, ticket);
+      return Promise.resolve();
+    },
+    findTicket: (market, ticketHash, now) => {
+      const ticket = this.oneTapTickets.get(`${market.marketId}|${hex(ticketHash)}`);
+      const live = ticket !== undefined && Temporal.Instant.compare(ticket.expiresAt, now) > 0;
+      return Promise.resolve(live ? ticket : null);
+    },
+    dropTicket: (market, ticketHash) =>
+      Promise.resolve(this.oneTapTickets.delete(`${market.marketId}|${hex(ticketHash)}`)),
+    purgeExpired: () => Promise.resolve(0),
+  };
+
   /** The admin's switches; `bind` is what settings' binding module calls at start. */
   readonly signInSwitches: SignInMethodSwitches & SignInSwitchesBinding = {
     switchedOn: () => Promise.resolve(this.provider.switchedOn ? [this.provider.name] : []),
@@ -1961,6 +2000,21 @@ export class IdentityFakes {
       return Promise.resolve(
         this.provider.failure === null ? ok(this.provider.identity) : err(this.provider.failure),
       );
+    },
+    oneTapClientId: (_market, provider) =>
+      this.provider.configured && this.provider.oneTap && provider === 'google'
+        ? 'client-123.apps.googleusercontent.com'
+        : null,
+    verifyCredential: (_market, _provider, credential, nonce) => {
+      this.provider.credentials.push({ credential, nonce });
+      const { subject, email } = this.provider.identity;
+      if (this.provider.failure !== null) return Promise.resolve(err(this.provider.failure));
+      // The real adapter reads the nonce from the signed token; here the credential ends with it.
+      if (email === null || !credential.endsWith(`.${nonce}`)) {
+        return Promise.resolve(err('provider.rejected' as const));
+      }
+      const deadFrom = Temporal.Now.instant().add({ minutes: 11 });
+      return Promise.resolve(ok({ subject, email, deadFrom }));
     },
   };
 
@@ -2861,6 +2915,8 @@ export class IdentityFakes {
       .useValue(this.secrets)
       .overrideProvider(PASSWORD_HASHER)
       .useValue(this.hasher)
+      .overrideProvider(ONE_TAP_TOKEN_REPOSITORY)
+      .useValue(this.oneTapTokenRepository)
       .overrideProvider(EXTERNAL_IDENTITY_REPOSITORY)
       .useValue(this.externalIdentityRepository)
       .overrideProvider(SIGN_UP_SOURCE_REPOSITORY)

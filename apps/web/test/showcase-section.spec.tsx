@@ -86,8 +86,8 @@ describe('showcase section', () => {
     expect(list.tagName).toBe('OL');
     expect(container.querySelectorAll('.sc-n')).toHaveLength(2);
     expect(container.querySelector('.sc-n')?.getAttribute('aria-hidden')).toBe('true');
-    // Price with "including GST" stays in the ranked list.
-    expect(container.querySelector('.gst')?.textContent).toBe('including GST');
+    // Price with "incl. any GST" stays in the ranked list.
+    expect(container.querySelector('.gst')?.textContent).toBe('incl. any GST');
   });
 
   it('draws a plain list, not numbered, when no place is a rank (fallback)', () => {

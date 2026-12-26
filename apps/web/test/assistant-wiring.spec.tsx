@@ -737,7 +737,7 @@ describe('product and store rows', () => {
     expect(struck?.textContent).toContain('A$14.00');
     expect(within(log).getByText('Special price,', { exact: false })).toBeTruthy();
     expect(within(log).getByText('From NZ$8.00')).toBeTruthy();
-    expect(within(log).getAllByText('including GST').length).toBeGreaterThan(0);
+    expect(within(log).getAllByText('incl. any GST').length).toBeGreaterThan(0);
     // No price for the card without one, and the badge styles follow the product page.
     const goat = within(log).getByText('Goat curry cut').closest('li')!;
     expect(goat.textContent).not.toMatch(/\$/);

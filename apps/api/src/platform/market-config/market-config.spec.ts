@@ -3153,6 +3153,14 @@ describe('identity.socialSignIn', () => {
     });
     expect(() => load({})).toThrow(/socialSignIn needs emailCode/);
   });
+
+  it('has Google One Tap as a switch of the Market: off in AU, on in the synthetic Market', () => {
+    const configs = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
+    const oneTap = (code: string) =>
+      configs.get(testMarketId(code))!.identity.socialSignIn?.google?.oneTap;
+    expect(oneTap('AU')).toBe(false);
+    expect(oneTap('ZZ')).toBe(true);
+  });
 });
 
 describe('store credit at checkout (marketing 3.1)', () => {

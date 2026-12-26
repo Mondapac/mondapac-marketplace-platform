@@ -252,7 +252,7 @@ export interface ShowcaseConfig {
   readonly rows: number | null;
   readonly colour: ShowcaseColour;
   readonly cardSize: (typeof CARD_SIZES)[number];
-  /** Product content only: which details a card shows. Price and "Including GST" always show. */
+  /** Product content only: which details a card shows. Price and "incl. any GST" always show. */
   readonly card: Readonly<Record<CardDetail, boolean>> | null;
   readonly devices: (typeof SHOWCASE_DEVICES)[number];
   /**

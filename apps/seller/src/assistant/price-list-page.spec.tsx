@@ -135,7 +135,7 @@ function routes(extra: Route = () => undefined, preview: 'accepted' | 'held' = '
 }
 const readList = async () => {
   paste('x');
-  fireEvent.click(screen.getByLabelText('These prices include GST'));
+  fireEvent.click(screen.getByLabelText('These prices include any GST'));
   fireEvent.click(readButton());
   await screen.findByRole('heading', { name: 'Price list result' });
 };
@@ -201,7 +201,7 @@ describe('the price list page', () => {
     expect(readButton().hasAttribute('disabled')).toBe(true);
     paste('SKU\tPrice\nA\t7');
     expect(readButton().hasAttribute('disabled')).toBe(true);
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     expect(readButton().hasAttribute('disabled')).toBe(false);
   });
 
@@ -209,7 +209,7 @@ describe('the price list page', () => {
     routes();
     mount();
     paste('SKU\tPrice\nA\t7');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     fireEvent.click(readButton());
     await screen.findByRole('heading', { name: 'Price list result' });
     const [method, path, body, csrf] = callsOf('POST', 'price-lists')[0] as [
@@ -238,7 +238,7 @@ describe('the price list page', () => {
     );
     mount();
     paste('x');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     fireEvent.click(readButton());
     await screen.findByText('2 changes are ready to save');
     await screen.findByText(/couldn't be shown/);
@@ -538,7 +538,7 @@ describe('the price list page', () => {
     });
     mount();
     paste('x');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     fireEvent.click(readButton());
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
@@ -612,7 +612,7 @@ describe('reading a picture or PDF (seller assistant phase 4)', () => {
     withFeatures(['price-list', 'photo-pdf']);
     mount();
     await screen.findByText('Read a photo or PDF');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     pickPhoto();
     await screen.findByRole('heading', { name: 'Check the table' });
     expect(screen.getByText('Read by AI')).toBeTruthy();
@@ -655,7 +655,7 @@ describe('reading a picture or PDF (seller assistant phase 4)', () => {
     }));
     mount();
     await screen.findByText('Read a photo or PDF');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     pickPhoto();
     await screen.findByText('That PDF is password protected. Save a copy without the password.');
     expect(screen.queryByRole('heading', { name: 'Check the table' })).toBeNull();
@@ -665,7 +665,7 @@ describe('reading a picture or PDF (seller assistant phase 4)', () => {
     withFeatures(['price-list', 'photo-pdf']);
     mount();
     await screen.findByText('Read a photo or PDF');
-    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    fireEvent.click(screen.getByLabelText('These prices include any GST'));
     pickPhoto();
     await screen.findByRole('heading', { name: 'Check the table' });
     routes((method, path) =>

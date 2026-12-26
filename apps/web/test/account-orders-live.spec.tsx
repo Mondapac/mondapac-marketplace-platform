@@ -242,7 +242,9 @@ describe('order page', () => {
     expect(within(page).getByText('Halal Corner')).toBeTruthy();
     expect(within(page).getByText('Lamb mince, 500 g')).toBeTruthy();
     expect(within(page).getByText('Jo Citizen: 1 Main St, Kedron QLD 4031')).toBeTruthy();
-    expect(within(page).getByText('Prices include GST. Includes A$3.41 GST.')).toBeTruthy();
+    expect(
+      within(page).getByText('Prices include any GST. GST in this order: A$3.41.'),
+    ).toBeTruthy();
     expect(within(page).queryByRole('button', { name: 'Cancel order' })).toBeNull();
   });
 

@@ -1240,7 +1240,7 @@
                 "question": "Do prices include GST?",
                 "answer": [
                   {
-                    "text": "Yes. All prices include GST. Delivery is priced for each seller before you pay."
+                    "text": "Yes. Prices include any GST the seller charges. Delivery is priced for each seller before you pay."
                   }
                 ]
               },
@@ -1796,7 +1796,7 @@
                   ],
                   [
                     {
-                      "text": "Clear prices. Prices include GST, and you see each seller's minimum order and delivery fee before you pay."
+                      "text": "Clear prices. Prices include any GST the seller charges, and you see each seller's minimum order and delivery fee before you pay."
                     }
                   ],
                   [
@@ -1912,7 +1912,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Prices include GST. A \"was\" price must be a price you really charged for a reasonable time before the offer. Don't create false urgency."
+                    "text": "Prices include any GST the seller charges. A \"was\" price must be a price you really charged for a reasonable time before the offer. Don't create false urgency."
                   }
                 ]
               },

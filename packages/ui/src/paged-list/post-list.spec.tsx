@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PagedSuperList } from './paged-super-list.tsx';
 import { payloadOf } from './saved.tsx';
@@ -155,4 +156,73 @@ it('starts again at the first page, with nothing ticked, when the body changes',
   rerender(list('today'));
   await waitFor(() => expect(asked().at(-1)![2]).toMatchObject({ period: 'today', page: 1 }));
   expect(box().checked).toBe(false);
+});
+
+it('asks once when each answer gives the page a new config, and again when the source changes', async () => {
+  function Page({ area }: { readonly area: string }) {
+    const [, setAnswered] = useState<unknown>(null);
+    return (
+      <PagedSuperList
+        config={{ ...config, postBody: { area } }}
+        paging="pages"
+        accountId="a"
+        marketId="ZZ"
+        csrfToken="t"
+        onAnswer={(answer) => setAnswered({ answer })}
+        runtime={runtime}
+      />
+    );
+  }
+  const { rerender } = render(<Page area="a-1" />);
+  await screen.findByText('one');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(asked()).toHaveLength(1);
+  rerender(<Page area="a-2" />);
+  await waitFor(() => expect(asked()).toHaveLength(2));
+  expect(asked()[1]?.[2]).toMatchObject({ area: 'a-2' });
+});
+
+it('says that the rows on show may be old when a later read fails', async () => {
+  const page = (refreshKey: number) => (
+    <PagedSuperList
+      config={config}
+      paging="pages"
+      accountId="a"
+      marketId="ZZ"
+      refreshKey={refreshKey}
+      runtime={runtime}
+    />
+  );
+  const { rerender } = render(page(0));
+  await screen.findByText('one');
+  callApi.mockResolvedValue({ ok: false, failure: { status: 429, code: 'request.throttled' } });
+  rerender(page(1));
+  await screen.findByText('not-updated');
+  expect(screen.queryByText('error.unavailable')).toBeNull();
+  expect(screen.getByText('one')).toBeTruthy();
+});
+
+it.each([
+  ['address', { endpoint: 'things/other' }, 'things/other?'],
+  ['parameters of the tab', { tabParams: () => ({ language: 'fa' }) }, 'language=fa'],
+])('asks a GET list again when the %s changes', async (_name, change, part) => {
+  const plain: { postBody?: unknown } & PagedListConfig<Row> = { ...config };
+  delete plain.postBody;
+  const page = (over: Partial<PagedListConfig<Row>>) => (
+    <PagedSuperList
+      config={{ ...plain, ...over }}
+      paging="pages"
+      accountId="a"
+      marketId="ZZ"
+      runtime={runtime}
+    />
+  );
+  const reads = () => callApi.mock.calls.map(([, path]) => String(path));
+  const { rerender } = render(page({}));
+  await screen.findByText('one');
+  rerender(page({}));
+  expect(reads()).toHaveLength(1);
+  rerender(page(change));
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  expect(reads()[1]).toContain(part);
 });

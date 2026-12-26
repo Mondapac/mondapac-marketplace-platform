@@ -39,14 +39,14 @@ const fill = async (page) => {
   await page
     .getByLabel('Paste your list')
     .fill('SKU\tName\tPrice\tStock\nRICE-5\tBasmati rice\t19.90\t40');
-  await page.getByLabel('These prices include GST').check();
+  await page.getByLabel('These prices include any GST').check();
 };
 const read = async (page) => {
   await fill(page);
   await page.getByRole('button', { name: 'Read the list' }).click();
 };
 const pickPhoto = async (page) => {
-  await page.getByLabel('These prices include GST').check();
+  await page.getByLabel('These prices include any GST').check();
   await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
     name: 'list.png',
     mimeType: 'image/png',

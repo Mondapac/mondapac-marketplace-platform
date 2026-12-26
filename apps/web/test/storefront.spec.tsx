@@ -98,7 +98,7 @@ describe('home page', () => {
     renderStore();
     const card = screen.getAllByRole('article')[0]!;
     expect(within(card).getByText('A$24.90')).toBeTruthy();
-    expect(within(card).getByText('including GST')).toBeTruthy();
+    expect(within(card).getByText('incl. any GST')).toBeTruthy();
     expect(within(card).getByRole('img', { name: 'Halal certified' })).toBeTruthy();
   });
 
