@@ -3,20 +3,25 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { creditKey, creditModeFor, type CreditMode } from '../domain/credit';
 import type { CreditRecord, ReferralRecord } from '../domain/credit';
+import { ReferralPointsEarned } from '../domain/events';
 import type { PromotionRecord } from '../domain/promotion';
 import {
   cappedReward,
   monthStart,
   referralCouponKey,
   rewardsCost,
+  type PointsPrice,
   type ReferralCouponReward,
   type ReferralReward,
+  type ReferralSide,
   type ReferralTermsRecord,
 } from '../domain/referral-terms';
 import { couponRefusal, forgetGone, grantCouponInUnit, type CouponTerms } from './coupon-flow';
 import { publishCreditChanges, type ChangedCredit } from './credit-events';
+import type { InvitePointsNow } from './ports/invite-points';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
 import type { UsageRecord } from './ports/promotion.repository';
+import type { ReferralPointsRecord } from './ports/referral-points.repository';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { locked } from './shared';
@@ -89,6 +94,8 @@ export function payFor(
   settings: PromotionsSettings,
   facts: Pick<DeliveredSellerOrderFacts, 'testOrder'>,
   now: Temporal.Instant,
+  /** What points are worth now; null: as at publishing. */
+  price: PointsPrice | null,
 ): ReferralPay | null {
   const limits = settings.rules.referral ?? null;
   if (limits === null || (own ?? promotion).currency !== settings.currency) return null;
@@ -101,8 +108,8 @@ export function payFor(
   if (own !== null) {
     const mode = modeOf(own.testMode);
     if (mode === 'SKIP') return null;
-    const referrer = cappedReward(own.referrer, limits.maxRewardMinor);
-    const referee = cappedReward(own.referee, limits.maxRewardMinor);
+    const referrer = cappedReward(own.referrer, limits.maxRewardMinor, price);
+    const referee = cappedReward(own.referee, limits.maxRewardMinor, price);
     return {
       mode,
       referrer,
@@ -126,7 +133,7 @@ export function payFor(
   const mode = modeOf(promotion.testMode);
   if (mode === 'SKIP') return null;
   const credit = (creditMinor: bigint) =>
-    cappedReward({ creditMinor, coupon: null }, limits.maxRewardMinor);
+    cappedReward({ creditMinor, coupon: null, points: null }, limits.maxRewardMinor, null);
   return {
     mode,
     referrer: credit(promotion.reward.amount),
@@ -151,7 +158,7 @@ export async function erasedOf(
   return erased;
 }
 
-const NO_REWARD: ReferralReward = { creditMinor: null, coupon: null };
+const NO_REWARD: ReferralReward = { creditMinor: null, coupon: null, points: null };
 
 /** The same for those who are still there: what a deleted account would get is nobody's cost. Null: nobody is left to pay. */
 export function payThoseThere(
@@ -223,6 +230,10 @@ export const couponsOf = (
 ): readonly ReferralCouponReward[] =>
   [pay.referrer.coupon, pay.referee.coupon].flatMap((coupon) => (coupon === null ? [] : [coupon]));
 
+/** Whether one of the two gets points. */
+export const givesPoints = (pay: Pick<ReferralPay, ReferralSide>): boolean =>
+  pay.referrer.points !== null || pay.referee.points !== null;
+
 /** Why a coupon of a reward cannot be given now; null when it can. */
 export function rewardCouponRefusal(
   promotion: PromotionRecord | null,
@@ -265,6 +276,7 @@ export async function shortageOf(
   settings: PromotionsSettings,
   { promotion, newest }: ReferralProgram,
   pay: ReferralPay,
+  points: InvitePointsNow,
   now: Temporal.Instant,
 ): Promise<'BUDGET_USED' | 'REWARD_UNAVAILABLE' | null> {
   const { market } = context;
@@ -280,6 +292,10 @@ export async function shortageOf(
     monthStart(now, settings.timeZone),
   );
   if (used + pay.costMinor > newest.monthlyBudgetMinor) return 'BUDGET_USED';
+  // Points of a program that is off are not given silently. A test gives none.
+  if (givesPoints(pay) && pay.mode === 'REAL' && !(points.known && points.open)) {
+    return 'REWARD_UNAVAILABLE';
+  }
   const coupons = couponsOf(pay);
   if (coupons.length > 0 && !deps.codeCrypto.available) return 'REWARD_UNAVAILABLE';
   // Locked in id order: two units never wait on each other in a circle, and nobody changes the
@@ -318,10 +334,33 @@ const couponEnd = (
   return last !== null && last.epochMilliseconds < end.epochMilliseconds ? last : end;
 };
 
+/** Tells loyalty of the points that were just promised, in the same unit. */
+async function publishPoints(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  promised: readonly ReferralPointsRecord[],
+  causedBy?: Id<'event'>,
+): Promise<void> {
+  if (promised.length === 0) return;
+  await deps.outbox.append(
+    context,
+    promised.map(({ id, referralId, side, accountId, points, createdAt }) =>
+      ReferralPointsEarned.record({
+        aggregateId: id,
+        aggregateVersion: 1,
+        occurredAt: createdAt,
+        payload: { earnedId: id, referralId, side, accountId, points },
+      }),
+    ),
+    causedBy,
+  );
+}
+
 /**
  * Gives both rewards in the unit that marks the referral rewarded: the coupons at once, the credits
- * as PENDING rows for the wallet call after the unit. In test mode the credits are only noted and no
- * coupon is made. Answers the credits; a coupon that cannot be made fails the whole unit.
+ * as PENDING rows for the wallet call after the unit, and the points as an event loyalty gives them
+ * from. In test mode the credits are only noted, and no coupon and no points are given. Answers the
+ * credits; a coupon that cannot be made fails the whole unit.
  */
 export async function reserveRewards(
   deps: PromotionsDependencies,
@@ -351,6 +390,7 @@ export async function reserveRewards(
   ];
   const credits: CreditRecord[] = [];
   const reserved: ChangedCredit[] = [];
+  const promised: ReferralPointsRecord[] = [];
   for (const { kind, key, recipient, reward } of sides) {
     if (reward.creditMinor !== null) {
       const credit: CreditRecord = {
@@ -394,8 +434,21 @@ export async function reserveRewards(
       const given = await grantCouponInUnit(deps, context, settings, terms, null);
       if (!given.ok) return err(null);
     }
+    if (reward.points !== null && !record) {
+      const earned = {
+        id: deps.ids.next<'ReferralPoints'>(),
+        referralId: referral.id,
+        side: key,
+        accountId: recipient,
+        points: reward.points.count,
+        createdAt: now,
+      };
+      const inserted = await deps.referralPoints.insert(market, earned);
+      if (inserted === 'inserted') promised.push(earned);
+    }
   }
   await publishCreditChanges(deps, context, reserved, causedBy);
+  await publishPoints(deps, context, promised, causedBy);
   return ok(credits);
 }
 

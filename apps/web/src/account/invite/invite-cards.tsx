@@ -11,12 +11,12 @@ import type { MyInvites, ReceivedInvite } from './invite-api.ts';
 /** How the buyer's invites stand. No friend is named, and nothing says why a reward waits. */
 export function InviteCounts({ invites }: { readonly invites: MyInvites }) {
   const t = useTranslations('account.invite');
-  const { moneyOf } = useInviteWords();
-  const { waiting, rewarded, maxRewarded, earned } = invites;
+  const { sumOf } = useInviteWords();
+  const { waiting, rewarded, maxRewarded, earned, earnedPoints } = invites;
   const counts = [
     ['waiting', waiting],
     ['rewarded', rewarded],
-    ['earned', moneyOf(earned)],
+    ['earned', sumOf(earned, earnedPoints)],
     ['left', Math.max(0, maxRewarded - rewarded)],
   ] as const;
   return (
@@ -46,7 +46,7 @@ export function ReceivedCard({
   const t = useTranslations('account.invite.received');
   const locale = useLocale();
   const { marketTimezone } = useAccount();
-  const { rewardOf, couponTermsOf, orderOf } = useInviteWords();
+  const { rewardOf, termsOf, orderOf } = useInviteWords();
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (focus) heading.current?.focus();
@@ -56,7 +56,7 @@ export function ReceivedCard({
     marketTimezone === null || expiresAt === null
       ? null
       : formatInstantDay(expiresAt, locale, true, marketTimezone);
-  const terms = couponTermsOf(reward);
+  const terms = termsOf(reward);
   return (
     <section className="rw-side ivp-got" aria-labelledby="ivp-got-h">
       <h2 id="ivp-got-h" ref={heading} tabIndex={-1}>
@@ -140,7 +140,7 @@ export function InvitesFailed({
 /** The invites on the Rewards page: what one gives, how they stand, and the way to the page. */
 export function InviteCard({ invites }: { readonly invites: MyInvites }) {
   const t = useTranslations('account.invite');
-  const { moneyOf } = useInviteWords();
+  const { worthOf } = useInviteWords();
   const isFull = invites.rewarded >= invites.maxRewarded;
   return (
     <section className="ac-card" aria-labelledby="ivp-card-h">
@@ -156,8 +156,8 @@ export function InviteCard({ invites }: { readonly invites: MyInvites }) {
         {isFull
           ? t('full', { count: invites.maxRewarded })
           : t('card-body', {
-              give: moneyOf(invites.friend.reward.total),
-              get: moneyOf(invites.mine.total),
+              give: worthOf(invites.friend.reward),
+              get: worthOf(invites.mine),
             })}
       </p>
       {invites.code === null ? (

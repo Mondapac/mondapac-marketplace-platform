@@ -104,14 +104,14 @@ export function PointsStepCard({
 export function InviteStepCard({ invites }: { readonly invites: MyInvites }) {
   const { t } = useRewardWords();
   const invite = useTranslations('account.invite');
-  const { moneyOf } = useInviteWords();
+  const { worthOf } = useInviteWords();
   return (
     <section className="rw-side" aria-labelledby="rw-next-h">
       <p className="rw-kicker">{t('next')}</p>
       <h2 id="rw-next-h" tabIndex={-1}>
-        {invite('step-title', { get: moneyOf(invites.mine.total) })}
+        {invite('step-title', { get: worthOf(invites.mine) })}
       </h2>
-      <p>{invite('step-body', { give: moneyOf(invites.friend.reward.total) })}</p>
+      <p>{invite('step-body', { give: worthOf(invites.friend.reward) })}</p>
       <Link className="btn" href="/account/invite">
         {invite('step-button')}
       </Link>

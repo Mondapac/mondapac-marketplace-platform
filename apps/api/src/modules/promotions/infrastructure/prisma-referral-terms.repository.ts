@@ -13,12 +13,18 @@ const rewardOf = (
   promotionId: string | null,
   amountMinor: bigint | null,
   days: number | null,
+  points: number | null,
+  pointsWorthMinor: bigint | null,
 ): ReferralReward => ({
   creditMinor,
   coupon:
     promotionId === null || amountMinor === null
       ? null
       : { promotionId: promotionId as Id<'Promotion'>, amountMinor, days },
+  points:
+    points === null || pointsWorthMinor === null
+      ? null
+      : { count: points, worthMinor: pointsWorthMinor },
 });
 
 const toRecord = (row: Row): ReferralTermsRecord => ({
@@ -37,12 +43,16 @@ const toRecord = (row: Row): ReferralTermsRecord => ({
     row.referrerCouponPromotionId,
     row.referrerCouponAmountMinor,
     row.referrerCouponDays,
+    row.referrerPoints,
+    row.referrerPointsWorthMinor,
   ),
   referee: rewardOf(
     row.refereeCreditMinor,
     row.refereeCouponPromotionId,
     row.refereeCouponAmountMinor,
     row.refereeCouponDays,
+    row.refereePoints,
+    row.refereePointsWorthMinor,
   ),
   publishedAt: Temporal.Instant.fromEpochMilliseconds(row.publishedAt.getTime()),
   publishedBy: row.publishedByAccountId as Id<'Account'>,
@@ -107,10 +117,14 @@ export class PrismaReferralTermsRepository implements ReferralTermsRepository {
           referrerCouponPromotionId: referrer.coupon?.promotionId ?? null,
           referrerCouponAmountMinor: referrer.coupon?.amountMinor ?? null,
           referrerCouponDays: referrer.coupon?.days ?? null,
+          referrerPoints: referrer.points?.count ?? null,
+          referrerPointsWorthMinor: referrer.points?.worthMinor ?? null,
           refereeCreditMinor: referee.creditMinor,
           refereeCouponPromotionId: referee.coupon?.promotionId ?? null,
           refereeCouponAmountMinor: referee.coupon?.amountMinor ?? null,
           refereeCouponDays: referee.coupon?.days ?? null,
+          refereePoints: referee.points?.count ?? null,
+          refereePointsWorthMinor: referee.points?.worthMinor ?? null,
           publishedAt: new Date(record.publishedAt.epochMilliseconds),
           publishedByAccountId: record.publishedBy,
         },
