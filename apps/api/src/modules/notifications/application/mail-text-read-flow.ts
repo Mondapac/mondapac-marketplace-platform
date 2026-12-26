@@ -30,6 +30,7 @@ import {
 } from '../domain/mail-text';
 import { changedParts, textOrDefault, type ChangedPart } from './mail-text-words';
 import { draftView, type DraftView } from './mail-text-draft-flow';
+import { fittingText } from './mail-text-publish-flow';
 import {
   editorOf,
   invalid,
@@ -63,11 +64,18 @@ export interface MailTextSummary {
   readonly stateId: string | null;
   readonly mail: Pick<MailDefinition, 'name' | 'recipient' | 'topic' | 'family'>;
   readonly sentWhen: string;
+  /** The subject that is sent; null while the mail has no typed parts. */
+  readonly subject: string | null;
+  /** What a change of the draft names. */
+  readonly version: number;
   readonly editability: MailEditability;
   readonly isEdited: boolean;
   readonly hasDraft: boolean;
   readonly attention: MailTextAttention['reason'] | null;
+  /** The last change, of a draft too. */
   readonly changedAt: Temporal.Instant | null;
+  /** Null: nobody, or an admin who cannot be named any more. */
+  readonly changedByName: string | null;
 }
 
 export interface MailTextListView {
@@ -91,22 +99,32 @@ export async function listMailTexts(
   if (!read.ok) return read;
   const keyOf = (mailId: string, stateId: string | null) => `${mailId} ${stateId ?? ''}`;
   const rows = new Map(read.value.map((row) => [keyOf(row.mailId, row.stateId), row]));
+  const authors = [...new Set(read.value.map(({ changedBy }) => changedBy))];
+  const names = authors.length === 0 ? null : await deps.actors.labelsOf(context, authors);
   const mails = (Object.keys(MAILS) as RegisteredMailId[]).flatMap((mailId) => {
     const mail = mailDefinition(mailId);
     const states = mail.states ?? [{ id: null, sentWhen: mail.sentWhen }];
     return states.map(({ id: stateId, sentWhen }): MailTextSummary => {
       const row = rows.get(keyOf(mailId, stateId));
       const { name, recipient, topic, family } = mail;
+      const own = defaultMailTexts(mailId, stateId);
+      const published = row?.published ?? null;
+      const edited =
+        own === null || published === null ? null : fittingText({ mailId, stateId }, published);
+      const subject = own?.parts.find(({ type }) => type === 'subject') ?? null;
       return {
         mailId,
         stateId,
         mail: { name, recipient, topic, family },
         sentWhen,
+        subject: subject === null ? null : (edited?.text.texts[subject.id] ?? subject.text),
+        version: row?.version ?? 0,
         editability: editabilityOf(mailId, mail),
         isEdited: row !== undefined && row.published !== null,
         hasDraft: row !== undefined && row.draft !== null,
         attention: attentionOf({ mailId, stateId }, row?.published ?? null)?.reason ?? null,
         changedAt: row?.changedAt ?? null,
+        changedByName: row === undefined ? null : (names?.get(row.changedBy)?.displayName ?? null),
       };
     });
   });

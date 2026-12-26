@@ -41,10 +41,10 @@ export class MemoryMailTexts implements MailTextAdminRepository {
   create(
     market: MarketContext,
     { id, mailId, stateId, draft }: Parameters<MailTextAdminRepository['create']>[1],
-    { at }: MailTextWrite,
+    { at, by }: MailTextWrite,
   ) {
     if (this.lost()) return Promise.resolve(false);
-    const row = { version: 1, revision: 0, published: null, changedAt: at };
+    const row = { version: 1, revision: 0, published: null, changedAt: at, changedBy: by };
     this.rows.set(this.key(market, id), { id, mailId, stateId, draft, ...row });
     return Promise.resolve(true);
   }
@@ -52,34 +52,40 @@ export class MemoryMailTexts implements MailTextAdminRepository {
     market: MarketContext,
     { id, version }: Pick<MailTextRow, 'id' | 'version'>,
     change: Partial<MailTextRow>,
-    at: Temporal.Instant,
+    { at, by }: MailTextWrite,
   ) {
     const row = this.rows.get(this.key(market, id));
     if (this.lost() || row === undefined || row.version !== version) return Promise.resolve(false);
-    this.rows.set(this.key(market, id), { ...row, ...change, version: version + 1, changedAt: at });
+    this.rows.set(this.key(market, id), {
+      ...row,
+      ...change,
+      version: version + 1,
+      changedAt: at,
+      changedBy: by,
+    });
     return Promise.resolve(true);
   }
   setDraft(
     market: MarketContext,
     row: Pick<MailTextRow, 'id' | 'version'>,
     draft: StoredMailText | null,
-    { at }: MailTextWrite,
+    write: MailTextWrite,
   ) {
-    return this.write(market, row, { draft }, at);
+    return this.write(market, row, { draft }, write);
   }
   async setPublished(
     market: MarketContext,
     row: Pick<MailTextRow, 'id' | 'version'>,
     published: StoredMailText | null,
     keepsDraft: boolean,
-    { at }: MailTextWrite,
+    write: MailTextWrite,
   ) {
     const revision = ((await this.findById(market, row.id))?.revision ?? 0) + 1;
     return this.write(
       market,
       row,
       { published, revision, ...(keepsDraft ? {} : { draft: null }) },
-      at,
+      write,
     );
   }
   async emptyPublished(market: MarketContext, write: MailTextWrite) {

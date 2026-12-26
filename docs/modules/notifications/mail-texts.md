@@ -94,12 +94,12 @@ without states.
 
 | Route                                    | Key             | What it does                                                                                    |
 | ---------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------- |
-| `GET /`                                  | `view`          | Every mail and state with `editability`, `isEdited`, `hasDraft`, `attention`                    |
+| `GET /`                                  | `view`          | Every mail and state with `editability`, `subject`, `version`, `isEdited`, `hasDraft`, `attention`, `changedByName`                    |
 | `GET /:mail?state=`                      | `view`          | The default's parts, the text in force, the draft with its problems, `version`, `lastChanged`   |
 | `GET /:mail/history?state=&before=`      | `view`          | Who changed the text in force, when, the note, and the words before and after; 20 a page        |
 | `PUT /:mail/draft`                       | `edit`          | Saves any words and answers what is wrong with them                                             |
 | `POST /:mail/draft/reset`                | `edit`          | Writes the default in the draft; a publish of it puts the mail back on its default              |
-| `POST /:mail/draft/restore`              | `edit`          | Writes a revision of the history in the draft                                                   |
+| `POST /:mail/draft/restore`              | `edit`          | Writes a revision of the history in the draft; one of an older default says so (`isBaseChanged`)                                                   |
 | `POST /:mail/draft/discard`              | `edit`          | Throws the draft away                                                                           |
 | `POST /:mail/publish`                    | `publish`, code | Puts the draft in force                                                                         |
 | `POST /return-all`                       | `publish`, code | The emergency return: every mail back on its default at once                                    |
@@ -112,18 +112,20 @@ without states.
   written against (`-default-changed`: save it again), whether it changes something, `small-fix` (refused when a slot or a
   paragraph changes), ten publishes an hour for one admin, and last the two-step code. The code is for
   `publishSubject` of the draft: mail, state, version and a hash of the words. A changed draft needs another code.
+- **The hourly limit** is counted without a lock, so publishes sent at the same moment can pass it by a few. Each needs a two-step code of its own.
 - **"Keep my text"** after the default changed: save the same words again and publish them. They then stand against the new default.
 - **Second look**: a publish opens a review in Admin Inbox › System requests (kind `notifications.mail-text`, area `content`, high
-  risk) when the Market reviews that area, which is off by default. A rejection puts the text before it back; the draft stays. Who
-  rejects needs the publish key too.
+  risk) when the Market reviews that area, which is off by default. A rejection puts the text before it back, or the default
+  while the switch is off; the draft stays. Who rejects needs the publish key too, and the text it puts back counts for that admin's
+  hourly limit.
 - **Emergency return**: works while the switch is off, has no hourly limit, empties misfits as well, and keeps the drafts.
 - **Told**: every admin with the publish key, the author too, gets the mail `notifications.mail-text-changed` (at most once) and a panel notice
   (`admin.mail-text-changed`). The return of every mail is told once. Neither has a word of the text.
 - **Events**: `notifications.mail-text-changed.v1` (one per text, also in a return) and `notifications.mail-texts-returned.v1`. They
   carry the row, never the mail's id, the words or a person.
 - **Audit**: `notifications.mail-text.draft-saved`, `.draft-discarded`, `.published` and `notifications.mail-texts.returned`, with versions and codes only.
-- **Switch**: Market configuration `notifications.mailTexts.editing`, off when it is missing. Off, nothing can be published; what is
-  in force is still sent.
+- **Switch**: Market configuration `notifications.mailTexts.editing`, off when it is missing. Off, no new words come in force
+  (a rejected review puts the default back); what is in force is still sent.
 
 ## Translations
 
@@ -161,12 +163,14 @@ without states.
 - **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed only for the
   topic `security`: decide for the `account` mails with a code or link (confirm email, confirm email change, existing
   account, invitations), and lock their safety lines.
-- **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
-  `version` too, so accept a version greater than the last one, not the next one. The event names the row only: read the mail,
-  state and words from `mail_texts` through a facade method of `notifications`. A `small-fix` keeps the translations.
+- **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Events come in any
+  order, and drafts raise `version` too. So keep the last handled `revision` (it has no gaps); on an event read every revision after it up to the
+  current one, and keep the translations only when every one of them is a `small-fix`. The event names the row only. `notifications`' own
+  subscriber reads the row and its revisions, and calls a system method of the `languages` facade, as `syncPageTexts`
+  does: `languages` never imports `notifications`.
 - **1.5 and 1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
   allow-list (`apps/admin/src/server/bff.ts`) with its guard test, the name of the email and a link to the panel notice (`textId`), and the
-  page to `subjectHref` of System requests. Switch `mailTexts.editing` on only when the page and 1.3 are live.
+  page to `subjectHref` of System requests. The list has the subject only of mails with typed parts. Switch `mailTexts.editing` on only when the page and 1.3 are live.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
 

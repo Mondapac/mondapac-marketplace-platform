@@ -39,12 +39,29 @@ export interface ContentProblem {
 
 /** The links of a mail are its buttons; a web address in a text is what a fake mail has. */
 const ADDRESS =
-  /:\/\/|www\.|@|[^\s.]\.\p{L}[\p{L}\p{M}]+|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:\bdot|\s\.)\s*(?:com|net|org|au|shop|store|app|info|link|site|online|co|io|me)\b|[([]\s*(?:at|dot)\s*[)\]]|\b(?:whats\s?app|telegram|we\s?chat|messenger|viber)\b/iu;
-/** Six digits or more, however they are grouped: a phone, card or account number. */
-const LONG_NUMBER = /\d(?:[\s().-]{0,3}\d){5,}/u;
+  /:\/\/|www\.|@|[^\s.]\.\p{L}[\p{L}\p{M}]+|\b\d{1,3}(?:\.\d{1,3}){3}\b|\bdot\b|\s\.\s*(?:com|net|org|au|shop|store|app|info|link|site|online|co|io|me)\b|\.\s+(?:com|net|org|au|io)\b|[([{]\s*(?:at|\.)\s*[)\]}]|\b(?:whats\s?app|telegram|we\s?chat|messenger|viber)\b/iu;
+/** The endings that are words too: a sentence starts with a capital, a cut web address does not. */
+const CUT_ADDRESS = /\.\s+(?:shop|store|app|info|link|site|online|co|me)\b/u;
+/** Six digits or more, whatever stands between them: a phone, card or account number. */
+const LONG_NUMBER = /\d(?:[^\p{L}\p{N}]{0,3}\d){5,}/u;
+/** "9:00 - 17:30" is no number. */
+const TIME_RANGE = /\b(?:[01]?\d|2[0-3]):[0-5]\d\s?[-\u2013]\s?(?:[01]?\d|2[0-3]):[0-5]\d\b/gu;
+const holdsAddress = (text: string): boolean =>
+  ADDRESS.test(text) || CUT_ADDRESS.test(text) || LONG_NUMBER.test(text.replace(TIME_RANGE, 'x'));
 const MARKUP = /[<>]|&(?:#\w+|\w+);|\]\(/u;
-/** The letters left when the accents are taken off; the few that do not come apart are named. */
-const ENGLISH_LETTER = /^[a-zæœøßłđðþ]$/iu;
+/** Control, format and private characters, and what is drawn as nothing (Hangul fillers, blank Braille). */
+export const HIDDEN =
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+
+/** The letters left when the accents are taken off. One that does not come apart (\u00f8) hides a word. */
+const ENGLISH_LETTER = /^[a-z]$/iu;
+/** Every other sign a text may have; emoji too, but not the ones that are letters in a box or a ring. */
+const PLAIN_SIGN =
+  /[\s.,;:!?'"()[\]{}<>@&%/\\|+*#=_~^`\u2010-\u2015\u2018-\u201f\u2022\u2026\u00b0\u00b7\u00d7\p{Sc}\p{Emoji_Modifier}-]/u;
+const EMOJI = /\p{Extended_Pictographic}/u;
+const BOXED_LETTER = /[\u00a9\u00ae\u2100-\u214f\u2460-\u24ff\u3200-\u32ff\u{1f100}-\u{1f2ff}]/u;
+const isPlainSign = (sign: string): boolean =>
+  PLAIN_SIGN.test(sign) || (EMOJI.test(sign) && !BOXED_LETTER.test(sign));
 const BRAND = /monda[\s._-]?pa[ck]+/giu;
 
 /** Payment details and one-time codes nobody ever has to name in a mail. */
@@ -83,7 +100,16 @@ const SECRETS = compileBlockedTerms([
   'log in details',
   'sign in details',
   'sign-in details',
+  // The pickup code is "the four digits" too.
+  'digit',
+  'digits',
+  'number',
+  'numbers',
+  'numeral',
+  'numerals',
 ]);
+/** Numbers that are no secret. */
+const KNOWN_NUMBER = /\b(?:order|tracking) numbers?\b/gu;
 const ASKS = compileBlockedTerms([
   'answer',
   'ask',
@@ -250,7 +276,9 @@ const DIGIT_AS_LETTER: Readonly<Record<string, string>> = { 3: 'e', 4: 'a', 5: '
 
 /** The ways the words of a text can be read: as written, and with its disguises taken off. */
 function readingsOf(text: string): readonly string[] {
-  const plain = foldForBlockedTerms(text.replace(SLOT, ' ')).replace(/[‘’]/gu, "'");
+  const plain = foldForBlockedTerms(text.replace(SLOT, ' '))
+    .replace(/[‘’]/gu, "'")
+    .replace(KNOWN_NUMBER, 'reference');
   const joined = plain
     .replace(APART, (letters) => letters.replace(/[\s._*-]/gu, ''))
     .replace(/(?<=\p{L})[3457]|[3457](?=\p{L})/gu, (digit) => DIGIT_AS_LETTER[digit]!);
@@ -306,19 +334,17 @@ function problemsAlone(sentence: Sentence, isMarketing: boolean): readonly Conte
   const codes: ContentProblemCode[] = [];
   const outsideSlots = text.replace(SLOT, ' ');
   // Invisible characters are refused as such (`edited-text.ts`).
-  const letters =
-    outsideSlots
-      .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
-      .normalize('NFC')
-      .match(/[\p{L}\p{M}\p{N}]/gu) ?? [];
+  const signs = [...outsideSlots.normalize('NFC')].filter((sign) => !HIDDEN.test(sign));
   if (
-    letters.some(
-      (letter) => !/[0-9]/u.test(letter) && !ENGLISH_LETTER.test(letter.normalize('NFD')[0]!),
+    signs.some((sign) =>
+      /[\p{L}\p{M}\p{N}]/u.test(sign)
+        ? !/[0-9]/u.test(sign) && !ENGLISH_LETTER.test(sign.normalize('NFD')[0]!)
+        : !isPlainSign(sign),
     )
   ) {
     codes.push('content.letters');
   }
-  if (ADDRESS.test(filled) || LONG_NUMBER.test(filled)) codes.push('content.address');
+  if (holdsAddress(filled)) codes.push('content.address');
   if (MARKUP.test(outsideSlots)) codes.push('content.markup');
   if ([...outsideSlots.matchAll(BRAND)].some(([name]) => name !== 'Mondapac')) {
     codes.push('content.brand');
@@ -348,7 +374,7 @@ function problemsTogether(
   }
   if (anyHolds(DISMISSALS, own) && anyHolds(WARNINGS, own)) codes.push('content.warning-undone');
   const words = own.map(({ text }) => text).join(' ');
-  if (ADDRESS.test(words.replace(SLOT, 'x'))) codes.push('content.address');
+  if (holdsAddress(words.replace(SLOT, 'x'))) codes.push('content.address');
   if (holdsTogether(REPLIES, own)) codes.push('content.reply');
   if (!isMarketing && holdsTogether(ADVERTISING, own)) codes.push('content.advertising');
   if (hasClaimWord(words.replace(SLOT, ' '))) {

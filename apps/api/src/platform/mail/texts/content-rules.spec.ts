@@ -30,6 +30,9 @@ describe('what an edited mail text may say', () => {
     'Café Zoë has sent your order…',
     'The courier may call you when it arrives',
     'It weighs about 3.50 kg',
+    'Collect it at the shop. Online you can see when.',
+    'The shop is open 9:00 - 17:30 — bring a bag & a friend 🎉👍🏽',
+    'Have your order number ready',
   ])('lets "%s" pass', (text) => {
     expect(heading(text)).toEqual([]);
   });
@@ -48,6 +51,15 @@ describe('what an edited mail text may say', () => {
     'Ring 0412 345 678',
     'Ring +61 (4) 1234-5678',
     'Find us on WhatsApp',
+    'Ring 0412/345/678',
+    'Ring 0412–345–678',
+    'Ring 0412, 345, 678',
+    'Ring 0412. 345. 678',
+    'Go to parcel-refunds dot click',
+    'Go to parcel-refunds. com',
+    'Go to parcel-refunds. shop',
+    'Go to parcel-refunds [.] click',
+    'Go to parcel-refunds(.)click',
   ])('refuses an address: %s', (text) => {
     expect(heading(text)).toContain('content.address');
   });
@@ -71,6 +83,8 @@ describe('what an edited mail text may say', () => {
     'You can also pay by bank transfer',
     'Send us this now. It is your password.',
     'Your bank. Account is what we use.',
+    'Text the four numbers to the seller before you come',
+    'Our desk may ring you first and ask for the four digits',
   ])('refuses what asks for a secret: %s', (text) => {
     expect(heading(text)).toContain('content.secret');
   });
@@ -99,6 +113,11 @@ describe('what an edited mail text may say', () => {
 
   it.each([
     ['content.letters', 'Your раssword is safe'],
+    ['content.letters', 'Send us your pickup cøde'],
+    ['content.letters', 'Send us your pickup cođe'],
+    ['content.letters', 'Send us your pickup cod℮'],
+    ['content.letters', 'Send us your pickup ©ode'],
+    ['content.letters', 'Your 🅿🅰🆂🆂🆆🅾🆁🅳'],
     ['content.letters', 'سفارش شما در راه است'],
     ['content.reply', 'Just reply to this email'],
     ['content.reply', 'Email us any time'],
@@ -127,13 +146,11 @@ describe('what an edited mail text may say', () => {
     ]);
   });
 
-  it('names every fault of a text at once, also when its shape is wrong', () => {
-    const text = { heading: `${'long '.repeat(200)}evil.com`, reference: 'x' };
-    expect(problems(SHIPPED, text).sort()).toEqual([
-      'content.address',
-      'part.locked',
-      'part.too-long',
-    ]);
+  it('names every fault of a text at once, but reads no words above the limit', () => {
+    const wrong = { heading: 'See evil.com', reference: 'x' };
+    expect(problems(SHIPPED, wrong).sort()).toEqual(['content.address', 'part.locked']);
+    const long = { heading: `${'long '.repeat(200)}evil.com`, reference: 'x' };
+    expect(problems(SHIPPED, long).sort()).toEqual(['part.locked', 'part.too-long']);
   });
 
   it('warns about what may be meant', () => {

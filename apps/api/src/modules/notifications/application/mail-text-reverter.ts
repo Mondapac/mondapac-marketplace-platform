@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type {
@@ -13,7 +14,8 @@ import { fittingText, putInForce } from './mail-text-publish-flow';
 /**
  * Puts back the text before a publish that a second admin rejected, or that its author withdrew. It runs
  * in the open unit of that decision. Who decides must hold the publish key too. A text before that no
- * longer fits its mail gives way to the default. The draft stays as it is.
+ * longer fits its mail gives way to the default, and so does any text while the Market has the editing off.
+ * The draft stays as it is.
  */
 export class MailTextReverter implements SystemChangeReverter {
   constructor(private readonly deps: MailTextDependencies) {}
@@ -39,13 +41,20 @@ export class MailTextReverter implements SystemChangeReverter {
     const id = parseId<'MailText'>(request.subjectRef);
     const row = id.ok ? await deps.texts.findById(market, id.value) : null;
     if (row === null) return 'gone';
-    if (row.revision !== request.after.revision) return 'changed-since';
+    // The words decide, not the revision: a later publish that was withdrawn puts these words back under a
+    // new revision, and the review of them must still be able to take them out.
+    const { revision } = request.after;
+    const judged =
+      typeof revision === 'number' ? await deps.texts.revision(market, row.id, revision) : null;
+    if (judged === null || !isDeepStrictEqual(judged.text, row.published)) return 'changed-since';
     const before = request.before.revision;
     const kept =
       typeof before === 'number' && before > 0
         ? await deps.texts.revision(market, row.id, before)
         : null;
-    const text = fittingText(row, kept?.text ?? null);
+    const text = deps.policy.isMailTextEditingOn(market)
+      ? fittingText(row, kept?.text ?? null)
+      : null;
     const reverted = await putInForce(
       deps,
       context,

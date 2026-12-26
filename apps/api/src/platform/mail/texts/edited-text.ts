@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { keepsSlots } from './compose-mail';
 import {
+  HIDDEN,
   contentProblems,
   contentWarnings,
   type ContentProblemCode,
@@ -92,10 +93,6 @@ export const defaultFingerprint = (texts: MailTexts): string =>
   createHash('sha256')
     .update(JSON.stringify(texts.parts.map(({ id, type, text }) => [id, type, text])))
     .digest('hex');
-
-/** Control, format and private characters, and what is drawn as nothing (Hangul fillers, blank Braille). */
-const HIDDEN =
-  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null {
   if (text.trim() === '') return 'part.blank';
@@ -278,10 +275,11 @@ export function checkEditedText(
   const parsed = editedText.safeParse(stored);
   if (!parsed.success) return refuse('text.unreadable');
   const edited = withEdit(texts, parsed.data);
-  const problems = [
-    ...problemsOf(mail, texts, parsed.data),
-    ...contentProblems(writtenParts(texts, edited), texts.family === 'marketing'),
-  ];
+  const faults = problemsOf(mail, texts, parsed.data);
+  // Words above the limit are not read: they cost time, and have to be cut first.
+  const problems = faults.some(({ code }) => code === 'part.too-long')
+    ? faults
+    : [...faults, ...contentProblems(writtenParts(texts, edited), texts.family === 'marketing')];
   return problems.length > 0
     ? { fits: false, problems }
     : { fits: true, texts: edited, edit: parsed.data };

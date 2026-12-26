@@ -29,6 +29,7 @@ export interface MailTextRow {
   readonly published: StoredMailText | null;
   readonly draft: StoredMailText | null;
   readonly changedAt: Temporal.Instant;
+  readonly changedBy: Id<'Account'>;
 }
 
 export interface StoredMailText {

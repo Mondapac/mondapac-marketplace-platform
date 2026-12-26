@@ -150,6 +150,16 @@ export async function putInForce(
 /** The most bytes of words a review carries; its own limit is 10,240 for both sides. */
 const MAX_REVIEW_BYTES = 9000;
 
+/** The longest text one value of a review may have. */
+const MAX_REVIEW_TEXT = 500;
+/** A longer one is shown in pieces. */
+function reviewText(words: string | null): string | null | readonly string[] {
+  const signs = [...(words ?? '')];
+  return signs.length <= MAX_REVIEW_TEXT
+    ? words
+    : [signs.slice(0, MAX_REVIEW_TEXT).join(''), signs.slice(MAX_REVIEW_TEXT).join('')];
+}
+
 /** What the second admin sees; the reverter reads the revisions. Long texts are left to the history. */
 export function reviewValues(
   row: Pick<MailTextRow, 'mailId' | 'stateId' | 'revision'>,
@@ -159,7 +169,7 @@ export function reviewValues(
     email: row.mailId,
     state: row.stateId,
     revision,
-    texts: Object.fromEntries(changes.map((change) => [change.part, change[words]])),
+    texts: Object.fromEntries(changes.map((change) => [change.part, reviewText(change[words])])),
   });
   const values = { before: side(row.revision, 'before'), after: side(row.revision + 1, 'after') };
   return Buffer.byteLength(JSON.stringify(values)) <= MAX_REVIEW_BYTES

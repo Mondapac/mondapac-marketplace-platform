@@ -70,6 +70,14 @@ export class MailTextSummaryBody {
   family!: string;
   @ApiProperty({ description: 'Completes "Sent …".' })
   sentWhen!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The subject that is sent; null while the email has no typed parts.',
+  })
+  subject!: string | null;
+  @ApiProperty({ description: 'Name it in a change of the draft. 0 before the first draft.' })
+  version!: number;
   @ApiProperty({ enum: EDITABILITY })
   editability!: MailEditability;
   @ApiProperty({ description: 'An edited text is in force.' })
@@ -85,6 +93,8 @@ export class MailTextSummaryBody {
   attention!: 'misfit' | 'default-changed' | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' })
   changedAt!: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  changedByName!: string | null;
 }
 
 export class MailTextListBody {
@@ -326,11 +336,14 @@ export const mailTextListBody = ({ isEditingOn, mails }: MailTextListView): Mail
     topic: item.mail.topic,
     family: item.mail.family,
     sentWhen: item.sentWhen,
+    subject: item.subject,
+    version: item.version,
     editability: item.editability,
     isEdited: item.isEdited,
     hasDraft: item.hasDraft,
     attention: item.attention,
     changedAt: item.changedAt?.toString() ?? null,
+    changedByName: item.changedByName,
   })),
 });
 

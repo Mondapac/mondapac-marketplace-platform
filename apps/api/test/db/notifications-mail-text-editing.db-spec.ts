@@ -158,15 +158,21 @@ describe.each(TEST_MARKETS)('editing mail texts in market %s (database)', (code)
     expect(emptied).not.toContain(untouched.id);
   });
 
-  it('waits for a publish under way and takes that text out too', async () => {
+  it.each([
+    ['a text in force', 1],
+    ['the first text of a mail', 0],
+  ])('waits for a publish of %s under way and takes it out too', async (_, before) => {
     const row = await drafted();
-    await unit(() => texts.setPublished(market, row, words('One'), true, write));
+    if (before === 1) {
+      await unit(() => texts.setPublished(market, row, words('One'), true, write));
+    }
+    const version = row.version + before;
     let commit!: () => void;
     let locked!: () => void;
     const held = new Promise<void>((resolve) => (commit = resolve));
     const isLocked = new Promise<void>((resolve) => (locked = resolve));
     const publishing = unit(async () => {
-      await texts.setPublished(market, { ...row, version: 2 }, words('Two'), true, write);
+      await texts.setPublished(market, { ...row, version }, words('Two'), true, write);
       locked();
       await held;
     });
@@ -177,8 +183,13 @@ describe.each(TEST_MARKETS)('editing mail texts in market %s (database)', (code)
     });
     setTimeout(commit, 200);
     await publishing;
-    expect(await returning).toMatchObject({ version: 4, revision: 3 });
+    expect(await returning).toMatchObject({
+      version: version + 2,
+      revision: before + 2,
+    });
     // The unit of the return was rolled back; leave nothing in force for the other suites.
-    await unit(() => texts.setPublished(market, { ...row, version: 3 }, null, false, write));
+    await unit(() =>
+      texts.setPublished(market, { ...row, version: version + 1 }, null, false, write),
+    );
   });
 });

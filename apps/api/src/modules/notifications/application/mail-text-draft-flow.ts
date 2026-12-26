@@ -35,6 +35,9 @@ export type SaveDraftInput = MailTextKey & {
   readonly source: DraftSource;
 };
 
+/** A NUL or half a surrogate pair, as JSON writes them: PostgreSQL's jsonb refuses both. */
+const UNSTORABLE = /(?<!\\)(?:\\\\)*\\u(?:0000|d[89a-f])/i;
+
 /** A saved draft and what stands between it and the reader of the mail. */
 export interface DraftView {
   readonly version: number;
@@ -79,9 +82,9 @@ export async function saveDraft(
   const written = source.from === 'written' ? parseEditedText(source.text) : null;
   if (source.from === 'written') {
     if (written === null) return err(invalid('text', 'format'));
-    if (Buffer.byteLength(JSON.stringify(written)) > MAX_DRAFT_BYTES) {
-      return err(invalid('text', 'length'));
-    }
+    const json = JSON.stringify(written);
+    if (Buffer.byteLength(json) > MAX_DRAFT_BYTES) return err(invalid('text', 'length'));
+    if (UNSTORABLE.test(json)) return err(invalid('text', 'format'));
   }
   const fromRevision = source.from === 'history' ? source.revision : null;
   if (source.from === 'history' && !isVersion(fromRevision)) {
@@ -93,12 +96,15 @@ export async function saveDraft(
     const row = await deps.texts.find(market, mailId, stateId);
     if ((row?.version ?? 0) !== expectedVersion) return err({ code: 'notifications.conflict' });
     let text = written ?? defaultEdit(texts);
+    let baseFingerprint = defaultFingerprint(texts);
     if (isVersion(fromRevision)) {
       const kept = row === null ? null : await deps.texts.revision(market, row.id, fromRevision);
       if (kept === null) return err({ code: 'notifications.mail-text-not-found' });
       text = textOrDefault(kept.text, texts);
+      // Written against an older default: the admin looks at it before it can be published again.
+      baseFingerprint = kept.text?.baseFingerprint ?? baseFingerprint;
     }
-    const draft = { text, baseFingerprint: defaultFingerprint(texts) };
+    const draft = { text, baseFingerprint };
     const id = row?.id ?? deps.ids.next<'MailText'>();
     const saved =
       row === null

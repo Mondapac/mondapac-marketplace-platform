@@ -4,7 +4,7 @@ import { MAIL_TEXT_ACTIONS, MAIL_TEXT_CHANGE_KINDS } from './mail-text';
 /**
  * The text in force of a mail changed: an admin published one, or the mail went back to the code's text.
  * The aggregate is the row of the text; a reader asks for the mail and its words. The version of the aggregate also rises with a
- * draft, so a reader accepts any version above the last one.
+ * draft, so a reader goes by the revision, which has no gaps. Events come in any order.
  */
 export const MailTextChangedEvent = defineEvent({
   type: 'notifications.mail-text-changed.v1',

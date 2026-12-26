@@ -36,6 +36,7 @@ const ROW = {
   draftParts: true,
   draftBaseFingerprint: true,
   changedAt: true,
+  changedByAccountId: true,
 } as const;
 
 type StoredRow = Prisma.NotificationsMailTextGetPayload<{ select: typeof ROW }>;
@@ -50,6 +51,7 @@ const toRow = (row: StoredRow): MailTextRow => ({
   published: storedText(row.publishedParts, row.publishedBaseFingerprint),
   draft: storedText(row.draftParts, row.draftBaseFingerprint),
   changedAt: instant(row.changedAt),
+  changedBy: row.changedByAccountId as Id<'Account'>,
 });
 
 const toRevision = (row: StoredRevision): MailTextRevision => ({
@@ -174,32 +176,25 @@ export class PrismaMailTextAdminRepository implements MailTextAdminRepository {
   }
 
   async emptyPublished(market: MarketContext, { at, by }: MailTextWrite) {
-    const inForce = { marketId: market.marketId, publishedParts: { not: Prisma.DbNull } };
+    const { marketId } = market;
+    const ids = await this.texts(market).findMany({
+      where: { marketId },
+      select: { id: true },
+      // One order for everybody who locks several rows.
+      orderBy: { id: 'asc' },
+    });
     const emptied: MailTextInForce[] = [];
-    const idsInForce = () =>
-      this.texts(market).findMany({
-        where: inForce,
-        select: { id: true },
-        // One order for everybody who locks several rows.
-        orderBy: { id: 'asc' },
+    for (const { id } of ids) {
+      // Changes nothing, but locks the row whatever it holds: it waits for a publish under way, also the
+      // first one of a mail, which a search for texts in force would not see.
+      await this.texts(market).updateMany({
+        where: { marketId, id },
+        data: { version: { increment: 0 } },
       });
-    // The update waits for a publish under way and then takes that text out too. The second look finds the
-    // first text of a mail that came in force meanwhile.
-    for (let look = 0; look < 2; look += 1) {
-      for (const { id } of await idsInForce()) {
-        const { count } = await this.texts(market).updateMany({
-          where: { ...inForce, id },
-          data: {
-            publishedParts: Prisma.DbNull,
-            publishedBaseFingerprint: null,
-            version: { increment: 1 },
-            revision: { increment: 1 },
-            changedAt: date(at),
-            changedByAccountId: by,
-          },
-        });
-        const row = count === 0 ? null : await this.findById(market, id as Id<'MailText'>);
-        if (row !== null) emptied.push(row);
+      const row = await this.findById(market, id as Id<'MailText'>);
+      if (row === null || row.published === null) continue;
+      if (await this.setPublished(market, row, null, true, { at, by })) {
+        emptied.push({ ...row, version: row.version + 1, revision: row.revision + 1 });
       }
     }
     return emptied;

@@ -241,11 +241,15 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         [text, '0'],
         [{ from: 'written', text: 'words' }, 0],
         [{ from: 'written', text: { texts: large, removed: [], added: [] } }, 0],
+        [{ from: 'written', text: words(SHIPPED, { heading: 'a\0b' }) }, 0],
+        [{ from: 'written', text: words(SHIPPED, { heading: 'a\ud800' }) }, 0],
         [{ from: 'history', revision: 'x' }, 0],
       ] as const) {
         expect(codeOf(await save(source, version))).toBe('validation.failed');
       }
       expect(texts.rows.size).toBe(0);
+      // A backslash and emoji are words like any other.
+      expect(codeOf(await write('a\\u0000 \u{1f389}', 0))).toBe('ok');
     });
 
     it('takes the words of the default and of the history into the draft', async () => {
@@ -520,6 +524,19 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       expect(outbox.events).toHaveLength(3);
       expect(audit.entries.at(-1)).toMatchObject({ after: { requestId: id(0x99), revision: 3 } });
       expect(await revert()).toBe('changed-since');
+      // The second publish is gone, so the review of the first can take its words out again.
+      expect(await revert(admin, first)).toBe('reverted');
+      expect((await view()).published).toBeNull();
+    });
+
+    it('puts no edited text in force while the Market has the editing off', async () => {
+      await write('One', 0);
+      await publish(1);
+      await write('Two', 2);
+      await publish(3);
+      isOn = false;
+      expect(await revert()).toBe('reverted');
+      expect((await view()).published).toBeNull();
     });
 
     it('leaves a draft alone, and gives way to the default for a text that no longer fits', async () => {
@@ -551,6 +568,15 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       expect(await reverter.describe(admin, [subjectRef, 'x'])).toEqual(
         new Map([[subjectRef, `Email: ${MAILS[SHIPPED].name}`]]),
       );
+    });
+
+    it('looks again at a text of the history that was written against another default', async () => {
+      await write('One', 0);
+      await publish(1);
+      const [kept] = texts.history.values();
+      kept![0] = { ...kept![0]!, text: { ...kept![0]!.text!, baseFingerprint: 'b'.repeat(64) } };
+      await save({ from: 'history', revision: 1 }, 2);
+      expect((await view()).draft!.isBaseChanged).toBe(true);
     });
 
     it('leaves words out of a review that would be too large', () => {
@@ -585,8 +611,16 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         isEdited: true,
         hasDraft: true,
         attention: 'misfit',
+        version: 3,
+        subject: words(SHIPPED).texts.subject,
+        changedByName: 'Ada',
       });
-      expect(shown(CART)).toMatchObject({ isEdited: false, attention: null, changedAt: null });
+      expect(shown(CART)).toMatchObject({
+        isEdited: false,
+        attention: null,
+        changedAt: null,
+        version: 0,
+      });
       expect(shown('identity.mail.reset-password.admin')!.editability).toBe('view-only');
     });
 
@@ -598,6 +632,7 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         published: null,
         draft: null,
         changedAt: T0,
+        changedBy: id(0xbb),
       });
       for (let revision = 1; revision <= HISTORY_PAGE + 5; revision += 1) {
         const text = {
