@@ -53,6 +53,10 @@ const CREDENTIAL_MAX_AGE_SECONDS = 10 * 60;
 const KEYS_TTL_MS = 60 * 60 * 1000;
 /** An unknown `kid` fetches the keys again at most this often (key rotation). */
 const KEYS_REFETCH_MS = 60 * 1000;
+/** After a failed fetch of the keys, the next one waits this long: anyone can send a credential. */
+const KEYS_RETRY_MS = 10 * 1000;
+/** The longest One Tap credential; also where the request's own body limit did not apply. */
+const CREDENTIAL_MAX_LENGTH = 4096;
 
 /** What a configured provider of a Market is called with. */
 interface OidcSettings {
@@ -85,7 +89,8 @@ interface KeySet {
  *
  * The ID token comes straight from the token endpoint over TLS, and is still verified in full:
  * RS256 signature by a key of the provider's published set (fetched, cached for an hour, fetched
- * again for an unknown `kid` at most once a minute), `iss`, `aud` (and `azp` when there are
+ * again for an unknown `kid` at most once a minute, one fetch at a time, and not for ten seconds
+ * after a failed one), `iss`, `aud` (and `azp` when there are
  * several audiences), `exp` and `iat` within a minute of the Clock, and the flow's `nonce`. The
  * client secret, the code, the tokens and the person's email or subject are never logged.
  *
@@ -96,6 +101,9 @@ interface KeySet {
 export class OidcSignInProviders implements SignInProviders {
   readonly #logger = new Logger('OidcSignInProviders');
   readonly #keySets = new Map<SignInProviderName, KeySet>();
+  /** The fetch of a provider's keys that is under way, shared by every caller. */
+  readonly #keyFetches = new Map<SignInProviderName, Promise<KeySet | null>>();
+  readonly #keyFetchFailedAt = new Map<SignInProviderName, number>();
   readonly #clients: Readonly<Partial<Record<SignInProviderName, ProviderClient>>>;
 
   constructor(
@@ -202,6 +210,7 @@ export class OidcSignInProviders implements SignInProviders {
   ): Promise<Result<CredentialIdentity, ProviderExchangeFailure>> {
     const settings = this.#settings(market, provider);
     if (settings === null || !settings.oneTap) return err('provider.unavailable');
+    if (credential.length > CREDENTIAL_MAX_LENGTH) return this.#rejected(market, provider, 'size');
     const verified = await this.#verifyIdToken(market, provider, settings, credential, nonce);
     if (!verified.ok) return verified;
     const { subject, email, issuedAt, claims } = verified.value;
@@ -294,6 +303,25 @@ export class OidcSignInProviders implements SignInProviders {
     const fresh = cached !== undefined && nowMs - cached.fetchedAt < KEYS_TTL_MS;
     if (fresh && cached.keys.has(kid)) return cached.keys.get(kid)!;
     if (fresh && nowMs - cached.fetchedAt < KEYS_REFETCH_MS) return null;
+    let fetching = this.#keyFetches.get(provider);
+    if (fetching === undefined) {
+      const failedAt = this.#keyFetchFailedAt.get(provider);
+      if (failedAt !== undefined && nowMs - failedAt < KEYS_RETRY_MS) return 'unavailable';
+      fetching = this.#fetchKeys(market, provider, descriptor).finally(() =>
+        this.#keyFetches.delete(provider),
+      );
+      this.#keyFetches.set(provider, fetching);
+    }
+    const fetched = await fetching;
+    return fetched === null ? 'unavailable' : (fetched.keys.get(kid) ?? null);
+  }
+
+  /** Fetches and keeps the provider's published keys; null when it cannot. */
+  async #fetchKeys(
+    market: MarketContext,
+    provider: SignInProviderName,
+    descriptor: OidcProviderDescriptor,
+  ): Promise<KeySet | null> {
     const answer = await requestProvider(
       this.fetchImpl,
       this.#logger,
@@ -305,9 +333,13 @@ export class OidcSignInProviders implements SignInProviders {
         headers: { accept: 'application/json' },
       },
     );
-    if (!answer.ok || answer.value.status !== 200) return 'unavailable';
-    const body = answer.value.json;
-    if (!isRecord(body) || !Array.isArray(body.keys)) return 'unavailable';
+    const nowMs = this.clock.now().epochMilliseconds;
+    const body = answer.ok && answer.value.status === 200 ? answer.value.json : null;
+    if (!isRecord(body) || !Array.isArray(body.keys)) {
+      this.#keyFetchFailedAt.set(provider, nowMs);
+      return null;
+    }
+    this.#keyFetchFailedAt.delete(provider);
     const keys = new Map<string, KeyObject>();
     for (const jwk of body.keys as unknown[]) {
       if (!isRecord(jwk) || jwk.kty !== 'RSA' || typeof jwk.kid !== 'string') continue;
@@ -318,8 +350,9 @@ export class OidcSignInProviders implements SignInProviders {
         // A malformed key is skipped; the others still verify.
       }
     }
-    this.#keySets.set(provider, { keys, fetchedAt: nowMs });
-    return keys.get(kid) ?? null;
+    const fetched = { keys, fetchedAt: nowMs };
+    this.#keySets.set(provider, fetched);
+    return fetched;
   }
 
   #settings(market: MarketContext, provider: SignInProviderName): OidcSettings | null {

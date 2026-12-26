@@ -703,8 +703,8 @@ What makes a Google One Tap credential and the confirm step work once. Columns: 
 - `nonce`: a credential that gave an answer. The row is written in the unit that opens the session or issues the
   ticket (`INSERT ... ON CONFLICT DO NOTHING`; no row added means used). It is kept until the credential fails its age
   check on every node: `iat` plus 10 minutes plus 60 seconds of clock skew.
-- `ticket`: a person the provider vouched for who has no account, for 10 minutes. Deleted in the serializable unit
-  that creates the account, and by "Not now". `subject` and `email` are personal data that live minutes, at most about
+- `ticket`: a person the provider vouched for who has no account, for 10 minutes. Deleted by the
+  serializable confirm unit whatever it answers, and by "Not now"; an unused one goes with the purge. `subject` and `email` are personal data that live minutes, at most about
   70 with the hourly purge.
 
 Rows are added and deleted, never changed (no UPDATE grant). In PostgreSQL and not in Redis: the mark must commit or
@@ -757,6 +757,11 @@ then fail with `40001`, and the UnitOfWork runs the work again, three attempts i
 sign-in's closing unit write none of the three tables and stay READ COMMITTED. Since slice 4 the
 sign-in closing unit writes the account row (`version + 0`, the credential lock of 3.3) and stays
 READ COMMITTED.
+
+**Google One Tap's confirm** (`ConfirmOneTapSignUp`, 26 Dec 2026) is one of these units. Its table 3.15 stays small
+because of the hourly purge, so it is read whole and two people who confirm at the same moment can conflict; the rate
+does not fall with growth. The four attempts absorb it. An exhausted unit answers 503, nothing is committed and the
+ticket still works. After switch-on, watch the log line `identity.confirm-one-tap-sign-up.unit-unavailable`.
 
 **Writers added in slices 8a-2 and 8b** (Mojtaba F3, PR #187), each in one `serializable` unit:
 an admin's role change (`role_assignments`); disabling and enabling an admin or a customer
@@ -837,6 +842,7 @@ function and gets no grant.
 | `identity.access_decisions` | `SELECT, INSERT` | Append-only |
 | `identity.external_identities` | `SELECT, INSERT` | Written once; removed only by the cascade from its account |
 | `identity.sign_up_sources` | `SELECT, INSERT, DELETE`, `UPDATE (source, arm, created_day)` | Replaced or removed when an unconfirmed account is signed up again; deleted by the roll-up and the purge |
+| `identity.one_tap_tokens` | `SELECT, INSERT, DELETE` | Added and deleted, never changed; deleted by use, by "Not now" and by the purge |
 | `identity.role_permissions` | `SELECT, INSERT, DELETE` | A key row is never edited |
 | `identity.role_access_additions` | `SELECT, INSERT, DELETE` | Written by the seed; a row is never edited |
 | `identity.seller_team_access` | `SELECT, INSERT` | Append-only: who confirmed what stays; removed only by the cascade from its seller |

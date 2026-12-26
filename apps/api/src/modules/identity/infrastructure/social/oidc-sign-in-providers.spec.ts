@@ -354,6 +354,47 @@ describe('OidcSignInProviders (Google One Tap)', () => {
     expect(exchanged).toEqual(REJECTED);
   });
 
+  it('refuses a credential of more than 4096 characters before it reads it', async () => {
+    const { providers, urls } = providersOf();
+    const long = idToken(claims({ name: 'x'.repeat(4000) }));
+    expect(await providers.verifyCredential(AU, 'google', long, nonce)).toEqual(REJECTED);
+    expect(urls).toEqual([]);
+  });
+
+  it('asks for the keys once at a time, and not again right after a failure', async () => {
+    let now = NOW;
+    let up = false;
+    let fetches = 0;
+    const providers = new OidcSignInProviders(
+      registry(true),
+      { googleSignIn: CLIENT },
+      { now: () => now },
+      () => {
+        fetches += 1;
+        return Promise.resolve({
+          status: up ? 200 : 503,
+          text: () => Promise.resolve(JSON.stringify(JWKS)),
+        });
+      },
+    );
+    const press = (kid?: string) =>
+      providers.verifyCredential(AU, 'google', idToken(claims(), privateKey, kid), nonce);
+    const unavailable = { ok: false, error: 'provider.unavailable' };
+
+    expect(await Promise.all([press(), press('a'), press('b')])).toEqual(
+      Array(3).fill(unavailable),
+    );
+    expect(await press()).toEqual(unavailable);
+    expect(fetches).toBe(1);
+
+    up = true;
+    now = NOW.add({ seconds: 10 });
+    const answers = await Promise.all([press(), press('a'), press()]);
+    expect(answers.map((answer) => answer.ok)).toEqual([true, false, true]);
+    expect(await press('c')).toEqual(REJECTED);
+    expect(fetches).toBe(2);
+  });
+
   it('answers unavailable while the key set cannot be read', async () => {
     const down = new OidcSignInProviders(registry(true), { googleSignIn: CLIENT }, clock, () =>
       Promise.reject(new Error('ECONNRESET')),

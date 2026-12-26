@@ -238,6 +238,7 @@ describe('Google One Tap over HTTP (integration)', () => {
       const { cookie, credential } = await start();
       const answered = await post(code, '', { credential }, { cookie });
       expect(answered.body).toEqual({ code: 'link-required' });
+      expect(cookiesOf(answered)[ticketName]).toContain('Max-Age=0');
 
       for (const response of [confirmed, answered]) {
         expect(cookiesOf(response)[session]).toBeUndefined();

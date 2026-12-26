@@ -231,7 +231,11 @@ export class CustomerGoogleOneTapController {
             answer: { code: value.code, windowSeconds: value.ticketSeconds },
           };
         case 'link-required':
-          response.setHeader('Set-Cookie', flowDone);
+          // Also ends an earlier person's confirm step in this browser.
+          response.setHeader('Set-Cookie', [
+            flowDone,
+            strictCookie(ticketCookieName(marketId), '', 0),
+          ]);
           return { logged: value.code, answer: { code: value.code } };
       }
     });
