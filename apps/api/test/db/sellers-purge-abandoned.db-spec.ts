@@ -120,11 +120,6 @@ const tokenOf = (mail: MailMessage): string => {
   return match[1]!;
 };
 
-const png = (width: number, height: number, background = '#1a7a5a') =>
-  sharp({ create: { width, height, channels: 3, background } })
-    .png()
-    .toBuffer();
-
 describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (database)', (code) => {
   const market = marketOf(code);
   const clock = new FixedClock(Temporal.Instant.from(T0));
