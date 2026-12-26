@@ -41,10 +41,10 @@ import {
 
 const ERROR = { type: Object };
 
-const invalid = (fields: readonly MapFieldRefusal[]): HttpException =>
+export const invalid = (fields: readonly MapFieldRefusal[]): HttpException =>
   new HttpException({ statusCode: 400, code: 'validation.failed', details: { fields } }, 400);
 
-function refusal(error: SellerMapFailure): HttpException {
+export function sellerMapRefusal(error: SellerMapFailure): HttpException {
   switch (error.code) {
     case 'validation.failed':
       return invalid(error.fields);
@@ -103,7 +103,7 @@ export class SellerMapController {
     if (!request.ok) throw invalid(request.error);
     const result = await this.totals.execute(context, request.value);
     this.log(context, 'dashboard.seller-map-totals', result, (value) => ({ level: value.level }));
-    if (!result.ok) throw refusal(result.error);
+    if (!result.ok) throw sellerMapRefusal(result.error);
     return sellerMapTotalsBody(result.value);
   }
 
@@ -135,7 +135,7 @@ export class SellerMapController {
     if (!request.ok) throw invalid(request.error);
     const result = await this.postcodes.execute(context, request.value);
     this.log(context, 'dashboard.seller-map-postcode', result, () => ({}));
-    if (!result.ok) throw refusal(result.error);
+    if (!result.ok) throw sellerMapRefusal(result.error);
     return sellerMapPostcodeBody(result.value);
   }
 

@@ -1,10 +1,11 @@
 'use client';
 
 import { Button, FilterChip, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { addAlias } from './brand-form.ts';
 import type { BrandTabProps } from './brand-page-fields.ts';
 import { ALIAS_MAX, NAME_MAX, UNLINKED_PATH, brandPath, type BrandDetail } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 /** How many similar unlinked names the tab writes out. */
 const NAMES_SHOWN = 3;
@@ -32,6 +33,7 @@ export function BrandSpellingsTab({
   readonly typedError: string | null;
   readonly onTyped: (value: string, error: string | null) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('brands.page');
 
   function addTyped() {
@@ -118,10 +120,10 @@ export function BrandSpellingsTab({
           {t('aliases.unlinked', {
             count: unlinked.length,
             more: Math.max(unlinked.length - NAMES_SHOWN, 0),
-            names: unlinked
-              .slice(0, NAMES_SHOWN)
-              .map(({ name }) => `“${name}”`)
-              .join(', '),
+            names: listText(
+              unlinked.slice(0, NAMES_SHOWN).map(({ name }) => `“${name}”`),
+              pageLocale,
+            ),
           })}{' '}
           <a className="text-link underline" href={UNLINKED_PATH}>
             {t('aliases.open-unlinked')}
@@ -166,7 +168,7 @@ function ArchivedSpellings({ brand }: { readonly brand: BrandDetail }) {
 function SpellingChip({ children }: { readonly children: string }) {
   return (
     <span className="inline-flex min-h-8 max-w-full items-center rounded-full bg-muted px-3 text-sm wrap-anywhere">
-      {children}
+      <bdi>{children}</bdi>
     </span>
   );
 }

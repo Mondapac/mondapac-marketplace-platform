@@ -119,7 +119,11 @@ export function PageEditorHeader({
               <PublishHint page={page} canPublish={actions.canPublish} id={hintId} />
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
-              {page.path === '/' ? null : <code className="break-all text-xs">{page.path}</code>}
+              {page.path === '/' ? null : (
+                <code className="break-all text-xs">
+                  <bdi>{page.path}</bdi>
+                </code>
+              )}
               <span>{template}</span>
               {page.publishedAt === null ? null : (
                 <span>

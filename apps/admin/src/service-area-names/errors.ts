@@ -16,15 +16,6 @@ export function areaProblemOf(failure: ApiFailure): string {
   return failure.status === 503 || failure.status === 0 ? 'unavailable' : 'unknown';
 }
 
-/** The name of a language tag in English ("fa" is "Persian"); the tag itself when unknown. */
-export function languageLabel(tag: string): string {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
-
 const SWITCH_BY_CODE: Readonly<Record<string, string>> = {
   'conflict.stale': 'stale',
   'service-area.not-found': 'not-found',

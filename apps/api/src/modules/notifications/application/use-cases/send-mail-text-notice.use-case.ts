@@ -7,7 +7,7 @@ import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import { mailDefinition, registeredMailId } from '../../../../platform/mail/texts/mail-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { IdentityFacade } from '../../../identity';
-import { mailTextNotice } from '../../domain/mail-text-notice';
+import { mailTextChangedMail } from '../admin-mails';
 import { fanOut, type FanOutCounts } from '../mail-fan-out';
 import type { MailTextAdminRepository } from '../ports/mail-text-admin.repository';
 import type { NotificationsPolicy } from '../ports/notifications-policy';
@@ -96,14 +96,13 @@ export class SendMailTextNotice extends UseCase<
     const { recipients, changedByName } = alert.value;
     const mail = registeredMailId(text.mailId);
     const name = mail === null ? text.mailId : mailDefinition(mail).name;
-    const composed = mailTextNotice({
+    const composed = mailTextChangedMail({
       action: change.action,
       emails: returned === null ? name : `All that were edited (${returned})`,
       changedByName,
       at: change.changedAt,
       timezone: deps.policy.marketTimezone(market),
       marketId: market.marketId,
-      locale: deps.policy.defaultLocale(market),
     });
     const from = deps.policy.mailSender(market);
     const marked = await deps.unitOfWork.runOnce(market, delivery, () =>
@@ -117,12 +116,9 @@ export class SendMailTextNotice extends UseCase<
     const counts = await fanOut(
       deps.transport,
       recipients.map((to) => ({
-        mail: 'notifications.mail-text-changed',
+        ...composed,
         to,
         from,
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       })),
       MAIL_TEXT_NOTICE_LIMITS,

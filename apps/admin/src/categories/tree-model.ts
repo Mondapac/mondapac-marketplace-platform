@@ -1,26 +1,23 @@
 import type { CategoryName, CategoryRow, StatusFilter } from './types.ts';
+import { localizedEntry } from '../shared/localized.ts';
 
 // The pure part of the category tree: names, which rows are visible for the open branches, the
 // search and the status filter, and the keyboard model of a WAI-ARIA tree (ux.md 3.2a).
 
-/** The name in `locale`, else the first locale in code order, else the slug. */
+/** The name for a reader of `locale`, else in English, else in the first locale by code, else the slug. */
 export function nameOf(row: CategoryRow, locale: string): string {
   return nameIn(row.names, locale) ?? row.slug;
 }
 
 export function nameIn(names: readonly CategoryName[], locale: string): string | null {
-  const wanted = names.find((entry) => entry.locale === locale);
-  const first = [...names].sort((a, b) => (a.locale < b.locale ? -1 : 1))[0];
-  return (wanted ?? first)?.name ?? null;
+  const texts = [...names].sort((a, b) => (a.locale < b.locale ? -1 : 1));
+  return (
+    localizedEntry(Object.fromEntries(texts.map((entry) => [entry.locale, entry.name])), locale)
+      ?.text ?? null
+  );
 }
 
-/** The text direction of a locale's names: Persian and Arabic names read right to left. */
-export function directionOf(locale: string): 'rtl' | 'ltr' {
-  const language = locale.split('-')[0]?.toLowerCase() ?? '';
-  return ['fa', 'ar', 'he', 'ur', 'ps', 'ckb', 'sd', 'ug', 'yi', 'dv'].includes(language)
-    ? 'rtl'
-    : 'ltr';
-}
+export { directionOf } from '@mondapac/ui/format';
 
 export interface TreeIndex {
   readonly byId: ReadonlyMap<string, CategoryRow>;

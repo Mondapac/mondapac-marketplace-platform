@@ -181,7 +181,9 @@ function Tiles({
       ) : (
         <div className={`${tile} border-line bg-surface`}>
           <span className="text-sm text-fg-muted">{t('on-call')}</span>
-          <span className="truncate text-lg font-semibold">{summary.onCall.name}</span>
+          <span className="truncate text-lg font-semibold">
+            <bdi>{summary.onCall.name}</bdi>
+          </span>
         </div>
       )}
     </section>

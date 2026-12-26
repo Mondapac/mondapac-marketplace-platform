@@ -1,36 +1,31 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
-  SequenceIdGenerator,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import {
+  MemoryRateVersions,
+  startedVersion,
+} from '../../../../test/support/tax-rate-versions-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
-import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { SellerRegistration, TaxSupplier } from '../contracts/tax.facade';
-import { TAX_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigTaxPolicy } from '../infrastructure/config-tax-policy';
-import type { StrategyRecord, StrategyRepository } from './ports/strategy.repository';
 import type { SellerRegistrations } from './ports/seller-registrations';
 import type { TaxDependencies } from './tax-dependencies';
-import { ActivateTaxStrategy } from './use-cases/activate-tax-strategy.use-case';
 import { CalculateTax } from './use-cases/calculate-tax.use-case';
 import { CategoryRates } from './use-cases/category-rates.use-case';
-import { CreateTaxStrategy } from './use-cases/create-tax-strategy.use-case';
-import { DeleteTaxStrategy } from './use-cases/delete-tax-strategy.use-case';
 import { IncludedTaxPreview } from './use-cases/included-tax-preview.use-case';
-import { ListTaxStrategies } from './use-cases/list-tax-strategies.use-case';
-import { UpdateTaxStrategy } from './use-cases/update-tax-strategy.use-case';
 
-// Tax strategies in memory on both Market fixtures (AU: prices with GST; ZZ: prices
-// without tax, three categories): the built-in strategy, an admin's own strategies, the one in force,
-// every change audited, and the tax of order lines under whichever strategy applies.
+// The tax of order lines, the rates per category and the tax a cart shows, on both Market fixtures
+// (AU: prices with GST; ZZ: prices without tax, three categories): under the built-in rates and under
+// the rate version in force. Preparing and scheduling versions has its own spec (rate-version-flow).
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-16T10:00:00Z');
@@ -40,69 +35,7 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const ADMIN = id<'Account'>(0xad);
-const GHOST = id<'TaxStrategy'>(0xfff);
-
-const ACTIONS = new Set<string>(TAX_AUDIT_ACTIONS.map((a) => a.action));
-
-class RecordingAudit implements AuditWriter {
-  readonly entries: AuditEntry[] = [];
-  record(_context: CallContext, entry: AuditEntry): Promise<void> {
-    if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown action ${entry.action}`);
-    this.entries.push(entry);
-    return Promise.resolve();
-  }
-}
-
-/** Like the table: at most one active row (the partial unique index). */
-class MemoryStrategies implements StrategyRepository {
-  readonly rows = new Map<string, StrategyRecord>();
-  readonly locked: Id<'TaxStrategy'>[] = [];
-  list() {
-    return Promise.resolve([...this.rows.values()].reverse());
-  }
-  find(_m: MarketContext, strategyId: Id<'TaxStrategy'>) {
-    return Promise.resolve(this.rows.get(strategyId) ?? null);
-  }
-  findActive() {
-    return Promise.resolve([...this.rows.values()].find((row) => row.active) ?? null);
-  }
-  findForUpdate(m: MarketContext, strategyId: Id<'TaxStrategy'>) {
-    this.locked.push(strategyId);
-    return this.find(m, strategyId);
-  }
-  insert(_m: MarketContext, record: Parameters<StrategyRepository['insert']>[1]) {
-    this.rows.set(record.id, { ...record, active: false, updatedAt: record.createdAt });
-    return Promise.resolve();
-  }
-  update(_m: MarketContext, record: Parameters<StrategyRepository['update']>[1]) {
-    const row = this.rows.get(record.id)!;
-    this.rows.set(record.id, {
-      ...row,
-      name: record.name,
-      params: record.params,
-      updatedAt: record.updatedAt,
-    });
-    return Promise.resolve();
-  }
-  deactivateAll() {
-    let changed = false;
-    for (const [key, row] of this.rows) {
-      if (row.active) {
-        this.rows.set(key, { ...row, active: false });
-        changed = true;
-      }
-    }
-    return Promise.resolve(changed);
-  }
-  activate(_m: MarketContext, strategyId: Id<'TaxStrategy'>) {
-    if ([...this.rows.values()].some((row) => row.active)) throw new Error('two active');
-    this.rows.set(strategyId, { ...this.rows.get(strategyId)!, active: true });
-    return Promise.resolve();
-  }
-  remove(_m: MarketContext, strategyId: Id<'TaxStrategy'>) {
-    return Promise.resolve(this.rows.delete(strategyId));
-  }
-}
+const VERSION = id<'TaxStrategy'>(0xd1);
 
 /** `sellers` as tax sees it: a seller without an entry has no period; null = the read failed. */
 class MemoryRegistrations implements SellerRegistrations {
@@ -125,7 +58,7 @@ const OTHER_SELLER = id<'Seller'>(0x52);
 const YES: SellerRegistration = { registered: true, periodId: id<'TaxRegistrationPeriod'>(0xe1) };
 const NO: SellerRegistration = { registered: false, periodId: id<'TaxRegistrationPeriod'>(0xe2) };
 
-describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) => {
+describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
   const builtIn = config.tax!.defaultRateBps;
@@ -154,14 +87,12 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
   const seller = actor('seller');
   const customer = actor('customer');
 
-  let strategies: MemoryStrategies;
-  let audit: RecordingAudit;
+  let versions: MemoryRateVersions;
   let deps: TaxDependencies;
   let registrations: MemoryRegistrations;
 
   beforeEach(() => {
-    strategies = new MemoryStrategies();
-    audit = new RecordingAudit();
+    versions = new MemoryRateVersions();
     let inUnit = false;
     const unitOfWork = new FakeUnitOfWork();
     const run = unitOfWork.run.bind(unitOfWork);
@@ -177,20 +108,13 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     deps = {
       unitOfWork,
       registrations,
-      strategies,
+      versions,
       policy: new ConfigTaxPolicy(markets),
-      audit,
-      ids: new SequenceIdGenerator(clock),
       clock,
-    };
+      // Nothing here writes: a use case that tried would fail on the missing ports.
+    } as unknown as TaxDependencies;
   });
 
-  const create = (body: unknown, context: CallContext = admin) =>
-    new CreateTaxStrategy(gate, deps).execute(context, body);
-  const list = (context: CallContext = admin) =>
-    new ListTaxStrategies(gate, deps).execute(context, {});
-  const activate = (strategyId: unknown, context: CallContext = admin) =>
-    new ActivateTaxStrategy(gate, deps).execute(context, { strategyId });
   const line = (
     amount: bigint,
     categoryCode: string | null = null,
@@ -199,27 +123,22 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
   const calculate = (lines: unknown, context: CallContext = customer) =>
     new CalculateTax(gate, deps).execute(context, { lines });
 
-  const byCategory = {
-    name: 'By category',
-    kind: 'by-category',
-    defaultRateBps: builtIn,
-    categoryRatesBps: { [free]: 0 },
-  };
-  /** One rate for every category, the tax-free one too: only an admin can put this in force. */
-  const flat = { name: 'Flat', kind: 'flat-rate', rateBps: builtIn };
-
-  it('uses the built-in rate of each category while no strategy is active', async () => {
-    expect(await list()).toEqual(
-      ok({
-        builtInRateBps: builtIn,
-        builtInCategoryRatesBps: builtInRates,
-        activeStrategyId: null,
-        categoryCodes: categories,
-        categories: config.catalog!.taxCategories.map(({ code, labelKey }) => ({ code, labelKey })),
-        strategies: [],
+  /** Puts a version in force that started an hour ago: one rate for all, unless a category is named. */
+  const inForce = (all: number, categoryRatesBps: Readonly<Record<string, number>> = {}) =>
+    versions.put(
+      startedVersion(VERSION, T0.subtract({ hours: 1 }), {
+        categoryRatesBps: {
+          ...Object.fromEntries(categories.map((category) => [category, all])),
+          ...categoryRatesBps,
+        },
+        deliveryRateBps: all,
+        commissionRateBps: all,
+        defaultRateBps: all,
       }),
     );
-    // Every category at its own rate, and a line in none (a delivery) at the default one.
+
+  it('uses the built-in rate of each category until a version starts', async () => {
+    // Every category at its own rate, and a line in none at the default one.
     const answer = await calculate([
       ...categories.map((category) => line(1100n, category)),
       line(1100n),
@@ -231,148 +150,87 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     ]);
   });
 
-  it('takes no tax from a tax-free product while no strategy is active', async () => {
+  it('takes no tax from a tax-free product under the built-in rates', async () => {
     const answer = await calculate([line(2400n, free)]);
     expect(answer.ok && answer.value.lines).toEqual([
       { rateBps: 0, tax: 0n, net: 2400n, gross: 2400n },
     ]);
   });
 
-  it('names the categories of the Market with their label keys', async () => {
-    const literal = {
-      AU: { code: 'gst_free', labelKey: 'catalog.tax.gst-free' },
-      ZZ: { code: 'zz_reduced', labelKey: 'catalog.tax.zz-reduced' },
-    }[code];
-    const answer = await list();
-    expect(answer.ok && answer.value.categories).toContainEqual(literal);
-  });
-
   it('lists no category for a Market without a catalog section, and still has its tax settings', () => {
     const noCatalog = {
-      get: () => ({ tax: { defaultRateBps: builtIn, categoryRatesBps: {} } }),
+      get: () => ({
+        tax: { defaultRateBps: builtIn, categoryRatesBps: {} },
+        timezone: config.timezone,
+        defaultCurrency: config.defaultCurrency,
+        pricesIncludeTax: inclusive,
+      }),
     } as unknown as MarketRegistry;
     expect(new ConfigTaxPolicy(noCatalog).settings(market)).toEqual({
-      builtIn: { kind: 'by-category', defaultRateBps: builtIn, categoryRatesBps: {} },
+      builtIn: {
+        categoryRatesBps: {},
+        deliveryRateBps: builtIn,
+        commissionRateBps: builtIn,
+        defaultRateBps: builtIn,
+      },
       categoryCodes: [],
       categories: [],
+      timeZone: config.timezone,
+      currency: config.defaultCurrency,
+      pricesIncludeTax: inclusive,
+      usualCommissionBps: null,
     });
   });
 
-  it('defines a strategy inactive, audits it without its name, and does not use it yet', async () => {
-    const made = await create(byCategory);
-    expect(made.ok && made.value).toMatchObject({ name: 'By category', active: false });
-    expect(audit.entries).toEqual([
-      expect.objectContaining({
-        action: 'tax.strategy.create',
-        after: { kind: 'by-category', rateBps: builtIn, categoryCount: 1 },
-      }),
-    ]);
-    const unused = await create({ ...flat, rateBps: 700 });
-    expect(unused.ok && unused.value.active).toBe(false);
-    const answer = await calculate([line(1000n, standard), line(1000n, free)]);
-    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([builtIn, 0]);
-  });
-
-  it('applies the activated strategy to new calculations and back to the built-in one', async () => {
-    const made = await create(flat);
-    if (!made.ok) throw new Error('create failed');
-    const switched = await activate(made.value.id);
-    expect(switched.ok && switched.value.activeStrategyId).toBe(made.value.id);
-
-    const answer = await calculate([line(1000n, free), line(1000n, standard)]);
-    expect(answer.ok && answer.value.strategyId).toBe(made.value.id);
-    // The admin's flat strategy wins over the built-in one, on the tax-free category too.
-    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([builtIn, builtIn]);
-
-    const back = await activate(null);
-    expect(back.ok && back.value.activeStrategyId).toBeNull();
-    // Switching it off does not leave its rate on tax-free products.
-    const again = await calculate([line(1000n, free), line(1000n, standard)]);
-    expect(again.ok && again.value.lines.map((l) => l.rateBps)).toEqual([0, builtIn]);
-    expect(audit.entries.map((e) => e.action)).toEqual([
-      'tax.strategy.create',
-      'tax.strategy.activate',
-      'tax.strategy.deactivate',
-    ]);
-  });
-
-  it('keeps one active strategy: activating another switches the first off', async () => {
-    const a = await create({ name: 'A', kind: 'flat-rate', rateBps: 500 });
-    const b = await create({ name: 'B', kind: 'flat-rate', rateBps: 700 });
-    if (!a.ok || !b.ok) throw new Error('create failed');
-    await activate(a.value.id);
-    const switched = await activate(b.value.id);
-    expect(switched.ok && switched.value.activeStrategyId).toBe(b.value.id);
-    expect([...strategies.rows.values()].filter((row) => row.active)).toHaveLength(1);
-    expect(audit.entries.slice(-2)).toMatchObject([
-      { action: 'tax.strategy.deactivate', targetId: a.value.id },
-      { action: 'tax.strategy.activate', targetId: b.value.id, before: { replacedActive: true } },
-    ]);
-  });
-
-  it('changes a strategy under its row lock and audits the old and new values', async () => {
-    const made = await create({ name: 'A', kind: 'flat-rate', rateBps: 500 });
-    if (!made.ok) throw new Error('create failed');
-    const changed = await new UpdateTaxStrategy(gate, deps).execute(admin, {
-      strategyId: made.value.id,
-      body: { name: 'A2', kind: 'flat-rate', rateBps: 800 },
-    });
-    expect(changed.ok && changed.value).toMatchObject({ name: 'A2', updatedAt: T0 });
-    expect(strategies.locked).toEqual([made.value.id]);
-    expect(audit.entries.at(-1)).toMatchObject({
-      action: 'tax.strategy.update',
-      before: { kind: 'flat-rate', rateBps: 500, categoryCount: 0 },
-      after: { kind: 'flat-rate', rateBps: 800, categoryCount: 0 },
-    });
-  });
-
-  it('refuses to delete the active strategy, and deletes an inactive one', async () => {
-    const made = await create({ name: 'A', kind: 'flat-rate', rateBps: 500 });
-    if (!made.ok) throw new Error('create failed');
-    await activate(made.value.id);
-    const remove = (strategyId: unknown) =>
-      new DeleteTaxStrategy(gate, deps).execute(admin, { strategyId });
-    expect(await remove(made.value.id)).toEqual(err({ code: 'tax.strategy-active' }));
-    await activate(null);
-    expect(await remove(made.value.id)).toEqual(ok({ deleted: true }));
-    expect(await remove(made.value.id)).toEqual(err({ code: 'tax.strategy-not-found' }));
-    expect(audit.entries.at(-1)).toMatchObject({ action: 'tax.strategy.delete' });
-  });
-
-  it('answers not-found and format errors for a strategy id', async () => {
-    expect(await activate(GHOST)).toEqual(err({ code: 'tax.strategy-not-found' }));
-    expect(await activate('nope')).toEqual(
-      err({ code: 'validation.failed', fields: [{ path: 'strategyId', code: 'format' }] }),
-    );
-    const update = await new UpdateTaxStrategy(gate, deps).execute(admin, {
-      strategyId: GHOST,
-      body: { name: 'A', kind: 'flat-rate', rateBps: 1 },
-    });
-    expect(update).toEqual(err({ code: 'tax.strategy-not-found' }));
-  });
-
-  it('refuses a category the Market does not have, listing the field', async () => {
-    expect(await create({ ...byCategory, categoryRatesBps: { alcohol: 0 } })).toEqual(
-      err({
-        code: 'validation.failed',
-        fields: [{ path: 'categoryRatesBps.alcohol', code: 'unknown-category' }],
+  it('takes each supply at its own rate of the version in force, and names the version', async () => {
+    versions.put(
+      startedVersion(VERSION, T0, {
+        categoryRatesBps: Object.fromEntries(categories.map((category, i) => [category, 100 * i])),
+        deliveryRateBps: 700,
+        commissionRateBps: 800,
+        defaultRateBps: 900,
       }),
     );
-    expect(audit.entries).toEqual([]);
+    // It started at this very instant: it is in force.
+    const answer = await calculate([
+      ...categories.map((category) => line(1100n, category)),
+      line(1100n),
+      line(1100n, null, { kind: 'platform' }),
+    ]);
+    expect(answer.ok && answer.value.strategyId).toBe(VERSION);
+    expect(answer.ok && answer.value.lines.map((l) => l.rateBps)).toEqual([
+      ...categories.map((_c, i) => 100 * i),
+      900,
+      700,
+    ]);
   });
 
-  it('rounds each line half up under the active strategy', async () => {
-    await create({ name: 'Flat', kind: 'flat-rate', rateBps: 1000 });
-    const made = [...strategies.rows.values()][0]!;
-    await activate(made.id);
+  it('keeps the rates of before until the instant a version starts', async () => {
+    versions.put(
+      startedVersion(VERSION, T0.add({ milliseconds: 1 }), {
+        categoryRatesBps: Object.fromEntries(categories.map((category) => [category, 1])),
+        deliveryRateBps: 1,
+        commissionRateBps: 1,
+        defaultRateBps: 1,
+      }),
+    );
+    const answer = await calculate([line(1100n)]);
+    expect(answer.ok && answer.value.strategyId).toBeNull();
+    // One read of the clock for the rates and the registrations.
+    expect(versions.asked).toEqual([T0]);
+    expect(registrations.calls.map((call) => call.instant)).toEqual([T0]);
+  });
+
+  it('rounds each line half up under the version in force', async () => {
+    inForce(1000);
     const answer = await calculate([line(1005n), line(1010n)]);
     const tax = answer.ok ? answer.value.lines.map((l) => l.tax) : [];
     // Inclusive prices (AU): 91 and 92 cents inside; exclusive prices (ZZ): 101 (100.5) and 101.
     expect(tax).toEqual(inclusive ? [91n, 92n] : [101n, 101n]);
   });
 
-  it('fails closed with tax.unavailable when the stored strategy is damaged', async () => {
-    strategies.findActive = () => Promise.reject(new Error('tax.stored-strategy-invalid'));
+  it('fails closed with tax.unavailable when the stored rates are damaged', async () => {
+    versions.damaged = true;
     expect(await calculate([line(1n)])).toEqual(err({ code: 'tax.unavailable' }));
   });
 
@@ -411,10 +269,8 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       });
     });
 
-    it('wins over a strategy an admin activated', async () => {
-      const made = await create(flat);
-      if (!made.ok) throw new Error('create failed');
-      await activate(made.value.id);
+    it('wins over the version in force', async () => {
+      inForce(builtIn);
       registrations.rows.set(SELLER, NO);
       const answer = await calculate([line(1100n, free), line(1100n, standard)]);
       expect(answer.ok && answer.value.lines.map((l) => l.tax)).toEqual([0n, 0n]);
@@ -432,20 +288,14 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
     const rates = (codes: unknown, context: CallContext = seller) =>
       new CategoryRates(gate, deps).execute(context, { codes });
 
-    it("answers each category's built-in rate while no strategy is active", async () => {
+    it("answers each category's built-in rate before any version", async () => {
       expect(await rates([...categories, null])).toEqual(
         ok({ ratesBps: [...Object.values(builtInRates), builtIn] }),
       );
     });
 
-    it("answers each category's own rate under the active strategy, the default for none", async () => {
-      const made = await create({
-        ...byCategory,
-        defaultRateBps: 700,
-        categoryRatesBps: { [free]: 0, [standard]: 900 },
-      });
-      if (!made.ok) throw new Error('create failed');
-      await activate(made.value.id);
+    it("answers each category's own rate under the version in force, the default for none", async () => {
+      inForce(700, { [free]: 0, [standard]: 900 });
       const answer = await rates([free, standard, null]);
       expect(answer).toEqual(ok({ ratesBps: [0, 900, 700] }));
       // One rate per code, in the order asked.
@@ -469,7 +319,7 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       expect(await rates([standard])).toEqual(err({ code: 'tax.seller-registration-unavailable' }));
     });
 
-    it('refuses a customer, an admin, an anonymous caller and an acting-as session, and writes no audit', async () => {
+    it('refuses a customer, an admin, an anonymous caller and an acting-as session', async () => {
       expect(await rates([null], admin)).toEqual(err({ code: 'access.denied' }));
       expect(await rates([null], customer)).toEqual(err({ code: 'access.denied' }));
       const anonymous = testCallContext(market, 'anonymous', 'tax-anon-abcd');
@@ -479,7 +329,6 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
         actor: { ...seller.actor, actingAs: { adminAccountId: ADMIN } },
       } as unknown as CallContext;
       expect(await rates([null], acting)).toEqual(err({ code: 'access.denied' }));
-      expect(audit.entries).toEqual([]);
     });
 
     it('refuses an unknown code, a list that is not one or too long, and fails closed', async () => {
@@ -497,7 +346,7 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
           err({ code: 'validation.failed', fields: [{ path: 'codes', code: 'range' }] }),
         );
       }
-      strategies.findActive = () => Promise.reject(new Error('tax.stored-strategy-invalid'));
+      versions.damaged = true;
       expect(await rates([null])).toEqual(err({ code: 'tax.unavailable' }));
     });
   });
@@ -523,11 +372,6 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       if (!answer.ok) throw new Error('calculate failed');
       return answer.value.lines.reduce((sum, l) => sum + l.tax, 0n);
     };
-    const useFlat = async () => {
-      const made = await create(flat);
-      if (!made.ok) throw new Error('create failed');
-      await activate(made.value.id);
-    };
 
     it('gives a guest and a customer the sum checkout would give, and only the sum', async () => {
       const lines = [inLine(1005n), inLine(1010n), inLine(333n, free)];
@@ -535,7 +379,7 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       expect(builtInSum).toBeGreaterThan(0n);
       expect(await included(lines)).toEqual(ok({ tax: builtInSum }));
       expect(await included(lines, customer)).toEqual(ok({ tax: builtInSum }));
-      await useFlat();
+      inForce(builtIn);
       const all = await atCheckout(lines);
       expect(all).toBeGreaterThan(builtInSum);
       expect(await included(lines)).toEqual(ok({ tax: all }));
@@ -571,7 +415,7 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       expect(await included(lines)).toEqual(ok({ tax: 0n }));
     });
 
-    it('is zero for a cart of tax-free products with no strategy active', async () => {
+    it('is zero for a cart of tax-free products under the built-in rates', async () => {
       expect(await included([inLine(5000n, free), inLine(1n, free)])).toEqual(ok({ tax: 0n }));
     });
 
@@ -605,10 +449,9 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
       );
     });
 
-    it('fails closed when the stored strategy is damaged, and writes no audit', async () => {
-      strategies.findActive = () => Promise.reject(new Error('tax.stored-strategy-invalid'));
+    it('fails closed when the stored rates are damaged', async () => {
+      versions.damaged = true;
       expect(await included([inLine(1n)])).toEqual(err({ code: 'tax.unavailable' }));
-      expect(audit.entries).toEqual([]);
     });
 
     it('opens nothing else of tax to a guest', async () => {
@@ -619,8 +462,6 @@ describe.each([['AU'], ['ZZ']] as const)('tax strategies in market %s', (code) =
   it('refuses callers without the right actor and bad lines', async () => {
     expect(await calculate([line(1n)], admin)).toEqual(err({ code: 'access.denied' }));
     expect(await calculate([line(1n)], seller)).toEqual(err({ code: 'access.denied' }));
-    expect(await list(customer)).toMatchObject({ ok: false });
-    expect(await create(byCategory, customer)).toMatchObject({ ok: false });
 
     const bad = await calculate([
       { ...line(5n), amount: -1n, taxInclusive: true },

@@ -11,9 +11,10 @@ import {
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
+import { listText, numberFormat, partsText } from '../../shared/intl.ts';
 import { ConditionTreeEditor } from './condition-tree.tsx';
 import {
   isSold,
@@ -383,11 +384,11 @@ export function OfferFields({
   readonly onChange: (offer: OfferForm) => void;
 }) {
   const t = useTranslations('memberships.builder');
-  const format = useFormatter();
+  const locale = useLocale();
   const boundsOf = (name: keyof typeof OFFER_BOUNDS) =>
     t('range', {
-      min: format.number(OFFER_BOUNDS[name].min),
-      max: format.number(OFFER_BOUNDS[name].max),
+      min: numberFormat(locale).format(OFFER_BOUNDS[name].min),
+      max: numberFormat(locale).format(OFFER_BOUNDS[name].max),
     });
   const number = (name: keyof typeof OFFER_BOUNDS, help = boundsOf(name)) => (
     <TextField
@@ -584,6 +585,7 @@ export function ReviewPart({
   readonly disabled: boolean;
   readonly onOpen: (tab: PlanTab) => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('memberships.builder');
   const waiting = waitingPieces(content, library);
   const { names, visibility, tone } = content.presentation;
@@ -628,10 +630,11 @@ export function ReviewPart({
         },
         ...[...new Set(content.offers.map((offer) => offer.kind))].map((kind) => ({
           label: text.offerKind(kind),
-          value: content.offers
-            .filter((offer) => offer.kind === kind)
-            .map(text.offerText)
-            .join('; '),
+          value: partsText(
+            content.offers.filter((offer) => offer.kind === kind).map(text.offerText),
+            locale,
+            '; ',
+          ),
         })),
       ],
     },
@@ -656,7 +659,10 @@ export function ReviewPart({
               : t('unit.days', { count: life.lengthDays }),
         },
         { label: t('life.graceDays'), value: t('unit.days', { count: life.graceDays }) },
-        { label: t('life.reminders'), value: life.reminderDays.join(', ') || t('none') },
+        {
+          label: t('life.reminders'),
+          value: listText(life.reminderDays.map(String), locale) || t('none'),
+        },
         {
           label: t('life.stay'),
           value: text.treeText(content.stayConditions) ?? t('life.stay-empty'),
@@ -671,12 +677,15 @@ export function ReviewPart({
           <p className="m-0 font-medium">{t('review.before-live')}</p>
           <ul className="mt-1 mb-0 list-disc ps-5">
             {waiting.length > 0 ? (
-              <li>{t('review.waiting', { pieces: waiting.join(', ') })}</li>
+              <li>{t('review.waiting', { pieces: listText(waiting, locale) })}</li>
             ) : null}
             {untranslated.length > 0 ? (
               <li>
                 {t('review.untranslated', {
-                  languages: untranslated.map((each) => each.name).join(', '),
+                  languages: listText(
+                    untranslated.map((each) => each.name),
+                    locale,
+                  ),
                 })}
               </li>
             ) : null}

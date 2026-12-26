@@ -21,6 +21,7 @@ import { callApi } from '../api/client.ts';
 import { PromotionStatusBadges } from '../promotions/promotion-labels.tsx';
 import { promotionHref } from '../promotions/types.ts';
 import { formatInstantInZone, shortInstantInZone } from '../shared/format.ts';
+import { listText } from '../shared/intl.ts';
 import { useServiceAreas } from '../shared/picker/service-area-picker-field.tsx';
 import { formatMinor } from '../wallet/money.ts';
 import { notReadyOf, type ReadableContent } from './campaign-content.ts';
@@ -126,7 +127,7 @@ export function CampaignPage({
               href={promotionHref(promotionId)}
               className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
             >
-              {offer.name}
+              <bdi>{offer.name}</bdi>
             </a>
             <span className="text-sm wrap-anywhere text-fg-muted">
               {td('offer-line', {
@@ -316,7 +317,10 @@ export function CampaignPage({
                       label: td('zones'),
                       value: (
                         <span className="wrap-anywhere">
-                          {campaign.zones.map((code) => areaNameOf(code) ?? code).join(', ')}
+                          {listText(
+                            campaign.zones.map((code) => areaNameOf(code) ?? code),
+                            locale,
+                          )}
                         </span>
                       ),
                     },

@@ -84,7 +84,7 @@ export function RequestsTable({
             className="font-medium wrap-anywhere text-link underline"
             href={`/certificates/issuer-requests/${encodeURIComponent(row.issuerRequestId)}`}
           >
-            {row.storeName === null ? t('seller-fallback') : row.storeName}
+            {row.storeName === null ? t('seller-fallback') : <bdi>{row.storeName}</bdi>}
           </a>
           <span className="block text-xs text-fg-muted">
             {t('seller-id', { id: shortId(row.sellerId) })}

@@ -137,6 +137,8 @@ describe('ReviewDetail of an edit', () => {
     expect(description.querySelector('del')?.textContent).toContain('Removed');
     expect(description.querySelector('ins')?.textContent).toContain('box');
     expect(description.querySelector('ins')?.textContent).toContain('Added');
+    // The marked words keep the order of the English text, also on a right-to-left page.
+    expect(description.querySelector('ins')?.parentElement?.dir).toBe('ltr');
     // ms is unchanged: folded, not a block of its own.
     expect(screen.queryByRole('region', { name: 'Description (ms)' })).toBeNull();
     expect(screen.getByText('1 unchanged language')).toBeTruthy();

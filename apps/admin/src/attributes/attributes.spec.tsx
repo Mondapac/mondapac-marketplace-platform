@@ -764,7 +764,9 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(screen.getByRole('link', { name: 'Back to attributes' }).getAttribute('href')).toBe(
       '/catalog/attributes',
     );
-    expect(within(panel).getByText('attr-1 · One choice')).toBeTruthy();
+    expect(within(panel).getAllByText('attr-1')[0]?.parentElement?.textContent).toBe(
+      'attr-1 · One choice',
+    );
     expect(within(panel).getByText('Added by the platform')).toBeTruthy();
 
     if (other !== null) {
@@ -868,7 +870,9 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(within(list).getByText('Archived')).toBeTruthy();
     // The name leads, with the code under it; a set with no name shows its code once.
     expect(within(list).getByText('Fresh meat')).toBeTruthy();
-    expect(within(list).getByText('set-50 · 1 group, 2 attributes')).toBeTruthy();
+    expect(within(list).getByText('set-50').parentElement?.textContent).toBe(
+      'set-50 · 1 group, 2 attributes',
+    );
     expect(within(list).getByText('1 group, 2 attributes')).toBeTruthy();
     expect(
       within(list)
@@ -1908,10 +1912,10 @@ const touchHelp = (form: HTMLElement) =>
 
 describe('history change lines', () => {
   it('reads every field the API names, and keeps an unknown one by its name', () => {
-    const line = (field: string) => changeLineOf({ field, before: null, after: null });
+    const line = (field: string) => changeLineOf({ field, before: null, after: null }, [], 'en-AU');
     expect(line('name.fa-IR')).toEqual({ key: 'name', language: 'Persian' });
     expect(
-      changeLineOf({ field: 'name.en-AU', before: null, after: null }, ['en-AU', 'en-US']),
+      changeLineOf({ field: 'name.en-AU', before: null, after: null }, ['en-AU', 'en-US'], 'en-AU'),
     ).toEqual({ key: 'name', language: 'English (Australia)' });
     expect(line('option.hot.removed')).toEqual({ key: 'option-removed', code: 'hot' });
     expect(line('material')).toEqual({ key: 'material' });

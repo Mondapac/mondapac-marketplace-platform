@@ -3,15 +3,19 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
+import { editedMail } from '../../../../test/support/edited-mail-texts';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../platform/mail/mail-transport';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { IdentityFacade } from '../../identity';
-import { seoIndexingChangedMail } from '../domain/seo-indexing-mail';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import {
   SendSeoIndexingChangedMail,
@@ -39,6 +43,7 @@ describe.each([['AU'], ['ZZ']] as const)('SEO indexing mail in market %s', (code
 
   let sent: MailMessage[];
   let failFor: Set<string>;
+  let edited: EditedMailTexts;
   let recipients: ReturnType<IdentityFacade['seoIndexingAlertRecipients']>;
   let unitOfWork: FakeUnitOfWork;
   let deps: SeoIndexingMailDependencies;
@@ -58,6 +63,7 @@ describe.each([['AU'], ['ZZ']] as const)('SEO indexing mail in market %s', (code
   beforeEach(() => {
     sent = [];
     failFor = new Set();
+    edited = NO_EDITED_TEXTS;
     recipients = Promise.resolve(ok([ADMIN_A, ADMIN_B]));
     unitOfWork = new FakeUnitOfWork();
     deps = {
@@ -69,6 +75,10 @@ describe.each([['AU'], ['ZZ']] as const)('SEO indexing mail in market %s', (code
           sent.push(message);
           return Promise.resolve();
         },
+      },
+      mailTexts: {
+        inForce: (asked) =>
+          Promise.resolve(asked.marketId === market.marketId ? edited : NO_EDITED_TEXTS),
       },
       policy: new ConfigNotificationsPolicy(markets),
     };
@@ -162,14 +172,16 @@ describe.each([['AU'], ['ZZ']] as const)('SEO indexing mail in market %s', (code
     expect(asked).toBe(0);
     expect(sent).toEqual([]);
   });
-});
 
-describe('seoIndexingChangedMail', () => {
-  it('renders the same plain text for every recipient, in the account family', () => {
-    const mail = seoIndexingChangedMail({ indexing: 'off', version: 12, marketId: 'AU' });
-    expect(mail.family).toBe('account');
-    expect(mail.subject).toBe('Search engine listing turned off (AU)');
-    expect(mail.text).toContain('SEO settings version: 12');
-    expect(mail.text).not.toMatch(/[{}]/);
+  it('sends the words an admin put in force', async () => {
+    edited = editedMail('notifications.seo-indexing-changed', {
+      'next-step': 'Look at the history of the page.',
+    });
+    await run('off');
+    expect(sent.map(({ text }) => text.includes('Look at the history of the page.'))).toEqual([
+      true,
+      true,
+    ]);
+    expect(sent[0]!.text).toContain('If you did not expect this change');
   });
 });

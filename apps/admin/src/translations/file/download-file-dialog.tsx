@@ -9,8 +9,9 @@ import {
   ReportDownloadError,
   Select,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { languageLabel } from '../../shared/intl.ts';
 import { callApi } from '../../api/client.ts';
 import { placeOf, TRANSLATION_KINDS, type TranslationLanguage } from '../types.ts';
 import {
@@ -34,6 +35,7 @@ export function DownloadFileDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('translations.file.dialog');
+  const locale = useLocale();
   const kinds = useTranslations('translations.list.filter.kind');
   const [parts, setParts] = useState<FileParts | 'failed' | null>(null);
   const [kind, setKind] = useState('');
@@ -101,7 +103,7 @@ export function DownloadFileDialog({
   return (
     <Dialog
       open
-      title={t('title', { language: language.englishName })}
+      title={t('title', { language: languageLabel(language, locale) })}
       onClose={pending ? () => undefined : onClose}
       initialFocus={cancel}
       actions={
@@ -115,7 +117,7 @@ export function DownloadFileDialog({
         </>
       }
     >
-      <p>{t('body', { language: language.englishName })}</p>
+      <p>{t('body', { language: languageLabel(language, locale) })}</p>
       {parts === null ? (
         <p className="mt-4 text-sm text-fg-muted" role="status">
           {t('loading')}

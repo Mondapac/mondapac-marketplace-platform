@@ -29,7 +29,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { numberFormat } from '../shared/intl.ts';
+import { listText, numberFormat, partsText } from '../shared/intl.ts';
 import { cleanColumnIds } from '../sales/columns.ts';
 import { TimeCell } from '../sales/cells.tsx';
 import { SalesSavedViews } from '../sales/sales-saved-views.tsx';
@@ -241,13 +241,16 @@ export function UnansweredList({
   const sortOrder = t(
     `sort.${query.sort}.${query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
   );
-  const summary = [
-    t(`view.${query.view}`),
-    ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+    ],
+    locale,
+  );
 
   const reasonBadges = (row: UnansweredRow) => (
     <span className="flex flex-wrap gap-1">

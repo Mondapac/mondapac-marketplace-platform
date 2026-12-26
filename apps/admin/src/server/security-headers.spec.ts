@@ -13,6 +13,24 @@ describe('security headers', () => {
     expect(contentSecurityPolicy('abc', true)).toContain('unsafe-eval');
   });
 
+  it('reaches Mapbox only when asked, and only for connections', () => {
+    const directives = (csp: string) =>
+      new Map(csp.split('; ').map((one) => [one.split(' ')[0], one] as const));
+    const off = directives(contentSecurityPolicy('n', false));
+    expect(off.get('connect-src')).toBe("connect-src 'self'");
+    expect([...off.values()].join()).not.toContain('mapbox');
+    const on = directives(contentSecurityPolicy('n', false, null, true));
+    expect(on.get('connect-src')).toBe(
+      "connect-src 'self' https://api.mapbox.com https://events.mapbox.com",
+    );
+    for (const [name, value] of on) {
+      if (name !== 'connect-src') expect(value).toBe(off.get(name));
+      expect(value).not.toContain('blob:');
+    }
+    expect(on.get('worker-src')).toBe("worker-src 'self'");
+    expect(securityHeaders('n', false, null, true)['content-security-policy']).toContain('mapbox');
+  });
+
   it('sends HSTS only outside development', () => {
     expect(securityHeaders('n', false)['strict-transport-security']).toBeDefined();
     expect(securityHeaders('n', true)['strict-transport-security']).toBeUndefined();

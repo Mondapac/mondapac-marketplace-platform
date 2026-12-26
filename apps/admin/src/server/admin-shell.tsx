@@ -39,6 +39,7 @@ import { showsNoticeBell } from '../notifications/types.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { InboxNavBadges } from '../inbox-badges/inbox-badges.tsx';
 import { ISSUER_REQUESTS_PERMISSION } from '../inbox-badges/inbox-badges.ts';
+import { ForgetKeptPostcode } from '../seller-map/leave-map.tsx';
 import { mayHaveWorkQueue } from '../work-queue/queues.ts';
 import { SystemRequestsNavBadge } from '../system-requests/nav-badge.tsx';
 import { BlogNavBadge } from '../blog/nav-badge.tsx';
@@ -149,6 +150,7 @@ export async function AdminShell({
                 issuerRequests={session.permissionKeys.includes(ISSUER_REQUESTS_PERMISSION)}
               />
               <PanelNavigationProgress />
+              <ForgetKeptPostcode />
               <AppShell
                 labels={{
                   menu: t('nav.menu'),

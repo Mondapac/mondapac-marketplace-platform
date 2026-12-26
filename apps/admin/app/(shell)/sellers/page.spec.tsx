@@ -31,13 +31,22 @@ vi.mock('../../../src/sellers/sellers-list.tsx', () => ({
   SellersList: ({
     initialTab,
     paging,
+    initialFilters,
+    canUseMap,
   }: {
     readonly initialTab: string;
     readonly paging: string;
+    readonly initialFilters?: object;
+    readonly canUseMap: boolean;
   }) => (
-    <p>
-      sellers list on {initialTab} paging {paging}
-    </p>
+    <>
+      <p>
+        sellers list on {initialTab} paging {paging}
+      </p>
+      <p>
+        filters {JSON.stringify(initialFilters ?? null)} map {String(canUseMap)}
+      </p>
+    </>
   ),
 }));
 vi.mock('../../../src/sellers/sellers-queues-menu.tsx', () => ({
@@ -85,6 +94,26 @@ describe('the sellers pages and identity.seller-access.view', () => {
     render(await SellersPage({ searchParams: Promise.resolve({ tab: 'awaiting-review' }) }));
     expect(screen.getByRole('main').getAttribute('data-active')).toBe('seller-requests');
     expect(screen.getByText('sellers list on awaiting-review paging prev-next')).not.toBeNull();
+  });
+
+  it('opens with the filters of a seller map link, and offers the map with its key only', async () => {
+    const searchParams = Promise.resolve({
+      map: 'waiting',
+      region: 'QLD',
+      activity: 'none',
+      postcode: '4113',
+    });
+    signedIn('sellers.seller.view', 'identity.seller-access.view');
+    render(await SellersPage({ searchParams }));
+    expect(
+      screen.getByText(
+        'filters {"mapStatus":"waiting","region":"QLD","activityId":"none"} map true',
+      ),
+    ).not.toBeNull();
+    cleanup();
+    signedIn('sellers.seller.view');
+    render(await SellersPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByText('filters null map false')).not.toBeNull();
   });
 
   it('passes the Market list-paging setting to the list', async () => {

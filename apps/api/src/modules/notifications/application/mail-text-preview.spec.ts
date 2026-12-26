@@ -334,6 +334,20 @@ describe.each(['AU', 'ZZ'] as const)('looking at the emails in market %s', (code
       }
     });
 
+    it('shows a view-only email, and says that no other words can come in force', async () => {
+      const mailId = 'notifications.mail-text-changed';
+      expect(await shown({ mailId, source: 'default' })).toMatchObject({
+        from: 'default',
+        problems: [],
+      });
+      const added = [{ id: 'added-1', after: 'not-expected', text: 'All is well.' }];
+      const text = { texts: {}, removed: [], added };
+      expect(await shown({ mailId, source: 'written', text })).toMatchObject({
+        from: 'written',
+        problems: [{ code: 'mail.view-only' }],
+      });
+    });
+
     it('refuses what it does not know', async () => {
       const text = words(SHIPPED);
       for (const [input, refusal] of [

@@ -23,6 +23,7 @@ import {
   type DietReviewRejectReason,
   type FoodNames,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 export type DietDecision = 'approve' | 'reject';
 
@@ -38,8 +39,16 @@ function Codes({
   readonly names: Readonly<Record<string, string>>;
   readonly none: string;
 }) {
+  const pageLocale = useLocale();
   if (codes.length === 0) return <span className="text-fg-muted">{none}</span>;
-  return <span>{codes.map((code) => names[code] ?? code).join(', ')}</span>;
+  return (
+    <span>
+      {listText(
+        codes.map((code) => names[code] ?? code),
+        pageLocale,
+      )}
+    </span>
+  );
 }
 
 /**
@@ -76,7 +85,7 @@ function BuyerReports({
         {reasons.map((code) => (
           <div key={code} className="contents">
             <dt className="text-fg-muted">{t(`reason.${code}`)}</dt>
-            <dd className="m-0 text-end tabular-nums">{reports.reasons[code]}</dd>
+            <dd className="m-0 text-end rtl:text-start tabular-nums">{reports.reasons[code]}</dd>
           </div>
         ))}
       </dl>
@@ -178,7 +187,7 @@ export function DietReviewDetailView({
               className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
               href={`/catalog/products/${encodeURIComponent(row.productId)}/edit`}
             >
-              {row.productCode ?? t('product-link')}
+              <bdi>{row.productCode ?? t('product-link')}</bdi>
             </a>
           </dd>
           <dt className="text-fg-muted">{t('seller')}</dt>
@@ -272,7 +281,7 @@ export function DietReviewDetailView({
                         <th scope="row" className="py-1 text-start font-normal text-fg-muted">
                           {tn(key)}
                         </th>
-                        <td className="py-1 text-end tabular-nums">
+                        <td className="py-1 text-end rtl:text-start tabular-nums">
                           {tn(`value.${key === 'energy' ? 'kj' : key === 'sodium' ? 'mg' : 'g'}`, {
                             value: facts.nutrition[key]!,
                           })}

@@ -1,4 +1,5 @@
 import type { useTranslations } from 'next-intl';
+import { listText } from '../../shared/intl.ts';
 import { isReadyPicture, readyPictureUrl } from './ready-pictures.ts';
 import type { CampaignsValue } from '../campaign-dates/content-campaigns.ts';
 import type { SliderCode } from './slider-document.ts';
@@ -74,12 +75,16 @@ export const whenText = (
   when: SlideWhen,
   t: SliderTranslate,
   write: (instant: string) => string,
+  locale: string,
 ): string => {
   if (when.kind === 'always') return t('when.always');
   if (when.kind === 'offer') return t(`when.follows.${when.offer.kind}`);
   if (when.kind === 'weekly') {
     return t('when.weekly-text', {
-      days: when.days.map((day) => t(`weekdays.${day}`)).join(', '),
+      days: listText(
+        when.days.map((day) => t(`weekdays.${day}`)),
+        locale,
+      ),
       from: when.from,
       to: when.to,
     });

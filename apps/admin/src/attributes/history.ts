@@ -27,15 +27,16 @@ const OPTION_PART = /^option\.(.+)\.(added|removed|active|position)$/;
 
 export function changeLineOf(
   change: AttributeChange,
-  supported: readonly string[] = [],
+  supported: readonly string[],
+  pageLocale: string,
 ): ChangeLine {
   const { field } = change;
   if (field.startsWith('name.'))
-    return { key: 'name', language: languageName(field.slice(5), supported) };
+    return { key: 'name', language: languageName(field.slice(5), supported, pageLocale) };
   if (field === 'material') return { key: 'material' };
   if (field === 'isVariantOption') return { key: 'variant' };
   if (field.startsWith('help.'))
-    return { key: 'help', language: languageName(field.slice(5), supported) };
+    return { key: 'help', language: languageName(field.slice(5), supported, pageLocale) };
   if (field === 'showOnProductPage') return { key: 'show-on-product-page' };
   if (field === 'searchable') return { key: 'searchable' };
   if (field === 'canBeFilter') return { key: 'can-be-filter' };
@@ -48,7 +49,7 @@ export function changeLineOf(
     return {
       key: 'option-label',
       code: label[1] ?? '',
-      language: languageName(label[2] ?? '', supported),
+      language: languageName(label[2] ?? '', supported, pageLocale),
     };
   }
   const part = OPTION_PART.exec(field);

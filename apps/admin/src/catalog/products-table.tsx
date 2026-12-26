@@ -12,7 +12,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { dayInZone } from '../shared/format.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { listText, numberFormat } from '../shared/intl.ts';
 import type { OptionalColumn, ProductRow, Status } from './products-types.ts';
 
 const TONE: Record<Status, BadgeTone> = {
@@ -57,7 +57,11 @@ export function ProductsTable({
   const content = (column: OptionalColumn, row: ProductRow): ReactNode => {
     switch (column) {
       case 'code':
-        return <span className="break-all">{row.productCode}</span>;
+        return (
+          <span className="break-all">
+            <bdi>{row.productCode}</bdi>
+          </span>
+        );
       case 'offers':
         return numberFormat(locale, {}).format(row.offerCount);
       case 'updated':
@@ -82,7 +86,7 @@ export function ProductsTable({
         const more = topics.length - shown.length;
         return (
           <span className="break-words">
-            {shown.join(', ')}
+            {listText(shown, locale)}
             {more > 0 ? (
               <>
                 {' '}
@@ -97,7 +101,9 @@ export function ProductsTable({
         return row.scope === 'PLATFORM' ? (
           <span className="text-fg-muted">{t('seller-platform')}</span>
         ) : (
-          <span className="break-words">{row.ownerStoreName ?? t('seller-unknown')}</span>
+          <span className="break-words">
+            <bdi>{row.ownerStoreName ?? t('seller-unknown')}</bdi>
+          </span>
         );
     }
   };
@@ -121,9 +127,11 @@ export function ProductsTable({
           />
           <div className="min-w-0">
             <div className="break-words font-medium text-fg">
-              {row.name ?? <span className="text-fg-muted">{t('unnamed')}</span>}
+              <bdi>{row.name ?? <span className="text-fg-muted">{t('unnamed')}</span>}</bdi>
             </div>
-            <div className="break-words text-xs text-fg-muted">{row.productCode}</div>
+            <div className="break-words text-xs text-fg-muted">
+              <bdi>{row.productCode}</bdi>
+            </div>
           </div>
         </div>
       ),

@@ -13,7 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { listText, numberFormat } from '../shared/intl.ts';
 import {
   definedFilters,
   DELETE_PERMISSION,
@@ -180,7 +180,7 @@ export function ProductsBulk({
       parts.push(
         reasons.length === 0
           ? t('skipped', { count: skipped })
-          : t('skipped-why', { count: skipped, reasons: reasons.join(', ') }),
+          : t('skipped-why', { count: skipped, reasons: listText(reasons, locale) }),
       );
     }
     if (failed > 0) parts.push(t('failed', { count: failed }));

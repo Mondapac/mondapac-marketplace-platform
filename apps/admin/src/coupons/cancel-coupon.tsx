@@ -99,7 +99,7 @@ export function BulkCancelDialog({
       <ul className="list-disc ps-5 text-sm">
         {list.slice(0, SHOWN).map(({ id, name, detail }) => (
           <li key={id} className="break-words">
-            {name} · {detail}
+            <bdi>{name}</bdi> · <bdi>{detail}</bdi>
           </li>
         ))}
       </ul>

@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, RadioGroup, TextAreaField, TextField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ApiResult } from '../api/client.ts';
 import { useCloseGuard } from '../categories/close-guard.tsx';
 import { formatDate } from '@mondapac/ui/format';
@@ -62,8 +62,10 @@ export function TaxRegistrationDialog({
   const formRef = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
   const reviewing = draft !== null;
-  // The two steps share one dialog: focus goes to what the change does, and back to the form.
-  useEffect(() => {
+  // The two steps share one dialog: focus goes to what the change does, and back to the form. In the
+  // same commit as the step: a passive effect runs a task later, when the button that had the focus
+  // may be gone and the page holds it.
+  useLayoutEffect(() => {
     if (reviewing) effectRef.current?.focus();
     else if (moved.current) formRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
     moved.current = reviewing;

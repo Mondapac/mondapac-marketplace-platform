@@ -1,4 +1,5 @@
 import type { useTranslations } from 'next-intl';
+import { listText, partsText } from '../shared/intl.ts';
 
 /** A translated label for a code, or the code itself when the panel has no text for it yet. */
 export function labelOr(
@@ -16,18 +17,20 @@ export function labelOr(
  */
 export function signalLabels(
   t: ReturnType<typeof useTranslations>,
+  locale: string,
   review: {
     readonly signalCodes: readonly string[];
     readonly blockedWordCategories?: readonly string[];
   },
 ): string {
   const categories = review.blockedWordCategories ?? [];
-  return review.signalCodes
-    .map((code) => {
+  return listText(
+    review.signalCodes.map((code) => {
       const label = labelOr(t, `signal.${code}`, code);
       return code === 'profanity' && categories.length > 0
-        ? `${label} · ${categories.join(', ')}`
+        ? partsText([label, listText(categories, locale)], locale)
         : label;
-    })
-    .join(', ');
+    }),
+    locale,
+  );
 }

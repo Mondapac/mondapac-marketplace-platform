@@ -14,7 +14,7 @@ import {
   SwitchRow,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
@@ -31,6 +31,8 @@ import {
   type FeatureSetList,
   type Localized,
 } from '../attributes/types.ts';
+import { localizedEntry } from '../shared/localized.ts';
+import { isolate, ltr } from '@mondapac/ui/format';
 
 /** What the category links API answers (catalog, attributes A3: category-attribute-links). */
 export interface LinksBody {
@@ -71,10 +73,10 @@ export function linksErrorKey(code: string, status: number): string {
   return status === 0 || status >= 500 ? 'unavailable' : 'unknown';
 }
 
-/** The name in the preferred language, else in any language, else the code. */
-export function nameOf(names: Localized | null | undefined, code: string, preferred = ''): string {
+/** The name for a reader of `locale`, else the code. */
+export function nameOf(names: Localized | null | undefined, code: string, locale: string): string {
   if (!names) return code;
-  return names[preferred] ?? Object.values(names)[0] ?? code;
+  return localizedEntry(names, locale)?.text ?? code;
 }
 
 /** Moves a list entry one place; unchanged when it falls outside. */
@@ -113,6 +115,7 @@ export function AttributeLinksTab({
   /** The name of a category by id, to say where an inherited set or filter comes from. */
   readonly categoryName?: (id: string) => string | undefined;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.links');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<Load>('loading');
@@ -187,7 +190,9 @@ export function AttributeLinksTab({
           <EmptyState size="compact" icon="columns" title={t('no-feature-set')} />
         ) : (
           <p className="flex flex-wrap items-center gap-2">
-            <span className="font-medium wrap-anywhere text-fg">{set.code}</span>
+            <span className="font-medium wrap-anywhere text-fg">
+              <bdi>{set.code}</bdi>
+            </span>
             <Badge tone="neutral">{set.inherited ? t('inherited') : t('own')}</Badge>
             {fromName === undefined ? null : (
               <span className="text-sm text-fg-muted">{t('from', { name: fromName })}</span>
@@ -205,9 +210,11 @@ export function AttributeLinksTab({
               <li key={filter.code} className="flex flex-wrap items-center gap-2 px-4 py-3">
                 <span className="text-fg-muted">{index + 1}.</span>
                 <span className="font-medium wrap-anywhere text-fg">
-                  {nameOf(filter.names, filter.code)}
+                  <bdi>{nameOf(filter.names, filter.code, pageLocale)}</bdi>
                 </span>
-                <span className="text-sm text-fg-muted">{filter.code}</span>
+                <span className="text-sm text-fg-muted">
+                  <bdi>{filter.code}</bdi>
+                </span>
                 {filter.inherited ? <Badge tone="neutral">{t('inherited')}</Badge> : null}
               </li>
             ))}
@@ -243,6 +250,7 @@ function LinksEditor({
   readonly onCancel: () => void;
   readonly onSaved: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.links');
   const tr = useTranslations();
   const removal = useConfirmRemove();
@@ -253,7 +261,6 @@ function LinksEditor({
   const [pick, setPick] = useState('');
   const [sets, setSets] = useState<FeatureSetList['items']>([]);
   const [attributes, setAttributes] = useState<AttributePage['items']>([]);
-  const [defaultLocale, setDefaultLocale] = useState('');
   const [listFailed, setListFailed] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -273,7 +280,6 @@ function LinksEditor({
       if (!live) return;
       if (result.ok) {
         setAttributes(result.items);
-        setDefaultLocale(result.locale);
       } else setListFailed(true);
     });
     return () => {
@@ -434,9 +440,10 @@ function LinksEditor({
                     <span className="text-fg-muted">{index + 1}.</span>
                     <span className="min-w-0 flex-1 truncate font-medium text-fg">
                       <span
-                        title={`${nameOf(byCode.get(code)?.names, code, defaultLocale)} (${code})`}
+                        title={`${isolate(nameOf(byCode.get(code)?.names, code, pageLocale), pageLocale)} (${ltr(code, pageLocale)})`}
                       >
-                        {nameOf(byCode.get(code)?.names, code, defaultLocale)} ({code})
+                        <bdi>{nameOf(byCode.get(code)?.names, code, pageLocale)}</bdi> (
+                        <bdi>{code}</bdi>)
                       </span>
                     </span>
                     <span className="flex items-center gap-1">
@@ -470,7 +477,7 @@ function LinksEditor({
                             onSelect: () =>
                               removal.ask({
                                 what: {
-                                  name: nameOf(byCode.get(code)?.names, code, defaultLocale),
+                                  name: nameOf(byCode.get(code)?.names, code, pageLocale),
                                 },
                                 effect: 'save',
                                 onConfirm: () =>
@@ -491,7 +498,7 @@ function LinksEditor({
                   onChange={(event) => setPick(event.target.value)}
                   options={addable.map((item) => ({
                     value: item.code,
-                    label: `${nameOf(item.names, item.code, defaultLocale)} (${item.code})`,
+                    label: `${isolate(nameOf(item.names, item.code, pageLocale), pageLocale)} (${ltr(item.code, pageLocale)})`,
                   }))}
                 />
                 <Button

@@ -1,7 +1,7 @@
 'use client';
 
 import { Banner, Button, Dialog, Select, TextAreaField, TextField, toast } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import {
@@ -86,6 +86,7 @@ export function ValueSuggestionDialog({
   /** The decision was made, or went stale (`why` is the error key to tell the admin). */
   readonly onSettled: (why?: string) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.suggestions');
   const cancel = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
@@ -106,12 +107,7 @@ export function ValueSuggestionDialog({
 
   if (item === null || decision === null) return null;
   const locales = requiredLocales.length === 0 ? [defaultLocale] : requiredLocales;
-  const attributeName = textIn(
-    item.attribute.names,
-    defaultLocale,
-    defaultLocale,
-    item.attribute.code,
-  );
+  const attributeName = textIn(item.attribute.names, pageLocale, item.attribute.code);
   const codeNeeded = !hasLatin(labels[defaultLocale] ?? '');
   const codeBad = newCode !== '' && !CODE_RE.test(newCode);
   const ready =
@@ -199,7 +195,7 @@ export function ValueSuggestionDialog({
               <TextField
                 key={locale}
                 name={`label-${locale}`}
-                label={t('name-in', { language: languageName(locale, supported) })}
+                label={t('name-in', { language: languageName(locale, supported, pageLocale) })}
                 value={labels[locale] ?? ''}
                 maxLength={LABEL_MAX}
                 lang={locale}
@@ -228,7 +224,7 @@ export function ValueSuggestionDialog({
             value={optionCode}
             options={item.attribute.options.map((option) => ({
               value: option.code,
-              label: textIn(option.labels, defaultLocale, defaultLocale, option.code),
+              label: textIn(option.labels, pageLocale, option.code),
             }))}
             onChange={(event) => setOptionCode(event.target.value)}
           />

@@ -21,7 +21,7 @@ import type { AddressFormats, OnboardingAreas } from '../ports/seller-market-for
 import type { SellerAccessStateSource } from '../ports/seller-account-directory';
 import type { AreaNameSource } from '../ports/service-area-names.repository';
 import type { SellerMapReader } from '../ports/seller-map.reader';
-import { parseActivityFilter, readMapSellers, sellerMapFailed } from '../seller-map';
+import { isMapPostcode, parseActivityFilter, readMapSellers, sellerMapFailed } from '../seller-map';
 import type { SellerIdsRefused } from '../summaries/read-seller-summaries';
 import { listAreasOf } from './list.use-case';
 
@@ -86,11 +86,7 @@ export class OpenSellerMapPostcode extends UseCase<
     const format = this.deps.addressFormats.formatOf(market);
     if (format === null) return err({ code: 'sellers.unavailable' });
     const fields = [
-      ...(typeof postcode === 'string' &&
-      /^[A-Z0-9]{1,10}$/u.test(postcode) &&
-      new RegExp(format.postcodePattern, 'u').test(postcode)
-        ? []
-        : [{ path: 'postcode', code: 'format' }]),
+      ...(isMapPostcode(postcode, format) ? [] : [{ path: 'postcode', code: 'format' }]),
       ...(activityId === undefined ? [{ path: 'activityId', code: 'format' }] : []),
       ...(Number.isInteger(page) && page >= 1 && page <= 1000
         ? []

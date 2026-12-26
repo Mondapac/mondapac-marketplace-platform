@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall, type ProofSubject } from '../step-up/step-up.tsx';
@@ -19,6 +20,7 @@ export type Outcome<T> =
  * other refusal is kept as a problem to show; a second call while one runs is ignored.
  */
 export function useCategoryCall(csrfToken: string, mode: boolean | 'move-products' = false) {
+  const pageLocale = useLocale();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<CategoryProblem | null>(null);
   const busy = useRef(false);
@@ -57,7 +59,7 @@ export function useCategoryCall(csrfToken: string, mode: boolean | 'move-product
         mode === 'move-products'
           ? moveProductsProblemOf(result.failure)
           : mode
-            ? restructureProblemOf(result.failure)
+            ? restructureProblemOf(result.failure, pageLocale)
             : categoryProblemOf(
                 result.failure,
                 method,
@@ -66,7 +68,7 @@ export function useCategoryCall(csrfToken: string, mode: boolean | 'move-product
       setProblem(next);
       return { ok: false, problem: next };
     },
-    [csrfToken, guarded, mode],
+    [pageLocale, csrfToken, guarded, mode],
   );
 
   return { run, pending, problem, clear: () => setProblem(null) };

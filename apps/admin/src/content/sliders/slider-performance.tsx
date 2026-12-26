@@ -3,6 +3,7 @@
 import { Button, CARD_TABLE, Card, SegmentedControl } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { numberFormat } from '../../shared/intl.ts';
 import {
   PERFORMANCE_SPANS,
   clickRate,
@@ -57,9 +58,9 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
     };
   }, [view.id, span, attempt]);
 
-  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const numbers = useMemo(() => numberFormat(locale), [locale]);
   const percent = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    () => numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
     [locale],
   );
   const rateText = (counts: SliderCounts) => {
@@ -167,7 +168,7 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
                         <th
                           key={column}
                           scope="col"
-                          className={`px-4 py-3 font-medium ${column === 'slide' ? 'text-start' : 'lg:text-end'}`}
+                          className={`px-4 py-3 font-medium ${column === 'slide' ? 'text-start' : 'lg:text-end lg:rtl:text-start'}`}
                         >
                           {t(`col.${column}`)}
                         </th>
@@ -178,7 +179,9 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
                     {rows.map((row) => (
                       <tr key={row.key} className={CARD_TABLE.row}>
                         <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
-                          <span className="break-words">{row.name}</span>
+                          <span className="break-words">
+                            <bdi>{row.name}</bdi>
+                          </span>
                         </th>
                         {(
                           [
@@ -192,7 +195,7 @@ export function SliderPerformance({ view }: { readonly view: SliderView }) {
                         ).map(([column, value]) => (
                           <td
                             key={column}
-                            className={`${CARD_TABLE.labelled} tabular-nums lg:text-end`}
+                            className={`${CARD_TABLE.labelled} tabular-nums lg:text-end lg:rtl:text-start`}
                             data-label={t(`col.${column}`)}
                           >
                             {value}

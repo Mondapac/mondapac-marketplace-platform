@@ -13,6 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { partsText } from '../intl.ts';
 import {
   ChangesList,
   changeViewOf,
@@ -126,6 +127,7 @@ function useAuthorText(ns: string) {
 function useCountText(ns: string) {
   // messages: by caller
   const t = useTranslations(ns);
+  const locale = useLocale();
   return useCallback(
     (item: RevisionListItem): string => {
       if (item.created) return t('created');
@@ -135,10 +137,10 @@ function useCountText(ns: string) {
         .map((entry) => t(`summary.${entry.group}`, { count: entry.count }));
       const more = item.summary.length - 3;
       return more > 0
-        ? `${parts.join(' · ')} ${t('summary.more', { count: more })}`
-        : parts.join(' · ');
+        ? `${partsText(parts, locale)} ${t('summary.more', { count: more })}`
+        : partsText(parts, locale);
     },
-    [t],
+    [t, locale],
   );
 }
 
@@ -223,7 +225,7 @@ function TimelineView({
         no: item.no,
         title: t('revision', { number: item.no }),
         summary: countText(item),
-        meta: `${authorText(item.by)} · ${instant(item.at)}`,
+        meta: partsText([authorText(item.by), instant(item.at)], locale),
         bulk: item.bulk,
         created: item.created,
         counts: item.summary,

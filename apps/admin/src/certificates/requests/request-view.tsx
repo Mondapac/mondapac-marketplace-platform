@@ -1,5 +1,5 @@
 import { Badge } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
 import { FileDownload } from '../file-download.tsx';
 import { AnswerForm } from './answer-form.tsx';
@@ -31,6 +31,7 @@ export function RequestView({
   readonly canAnswer: boolean;
   readonly csrfToken: string;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('certificates.requests');
   const closed = request.state !== 'open';
   const answered = closed && request.answer !== null;
@@ -51,7 +52,7 @@ export function RequestView({
       </p>
       <header className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold wrap-anywhere">
-          {request.storeName ?? t('seller-fallback')}{' '}
+          <bdi>{request.storeName ?? t('seller-fallback')}</bdi>{' '}
           <a
             className="text-base font-normal text-link underline"
             href={`/sellers/${encodeURIComponent(request.sellerId)}`}
@@ -60,7 +61,9 @@ export function RequestView({
           </a>
         </h2>
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span>{typeName}</span>
+          <span>
+            <bdi>{typeName}</bdi>
+          </span>
           <Badge tone={request.state === 'open' ? 'attention' : 'neutral'}>
             {t(`state.${request.state}`)}
           </Badge>
@@ -80,7 +83,9 @@ export function RequestView({
               <span className="text-fg-muted">{t('details.typed-gone')}</span>
             ) : (
               <>
-                <span>{request.typedIssuerName}</span>
+                <span>
+                  <bdi>{request.typedIssuerName}</bdi>
+                </span>
                 <span className="block text-sm text-fg-muted">{t('details.typed-note')}</span>
               </>
             )}
@@ -103,7 +108,7 @@ export function RequestView({
                         n: (doc.position ?? index) + 1,
                         type: doc.mediaType === 'application/pdf' ? 'PDF' : (doc.mediaType ?? '?'),
                         pages: doc.pageCount ?? 0,
-                        size: sizeText(doc.byteSize ?? 0),
+                        size: sizeText(doc.byteSize ?? 0, pageLocale),
                       })}
                     </span>
                     {doc.documentId === undefined ? null : (
@@ -134,11 +139,11 @@ export function RequestView({
             <Row label={t('answer.outcome')}>{t(`state.${request.state}`)}</Row>
             {request.state === 'issuer-added' ? (
               <Row label={t('answer.answered-issuer')}>
-                {issuer?.displayName ?? t('answer.issuer-gone')}
+                <bdi>{issuer?.displayName ?? t('answer.issuer-gone')}</bdi>
               </Row>
             ) : (
               <Row label={t('answer.answered-reason')}>
-                {reason?.label ?? t('answer.reason-gone')}
+                <bdi>{reason?.label ?? t('answer.reason-gone')}</bdi>
               </Row>
             )}
             <Row label={t('answer.at')}>

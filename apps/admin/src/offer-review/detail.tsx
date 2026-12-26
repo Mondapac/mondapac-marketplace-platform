@@ -1,5 +1,6 @@
 'use client';
 
+import { localizedEntry } from '../shared/localized.ts';
 import { Badge, Banner, Button, Select, TextAreaField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -58,15 +59,10 @@ type OfferChecklist =
   | { readonly state: 'failed' }
   | { readonly state: 'ready'; readonly groups: readonly TickGroup[] };
 
-/** The activity's name in the panel language when it has one, else the first, else its code. */
+/** The activity's name in the panel language when it has one, else in English, else the first, else its code. */
 function activityTitle(activity: ChecklistBody['activities'][number], locale: string): string {
-  const language = locale.split('-')[0];
-  return (
-    activity.names.find((entry) => entry.locale === locale)?.name ??
-    activity.names.find((entry) => entry.locale.split('-')[0] === language)?.name ??
-    activity.names[0]?.name ??
-    activity.code
-  );
+  const names = Object.fromEntries(activity.names.map((entry) => [entry.locale, entry.name]));
+  return localizedEntry(names, locale)?.text ?? activity.code;
 }
 
 /**
@@ -282,7 +278,9 @@ export function ReviewDetail({
   return (
     <div className="flex min-h-full flex-col gap-4">
       <header className="flex flex-col gap-2">
-        <h3 className="m-0 text-base font-semibold break-words">{subjectName(subject)}</h3>
+        <h3 className="m-0 text-base font-semibold break-words">
+          <bdi>{subjectName(subject)}</bdi>
+        </h3>
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-fg-muted">{t('seller')}</dt>
           <dd className="m-0 min-w-0 break-words">
@@ -290,7 +288,7 @@ export function ReviewDetail({
               className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
               href={`/sellers/${sellerId}`}
             >
-              {row.storeName ?? t('seller-unnamed')}
+              <bdi>{row.storeName ?? t('seller-unnamed')}</bdi>
             </a>
           </dd>
           <dt className="text-fg-muted">{t('why')}</dt>
@@ -332,7 +330,9 @@ export function ReviewDetail({
         <section className="flex flex-col gap-3" aria-label={t('content')}>
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt className="text-fg-muted">{t('sku')}</dt>
-            <dd className="m-0 break-all">{first.sellerSku}</dd>
+            <dd className="m-0 break-all">
+              <bdi>{first.sellerSku}</bdi>
+            </dd>
             <dt className="text-fg-muted">{t('condition')}</dt>
             <dd className="m-0">{first.conditionCode}</dd>
             <dt className="text-fg-muted">{t('handling')}</dt>
@@ -361,7 +361,9 @@ export function ReviewDetail({
             ) : (
               description.map(([code, text]) => (
                 <p key={code} className="m-0 break-words whitespace-pre-line">
-                  <span className="me-2 text-fg-muted">{code}</span>
+                  <span className="me-2 text-fg-muted">
+                    <bdi>{code}</bdi>
+                  </span>
                   <SafeText text={text} />
                 </p>
               ))

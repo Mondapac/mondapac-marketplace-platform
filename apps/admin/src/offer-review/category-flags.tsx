@@ -188,7 +188,7 @@ export function CategoryFlags({
                       scope="row"
                       className="px-4 py-3 text-start font-medium wrap-anywhere max-md:p-0 max-md:pb-1"
                     >
-                      {name(row.categoryId)}
+                      <bdi>{name(row.categoryId)}</bdi>
                     </th>
                     {FLAGS.map((flag) => {
                       const allowed = flag === 'always-review' ? canAlways : canStop;

@@ -19,7 +19,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
-import { numberFormat } from '../../shared/intl.ts';
+import { listText, numberFormat, partsText } from '../../shared/intl.ts';
 import type { ListPagingMode } from '../../sales/cursor-paging.ts';
 import { SelectionBar } from '../../sales/selection-bar.tsx';
 import { SalesSavedViews } from '../../sales/sales-saved-views.tsx';
@@ -342,15 +342,18 @@ export function AlertList({
   const sortOrder = t(
     `sort.${query.sort}.${query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
   );
-  const summary = [
-    t(`view.${query.view}`),
-    ...chips
-      .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
-      .map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips
+        .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
+        .map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction
+        ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
+        : []),
+    ],
+    locale,
+  );
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
   const go = useCallback(

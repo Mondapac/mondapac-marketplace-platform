@@ -88,7 +88,7 @@ export function BrandUndoDialog({
             {problem.others.map((other) => (
               <p key={other.id} className="m-0 mt-1">
                 <a className="text-link underline" href={brandPath(other.id)}>
-                  {other.name}
+                  <bdi>{other.name}</bdi>
                 </a>
               </p>
             ))}

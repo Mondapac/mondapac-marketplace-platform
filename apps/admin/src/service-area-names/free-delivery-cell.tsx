@@ -27,7 +27,7 @@ export function FreeDeliveryCell({
   const own = Object.hasOwn(saved.own, code) ? saved.own[code] : undefined;
   const amount = formatMinor(own ?? saved.defaultMinor, saved.currency, locale);
   return (
-    <span className="inline-flex flex-col items-end">
+    <span className="inline-flex flex-col items-end sm:rtl:items-start">
       <a
         className="text-link underline"
         href={OWN_AMOUNTS_HREF.areas}

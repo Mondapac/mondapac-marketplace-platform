@@ -22,7 +22,7 @@ import type { ListPagingMode } from '../../sales/cursor-paging.ts';
 import { SalesSavedViews } from '../../sales/sales-saved-views.tsx';
 import { useSavedFilters } from '../../sales/sales-saved.ts';
 import { SelectionBar } from '../../sales/selection-bar.tsx';
-import { numberFormat } from '../../shared/intl.ts';
+import { numberFormat, partsText } from '../../shared/intl.ts';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './activity-columns.ts';
 import { ActivityBulk } from './activity-export.tsx';
 import {
@@ -271,13 +271,16 @@ export function ActivityList({
   const sortOrder = t(
     `sort.${query.sort}.${query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
   );
-  const summary = [
-    t(`view.${query.view}`),
-    ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
-    ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== defaultDirection(query.sort)
-      ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
-      : []),
-  ].join(' · ');
+  const summary = partsText(
+    [
+      t(`view.${query.view}`),
+      ...chips.filter((chip) => chip.key !== 'search').map((chip) => chip.label),
+      ...(query.sort !== DEFAULT_QUERY.sort || query.direction !== defaultDirection(query.sort)
+        ? [ts('saved.summary-sort-order', { field: sortField, order: sortOrder })]
+        : []),
+    ],
+    locale,
+  );
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
   const draftOk = draft.trim() === '' || SEARCH_TEXT.test(draft.trim());
   const showHint = hinted && !draftOk;

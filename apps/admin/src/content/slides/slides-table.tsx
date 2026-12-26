@@ -1,6 +1,7 @@
 import { CARD_TABLE } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { partsText } from '../../shared/intl.ts';
 import { SlideKindTile, SlideStatusBadge, usePositionLabel } from './slide-labels.tsx';
 import { SlideRowAction } from './slide-row-action.tsx';
 import {
@@ -89,10 +90,10 @@ export function SlidesTable({
                     <SlideKindTile kind={slide.kind} />
                     <div className="min-w-0">
                       <a className="break-words font-medium text-link underline" href={href}>
-                        {slide.internalName}
+                        <bdi>{slide.internalName}</bdi>
                       </a>
                       {sublines.length === 0 ? null : (
-                        <p className="text-xs text-fg-muted">{sublines.join(' · ')}</p>
+                        <p className="text-xs text-fg-muted">{partsText(sublines, locale)}</p>
                       )}
                     </div>
                   </div>

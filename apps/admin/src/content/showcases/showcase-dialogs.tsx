@@ -1,10 +1,11 @@
 'use client';
 
 import { Banner, Button, Dialog, RadioGroup, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { languageLabel, listText } from '../../shared/intl.ts';
 import { messageOf, useShowcaseCommand, type CommandProblem } from './showcase-commands.ts';
 import {
   ownTextsOf,
@@ -126,6 +127,7 @@ export function ShowcasePublishDialog({
   /** Holds the translation key: the window reads the translations and warns when one is missing. */
   readonly canTranslate?: boolean;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.showcases.dialog.publish');
   const td = useTranslations('content.showcases.dialog');
   const router = useRouter();
@@ -257,7 +259,10 @@ export function ShowcasePublishDialog({
                   {untranslated.length > 0 ? (
                     <li>
                       {t('untranslated', {
-                        languages: untranslated.map((each) => each.englishName).join(', '),
+                        languages: listText(
+                          untranslated.map((each) => languageLabel(each, locale)),
+                          locale,
+                        ),
                       })}
                     </li>
                   ) : null}

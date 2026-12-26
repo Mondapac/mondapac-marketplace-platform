@@ -3,6 +3,7 @@
 import { Banner, Button, SettingsSection } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { numberFormat } from '../shared/intl.ts';
 import { dollars } from './evaluation-types.ts';
 import {
   costPerThousand,
@@ -41,15 +42,15 @@ export function Scorecard({
 }) {
   const t = useTranslations('ai-models.scorecard');
   const locale = useLocale();
-  const whole = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const whole = (value: number) => numberFormat(locale).format(value);
   // Cents, unless the amount is below one cent (then every digit, so it never reads as zero).
   const money = (micro: number) =>
     t('money', { amount: micro >= 10_000 ? roundDollars(micro) : dollars(micro) });
   // A dash a screen reader reads as "No data", not "en dash".
   const shown = (value: string | null): ReactNode =>
     value === null ? <span aria-label={t('no-data')}>{t('dash')}</span> : value;
-  const header = 'py-2 pe-4 text-end font-medium whitespace-nowrap';
-  const cell = 'py-2 pe-4 text-end tabular-nums whitespace-nowrap';
+  const header = 'py-2 pe-4 text-end rtl:text-start font-medium whitespace-nowrap';
+  const cell = 'py-2 pe-4 text-end rtl:text-start tabular-nums whitespace-nowrap';
   const empty = usage !== null && usage.families.every((item) => item.calls === 0);
   return (
     <SettingsSection
@@ -127,7 +128,10 @@ export function Scorecard({
                   <th scope="col" className={header}>
                     {t('col.stood-in')}
                   </th>
-                  <th scope="col" className="py-2 text-end font-medium whitespace-nowrap">
+                  <th
+                    scope="col"
+                    className="py-2 text-end rtl:text-start font-medium whitespace-nowrap"
+                  >
                     {t('col.evaluation')}
                   </th>
                 </tr>
@@ -151,7 +155,7 @@ export function Scorecard({
                       </td>
                       <td className={cell}>{shown(latencyText(item, t))}</td>
                       <td className={cell}>{whole(item.stoodIn)}</td>
-                      <td className="py-2 text-end tabular-nums whitespace-nowrap">
+                      <td className="py-2 text-end rtl:text-start tabular-nums whitespace-nowrap">
                         {t('passed', { passed: item.evaluation.passed, of: item.evaluation.of })}
                       </td>
                     </tr>

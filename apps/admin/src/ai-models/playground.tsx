@@ -224,7 +224,9 @@ export function AiPlayground({
                 {answer.text === null ? (
                   <p className="text-sm">{t('no-text')}</p>
                 ) : (
-                  <p className="whitespace-pre-wrap break-words text-sm">{answer.text}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm">
+                    <bdi>{answer.text}</bdi>
+                  </p>
                 )}
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   <dt className="text-fg-muted">{t('cost')}</dt>

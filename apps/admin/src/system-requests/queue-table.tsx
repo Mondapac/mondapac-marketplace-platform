@@ -175,10 +175,12 @@ export function QueueTable({
           <span className="break-words">
             <span className="block text-fg">{kindTitle(row.subjectKind)}</span>
             {href === null ? (
-              <span className="block text-xs text-fg-muted">{name}</span>
+              <span className="block text-xs text-fg-muted">
+                <bdi>{name}</bdi>
+              </span>
             ) : (
               <a href={href} className="block text-xs text-link underline">
-                {name}
+                <bdi>{name}</bdi>
               </a>
             )}
           </span>
@@ -306,7 +308,7 @@ export function QueueTable({
                   {row.displayNumber}
                 </a>
                 <span className="mt-0.5 block break-words text-fg-muted max-lg:col-span-2 max-lg:mt-0 lg:max-w-md lg:truncate">
-                  {row.note}
+                  <bdi>{row.note}</bdi>
                 </span>
               </th>
               <td className={`${labelled} max-lg:hidden`}>

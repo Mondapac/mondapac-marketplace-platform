@@ -1,7 +1,8 @@
 'use client';
 
+import { isolate } from '@mondapac/ui/format';
 import { Banner, Button, CheckboxRow, Dialog, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { NO_VARIANT_FIELDS, pickLabel, variantTitle, type VariantRow } from './draft-content.ts';
 import type { DraftSaved, FormField } from './types.ts';
@@ -15,6 +16,7 @@ import {
   type Combination,
 } from './variant-grid.ts';
 import { VariantDetails } from './variant-details.tsx';
+import { partsText } from '../../shared/intl.ts';
 
 /** The most axes a product varies on (decision t12); the server enforces the Market's limit. */
 const MAX_AXES = 2;
@@ -57,6 +59,7 @@ export function VariantGridSection({
   readonly notices: readonly string[];
   readonly onChange: (change: { rows: VariantRow[]; axes: string[] }) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations();
   const added = useRef(0);
   const candidates = axisCandidates(fields);
@@ -67,9 +70,9 @@ export function VariantGridSection({
   const combos = combinationsOf(fields, axes, active);
   const ticked = (combo: Combination) => rowOf(rows, combo, axes);
   const full = rows.length >= max;
-  const nameOf = (field: FormField) => pickLabel(field.names, defaultLocale, field.code);
+  const nameOf = (field: FormField) => pickLabel(field.names, pageLocale, field.code);
   const titleOf = (options: Readonly<Record<string, string>>) =>
-    combinationTitle(fields, axes, options, defaultLocale);
+    combinationTitle(fields, axes, options, pageLocale);
 
   function ask(dropped: readonly VariantRow[], then: () => void) {
     // A removal of a variant the server already knows (it may hold prices and stock) is confirmed;
@@ -179,7 +182,7 @@ export function VariantGridSection({
             <CheckboxRow
               key={field.code}
               name={`axis.${field.code}`}
-              label={nameOf(field)}
+              label={isolate(nameOf(field), pageLocale)}
               checked={axes.includes(field.code)}
               disabled={locked || (!axes.includes(field.code) && axes.length >= MAX_AXES)}
               onChange={(event) => toggleAxis(field.code, event.target.checked)}
@@ -209,7 +212,7 @@ export function VariantGridSection({
                   <CheckboxRow
                     key={option.code}
                     name={`option.${axis}.${option.code}`}
-                    label={pickLabel(option.labels, defaultLocale, option.code)}
+                    label={isolate(pickLabel(option.labels, pageLocale, option.code), pageLocale)}
                     checked={(active[axis] ?? []).includes(option.code)}
                     onChange={(event) => toggleOption(axis, option.code, event.target.checked)}
                   />
@@ -234,7 +237,7 @@ export function VariantGridSection({
                     <th scope="col" className="p-2 text-start font-medium">
                       {second === undefined
                         ? nameOf(first)
-                        : `${nameOf(first)} / ${nameOf(second)}`}
+                        : partsText([nameOf(first), nameOf(second)], pageLocale, ' / ')}
                     </th>
                     {second === undefined ? (
                       <th scope="col" className="p-2 text-start font-medium">
@@ -243,7 +246,7 @@ export function VariantGridSection({
                     ) : (
                       optionsOf(second).map((option) => (
                         <th key={option.code} scope="col" className="p-2 text-start font-medium">
-                          {pickLabel(option.labels, defaultLocale, option.code)}
+                          <bdi>{pickLabel(option.labels, pageLocale, option.code)}</bdi>
                         </th>
                       ))
                     )}
@@ -253,7 +256,7 @@ export function VariantGridSection({
                   {optionsOf(first).map((rowOption) => (
                     <tr key={rowOption.code} className="border-t border-line">
                       <th scope="row" className="p-2 text-start font-medium">
-                        {pickLabel(rowOption.labels, defaultLocale, rowOption.code)}
+                        <bdi>{pickLabel(rowOption.labels, pageLocale, rowOption.code)}</bdi>
                       </th>
                       {second === undefined ? (
                         <td className="p-2">
@@ -291,7 +294,7 @@ export function VariantGridSection({
             <TextField
               key={row.key}
               name={`variant.${row.key}.label`}
-              label={variantTitle(row, fields, defaultLocale, row.key)}
+              label={variantTitle(row, fields, pageLocale, row.key)}
               optionalLabel={t('catalog.productForm.optional')}
               value={row.labels[defaultLocale] ?? ''}
               error={
@@ -317,7 +320,7 @@ export function VariantGridSection({
       {first === undefined ? null : (
         <VariantDetails
           rows={rows}
-          titleOf={(row) => variantTitle(row, fields, defaultLocale, row.key)}
+          titleOf={(row) => variantTitle(row, fields, pageLocale, row.key)}
           productId={productId}
           galleryIds={galleryIds}
           notices={notices}

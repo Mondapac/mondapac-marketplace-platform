@@ -3,13 +3,13 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { firstProductLiveMail } from '../../domain/seller-first-days-mail';
 import {
   ownerAddress,
   sellingNow,
   sendTo,
   type SellerFirstDaysDependencies,
 } from '../seller-first-days-flow';
+import { firstProductLiveMail } from '../seller-mails';
 
 /** One delivery of `catalog.offer-published.v1`: ids only. */
 export interface SendFirstProductLiveMailInput {
@@ -128,11 +128,10 @@ export class SendFirstProductLiveMail extends UseCase<
       deps,
       context,
       to,
-      firstProductLiveMail({
-        productName: names.ok ? (names.value.get(offerId.value) ?? null) : null,
-        panelUrl,
-        locale: deps.policy.formatLocale(market),
-      }),
+      firstProductLiveMail(
+        { productName: names.ok ? (names.value.get(offerId.value) ?? null) : null, panelUrl },
+        await deps.mailTexts.inForce(market),
+      ),
     );
     return null;
   }

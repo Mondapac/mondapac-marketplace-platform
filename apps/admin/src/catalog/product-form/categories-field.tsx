@@ -1,18 +1,18 @@
 'use client';
 
 import { CategoryChooser, choiceLabel, type CategoryChooserLabels } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useCategoryChoices } from './category-choices.ts';
 import type { CategoryIssues } from './category-issues.ts';
 import { pickLabel } from './draft-content.ts';
 import type { FormCategory } from './types.ts';
+import { partsText } from '../../shared/intl.ts';
 
 /** The "Product category" field of the platform product form: path, General, Primary, up to 3. */
 export function CategoriesField({
   categories,
   categoryIds,
-  defaultLocale,
   issues,
   onChange,
 }: {
@@ -20,11 +20,11 @@ export function CategoriesField({
   readonly categories: readonly FormCategory[];
   /** The first id is the primary category. */
   readonly categoryIds: readonly string[];
-  readonly defaultLocale: string;
   /** What the last refused submit said about the categories. */
   readonly issues?: CategoryIssues | undefined;
   readonly onChange: (ids: string[]) => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('catalog.productForm.categories-field');
   const { choices, load } = useCategoryChoices();
   const [announcement, setAnnouncement] = useState('');
@@ -58,10 +58,10 @@ export function CategoriesField({
     const names: string[] = [];
     let cursor = byId.get(id);
     for (let depth = 0; cursor !== undefined && depth < 8; depth += 1) {
-      names.unshift(pickLabel(cursor.names, defaultLocale, cursor.categoryId));
+      names.unshift(pickLabel(cursor.names, pageLocale, cursor.categoryId));
       cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
     }
-    return names.length === 0 ? id : names.join(' › ');
+    return names.length === 0 ? id : partsText(names, pageLocale, ' › ');
   };
   const list = choices.state === 'ready' ? choices.choices : [];
   const labelOf = (id: string) => {

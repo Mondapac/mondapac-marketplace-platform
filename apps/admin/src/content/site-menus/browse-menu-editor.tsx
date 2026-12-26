@@ -11,12 +11,13 @@ import {
   SwitchRow,
   toast,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
+import { listText, partsText } from '../../shared/intl.ts';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { useDocumentCommand } from '../document-command.ts';
@@ -110,6 +111,7 @@ export function BrowseMenuEditor({
   /** The admin may open CMS › Mega menus: the line at the top links to it. */
   readonly megaMenusLink: boolean;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.site-menus');
   const tb = useTranslations('content.site-menus.browse');
   const tm = useTranslations('content.mega-menus');
@@ -539,7 +541,11 @@ export function BrowseMenuEditor({
                       const note = entry.shown
                         ? statusNote(tm, facts.statusOf(entry.id, target))
                         : t('items.hidden');
-                      const path = facts.categories.pathOf(entry.categoryId).join(' › ');
+                      const path = partsText(
+                        facts.categories.pathOf(entry.categoryId),
+                        locale,
+                        ' › ',
+                      );
                       return {
                         value: entry.id,
                         label: categoryNameOf(entry),
@@ -790,6 +796,7 @@ function PublishSummary({
   readonly noteOf: (entry: BrowseEntry) => string | null;
   readonly shown: (document: BrowseMenuDocument) => ReturnType<typeof browseShownOf>;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.site-menus.publish');
   const tb = useTranslations('content.site-menus.browse.publish');
   const before = view.published?.document ?? view.defaults;
@@ -808,15 +815,16 @@ function PublishSummary({
             <li key={kind}>
               {t(kind, {
                 count: changes[kind].length,
-                names: changes[kind]
-                  .map((one) => {
+                names: listText(
+                  changes[kind].map((one) => {
                     // An added or changed entry buyers will not get says why beside its name.
                     const note = kind === 'removed' ? null : noteOf(one);
                     return note === null
                       ? entryName(one)
                       : t('with-note', { name: entryName(one), note });
-                  })
-                  .join(', '),
+                  }),
+                  locale,
+                ),
               })}
             </li>
           ))}

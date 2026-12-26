@@ -86,7 +86,7 @@ export interface SuperListProps {
   readonly chips: FilterChipRowProps | null;
   /**
    * The list could not load. After a first page, a banner above the rows (with Retry when trying
-   * again can help); with `firstLoadError` the load error stands in place of the list.
+   * again can help); with `firstLoadError` it stands in place of the list.
    */
   readonly failure: {
     readonly title?: string;
@@ -247,7 +247,7 @@ export function SuperList({
         )}
       </div>
       {chips === null ? null : <FilterChipRow {...chips} />}
-      {failure === null || firstLoadError ? null : (
+      {failure === null || (firstLoadError && failure.retry !== undefined) ? null : (
         <Banner tone="critical" {...(failure.title === undefined ? {} : { title: failure.title })}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{failure.message}</span>
@@ -259,14 +259,14 @@ export function SuperList({
           </div>
         </Banner>
       )}
-      {firstLoadError && failure !== null ? (
+      {firstLoadError && failure?.retry !== undefined ? (
         <LoadError
           // In the list's own column: no page padding of its own.
           className=""
           {...(failure.title === undefined ? {} : { title: failure.title })}
           message={failure.message}
-          retryLabel={failure.retry?.label ?? ''}
-          onRetry={failure.retry?.onClick ?? (() => {})}
+          retryLabel={failure.retry.label}
+          onRetry={failure.retry.onClick}
         />
       ) : null}
       {skeleton || (ready && !firstLoadError) ? (

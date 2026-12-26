@@ -6,12 +6,11 @@ import { CutoutModeBadge } from '../memberships/photo-studio.tsx';
 import type { SellerMembership } from '../memberships/types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import type { SellerPhotoStudio } from './photo-studio-types.ts';
+import { dateFormat, numberFormat } from '../shared/intl.ts';
 
 /** A `YYYY-MM-DD` Market day as a date; no zone shift (it is a calendar day, not an instant). */
 const dayText = (day: string, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+  dateFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
 
 /**
  * "Photo studio" on the admin seller page (photo studio 3i; Plan tab, under Membership): what the
@@ -35,7 +34,7 @@ export function PhotoStudioCard({
 }) {
   const t = useTranslations('sellers.photo-studio');
   const locale = useLocale();
-  const number = (n: number) => new Intl.NumberFormat(locale).format(n);
+  const number = (n: number) => numberFormat(locale, {}).format(n);
   if (studio === null) {
     return (
       <Card title={t('title')}>

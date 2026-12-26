@@ -108,7 +108,9 @@ export function ClubCard({
               {programs.length > 1 || program.status !== 'on' || paused ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {programs.length > 1 ? (
-                    <h3 className="text-base font-semibold wrap-anywhere">{program.name}</h3>
+                    <h3 className="text-base font-semibold wrap-anywhere">
+                      <bdi>{program.name}</bdi>
+                    </h3>
                   ) : null}
                   {program.status === 'on' ? null : (
                     <Badge tone="neutral">{tc(`status.${program.status}`)}</Badge>

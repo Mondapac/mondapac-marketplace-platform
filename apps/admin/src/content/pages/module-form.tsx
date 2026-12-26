@@ -377,7 +377,9 @@ function Rows({
                 >
                   <Icon name={open ? 'chevron-down' : 'chevron-right'} />
                   <RowPicture image={head.image} previews={ctx.previews} />
-                  <span className="min-w-0 truncate">{head.title || name(index)}</span>
+                  <span className="min-w-0 truncate">
+                    <bdi>{head.title || name(index)}</bdi>
+                  </span>
                 </button>
               )}
               <RowTools

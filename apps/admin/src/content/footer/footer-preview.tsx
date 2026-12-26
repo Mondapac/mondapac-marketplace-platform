@@ -6,7 +6,7 @@ import type { FooterDocument, FooterLink, LinkStatus } from './footer-form.ts';
 /**
  * The footer as buyers will see it, drawn from the unsaved draft. A plain mock, not the site's own
  * component: the admin panel never imports the storefront. Links to pages that are not live are
- * left out, as on the site (john's Q3).
+ * left out, as on the site (john's Q3). Left to right in every panel language, as the English site.
  */
 export function FooterPreview({
   document,
@@ -31,6 +31,7 @@ export function FooterPreview({
     <div className="flex min-w-0 flex-col gap-3">
       <div
         data-testid="footer-preview"
+        dir="ltr"
         className={`overflow-hidden rounded-md border border-line bg-muted/40 text-sm ${
           phone ? 'max-w-[360px]' : ''
         }`}

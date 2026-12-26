@@ -2,7 +2,7 @@
 
 import { DataList } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { numberFormat } from '../shared/intl.ts';
+import { numberFormat, partsText } from '../shared/intl.ts';
 import { decimalsOf, formatMinor } from '../wallet/money.ts';
 import { rateText } from './program-form.ts';
 import type { PlanColumn, ProgramDraft, ProgramLoss, Reward } from './types.ts';
@@ -39,19 +39,20 @@ export function useProgramWords(plans: readonly PlanColumn[], currency: string) 
   }
   /** What else holds for it: how long it is good for and how often a buyer may take it. */
   const terms = (one: Reward): string =>
-    [
-      one.days === undefined ? null : t('days', { count: one.days }),
-      one.kind !== 'PLAN'
-        ? null
-        : one.freeDeliveriesPerMonth == null
-          ? t('deliveries-of-plan')
-          : t('deliveries', { count: one.freeDeliveriesPerMonth }),
-      one.perMonth === null ? null : t('per-month', { count: one.perMonth }),
-      one.perYear === null ? null : t('per-year', { count: one.perYear }),
-      one.perMonth === null && one.perYear === null ? t('no-limit') : null,
-    ]
-      .filter((part) => part !== null)
-      .join(' · ');
+    partsText(
+      [
+        one.days === undefined ? null : t('days', { count: one.days }),
+        one.kind !== 'PLAN'
+          ? null
+          : one.freeDeliveriesPerMonth == null
+            ? t('deliveries-of-plan')
+            : t('deliveries', { count: one.freeDeliveriesPerMonth }),
+        one.perMonth === null ? null : t('per-month', { count: one.perMonth }),
+        one.perYear === null ? null : t('per-year', { count: one.perYear }),
+        one.perMonth === null && one.perYear === null ? t('no-limit') : null,
+      ].filter((part) => part !== null),
+      locale,
+    );
   const whole = (one: Reward) => `${reward(one)} (${terms(one)})`;
   function loss(one: ProgramLoss, before: readonly Reward[], after: readonly Reward[]): string {
     if (one.kind === 'LIFE') return t('loss.life', { before: one.before, after: one.after });
@@ -88,6 +89,7 @@ export function ProgramSummary({
   readonly terms: ProgramDraft;
   readonly words: ProgramWords;
 }) {
+  const locale = useLocale();
   const t = useTranslations('points-program.words');
   const rates = terms.rates.filter(({ on }) => on);
   const rewards = terms.rewards.filter(({ on }) => on);
@@ -98,12 +100,15 @@ export function ProgramSummary({
       rows={[
         ...rates.map(({ fromMinor, base, plans }) => ({
           label: t('rates', { unit: words.major(1), range: words.range(fromMinor) }),
-          value: [
-            t('rate', { plan: words.planName(null), rate: rateText(base) }),
-            ...Object.entries(plans).map(([id, rate]) =>
-              t('rate', { plan: words.planName(id), rate: rateText(rate) }),
-            ),
-          ].join(' · '),
+          value: partsText(
+            [
+              t('rate', { plan: words.planName(null), rate: rateText(base) }),
+              ...Object.entries(plans).map(([id, rate]) =>
+                t('rate', { plan: words.planName(id), rate: rateText(rate) }),
+              ),
+            ],
+            locale,
+          ),
         })),
         {
           label: t('rewards'),

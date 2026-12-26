@@ -1,8 +1,9 @@
 import { followingDefaults } from '../../../../test/support/followed-texts';
 import { err, money, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
+import { editedMail } from '../../../../test/support/edited-mail-texts';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -355,6 +356,22 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(sent[0]?.subject).toBe('Order confirmation');
     });
 
+    it('sends the sellers the words an admin put in force', async () => {
+      const edited = editedMail('notifications.seller-new-order', { heading: 'An order came in' });
+      deps = {
+        ...deps,
+        mailTexts: {
+          inForce: (asked: MarketContext) =>
+            Promise.resolve(asked.marketId === market.marketId ? edited : NO_EDITED_TEXTS),
+        },
+      };
+      await sellerMails();
+      expect(sent.map(({ document }) => document!.heading)).toEqual([
+        'An order came in',
+        'An order came in',
+      ]);
+    });
+
     it('keeps seller mails in English', async () => {
       chosenLanguage = 'fa';
       catalogue = published({
@@ -544,6 +561,22 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(everything).not.toContain(ACCOUNT);
       expect(everything).not.toContain(OWNER_B);
       expect(everything).not.toMatch(/fraud|card|bank|evidence|https?:\/\//i);
+    });
+
+    it('sends the words an admin put in force, with the hold as the code has it', async () => {
+      const edited = editedMail('notifications.seller-order-disputed', {
+        'next-step': 'See the order in your panel.',
+      });
+      deps = {
+        ...deps,
+        mailTexts: {
+          inForce: (asked: MarketContext) =>
+            Promise.resolve(asked.marketId === market.marketId ? edited : NO_EDITED_TEXTS),
+        },
+      };
+      await disputed();
+      expect(sent[0]!.text).toContain('on hold until the dispute is closed');
+      expect(sent[0]!.text).toContain('See the order in your panel.');
     });
 
     it('sends nothing when the seller has no usable owner address, and marks the delivery', async () => {

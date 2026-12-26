@@ -1,3 +1,5 @@
+import { dateFormat } from '../shared/intl.ts';
+
 // Answers of the security centre API (GET/POST security/admin/*, SOC package 2) and what the
 // pages share. Design: design/soc/security-centre-frontend-v3-fa.html (john's decisions F1-F4,
 // 2026-11-15) with Reza's review (reza-review-security-centre-v3.md).
@@ -113,7 +115,7 @@ export function noteLength(note: string): number {
 /** The zone as people say it ("Australian Eastern Time"), with its id when the runtime has none. */
 export function zoneLabel(zone: string, locale: string): string {
   try {
-    const part = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'longGeneric' })
+    const part = dateFormat(locale, { timeZone: zone, timeZoneName: 'longGeneric' })
       .formatToParts(new Date())
       .find((piece) => piece.type === 'timeZoneName')?.value;
     return part === undefined || part === zone ? zone : `${part} (${zone})`;

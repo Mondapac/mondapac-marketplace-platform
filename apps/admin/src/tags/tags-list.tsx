@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge, type MenuItem, type SuperColumn } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import { useDateFilter } from '../shared/paged-list/use-date-filter.ts';
@@ -18,6 +18,9 @@ import {
   type TopicRow,
   type TopicStatus,
 } from './types.ts';
+import { listText } from '../shared/intl.ts';
+import { localizedEntry } from '../shared/localized.ts';
+import { ltr } from '@mondapac/ui/format';
 
 /** A row with what the API names the caller may do on it: `edit`. */
 export type TagListRow = TopicRow & { readonly actions: readonly string[] };
@@ -64,9 +67,13 @@ export function TagsList({
   readonly headerAction: React.ReactNode;
   readonly dialogs: React.ReactNode;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('tags');
   const tl = useTranslations('tags.list');
-  const nameOf = useCallback((row: TopicRow): string => row.names[locale] ?? row.slug, [locale]);
+  const nameOf = useCallback(
+    (row: TopicRow): string => localizedEntry(row.names, pageLocale)?.text ?? row.slug,
+    [pageLocale],
+  );
 
   const rowActions = useCallback(
     (row: TagListRow): readonly MenuItem[] =>
@@ -92,8 +99,12 @@ export function TagsList({
             primary: true,
             cell: (row) => (
               <div className="min-w-0">
-                <p className="font-semibold wrap-anywhere text-fg">{nameOf(row)}</p>
-                <p className="text-sm wrap-anywhere text-fg-muted">{row.slug}</p>
+                <p className="font-semibold wrap-anywhere text-fg">
+                  <bdi>{nameOf(row)}</bdi>
+                </p>
+                <p className="text-sm wrap-anywhere text-fg-muted">
+                  <bdi>{row.slug}</bdi>
+                </p>
               </div>
             ),
           };
@@ -104,17 +115,17 @@ export function TagsList({
             id,
             header,
             cell: (row) => {
-              const synonyms = row.synonyms[locale] ?? [];
+              const synonyms = localizedEntry(row.synonyms, pageLocale)?.text ?? [];
               const hidden = synonyms.length - SYNONYMS_SHOWN;
               return synonyms.length === 0 ? (
                 <span aria-label={t('not-set')}>{'—'}</span>
               ) : (
                 <span className="wrap-anywhere">
-                  {synonyms.slice(0, SYNONYMS_SHOWN).join(', ')}
+                  {listText(synonyms.slice(0, SYNONYMS_SHOWN), pageLocale)}
                   {hidden > 0 ? (
                     <>
                       {' '}
-                      <span aria-hidden="true">{`+${hidden}`}</span>
+                      <span aria-hidden="true">{ltr(`+${hidden}`, pageLocale)}</span>
                       <span className="sr-only">{t('and-more', { count: hidden })}</span>
                     </>
                   ) : null}

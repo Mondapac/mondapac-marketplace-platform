@@ -136,9 +136,9 @@ describe('display rules', () => {
   const format = (value: number) => value.toLocaleString('en-AU');
 
   it('shows 10,000+ at the cap and the number below it', () => {
-    expect(countText(10_000, format)).toBe('10,000+');
-    expect(countText(9_999, format)).toBe('9,999');
-    expect(countText(0, format)).toBe('0');
+    expect(countText(10_000, format, 'en-AU')).toBe('10,000+');
+    expect(countText(9_999, format, 'en-AU')).toBe('9,999');
+    expect(countText(0, format, 'en-AU')).toBe('0');
   });
 
   it('counts whole days overdue on the admin clock', () => {

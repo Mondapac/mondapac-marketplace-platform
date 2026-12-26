@@ -22,6 +22,7 @@ import { callApi } from '../../api/client.ts';
 import { useCategoryChoices } from '../../catalog/product-form/category-choices.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { listText } from '../../shared/intl.ts';
 import { pagePath } from '../pages/page-types.ts';
 import {
   CampaignDatesNote,
@@ -594,7 +595,10 @@ export function ShowcaseEditor({
                 {setAside.length > 0 ? (
                   <p className="m-0 mt-2">
                     {t('personal-set-aside', {
-                      list: setAside.map((key) => t(`set-aside.${key}`)).join(', '),
+                      list: listText(
+                        setAside.map((key) => t(`set-aside.${key}`)),
+                        locale,
+                      ),
                     })}
                   </p>
                 ) : null}
@@ -982,7 +986,7 @@ export function ShowcaseEditor({
                   {detail.usedOn.map((use) => (
                     <li key={`${use.pageId}:${use.slot}:${use.state}`} className="text-sm">
                       <Link href={pagePath(use.pageId)} className="text-link underline">
-                        {use.title}
+                        <bdi>{use.title}</bdi>
                       </Link>{' '}
                       <span className="text-fg-muted">
                         {t('used-detail', {

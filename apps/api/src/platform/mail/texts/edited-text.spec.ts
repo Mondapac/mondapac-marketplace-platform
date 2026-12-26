@@ -154,6 +154,7 @@ describe('an edited mail text', () => {
       'identity.mail.seller-sign-up-code.seller',
       'identity.mail.sign-in-code.customer',
       'identity.mail.staff-invitation.seller',
+      'notifications.mail-text-changed',
     ]);
   });
 

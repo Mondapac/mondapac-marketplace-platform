@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { callApi } from '../../api/client.ts';
+import { numberFormat } from '../../shared/intl.ts';
 import { PagedSuperList } from '../../shared/paged-list/paged-super-list.tsx';
 import { useDateFilter } from '../../shared/paged-list/use-date-filter.ts';
 import type {
@@ -159,9 +160,9 @@ export function PopupsList({
   // The campaigns that decide when the rows drawn show, one read per page; again with the list.
   const campaigns = useMemo(() => createContentCampaignsStore('POPUP'), [refreshKey]);
   const texts = usePopupRowTexts(zone);
-  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const numbers = useMemo(() => numberFormat(locale), [locale]);
   const percent = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    () => numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
     [locale],
   );
   const formatOf = useCallback(
@@ -188,7 +189,7 @@ export function PopupsList({
                   href={popupPath(row.id)}
                   className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                 >
-                  {row.internalName}
+                  <bdi>{row.internalName}</bdi>
                 </a>
                 <span className="text-sm text-fg-muted">{formatOf(row)}</span>
                 {row.hasDraft && row.status !== 'pending' && row.status !== 'draft' ? (

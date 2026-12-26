@@ -3,8 +3,8 @@
 import { Badge, Button, Dialog, Select } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
-import { languageName } from '../../business-activities/activity-form.ts';
 import { textIn, type FixedRow, type RequirementDraft } from './conditions.ts';
+import { languageName, listText, partsText } from '../../shared/intl.ts';
 
 /** What the preview shows; each has its own line under the title (`preview.note`). */
 export type PreviewOf = 'draft' | 'published' | 'published-waiting' | 'inactive' | 'proposed';
@@ -108,7 +108,10 @@ function SellerPreview({
             label={t('language')}
             value={language}
             onChange={(event) => setLanguage(event.target.value)}
-            options={locales.map((locale) => ({ value: locale, label: languageName(locale) }))}
+            options={locales.map((locale) => ({
+              value: locale,
+              label: languageName(locale, pageLocale),
+            }))}
           />
         ) : null}
         <div className="flex flex-col gap-1">
@@ -127,7 +130,7 @@ function SellerPreview({
         </div>
         <Part title={t('who')}>
           <p className="m-0 wrap-anywhere">
-            {type.activities.length === 0 ? t('everyone') : type.activities.join(', ')}
+            {type.activities.length === 0 ? t('everyone') : listText(type.activities, pageLocale)}
           </p>
         </Part>
         <Part title={t('preview.need')}>
@@ -164,7 +167,9 @@ function SellerPreview({
                       <span className="block whitespace-pre-line text-fg-muted">{text?.help}</span>
                     )}
                     {labels.length === 0 ? null : (
-                      <span className="block text-fg-muted">{labels.join(' / ')}</span>
+                      <span className="block text-fg-muted">
+                        {partsText(labels, pageLocale, ' / ')}
+                      </span>
                     )}
                   </span>
                   {tag(requirement.required)}

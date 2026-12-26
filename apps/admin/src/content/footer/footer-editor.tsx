@@ -21,6 +21,7 @@ import {
   toast,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { SiteGlyph, type SiteIconKey } from '@mondapac/ui/site-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -29,8 +30,10 @@ import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { callApi } from '../../api/client.ts';
 import { FormSaveBar } from '../../shared/form-save-bar.tsx';
 import { formatInstantInZone } from '../../shared/format.ts';
+import { listText } from '../../shared/intl.ts';
 import { SealGlyph } from '../../shared/seal-glyph.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
+import { categoryNameIn } from '../category-name.ts';
 import { STALE_CODES, useFooterCommand, type FooterProblem } from './footer-command.ts';
 import {
   ABOUT_PATH,
@@ -140,12 +143,9 @@ export function FooterEditor({
         tree.body.categories
           .filter((category) => category.status === 'active')
           .map((category) => {
-            const name =
-              category.names.find((entry) => entry.locale === tree.body.defaultLocale) ??
-              category.names[0];
             return {
               value: category.id,
-              label: `${'\u2003'.repeat(category.depth)}${name?.name ?? category.id}`,
+              label: `${'\u2003'.repeat(category.depth)}${categoryNameIn(category, locale)}`,
             };
           }),
       );
@@ -153,7 +153,7 @@ export function FooterEditor({
     return () => {
       live = false;
     };
-  }, []);
+  }, [locale]);
 
   const change = (next: FooterDocument) => {
     setDraft(next);
@@ -1007,6 +1007,7 @@ function LinkRow({
   readonly onRemove: () => void;
 }) {
   const t = useTranslations('content.footer');
+  const locale = useLocale();
   const removal = useConfirmRemove();
   const limits = view.choices.limits;
   const target = link.target;
@@ -1020,7 +1021,7 @@ function LinkRow({
   const pageOptions = (pages: readonly { key: string; path: string; live: boolean }[]): Option[] =>
     pages.map((page) => ({
       value: page.key,
-      label: `${page.path}${page.live ? '' : ` (${t('status.page-not-live')})`}`,
+      label: `${ltr(page.path, locale)}${page.live ? '' : ` (${t('status.page-not-live')})`}`,
     }));
   const host = target.kind === 'external' ? externalHost(target.url) : null;
   return (
@@ -1198,7 +1199,10 @@ function History({
               {formatInstantInZone(version.publishedAt, locale, zone)}
               {version.changed.length === 0
                 ? ''
-                : ` · ${version.changed.map((section) => t(`section.${section}` as 'section.about')).join(', ')}`}
+                : ` · ${listText(
+                    version.changed.map((section) => t(`section.${section}` as 'section.about')),
+                    locale,
+                  )}`}
             </span>
           </span>
           {canRestore && view.published?.version !== version.version ? (

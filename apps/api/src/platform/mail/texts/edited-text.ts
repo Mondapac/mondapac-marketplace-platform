@@ -108,7 +108,7 @@ function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null 
 
 /**
  * No paragraph comes or goes in the mails about sign-in and account safety (owner decision, design v3),
- * nor in those the registry marks as `fixed`.
+ * nor in those the registry marks as `fixed` (see `MailDefinition.paragraphs`).
  */
 const fixedParagraphs = (mail: MailDefinition): boolean =>
   mail.topic === 'security' || mail.paragraphs === 'fixed';

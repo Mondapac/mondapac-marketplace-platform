@@ -8,6 +8,7 @@ import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import type { ListPagingMode, PagedAnswer, PagedListConfig } from '../shared/paged-list/types.ts';
 import { EmailSellersDialog, emailable } from './email-sellers-dialog.tsx';
 import { API_MISSING_DETAILS, type MissingDetailsItem } from './types.ts';
+import { listText } from '../shared/intl.ts';
 
 /** A row with what the API names the caller may do on it: `open-product`, `email-seller`. */
 export type MissingDetailsRow = MissingDetailsItem & { readonly actions: readonly string[] };
@@ -131,7 +132,9 @@ export function MissingDetailsList({
             primary: true,
             cell: (row) => (
               <span className="wrap-anywhere">
-                <span className="font-medium text-fg">{row.name ?? t('unnamed')}</span>
+                <span className="font-medium text-fg">
+                  <bdi>{row.name ?? t('unnamed')}</bdi>
+                </span>
                 <span className="ms-2 font-mono text-sm text-fg-muted">{row.productCode}</span>
               </span>
             ),
@@ -266,7 +269,7 @@ export function MissingDetailsList({
       </Banner>
       {extras.unreadableFeatureSets.length > 0 ? (
         <Banner tone="attention" title={t('unreadable.title')}>
-          {t('unreadable.body', { codes: extras.unreadableFeatureSets.join(', ') })}
+          {t('unreadable.body', { codes: listText(extras.unreadableFeatureSets, locale) })}
         </Banner>
       ) : null}
       {extras.complete ? null : (

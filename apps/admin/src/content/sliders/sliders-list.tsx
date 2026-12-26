@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { listText, numberFormat, partsText } from '../../shared/intl.ts';
 import { PagedSuperList } from '../../shared/paged-list/paged-super-list.tsx';
 import type {
   ListPagingMode,
@@ -145,9 +146,9 @@ export function SlidersList({
   const full = list.items.length >= list.limits.sliders;
   // Views and Click rate (stats 4.1) for the whole library, read once (at most 100 sliders).
   const stats = useListStats(list.items);
-  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const numbers = useMemo(() => numberFormat(locale), [locale]);
   const percent = useMemo(
-    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    () => numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
     [locale],
   );
   const statText = useCallback(
@@ -225,7 +226,7 @@ export function SlidersList({
                 className="font-semibold wrap-anywhere text-link underline-offset-2 hover:underline"
                 href={`${SLIDERS_PATH}/${row.id}`}
               >
-                {row.name}
+                <bdi>{row.name}</bdi>
               </Link>
             ),
           };
@@ -263,12 +264,13 @@ export function SlidersList({
             cell: (row) => {
               const next = row.nextChange ?? null;
               if (next === null) return tl('next.none');
-              const changes = [
-                next.starts > 0 ? tl('next.starts', { count: next.starts }) : null,
-                next.ends > 0 ? tl('next.ends', { count: next.ends }) : null,
-              ]
-                .filter(Boolean)
-                .join(', ');
+              const changes = listText(
+                [
+                  next.starts > 0 ? tl('next.starts', { count: next.starts }) : null,
+                  next.ends > 0 ? tl('next.ends', { count: next.ends }) : null,
+                ].filter((part) => part !== null),
+                locale,
+              );
               return tl('next.text', {
                 at: shortInstantInZone(next.at, locale, zone, true),
                 changes,
@@ -280,9 +282,14 @@ export function SlidersList({
             id,
             header,
             cell: (row) =>
-              [shortInstantInZone(row.updatedAt, locale, zone, true), row.updatedBy.displayName]
-                .filter(Boolean)
-                .join(', '),
+              partsText(
+                [
+                  shortInstantInZone(row.updatedAt, locale, zone, true),
+                  row.updatedBy.displayName,
+                ].filter((part) => part !== null),
+                locale,
+                ', ',
+              ),
           };
       }
     },

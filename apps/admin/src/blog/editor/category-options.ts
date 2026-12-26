@@ -3,6 +3,8 @@
 // read carries `parentId` and `state` since the categories API of the blog upgrade (PR 1.1): only
 // active categories are offered; a post's own merged or archived category stays, marked.
 
+import { localizedEntry } from '@mondapac/ui/format';
+import { partsText } from '../../shared/intl.ts';
 import type { Taxonomy } from './types.ts';
 
 export interface CategoryChoice {
@@ -15,9 +17,9 @@ type Category = Taxonomy['categories'][number];
 const byPosition = (a: Category, b: Category): number =>
   (a.position ?? 0) - (b.position ?? 0) || a.slug.localeCompare(b.slug);
 
-/** The name in `locale`, else English, else the first one. */
+/** The name for a reader of `locale`: that language, else English, else the first one. */
 export function nameIn(names: Readonly<Record<string, string>>, locale: string): string {
-  return names[locale] ?? names.en ?? Object.values(names)[0] ?? '';
+  return localizedEntry(names, locale)?.text ?? '';
 }
 
 /** The state a category is in; a read before PR 1.1 has none, so every category is active. */
@@ -55,7 +57,7 @@ export function categoryChoices(
     for (const child of children.sort(byPosition)) {
       choices.push({
         value: child.id,
-        label: labelOf(child, `${topName} › ${nameIn(child.names, locale)}`),
+        label: labelOf(child, partsText([topName, nameIn(child.names, locale)], locale, ' › ')),
       });
     }
   }

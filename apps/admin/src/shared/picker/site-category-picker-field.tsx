@@ -1,8 +1,9 @@
 'use client';
 
 import type { SearchSelectOption } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { partsText } from '../intl.ts';
 import { callApi } from '../../api/client.ts';
 import { shortId } from '../short-id.ts';
 import { PickerField, type PickerFieldProps } from './picker-field.tsx';
@@ -82,6 +83,7 @@ export function SiteCategoryPickerField({
   ...field
 }: Omit<PickerFieldProps, 'kind' | 'source'> & { readonly categories: SiteCategories }) {
   const t = useTranslations('picker');
+  const locale = useLocale();
   const offered = useMemo(
     () =>
       categories.rows.map((row): SearchSelectOption => {
@@ -89,11 +91,11 @@ export function SiteCategoryPickerField({
         return {
           value: row.id,
           label: row.name,
-          ...(path.length > 0 ? { description: path.join(' › ') } : {}),
+          ...(path.length > 0 ? { description: partsText(path, locale, ' › ') } : {}),
           ...(row.inMenu ? {} : { note: t('not-shown') }),
         };
       }),
-    [categories, t],
+    [categories, locale, t],
   );
   const known = useMemo(() => new Map(offered.map((option) => [option.value, option])), [offered]);
   return (

@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { CustomerGroup, CustomerGroupsAnswer } from '../customers/groups-types.ts';
 import { shortInstantInZone } from '../shared/format.ts';
-import { numberFormat } from '../shared/intl.ts';
+import { numberFormat, partsText } from '../shared/intl.ts';
 import {
   EmailConfirmDialog,
   EmailScheduleDialog,
@@ -94,7 +94,7 @@ export function CampaignEmailsSection({
   const [open, setOpen] = useState<Open | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
-  const number = (value: number) => value.toLocaleString(locale);
+  const number = (value: number) => numberFormat(locale).format(value);
 
   const load = useCallback(async () => {
     const [emails, links, groups] = await Promise.all([
@@ -192,7 +192,7 @@ export function CampaignEmailsSection({
         });
   const pageOf = ({ linkId }: CampaignEmail) => {
     const link = links.find((one) => one.id === linkId);
-    return link === undefined ? t('link.gone') : `${link.label} · ${link.path}`;
+    return link === undefined ? t('link.gone') : partsText([link.label, link.path], locale);
   };
   const usable = links.some((link) => link.active);
   const canAdd = manage && canEditCampaign(campaign.state);
@@ -205,8 +205,8 @@ export function CampaignEmailsSection({
       headClassName: 'min-w-52',
       cell: (email) => (
         <span className="flex min-w-0 flex-col">
-          <span dir="auto" className="font-semibold wrap-anywhere">
-            {nameOf(email)}
+          <span className="font-semibold wrap-anywhere">
+            <bdi>{nameOf(email)}</bdi>
           </span>
           <span className="text-sm wrap-anywhere text-fg-muted">
             {withPush ? `${t(`channel.${email.channel}`)} · ` : null}
@@ -275,7 +275,7 @@ export function CampaignEmailsSection({
           ['heldOut', 'weeklyLimit', 'noConsent', 'noAddress', 'failed', 'uncertain'] as const
         ).filter((state) => recipients[state] > 0);
         return (
-          <span className="flex flex-col lg:items-end">
+          <span className="flex flex-col lg:items-end lg:rtl:items-start">
             <span className="font-semibold">{number(recipients.sent)}</span>
             {others.map((state) => (
               <span key={state} className="text-sm text-fg-muted">

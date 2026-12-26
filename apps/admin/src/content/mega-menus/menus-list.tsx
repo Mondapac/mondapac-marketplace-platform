@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { partsText } from '../../shared/intl.ts';
 import {
   ArchiveMenuDialog,
   CreateMenuDialog,
@@ -194,7 +195,7 @@ export function MenusList({
                       className="font-medium break-words text-link underline"
                       href={`${MENUS_PATH}/${menu.id}`}
                     >
-                      {menu.name}
+                      <bdi>{menu.name}</bdi>
                     </Link>
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.status')}>
@@ -220,12 +221,14 @@ export function MenusList({
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('list.col.changed')}>
                     <span>
-                      {[
-                        shortInstantInZone(menu.updatedAt, locale, zone, true),
-                        menu.updatedBy?.displayName,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
+                      {partsText(
+                        [
+                          shortInstantInZone(menu.updatedAt, locale, zone, true),
+                          menu.updatedBy?.displayName,
+                        ].filter((part) => part !== undefined),
+                        locale,
+                        ', ',
+                      )}
                     </span>
                   </td>
                   <td className={CARD_TABLE.actions}>

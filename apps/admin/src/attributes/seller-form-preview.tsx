@@ -11,19 +11,16 @@ import {
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { nameIn } from '../categories/tree-model.ts';
 import { API_CATEGORIES, type TreeBody } from '../categories/types.ts';
 import { CORE_GROUP, type EditorEntry, type EditorState } from './feature-set-editor-model.ts';
 import { NEEDS_OPTIONS, useAttributeOptions, type OptionsState } from './preview-options.ts';
-import {
-  textIn,
-  type AttributeDetail,
-  type MarketLocales,
-  type RequirementLevel,
-} from './types.ts';
+import { textIn, type AttributeDetail, type RequirementLevel } from './types.ts';
+import { listText } from '../shared/intl.ts';
+import { isolate } from '@mondapac/ui/format';
 
 /** Chips shown before "+ N more". */
 const CHIP_LIMIT = 6;
@@ -42,15 +39,14 @@ export function SellerFormPreview({
   featureSetId,
   featureSetCode,
   state,
-  locales,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly featureSetId: string;
   readonly featureSetCode: string;
   readonly state: EditorState;
-  readonly locales: MarketLocales;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets.editor.preview');
   const [categories, setCategories] = useState<
     readonly { readonly id: string; readonly name: string }[] | null
@@ -76,14 +72,14 @@ export function SellerFormPreview({
           .filter((row) => row.featureSetId === featureSetId)
           .map((row) => ({
             id: row.id,
-            name: nameIn(row.names, result.body.defaultLocale) ?? row.slug,
+            name: nameIn(row.names, pageLocale) ?? row.slug,
           })),
       );
     });
     return () => {
       live = false;
     };
-  }, [open, featureSetId]);
+  }, [open, featureSetId, pageLocale]);
 
   const needing = useMemo(
     () => [
@@ -130,26 +126,21 @@ export function SellerFormPreview({
               key={group.groupCode}
               aria-label={textIn(
                 group.names,
-                locales.default,
-                locales.default,
+                pageLocale,
                 t('no-group-name', { group: group.groupCode }),
               )}
               className="flex flex-col gap-3"
             >
               <h3 className="m-0 text-base font-semibold text-fg">
-                {textIn(
-                  group.names,
-                  locales.default,
-                  locales.default,
-                  t('no-group-name', { group: group.groupCode }),
-                )}
+                <bdi>
+                  {textIn(group.names, pageLocale, t('no-group-name', { group: group.groupCode }))}
+                </bdi>
               </h3>
               {group.entries.map((entry) => (
                 <PreviewField
                   key={entry.code}
                   entry={entry}
                   core={group.groupCode === CORE_GROUP}
-                  locales={locales}
                   options={entry.attributeId == null ? undefined : states[entry.attributeId]}
                   onRetry={() => entry.attributeId != null && retry(entry.attributeId)}
                 />
@@ -163,6 +154,7 @@ export function SellerFormPreview({
 
 /** The category names shown as plain text: the form is the same for each, so there is nothing to pick. */
 function PreviewingAs({ names }: { readonly names: readonly string[] }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets.editor.preview');
   if (names.length === 0) return <p className="m-0 text-sm text-fg-muted">{t('not-used')}</p>;
   if (names.length === 1) {
@@ -176,7 +168,7 @@ function PreviewingAs({ names }: { readonly names: readonly string[] }) {
   const rest = names.length - shown.length;
   return (
     <p className="m-0 text-sm text-fg-muted">
-      {t('used-by', { categories: shown.join(', ') })}
+      {t('used-by', { categories: listText(shown, pageLocale) })}
       {rest > 0 ? ` ${t('more', { count: rest })}` : ''}
     </p>
   );
@@ -208,8 +200,9 @@ const CORE_FIELDS: Readonly<
 
 type T = ReturnType<typeof useTranslations>;
 
-function labelOf(name: string, level: RequirementLevel, t: T): string {
-  return level === 'required' ? `${name} *` : `${name} (${t(level)})`;
+function labelOf(name: string, level: RequirementLevel, t: T, pageLocale: string): string {
+  const own = isolate(name, pageLocale);
+  return level === 'required' ? `${own} *` : `${own} (${t(level)})`;
 }
 
 /** Read to a screen reader with the field; shows nothing. */
@@ -221,19 +214,18 @@ function RequiredNote({ level }: { readonly level: RequirementLevel }) {
 function PreviewField({
   entry,
   core,
-  locales,
   options,
   onRetry,
 }: {
   readonly entry: EditorEntry;
   readonly core: boolean;
-  readonly locales: MarketLocales;
   readonly options: OptionsState | undefined;
   readonly onRetry: () => void;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets.editor.preview');
-  const name = textIn(entry.names, locales.default, locales.default, entry.code);
-  const label = labelOf(name, entry.level, t);
+  const name = textIn(entry.names, pageLocale, entry.code);
+  const label = labelOf(name, entry.level, t, pageLocale);
   const required = entry.level === 'required';
   const type = entry.dataType ?? 'text';
   // Every control is a picture of the field: disabled, so it is no tab stop and keeps nothing.
@@ -277,15 +269,14 @@ function PreviewField({
     return (
       <OptionsGate label={label} options={options} onRetry={onRetry}>
         {(detail) => {
-          if (type === 'measure')
-            return <MeasureField {...common} detail={detail} locales={locales} />;
+          if (type === 'measure') return <MeasureField {...common} detail={detail} />;
           const choices = detail.options
             .filter((option) => option.active)
             .map((option) => ({
               value: option.code,
-              label: textIn(option.labels, locales.default, locales.default, option.code),
+              label: textIn(option.labels, pageLocale, option.code),
             }));
-          const help = textIn(detail.display.helpText, locales.default, locales.default, '');
+          const help = textIn(detail.display.helpText, pageLocale, '');
           return type === 'multi-select' ? (
             <MultiChoice label={label} level={entry.level} choices={choices} help={help} />
           ) : (
@@ -319,7 +310,9 @@ function OptionsGate({
   if (options === undefined || options.kind === 'loading') {
     return (
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-fg">{label}</span>
+        <span className="text-sm font-medium text-fg">
+          <bdi>{label}</bdi>
+        </span>
         <p role="status" className="m-0 text-sm text-fg-muted">
           {t('options-loading')}
         </p>
@@ -329,7 +322,9 @@ function OptionsGate({
   if (options.kind === 'error') {
     return (
       <div className="flex flex-col items-start gap-1.5">
-        <span className="text-sm font-medium text-fg">{label}</span>
+        <span className="text-sm font-medium text-fg">
+          <bdi>{label}</bdi>
+        </span>
         <p role="alert" className="m-0 text-sm text-fg-muted">
           {t('options-error')}
         </p>
@@ -345,26 +340,20 @@ function OptionsGate({
 /** A number and the unit it is in, from the units the attribute allows. */
 function MeasureField({
   detail,
-  locales,
   ...common
 }: {
   readonly detail: AttributeDetail;
-  readonly locales: MarketLocales;
   readonly name: string;
   readonly label: string;
   readonly disabled: true;
   readonly required: boolean;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('attributes.feature-sets.editor.preview');
   const config = detail.bounds.measure;
   const units = (config?.units ?? []).map((code) => ({
     value: code,
-    label: textIn(
-      detail.units.find((unit) => unit.code === code)?.labels,
-      locales.default,
-      locales.default,
-      code,
-    ),
+    label: textIn(detail.units.find((unit) => unit.code === code)?.labels, pageLocale, code),
   }));
   return (
     <div className="flex flex-col gap-1.5">
@@ -396,13 +385,14 @@ function MultiChoice({
   readonly help: string;
 }) {
   const t = useTranslations('attributes.feature-sets.editor.preview');
+  const pageLocale = useLocale();
   const [all, setAll] = useState(false);
   const shown = all ? choices : choices.slice(0, CHIP_LIMIT);
   const hidden = choices.length - shown.length;
   return (
     <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
       <legend className="mb-1.5 p-0 text-sm font-medium text-fg">
-        {label.replace(/ \*$/, '')}
+        <bdi>{label.replace(/ \*$/, '')}</bdi>
         {level === 'required' ? (
           <>
             {' '}
@@ -418,7 +408,7 @@ function MultiChoice({
           {shown.map((choice) => (
             <CheckboxRow
               key={choice.value}
-              label={choice.label}
+              label={isolate(choice.label, pageLocale)}
               checked={false}
               disabled
               readOnly
@@ -431,7 +421,9 @@ function MultiChoice({
           ) : null}
         </div>
       )}
-      <span className="text-sm text-fg-muted">{help === '' ? t('choose-many') : help}</span>
+      <span className="text-sm text-fg-muted">
+        {help === '' ? t('choose-many') : <bdi>{help}</bdi>}
+      </span>
     </fieldset>
   );
 }

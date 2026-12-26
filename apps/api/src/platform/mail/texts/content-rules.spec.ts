@@ -29,11 +29,14 @@ const warningsOf = (mail: string, edit: unknown) =>
   mailTextWarnings(mail, null, checkEditedText(mail, null, edit));
 
 describe('what an edited mail text may say', () => {
-  // A view-only mail takes no edit at all, also not its own words.
-  const editable = MAILS_WITH_PARTS.filter((mail) => mailDefinition(mail).access === 'editable');
-  it.each(editable)('never faults the default of %s', (mail) => {
+  it.each(MAILS_WITH_PARTS)('never faults the default of %s', (mail) => {
     for (const state of stateIdsOf(mail)) {
       const checked = checkEditedText(mail, state, defaultEdit(mailTextsOf(mail, state)!));
+      // A view-only mail takes no edit at all, not even one that says what the default says.
+      if (mailDefinition(mail).access === 'view-only') {
+        expect(checked).toMatchObject({ fits: false, problems: [{ code: 'mail.view-only' }] });
+        continue;
+      }
       expect(checked.fits).toBe(true);
       expect(mailTextWarnings(mail, state, checked)).toEqual([]);
     }

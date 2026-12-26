@@ -5,7 +5,7 @@ import { categoryRates } from '../calculate-flow';
 import type { TaxDependencies } from '../tax-dependencies';
 
 /**
- * `tax.category-rates`: the rate of each tax category code under the Market's strategy in force,
+ * `tax.category-rates`: the rate of each tax category code under the Market's rates in force,
  * for the goods of the signed-in approved seller (own resources: the Market's rates and the
  * seller's own registration). For the seller previews of `pricing` and `promotions`; not exposed
  * over HTTP.

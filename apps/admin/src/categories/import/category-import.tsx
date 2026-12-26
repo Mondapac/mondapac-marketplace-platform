@@ -23,7 +23,7 @@ import {
   ImportTiles,
   FileRow,
 } from '../../catalog/import/import-parts.tsx';
-import { numberFormat } from '../../shared/intl.ts';
+import { numberFormat, partsText } from '../../shared/intl.ts';
 import {
   API_IMPORT,
   MAX_FILE_BYTES,
@@ -421,6 +421,7 @@ function ProblemBanner({
   readonly problem: ImportProblem;
   readonly onCheckAgain: (() => void) | undefined;
 }) {
+  const pageLocale = useLocale();
   const t = useTranslations('categories.import');
   const text = (() => {
     switch (problem.kind) {
@@ -440,9 +441,13 @@ function ProblemBanner({
         return t('problem.busy');
       case 'columns':
         return t('problem.columns', {
-          list: problem.fields
-            .map((field) => `${field.path.replace(/^columns\./, '')}: ${columnCode(t, field.code)}`)
-            .join('; '),
+          list: partsText(
+            problem.fields.map(
+              (field) => `${field.path.replace(/^columns\./, '')}: ${columnCode(t, field.code)}`,
+            ),
+            pageLocale,
+            '; ',
+          ),
         });
       case 'file':
         return t(
@@ -546,7 +551,7 @@ function ResultTable({
                     className={`${CARD_TABLE.labelled} break-all font-mono text-sm`}
                     data-label={t('table.category')}
                   >
-                    {row.slug === '' ? t('table.no-slug') : row.slug}
+                    {row.slug === '' ? t('table.no-slug') : <bdi>{row.slug}</bdi>}
                   </td>
                   <td className={CARD_TABLE.labelled} data-label={t('table.result')}>
                     <Badge tone={ACTION_TONE[row.action]}>{t(`action.${row.action}`)}</Badge>

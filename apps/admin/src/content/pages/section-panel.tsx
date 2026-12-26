@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, IconButton, InspectorPanel } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { partsText } from '../../shared/intl.ts';
 import { blockingModule, setPreset, updateSection } from './layout-ops.ts';
 import type { Layout, Section } from './layout-types.ts';
 import type { SectionActions } from './section-editor.tsx';
@@ -61,6 +62,7 @@ export function SectionPanel({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.pages.editor.layout');
+  const locale = useLocale();
   const place = places[at];
   if (place === undefined) return null;
   const { slot, index, section } = place;
@@ -97,7 +99,7 @@ export function SectionPanel({
   return (
     <InspectorPanel
       title={t('panel.title')}
-      subtitle={`${a.slotLabel(slot)} · ${name}`}
+      subtitle={partsText([a.slotLabel(slot), name], locale)}
       recordKey={section.id}
       closeLabel={t('panel.close')}
       onClose={onClose}

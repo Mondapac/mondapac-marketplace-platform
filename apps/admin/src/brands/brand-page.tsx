@@ -502,7 +502,7 @@ export function BrandPage({
   const name = brand === null ? (createdId === null ? t('title-new') : baseline.name) : brand.name;
   const title =
     brand === null || brand.logo === null ? (
-      name
+      <bdi>{name}</bdi>
     ) : (
       <span className="inline-flex min-w-0 items-center gap-3">
         {/* Decorative: the name beside it is the heading. */}
@@ -511,7 +511,9 @@ export function BrandPage({
           alt=""
           className="size-9 shrink-0 rounded-md border border-line bg-surface object-contain p-0.5"
         />
-        <span className="min-w-0">{name}</span>
+        <span className="min-w-0">
+          <bdi>{name}</bdi>
+        </span>
       </span>
     );
 
@@ -628,7 +630,7 @@ export function BrandPage({
               {problem.others.map((other) => (
                 <li key={other.id} className="break-words">
                   <a className="text-link underline" href={brandPath(other.id)}>
-                    {other.name}
+                    <bdi>{other.name}</bdi>
                   </a>
                 </li>
               ))}

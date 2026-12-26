@@ -8,6 +8,7 @@ import { addressLines, areaName, known } from './format.ts';
 import { DecisionPanel } from './decision-panel.tsx';
 import { RegisterRelookup } from './register-relookup.tsx';
 import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.ts';
+import { listText } from '../shared/intl.ts';
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -27,7 +28,8 @@ const MISMATCHES = ['business-name', 'indirect-tax-registration', 'postcode'];
 interface Row {
   readonly label: string;
   readonly value: string | null;
-  readonly previous?: string | null;
+  /** A number, an email address or a part of one hidden by dots, which always read from left to right. */
+  readonly leftToRight?: true;
 }
 
 function contentRows(t: Translate, content: ReviewContent): Row[] {
@@ -42,7 +44,7 @@ function contentRows(t: Translate, content: ReviewContent): Row[] {
           : // Schemes are acronyms (ABN, NZBN, VAT): shown in capitals.
             `${content.identifier.scheme.toUpperCase()} ${content.identifier.display}`,
     },
-    { label: t('sellers.review.field.phone'), value: content.phone },
+    { label: t('sellers.review.field.phone'), value: content.phone, leftToRight: true },
     { label: t('sellers.review.field.contact-email'), value: content.contactEmail },
     { label: t('sellers.review.field.address'), value: addressLines(content.address) },
     {
@@ -93,7 +95,7 @@ function Revision({
         <Banner tone="attention" title={t('sellers.review.claim-words.title')}>
           <p>
             {t('sellers.review.claim-words.body', {
-              words: revision.storeNameClaimWords.join(', '),
+              words: listText(revision.storeNameClaimWords, locale),
             })}
           </p>
         </Banner>
@@ -107,10 +109,12 @@ function Revision({
               value:
                 row.value === null && !changed ? null : (
                   <>
-                    {row.value ?? (
+                    {row.value === null ? (
                       <span className="font-normal text-fg-muted">
                         {t('sellers.review.not-given')}
                       </span>
+                    ) : (
+                      <bdi dir={row.leftToRight ? 'ltr' : undefined}>{row.value}</bdi>
                     )}
                     {changed ? (
                       <span className="ms-2">
@@ -126,7 +130,7 @@ function Revision({
             value:
               revision.serviceAreaOutside === true ? (
                 <>
-                  {areaName(revision.serviceAreaCode, revision.serviceAreaName)}
+                  <bdi>{areaName(revision.serviceAreaCode, revision.serviceAreaName)}</bdi>
                   <span className="ms-2">
                     <Badge tone="critical">{t('sellers.review.outside-area')}</Badge>
                   </span>
@@ -206,9 +210,12 @@ function RegisterPanel({
             ? [
                 {
                   label: t('sellers.review.register.mismatches'),
-                  value: register.mismatches
-                    .map((flag) => t(`sellers.review.register.mismatch.${known(flag, MISMATCHES)}`))
-                    .join(', '),
+                  value: listText(
+                    register.mismatches.map((flag) =>
+                      t(`sellers.review.register.mismatch.${known(flag, MISMATCHES)}`),
+                    ),
+                    locale,
+                  ),
                 },
               ]
             : []),
@@ -311,7 +318,7 @@ export async function ReviewView({
         <div className="flex flex-col items-start gap-2">
           <BackToSellers label={t('sellers.review.back')} />
           <div className="flex flex-wrap items-center gap-3">
-            <PageHeader title={review.current.content.storeName} />
+            <PageHeader title={<bdi>{review.current.content.storeName}</bdi>} />
             <Badge tone={ACCESS_TONE[access] ?? 'neutral'}>
               {t(`sellers.review.access.${access}`)}
             </Badge>

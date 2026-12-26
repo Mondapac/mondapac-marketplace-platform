@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import { andText, partsText } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import { isOldArea } from '../../shared/picker/service-area-picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
@@ -38,7 +39,7 @@ export function PopupWhereSummary({
     const row = categories.rowOf(id);
     return row === null
       ? tpicker('category.unnamed', { id: shortId(id) })
-      : [...categories.pathOf(id), row.name].join(' › ');
+      : partsText([...categories.pathOf(id), row.name], locale, ' › ');
   };
   const parts = view.every
     ? [
@@ -89,7 +90,7 @@ export function PopupWhereSummary({
     >
       {hidden ??
         t('shown', {
-          pages: new Intl.ListFormat(locale, { type: 'conjunction' }).format(parts),
+          pages: andText(parts, locale),
           devices: t(`devices.${form.devices}`),
           areas: t('areas', { count: areas }),
         })}

@@ -1,7 +1,8 @@
 'use client';
 
 import { Badge } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../shared/intl.ts';
 import { usdOf } from './form.ts';
 import { ASSISTANT_FEATURES, type AssistantValue } from './types.ts';
 
@@ -17,6 +18,7 @@ export function AssistantBadge({ value }: { readonly value: AssistantValue | nul
 
 /** The quota and features of a value in one short line, e.g. for a table cell. */
 export function useValueSummary() {
+  const locale = useLocale();
   const t = useTranslations('memberships');
   return (value: AssistantValue | null): string => {
     if (value === null || !value.enabled) return t('value.none');
@@ -28,7 +30,7 @@ export function useValueSummary() {
       files: value.filesPerMonth,
       rows: value.rowsPerFile,
       cap: usdOf(value.dailySpendCapMicroUsd),
-      features: features.length === 0 ? t('value.no-features') : features.join(', '),
+      features: features.length === 0 ? t('value.no-features') : listText(features, locale),
     });
   };
 }

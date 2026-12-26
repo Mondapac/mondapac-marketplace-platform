@@ -9,18 +9,24 @@ export class ConfigTaxPolicy implements TaxPolicy {
   settings(market: MarketContext): TaxSettings | null {
     const config = this.markets.get(market.marketId);
     if (config.tax === undefined) return null;
+    const { defaultRateBps, categoryRatesBps } = config.tax;
     const categories = (config.catalog?.taxCategories ?? []).map(({ code, labelKey }) => ({
       code,
       labelKey,
     }));
     return {
       builtIn: {
-        kind: 'by-category',
-        defaultRateBps: config.tax.defaultRateBps,
-        categoryRatesBps: config.tax.categoryRatesBps,
+        categoryRatesBps,
+        deliveryRateBps: defaultRateBps,
+        commissionRateBps: defaultRateBps,
+        defaultRateBps,
       },
       categoryCodes: categories.map((category) => category.code),
       categories,
+      timeZone: config.timezone,
+      currency: config.defaultCurrency,
+      pricesIncludeTax: config.pricesIncludeTax,
+      usualCommissionBps: config.commissionPayouts?.defaultRateBps ?? null,
     };
   }
 }

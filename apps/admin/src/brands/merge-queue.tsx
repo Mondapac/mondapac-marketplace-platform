@@ -121,7 +121,7 @@ function GroupCard({
           className="min-w-0 font-medium wrap-anywhere text-link underline"
           href={brandPath(brand.id)}
         >
-          “{brand.name}”
+          “<bdi>{brand.name}</bdi>”
         </a>
       </span>
       <span className="flex items-center gap-2 text-sm text-fg-muted">

@@ -155,7 +155,9 @@ export function OrganisationCard({
     <Card title={t('organisation.title')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-fg-muted">{t('organisation.market')}</dt>
-        <dd>{marketName}</dd>
+        <dd>
+          <bdi>{marketName}</bdi>
+        </dd>
         <dt className="text-fg-muted">{t('organisation.scope')}</dt>
         <dd>{t('organisation.platform')}</dd>
         {choice === undefined ? (

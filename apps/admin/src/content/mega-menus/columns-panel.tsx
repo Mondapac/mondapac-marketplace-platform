@@ -221,7 +221,7 @@ function ColumnSummary({
     <ul className="m-0 flex list-none flex-col gap-1 p-0 pb-1 text-sm text-fg-secondary">
       {lines.map((line) => (
         <li key={line.id} className="break-words">
-          {line.name}
+          <bdi>{line.name}</bdi>
           {line.note === null ? null : <span className="text-fg-muted"> ({line.note})</span>}
         </li>
       ))}
@@ -378,9 +378,11 @@ function BannerSummary({
         className="h-16 w-24 shrink-0 rounded-md bg-muted object-cover text-xs"
       />
       <div className="min-w-0 flex-1 basis-40 text-sm">
-        <p className="m-0 font-medium break-words">{banner.title}</p>
+        <p className="m-0 font-medium break-words">
+          <bdi>{banner.title}</bdi>
+        </p>
         <p className="m-0 break-words text-fg-muted">
-          {banner.linkLabel} · {tools.facts.of(banner.target).name}
+          <bdi>{banner.linkLabel}</bdi> · <bdi>{tools.facts.of(banner.target).name}</bdi>
           {note === null ? '' : ` (${note})`}
         </p>
       </div>

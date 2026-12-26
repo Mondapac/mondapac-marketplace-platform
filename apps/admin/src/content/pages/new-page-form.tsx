@@ -12,10 +12,11 @@ import {
   FormSkeleton,
   PageHeader,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../../api/client.ts';
+import { categoryNameIn } from '../category-name.ts';
 import { localToInstant } from '../slides/zone-time.ts';
 import {
   EMPTY_FORM,
@@ -90,6 +91,7 @@ export function NewPageFormView({
   readonly canManageLayouts?: boolean;
 }) {
   const t = useTranslations('content.pages.new');
+  const locale = useLocale();
   const templates = useTranslations('content.pages.template');
   const tl = useTranslations('load');
   const router = useRouter();
@@ -179,17 +181,14 @@ export function NewPageFormView({
         tree.body.categories
           .filter((category) => category.status === 'active')
           .map((category) => {
-            const name =
-              category.names.find((entry) => entry.locale === tree.body.defaultLocale) ??
-              category.names[0];
             return {
               id: category.id,
-              label: `${'– '.repeat(category.depth)}${name?.name ?? category.id}`,
+              label: `${'– '.repeat(category.depth)}${categoryNameIn(category, locale)}`,
             };
           }),
       );
     }
-  }, [copyFrom, t]);
+  }, [copyFrom, t, locale]);
 
   useEffect(() => {
     void fetchCatalogue();

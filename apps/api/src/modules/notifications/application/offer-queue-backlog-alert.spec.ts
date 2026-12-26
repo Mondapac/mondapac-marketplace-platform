@@ -3,9 +3,14 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
+import { editedMail } from '../../../../test/support/edited-mail-texts';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { CatalogWorkQueueFacade, OfferReviewQueueSnapshot } from '../../catalog';
@@ -126,6 +131,7 @@ describe.each([['AU'], ['ZZ']] as const)('Offer queue backlog alert in market %s
   let transport: MemoryTransport;
   let recipients: () => Result<readonly string[], { code: 'access.unavailable' | 'access.denied' }>;
   let recipientCalls: string[];
+  let edited: EditedMailTexts;
 
   const build = () =>
     new RaiseOfferQueueBacklogAlert(gate, {
@@ -148,6 +154,10 @@ describe.each([['AU'], ['ZZ']] as const)('Offer queue backlog alert in market %s
         },
       },
       transport,
+      mailTexts: {
+        inForce: (asked) =>
+          Promise.resolve(asked.marketId === market.marketId ? edited : NO_EDITED_TEXTS),
+      },
     });
 
   /** A Tuesday, 10:00 in the Market's zone, so the oldest wait is the distance back to `oldestAt`. */
@@ -171,6 +181,7 @@ describe.each([['AU'], ['ZZ']] as const)('Offer queue backlog alert in market %s
     transport = new MemoryTransport();
     recipients = () => ok(ADDRESSES);
     recipientCalls = [];
+    edited = NO_EDITED_TEXTS;
   });
 
   afterEach(() => {
@@ -321,6 +332,18 @@ describe.each([['AU'], ['ZZ']] as const)('Offer queue backlog alert in market %s
         expect(`${mail.subject}\n${mail.text}`).not.toMatch(/\{\w+\}|https?:|@|</);
       }
       expect(transport.sent[0]?.text).toBe(transport.sent[1]?.text);
+    });
+
+    it('sends the words an admin put in force', async () => {
+      edited = editedMail('notifications.offer-queue-backlog-alert', {
+        heading: 'Offers are waiting for you',
+      });
+      queue = () => ok({ count: 51, oldestAt: hoursAgo(30) });
+      await build().execute(system, {});
+      expect(transport.sent.map(({ document }) => document?.heading)).toEqual(
+        ADDRESSES.map(() => 'Offers are waiting for you'),
+      );
+      expect(transport.sent[0]?.text).toContain('Offers waiting: 51');
     });
 
     it('sends no mail while within limits, nor for a crossing already alerted', async () => {

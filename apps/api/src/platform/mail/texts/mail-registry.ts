@@ -7,6 +7,7 @@ import {
 import { MAIL_PARTS as ACCOUNT_MAILS } from './parts/account-mails';
 import { MAIL_PARTS as CATALOG_MAILS } from './english-parts/catalog-mails';
 import { MAIL_PARTS as CERTIFICATE_MAILS } from './english-parts/certificate-mails';
+import { MAIL_PARTS as NOTIFICATION_MAILS } from './english-parts/notification-mails';
 import {
   MAIL_PARTS as STORE_MAILS,
   STATE_PARTS as STORE_STATES,
@@ -61,8 +62,9 @@ export interface MailDefinition {
   readonly access: 'editable' | 'view-only';
   /**
    * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail holds a link that signs in,
-   * speaks of somebody else's attempt, tells about an account, says what a certificate counts for, or tells about
-   * an application, where we give no reason and no answer time. A mail with the topic `security` never does.
+   * speaks of somebody else's attempt, tells about an account, says what a certificate counts for, tells about
+   * an application, where we give no reason and no answer time, or holds a sentence that a paragraph beside it
+   * could undo (a payment on hold, a change nobody expected). A mail with the topic `security` never does.
    */
   readonly paragraphs?: 'fixed';
   /** Absent: the mail always says the same. */
@@ -103,7 +105,6 @@ const certificate = (texts: MailTexts, base: Pick<Base, 'name' | 'sentWhen'>) =>
   sellerTyped(texts, { ...base, topic: 'certificates', paragraphs: 'fixed' });
 
 const seller = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'seller', ...base });
-const admin = (base: Omit<Base, 'recipient'>) => plain({ recipient: 'admin', ...base });
 /** What every security mail of an admin is. */
 const ADMIN_SECURITY = { recipient: 'admin', topic: 'security', access: 'view-only' } as const;
 const adminSecurity = (texts: MailTexts, base: Pick<Base, 'name' | 'sentWhen'>) =>
@@ -529,27 +530,40 @@ export const MAILS = {
     sentWhen: 'when an admin turns on Write with AI for a seller',
   }),
   // ---- sellers: orders ----
-  'notifications.seller-new-order': seller({
-    name: 'New order',
-    topic: 'order',
-    sentWhen: 'when an order with its products is paid',
-  }),
-  'notifications.seller-order-disputed': seller({
-    name: 'Payment dispute',
-    topic: 'order',
-    sentWhen: 'when a payment of one of its orders is disputed',
-  }),
+  'notifications.seller-new-order': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-new-order'],
+    {
+      name: 'New order',
+      topic: 'order',
+      sentWhen: 'when an order with its products is paid',
+    },
+  ),
+  'notifications.seller-order-disputed': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-order-disputed'],
+    {
+      name: 'Payment dispute',
+      topic: 'order',
+      sentWhen: 'when a payment of one of its orders is disputed',
+      paragraphs: 'fixed',
+    },
+  ),
   // ---- sellers: products ----
-  'notifications.seller-first-product-live': seller({
-    name: 'First product live',
-    topic: 'products',
-    sentWhen: 'once, when its first product goes on sale',
-  }),
-  'notifications.seller-no-product-yet': seller({
-    name: 'Add your first product',
-    topic: 'products',
-    sentWhen: 'once, a week after the approval when there is no product yet',
-  }),
+  'notifications.seller-first-product-live': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-first-product-live'],
+    {
+      name: 'First product live',
+      topic: 'products',
+      sentWhen: 'once, when its first product goes on sale',
+    },
+  ),
+  'notifications.seller-no-product-yet': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-no-product-yet'],
+    {
+      name: 'Add your first product',
+      topic: 'products',
+      sentWhen: 'once, a week after the approval when there is no product yet',
+    },
+  ),
   'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
     name: 'Brand approved',
     topic: 'products',
@@ -768,23 +782,31 @@ export const MAILS = {
       sentWhen: 'to the admins who may approve, when a seller submits an application',
     },
   ),
-  'notifications.offer-queue-backlog-alert': admin({
-    name: 'Offer review queue behind',
-    topic: 'operations',
-    sentWhen: 'to the admins who may approve Offers, when the queue goes past a limit',
-  }),
-  'notifications.seo-indexing-changed': admin({
-    name: 'Search engine listing changed',
-    topic: 'operations',
-    sentWhen: 'when the listing in search engines is turned on or off',
-  }),
-  'notifications.mail-text-changed': plain({
+  'notifications.offer-queue-backlog-alert': typed(
+    NOTIFICATION_MAILS['notifications.offer-queue-backlog-alert'],
+    {
+      recipient: 'admin',
+      name: 'Offer review queue behind',
+      topic: 'operations',
+      sentWhen: 'to the admins who may approve Offers, when the queue goes past a limit',
+    },
+  ),
+  'notifications.seo-indexing-changed': typed(
+    NOTIFICATION_MAILS['notifications.seo-indexing-changed'],
+    {
+      recipient: 'admin',
+      name: 'Search engine listing changed',
+      topic: 'operations',
+      sentWhen: 'when the listing in search engines is turned on or off',
+      paragraphs: 'fixed',
+    },
+  ),
+  'notifications.mail-text-changed': typed(NOTIFICATION_MAILS['notifications.mail-text-changed'], {
     ...ADMIN_SECURITY,
     name: 'Email text changed',
-    family: 'security',
     sentWhen: 'to the admins who may publish email texts, when one of them changes a text',
   }),
-  'notifications.support-message': plain({
+  'notifications.support-message': typed(NOTIFICATION_MAILS['notifications.support-message'], {
     name: 'Message to support',
     recipient: 'support',
     topic: 'operations',
@@ -835,6 +857,7 @@ export const TYPED_MAILS = {
   ...TRANSLATED_MAILS,
   ...CATALOG_MAILS,
   ...CERTIFICATE_MAILS,
+  ...NOTIFICATION_MAILS,
   ...STORE_MAILS,
   ...PANEL_ACCOUNT_MAILS,
 } as const;

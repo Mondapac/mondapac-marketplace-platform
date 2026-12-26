@@ -19,6 +19,7 @@ import { SELLERS_STEP_UP_ACTIONS } from '../../src/modules/sellers/contracts/ste
 import * as SETTINGS_STEP_UP from '../../src/modules/settings/contracts/step-up';
 import { SHIPPING_STEP_UP_ACTIONS } from '../../src/modules/shipping/contracts/step-up';
 import { SYSTEM_REQUESTS_STEP_UP_ACTIONS } from '../../src/modules/system-requests/contracts/step-up';
+import { TAX_STEP_UP_ACTIONS } from '../../src/modules/tax/contracts/step-up';
 import { WALLET_STEP_UP_ACTIONS } from '../../src/modules/wallet/contracts/step-up';
 import type { StepUpActionDeclaration } from '../../src/platform/authz';
 
@@ -58,6 +59,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.enter-gst', // enterCourierInvoiceGst: only for a confirmed invoice, at that version only
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
+  'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
+  'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
@@ -107,6 +110,7 @@ describe('step-up enforcement contract', () => {
     ...SETTINGS_STEP_UP.SETTINGS_STEP_UP_ACTIONS,
     ...SHIPPING_STEP_UP_ACTIONS,
     ...SYSTEM_REQUESTS_STEP_UP_ACTIONS,
+    ...TAX_STEP_UP_ACTIONS,
     ...WALLET_STEP_UP_ACTIONS,
   ];
   const registered = actions.map((action) => action.key);

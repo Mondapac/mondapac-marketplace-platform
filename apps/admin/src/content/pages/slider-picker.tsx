@@ -1,8 +1,9 @@
 'use client';
 
 import { Banner, Button, Dialog, RadioGroup, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { partsText } from '../../shared/intl.ts';
 import { problemOf } from '../showcases/showcase-add-to-page.tsx';
 import { slotModulesPath, type PageDetail } from './page-types.ts';
 import {
@@ -36,6 +37,7 @@ export function SliderPickerDialog({
   readonly onPage: (page: PageDetail) => void;
   readonly onClose: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations('content.pages.editor.slider-picker');
   const row = useTranslations('content.pages.editor.slider-row');
   const status = useTranslations('content.pages.editor.slider-status');
@@ -70,14 +72,18 @@ export function SliderPickerDialog({
       const taken = onThisPage.has(item.id);
       return {
         value: item.id,
-        label: info.status === null ? item.name : `${item.name} · ${status(info.status)}`,
-        help: [
-          taken ? t('on-page') : null,
-          facts(info),
-          info.reason === null ? null : row(`not-shown.${info.reason}`),
-        ]
-          .filter((part) => part !== null && part !== '')
-          .join(' · '),
+        label:
+          info.status === null ? item.name : partsText([item.name, status(info.status)], locale),
+        help: partsText(
+          [
+            taken ? t('on-page') : null,
+            facts(info),
+            info.reason === null ? null : row(`not-shown.${info.reason}`),
+          ]
+            .filter((part) => part !== null)
+            .filter((part) => part !== ''),
+          locale,
+        ),
         disabled: taken,
       };
     });

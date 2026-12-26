@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, Dialog, FileButton, Icon, TextField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { partsText } from '../shared/intl.ts';
 import { languageProblemOf } from './errors.ts';
 import { LEGAL_SIGN_OFFS_PATH, MAX_SIGN_OFF_FILE_BYTES, type LegalSignOff } from './types.ts';
 
@@ -50,6 +51,7 @@ export function LegalSignOffDialog({
   readonly onSigned: (signOff: LegalSignOff) => void;
 }) {
   const t = useTranslations('languages.sign-off');
+  const locale = useLocale();
   const errors = useTranslations('languages.error');
   const [name, setName] = useState('');
   const [signedOn, setSignedOn] = useState('');
@@ -175,7 +177,9 @@ export function LegalSignOffDialog({
             {file === null ? null : (
               <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
                 <Icon name="file" className="shrink-0 text-icon" />
-                <span className="min-w-0 break-words">{`${file.name} · ${sizeOf(file.size)}`}</span>
+                <span className="min-w-0 break-words">
+                  {partsText([file.name, sizeOf(file.size)], locale)}
+                </span>
               </span>
             )}
             <FileButton

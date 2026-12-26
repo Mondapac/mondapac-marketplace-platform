@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { shortInstantInZone } from '../../shared/format.ts';
+import { dateFormat, partsText } from '../../shared/intl.ts';
 import { whenText } from './slider-tools.ts';
 import { SLIDERS_PATH, type SliderViewKind, type SlideWhen } from './slider-types.ts';
 
@@ -100,7 +101,9 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
   const to = Date.parse(schedule.to);
   const length = to - from;
   const write = (instant: string) => shortInstantInZone(instant, locale, clock, true);
-  const dayLabel = new Intl.DateTimeFormat(locale, {
+  const range = ({ start, end }: ScheduleSpan) =>
+    partsText([write(start), write(end)], locale, ' – ');
+  const dayLabel = dateFormat(locale, {
     timeZone: clock,
     day: 'numeric',
     month: 'short',
@@ -134,7 +137,7 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                     href={`${SLIDERS_PATH}/${slider.id}`}
                     className="text-link underline-offset-2 hover:underline"
                   >
-                    {slider.name}
+                    <bdi>{slider.name}</bdi>
                   </Link>
                 </h2>
                 <Badge tone="neutral">{tv(`view.${slider.view}`)}</Badge>
@@ -143,16 +146,19 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
               </div>
               {/* Wide screens: one bar per slide over the 30 days. */}
               <div className="hidden flex-col gap-1.5 md:flex">
-                <div className="relative ms-56 h-5 text-xs text-fg-muted" aria-hidden="true">
-                  {weeks.map((week) => (
-                    <span
-                      key={week.at}
-                      className="absolute top-0 border-s border-line ps-1"
-                      style={{ insetInlineStart: `${week.left}%` }}
-                    >
-                      {week.label}
-                    </span>
-                  ))}
+                {/* Time runs from left to right in every language, as in the charts. */}
+                <div className="ms-56 text-xs text-fg-muted" aria-hidden="true">
+                  <div dir="ltr" className="relative h-5">
+                    {weeks.map((week) => (
+                      <span
+                        key={week.at}
+                        className="absolute top-0 border-s border-line ps-1"
+                        style={{ insetInlineStart: `${week.left}%` }}
+                      >
+                        {week.label}
+                      </span>
+                    ))}
+                  </div>
                 </div>
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                   {slider.slides.map((slide, index) => {
@@ -167,16 +173,18 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                     return (
                       <li key={slide.id} className="flex items-center gap-2">
                         <span className="flex w-54 shrink-0 flex-col text-sm" title={name}>
-                          <span className="truncate">{name}</span>
+                          <span className="truncate">
+                            <bdi>{name}</bdi>
+                          </span>
                           {note === null ? null : (
                             <span className="text-xs text-fg-muted">{note}</span>
                           )}
                         </span>
-                        <span className="relative h-4 flex-1 rounded bg-muted">
+                        <span dir="ltr" className="relative h-4 flex-1 rounded bg-muted">
                           {slide.spans.map((span) => (
                             <span
                               key={span.start}
-                              title={`${write(span.start)} – ${write(span.end)}`}
+                              title={range(span)}
                               className={`absolute top-0 h-4 rounded ${
                                 slide.off ? 'bg-neutral-bg' : 'bg-accent'
                               }`}
@@ -189,11 +197,11 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                   })}
                   <li className="flex items-center gap-2">
                     <span className="w-54 shrink-0 text-sm text-fg-muted">{t('gaps')}</span>
-                    <span className="relative h-4 flex-1">
+                    <span dir="ltr" className="relative h-4 flex-1">
                       {slider.gaps.map((gap) => (
                         <span
                           key={gap.start}
-                          title={`${write(gap.start)} – ${write(gap.end)}`}
+                          title={range(gap)}
                           className="absolute top-0 h-4 rounded border border-dashed border-attention-border bg-attention-bg"
                           style={place(gap, from, length)}
                         />
@@ -209,8 +217,7 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                 <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
                   {slider.gaps.slice(0, GAPS_SHOWN).map((gap) => (
                     <li key={gap.start}>
-                      {slider.hasFallback ? t('gap-fallback') : t('gap-nothing')}:{' '}
-                      {write(gap.start)} – {write(gap.end)}
+                      {slider.hasFallback ? t('gap-fallback') : t('gap-nothing')}: {range(gap)}
                     </li>
                   ))}
                   {slider.gaps.length > GAPS_SHOWN ? (
@@ -226,8 +233,8 @@ export function SliderSchedule({ schedule }: { readonly schedule: SliderSchedule
                 {slider.slides.flatMap((slide, index) =>
                   slide.when.kind === 'weekly' && !slide.off ? (
                     <p key={slide.id} className="m-0 text-sm">
-                      {slide.name ?? t('slide-unnamed', { n: index + 1 })}:{' '}
-                      {whenText(slide.when, tv, write)}
+                      <bdi>{slide.name ?? t('slide-unnamed', { n: index + 1 })}</bdi>:{' '}
+                      {whenText(slide.when, tv, write, locale)}
                     </p>
                   ) : (
                     []

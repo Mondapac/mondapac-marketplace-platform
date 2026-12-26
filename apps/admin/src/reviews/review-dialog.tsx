@@ -4,6 +4,7 @@ import { Banner, Button, Dialog, LoadError, Select, SkeletonRows, TextField } fr
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { listText } from '../shared/intl.ts';
 import { labelOr, signalLabels } from './label.ts';
 import { formatInstant, formatInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
@@ -215,12 +216,16 @@ export function ReviewDialog({
           </div>
           <div className="rounded-lg border border-line bg-muted p-4">
             {detail.title === null ? null : (
-              <p className="break-words font-medium">{detail.title}</p>
+              <p className="break-words font-medium">
+                <bdi>{detail.title}</bdi>
+              </p>
             )}
             {detail.body === null ? (
               <p className="text-fg-muted">{t('no-text')}</p>
             ) : (
-              <p className="whitespace-pre-wrap break-words">{detail.body}</p>
+              <p className="whitespace-pre-wrap break-words">
+                <bdi>{detail.body}</bdi>
+              </p>
             )}
           </div>
           <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -236,17 +241,18 @@ export function ReviewDialog({
             <dt className="text-fg-muted">{t('seller')}</dt>
             <dd>{shortId(detail.sellerId)}</dd>
             <dt className="text-fg-muted">{t('signals')}</dt>
-            <dd>{detail.signalCodes.length === 0 ? t('none') : signalLabels(t, detail)}</dd>
+            <dd>{detail.signalCodes.length === 0 ? t('none') : signalLabels(t, locale, detail)}</dd>
             <dt className="text-fg-muted">{t('reports')}</dt>
             <dd>
               {detail.reportReasons.length === 0
                 ? t('none')
-                : detail.reportReasons
-                    .map(
+                : listText(
+                    detail.reportReasons.map(
                       (r) =>
                         `${labelOr(t, `report-reason.${r.reasonCode}`, r.reasonCode)} (${r.count})`,
-                    )
-                    .join(', ')}
+                    ),
+                    locale,
+                  )}
             </dd>
           </dl>
           <ReviewPhotos
