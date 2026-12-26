@@ -14731,7 +14731,7 @@ button.login {
 }
 .gzoom-facts {
   /* A link that gets the focus stops above the price, which stays at the bottom edge (below). */
-  scroll-padding-block-end: 80px;
+  scroll-padding-block-end: calc(80px * var(--fs));
   min-block-size: 0;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -15087,6 +15087,10 @@ button.login {
   }
   /* A food warning needs the room more than the badge, which stays for a screen reader. */
   @container gzoom (max-height: 699.98px) {
+    /* A food warning needs the room more than a third line of the name. */
+    :where(.gzoom-panel:has(.fd-match.bad)) .gzoom-head h2 {
+      -webkit-line-clamp: 2;
+    }
     .gzoom-facts > .fd-match + div .badge {
       position: absolute;
       inline-size: 1px;
