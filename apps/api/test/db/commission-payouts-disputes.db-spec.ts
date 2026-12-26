@@ -235,7 +235,10 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
           )
         ).rows.map((row) => row.indexname);
       expect(await names('commission_payouts', 'dispute_cases')).toEqual(
-        expect.arrayContaining(['dispute_cases_bucket_idx']),
+        expect.arrayContaining([
+          'dispute_cases_bucket_idx',
+          'dispute_cases_market_id_order_id_idx',
+        ]),
       );
       expect(await names('commission_payouts', 'dispute_cases')).not.toContain(
         'dispute_cases_closed_due_idx',

@@ -380,3 +380,10 @@ seller's part `MP-7K3D-9QXA-2`) and an admin by the display name.
   without a name is null.
 - **Logs** name neither references, search text nor names.
 - **Release:** API before the admin panel. The other way round the new panel reads missing fields.
+
+## Speed of the accounting lists (accounting 0.6, 2026-12-26)
+
+Every accounting list, badge and payout-run read was measured on large synthetic data. One index was
+added, `dispute_cases (market_id, order_id)`: the seller filter, the store search and the order search
+of the Disputes list use it. The numbers, the indexes not added and the size at which to measure again:
+docs/design/data/commission-payouts.md 6.3.

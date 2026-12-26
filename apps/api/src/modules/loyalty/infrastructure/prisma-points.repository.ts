@@ -26,6 +26,9 @@ const accountOf = (row: Prisma.LoyaltyAccountGetPayload<object>): PointsAccount 
   available: row.available,
   lastSeq: row.lastSeq,
   closedAt: instantOrNull(row.closedAt),
+  activeAt: toInstant(row.activeAt ?? row.createdAt),
+  endsAt: instantOrNull(row.endsAt),
+  ended: row.endedAt && { points: row.endedPoints, at: toInstant(row.endedAt) },
 });
 
 const partOf = (row: Prisma.LoyaltyOrderPointsGetPayload<object>): OrderPoints => ({
@@ -198,6 +201,10 @@ export class PrismaPointsRepository implements PointsRepository {
         available: account.available,
         lastSeq: account.lastSeq,
         closedAt: dateOrNull(account.closedAt),
+        activeAt: toDate(account.activeAt),
+        endsAt: dateOrNull(account.endsAt),
+        endedPoints: account.ended?.points ?? 0n,
+        endedAt: dateOrNull(account.ended?.at ?? null),
       },
     });
   }
@@ -235,6 +242,37 @@ export class PrismaPointsRepository implements PointsRepository {
       select: { accountId: true },
     });
     return rows.map(({ accountId }) => accountId as Id<'Account'>);
+  }
+
+  async mayEnd(
+    market: MarketContext,
+    activeBefore: Temporal.Instant | null,
+    after: Id<'Account'> | null,
+    limit: number,
+  ) {
+    const before = activeBefore && { lt: toDate(activeBefore) };
+    const rows = await this.prisma.tx(market).loyaltyAccount.findMany({
+      where: {
+        marketId: market.marketId,
+        closedAt: null,
+        ...(after === null ? {} : { accountId: { gt: after } }),
+        OR: [
+          { endsAt: { not: null } },
+          ...(before === null
+            ? []
+            : [
+                {
+                  available: { gt: 0 },
+                  pending: 0,
+                  OR: [{ activeAt: before }, { activeAt: null, createdAt: before }],
+                },
+              ]),
+        ],
+      },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+    });
+    return rows.map(accountOf);
   }
 
   async partsOf(

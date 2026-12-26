@@ -357,6 +357,7 @@ model CommissionPayoutsDisputeCase {
 
   @@id([marketId, disputeId])
   @@index([marketId, bucket, openedAt(sort: Desc), disputeId(sort: Desc)], map: "dispute_cases_bucket_idx")
+  @@index([marketId, orderId])
   @@map("dispute_cases")
   @@schema("commission_payouts")
 }
