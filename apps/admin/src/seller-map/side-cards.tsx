@@ -116,27 +116,29 @@ export function PlacesCard({
   );
   const table = (title: string, first: string, body: ReactNode, note?: string) => (
     <SideCard title={title}>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-line">
-            <th scope="col" className={HEAD}>
-              {first}
-            </th>
-            <th scope="col" className={HEAD}>
-              {t('status.approved')}
-            </th>
-            <th scope="col" className={HEAD}>
-              {known ? t('status.selling') : t('table.waiting')}
-            </th>
-            {known && inArea ? (
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-line">
               <th scope="col" className={HEAD}>
-                {t('table.orders-each')}
+                {first}
               </th>
-            ) : null}
-          </tr>
-        </thead>
-        <tbody>{body}</tbody>
-      </table>
+              <th scope="col" className={HEAD}>
+                {t('status.approved')}
+              </th>
+              <th scope="col" className={HEAD}>
+                {known ? t('status.selling') : t('table.waiting')}
+              </th>
+              {known && inArea ? (
+                <th scope="col" className={HEAD}>
+                  {t('table.orders-each')}
+                </th>
+              ) : null}
+            </tr>
+          </thead>
+          <tbody>{body}</tbody>
+        </table>
+      </div>
       {note === undefined ? null : <p className="mt-2 text-xs text-fg-muted">{note}</p>}
     </SideCard>
   );
@@ -217,7 +219,11 @@ export function PlacesCard({
     top.slice(0, TOP_POSTCODES).map(({ postcode, counts }) =>
       row(
         postcode,
-        <button type="button" className={ROW_LINK} onClick={() => onPostcode(postcode)}>
+        <button
+          type="button"
+          className={`${ROW_LINK} max-lg:min-w-11 text-start`}
+          onClick={() => onPostcode(postcode)}
+        >
           {postcode}
         </button>,
         counts,

@@ -124,7 +124,7 @@ export function FindBox({
   return (
     <div
       ref={box}
-      className="relative w-full sm:w-72 xl:w-96"
+      className="relative w-full sm:w-84 xl:w-96"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || answer === null) return;
         event.stopPropagation();

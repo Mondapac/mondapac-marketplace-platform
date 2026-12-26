@@ -10,7 +10,7 @@ import type { ActivityName } from '../sellers/use-activity-names.ts';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { StatusDot } from './circle-layer.tsx';
 import { COUNTRY, sellersHref } from './place.ts';
-import { LINK, ROW_LINK } from './side-cards.tsx';
+import { LINK } from './side-cards.tsx';
 import type { MapTotals, OpenedPostcode, PostcodeSeller } from './types.ts';
 
 /** A day in a zone ("12 Dec"), with its year when that is not this one. */
@@ -109,11 +109,15 @@ export function PostcodeList({
           {sellers.map((seller) => (
             <li
               key={seller.sellerId}
-              className="flex min-h-11 gap-2 border-b border-line py-2 text-sm max-lg:pt-0"
+              className="relative flex min-h-11 gap-2 border-b border-line py-2 text-sm"
             >
-              <StatusDot tone={seller.status} className="mt-1.5 max-lg:mt-4" />
+              <StatusDot tone={seller.status} className="mt-1.5" />
               <span className="min-w-0">
-                <a className={`${ROW_LINK} break-words`} href={`/sellers/${seller.sellerId}`}>
+                {/* The whole row is the link: a target for a finger. */}
+                <a
+                  className={`${LINK} break-words after:absolute after:inset-0`}
+                  href={`/sellers/${seller.sellerId}`}
+                >
                   {seller.storeName ?? t('seller.no-name')}
                 </a>
                 <span className="block text-fg-muted">{detail(seller)}</span>
@@ -197,7 +201,10 @@ export function PostcodeCard({
   const t = useTranslations('analytics.seller-map');
   const heading = useRef<HTMLHeadingElement>(null);
   // A new postcode is read out, and Tab goes on from its first seller.
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [title]);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [title]);
   return (
     <section className="rounded-lg border border-line bg-surface px-4 py-3">
       <div className="mb-1 flex items-start justify-between gap-2">

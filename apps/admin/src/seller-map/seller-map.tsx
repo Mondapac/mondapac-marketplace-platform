@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -244,14 +245,25 @@ export function SellerMap({
   const step = Math.floor(view.zoom * 4) / 4;
   const circles = useMemo(() => joinCircles(spots, step, reach), [spots, step, reach]);
 
+  const focusOn = useCallback((code: string | null) => {
+    const circle = [...(frame.current?.querySelectorAll<HTMLElement>('[data-circle]') ?? [])].find(
+      (one) => code !== null && one.dataset.circle?.split(' ').includes(code) === true,
+    );
+    (circle ?? frame.current)?.focus({ preventScroll: circle !== undefined });
+  }, []);
+  const focused = useRef<string | null>(null);
   useImperativeHandle(ref, () => ({
     focusCircle: (code) => {
-      const circle = [
-        ...(frame.current?.querySelectorAll<HTMLElement>('[data-circle]') ?? []),
-      ].find((one) => code !== null && one.dataset.circle?.split(' ').includes(code) === true);
-      (circle ?? frame.current)?.focus({ preventScroll: circle !== undefined });
+      focused.current = code;
+      focusOn(code);
     },
   }));
+  // On the way back out the circle can join another and be gone: the focus goes on to that one.
+  useLayoutEffect(() => {
+    if (focused.current === null) return;
+    if (document.activeElement === document.body) focusOn(focused.current);
+    else if (frame.current?.contains(document.activeElement) !== true) focused.current = null;
+  }, [circles, focusOn]);
 
   const zoomBy = (by: number) =>
     moveTo(zoomAt(view, view.zoom + by, [size.width / 2, size.height / 2], size));
@@ -284,7 +296,7 @@ export function SellerMap({
         aria-label={t('map-label', { place: scope.name })}
         aria-busy={busy}
         tabIndex={-1}
-        className="relative h-[55svh] min-h-80 touch-pan-y select-none overflow-clip bg-(--seller-map-sea) outline-none focus-visible:outline-2 focus-visible:outline-focus lg:h-[clamp(420px,calc(100svh-24rem),640px)]"
+        className="relative h-[55svh] min-h-80 touch-pan-y select-none overflow-clip bg-(--seller-map-sea) outline-none focus-visible:outline-2 focus-visible:outline-focus lg:h-[clamp(360px,calc(100svh-29rem),640px)]"
       >
         {street ? (
           <MapboxMap
