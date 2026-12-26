@@ -106,7 +106,9 @@ export function dueWindow(
  * From which agreement, last order or coupon end on new hours count, when they are saved at `at`.
  * Only for a customer whose moment is still to come by the old hours and by the new ones. So an
  * earlier start mails nobody whose moment has passed, which could be a crowd, and a later start
- * mails nobody a second time. Those in between get no email of this kind once.
+ * mails nobody a second time. Those in between, and those due but not mailed yet, get no email of
+ * this kind once. A coupon email that may go out closer to the end is not for the coupons that
+ * were too close already.
  */
 export function notBeforeOf(
   message: AutomaticMail,
@@ -114,7 +116,11 @@ export function notBeforeOf(
   next: AutomaticMailHours,
   at: Temporal.Instant,
 ): Temporal.Instant | null {
-  if (before.startHours === next.startHours) return before.notBefore;
+  if (before.startHours === next.startHours) {
+    return (next.stopHours ?? 0) < (before.stopHours ?? 0)
+      ? later(at.add({ hours: before.stopHours ?? 0 }), before.notBefore)
+      : before.notBefore;
+  }
   return later(
     message === 'coupon-ending'
       ? at.add({ hours: Math.max(before.startHours, next.startHours) })

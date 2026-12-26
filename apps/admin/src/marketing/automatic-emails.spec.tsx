@@ -163,7 +163,7 @@ describe('the automatic emails page', () => {
     const save = () => act(() => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
     const START = 'Earliest: hours before the coupon ends';
     const STOP = 'Latest: hours before the coupon ends';
-    const WHY = 'Why do you change it?';
+    const WHY = 'Why are you changing it?';
 
     it('shows the times in force, and who changed them why', () => {
       show(

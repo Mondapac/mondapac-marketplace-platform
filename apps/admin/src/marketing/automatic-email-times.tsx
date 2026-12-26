@@ -67,11 +67,11 @@ export function AutomaticEmailTimesDialog({
 
   async function save() {
     setTries((count) => count + 1);
+    setProblem(null);
     if (busy.current || first === null || stopError !== undefined || why === null) return;
     if (same) return setProblem(t('times.error.same'));
     busy.current = true;
     setPending(true);
-    setProblem(null);
     const hours = { startHours: first * unit, stopHours: last };
     const result = await guarded(
       'PUT',
@@ -151,12 +151,10 @@ export function AutomaticEmailTimesDialog({
           error={tried ? reasonError : undefined}
           onChange={(event) => setReason(event.target.value)}
         />
-        <Banner tone="info">{t('times.effect')}</Banner>
-        {problem === null ? null : (
-          <div role="alert">
-            <Banner tone="critical">{problem}</Banner>
-          </div>
-        )}
+        <Banner tone="info">
+          {t('times.effect')} {t('times.skipped', { message: coupon ? 'coupon' : 'other' })}
+        </Banner>
+        {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
       </div>
     </Dialog>
   );

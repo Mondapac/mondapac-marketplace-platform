@@ -22,7 +22,7 @@ Three marketing emails go to a customer without anybody sending them:
 | --- | --- |
 | **Welcome** | Some time after a customer first agrees to offers by email, if they have not ordered yet. It names the first-order discount when they can use it |
 | **Coupon ends soon** | Before a coupon that the customer can use ends |
-| **It has been a while** | Some weeks after the last paid order |
+| **It has been a while** | Some weeks after the last paid order. It can go out for one week, then no more |
 
 - <i class="i-mail"></i> **Where:** in the menu of the admin panel, open **Marketing**, then **Automatic emails**.
 - <i class="i-users"></i> **Who can use it:** admins whose role includes the permission for it. At first only Platform Administrator has it.
@@ -55,9 +55,11 @@ The new time works from the next run, within about 15 minutes.
 
 Only customers whose moment is still to come. This has two good effects: an earlier time does not send a late email to everybody at once, and a later time does not send the same email twice.
 
-The cost is that some customers get no email of this kind once: those who are between the old and the new time when you save. For example, you change **It has been a while** from 60 to 30 days. A customer who ordered 45 days ago gets none, and a customer who ordered 20 days ago gets it in 10 days.
+The cost is that some customers get no email of this kind once: those who are between the old and the new time when you save, and those whose email is due but still waiting, for example for the end of the night. For example, you change **It has been a while** from 60 to 30 days. A customer who ordered 45 days ago gets none, and a customer who ordered 20 days ago gets it in 10 days.
 
-Changing the time back does not bring those customers back. So choose the time with care, and do not change it often.
+If you change only the latest hour of **Coupon ends soon**, nobody who would get the email loses it. A coupon that was already too close to its end stays without one.
+
+Changing the time back does not bring those customers back. So choose the time with care, do not change it often, and do it in the daytime.
 
 ## What became of the emails
 

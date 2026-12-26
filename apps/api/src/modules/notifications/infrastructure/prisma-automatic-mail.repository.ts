@@ -71,14 +71,14 @@ export class PrismaAutomaticMailRepository implements AutomaticMailRepository {
   }
 
   async times(market: MarketContext) {
-    const rows = await this.prisma.tx(market).notificationsAutomaticMailTimes.findMany({
-      where: { marketId: market.marketId },
-      orderBy: [{ message: 'asc' }, { version: 'desc' }],
-      distinct: ['message'],
-    });
     const times = new Map<AutomaticMail, StoredAutomaticMailTimes>();
-    for (const { message, startHours, stopHours, version, notBefore, reason } of rows) {
-      if (!isAutomaticMail(message)) continue;
+    for (const message of AUTOMATIC_MAILS) {
+      const row = await this.prisma.tx(market).notificationsAutomaticMailTimes.findFirst({
+        where: { marketId: market.marketId, message },
+        orderBy: { version: 'desc' },
+      });
+      if (row === null) continue;
+      const { startHours, stopHours, version, notBefore, reason } = row;
       times.set(message, {
         startHours,
         stopHours,

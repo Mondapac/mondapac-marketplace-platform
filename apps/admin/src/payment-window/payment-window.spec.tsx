@@ -47,7 +47,7 @@ describe('the payment time limit page', () => {
   const minutes = () => screen.getByLabelText<HTMLInputElement>('Minutes to pay');
   const type = (value: string) => fireEvent.change(minutes(), { target: { value } });
   const why = (value: string) =>
-    fireEvent.change(screen.getByLabelText('Why do you change it?'), { target: { value } });
+    fireEvent.change(screen.getByLabelText('Why are you changing it?'), { target: { value } });
   const save = () =>
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Save changes' })));
 
@@ -63,7 +63,7 @@ describe('the payment time limit page', () => {
     expect(minutes().value).toBe('45');
     expect(screen.getByText(/^The goods of an unpaid order are kept for 15 minutes/)).toBeTruthy();
     expect(screen.getByText(/^Changed by Ada, .*: Bank checks take longer$/)).toBeTruthy();
-    expect(screen.queryByLabelText('Why do you change it?')).toBeNull();
+    expect(screen.queryByLabelText('Why are you changing it?')).toBeNull();
   });
 
   it('saves with the reason and the version seen', async () => {
@@ -94,8 +94,13 @@ describe('the payment time limit page', () => {
       await save();
       expect(screen.getByText('Enter a whole number of minutes from 10 to 60.')).toBeTruthy();
     }
+    expect(document.activeElement).toBe(minutes());
     type('20');
     expect(screen.getByText('Write a reason of 10 to 300 characters.')).toBeTruthy();
+    // Back at the saved value and away again: a fresh change shows no error yet.
+    type('30');
+    type('20');
+    expect(screen.queryByText('Write a reason of 10 to 300 characters.')).toBeNull();
     await save();
     expect(call).not.toHaveBeenCalled();
   });
@@ -110,6 +115,9 @@ describe('the payment time limit page', () => {
     why('Shorter is better for stock');
     await save();
     expect(screen.getByText(/Another admin changed this setting first/)).toBeTruthy();
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 0, code: 'network' } } as never);
+    await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reload latest' })));
+    expect(screen.getByText(/^The payment time limit could not be loaded/)).toBeTruthy();
     call.mockResolvedValueOnce({ ok: true, body: setting({ minutes: 50, version: 1 }) } as never);
     await act(() => fireEvent.click(screen.getByRole('button', { name: 'Reload latest' })));
     await waitFor(() => expect(minutes().value).toBe('50'));

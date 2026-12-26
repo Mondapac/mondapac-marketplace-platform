@@ -5,6 +5,7 @@
 
 -- Safety: a blocked statement fails instead of queueing.
 SET lock_timeout = '5s';
+SET statement_timeout = '60s';
 
 -- CreateTable
 CREATE TABLE "ordering"."payment_window_versions" (

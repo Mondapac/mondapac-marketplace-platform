@@ -232,7 +232,7 @@ model NotificationsAutomaticMailTimes {
   /// Coupon-ending only: closer to the end than this, no email goes out.
   stopHours          Int?      @map("stop_hours")
   /// Customers whose agreement, last order or coupon end is before this instant are passed over, so
-  /// that a new time never mails a crowd, nor anybody a second time. Null while only the stop changed.
+  /// that a new time never mails a crowd, nor anybody a second time. Null while no change needed one.
   notBefore          DateTime? @map("not_before") @db.Timestamptz(6)
   /// Why the admin changed it, in their words; never in the audit row or a log.
   reason             String    @db.VarChar(300)

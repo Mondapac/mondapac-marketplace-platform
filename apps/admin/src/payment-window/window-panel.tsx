@@ -12,7 +12,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { useWhoOf } from '../settings/last-changed.tsx';
 import { CHANGE_REASON_MAX, changeReasonOf, wholeNumberOf } from '../shared/change-reason.ts';
@@ -54,15 +54,22 @@ export function PaymentWindowPanel({
   const [reason, setReason] = useState('');
   /** Errors show from the first press of Save. */
   const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
+  const [reloadFailed, setReloadFailed] = useState(false);
   const [failures, setFailures] = useState(0);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const alertRef = useRef<HTMLDivElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (failures > 0) alertRef.current?.focus();
   }, [failures]);
+  // Save is disabled while something is wrong, so the focus goes to the first field to fix.
+  useLayoutEffect(() => {
+    if (refused > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
 
   const bounds = { min: saved.minMinutes, max: saved.maxMinutes };
   const minutes = wholeNumberOf(typed, bounds.min, bounds.max);
@@ -76,11 +83,13 @@ export function PaymentWindowPanel({
     setReason('');
     setTried(false);
     setProblem(null);
+    setReloadFailed(false);
   }
 
   async function save() {
     setTried(true);
-    if (busy.current || !dirty || minutes === null || why === null) return;
+    if (busy.current || !dirty) return;
+    if (minutes === null || why === null) return setRefused((n) => n + 1);
     busy.current = true;
     setPending(true);
     setProblem(null);
@@ -105,14 +114,20 @@ export function PaymentWindowPanel({
   }
 
   async function reload() {
+    setReloadFailed(false);
     const fresh = await callApi<PaymentWindow>('GET', PAYMENT_WINDOW_PATH);
     if (fresh.ok) adopt(fresh.body);
     else if (fresh.failure.status === 401) window.location.assign('/session-ended');
+    else {
+      setReloadFailed(true);
+      setFailures((n) => n + 1);
+    }
   }
 
   return (
     <SettingsPage
       title={t('title')}
+      banner={canManage ? undefined : <Banner tone="info">{t('read-only')}</Banner>}
       onSubmit={canManage ? () => void save() : undefined}
       dirty={dirty}
       dirtyCount={dirty ? 1 : 0}
@@ -141,12 +156,12 @@ export function PaymentWindowPanel({
         ) : null
       }
     >
-      <SettingsSection title={t('section')} description={canManage ? t('intro') : t('read-only')}>
-        <div className="flex flex-col gap-4 p-5">
+      <SettingsSection title={t('section')} description={t('intro')}>
+        <div ref={fields} className="flex flex-col gap-4 p-5">
           {problem === null ? null : (
             <div ref={alertRef} tabIndex={-1} className="outline-none">
               <Banner tone="critical">
-                {t(`error.${problem}`)}
+                {reloadFailed ? t('unavailable') : t(`error.${problem}`)}
                 {problem === 'stale' ? (
                   <>
                     {' '}
@@ -160,6 +175,7 @@ export function PaymentWindowPanel({
           )}
           <TextField
             name="minutes"
+            className="md:max-w-48"
             label={t('minutes')}
             help={t('minutes-help', bounds)}
             inputMode="numeric"
@@ -169,7 +185,13 @@ export function PaymentWindowPanel({
             disabled={!canManage || pending}
             value={typed}
             error={dirty && tried && minutes === null ? t('error.minutes', bounds) : undefined}
-            onChange={(event) => setTyped(event.target.value)}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              // Back at the saved value: a next change starts without errors.
+              if (wholeNumberOf(event.target.value, bounds.min, bounds.max) === saved.minutes) {
+                setTried(false);
+              }
+            }}
           />
           {dirty ? (
             <TextAreaField

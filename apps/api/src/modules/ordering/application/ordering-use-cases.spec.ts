@@ -6229,6 +6229,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       ]);
     });
 
+    it('lets an order keep the limit it was placed with when an admin shortens it', async () => {
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(60);
+      const order = await placed();
+      deps.policy.paymentWindowMinutes = () => Promise.resolve(10);
+      clock.set(T0.add({ minutes: 119 }));
+      await sweep();
+      expect(orders.rows.get(order.id)?.status).toBe('pending-payment');
+      clock.set(T0.add({ minutes: 121 }));
+      await sweep();
+      expect(orders.rows.get(order.id)?.status).toBe('cancelled');
+    });
+
     it('confirms a paid order, releases a cancelled or unknown one', async () => {
       const paid = await placed();
       await confirm(paid.id);

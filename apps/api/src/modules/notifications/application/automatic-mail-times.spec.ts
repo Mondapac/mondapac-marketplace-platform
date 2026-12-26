@@ -202,12 +202,14 @@ describe.each(['AU', 'ZZ'] as const)('the times of the automatic emails in marke
     expect(await notBefore('win-back')).toBe(T0.subtract({ hours: 29 * DAY }).toString());
 
     clock.set(T0);
-    // Only the stop moves: nobody's first moment does.
-    await set('coupon-ending', 72, 6);
+    // Only the stop moves: earlier passes over nobody new, later the coupons that were too close.
+    await set('coupon-ending', 72, 24);
     expect(await notBefore('coupon-ending')).toBeUndefined();
-    await set('coupon-ending', 168, 6, 1);
+    await set('coupon-ending', 72, 6, 1);
+    expect(await notBefore('coupon-ending')).toBe(T0.add({ hours: 24 }).toString());
+    await set('coupon-ending', 168, 6, 2);
     expect(await notBefore('coupon-ending')).toBe(T0.add({ hours: 168 }).toString());
-    await set('coupon-ending', 48, 6, 2);
+    await set('coupon-ending', 48, 6, 3);
     expect(await notBefore('coupon-ending')).toBe(T0.add({ hours: 168 }).toString());
   });
 });

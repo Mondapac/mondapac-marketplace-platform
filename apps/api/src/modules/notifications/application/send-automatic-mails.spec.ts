@@ -454,6 +454,13 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
       expect(sent).toEqual([]);
       await runAt(1.5);
       expect(states()).toEqual([['welcome', ALICE, 'sent']]);
+      // Back to the later hour: nobody again, and the next one at that hour.
+      agreedAt.set(BOB, at(1));
+      await setTimes('welcome', 2, 48);
+      await runAt(47.5);
+      expect(sent).toHaveLength(1);
+      await runAt(49.5);
+      expect(sent).toHaveLength(2);
     });
 
     it('tells of a coupon earlier or later, and mails no crowd for the days between', async () => {
@@ -477,6 +484,24 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
       expect(sent).toHaveLength(1);
       await runAt(253);
       expect(sent).toHaveLength(2);
+    });
+
+    it('mails no crowd when a coupon email may go out closer to the end', async () => {
+      only('coupon-ending');
+      await setTimes('coupon-ending', -100, 72, 48);
+      for (const one of crowd) {
+        consents.add(one);
+        coupons.set(one, [at(40)]);
+      }
+      coupons.set(ALICE, [at(50)]);
+      await runAt(5);
+      expect(sent).toEqual([]);
+      await setTimes('coupon-ending', 5, 72, 12);
+      await runAt(6);
+      expect(sent).toEqual([]);
+      coupons.set(BOB, [at(60)]);
+      await runAt(30);
+      expect(states()).toEqual([['coupon-ending', BOB, 'sent']]);
     });
 
     it('sends nothing when the times cannot be read or are none an admin could set', async () => {

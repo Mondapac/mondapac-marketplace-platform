@@ -37,7 +37,9 @@ The three-day gap, the weekly limit, the consent, the hold-out and the 30 kept d
 come by the old and by the new time. The server keeps that as `not_before` with the change
 (`notBeforeOf`): an agreement, last order or coupon end before it is passed over. It never moves back,
 so going back to the old time does not bring anybody back either. The price: customers between the old
-and the new time get no mail of this kind once. A page with the number of people of a change was left out
+and the new time, and those who are due but not mailed yet (night, a full week), get no mail of this
+kind once. When only the latest hour of the coupon mail moves closer to the end, `not_before` is the end
+of the old range, so coupons that were too close already stay without a mail. A page with the number of people of a change was left out
 for that reason: a change mails nobody of the past, so there is no crowd to count.
 
 The job reads the times with the switches, at the start of a run and again before each send. Times that
@@ -97,6 +99,8 @@ Migrations `20261225182100_notifications_automatic_mails` and
 ## Known limits
 
 - A second coupon that ends in the three days after a mail may get none.
+- **Rollback after a change of the times**: switch the mails off first. Older code does not know
+  `not_before`, so a win-back sent at an earlier time could go out again at 60 days.
 - Going back from a wrong start does not bring back the customers it passed over (see above).
 - A customer who asked for their account to be deleted gets no win-back, but may get the other two until
   the deletion runs: `FE-20261225-marketing-mail-pending-deletion`.
