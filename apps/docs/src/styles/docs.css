@@ -275,19 +275,30 @@ i[class^='i-'] {
   background: currentcolor;
   mask: var(--icon) center / contain no-repeat;
 }
-.sl-markdown-content :is(li, td) > i[class^='i-']:first-child {
+/* Starlight puts space under the last element of a list item; under an icon it breaks the line. */
+.sl-markdown-content i[class^='i-'] {
+  margin-block: 0;
+}
+.sl-markdown-content :is(li, td) > i.lead {
   margin-inline-end: 0.35em;
   color: var(--sl-color-text-accent);
 }
 /* In a narrow cell the words wrap beside the icon, not under it. */
-.sl-markdown-content td:has(> i[class^='i-']:first-child) {
+.sl-markdown-content td:has(> i.lead) {
   position: relative;
   padding-inline-start: 1.7em;
 }
-.sl-markdown-content td > i[class^='i-']:first-child {
+.sl-markdown-content td > i.lead {
   position: absolute;
   inset-inline-start: 0;
   margin: 0.25em 0 0;
+}
+/* A table shown as a list of blocks has no narrow cells: there the icon stands in the line. */
+@container (max-width: 40rem) {
+  .sl-markdown-content :is(.mp-table-wide, .mp-table-names) td > i.lead {
+    position: static;
+    margin: 0 0.35em 0 0;
+  }
 }
 /* Windows high contrast replaces backgrounds, and the background is the icon. */
 @media (forced-colors: active) {
@@ -299,15 +310,15 @@ i[class^='i-'] {
     background: LinkText;
   }
 }
-/* An icon takes the place of the bullet. */
-.sl-markdown-content ul > li:has(> i[class^='i-']:first-child) {
+/* An icon that opens the item takes the place of the bullet (scripts/lib/lead-icons.mjs). */
+.sl-markdown-content ul > li:has(> i.lead) {
   list-style: none;
 }
-.sl-markdown-content ul:has(> li > i[class^='i-']:first-child) {
+.sl-markdown-content ul:has(> li > i.lead) {
   padding-inline-start: 1.7em;
 }
-.sl-markdown-content ul > li > i[class^='i-']:first-child {
-  margin-inline: -1.7em 0.5em;
+.sl-markdown-content ul > li > i.lead {
+  margin-inline: -1.7em 0.25em;
 }
 .sidebar-content .large i,
 .mp-guides i {

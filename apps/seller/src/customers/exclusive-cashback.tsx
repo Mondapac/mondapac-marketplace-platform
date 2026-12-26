@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { formatInstant } from '../catalog/format.ts';
 import { formatMinor, inputOf, minorOf } from '../price/money.ts';
+import { cashbackBody } from './perk-bodies.ts';
 import {
   PROMOTIONS_BASE_PATH,
   STATUS_TONE,
@@ -47,26 +48,6 @@ export function cashbackOf(
     (item) => item.type === 'CASHBACK' && item.segment?.kind === 'SELLER_EXCLUSIVE',
   );
   return own.find((item) => isLive(item, now)) ?? own[0] ?? null;
-}
-
-/** The whole definition of a create or an edit; the segment and the funding are fixed. */
-export function cashbackBody(input: {
-  readonly name: string;
-  readonly bps: number;
-  readonly capMinor: string;
-  readonly startsAt: string | null;
-  readonly endsAt: string | null;
-}): Record<string, unknown> {
-  return {
-    type: 'CASHBACK',
-    name: input.name,
-    funding: 'SELLER',
-    segment: { kind: 'SELLER_EXCLUSIVE' },
-    reward: { kind: 'PERCENT', bps: input.bps },
-    capMinor: input.capMinor,
-    ...(input.startsAt === null ? {} : { startsAt: input.startsAt }),
-    ...(input.endsAt === null ? {} : { endsAt: input.endsAt }),
-  };
 }
 
 /** The API says cashback is not available in the Market (the customer wallet is off there). */

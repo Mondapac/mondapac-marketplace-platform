@@ -82,6 +82,24 @@ To stop the apps, run `bash apps/docs/pictures/stack.sh down`. To start them aga
 | `part` | A CSS selector, to take one part of the page |
 | `phone` | `true` for a phone |
 
+## Samples to make by hand for the Seller guide
+
+`stack.sh up` does not make these. Make them before you take the pictures of the pages named here. Nothing of this leaves the machine.
+
+| Page | What to make first |
+| --- | --- |
+| Refer a seller | Set `marketing.sellerReferral` to `{ "enabled": true }` in `.local/markets/AU.json`, start the apps again with `stack.sh apps`, publish the terms in the admin panel on **Seller referral**, then create the code as Kedron |
+| Category proposals | In the admin panel, allow category proposals for Kedron. Kedron needs one product of its own |
+| Discounts, Campaigns | As Kedron, create a sale and a buy X get Y. As admin, approve them and create two co-funded campaigns. Join one of them as Kedron |
+| Exclusive perks | Create the discount for exclusive customers |
+| Products, Value suggestions | As Kedron, add two products, submit one of them, and suggest two values |
+| Members | Turn on two-step verification for Kedron, invite three people, accept two of the invitations, then turn two-step verification off again: `shoot.mjs` signs in without a code |
+| Performance | Select **Refresh now** and wait two minutes |
+| Dashboard of a new store | Approve Taringa Fresh Produce in the admin panel |
+| Stock locations, Stock, New offers | Add a second location, Cool room, and give Diced lamb some stock there |
+
+The sample stores may stand in a real street. No picture shows its name: in the local database, change the first line of the address of Kedron's stock location to 1 Example Street.
+
 ## What stays off
 
 - **Paying with store credit at checkout.** The API refuses to start with it until it has been tried in full. Explain it without a picture of the checkout.
