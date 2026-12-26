@@ -283,7 +283,7 @@ Not made up for, by choice:
   part, not on the line with the product (FE-20261226-points-category-award-by-line).
 - FIRST_ORDER reads DONE after an order that was refunded whole, though the next one would bring it: the
   page looks at the last order only. It never promises too much.
-- A category that was merged into another can look new once.
+- A category that was merged into another, hidden or archived can look new once.
 
 Before a version with missions is published: FE-20261226-points-missions-minimum-spend (one dollar in each
 of many shops brings the same points as a real basket), and the owner's number for the monthly budget.

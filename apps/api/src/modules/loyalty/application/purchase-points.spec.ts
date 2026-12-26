@@ -571,6 +571,21 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
       expect(awards()).toEqual(['FIRST_ORDER 100 ENDED', 'FIRST_ORDER 100 WAITING']);
     });
 
+    it('gives them again after a dispute that was lost when the points were final', async () => {
+      offer([way('FIRST_ORDER', 100)]);
+      const placed = order(part(80));
+      await earn(placed);
+      release(placed, {});
+      clock.set(days(7));
+      await settle(placed);
+      release(placed, { disputeLost: true });
+      await settle(placed);
+      expect(points.parts.get(placed.parts[0]!.sellerOrderId)).toMatchObject({ state: 'FINAL' });
+      before = [{ ...kept(SHOP), sellerOrderId: placed.parts[0]!.sellerOrderId }];
+      await earn(order(part(80)));
+      expect(awards()).toEqual(['FIRST_ORDER 100 ENDED', 'FIRST_ORDER 100 WAITING']);
+    });
+
     it('decides nothing while a module does not answer', async () => {
       offer([way('FIRST_ORDER', 100)]);
       const placed = order(part(80));

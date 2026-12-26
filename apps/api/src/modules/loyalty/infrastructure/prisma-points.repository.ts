@@ -258,11 +258,13 @@ export class PrismaPointsRepository implements PointsRepository {
       where: {
         marketId: market.marketId,
         sellerOrderId: { in: [...sellerOrderIds] },
-        state: 'ENDED',
       },
-      select: { sellerOrderId: true },
+      select: { sellerOrderId: true, given: true, reversed: true },
     });
-    return rows.map(({ sellerOrderId }) => sellerOrderId as Id<'SellerOrder'>);
+    // Not by the state: a part that was final stays so when its points are taken back.
+    return rows
+      .filter(({ given, reversed }) => reversed >= given)
+      .map(({ sellerOrderId }) => sellerOrderId as Id<'SellerOrder'>);
   }
 
   async findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
