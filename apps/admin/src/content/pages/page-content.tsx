@@ -14,6 +14,7 @@ import { ModulePanel } from './module-panel.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
 import { PriceWarning } from './price-warning.tsx';
+import { SellerTermsWarning } from './seller-terms-warning.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
 import { ScheduleBanner } from './schedule-banner.tsx';
 import { locate, type Target } from './layout-ops.ts';
@@ -540,6 +541,7 @@ export function PageContent({
             partsText([moduleName(field.module), slotLabelOf(field.slot), field.path], locale)
           }
         />
+        <SellerTermsWarning page={page} moduleName={moduleName} />
         <p role="status" className="sr-only" aria-live="polite">
           {announcement !== '' ? announcement : saved ? t('saved') : ''}
         </p>

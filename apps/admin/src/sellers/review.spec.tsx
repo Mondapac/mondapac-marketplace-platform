@@ -15,7 +15,7 @@ vi.mock('./register-relookup.tsx', () => ({
     <button disabled={disabled}>Ask the register again</button>
   ),
 }));
-vi.mock('./decision-panel.tsx', () => ({ DecisionPanel: () => null }));
+vi.mock('./decision-panel.tsx', () => ({ DecisionPanel: () => <p>Decision panel</p> }));
 
 import { ReviewView } from './review-view.tsx';
 import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.ts';
@@ -138,6 +138,104 @@ describe('admin seller review page', () => {
     );
     expect(screen.getByText('Greater Brisbane')).toBeTruthy();
     expect(screen.getByText('Outside every area now')).toBeTruthy();
+  });
+
+  it('names the promised day in the zone of the store, and marks it once it is over', async () => {
+    const due = (answerLate: boolean) =>
+      review({
+        current: revision({
+          reviewDueAt: '2026-10-08T13:30:00.000Z',
+          answerLate,
+          operatingTimezone: 'Pacific/Auckland',
+        }),
+      });
+    const { unmount } = render(await ReviewView({ review: due(false) }));
+    expect(
+      screen.getByText('Answer promised by 9 Oct 2026, store time (Pacific/Auckland)'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Late')).toBeNull();
+    unmount();
+    const { unmount: next } = render(await ReviewView({ review: due(true) }));
+    expect(screen.getByText('Late')).toBeTruthy();
+    next();
+    render(await ReviewView({ review: review() }));
+    expect(screen.queryByText(/Answer promised/)).toBeNull();
+  });
+
+  it('warns that the area is closed now, which leaves the decision open', async () => {
+    const decide = { canDecide: true, canCheck: false, csrfToken: 'csrf' };
+    render(
+      await ReviewView({
+        review: review({ current: revision({ serviceAreaClosed: true }) }),
+        decide,
+      }),
+    );
+    expect(screen.getByText(/Greater Brisbane takes no new sellers now/)).toBeTruthy();
+    expect(screen.getByText('Decision panel')).toBeTruthy();
+  });
+
+  it('shows what was asked: awaited without a decision, then beside the next submission', async () => {
+    const decide = { canDecide: true, canCheck: true, csrfToken: 'csrf' };
+    const changesRequested = {
+      requestedAt: '2026-10-09T01:00:00.000Z',
+      changes: [
+        { part: 'address', reason: 'incomplete', note: 'The street number is missing' },
+        { part: 'phone', reason: 'other', note: 'Use a number we can call' },
+        { part: 'something-new', reason: 'something-new', note: null },
+      ],
+    };
+    const { unmount } = render(
+      await ReviewView({
+        review: review({ current: revision({ status: 'changes-requested' }), changesRequested }),
+        decide,
+      }),
+    );
+    expect(screen.getByText('Waiting for the seller')).toBeTruthy();
+    expect(screen.getByText('Something is missing.')).toBeTruthy();
+    expect(screen.getByText('The street number is missing')).toBeTruthy();
+    // `other` and a code of a newer API read as words.
+    expect(screen.getAllByText('Another reason')).toHaveLength(2);
+    expect(screen.getByText('Another detail')).toBeTruthy();
+    expect(screen.queryByText('Decision panel')).toBeNull();
+    expect(screen.getByText(/You can decide when the seller sends/)).toBeTruthy();
+    unmount();
+    render(await ReviewView({ review: review({ changesRequested }), decide }));
+    expect(screen.getByText('Changes requested earlier')).toBeTruthy();
+    expect(screen.getByText('Decision panel')).toBeTruthy();
+  });
+
+  it('shows what the seller agreed to, or why it does not', async () => {
+    const at = '2026-10-08T01:00:00.000Z';
+    const none = { sellerTerms: null, licenceStatement: null, detailsStatementVersionNo: null };
+    const { unmount } = render(
+      await ReviewView({
+        review: review({
+          agreement: {
+            state: 'recorded',
+            sellerTerms: { versionNo: 3, acceptedAt: at },
+            licenceStatement: { versionNo: 2, acceptedAt: at },
+            detailsStatementVersionNo: 1,
+          },
+        }),
+      }),
+    );
+    expect(screen.getByText(/^Version 3, accepted 8 Oct 2026/)).toBeTruthy();
+    expect(screen.getByText(/^Version 2, accepted/)).toBeTruthy();
+    expect(screen.getByText('Version 1')).toBeTruthy();
+    unmount();
+    for (const [state, text] of [
+      ['none', /sent before sellers were asked to agree/],
+      ['hidden', /don't have access to this record/],
+      ['unavailable', /couldn't be loaded/],
+      ['missing', /is missing/],
+    ] as const) {
+      const shown = render(await ReviewView({ review: review({ agreement: { state, ...none } }) }));
+      expect(screen.getByText(text)).toBeTruthy();
+      shown.unmount();
+    }
+    // An older API says nothing about it.
+    render(await ReviewView({ review: review() }));
+    expect(screen.queryByText('What the seller agreed to')).toBeNull();
   });
 
   it('marks the fields a change request alters against the approved revision', async () => {

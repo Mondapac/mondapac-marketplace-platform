@@ -1211,6 +1211,14 @@ describe('relay allowlist for seller decisions', () => {
     }
   });
 
+  it('relays Ask for changes as POST for a seller UUID only (seller sign-up PR 2.4b)', async () => {
+    const path = `sellers/admin/${ID}/review/request-changes`;
+    expect((await call('POST', path)).status).toBe(200);
+    expect((await call('PUT', path)).status).toBe(404);
+    expect((await call('POST', `${path}/extra`)).status).toBe(404);
+    expect((await call('POST', 'sellers/admin/nope/review/request-changes')).status).toBe(404);
+  });
+
   it('relays approve, reject and the manual check for a seller UUID only', async () => {
     expect((await call('POST', `sellers/admin/${ID}/review/approve`)).status).toBe(200);
     expect((await call('POST', `sellers/admin/${ID}/review/reject`)).status).toBe(200);

@@ -17,8 +17,8 @@
   A version whose text changed without a new number is `terms.unavailable` too, with an error log.
 - Who may: `legal.seller-terms.accept` is a protected seller key, so only the Seller Owner holds it,
   and never an admin acting as the seller. The rule `own-resources` cannot tell the owner from
-  staff. `legal.seller-acceptance.view` is a platform key in no default role yet; it comes with the
-  first admin screen that shows the record (PR 2.4b; the Viewer role is at its limit of 40 keys).
+  staff. `legal.seller-acceptance.view` is a platform key of Onboarding and Compliance since PR 2.4b,
+  whose review page shows the record; the Viewer cannot open that page and does not hold it.
 - `legal` cannot import `storefront` (a module cycle through `sellers`), so storefront puts its
   published legal pages in legal's registry `LEGAL_PAGE_VERSIONS`, as catalog does for brands.
 - `text_hash` of the terms is SHA-256 over the RFC 8785 canonical JSON of the version's stored

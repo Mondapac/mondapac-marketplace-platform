@@ -2377,10 +2377,12 @@
         "area": "Service area",
         "activity": "Business activity",
         "submitted": "Submitted",
+        "due": "Answer due",
         "changed": "Last change",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
+      "late": "Late",
       "health": {
         "band": {
           "healthy": "Healthy",
@@ -2598,6 +2600,29 @@
       "approved-revision": "Approved details",
       "changed": "Changed",
       "revision-line": "{kind}, version {no}, submitted {when}",
+      "due": "Answer promised by {day}, store time ({zone})",
+      "late": "Late",
+      "closed-area": "{area} takes no new sellers now. The seller applied before it closed, so you can still approve.",
+      "asked": {
+        "waiting-title": "Waiting for the seller",
+        "waiting": "Changes were requested on {when}. The application comes back for review when the seller sends it again.",
+        "no-decision": "Changes were requested. You can decide when the seller sends the application again.",
+        "before-title": "Changes requested earlier",
+        "before": "Requested on {when}. Check them in the application below.",
+        "note": "Note:"
+      },
+      "agreement": {
+        "title": "What the seller agreed to",
+        "terms": "Seller terms",
+        "licence": "Licence statement",
+        "details": "Statement that the details are true",
+        "accepted": "Version {no}, accepted {when}",
+        "version": "Version {no}",
+        "none": "This application was sent before sellers were asked to agree.",
+        "hidden": "You don't have access to this record.",
+        "unavailable": "This record couldn't be loaded. Reload the page to try again.",
+        "missing": "The record of what the seller agreed to is missing. Report this to your platform administrator before you approve."
+      },
       "kind": {
         "onboarding": "New application",
         "identity-change": "Change request",
@@ -2705,11 +2730,55 @@
       "cancel": "Cancel",
       "blocked": "Approval is blocked until the register shows the business as active. Ask the register again, or record a manual check.",
       "blocked-no-lookup": "Approval is blocked until a manual register check is recorded.",
-      "blocked-negative": "Approval is blocked because the register shows this business as not found or cancelled. A manual check can't change that. Ask the register again, or reject the application.",
+      "blocked-negative": "Approval is blocked because the register shows this business as not found or cancelled. A manual check can't change that. Ask the register again, ask the seller for changes, or reject the application.",
       "blocked-manual": "Approval is blocked because the recorded manual check is out of date or didn't show the business as active. Look the business up again and record a new manual check.",
       "approve": "Approve",
       "approve-confirm": "Approve this application? The seller can start selling once it is approved.",
       "approve-yes": "Yes, approve",
+      "changes": {
+        "button": "Ask for changes",
+        "title": "Ask the seller for changes",
+        "help": "Tick only what has to change and choose why. The seller gets an email that changes are needed, sees this list after signing in, and can send the application again.",
+        "warning": "The seller reads every reason and note. Never write what the business register shows, and never say that another seller has the business number.",
+        "parts": "What has to change",
+        "part": {
+          "store-name": "Store name",
+          "business-name": "Business name",
+          "phone": "Phone",
+          "contact-email": "Contact email",
+          "tax-registration": "GST registration",
+          "activity": "Business activities",
+          "address": "Operating address",
+          "registered-address": "Registered address",
+          "timezone": "Time zone",
+          "identifier": "Business number",
+          "slug": "Store web address",
+          "unknown": "Another detail"
+        },
+        "timezone-help": "The time zone follows the operating address. If the address is wrong, tick that instead.",
+        "reason-label": "Reason for {part}",
+        "reason": {
+          "incomplete": "Something is missing.",
+          "incorrect": "This doesn't look right.",
+          "unclear": "We couldn't read or understand this.",
+          "not-confirmed": "We couldn't confirm this.",
+          "not-allowed": "We can't accept this.",
+          "other": "Another reason (write a note)",
+          "unknown": "Another reason"
+        },
+        "reason-identifier": "We couldn't confirm that this number belongs to your business. Check it, and change it if it's wrong.",
+        "identifier-line": "The seller reads: “{text}”",
+        "note": "Note about {part}",
+        "optional": "optional",
+        "count": "{count} / {max}",
+        "send": "Send to seller",
+        "error": {
+          "none": "Tick at least one thing to change.",
+          "reason": "Choose a reason.",
+          "note": "Write a note: this reason says nothing on its own.",
+          "note-invalid": "Use plain text of up to {max} characters."
+        }
+      },
       "reject": "Reject",
       "reject-yes": "Reject application",
       "reason": "Reason",
@@ -2730,15 +2799,17 @@
       },
       "notice": {
         "approved": "Application approved.",
+        "changes-requested": "Changes requested. The seller gets an email.",
         "rejected": "Application rejected.",
         "settling": "Your decision is recorded and is being settled. Read the page again in a minute.",
         "checked": "Manual check recorded."
       },
       "error": {
         "not-current": "The seller changed the application after this page was opened.",
+        "stale": "This application changed after this page was opened. Read it again before you decide.",
         "identifier-claimed": "Another seller already holds this business identifier.",
         "activity-required": "No business activity can be set with this approval. Set the main activity in the Business activities card, then approve.",
-        "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Reject it so the seller can change the address.",
+        "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Ask the seller to change the address.",
         "register-negative": "The register shows this business as not found or cancelled, so it can't be approved.",
         "check-required": "Record a manual register check before approving.",
         "owner-unverified": "The seller owner has not verified their email yet.",
@@ -2771,8 +2842,8 @@
         "main": "{name} (main)",
         "open": "Open Business activities"
       },
-      "blocked-tax": "The business register gives a different GST answer. Confirm the seller's answer with evidence in the GST card before you approve.",
-      "blocked-tax-other": "The business register gives a different GST answer. A Platform Administrator has to confirm the seller's answer with evidence before you can approve."
+      "blocked-tax": "The business register gives a different GST answer. Confirm the seller's answer with evidence in the GST card before you approve, or ask the seller for changes.",
+      "blocked-tax-other": "The business register gives a different GST answer. Ask the seller for changes, or have a Platform Administrator confirm the seller's answer with evidence before you approve."
     },
     "access": {
       "title": "Seller access",
@@ -9591,6 +9662,10 @@
           "error-other": "This value is not accepted.",
           "price-title": "A price or percentage is typed in the text",
           "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
+        },
+        "seller-terms": {
+          "title": "Sellers can't send an application with these terms",
+          "body": "Sellers read these terms in the seller panel, which shows text and questions only. Remove the parts below, or take the picture out of them, before you publish."
         }
       },
       "settings": {
@@ -27376,9 +27451,9 @@
     "changed-before": "Changed by an admin.",
     "answer-days": {
       "section": "Applications",
-      "intro": "A new number counts for applications sent from now on. One that waits keeps the day the seller was told.",
+      "intro": "Applications already waiting keep the date the seller was given.",
       "label": "Business days to answer an application",
-      "help": "Sellers are told this day when they send their application. Business days are the days your team reviews applications, without public holidays. The day it was sent does not count, and one sent after the daily cut-off counts as sent the next day. From {min} to {max}.",
+      "help": "Sellers are given an answer date, based on this number, when they send their application.",
       "invalid": "Enter a whole number from {min} to {max}."
     }
   },

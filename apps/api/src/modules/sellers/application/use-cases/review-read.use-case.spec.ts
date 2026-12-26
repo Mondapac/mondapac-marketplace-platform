@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -41,6 +41,7 @@ import type { RegisterLookupSettings } from '../ports/register-lookup-policy';
 import { newStanding, standingAfterConfirmation } from '../../domain/tax-registration-standing';
 import { ReviewRead } from './review-read.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
+import type { SellerAcceptanceRecords } from '../ports/seller-documents';
 import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
 
 // The review page of slice 7a-read (sellers design 6.2, 8.3, 9; AC 1), on both Market fixtures, in
@@ -122,7 +123,14 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
 
   let editedNames: ReadonlyMap<string, Readonly<Record<string, string>>>;
   // The areas now (ADR-0060 decision 7): the area each postcode falls in, or a failing read.
-  let areaNow: { code: string } | null | 'unreadable' = { code: 'area-1' };
+  let areaNow: { code: string; closed?: boolean } | null | 'unreadable' = { code: 'area-1' };
+  let acceptances: jest.MockedFunction<SellerAcceptanceRecords['sellerAcceptanceOf']>;
+  const accepted = (id: Id<'SellerAcceptance'>, versionNo: number) => ({
+    id,
+    versionNo,
+    acceptedAt: START,
+    acceptedBy: ids.next<'Account'>(),
+  });
   const useCase = (authorisation: AuthorisationCheck = admitAll) =>
     new ReviewRead(createUseCaseGate(markets, authorisation), {
       unitOfWork: new TransactionalUnitOfWork([files, revisions, checks]),
@@ -135,6 +143,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       registerPolicy: policy,
       taxRecords,
       reviewChecks,
+      acceptances: { sellerAcceptanceOf: acceptances },
       accessReader: access,
       identifierSchemes: { schemeOf: () => null },
       policy: { reservedWords: () => reservedWordsOf({ slugs: [], claimWords: ['halal'] }) },
@@ -153,7 +162,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
             : Promise.resolve(() =>
                 areaNow === null || areaNow === 'unreadable'
                   ? null
-                  : { code: areaNow.code, sellerOnboardingEnabled: true },
+                  : { code: areaNow.code, sellerOnboardingEnabled: areaNow.closed !== true },
               ),
       },
       areaNames: { edited: () => Promise.resolve(editedNames), forget: () => undefined },
@@ -209,6 +218,13 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
 
   beforeEach(() => {
     editedNames = new Map();
+    acceptances = jest.fn();
+    acceptances.mockResolvedValue(
+      ok({
+        sellerTerms: accepted(TEST_AGREEMENT.sellerTermsAcceptanceId, 3),
+        licenceStatement: accepted(TEST_AGREEMENT.licenceStatementAcceptanceId, 2),
+      }),
+    );
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     files = new InMemoryFiles();
@@ -383,6 +399,101 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     areaNow = { code: 'area-1' };
   });
 
+  it('marks an area that takes no new sellers now, which warns and holds nothing', async () => {
+    await addRevision('onboarding', 1);
+    const closed = async () => {
+      const read = await useCase().execute(admin(), { sellerId });
+      return read.ok && [read.value.current.serviceAreaClosed, read.value.register.blocksApproval];
+    };
+    const open = await closed();
+    areaNow = { code: 'area-1', closed: true };
+    const shut = await closed();
+    areaNow = { code: 'area-1' };
+    expect(open).toEqual([false, true]);
+    // The manual check the fixture misses holds the approval in both answers; the area adds nothing.
+    expect(shut).toEqual([true, true]);
+  });
+
+  it('says by when an answer was promised, and that it is late once that day is over in the store zone', async () => {
+    // 02:00 on 9 October in Auckland, still 8 October in Brisbane.
+    const reviewDueAt = Temporal.Instant.from('2026-10-08T13:00:00Z');
+    const zoned = (operatingTimezone: string) => ({ reviewDueAt, operatingTimezone });
+    const dueOf = async () => {
+      const read = await useCase().execute(admin(), { sellerId });
+      if (!read.ok) throw new Error(read.error.code);
+      const { reviewDueAt: due, answerLate } = read.value.current;
+      return [due?.toString() ?? null, answerLate];
+    };
+    // START is 20:00 on 9 October in Brisbane and 23:00 in Auckland.
+    await addRevision('onboarding', 1, CONTENT, zoned('Australia/Brisbane'));
+    expect(await dueOf()).toEqual([reviewDueAt.toString(), true]);
+    revisions.rows.clear();
+    await addRevision('onboarding', 1, CONTENT, zoned('Pacific/Auckland'));
+    expect(await dueOf()).toEqual([reviewDueAt.toString(), false]);
+    revisions.rows.clear();
+    await addRevision('onboarding', 1);
+    expect(await dueOf()).toEqual([null, false]);
+    // Answered: nobody waits any more.
+    revisions.rows.clear();
+    await addRevision('onboarding', 1, CONTENT, {
+      ...zoned('Australia/Brisbane'),
+      status: 'changes-requested',
+    });
+    expect(await dueOf()).toEqual([null, false]);
+  });
+
+  describe('what the seller agreed to', () => {
+    const agreementOf = async () => {
+      const read = await useCase().execute(admin(), { sellerId });
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value.agreement;
+    };
+
+    it('names the versions and the days of the acceptances the submission holds, never the member', async () => {
+      await addRevision('onboarding', 1);
+      expect(await agreementOf()).toEqual({
+        state: 'recorded',
+        sellerTerms: { versionNo: 3, acceptedAt: START },
+        licenceStatement: { versionNo: 2, acceptedAt: START },
+        detailsStatementVersionNo: 1,
+      });
+      expect(acceptances).toHaveBeenCalledWith(expect.anything(), {
+        sellerId,
+        ids: [TEST_AGREEMENT.sellerTermsAcceptanceId, TEST_AGREEMENT.licenceStatementAcceptanceId],
+      });
+    });
+
+    it('answers none for a submission older than the question, without asking', async () => {
+      await addRevision('onboarding', 1, CONTENT, { agreement: null });
+      expect(await agreementOf()).toEqual({ state: 'none' });
+      expect(acceptances).not.toHaveBeenCalled();
+    });
+
+    it('hides the record from a reviewer without the key, and the page still opens', async () => {
+      await addRevision('onboarding', 1);
+      acceptances.mockResolvedValue(err({ code: 'access.denied' }));
+      expect(await agreementOf()).toEqual({ state: 'hidden' });
+    });
+
+    it('calls a record that is not there missing, and a failing read unavailable; both are logged', async () => {
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await addRevision('onboarding', 1);
+      acceptances.mockResolvedValue(
+        ok({
+          sellerTerms: accepted(TEST_AGREEMENT.sellerTermsAcceptanceId, 3),
+          licenceStatement: null,
+        }),
+      );
+      expect(await agreementOf()).toEqual({ state: 'missing' });
+      acceptances.mockRejectedValue(new Error('legal is down'));
+      expect(await agreementOf()).toEqual({ state: 'unavailable' });
+      expect(error.mock.calls.map(([row]) => (row as { reason: string }).reason)).toEqual([
+        'missing',
+        'unavailable',
+      ]);
+    });
+  });
+
   it('shows the approved revision beside a pending identity change, and nothing older', async () => {
     const first = await addRevision('onboarding', 1, CONTENT, {
       status: 'approved',
@@ -422,6 +533,9 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     // except the public store name, the tax flag and the tax answer.
     expect(Object.keys(masked.value.current).sort()).toEqual(
       [
+        'reviewDueAt',
+        'answerLate',
+        'serviceAreaClosed',
         'id',
         'kind',
         'revisionNo',

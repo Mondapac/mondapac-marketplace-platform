@@ -11,6 +11,7 @@ import {
   ChecklistTicks,
   type TickGroup,
 } from '../business-activities/checklist-ticks.tsx';
+import { AskChangesForm, type ChangeToAsk } from './ask-changes-form.tsx';
 import { decisionProblemOf, type DecisionProblem } from './decision-errors.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import type { ReviewRegister } from './review-types.ts';
@@ -47,8 +48,8 @@ type Checklist =
 const ACTIVITIES_LINE_ID = 'review-activities-line';
 const REASON_MAX = 2000;
 
-/** A call of this panel: the manual register check, approve or reject. */
-type Action = 'check' | 'approve' | 'reject';
+/** A call of this panel: the manual register check, approve, ask for changes or reject. */
+type Action = 'check' | 'approve' | 'changes' | 'reject';
 
 /** Why Approve is blocked: only a register answer clears a "not found", never a manual check. */
 function blockedKey(register: ReviewRegister): string {
@@ -60,11 +61,11 @@ function blockedKey(register: ReviewRegister): string {
     : 'sellers.decision.blocked';
 }
 
-type Step = 'idle' | 'confirm-approve' | 'reject';
-type Notice = 'approved' | 'rejected' | 'settling' | 'checked';
+type Step = 'idle' | 'confirm-approve' | 'changes' | 'reject';
+type Notice = 'approved' | 'changes-requested' | 'rejected' | 'settling' | 'checked';
 
 /**
- * Approve, reject and the manual register check of a pending seller application. The buttons act
+ * Approve, ask for changes, reject and the manual register check of a pending seller application. The buttons act
  * on the revision the page was rendered with; the API refuses a decision on a newer one
  * (`review.not-current-revision`), and every answer re-reads the page. The seller's business
  * activities are named before Approve is pressed: a seller that carries none gets the ones it asked
@@ -247,6 +248,15 @@ export function DecisionPanel({
     );
   }
 
+  const askForChanges = (changes: readonly ChangeToAsk[]) =>
+    send(
+      'changes',
+      'POST',
+      `${base}/request-changes`,
+      { revisionId, changes },
+      () => 'changes-requested',
+    );
+
   const check = register.manualCheck;
   return (
     <Card title={t('sellers.decision.title')}>
@@ -411,6 +421,15 @@ export function DecisionPanel({
               </ActionRow>
             </div>
           ) : null}
+          {step === 'changes' ? (
+            <AskChangesForm
+              pending={running === 'changes'}
+              disabled={lockedFor('changes')}
+              notesInvalid={problem?.notesInvalid ?? []}
+              onSend={(changes) => void askForChanges(changes)}
+              onCancel={() => setStep('idle')}
+            />
+          ) : null}
           {step === 'reject' ? (
             <form
               className="flex max-w-(--mp-size-form-max) flex-col gap-3"
@@ -460,6 +479,17 @@ export function DecisionPanel({
                 }}
               >
                 {t('sellers.decision.approve')}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={locked}
+                onClick={() => {
+                  setProblem(null);
+                  setSettling(false);
+                  setStep('changes');
+                }}
+              >
+                {t('sellers.decision.changes.button')}
               </Button>
               <Button
                 variant="destructive"

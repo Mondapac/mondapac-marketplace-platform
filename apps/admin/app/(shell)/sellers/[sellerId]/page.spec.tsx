@@ -42,6 +42,7 @@ vi.mock('../../../../src/sellers/progress-view.tsx', () => ({
 vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
   SellerHeader: (props: {
     storeName: string;
+    accessLabel: string;
     storeUrl: string | null;
     canResetOwner: boolean;
     canSuspend: boolean;
@@ -49,6 +50,7 @@ vi.mock('../../../../src/sellers/seller-header.tsx', () => ({
     canRecalculate: boolean;
   }) => (
     <header
+      data-access-label={props.accessLabel}
       data-store-url={String(props.storeUrl)}
       data-can-reset={String(props.canResetOwner)}
       data-can-suspend={String(props.canSuspend)}
@@ -250,6 +252,23 @@ describe('admin seller page: the header', () => {
     expect(full.getAttribute('data-can-orders')).toBe('true');
     // Without the list key the slug cannot be read: no store button.
     expect(full.getAttribute('data-store-url')).toBe('null');
+  });
+
+  it('says that changes were requested while the seller is to act, though access is pending', async () => {
+    mocks.session.mockResolvedValue({
+      kind: 'ok',
+      session: session(['sellers.business-details.view']),
+    });
+    for (const status of ['changes-requested', 'pending']) {
+      mocks.get.mockResolvedValue({
+        kind: 'ok',
+        body: { ...READ, access: 'pending', current: { ...READ.current, status } },
+      });
+      await show('overview');
+    }
+    const labels = screen.getAllByRole('banner').map((h) => h.getAttribute('data-access-label'));
+    expect(new Set(labels).size).toBe(2);
+    expect(labels[0]).toMatch(/changes-requested|Changes requested/);
   });
 });
 

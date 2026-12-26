@@ -440,6 +440,7 @@ describe('admin seller list over HTTP (integration, slice 6)', () => {
         kind: 'onboarding',
         submittedAt: START.toString(),
         reviewDueAt: START.add({ hours: 48 }).toString(),
+        answerLate: false,
         serviceAreaCode: 'open',
         // 'open' is no area of the test Market configuration: no name, never a guess.
         serviceAreaName: null,

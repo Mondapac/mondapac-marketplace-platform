@@ -40,6 +40,8 @@ import type {
   SellersUnavailable,
 } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
+import type { SellerAcceptanceRecords } from '../ports/seller-documents';
+import { isAnswerLate } from '../../domain/review-due-time';
 import type { BusinessIdentifierSchemes } from '../ports/business-identifier-scheme';
 import type { OnboardingAreas } from '../ports/seller-market-formats';
 import type { ServiceAreas } from '../ports/seller-market-formats';
@@ -80,6 +82,10 @@ export interface ReviewRevisionView {
   readonly revisionNo: number;
   readonly status: RevisionStatus;
   readonly createdAt: Temporal.Instant;
+  /** By when the seller was promised an answer; null when none was, or nothing waits for one. */
+  readonly reviewDueAt: Temporal.Instant | null;
+  /** Whether the promised day is over in the zone of the store (`isAnswerLate`). */
+  readonly answerLate: boolean;
   /**
    * The area the revision's postcode falls in now (ADR-0060 decision 7: sellers follow their
    * postcode), else the code stored at submission (no postcode, none falls in an area, or the
@@ -93,6 +99,11 @@ export interface ReviewRevisionView {
    * dropped since the submission): an approval is refused `address.outside-service-area`.
    */
   readonly serviceAreaOutside: boolean;
+  /**
+   * True when the area takes no new sellers now (switched off since the submission). It warns and
+   * holds nothing: the seller applied while it was open. False when the areas cannot be read.
+   */
+  readonly serviceAreaClosed: boolean;
   readonly operatingTimezone: string;
   /**
    * The seller's answer to the indirect-tax question, shown beside the register result (ADR-0071
@@ -125,6 +136,28 @@ export interface ReviewRevisionView {
     readonly registeredForIndirectTax: boolean | null;
   };
 }
+
+/** One recorded acceptance: which version, and when. */
+export interface ReviewAcceptance {
+  readonly versionNo: number;
+  readonly acceptedAt: Temporal.Instant;
+}
+
+/**
+ * What the seller agreed to with the submission (VER-11). `none`: older than the question.
+ * `hidden`: this reviewer lacks `legal.seller-acceptance.view`. `unavailable`: the record cannot be
+ * read now. `missing`: the submission names a record that does not exist, which is a fault and
+ * never reads as `none`.
+ */
+export type ReviewAgreementView =
+  | { readonly state: 'none' | 'hidden' | 'unavailable' | 'missing' }
+  | {
+      readonly state: 'recorded';
+      readonly sellerTerms: ReviewAcceptance;
+      readonly licenceStatement: ReviewAcceptance;
+      /** The version of "These details are true." the seller ticked. */
+      readonly detailsStatementVersionNo: number;
+    };
 
 /** Where the revision's identifier stands against the register now (design 3.4, 7.7). */
 export interface ReviewRegisterView {
@@ -164,6 +197,8 @@ export interface ReviewView {
   /** The approved revision shown beside a pending identity change; null otherwise. */
   readonly previous: ReviewRevisionView | null;
   readonly register: ReviewRegisterView;
+  /** What the seller agreed to with `current`. */
+  readonly agreement: ReviewAgreementView;
   /**
    * A decision on the pending revision is in flight (design 7.3): approve, reject and the manual
    * check are refused until it settles, within minutes.
@@ -184,7 +219,9 @@ export type ReviewReadFailure =
   | { readonly code: 'review.no-revision' };
 
 /** The area a postcode falls in now: undefined when the areas cannot be read. */
-type AreaNow = (postcode: string) => { readonly code: string } | null | undefined;
+type AreaNow = (
+  postcode: string,
+) => { readonly code: string; readonly sellerOnboardingEnabled: boolean } | null | undefined;
 
 export interface ReviewReadDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -197,6 +234,7 @@ export interface ReviewReadDependencies {
   readonly registerPolicy: RegisterLookupPolicy;
   readonly taxRecords: TaxRegistrationStore;
   readonly reviewChecks: ReviewCheckRepository;
+  readonly acceptances: SellerAcceptanceRecords;
   readonly accessReader: SellerAccessReader;
   readonly identifierSchemes: BusinessIdentifierSchemes;
   readonly onboardingAreas: OnboardingAreas;
@@ -322,6 +360,8 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         return err({ code: 'sellers.unavailable' });
       }
 
+      const agreement = await this.agreementOf(context, sellerId, data.current);
+
       // Pending applications stay in clear for the reviewer; any other state is masked until an
       // explicit reveal (seller page v2, phase 4). A masked answer opens nothing the admin sees in
       // clear, so only a clear read writes the audit row.
@@ -334,6 +374,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
           current: maskRevision(current),
           previous: previous === null ? null : maskRevision(previous),
           register: this.registerOf(market, data),
+          agreement,
           decisionInProgress: data.decisionInProgress,
           changesRequested:
             data.request === null
@@ -380,6 +421,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
         current,
         previous,
         register: this.registerOf(market, data),
+        agreement,
         decisionInProgress: data.decisionInProgress,
         changesRequested,
       });
@@ -439,6 +481,47 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     });
   }
 
+  /**
+   * The acceptances the revision names, read from `legal` outside any unit under the caller's own
+   * keys. It informs the reviewer, so no answer of `legal` keeps the page from opening.
+   */
+  private async agreementOf(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    { id, agreement }: BusinessFileRevision,
+  ): Promise<ReviewAgreementView> {
+    if (agreement === null) return { state: 'none' };
+    const fault = (reason: 'missing' | 'unavailable'): ReviewAgreementView => {
+      this.#logger.error({
+        msg: 'sellers.review-read.agreement',
+        reason,
+        revisionId: id,
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      return { state: reason };
+    };
+    let read;
+    try {
+      read = await this.deps.acceptances.sellerAcceptanceOf(context, {
+        sellerId,
+        ids: [agreement.sellerTermsAcceptanceId, agreement.licenceStatementAcceptanceId],
+      });
+    } catch {
+      return fault('unavailable');
+    }
+    if (!read.ok) return { state: 'hidden' };
+    const { sellerTerms, licenceStatement } = read.value;
+    if (sellerTerms === null || licenceStatement === null) return fault('missing');
+    const shown = ({ versionNo, acceptedAt }: ReviewAcceptance) => ({ versionNo, acceptedAt });
+    return {
+      state: 'recorded',
+      sellerTerms: shown(sellerTerms),
+      licenceStatement: shown(licenceStatement),
+      detailsStatementVersionNo: agreement.detailsStatementVersionNo,
+    };
+  }
+
   /** Opens a revision's content and checks it against the keyed hash the revision recorded. */
   private async open(
     market: MarketContext,
@@ -468,15 +551,20 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     // undefined: not known (no postcode, or areas unreadable); null: the postcode is in no area.
     const placed =
       revision.operatingPostcode === null ? undefined : areaNow(revision.operatingPostcode);
+    const dueAt = revision.status === 'pending' ? revision.reviewDueAt : null;
     return {
       id: revision.id,
       kind: revision.kind,
       revisionNo: revision.revisionNo,
       status: revision.status,
       createdAt: revision.createdAt,
+      reviewDueAt: dueAt,
+      answerLate:
+        dueAt !== null && isAnswerLate(dueAt, revision.operatingTimezone, this.deps.clock.now()),
       serviceAreaCode: placed?.code ?? revision.serviceAreaCode,
       serviceAreaName: areaNameOf(placed?.code ?? revision.serviceAreaCode),
       serviceAreaOutside: placed === null,
+      serviceAreaClosed: placed?.sellerOnboardingEnabled === false,
       operatingTimezone: revision.operatingTimezone,
       taxRegistration: revision.taxRegistration,
       registerAtSubmission: {
@@ -597,9 +685,12 @@ export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
     revisionNo: revision.revisionNo,
     status: revision.status,
     createdAt: revision.createdAt,
+    reviewDueAt: revision.reviewDueAt,
+    answerLate: revision.answerLate,
     serviceAreaCode: revision.serviceAreaCode,
     serviceAreaName: revision.serviceAreaName,
     serviceAreaOutside: revision.serviceAreaOutside,
+    serviceAreaClosed: revision.serviceAreaClosed,
     operatingTimezone: revision.operatingTimezone,
     taxRegistration: revision.taxRegistration,
     registerAtSubmission: revision.registerAtSubmission,

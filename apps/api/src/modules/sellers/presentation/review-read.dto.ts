@@ -84,6 +84,18 @@ export class ReviewRevisionBody {
   @ApiProperty() revisionNo!: number;
   @ApiProperty({ enum: REVISION_STATUSES }) status!: RevisionStatus;
   @ApiProperty({ description: 'ISO instant of the submission.' }) createdAt!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO instant by which the seller was promised an answer; null when none was promised, or the ' +
+      'revision is not pending. The seller was told the day in operatingTimezone.',
+  })
+  reviewDueAt!: string | null;
+  @ApiProperty({
+    description: 'Whether the promised day is over in operatingTimezone, on the server clock.',
+  })
+  answerLate!: boolean;
   @ApiProperty() serviceAreaCode!: string;
   @ApiProperty({
     type: String,
@@ -97,6 +109,12 @@ export class ReviewRevisionBody {
       'address.outside-service-area. serviceAreaCode is the area the postcode falls in now.',
   })
   serviceAreaOutside!: boolean;
+  @ApiProperty({
+    description:
+      'True when the area takes no new sellers now. A warning only: approve does not refuse it. ' +
+      'False when the areas cannot be read.',
+  })
+  serviceAreaClosed!: boolean;
   @ApiProperty({ description: 'IANA zone the seller chose.' }) operatingTimezone!: string;
   @ApiProperty({
     type: ReviewTaxRegistrationBody,
@@ -150,6 +168,30 @@ export class ReviewRegisterBody {
   manualCheck!: ReviewManualCheckBody | null;
 }
 
+export class ReviewAcceptanceBody {
+  @ApiProperty({ description: 'The version the seller accepted.' }) versionNo!: number;
+  @ApiProperty({ format: 'date-time' }) acceptedAt!: string;
+}
+
+/** What the seller agreed to with the submission (VER-11). */
+export class ReviewAgreementBody {
+  @ApiProperty({
+    enum: ['none', 'hidden', 'unavailable', 'missing', 'recorded'],
+    description:
+      'none: the submission is older than the question. hidden: the caller lacks ' +
+      'legal.seller-acceptance.view. unavailable: the record cannot be read now. missing: the ' +
+      'submission names a record that does not exist (a fault). The other fields are null unless ' +
+      'recorded.',
+  })
+  state!: 'none' | 'hidden' | 'unavailable' | 'missing' | 'recorded';
+  @ApiProperty({ type: ReviewAcceptanceBody, nullable: true })
+  sellerTerms!: ReviewAcceptanceBody | null;
+  @ApiProperty({ type: ReviewAcceptanceBody, nullable: true })
+  licenceStatement!: ReviewAcceptanceBody | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'The version of the details statement.' })
+  detailsStatementVersionNo!: number | null;
+}
+
 /** The review page of one seller (sellers design 6.2 `review.read`). */
 export class ReviewReadBody {
   @ApiProperty({ description: 'The seller id (UUID).' }) sellerId!: string;
@@ -182,6 +224,12 @@ export class ReviewReadBody {
   previous!: ReviewRevisionBody | null;
 
   @ApiProperty({ type: ReviewRegisterBody }) register!: ReviewRegisterBody;
+
+  @ApiProperty({
+    type: ReviewAgreementBody,
+    description: 'What the seller agreed to with `current`.',
+  })
+  agreement!: ReviewAgreementBody;
 
   @ApiProperty({
     description:

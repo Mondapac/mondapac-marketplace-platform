@@ -444,7 +444,12 @@ export default async function SellerReviewPage({
       <SellerHeader
         sellerId={sellerId}
         storeName={result.body.current.content.storeName}
-        accessLabel={t(`sellers.review.access.${access}`)}
+        accessLabel={t(
+          // Still pending for `identity`; what the reviewer sees is that the seller is to act.
+          access === 'pending' && result.body.current.status === 'changes-requested'
+            ? 'sellers.review.revision-status.changes-requested'
+            : `sellers.review.access.${access}`,
+        )}
         accessTone={ACCESS_TONE[access] ?? 'neutral'}
         access={result.body.access}
         storeUrl={storeUrlOf(panelConfig().storefrontOrigin ?? null, slug)}

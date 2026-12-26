@@ -11,7 +11,9 @@ export interface TermsSpan {
 export type TermsBlock =
   | { readonly type: 'heading'; readonly level: 2 | 3; readonly text: string }
   | { readonly type: 'paragraph'; readonly spans: readonly TermsSpan[] }
-  | { readonly type: 'list'; readonly items: readonly (readonly TermsSpan[])[] };
+  | { readonly type: 'list'; readonly items: readonly (readonly TermsSpan[])[] }
+  /** The "Show all" link beside a section's title, as the site shows it. */
+  | { readonly type: 'show-all'; readonly title: string; readonly href: string };
 
 export interface SellerTermsText {
   readonly versionNo: number;
@@ -110,6 +112,15 @@ export function sellerTermsOf(body: unknown, siteOrigin: string | null): SellerT
         throw new Unreadable();
     }
   };
+  /** The site draws the link only beside a title, and only to a page of its own. */
+  const showAll = (section: Json): TermsBlock[] => {
+    const target = isObject(section['seeAll']) ? section['seeAll']['path'] : null;
+    if (typeof target !== 'string' || !target.startsWith('/')) return [];
+    const href = termsHref(target, siteOrigin);
+    return filled(section['title']) && href !== null
+      ? [{ type: 'show-all', title: section['title'], href }]
+      : [];
+  };
   /**
    * The modules of a slot in the order of the page's layout, each section after its title. Without
    * a layout they follow one another. A layout that does not hold every module once is not read.
@@ -134,7 +145,7 @@ export function sellerTermsOf(body: unknown, siteOrigin: string | null): SellerT
           return module(found);
         });
       });
-      return [...heading(section['title'], 2), ...placed];
+      return [...heading(section['title'], 2), ...showAll(section), ...placed];
     });
     if (waiting.size > 0) throw new Unreadable();
     return blocks;
