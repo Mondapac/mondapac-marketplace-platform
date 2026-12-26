@@ -484,9 +484,9 @@ async function deletesOf(
   });
   try {
     deps.counters.running.add(key);
-    const counted = Promise.resolve(
-      counter?.(context, change, DELETES_COUNT_LIMIT + 1) ?? null,
-    ).finally(() => deps.counters.running.delete(key));
+    const counted = Promise.resolve()
+      .then(() => counter?.(context, change, DELETES_COUNT_LIMIT + 1) ?? null)
+      .finally(() => deps.counters.running.delete(key));
     const count = await Promise.race([counted, late]);
     if (count === null) return { count: null, more: false };
     return { count: Math.min(count, DELETES_COUNT_LIMIT), more: count > DELETES_COUNT_LIMIT };

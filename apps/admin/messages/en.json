@@ -27132,9 +27132,9 @@
       "deletes": "On its first day it deletes {count, plural, =0 {none} other {{number}}} of the records there now.",
       "deletes-more": "On its first day it deletes more than {number} of the records there now.",
       "deletes-unknown": "How many of the records there now it deletes is not known.",
-      "held": "These records are on legal hold, so nothing is deleted while the hold is on. After it, {count, plural, =0 {none of the records there now are deleted.} other {{number} of the records there now are deleted, because they are older than the new time.}}",
-      "held-more": "These records are on legal hold, so nothing is deleted while the hold is on. After it, more than {number} of the records there now are deleted, because they are older than the new time.",
-      "held-unknown": "These records are on legal hold, so nothing is deleted while the hold is on. How many are deleted after it is not known.",
+      "held": "These records are on legal hold, so nothing is deleted while the hold is on. After it, {count, plural, =0 {none of the records there now are deleted.} one {1 of the records there now is deleted for good, because it is older than the new time.} other {{number} of the records there now are deleted for good, because they are older than the new time.}}",
+      "held-more": "These records are on legal hold, so nothing is deleted while the hold is on. After it, more than {number} of the records there now are deleted for good, because they are older than the new time.",
+      "held-unknown": "These records are on legal hold, so nothing is deleted while the hold is on. How many are deleted for good after it is not known.",
       "privacy-first": "Check the Privacy page. If it says how long this is kept, change it first, and start the longer time after it.",
       "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
     },

@@ -362,9 +362,9 @@ export function LawRuleChangeDialog({
         ) : null}
         {deletes ? (
           <Banner tone="critical">
-            <p className="m-0">{effect}</p>
+            {heldAtStart && preview.deletes !== null ? null : <p className="m-0">{effect}</p>}
             {preview.deletes === null ? null : (
-              <p className="m-0 mt-1">{deletesText(preview.deletes)}</p>
+              <p className="m-0 mt-1 first:mt-0">{deletesText(preview.deletes)}</p>
             )}
           </Banner>
         ) : null}

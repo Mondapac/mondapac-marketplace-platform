@@ -479,6 +479,7 @@ describe('the Rules page', () => {
         );
         press('Check change');
         expect(await screen.findByText(words)).toBeTruthy();
+        expect(screen.queryAllByText(/^From the start/)).toHaveLength(until === null ? 0 : 1);
         cleanup();
       }
     });
