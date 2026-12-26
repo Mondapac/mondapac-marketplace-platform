@@ -43,12 +43,16 @@ export interface MapGroup {
 export class MapGeography {
   readonly levels: MapLevels;
   readonly #places = new Map<string, PostcodePlace>();
-  readonly #shapes: readonly (PostcodePlace & { readonly centre: MapPoint })[];
+  readonly #shapes: readonly (PostcodePlace & {
+    readonly postcode: string;
+    readonly centre: MapPoint;
+  })[];
 
   constructor(private readonly source: GeographySource) {
     this.levels = { regions: source.regionCodes.length > 0, councils: source.councils };
     this.#shapes = [...source.postcodes].map(([postcode, { centre }]) => ({
       ...this.placeOf(postcode),
+      postcode,
       centre,
     }));
   }
@@ -87,6 +91,16 @@ export class MapGeography {
   /** How many postcodes with a shape the scope has. */
   postcodeCount(scope: MapScope): number {
     return this.#shapes.filter((place) => isInScope(place, scope)).length;
+  }
+
+  /** The postcodes with a shape of the scope, by their number. */
+  postcodesOf(
+    scope: MapScope,
+  ): readonly { readonly postcode: string; readonly centre: MapPoint }[] {
+    return this.#shapes
+      .filter((place) => isInScope(place, scope))
+      .map(({ postcode, centre }) => ({ postcode, centre }))
+      .sort((a, b) => (a.postcode < b.postcode ? -1 : 1));
   }
 
   /** The box around the points of the scope's postcodes; null when none has a shape. */

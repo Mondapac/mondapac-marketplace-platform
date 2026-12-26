@@ -231,6 +231,7 @@ export function PeriodSwitch({
   hrefOf = selectionHref,
   exportMenu,
   belowTitle,
+  off,
   children,
 }: {
   readonly title: string;
@@ -251,6 +252,8 @@ export function PeriodSwitch({
   readonly exportMenu?: ReactNode;
   /** Between the title row and the pickers: the page's tabs. */
   readonly belowTitle?: ReactNode;
+  /** Why the period changes nothing in what the page shows now: the switch is then off. */
+  readonly off?: string | undefined;
   readonly children: ReactNode;
 }) {
   const router = useRouter();
@@ -305,6 +308,7 @@ export function PeriodSwitch({
               label={label}
               options={options}
               value={editing ? 'custom' : shown}
+              {...(off === undefined ? {} : { disabled: true, note: off })}
               onChange={(id) => {
                 if (id === 'custom') {
                   setEditing(true);
@@ -325,7 +329,7 @@ export function PeriodSwitch({
         }
       />
       {belowTitle}
-      {editing ? (
+      {editing && off === undefined ? (
         <RangeForm
           {...range}
           today={today}

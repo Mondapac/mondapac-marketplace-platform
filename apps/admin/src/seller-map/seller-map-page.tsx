@@ -6,13 +6,14 @@ import {
   DESKTOP_QUERY,
   EmptyState,
   LoadError,
+  PeriodSelector,
   Select,
   SkeletonRows,
   useMediaQuery,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { PERIOD_KEY } from '../dashboard/kpi-format.ts';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { kpiMinor, PERIOD_KEY } from '../dashboard/kpi-format.ts';
 import { validateRange, type KpiSelection } from '../dashboard/kpi-range.ts';
 import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
 import { PeriodSwitch } from '../dashboard/period-switch.tsx';
@@ -20,14 +21,20 @@ import type { SellerMapConfig } from '../server/seller-map-config.ts';
 import { useActivityNames } from '../sellers/use-activity-names.ts';
 import type { Spot } from './circles.ts';
 import { FindBox } from './find-box.tsx';
+import { useDistance } from './distance.ts';
 import { KpiRow } from './kpi-row.tsx';
-import { COUNTRY, mapHref, samePlace, sellersHref, type MapPlace } from './place.ts';
+import { bandsOf, salesOf, salesTone, stepOf } from './layers.ts';
+import { COUNTRY, mapHref, samePlace, sellersHref, type MapPlace, type MapView } from './place.ts';
 import { PostcodeCard, PostcodeList } from './postcode-card.tsx';
-import { SellerMap, type SellerMapHandle } from './seller-map.tsx';
+import { SellerMap, type MapPaint, type SellerMapHandle } from './seller-map.tsx';
 import { LINK, ROW_LINK, PlaceLink, PlacesCard, WhyCard } from './side-cards.tsx';
-import { sellersOf } from './types.ts';
+import { sellersOf, type MapCoverage, type MapTotals } from './types.ts';
+import { useCoverage } from './use-coverage.ts';
 import { useOutlines } from './use-map-files.ts';
 import { useSellerMap } from './use-seller-map.ts';
+import { CoverageCard, CoverageLegend, SalesCard, SalesLegend } from './view-cards.tsx';
+import { WorthCard } from './worth-card.tsx';
+import { worthALook, type WorthLine } from './worth.ts';
 
 /**
  * Analytics > Seller map: the figures of one level (the country, a region, a service area), the map
@@ -41,6 +48,8 @@ export function SellerMapPage({
   mapbox,
   regions,
   canSeePostcodes,
+  canSeeProducts,
+  canSeeMoney,
   selection,
   today,
   zone,
@@ -54,6 +63,10 @@ export function SellerMapPage({
   readonly regions: readonly { readonly code: string; readonly name: string }[];
   /** The session may see names and circles by postcode; the API checks it again. */
   readonly canSeePostcodes: boolean;
+  /** With the postcodes: the Coverage view. */
+  readonly canSeeProducts: boolean;
+  /** The Sales view. */
+  readonly canSeeMoney: boolean;
   readonly selection: KpiSelection;
   /** The Market's day now. */
   readonly today: string;
@@ -68,8 +81,17 @@ export function SellerMapPage({
       ? validateRange({ from: selection.from, to: selection.to, today })
       : [];
   const valid = refusals.length === 0;
-  const map = useSellerMap(csrfToken, selection, valid);
-  const { totals, opened, activityId, place, shown } = map;
+  const canCover = canSeePostcodes && canSeeProducts;
+  const views = useMemo(
+    (): readonly MapView[] => [
+      'activity',
+      ...(canSeeMoney ? (['sales'] as const) : []),
+      ...(canCover ? (['coverage'] as const) : []),
+    ],
+    [canSeeMoney, canCover],
+  );
+  const map = useSellerMap(csrfToken, selection, valid, views);
+  const { totals, opened, activityId, place, shown, view } = map;
   const outlines = useOutlines(marketId);
   const activities = useActivityNames();
   const desktop = useMediaQuery(DESKTOP_QUERY);
@@ -98,6 +120,16 @@ export function SellerMapPage({
 
   const at: MapPlace =
     totals === null ? (place ?? COUNTRY) : { region: totals.scope.region, area: totals.scope.area };
+  const inArea = totals?.scope.level === 'area';
+  const { coverage, failed: coverageFailed } = useCoverage(
+    csrfToken,
+    canCover && inArea && view !== 'sales' ? at : null,
+    activityId,
+    map.attempt,
+  );
+  const activityName =
+    activityId === null ? null : (activities.find(({ id }) => id === activityId)?.name ?? null);
+  const paint = usePaint(view, totals, coverage);
   const openedSellers = opened?.sellerCount ?? 0;
   const openedTitle =
     opened === null
@@ -119,7 +151,7 @@ export function SellerMapPage({
     if (outcome === 'failed' || outcome === 'denied') setSaid(t('error.unavailable'));
     return outcome;
   };
-  const pick = (spot: Spot) => {
+  const pick = (spot: Pick<Spot, 'kind' | 'code'>) => {
     if (spot.kind === 'postcode') void openAt({ postcode: spot.code });
     else if (spot.kind === 'region') map.go({ region: spot.code, area: null });
     else map.go({ region: at.region, area: spot.code });
@@ -136,12 +168,23 @@ export function SellerMapPage({
     });
   };
 
+  const showQuiet = (target: Extract<WorthLine, { kind: 'quiet' }>['target']) => {
+    if ('place' in target) map.go(target.place);
+    else if ('postcode' in target) void openAt({ postcode: target.postcode });
+    else canvas.current?.show(target.centre);
+  };
+  const openCoverage = () => {
+    map.chooseView('coverage');
+    // The button is gone with its card.
+    requestAnimationFrame(() => canvas.current?.focusCircle(null));
+  };
+
   const content = () => {
     if (!valid) {
       return (
         <p className="rounded-lg border border-line bg-surface p-4 text-sm text-fg-secondary">
           {tr('choose')}{' '}
-          <a className={LINK} href={mapHref(place, activityId, { id: '30d' })}>
+          <a className={LINK} href={mapHref(place, activityId, { id: '30d' }, view)}>
             {tr('back')}
           </a>
         </p>
@@ -189,8 +232,9 @@ export function SellerMapPage({
           onPage={map.turnTo}
         />
       );
+    const filtered = view === 'sales' ? null : activityId;
     const overlay =
-      sellers > 0 ? null : activityId === null ? (
+      sellers > 0 ? null : filtered === null ? (
         <EmptyState size="compact" icon="map-pin" title={t('empty.title')} body={t('empty.body')} />
       ) : (
         <EmptyState
@@ -204,6 +248,55 @@ export function SellerMapPage({
           }
         />
       );
+    const open = (postcode: string) => void openAt({ postcode });
+    const places = (
+      <PlacesCard
+        totals={totals}
+        activityId={activityId}
+        period={selection}
+        view={view}
+        shown={shown}
+        onGo={map.go}
+        onPostcode={open}
+      />
+    );
+    // The table under the map of the Sales and Coverage views.
+    const failedRead = (message: string) => (
+      <LoadError className="" message={message} retryLabel={t('retry')} onRetry={map.retry} />
+    );
+    const under =
+      view === 'sales' ? (
+        totals.money?.status !== 'ok' ? (
+          failedRead(t('money-failed'))
+        ) : (
+          <SalesCard
+            totals={totals}
+            place={at}
+            activityId={activityId}
+            period={selection}
+            shown={shown.period}
+            onGo={map.go}
+            onPostcode={open}
+          />
+        )
+      ) : !inArea ? (
+        places
+      ) : coverageFailed ? (
+        failedRead(t('coverage.failed'))
+      ) : coverage === null ? (
+        <SkeletonRows label={t('coverage.loading')} rows={3} />
+      ) : (
+        <CoverageCard
+          coverage={coverage}
+          settings={totals.settings}
+          place={at}
+          activityId={activityId}
+          activity={activityName}
+          period={selection}
+          onPostcode={open}
+        />
+      );
+    const sideColumn = view === 'activity' || (opened !== null && desktop);
     return (
       <>
         <nav aria-label={t('trail')}>
@@ -215,7 +308,13 @@ export function SellerMapPage({
                     {name}
                   </span>
                 ) : (
-                  <PlaceLink place={level} activityId={activityId} period={selection} onGo={map.go}>
+                  <PlaceLink
+                    place={level}
+                    activityId={activityId}
+                    period={selection}
+                    view={view}
+                    onGo={map.go}
+                  >
                     {name}
                   </PlaceLink>
                 )}
@@ -228,8 +327,20 @@ export function SellerMapPage({
             ))}
           </ol>
         </nav>
-        <KpiRow totals={totals} place={at} activityId={shown.activityId} period={shown.period} />
+        {view === 'activity' ? (
+          <KpiRow totals={totals} place={at} activityId={shown.activityId} period={shown.period} />
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
+          {views.length === 1 ? null : (
+            <div className="w-full sm:w-auto">
+              <PeriodSelector
+                label={t('view.label')}
+                options={views.map((id) => ({ id, label: t(`view.${id}`) }))}
+                value={view}
+                onChange={(id) => map.chooseView(id as MapView)}
+              />
+            </div>
+          )}
           {activities.length === 0 && activityId === null ? null : (
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <span aria-hidden="true" className="shrink-0 text-sm text-fg-secondary">
@@ -239,7 +350,10 @@ export function SellerMapPage({
                 <Select
                   label={t('activity')}
                   hideLabel
-                  value={activityId ?? ''}
+                  // Sales are of every activity (ADR-0074, 7.1); the choice waits for the other views.
+                  disabled={view === 'sales'}
+                  title={view === 'sales' ? t('sales.every-activity') : undefined}
+                  value={view === 'sales' ? '' : (activityId ?? '')}
                   options={[
                     { value: '', label: t('activity-all') },
                     ...activities.map(({ id, name }) => ({ value: id, label: name })),
@@ -261,7 +375,15 @@ export function SellerMapPage({
             </div>
           ) : null}
         </div>
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {view === 'sales' && activityId !== null ? (
+          <p className="text-sm text-fg-muted">{t('sales.every-activity')}</p>
+        ) : null}
+        {view === 'coverage' && !inArea ? (
+          <p className="text-sm text-fg-secondary">{t('coverage.choose-area')}</p>
+        ) : null}
+        <div
+          className={`grid min-w-0 gap-4 ${sideColumn ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}
+        >
           <div className="min-w-0">
             {outlines === null ? (
               <SkeletonRows label={t('loading')} rows={6} />
@@ -283,6 +405,7 @@ export function SellerMapPage({
                 }
                 busy={map.busy}
                 overlay={overlay}
+                paint={paint}
                 onOpen={pick}
                 onSplit={({ members, sellers: joined }) =>
                   setSaid(t('zoomed', { count: members.length, sellers: joined }))
@@ -306,29 +429,38 @@ export function SellerMapPage({
               </p>
             )}
           </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            {opened !== null && desktop ? (
-              <PostcodeCard title={openedTitle} onClose={close}>
-                {list}
-              </PostcodeCard>
-            ) : null}
-            <PlacesCard
-              totals={totals}
-              activityId={activityId}
-              period={selection}
-              shown={shown}
-              onGo={map.go}
-              onPostcode={(postcode) => void openAt({ postcode })}
-            />
-            <WhyCard
-              totals={totals}
-              place={at}
-              activityId={shown.activityId}
-              period={shown.period}
-              onRetry={map.retry}
-            />
-          </div>
+          {sideColumn ? (
+            <div className="flex min-w-0 flex-col gap-4">
+              {opened !== null && desktop ? (
+                <PostcodeCard title={openedTitle} onClose={close}>
+                  {list}
+                </PostcodeCard>
+              ) : null}
+              {view === 'activity' ? (
+                <>
+                  {places}
+                  <WhyCard
+                    totals={totals}
+                    place={at}
+                    activityId={shown.activityId}
+                    period={shown.period}
+                    onRetry={map.retry}
+                  />
+                  <WorthCard
+                    lines={worthALook(totals, coverage, shown.period)}
+                    place={totals.scope.name}
+                    postcodeLabel={totals.settings.postcodeLabel}
+                    distances={totals.settings.coverage}
+                    activity={activityName}
+                    onShow={showQuiet}
+                    onCoverage={openCoverage}
+                  />
+                </>
+              ) : null}
+            </div>
+          ) : null}
         </div>
+        {view === 'activity' ? null : under}
         <BottomSheet
           open={opened !== null && !desktop}
           title={openedTitle}
@@ -362,7 +494,8 @@ export function SellerMapPage({
         zone={zone}
         fields={refusals}
         canExport={false}
-        hrefOf={(next) => mapHref(place, activityId, next)}
+        hrefOf={(next) => mapHref(place, activityId, next, view)}
+        off={view === 'coverage' && valid ? t('coverage.no-period') : undefined}
       >
         {/* Figures of the period or activity before are dimmed until the new ones are here. */}
         <div
@@ -377,4 +510,80 @@ export function SellerMapPage({
       </p>
     </section>
   );
+}
+
+/** What the Sales and Coverage views paint; null: the circles by status. */
+function usePaint(
+  view: MapView,
+  totals: MapTotals | null,
+  coverage: MapCoverage | null,
+): MapPaint | null {
+  const t = useTranslations('analytics.seller-map');
+  const locale = useLocale();
+  const distance = useDistance();
+  return useMemo(() => {
+    if (totals === null) return null;
+    const { settings, areaPostcodes, money } = totals;
+    const titled = (postcode: string, text: string) =>
+      t('circle.paint', {
+        place: t('postcode-title', { label: settings.postcodeLabel, postcode }),
+        text,
+      });
+    if (view === 'sales' && money?.status === 'ok' && money.currency !== null) {
+      const { currency } = money;
+      const amounts = salesOf(totals);
+      const step = stepOf(amounts);
+      const words = (amount: number | null) =>
+        amount === null
+          ? t('sales.too-few')
+          : amount === 0
+            ? t('sales.none')
+            : kpiMinor(String(amount), currency, locale);
+      // Of joined circles the sum, unless one of them is not shown.
+      const sumOf = (codes: readonly string[]) =>
+        codes.reduce<number | null>((sum, code) => {
+          const amount = amounts.get(code) ?? null;
+          return sum === null || amount === null ? null : sum + amount;
+        }, 0);
+      const inside = new Set(areaPostcodes);
+      return {
+        ...(areaPostcodes === null
+          ? {}
+          : {
+              postcodes: {
+                toneOf: (postcode) =>
+                  inside.has(postcode) ? salesTone(amounts.get(postcode) ?? 0, step) : null,
+                titleOf: (postcode) => titled(postcode, words(amounts.get(postcode) ?? 0)),
+              },
+            }),
+        circles: {
+          toneOf: (codes) => salesTone(sumOf(codes), step),
+          textOf: (codes) => words(sumOf(codes)),
+        },
+        legend: <SalesLegend amounts={amounts} currency={currency} />,
+      };
+    }
+    if (view === 'coverage' && coverage !== null) {
+      const bands = bandsOf(coverage);
+      const distances = new Map(coverage.postcodes.map((one) => [one.postcode, one.distance]));
+      return {
+        postcodes: {
+          toneOf: (postcode) => bands.get(postcode) ?? null,
+          titleOf: (postcode) => {
+            const away = distances.get(postcode) ?? null;
+            return titled(
+              postcode,
+              away === null
+                ? t('coverage.nowhere')
+                : t('coverage.away', { distance: distance(away, coverage.distances.unit) }),
+            );
+          },
+        },
+        circles: null,
+        coverage,
+        legend: <CoverageLegend coverage={coverage} postcodeLabel={settings.postcodeLabel} />,
+      };
+    }
+    return null;
+  }, [view, totals, coverage, t, locale, distance]);
 }

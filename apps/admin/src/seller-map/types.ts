@@ -6,8 +6,16 @@ import type { MapReason } from '../sellers/seller-map-filters.ts';
 export const MAP_TOTALS_PATH = 'dashboard/admin/seller-map/totals';
 export const MAP_POSTCODE_PATH = 'dashboard/admin/seller-map/postcode';
 
+export const MAP_COVERAGE_PATH = 'dashboard/admin/seller-map/coverage';
+
+export const MAP_POSTCODES_PATH = 'dashboard/admin/seller-map/postcodes/list';
+export const MAP_POSTCODES_EXPORT_PATH = 'dashboard/admin/seller-map/postcodes/export';
+
 /** Everything of one postcode: names, circles, the search. */
 export const BUSINESS_DETAILS_PERMISSION = 'sellers.business-details.view';
+
+/** What a seller has on sale: with the key above, everything of Coverage. */
+export const PRODUCTS_PERMISSION = 'catalog.product.view';
 
 /** [longitude, latitude]. */
 export type LngLat = readonly [number, number];
@@ -41,6 +49,33 @@ export interface MapRow extends Figures {
 export interface PostcodeRow extends Figures {
   readonly postcode: string;
   readonly centre: LngLat | null;
+  /** The name of its council; null while it is not known. */
+  readonly council: string | null;
+}
+
+/** The Market's two distances and their unit. */
+export interface Distances {
+  readonly unit: 'km' | 'mi';
+  readonly near: number;
+  readonly far: number;
+}
+
+export type Band = 'near' | 'between' | 'far';
+
+/** How far the postcodes of a service area are from the nearest seller, now. */
+export interface MapCoverage {
+  readonly region: string | null;
+  readonly area: string;
+  readonly distances: Distances;
+  readonly bands: Readonly<Record<Band, number>>;
+  readonly postcodes: readonly {
+    readonly postcode: string;
+    readonly council: string | null;
+    /** Null: no such seller anywhere, which counts as `far`. */
+    readonly distance: number | null;
+    readonly band: Band;
+  }[];
+  readonly from: readonly { readonly postcode: string; readonly centre: LngLat }[];
 }
 
 /** Why Selling is or is not known; unless `known` an approved seller is only "Approved". */
@@ -61,6 +96,7 @@ export interface MapTotals {
     readonly regionLabel: string | null;
     readonly councilLabel: string | null;
     readonly postcodeLabel: string;
+    readonly coverage: Distances;
     readonly mapboxEnabled: boolean;
   };
   readonly scope: {
@@ -71,13 +107,19 @@ export interface MapTotals {
     readonly box: Box | null;
   };
   readonly selling: SellingState;
+  /** Whether the sales could be read; null without their key. */
+  readonly money: { readonly status: string; readonly currency: string | null } | null;
   readonly total: Figures;
   readonly rowKind: 'region' | 'area' | 'council' | null;
   readonly rows: readonly MapRow[];
+  /** The sales of the rows with too few selling sellers, in one sum; null when there are none. */
+  readonly otherAreas: KpiMoney | null;
   readonly withoutCircle: number;
   readonly postcodesWithSeller: number;
   readonly postcodesInScope: number;
   readonly postcodes: readonly PostcodeRow[] | null;
+  /** Every postcode of a service area, sellers or not; null above one. */
+  readonly areaPostcodes: readonly string[] | null;
   readonly whyNotSelling: Reasons | null;
 }
 

@@ -311,6 +311,18 @@ const PHASE4_LISTS = [
       direction: 'asc',
     },
   },
+  {
+    listKey: 'admin.dashboard.seller-map-postcodes',
+    viewKey: 'sellers.business-details.view',
+    shareKey: 'sellers.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'far',
+      filters: { band: 'far', council: 'z-1' },
+      sort: 'distance',
+      direction: 'desc',
+    },
+  },
 ] as const;
 
 const fakes = new IdentityFakes();

@@ -2,6 +2,7 @@
 // map status. The list then asks the dashboard module, which knows who sells, for the same rows. A
 // postcode is sent in the body only: it is never in an address, a saved filter or a log.
 
+import type { Distances } from '../seller-map/types.ts';
 import { isKpiPeriod } from '../dashboard/kpi-types.ts';
 import { isMarketDay } from '../dashboard/kpi-range.ts';
 
@@ -58,6 +59,10 @@ export interface MapFilterOptions {
   readonly regions: readonly { readonly code: string; readonly name: string }[];
   /** Null when the admin may not see postcodes. */
   readonly postcodeLabel: string | null;
+  /** Null as above, and while the Market's councils are not known. */
+  readonly councilLabel: string | null;
+  /** The two distances of the Coverage view of the map. */
+  readonly coverage: Distances;
   readonly statuses: readonly string[];
   /** The reasons this admin may ask for; the ones about products need their own key. */
   readonly reasons: readonly string[];

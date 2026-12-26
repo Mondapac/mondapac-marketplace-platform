@@ -7,6 +7,7 @@ import type { MapReason, MapSelection, MapStatus } from '../sellers/seller-map-f
 import type { MapTotals } from './types.ts';
 
 export const SELLER_MAP_HREF = '/analytics/seller-map';
+export const MAP_POSTCODES_HREF = '/analytics/seller-map/postcodes';
 
 /** The level: the country (both null), a region, or a service area with its region. */
 export interface MapPlace {
@@ -18,10 +19,15 @@ export const COUNTRY: MapPlace = { region: null, area: null };
 export const samePlace = (a: MapPlace, b: MapPlace): boolean =>
   a.region === b.region && a.area === b.area;
 
+/** What the map shows of a place: the sellers, what they sold, or how far the next one is. */
+export const MAP_VIEWS = ['activity', 'sales', 'coverage'] as const;
+export type MapView = (typeof MAP_VIEWS)[number];
+
 export interface MapAddress {
   /** Null: the address names no level, so the page picks the one that fits. */
   readonly place: MapPlace | null;
   readonly activityId: string | null;
+  readonly view: MapView;
 }
 
 const REGION = /^[A-Z0-9]{1,3}$/;
@@ -37,7 +43,11 @@ export function mapAddressOf(params: URLSearchParams): MapAddress {
   const region = take('region', REGION);
   const area = take('area', AREA);
   const named = region !== null || area !== null || params.get('level') === 'country';
-  return { place: named ? { region, area } : null, activityId: take('activity', ACTIVITY) };
+  return {
+    place: named ? { region, area } : null,
+    activityId: take('activity', ACTIVITY),
+    view: MAP_VIEWS.find((view) => view === params.get('view')) ?? 'activity',
+  };
 }
 
 /** The address of a level. The country says so, or a shared link would open the fitting level. */
@@ -45,13 +55,30 @@ export function mapHref(
   place: MapPlace | null,
   activityId: string | null,
   selection: KpiSelection,
+  view: MapView = 'activity',
 ): string {
   const params = periodQuery(selection);
+  if (view !== 'activity') params.set('view', view);
   if (place !== null && samePlace(place, COUNTRY)) params.set('level', 'country');
   if (place?.region != null) params.set('region', place.region);
   if (place?.area != null) params.set('area', place.area);
   if (activityId !== null) params.set('activity', activityId);
   return `${SELLER_MAP_HREF}?${params.toString()}`;
+}
+
+/** The full list of postcodes of a service area, "Show all" of the Sales and Coverage views. */
+export function postcodesHref(
+  tab: 'all' | 'far' | 'sales',
+  place: MapPlace,
+  activityId: string | null,
+  period: KpiSelection,
+): string {
+  const params = periodQuery(period);
+  if (tab !== 'all') params.set('tab', tab);
+  if (place.region !== null) params.set('region', place.region);
+  if (place.area !== null) params.set('area', place.area);
+  if (activityId !== null) params.set('activity', activityId);
+  return `${MAP_POSTCODES_HREF}?${params.toString()}`;
 }
 
 /** The level a page without one opens at: the only region or service area that has sellers. */

@@ -42,7 +42,7 @@ drawn by our page over the picture.
 ## Before a release
 
 - [ ] The token is limited to the panel's host, and the usage alert is on.
-- [ ] The owner has approved the look of the real street map (city view; the Coverage colours come with PR 6).
+- [ ] The owner has approved the look of the real street map (city view; and the Coverage view, whose colours lie over it).
 - [ ] One try in Safari, light and dark. If the map stays empty there and the console names `blob:` images, add `img-src blob:`
       for this page only.
 - [ ] The admins know what Mapbox receives.

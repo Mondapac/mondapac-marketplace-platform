@@ -29,6 +29,16 @@
   --seller-map-far: #e4eadf;
   --seller-map-line: #cdd3db;
   --seller-map-label: #4a5365;
+  --seller-map-sales-1: #d3e0fb;
+  --seller-map-sales-2: #a3bdf5;
+  --seller-map-sales-3: #6c93ec;
+  --seller-map-sales-4: #2f5fd0;
+  --seller-map-unknown: #dfe3e9;
+  --seller-map-near: #efeafa;
+  --seller-map-between: #c9b8ec;
+  --seller-map-far-off: #8f74cc;
+  --seller-map-hatch: #a8b2c1;
+  --seller-map-hatch-ground: #ffffff;
 }
 [data-theme='dark'] {
   --seller-map-selling: #4a7dff;
@@ -41,6 +51,16 @@
   --seller-map-far: #1a1e25;
   --seller-map-line: #3e4654;
   --seller-map-label: #bcc4d0;
+  --seller-map-sales-1: #23365f;
+  --seller-map-sales-2: #30519a;
+  --seller-map-sales-3: #4a77d8;
+  --seller-map-sales-4: #8fb2ff;
+  --seller-map-unknown: #39414e;
+  --seller-map-near: #262338;
+  --seller-map-between: #473a73;
+  --seller-map-far-off: #7a62b8;
+  --seller-map-hatch: #566072;
+  --seller-map-hatch-ground: #1f242d;
 }
 .seller-map-land {
   fill: var(--seller-map-land);
@@ -53,6 +73,42 @@
 .seller-map-border {
   fill: none;
   stroke: var(--seller-map-line);
+}
+.seller-map-paint {
+  stroke: var(--seller-map-line);
+  fill-opacity: 0.82;
+}
+.seller-map-paint:hover {
+  stroke: var(--mp-color-text-primary);
+  stroke-width: 1.5;
+}
+.seller-map-painted {
+  stroke: var(--seller-map-hatch);
+  stroke-width: 1;
+}
+.seller-map-hatch-ground {
+  fill: var(--seller-map-hatch-ground);
+}
+.seller-map-hatch-line {
+  stroke: var(--seller-map-hatch);
+  stroke-width: 2;
+}
+.seller-map-hatch {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--seller-map-hatch-ground) 0 2px,
+    var(--seller-map-hatch) 2px 3px
+  );
+}
+.seller-map-ring {
+  fill: none;
+  stroke: var(--mp-color-text-primary);
+  stroke-width: 1.4;
+}
+.seller-map-dot {
+  fill: var(--seller-map-selling);
+  stroke: var(--mp-color-bg-surface);
+  stroke-width: 2;
 }
 .seller-map-opened {
   fill: none;

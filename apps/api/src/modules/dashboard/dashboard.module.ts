@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import type { Clock } from '@mondapac/shared-kernel';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
+import { ListsModule, registerLists } from '../lists';
 import { USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { MarketMapFiles } from '../../platform/market-config/market-map-files';
@@ -125,11 +127,15 @@ import {
   type AdminKpisDependencies,
 } from './application/use-cases/view-admin-kpis.use-case';
 import { SELLER_MAP_SOURCE, type SellerMapSource } from './application/ports/seller-map-source';
+import { DASHBOARD_LISTS } from './application/saved-filters/list-definitions';
 import { SELLER_MAP_TIMEOUT_MS } from './application/seller-map-flow';
+import { ExportMapPostcodes } from './application/use-cases/export-map-postcodes.use-case';
 import { ExportMapSellers } from './application/use-cases/export-map-sellers.use-case';
+import { ListMapPostcodes } from './application/use-cases/list-map-postcodes.use-case';
 import { ListMapSellers } from './application/use-cases/list-map-sellers.use-case';
 import { ViewMapFilters } from './application/use-cases/view-map-filters.use-case';
 import { OpenMapPostcode } from './application/use-cases/open-seller-map-postcode.use-case';
+import { ViewSellerMapCoverage } from './application/use-cases/view-seller-map-coverage.use-case';
 import { ViewSellerMapTotals } from './application/use-cases/view-seller-map-totals.use-case';
 import {
   NOW_TIMEOUT_MS,
@@ -147,6 +153,7 @@ import {
 import { IdentityViewerPermissions } from './infrastructure/identity-viewer-permissions';
 import { MarketSellerMapSource } from './infrastructure/market-seller-map-source';
 import { AdminDashboardController } from './presentation/admin-dashboard.controller';
+import { SellerMapCoverageController } from './presentation/seller-map-coverage.controller';
 import { SellerMapListController } from './presentation/seller-map-list.controller';
 import { SellerMapController } from './presentation/seller-map.controller';
 import { SellerDashboardController } from './presentation/seller-dashboard.controller';
@@ -603,14 +610,18 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
     WalletModule,
     CustomersModule,
     SystemRequestsModule,
+    ListsModule,
   ],
   controllers: [
     AdminDashboardController,
     SellerMapController,
     SellerMapListController,
+    SellerMapCoverageController,
     SellerDashboardController,
   ],
   providers: [
+    registerLists('dashboard', DASHBOARD_LISTS),
+    { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     {
       provide: VIEWER_PERMISSIONS,
       inject: [IDENTITY_FACADE],
@@ -725,38 +736,48 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       useFactory: (markets: MarketRegistry, files: MarketMapFiles, areas: ServiceAreaReader) =>
         new MarketSellerMapSource(markets, files, areas),
     },
-    ...[ViewSellerMapTotals, OpenMapPostcode, ViewMapFilters, ListMapSellers, ExportMapSellers].map(
-      (type) => ({
-        provide: type,
-        inject: [
-          USE_CASE_GATE,
-          VIEWER_PERMISSIONS,
-          SELLER_MAP_SOURCE,
-          SELLERS_FACADE,
-          REPORTING_KPI_FACADE,
-          CATALOG_SELLER_OFFERS_FACADE,
-          CLOCK,
-        ],
-        useFactory: (
-          gate: UseCaseGate,
-          viewer: ViewerPermissions,
-          source: SellerMapSource,
-          sellers: SellersFacade,
-          reporting: ReportingKpiFacade,
-          catalog: CatalogSellerOffersFacade,
-          clock: Clock,
-        ) =>
-          new type(gate, {
-            viewer,
-            source,
-            sellers,
-            reporting,
-            catalog,
-            clock,
-            timeoutMs: SELLER_MAP_TIMEOUT_MS,
-          }),
-      }),
-    ),
+    ...[
+      ViewSellerMapTotals,
+      OpenMapPostcode,
+      ViewMapFilters,
+      ListMapSellers,
+      ExportMapSellers,
+      ViewSellerMapCoverage,
+      ListMapPostcodes,
+      ExportMapPostcodes,
+    ].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        VIEWER_PERMISSIONS,
+        SELLER_MAP_SOURCE,
+        SELLERS_FACADE,
+        REPORTING_KPI_FACADE,
+        CATALOG_SELLER_OFFERS_FACADE,
+        CLOCK,
+        SHEET_WRITER,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        viewer: ViewerPermissions,
+        source: SellerMapSource,
+        sellers: SellersFacade,
+        reporting: ReportingKpiFacade,
+        catalog: CatalogSellerOffersFacade,
+        clock: Clock,
+        sheetWriter: SheetWriter,
+      ) =>
+        new type(gate, {
+          viewer,
+          source,
+          sellers,
+          reporting,
+          catalog,
+          clock,
+          sheetWriter,
+          timeoutMs: SELLER_MAP_TIMEOUT_MS,
+        }),
+    })),
     {
       provide: ViewAdminNow,
       inject: [

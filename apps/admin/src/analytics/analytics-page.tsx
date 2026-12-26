@@ -16,7 +16,12 @@ import { AdminShell } from '../server/admin-shell.tsx';
 import { requireSession, type AdminSession } from '../server/session.ts';
 import { localZone } from '../shared/format.ts';
 import { AnalyticsFrame } from './analytics-frame.tsx';
-import { analyticsNavId, maySeeAnalyticsPage, type AnalyticsPageId } from './pages.ts';
+import {
+  analyticsHref,
+  analyticsNavId,
+  maySeeAnalyticsPage,
+  type AnalyticsPageId,
+} from './pages.ts';
 
 export type AnalyticsSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -44,11 +49,14 @@ export async function renderAnalyticsShell({
   pageId,
   searchParams,
   defaultPeriod = DEFAULT_KPI_PERIOD,
+  sub,
   children,
 }: {
   readonly pageId: AnalyticsPageId;
   readonly searchParams: AnalyticsSearchParams;
   readonly defaultPeriod?: KpiPeriod;
+  /** The name of a page under this one: the page itself is then the crumb before it. */
+  readonly sub?: string;
   readonly children: (page: AnalyticsPageContext) => ReactNode;
 }) {
   const gate = await requireSession();
@@ -57,12 +65,16 @@ export async function renderAnalyticsShell({
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
   const { session } = gate;
-  const title = t(`nav.analytics.${pageId}`);
+  const pageName = t(`nav.analytics.${pageId}`);
+  const title = sub ?? pageName;
   const shell = {
     session,
     activeId: analyticsNavId(pageId),
     title,
-    trail: [{ label: t('nav.group.analytics') }],
+    trail: [
+      { label: t('nav.group.analytics') },
+      ...(sub === undefined ? [] : [{ label: pageName, href: analyticsHref(pageId) }]),
+    ],
   };
   if (!maySeeAnalyticsPage(pageId, session.permissionKeys)) {
     return (

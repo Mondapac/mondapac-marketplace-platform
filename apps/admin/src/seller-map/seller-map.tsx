@@ -16,9 +16,9 @@ import {
 } from 'react';
 import type { SellerMapConfig } from '../server/seller-map-config.ts';
 import { numberFormat } from '../shared/intl.ts';
-import { CircleLayer, StatusDot } from './circle-layer.tsx';
+import { CircleLayer, StatusDot, type CirclePaint } from './circle-layer.tsx';
 import { joinCircles, shares, splitView, spotsOf, type Circle, type Spot } from './circles.ts';
-import { DrawnMap, OpenedShape } from './drawn-map.tsx';
+import { DrawnMap, OpenedShape, originOf } from './drawn-map.tsx';
 import {
   boxesMeet,
   boxOfView,
@@ -30,8 +30,10 @@ import {
   type Shape,
   type View,
 } from './geo.ts';
+import type { PaintTone } from './layers.ts';
 import { MapboxMap } from './mapbox-map.tsx';
-import { sellersOf, type LngLat, type MapTotals } from './types.ts';
+import { CoverageRings, PaintLayer } from './paint-layer.tsx';
+import { sellersOf, type Box, type LngLat, type MapCoverage, type MapTotals } from './types.ts';
 import {
   fileOf,
   usePostcodeShapes,
@@ -74,9 +76,25 @@ export interface OpenedPlace {
   readonly centre: LngLat | null;
 }
 
+/** What a view paints in place of the circles by status. */
+export interface MapPaint {
+  /** The colour and the words of a postcode; null outside the service area. Absent: circles only. */
+  readonly postcodes?: {
+    readonly toneOf: (postcode: string) => PaintTone | null;
+    readonly titleOf: (postcode: string) => string;
+  };
+  /** Where there is no shape to paint; null: no circles at all. */
+  readonly circles: CirclePaint | null;
+  readonly coverage?: MapCoverage;
+  /** Stands under the map, in place of the statuses over it. */
+  readonly legend: ReactNode;
+}
+
 export interface SellerMapHandle {
   /** Puts the focus on the circle that holds a place, or on the map. */
   readonly focusCircle: (code: string | null) => void;
+  /** Moves the picture to a place, without opening it. */
+  readonly show: (centre: LngLat) => void;
 }
 
 function MapButton({
@@ -143,6 +161,7 @@ export function SellerMap({
   opened,
   busy,
   overlay,
+  paint = null,
   onOpen,
   onSplit,
 }: {
@@ -156,7 +175,9 @@ export function SellerMap({
   readonly busy: boolean;
   /** A message in place of circles, such as "No sellers yet". */
   readonly overlay: ReactNode;
-  readonly onOpen: (spot: Spot) => void;
+  /** Null: the sellers by status. */
+  readonly paint?: MapPaint | null;
+  readonly onOpen: (spot: Pick<Spot, 'kind' | 'code'>) => void;
   /** A joined circle was zoomed in on: nothing opened. */
   readonly onSplit: (circle: Circle) => void;
 }) {
@@ -173,7 +194,22 @@ export function SellerMap({
   const [failed, setFailed] = useState(false);
   const street = mapbox !== null && !failed;
 
+  // A painted service area is framed by its shapes: around the middles its edges would be cut off.
+  const paintedFile = usePostcodeShapes(
+    marketId,
+    paint?.postcodes === undefined ? [] : [fileOf(scope.region)],
+  ).get(fileOf(scope.region));
+  const paintedBox = useMemo(() => {
+    const postcodes = paint?.postcodes;
+    if (postcodes === undefined || paintedFile === undefined) return null;
+    const inside = paintedFile.filter(({ postcode }) => postcodes.toneOf(postcode) !== null);
+    return mainBox(inside.map(({ shape }) => shape));
+  }, [paint, paintedFile]);
+  const paintedKey = JSON.stringify(paintedBox);
+
   const home = useMemo((): View => {
+    const painted = JSON.parse(paintedKey) as Box | null;
+    if (painted !== null) return fitBox(painted, size, 16);
     const shapesOf = (region: string | null): Shape[] =>
       outlines.outlines
         .filter((outline) => region === null || outline.region === region)
@@ -183,7 +219,7 @@ export function SellerMap({
       scope.box ??
       ([-170, -55, 170, 70] as const);
     return fitBox(box, size, scope.level === 'area' ? 36 : 16);
-  }, [outlines, scope, size]);
+  }, [outlines, scope, size, paintedKey]);
   const motion = useMotion(home);
   const { view, show, moveTo } = motion;
   const [hint, setHint] = useState(false);
@@ -214,6 +250,8 @@ export function SellerMap({
     ...near,
     ...(opened === null ? [] : [fileOf(opened.region)]),
   ]);
+  const areaShapes = paint?.postcodes === undefined ? NOBODY : paintedFile;
+  const origin = useMemo(() => originOf(outlines), [outlines]);
   const borders = useMemo(
     () =>
       nearKey === ''
@@ -243,7 +281,10 @@ export function SellerMap({
     else moveTo(target);
   }, [target, scope, opened, show, moveTo]);
 
-  const spots = useMemo(() => spotsOf(totals), [totals]);
+  // Painted postcodes stand for their circles; without their shapes (a file that failed) the circles
+  // come back, and while the file is on its way there is neither.
+  const byCircle = paint === null || (paint.circles !== null && areaShapes?.length === 0);
+  const spots = useMemo(() => (byCircle ? spotsOf(totals) : []), [byCircle, totals]);
   // Joined by quarter steps of the zoom, so that a move of the map recounts nothing.
   const step = Math.floor(view.zoom * 4) / 4;
   const circles = useMemo(() => joinCircles(spots, step, reach), [spots, step, reach]);
@@ -259,6 +300,10 @@ export function SellerMap({
     focusCircle: (code) => {
       focused.current = { code, until: performance.now() + FOLLOW_MS };
       focusOn(code);
+    },
+    show: (centre) => {
+      frame.current?.focus();
+      moveTo({ centre, zoom: Math.max(view.zoom, NEAR_ZOOM - 1) });
     },
   }));
   // On the way back out the circle can join another and be gone: the focus goes on to that one.
@@ -292,7 +337,7 @@ export function SellerMap({
 
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface">
-      <Legend totals={totals} />
+      {paint === null ? <Legend totals={totals} /> : null}
       <div
         ref={frame}
         role="group"
@@ -319,6 +364,19 @@ export function SellerMap({
             size={size}
           />
         )}
+        {paint?.postcodes === undefined || areaShapes === undefined ? null : (
+          <PaintLayer
+            shapes={areaShapes}
+            origin={origin}
+            {...paint.postcodes}
+            view={view}
+            size={size}
+            onOpen={(code) => onOpen({ kind: 'postcode', code })}
+          />
+        )}
+        {paint?.coverage === undefined ? null : (
+          <CoverageRings coverage={paint.coverage} view={view} size={size} />
+        )}
         {openedShape === null ? null : <OpenedShape shape={openedShape} view={view} size={size} />}
         {street || overlay !== null
           ? null
@@ -342,6 +400,7 @@ export function SellerMap({
           opened={opened?.postcode ?? null}
           labels={!street}
           postcodeLabel={totals.settings.postcodeLabel}
+          paint={paint?.circles ?? null}
           onPick={(circle) => {
             const [first] = circle.members;
             const next = circle.members.length === 1 ? null : splitView(circle, view, reach);
@@ -388,8 +447,9 @@ export function SellerMap({
           {t('street-map-failed')}
         </p>
       ) : null}
+      {paint === null ? null : <div className="border-t border-line px-3 py-2">{paint.legend}</div>}
       <p className="border-t border-line px-3 py-2 text-xs text-fg-muted">
-        {t('credit')}
+        {byCircle ? t('credit') : t('credit-shapes')}
         {outlines.attribution === null
           ? null
           : ` ${t('credit-boundaries', { source: outlines.attribution })}`}

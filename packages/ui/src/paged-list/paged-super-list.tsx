@@ -105,6 +105,22 @@ export function pagedQueryString<Row>(
   return params.toString();
 }
 
+/** The same query as the body of a list with `postBody`: the page numbers are numbers. */
+export function pagedQueryBody<Row>(
+  config: Pick<PagedListConfig<Row>, 'tabs' | 'tabParam' | 'tabParams' | 'search' | 'postBody'>,
+  query: PagedQuery,
+  paging: ListPagingMode,
+  dates?: PagedDateRanges,
+): Record<string, unknown> {
+  const params = new URLSearchParams(pagedQueryString(config, query, paging, dates));
+  return {
+    ...config.postBody,
+    ...Object.fromEntries(params),
+    page: query.page,
+    pageSize: PAGE_SIZE,
+  };
+}
+
 /**
  * One page-numbered super list of the Catalogue (views, search, filter panel with chips, sort,
  * column picker, row selection with "select all matching", Bulk action with Export, page numbers
@@ -137,6 +153,7 @@ export function PagedSuperList<Row>({
   onSelectionDropped,
   csrfToken,
   dateRange,
+  initial,
   runtime,
 }: {
   readonly config: PagedListConfig<Row>;
@@ -172,6 +189,8 @@ export function PagedSuperList<Row>({
    * needed when `fields` has a field with `range`.
    */
   readonly dateRange?: (preset: string) => PagedInstantRange | null;
+  /** What the list opens with when a page links to it (a tab, a filter, a sort); read once. */
+  readonly initial?: Partial<PagedQuery>;
   /** The panel's translations, locale and relay call (the kit does not know the panel's i18n). */
   readonly runtime: PagedListRuntime;
 }) {
@@ -193,7 +212,7 @@ export function PagedSuperList<Row>({
     forgetSaved,
     reset,
   } = useSuperListQuery<PagedQuery>({
-    defaultQuery: defaults,
+    defaultQuery: { ...defaults, ...initial },
     forView: (view) => ({ ...defaults, tab: view }),
     withView: (current, view) => ({ ...current, tab: view, page: 1 }),
     searchOf: (current) => current.q,
@@ -253,10 +272,18 @@ export function PagedSuperList<Row>({
       const ticket = ++latest.current;
       setLoading(true);
       setFailure(null);
-      const result = await callApi<PagedAnswer<Row>>(
-        'GET',
-        `${config.endpoint}?${pagedQueryString(config, asked, paging, datesRef.current)}`,
-      );
+      const result =
+        config.postBody === undefined
+          ? await callApi<PagedAnswer<Row>>(
+              'GET',
+              `${config.endpoint}?${pagedQueryString(config, asked, paging, datesRef.current)}`,
+            )
+          : await callApi<PagedAnswer<Row>>(
+              'POST',
+              config.endpoint,
+              pagedQueryBody(config, asked, paging, datesRef.current),
+              csrfToken,
+            );
       if (ticket !== latest.current) return;
       setLoading(false);
       if (!result.ok) {
@@ -273,7 +300,7 @@ export function PagedSuperList<Row>({
       seenVersion.current = version;
       onAnswerRef.current?.(result.body);
     },
-    [config, paging],
+    [config, paging, csrfToken],
   );
 
   const queryNow = useRef(query);
@@ -425,7 +452,10 @@ export function PagedSuperList<Row>({
   // list; a tab or a sort on its own is a view, not a filter.
   const filtered = chips.length > 0;
   const sortChanged = query.sort !== defaults.sort || query.direction !== defaults.direction;
-  const canSave = saved !== null && savedId === null && filtered;
+  const canSave =
+    saved !== null &&
+    savedId === null &&
+    chips.some(({ key }) => key !== 'search' || config.search?.saved !== false);
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
@@ -458,10 +488,31 @@ export function PagedSuperList<Row>({
     const work = (async () => {
       let response: Response;
       try {
-        response = await fetch(`/api/${config.exportEndpoint}?${params.toString()}`, {
-          credentials: 'same-origin',
-          cache: 'no-store',
-        });
+        response =
+          config.postBody === undefined
+            ? await fetch(`/api/${config.exportEndpoint}?${params.toString()}`, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+              })
+            : await fetch(`/api/${config.exportEndpoint}`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {
+                  'content-type': 'application/json',
+                  'x-csrf-token': csrfToken ?? '',
+                },
+                body: JSON.stringify({
+                  ...config.postBody,
+                  ...Object.fromEntries(params),
+                  // As lists: one value holds no comma of its own.
+                  ...Object.fromEntries(
+                    ['ids', 'columns'].flatMap((key) =>
+                      params.has(key) ? [[key, params.get(key)!.split(',')]] : [],
+                    ),
+                  ),
+                }),
+              });
       } catch {
         throw new Error(t('export.unavailable'));
       }
@@ -564,7 +615,9 @@ export function PagedSuperList<Row>({
 
   const savedSummary = [
     ...(query.tab === config.tabs[0] ? [] : [t(`tab.${query.tab}`)]),
-    ...chips.map((chip) => chip.label),
+    ...chips
+      .filter(({ key }) => key !== 'search' || config.search?.saved !== false)
+      .map((chip) => chip.label),
     ...(sortChanged && sort !== undefined
       ? [ts('saved.summary-sort', { field: t(`sort.field.${sort.id}`) })]
       : []),

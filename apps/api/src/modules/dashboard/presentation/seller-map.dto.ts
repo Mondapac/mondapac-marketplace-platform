@@ -107,6 +107,12 @@ export class MapSellersRequest {
   areaCode?: string;
 }
 
+export class SellerMapCoverageBody {
+  @ApiProperty({ enum: ['km', 'mi'] }) unit!: string;
+  @ApiProperty() near!: number;
+  @ApiProperty() far!: number;
+}
+
 export class SellerMapFilterRegionBody {
   @ApiProperty({ example: 'QLD' }) code!: string;
   @ApiProperty({ example: 'Queensland' }) name!: string;
@@ -122,6 +128,13 @@ export class SellerMapFiltersBody {
     description: 'Null without `sellers.business-details.view`: no filter by postcode.',
   })
   postcodeLabel!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null as `postcodeLabel`, and while the councils are not known.',
+  })
+  councilLabel!: string | null;
+  @ApiProperty({ type: SellerMapCoverageBody }) coverage!: SellerMapCoverageBody;
   @ApiProperty({
     enum: MAP_STATUSES,
     isArray: true,
@@ -142,6 +155,8 @@ export const sellerMapFiltersBody = (options: MapFilterOptions): SellerMapFilter
   regionLabel: options.regionLabel,
   regions: options.regions.map(({ code, name }) => ({ code, name })),
   postcodeLabel: options.postcodeLabel,
+  councilLabel: options.councilLabel,
+  coverage: { ...options.coverage },
   statuses: [...options.statuses],
   reasons: [...options.reasons],
   mapboxEnabled: options.mapboxEnabled,
@@ -188,7 +203,7 @@ export class SellerMapFiguresBody {
   money!: SellerMapMoneyBody | null;
 }
 
-const CENTRE: ApiPropertyOptions = {
+export const CENTRE: ApiPropertyOptions = {
   type: [Number],
   nullable: true,
   description: '[longitude, latitude] of the place, never of a shop.',
@@ -202,15 +217,16 @@ export class SellerMapRowBody extends SellerMapFiguresBody {
   @ApiProperty(CENTRE) centre!: readonly [number, number] | null;
 }
 
+export const COUNCIL_NAME: ApiPropertyOptions = {
+  type: String,
+  nullable: true,
+  description: 'The name of its council; null while the Market\u2019s councils are not known.',
+};
+
 export class SellerMapPostcodeRowBody extends SellerMapFiguresBody {
   @ApiProperty() postcode!: string;
+  @ApiProperty(COUNCIL_NAME) council!: string | null;
   @ApiProperty(CENTRE) centre!: readonly [number, number] | null;
-}
-
-export class SellerMapCoverageBody {
-  @ApiProperty({ enum: ['km', 'mi'] }) unit!: string;
-  @ApiProperty() near!: number;
-  @ApiProperty() far!: number;
 }
 
 export class SellerMapSettingsBody {
@@ -328,6 +344,14 @@ export class SellerMapTotalsBody {
       'Null without `sellers.business-details.view`.',
   })
   postcodes!: SellerMapPostcodeRowBody[] | null;
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      'Every postcode with a shape of the service area, with or without a seller. Null above an area ' +
+      'and without `sellers.business-details.view`.',
+  })
+  areaPostcodes!: string[] | null;
   @ApiProperty({
     type: SellerMapReasonsBody,
     nullable: true,
@@ -461,11 +485,13 @@ export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBod
     postcodesWithSeller: totals.postcodesWithSeller,
     postcodesInScope: totals.postcodesInScope,
     postcodes:
-      totals.postcodes?.map(({ postcode, centre, ...figures }) => ({
+      totals.postcodes?.map(({ postcode, council, centre, ...figures }) => ({
         postcode,
+        council,
         centre,
         ...figuresBody(figures, currency),
       })) ?? null,
+    areaPostcodes: totals.areaPostcodes === null ? null : [...totals.areaPostcodes],
     whyNotSelling: reasonsBody(totals.whyNotSelling),
   };
 }

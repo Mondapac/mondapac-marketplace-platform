@@ -14,7 +14,14 @@ describe('the address of the seller map', () => {
       `/analytics/seller-map?period=custom&from=2026-12-01&to=2026-12-24&region=ZR&area=zed-city&activity=${ACTIVITY}`,
     );
     const back = mapAddressOf(new URL(href, 'http://panel.test').searchParams);
-    expect(back).toEqual({ place: zed, activityId: ACTIVITY });
+    expect(back).toEqual({ place: zed, activityId: ACTIVITY, view: 'activity' });
+  });
+
+  it('keeps the view, and leaves out the first one', () => {
+    const href = mapHref(zed, null, { id: '7d' }, 'coverage');
+    expect(href).toContain('view=coverage');
+    expect(mapAddressOf(new URL(href, 'http://panel.test').searchParams).view).toBe('coverage');
+    expect(mapHref(zed, null, { id: '7d' }, 'activity')).not.toContain('view');
   });
 
   it('tells the country from no level at all', () => {
@@ -29,8 +36,9 @@ describe('the address of the seller map', () => {
       area: '../x',
       activity: '1',
       postcode: 'Z1',
+      view: 'profit',
     });
-    expect(mapAddressOf(params)).toEqual({ place: null, activityId: null });
+    expect(mapAddressOf(params)).toEqual({ place: null, activityId: null, view: 'activity' });
   });
 });
 

@@ -4,6 +4,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { numberFormat } from '../shared/intl.ts';
 import { shares, type Circle, type Tone } from './circles.ts';
 import { project, type Size, type View } from './geo.ts';
+import type { PaintTone } from './layers.ts';
+import { PaintedCircle } from './paint-layer.tsx';
 import type { SellingState } from './types.ts';
 
 /** The colour of each status, on the ring and in the legend. */
@@ -67,6 +69,11 @@ function Ring({ circle, selling }: { readonly circle: Circle; readonly selling: 
   ));
 }
 
+export interface CirclePaint {
+  readonly toneOf: (codes: readonly string[]) => PaintTone;
+  readonly textOf: (codes: readonly string[]) => string;
+}
+
 /**
  * The circles as buttons over the picture, largest first in the tab order. One place opens; several
  * joined ones zoom in until they split. Only those in view are there, so Tab never moves the page.
@@ -80,6 +87,7 @@ export function CircleLayer({
   opened,
   labels,
   postcodeLabel,
+  paint,
   onPick,
 }: {
   readonly circles: readonly Circle[];
@@ -94,6 +102,8 @@ export function CircleLayer({
   readonly labels: boolean;
   /** The Market's own word for a postcode. */
   readonly postcodeLabel: string;
+  /** Another colour and words than the status of the sellers: the Sales view. */
+  readonly paint: CirclePaint | null;
   readonly onPick: (circle: Circle) => void;
 }) {
   const t = useTranslations('analytics.seller-map');
@@ -114,14 +124,20 @@ export function CircleLayer({
       .filter((part) => part.count > 0)
       .map((part) => `${t(`status.${part.tone}`)} ${count(part.count)}`)
       .join(', ');
-    const label = t('circle.label', { place, sellers: circle.sellers, parts });
+    const codes = circle.members.map((member) => member.code);
+    const tone = paint?.toneOf(codes) ?? null;
+    const label =
+      paint === null
+        ? t('circle.label', { place, sellers: circle.sellers, parts })
+        : t('circle.paint', { place, text: paint.textOf(codes) });
     const isOpen = opened !== null && circle.members.some((member) => member.code === opened);
     const half = circle.radius + 5;
     return (
       <button
         key={circle.key}
         type="button"
-        data-circle={circle.members.map((member) => member.code).join(' ')}
+        data-circle={codes.join(' ')}
+        {...(tone === null ? {} : { 'data-paint': tone })}
         aria-label={label}
         title={label}
         {...(isOpen ? { 'aria-current': 'true' as const } : {})}
@@ -154,10 +170,16 @@ export function CircleLayer({
               strokeDasharray="3 2.5"
             />
           ) : null}
-          <Ring circle={circle} selling={selling} />
-          <text y={4} textAnchor="middle" className="fill-fg text-xs font-bold tabular-nums">
-            {count(circle.sellers)}
-          </text>
+          {tone === null ? (
+            <>
+              <Ring circle={circle} selling={selling} />
+              <text y={4} textAnchor="middle" className="fill-fg text-xs font-bold tabular-nums">
+                {count(circle.sellers)}
+              </text>
+            </>
+          ) : (
+            <PaintedCircle tone={tone} radius={circle.radius} />
+          )}
         </svg>
         {labels && single && first!.kind !== 'postcode' ? (
           <span
