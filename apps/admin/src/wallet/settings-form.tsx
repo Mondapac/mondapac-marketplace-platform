@@ -20,7 +20,7 @@ import {
   useDelayedLoading,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi } from '../api/client.ts';
 import { useChangeHistory, useWinnerTitle } from '../settings/last-changed.tsx';
@@ -58,9 +58,12 @@ const TONE: Readonly<Record<WalletState, BadgeTone>> = {
 export function SettingsForm({
   canManage,
   csrfToken,
+  limits,
 }: {
   readonly canManage: boolean;
   readonly csrfToken: string;
+  /** The section of the wallet's numbers, and its dialogs, which stay outside the page's form. */
+  readonly limits?: { readonly section: ReactNode; readonly overlay: ReactNode };
 }) {
   const t = useTranslations('wallet');
   const root = useTranslations();
@@ -294,7 +297,12 @@ export function SettingsForm({
     <SettingsPage
       title={title}
       lastChanged={changeHistory.line}
-      overlay={changeHistory.drawer}
+      overlay={
+        <>
+          {changeHistory.drawer}
+          {limits?.overlay}
+        </>
+      }
       banner={
         banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
@@ -351,6 +359,7 @@ export function SettingsForm({
           />
         </div>
       </SettingsSection>
+      {limits?.section}
       {/* Changing the state is the page's one change: the save bar's "Review change" opens its
           confirmation (and then the code), so it stays in the danger zone without a button. */}
       <SettingsSection

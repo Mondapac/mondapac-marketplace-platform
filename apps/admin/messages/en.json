@@ -17883,6 +17883,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
+      "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a number changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a number changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a customer wallet number}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -18221,6 +18222,11 @@
         "credit": {
           "issue": "issue store credit",
           "approve": "decide a credit request"
+        },
+        "limit": {
+          "change": "change this customer wallet number",
+          "approve": "approve this change of a customer wallet number",
+          "cancel": "cancel this change of a customer wallet number"
         }
       },
       "ordering": {
@@ -18777,6 +18783,40 @@
       "approve-dialog": {},
       "reject-dialog": {},
       "notice": {}
+    },
+    "limits": {
+      "title": "Limits and times",
+      "description": "The numbers behind store credit in this Market. Some changes start 72 hours after they are confirmed, so there is time to cancel a mistake.",
+      "setting": {
+        "balance-cap": {
+          "name": "Most credit one customer can hold",
+          "help": "New credit that would go over it is refused. A customer who has more keeps it."
+        },
+        "promo-expiry-months": {
+          "name": "Promotional credit lasts",
+          "help": "For credit given after the change. Credit a customer already has keeps its date."
+        },
+        "admin-issue-cap": {
+          "name": "Most credit an admin gives alone, each time",
+          "help": "A larger credit needs a second admin. At zero, every credit does."
+        },
+        "admin-daily-cap": {
+          "name": "Most credit an admin gives alone, each day",
+          "help": "Anything over it that day needs a second admin."
+        },
+        "request-expiry-days": {
+          "name": "Time to decide a credit request",
+          "help": "After it, the request expires and no credit is given."
+        },
+        "expiring-soon-days": {
+          "name": "Show credit as expiring soon",
+          "help": "How long before the end a customer sees that credit is about to expire."
+        },
+        "spend-confirm-above": {
+          "name": "Confirm spending above",
+          "help": "A customer who spends more store credit than this in 24 hours confirms it with a code. At zero, every time."
+        }
+      }
     }
   },
   "disputes": {
@@ -33251,8 +33291,13 @@
       },
       "settings-wallet": {
         "title": "Customer wallet",
-        "about": "Controls store credit for every customer in this Market.",
-        "good": [],
+        "about": "Controls store credit for every customer in this Market: whether it can be used, and its limits and times.",
+        "good": [
+          "A higher limit, and any change of how long promotional credit lasts, starts 72 hours after it is confirmed. A lower limit is in force at once.",
+          "A higher limit for what an admin gives alone also needs a second Platform Administrator. The 72 hours start with that approval.",
+          "Every change needs a reason and a code from your authenticator app. All admins who can see this page get a notification.",
+          "Until a scheduled change starts, a Platform Administrator can cancel it: use View in its row."
+        ],
         "related": [
           {
             "label": "Store credit",
@@ -35378,7 +35423,8 @@
       "platform-import-finished": "A product import finished",
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
-      "mail-text-changed": "The text of an email was changed"
+      "mail-text-changed": "The text of an email was changed",
+      "wallet-limit-changed": "A customer wallet number changed"
     }
   },
   "emergency-stop": {
@@ -43016,6 +43062,117 @@
         "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
         "action": "Open amounts by area"
       }
+    }
+  },
+  "limits": {
+    "loading": "Loading the limits",
+    "load-failed": "The numbers could not be loaded.",
+    "retry": "Try again",
+    "col": {
+      "setting": "Setting",
+      "now": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "actions": "Actions"
+    },
+    "starting-value": "Starting value",
+    "none": "None",
+    "next": "{amount} from {when}",
+    "needs-approval": "Needs a second admin",
+    "change-button": "Change",
+    "change-of": "Change: {name}",
+    "pending-button": "View",
+    "pending-of": "View the next change: {name}",
+    "unit": {
+      "days": "{count, plural, one {# day} other {# days}}",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "count": "{count, number}"
+    },
+    "close": "Close",
+    "reload": "Load again",
+    "reason": "Reason",
+    "reason-help": "Other admins see it in the history.",
+    "reason-short": "Write at least {min} characters.",
+    "reason-long": "Write at most {max} characters.",
+    "code-note": "Next, a code from your authenticator app. It works for this change only.",
+    "change": {
+      "title": "Change: {name}",
+      "field": {
+        "money": "New amount ({currency})",
+        "days": "New number of days",
+        "months": "New number of months",
+        "points": "New number of points",
+        "bps": "New rate (%)",
+        "count": "New number"
+      },
+      "range": "From {min} to {max}.",
+      "amount": {
+        "required": "Enter the new value.",
+        "format": "Enter a number, for example 25.",
+        "range": "Enter a value from {min} to {max}.",
+        "unchanged": "This is the value in force. Enter another one.",
+        "currency": "The currency of this Market cannot be shown, so nothing can be changed."
+      },
+      "effect": {
+        "at-once": "This change is in force at once.",
+        "waits": "This change starts {hours} hours after you confirm it. Until then any Platform Administrator can cancel it.",
+        "second-admin": "A second Platform Administrator has to approve this change. It starts {hours} hours after the approval."
+      },
+      "confirm": {
+        "at-once": "Change now",
+        "waits": "Schedule change",
+        "second-admin": "Ask for approval"
+      },
+      "done": {
+        "at-once": "Changed: {name}",
+        "waits": "Change scheduled: {name}",
+        "second-admin": "Waits for a second admin: {name}"
+      }
+    },
+    "pending": {
+      "title": "Next change: {name}",
+      "new": "New value",
+      "starts": "Starts",
+      "starts-after-approval": "{hours} hours after a second admin approves it",
+      "asked": "Asked for by",
+      "who-when": "{who}, {when}",
+      "approved": "Approved by",
+      "approve": "Approve",
+      "approve-done": "Approved: {name}",
+      "cancel": "Cancel this change",
+      "cancel-title": "Cancel the change: {name}?",
+      "cancel-body": "The value stays {amount}. To try again, an admin has to ask for a new change.",
+      "cancel-reason": "Reason for cancelling",
+      "cancel-done": "Change cancelled: {name}",
+      "back": "Back"
+    },
+    "history": {
+      "open": "View history of these numbers",
+      "title": "History of these numbers",
+      "empty-body": "When an admin changes one of these numbers, the change shows up here.",
+      "approved": "Approved by {who}, {when}",
+      "starts": "Starts {when}",
+      "started": "In force from {when}",
+      "cancelled": "Cancelled by {who}, {when}. Reason: {reason}",
+      "state": {
+        "cancelled": "Cancelled",
+        "waiting": "Needs a second admin",
+        "scheduled": "Scheduled"
+      }
+    },
+    "error": {
+      "invalid": "The change was refused. Check the value and the reason, then try again.",
+      "changed": "Another admin changed this meanwhile. Nothing was saved. Load the page again to see it.",
+      "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
+      "second-admin-required": "You asked for this change, so another Platform Administrator has to approve it.",
+      "second-admin-waiting": "A second admin is needed. You or the admin who asked do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
+      "second-admin-missing": "This change needs a second admin, and fewer than two Platform Administrators count. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
+      "unavailable": "This is not available right now. Nothing was saved. Try again shortly.",
+      "denied": "Your role cannot do this.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "unknown": "Something went wrong. Try again."
     }
   }
 }
