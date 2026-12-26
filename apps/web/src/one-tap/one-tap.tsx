@@ -189,7 +189,8 @@ export function OneTap({
       // Always finished, whatever happened here meanwhile. `session.exists`: somebody logged in
       // meanwhile, in another tab.
       if (result.kind === 'ok' && result.value === 'signed-in') return loggedIn(creating, creating);
-      if (result.kind === 'invalid' && result.code === 'session.exists') return loggedIn(false, creating);
+      if (result.kind === 'invalid' && result.code === 'session.exists')
+        return loggedIn(false, creating);
       const again =
         creating && (result.kind === 'failed' || result.kind === 'throttled')
           ? problemOf(result)
