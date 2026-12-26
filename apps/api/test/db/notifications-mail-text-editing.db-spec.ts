@@ -127,8 +127,10 @@ describe.each(TEST_MARKETS)('editing mail texts in market %s (database)', (code)
       text: words('One'),
     });
     expect(await unit(() => texts.revision(other, row.id, 1), other)).toBeNull();
-    const changedUpTo = (revision: number, from = market) =>
-      unit(() => texts.lastMeaningChange(from, row.id, revision), from);
+    const base = words('One').baseFingerprint;
+    const changedUpTo = (revision: number, from = market, own = base) =>
+      unit(() => texts.lastMeaningChange(from, row.id, revision, own), from);
+    expect(await changedUpTo(1, market, '0123456789ff')).toBe(1);
     expect([await changedUpTo(3), await changedUpTo(1), await changedUpTo(3, other)]).toEqual([
       2, 0, 0,
     ]);

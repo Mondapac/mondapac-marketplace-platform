@@ -177,10 +177,11 @@ without states.
 - **How the event is followed** (`mail-text-translations-flow.ts`). The subscriber `notifications.mail-text-translations` reads the row
   as it is now, finds the last `meaning-changed` revision, and hands `languages.syncMailText` the words in force of every unlocked part, the revision and
   `sameMeaningSince`. The job `notifications.follow-mail-texts` does it for every published text when a worker starts and
-  daily: it catches up on texts from before this release, on lost events, and on texts that a release put in or out of force.
+  hourly: it catches up on texts from before this release, on lost events, and on texts that a release put in or out of force.
   Repeated, late and unordered deliveries end in the same state.
   During a deploy nothing is kept by mistake: `languages` refuses (`older-release`, `catalogue-behind`, the event is tried again) until its keys are exactly those of
-  the worker's release, and a text published against another default than the worker's counts as a changed meaning.
+  the worker's release, and a text published against another default than the worker's counts as a changed meaning, and so does a reset of one.
+  In the first minute of a release the job may log `catalogue-behind` as failed: it tries again after the key sync.
 - **What happens to the translations**: a part whose words did not change keeps its translation. For the others, "meaning changed"
   makes them Changed. Small fixes alone since the followed revision move them to the new fingerprint in their status (revision action
   `follow`, by the system), after the checks of a save. A text already Changed is never revived. The return to
@@ -254,6 +255,7 @@ without states.
 6. Do not change a part's English without a look at `body-carry-over.spec.ts`: its fingerprints are those of the old
    bodies, and an environment that has not synced yet needs them. Once every environment runs this release, the
    carry-over can go (FE-20261225-mail-body-carry-over-removal).
+7. A mail that leaves `TRANSLATED_MAILS` but stays in the code: return it to its default first, or an added paragraph keeps its key.
 
 ## Known limits
 

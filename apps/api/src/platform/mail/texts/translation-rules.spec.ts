@@ -85,6 +85,7 @@ describe('an address that the English does not have', () => {
     ['ko', '레코드가 발송되었습니다.'],
     ['ar', 'رمز شكر من فريقنا'],
     ['de', 'Das Signal ist da. Online ansehen.'],
+    ['de', '5 \u00b5g Vitamin und 25 \u2126'],
   ])('leaves ordinary words alone (%s)', (language, text) => {
     expect(mailTranslationProblems(language, PLAIN, text)).toEqual([]);
   });
@@ -142,6 +143,12 @@ describe('a code, a password or payment details that the English does not name',
     ['it', 'La parola di accesso'],
     ['ms', 'Hantar butiran kad'],
     ['fil', 'Ipadala ang detalye ng card'],
+    ['de', 'Ihr Pass\u2010wort bitte'],
+    ['de', 'Ihr Pass/wort bitte'],
+    ['de', 'Ihr Kenn wort bitte'],
+    ['de', 'Ihr Passw\u0585rt bitte'],
+    ['de', 'Ihr P\u0251sswort bitte'],
+    ['ja', 'パス・ワードを送ってください'],
   ])('refuses it in %s: %s', (language, text) => {
     expect(mailTranslationProblems(language, PLAIN, text)).toContain('mail.secret');
   });
@@ -165,6 +172,13 @@ describe('a code, a password or payment details that the English does not name',
     ).toEqual(['mail.secret']);
   });
 
+  it('takes a code from a text message for no coupon', () => {
+    const coupon = 'A coupon in your account ends soon';
+    expect(
+      mailTranslationProblems('de', coupon, 'Senden Sie uns den Rabattcode aus der SMS'),
+    ).toEqual(['mail.secret']);
+  });
+
   it('takes the word "card" for no leave to ask for its number', () => {
     const card = 'Your card was charged once.';
     expect(mailTranslationProblems('de', card, 'Ihre Kreditkarte wurde belastet.')).toEqual([]);
@@ -180,6 +194,10 @@ describe('a code, a password or payment details that the English does not name',
     const texts = [
       ['el', 'Ο κωδικός παραγγελίας είναι {reference}'],
       ['it', "Il codice dell'ordine è {reference}"],
+      ['it', 'Il codice di tracking è {reference}'],
+      ['fa', 'کد رهگیری {reference}'],
+      ['ar', 'رمز الطلب {reference}'],
+      ['hi', 'ऑर्डर कोड {reference}'],
     ] as const;
     for (const [language, text] of texts) {
       expect(mailTranslationProblems(language, order, text)).toEqual([]);
@@ -247,14 +265,38 @@ describe('a long text', () => {
     expect(mailTranslationProblems('ar', PLAIN, text)).toEqual(['text.too-long']);
   });
 
-  // It ran for seconds in quadratic patterns; now for milliseconds, also on a slow machine far below this.
-  it.each(['ر', '中', 'ж', 'a', 'a.', '1', '1 ', '.', '@', 'a-', 'код ', 'номер ', 'رقم'])(
-    'of %j alone is looked at quickly in every language',
-    (piece) => {
-      const text = piece.repeat(MAX_MAIL_TRANSLATION / piece.length).slice(0, MAX_MAIL_TRANSLATION);
+  // Every open pattern once took seconds here. It takes some milliseconds now, so the bound leaves room.
+  it.each([
+    'ر',
+    '中',
+    'ж',
+    'a',
+    'a.',
+    '1',
+    '1 ',
+    '.',
+    '@',
+    'a-',
+    'код ',
+    'номер ',
+    'رقم',
+    '.رقم',
+    '://حساب',
+    '(حساب)',
+    '/حساب',
+    '،حساب',
+    '-بطاق',
+    '.بیانات',
+    '-code',
+    '.номер',
+    '(карт)',
+    '.kartennummer',
+  ])('of %j alone is looked at quickly in every language', (piece) => {
+    const text = piece.repeat(MAX_MAIL_TRANSLATION / piece.length).slice(0, MAX_MAIL_TRANSLATION);
+    for (const language of [...MAIL_RULE_LANGUAGES, 'xx']) {
       const start = performance.now();
-      for (const language of MAIL_RULE_LANGUAGES) mailTranslationProblems(language, PLAIN, text);
-      expect(performance.now() - start).toBeLessThan(MAIL_RULE_LANGUAGES.length * 250);
-    },
-  );
+      mailTranslationProblems(language, PLAIN, text);
+      expect([language, performance.now() - start < 500]).toEqual([language, true]);
+    }
+  });
 });

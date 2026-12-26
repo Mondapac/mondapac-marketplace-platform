@@ -116,7 +116,7 @@ function bringsAddress(language: string, english: string, text: string): boolean
         .replace(TIME_RANGE, 'x')
         .replace(DOTTED_RANGE, (range) => (hasHours ? 'x' : range))
         .replace(WHOLE_DATE, (date, one?: string, other?: string) =>
-          new RegExp(`\\b${one ?? other}\\b`, 'u').test(own) ? 'x' : date,
+          new RegExp(`\\b${one ?? other}\\b`, 'u').test(own) ? ' ' : date,
         )
         .replace(JOINED_GROUPS, '')
         .match(LONG_NUMBER) ?? []
@@ -160,10 +160,12 @@ const COUPON_CODES = new RegExp(
   ].join('|'),
   'gu',
 );
+/** A code that came by text message is neither. */
+const TEXT_MESSAGE = /sms|смс|پیامک|رسالة نصیة|短信|簡訊|문자|एसएमएस/u;
 /** The number of an order is a "code" in some languages, where the English says "order number". */
 const ORDER_NUMBER = /\b(?:order|tracking|reference) numbers?\b/iu;
 const ORDER_CODES =
-  /κωδικ[α-ω]* (?:της )?(?:παραγγελι|αποστολ|παρακολουθησ)[α-ω]*|codic[ei] (?:dell['\u2019]|di )?(?:ordine|spedizione|tracciamento)|код[а-я]* (?:заказа|отслеживания)/gu;
+  /κωδικ[α-ω]* (?:της )?(?:παραγγελι|αποστολ|παρακολουθησ)[α-ω]*|codic[ei] (?:dell['\u2019]|di )?(?:ordine|spedizione|tracciamento|tracking)|کد (?:رهگیری|پیگیری|سفارش)|(?:ال)?رمز (?:ال)?(?:طلب|تتبع)|(?:ऑर्डर|ट्रैकिंग) कोड|код[а-я]* (?:заказа|отслеживания)/gu;
 
 interface SecretWords {
   /** Any of these named by the English allows the words. */
@@ -274,7 +276,7 @@ const SECRET_WORDS: Readonly<Record<string, readonly SecretWords[]>> = {
     words('card', 'kad (?:bank|kredit|debit)'),
   ],
   de: [
-    words('password', 'passwort\\S*|passworter\\S*|kennwort\\S*|zugangsdaten|anmeldedaten'),
+    words('password', 'passwort\\S*|passworter\\S*|kenn ?wort\\S*|zugangsdaten|anmeldedaten'),
     words('code', '\\S*codes?|geheimzahl\\S*|tan|geheimnummer'),
     words(
       'payment',
@@ -316,13 +318,15 @@ interface SecretMatcher {
   readonly kinds: readonly SecretKind[];
   readonly pattern: RegExp;
 }
+/** `\\S` in a list is a sign of a word. With punctuation in it every sign would be a new start: seconds, not ms. */
+const inWords = (list: string): string => list.replaceAll('\\S', '[\\p{L}\\p{M}\\p{N}]');
 const wholeWord = (list: string): string =>
-  `(?<![\\p{L}\\p{M}\\p{N}])(?:${list})(?![\\p{L}\\p{M}\\p{N}])`;
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:${inWords(list)})(?![\\p{L}\\p{M}\\p{N}])`;
 const matchersOf = (language: string, own: readonly SecretWords[]): readonly SecretMatcher[] => [
   ...BORROWED.map(({ kinds, words: list }) => ({
     kinds,
     // "PIN码": beside a letter of another script a borrowed word is still a word.
-    pattern: new RegExp(`(?<![a-z0-9])(?:${list})(?![a-z0-9])`, 'u'),
+    pattern: new RegExp(`(?<![a-z0-9])(?:${inWords(list)})(?![a-z0-9])`, 'u'),
   })),
   ...own.map(({ kinds, words: list }) => ({
     kinds,
@@ -351,12 +355,16 @@ const withoutDigitLetters = (text: string): string =>
     return DIGIT_LETTERS.find(({ script }) => script.test(beside))?.letters[digit] ?? digit;
   });
 
+/** Scripts and phonetic letters that no language of the platform writes, and that look like Latin ones. */
+const LOOKALIKES =
+  /[\p{Script=Armenian}\p{Script=Cherokee}\p{Script=Coptic}\p{Script=Georgian}\p{Script=Lisu}\u0250-\u02af\u1d00-\u1dbf]/u;
 /** Letters that look like those of the language and are not: "Pаsswort" with a Cyrillic а. */
 function mixesScripts(language: string, text: string): boolean {
   const foreign = [
     ...(language === 'ru' ? [] : [/\p{Script=Cyrillic}/u]),
     ...(language === 'el' ? [] : [/\p{Script=Greek}/u]),
   ];
+  if (LOOKALIKES.test(text)) return true;
   // A language without a list: only a word that mixes them.
   if (MATCHERS.has(language) && foreign.some((script) => script.test(text))) return true;
   return (text.match(/[\p{L}\p{M}]+/gu) ?? []).some(
@@ -373,17 +381,20 @@ function readingsOf(language: string, text: string): readonly string[] {
   return [
     text,
     joined,
-    joined.replace(/(?<=\p{L})[-_.*'\u2019\u00b7]+(?=\p{L})/gu, ''),
+    joined.replace(/(?<=\p{L})[\p{Pd}_.*'\u2019\u00b7\u30fb/]+(?=\p{L})/gu, ''),
     ...(UNSPACED.includes(language) ? [text.replace(/\s/gu, '')] : []),
   ];
 }
 
 function bringsSecret(language: string, english: string, text: string): boolean {
   const own = english.replace(SLOT, ' ');
-  let plain = folded(text.replace(SLOT, ' '));
+  // The signs for micro and ohm are no Greek words.
+  let plain = folded(text.replace(SLOT, ' ').replace(/[\u00b5\u2126]/gu, ' '));
   if (mixesScripts(language, plain)) return true;
-  if (COUPON.test(own)) plain = plain.replace(COUPON_CODES, ' ');
-  if (ORDER_NUMBER.test(own)) plain = plain.replace(ORDER_CODES, ' ');
+  if (!TEXT_MESSAGE.test(plain)) {
+    if (COUPON.test(own)) plain = plain.replace(COUPON_CODES, ' ');
+    if (ORDER_NUMBER.test(own)) plain = plain.replace(ORDER_CODES, ' ');
+  }
   const readings = readingsOf(language, plain);
   // A language without a list is read with every list: refused too often, never too seldom.
   const matchers = MATCHERS.get(language) ?? [...MATCHERS.values()].flat();

@@ -69,8 +69,9 @@ export function mailTextSubscriptions(
         const textId = event.aggregateId as Id<'MailText'>;
         const result = await follow.execute(context, { textId });
         if (!result.ok) throw new Error(`${translations} refused: ${result.error.code}`);
-        // For example a worker of the release before: a newer one, or the daily job, does it.
-        if (result.value.refused > 0) throw new Error(`${translations}: not followed yet`);
+        // For example a worker of the release before: a newer one, or the hourly job, does it.
+        const [refused] = result.value.refused;
+        if (refused !== undefined) throw new Error(`${translations}: not followed yet, ${refused}`);
       },
     }),
     subscription({

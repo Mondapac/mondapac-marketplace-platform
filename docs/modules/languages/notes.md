@@ -771,7 +771,7 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - `mail_text_syncs` has the last revision of each mail that the keys follow, and whether its text was in force. It is what makes late and
   repeated deliveries harmless.
 - `syncMailText` (facade, rule `system`) takes the same Market lock as the release sync. A worker of an older release than the
-  recorded one answers `older-release` and changes nothing: the event is tried again and the daily job repairs it. `notifications` calls it; this module never imports `notifications`.
+  recorded one answers `older-release` and changes nothing: the event is tried again and the hourly job repairs it. `notifications` calls it; this module never imports `notifications`.
 - `application/judge.ts` is the one entry to the checks of a text. It adds what the list of mails knows (`platform/mail/texts/translation-rules.ts`)
   to the pure rules in `domain/`. The first release with these rules judges the stored translations of the mails again: a
   protected one that only one person stood behind waits for approval, and one that breaks a rule is taken back.

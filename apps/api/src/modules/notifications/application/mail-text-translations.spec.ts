@@ -108,7 +108,7 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
 
   it('hands over every part that an admin may write, with the words in force', async () => {
     await publish([['meaning-changed', words(SHIPPED, { heading: 'It left today' })]]);
-    expect(await run()).toEqual({ followed: 1, refused: 0 });
+    expect(await run()).toEqual({ followed: 1, refused: [] });
     const editable = TYPED_MAILS[SHIPPED].parts.filter(({ lock }) => lock === null);
     expect(sent).toEqual([
       {
@@ -163,10 +163,10 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
     const english = Object.keys(TYPED_MAILS).find((mail) => mail.startsWith('catalog.'))!;
     await publish([['small-fix', {}]], { textId: id(2), mailId: english });
     await publish([['small-fix', {}]], { textId: id(3), mailId: 'notifications.gone' });
-    for (const n of [2, 3, 4]) expect(await run(id(n))).toEqual({ followed: 0, refused: 0 });
+    for (const n of [2, 3, 4]) expect(await run(id(n))).toEqual({ followed: 0, refused: [] });
     expect(sent).toEqual([]);
     // The daily run ends what is left of the mail that is not in the code any more.
-    expect(await run(null)).toEqual({ followed: 1, refused: 0 });
+    expect(await run(null)).toEqual({ followed: 1, refused: [] });
     expect(sent).toMatchObject([{ mail: 'notifications.gone', inForce: false, parts: [] }]);
   });
 
@@ -183,6 +183,38 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
     );
     await run();
     expect(sent).toMatchObject([{ revision: 2, sameMeaningSince: 2 }]);
+  });
+
+  it('counts a reset as small only from a text that was written against the same default', async () => {
+    await publish([
+      ['meaning-changed', words(SHIPPED, { heading: 'It left' })],
+      ['small-fix', null],
+    ]);
+    await run();
+    const row = (await texts.findById(market, TEXT))!;
+    const other = { text: words(SHIPPED), baseFingerprint: '0123456789ab' };
+    await texts.addRevision(
+      market,
+      TEXT,
+      { revision: 3, action: 'published', text: other, changeKind: 'small-fix', note: null },
+      write,
+    );
+    await texts.setPublished(market, row, other, false, write);
+    await publish([['small-fix', null]]);
+    await run();
+    expect(sent.map((each) => [each.revision, each.sameMeaningSince])).toEqual([
+      [2, 1],
+      [4, 4],
+    ]);
+  });
+
+  it('counts an earlier small fix against another default as a changed meaning', async () => {
+    await publish([['small-fix', words(SHIPPED, { heading: 'It left' })]]);
+    const [first] = await texts.revisions(market, TEXT, { before: null, limit: 1 });
+    Object.assign(first!, { text: { ...first!.text, baseFingerprint: '0123456789ab' } });
+    await publish([['small-fix', words(SHIPPED, { heading: 'It left!' })]]);
+    await run();
+    expect(sent).toMatchObject([{ revision: 2, sameMeaningSince: 1 }]);
   });
 
   it('is for the system alone', async () => {
@@ -225,7 +257,7 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
 
     it('tries the event again when a newer worker has to judge it', async () => {
       answer = { ok: false, code: 'older-release' };
-      await expect(handle('published')).rejects.toThrow('not followed yet');
+      await expect(handle('published')).rejects.toThrow('not followed yet, older-release');
     });
 
     it('catches up at the start of a worker, on every text, and fails when one was refused', async () => {
@@ -235,7 +267,9 @@ describe.each(['AU', 'ZZ'] as const)('the published texts in market %s', (code) 
       await job().run(system as unknown as JobContext);
       expect(sent.map(({ mail }) => mail).sort()).toEqual([ready.mailId, SHIPPED]);
       answer = { ok: false, code: 'older-release' };
-      await expect(job().run(system as unknown as JobContext)).rejects.toThrow('2 texts');
+      await expect(job().run(system as unknown as JobContext)).rejects.toThrow(
+        '2 texts were refused (older-release)',
+      );
       expect(sent).toHaveLength(4);
     });
   });

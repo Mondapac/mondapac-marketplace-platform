@@ -7,16 +7,17 @@ import type { FollowMailText } from '../../application/use-cases/follow-mail-tex
 export const FOLLOW_MAIL_TEXTS_JOB = 'notifications.follow-mail-texts';
 
 /**
- * `notifications.follow-mail-texts`, when a worker starts and then daily: hands every published email text to
+ * `notifications.follow-mail-texts`, when a worker starts and then hourly: hands every published email text to
  * its translations again (email texts plan PR 1.3). It catches up on texts from before the subscriber,
  * and on those that a release put in or out of force. Run twice, it changes nothing. A mail that was
- * refused fails the run, so that the scheduler logs it; the others are done.
+ * refused fails the run, so that the scheduler tries again; the others are done. The first run of a release is
+ * often refused with `catalogue-behind`, because the key sync starts at the same time.
  */
 export function followMailTextsJob(follow: FollowMailText): JobDefinition {
   const logger = new Logger('FollowMailTextsJob');
   return {
     name: FOLLOW_MAIL_TEXTS_JOB,
-    every: Temporal.Duration.from({ hours: 24 }),
+    every: Temporal.Duration.from({ hours: 1 }),
     runAtStart: true,
     async run(context: JobContext): Promise<void> {
       const result = await follow.execute(context, { textId: null });
@@ -27,8 +28,12 @@ export function followMailTextsJob(follow: FollowMailText): JobDefinition {
         correlationId: context.correlationId,
         ...result.value,
       });
-      if (result.value.refused > 0) {
-        throw new Error(`${FOLLOW_MAIL_TEXTS_JOB}: ${result.value.refused} texts were refused`);
+      const { refused } = result.value;
+      if (refused.length > 0) {
+        const reasons = [...new Set(refused)].join(', ');
+        throw new Error(
+          `${FOLLOW_MAIL_TEXTS_JOB}: ${refused.length} texts were refused (${reasons})`,
+        );
       }
     },
   };

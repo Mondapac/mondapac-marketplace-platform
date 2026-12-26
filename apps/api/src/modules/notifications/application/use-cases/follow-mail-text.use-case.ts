@@ -42,7 +42,7 @@ export class FollowMailText extends UseCase<
     const outcome = await followMailText(this.deps, context, textId);
     return ok({
       followed: outcome === 'followed' ? 1 : 0,
-      refused: outcome === 'followed' || outcome === 'skipped' ? 0 : 1,
+      refused: outcome === 'followed' || outcome === 'skipped' ? [] : [outcome],
     });
   }
 }
