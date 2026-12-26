@@ -63,12 +63,14 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
   let ranks: number[];
   /** Decisions took the rows before the page away after the count. */
   let shrunk = false;
+  let empty = false;
   beforeEach(() => {
     shrunk = false;
+    empty = false;
   });
   const window = (all: readonly Row[], page: Page): readonly Row[] => {
     const after = page.after;
-    const found = all
+    const found = (empty ? [] : all)
       .filter(
         (row) => after === null || byPosition(row, { id: after.id, at: after.submittedAt }) > 0,
       )
@@ -101,8 +103,8 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
       } as never,
       ownReader: {
         pendingQueueSellerIds: () => Promise.resolve([]),
-        pendingReviewCount: () => Promise.resolve(offers.length),
-        pendingRevisionCount: () => Promise.resolve(revisions.length),
+        pendingReviewCount: () => Promise.resolve(empty ? 0 : offers.length),
+        pendingRevisionCount: () => Promise.resolve(empty ? 0 : revisions.length),
         pendingQueuePositionAt: (
           _m: MarketContext,
           filters: { offers: unknown; revisions: unknown },
@@ -202,6 +204,12 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
       expect([read.ids, loaded]).toEqual([[], 0]);
     },
   );
+
+  it.each([1, 3])('answers an empty queue with no rows on page %s', async (number) => {
+    empty = true;
+    const read = await page({ paging: 'pages', page: number, pageSize: 50 });
+    expect([read.ids, read.total, read.hasNext]).toEqual([[], 0, false]);
+  });
 
   it('pages one kind to its last row', async () => {
     const read = await page({
