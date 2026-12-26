@@ -552,7 +552,7 @@
       "test": "Send me a test",
       "more": "More actions",
       "cancel": "Cancel",
-      "sent-when": "Sent",
+      "sent-when": "When it is sent",
       "changed": "{at}, {name}",
       "text": "Text",
       "intro": "Change the open parts. Parts marked Locked stay as they are in every email.",
@@ -574,21 +574,22 @@
       "shows": {
         "written": "Your changes, not saved yet, with made-up details.",
         "draft": "The draft, with made-up details.",
-        "sent": "The text that is sent now, with made-up details."
+        "sent": "The text that is sent now, with made-up details.",
+        "unused": "The edited text, which is not sent now, with made-up details."
       },
       "locked": "Locked",
       "link": "link",
       "lock": {
-        "data": "Belongs to a detail the platform fills in.",
-        "safety": "Protects the reader, so it stays in every email.",
-        "shared": "The same words stand in several emails or shape the layout.",
-        "condition": "A promise, a limit or a decision people can hold us to."
+        "data": "This is the label of a detail that the platform fills in.",
+        "safety": "This protects the reader, so it stays in every email.",
+        "shared": "Several emails use the same words, or the layout depends on them.",
+        "condition": "This is a promise, a limit or a decision that people can hold us to."
       },
       "one-paragraph": "These parts are one paragraph in the email",
       "no-heading": "This email has no heading of its own. The subject is also shown as its heading.",
       "note": {
-        "changes-requested": "Do not say here which part of the application needs a change, or why. The seller sees that after signing in.",
-        "application-receipt": "Do not say here when an answer comes or what it will be. A locked line gives the day when there is one."
+        "changes-requested": "In the open parts, do not say which part of the application needs a change, or why. The seller sees that after signing in.",
+        "application-receipt": "In the open parts, do not say when an answer comes or what it will be. A locked line gives the day when there is one."
       },
       "length": "{count, number} of {max, number} characters.",
       "length-subject": "{count, number} of {max, number} characters. Most phones show the first {phone, number}.",
@@ -635,7 +636,8 @@
         "changed": "The default text of this email changed after it was edited. The edited text is still sent. Compare the two, then keep your text or change it.",
         "misfit": "The edited text does not fit this email any more, so the default text is sent. Put the marked parts right and save, or keep the text below as your draft.",
         "waiting": "Your draft follows the new default. It takes effect when it is published.",
-        "keep": "Keep my text"
+        "keep": "Keep my text",
+        "writing": "The default text of this email changed after this text was written. Compare the two. Save draft keeps your text."
       },
       "discard": {
         "action": "Discard draft…",
@@ -654,7 +656,7 @@
       "problem": {
         "other": "These words cannot be used here. Change them.",
         "details-missing": "{count, plural, one {Put the detail {details} back.} other {Put the details {details} back.}}",
-        "details-unknown": "{count, plural, one {{details} is no detail of this part. Take it out.} other {{details} are no details of this part. Take them out.}}",
+        "details-unknown": "{count, plural, one {{details} cannot be used in this part. Take it out.} other {{details} cannot be used in this part. Take them out.}}",
         "mail": {
           "unknown": "This email is not sent any more.",
           "view-only": "This email cannot be edited."
@@ -682,7 +684,7 @@
           "markup": "Take out the signs < and > and any code.",
           "secret": "An email never asks for a code, a password or payment details.",
           "reply": "Nobody reads answers to this email, so do not ask for one.",
-          "warning-undone": "Do not tell people to pass over a warning.",
+          "warning-undone": "Do not tell people to ignore a warning.",
           "brand": "Write our name as Mondapac.",
           "claim": "Do not promise or claim this here. Certificates and guarantees are shown by the platform only.",
           "advertising": "This email is not for advertising. Take out the offer.",
@@ -698,7 +700,9 @@
         "subject": {
           "long": "Long for a subject: phones cut it off."
         }
-      }
+      },
+      "saved-with-mistakes": "Draft saved. It has mistakes to correct before you can test or publish it.",
+      "warning": "Warning: {warning}"
     }
   },
   "analytics": {

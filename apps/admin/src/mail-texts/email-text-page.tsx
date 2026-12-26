@@ -23,7 +23,12 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { TRANSLATION_EDIT_PERMISSION } from '../translations/types.ts';
 import { TestEmailsDialog } from './email-dialogs.tsx';
 import { EmailFields, useProblemWords } from './email-fields.tsx';
-import { EmailPreviewPane, EmailPreviewWindow, useEmailPreview } from './email-preview.tsx';
+import {
+  EmailPreviewPane,
+  EmailPreviewWindow,
+  PreviewFailed,
+  useEmailPreview,
+} from './email-preview.tsx';
 import { SlotText } from './slot-text.tsx';
 import {
   defaultText,
@@ -185,6 +190,20 @@ export function EmailTextPage({
     trouble.current?.scrollIntoView?.({ block: 'center' });
   }, [error, theirs]);
 
+  /** Where the focus goes when the button that had it is gone. */
+  const words = useRef<HTMLDivElement>(null);
+  const isLeaving = useRef(false);
+  const goToText = () => {
+    isLeaving.current = true;
+  };
+  useEffect(() => {
+    if (!isLeaving.current) return;
+    isLeaving.current = false;
+    setTimeout(() => {
+      if (document.activeElement === document.body) words.current?.focus();
+    }, 0);
+  }, [email, theirs]);
+
   const mayEdit = permissionKeys.includes(EMAIL_TEXTS_EDIT);
   const canEdit = mayEdit && email.editability === 'editable';
   const why = reasonOf(email, mayEdit);
@@ -247,7 +266,8 @@ export function EmailTextPage({
       // Words written while it was saved stay, and stay unsaved.
       setText((shown) => (isSameText(shown, sent) ? sent : shown));
       setTheirs(null);
-      toast.success(t('saved'));
+      if (now.draft !== null && now.draft.problems.length > 0) toast.info(t('saved-with-mistakes'));
+      else toast.success(t('saved'));
     });
 
   const discard = () =>
@@ -289,10 +309,20 @@ export function EmailTextPage({
   const isBaseChanged = email.draft?.isBaseChanged === true || email.attention !== null;
   const note = NOTED_MAILS.find((mail) => mail === email.mail);
   const { lastChanged } = email;
+  /** The form starts from an edited text that does not fit any more: people get the default. */
+  const isUnused = email.attention?.reason === 'misfit';
   const state = !hasPreview
     ? ''
     : canEdit
-      ? t(dirty ? 'shows.written' : email.draft !== null ? 'shows.draft' : 'shows.sent')
+      ? t(
+          dirty
+            ? 'shows.written'
+            : email.draft !== null
+              ? 'shows.draft'
+              : isUnused
+                ? 'shows.unused'
+                : 'shows.sent',
+        )
       : t(preview.answer?.from === 'draft' ? 'shows.draft' : 'shows.sent');
   const shared = {
     preview,
@@ -329,6 +359,7 @@ export function EmailTextPage({
             onConfirm: () => {
               setText(startingText(won));
               setTheirs(null);
+              goToText();
             },
           })
         }
@@ -398,11 +429,13 @@ export function EmailTextPage({
           body={t(
             email.draft?.isBaseChanged === false
               ? 'base.waiting'
-              : email.attention === null
-                ? 'base.draft'
-                : email.attention.reason === 'misfit'
-                  ? 'base.misfit'
-                  : 'base.changed',
+              : dirty && !isUnused
+                ? 'base.writing'
+                : email.attention === null
+                  ? 'base.draft'
+                  : email.attention.reason === 'misfit'
+                    ? 'base.misfit'
+                    : 'base.changed',
           )}
           comparison={
             <Comparison
@@ -414,11 +447,22 @@ export function EmailTextPage({
           }
         >
           {dirty || email.draft?.isBaseChanged === false ? null : (
-            <Button variant="secondary" size="sm" loading={saving} onClick={() => void save()}>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={saving}
+              onClick={() => {
+                goToText();
+                void save();
+              }}
+            >
               {t('base.keep')}
             </Button>
           )}
         </CompareBanner>
+      ) : null}
+      {canEdit && !isWide && preview.status === 'failed' ? (
+        <PreviewFailed onRetry={preview.retry} />
       ) : null}
       {loose.length === 0 ? null : (
         <Banner tone="critical">
@@ -458,28 +502,30 @@ export function EmailTextPage({
             />
           </Card>
           {email.parts.length === 0 ? null : (
-            <Card title={t('text')}>
-              {canEdit ? <p className="-mt-3 mb-0 text-sm text-fg-muted">{t('intro')}</p> : null}
-              {note === undefined || !canEdit ? null : (
-                <Banner tone="attention">
-                  {t(
-                    note === 'sellers.changes-requested'
-                      ? 'note.changes-requested'
-                      : 'note.application-receipt',
-                  )}
-                </Banner>
-              )}
-              {email.parts.some(({ type }) => type === 'heading') ? null : (
-                <p className="m-0 text-sm text-fg-muted">{t('no-heading')}</p>
-              )}
-              <EmailFields
-                email={email}
-                text={text}
-                canEdit={canEdit}
-                notes={notes}
-                onChange={setText}
-              />
-            </Card>
+            <div ref={words} tabIndex={-1} className="outline-none">
+              <Card title={t('text')}>
+                {canEdit ? <p className="-mt-3 mb-0 text-sm text-fg-muted">{t('intro')}</p> : null}
+                {note === undefined || !canEdit ? null : (
+                  <Banner tone="attention">
+                    {t(
+                      note === 'sellers.changes-requested'
+                        ? 'note.changes-requested'
+                        : 'note.application-receipt',
+                    )}
+                  </Banner>
+                )}
+                {email.parts.some(({ type }) => type === 'heading') ? null : (
+                  <p className="m-0 text-sm text-fg-muted">{t('no-heading')}</p>
+                )}
+                <EmailFields
+                  email={email}
+                  text={text}
+                  canEdit={canEdit}
+                  notes={notes}
+                  onChange={setText}
+                />
+              </Card>
+            </div>
           )}
           {canEdit ? (
             <FormSaveBar

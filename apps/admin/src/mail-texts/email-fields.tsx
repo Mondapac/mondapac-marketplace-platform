@@ -2,7 +2,7 @@
 
 import { Badge, Button, Menu, Select, TextAreaField, TextField, useConfirm } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { listText } from '../shared/intl.ts';
 import { SlotText } from './slot-text.tsx';
 import {
@@ -20,6 +20,8 @@ import {
 
 /** The length a phone shows of a subject. */
 const PHONE_SUBJECT = 60;
+/** How full a part is before its length is worth a line. */
+const NEAR_LIMIT = 0.8;
 
 interface Notes {
   readonly problems: readonly TextProblem[];
@@ -102,31 +104,33 @@ function WordsField({
   const errors = [...new Set(own(notes.problems).map((each) => wordsOf(each, part, value)))];
   const warnings = [...new Set(own(notes.warnings).map((each) => wordsOf(each)))];
   const isSubject = type === 'subject';
-  const help = (
-    <span className="flex flex-col gap-1">
-      <span>
-        {t(isSubject ? 'length-subject' : 'length', {
-          count: value.length,
-          max: limit,
-          phone: PHONE_SUBJECT,
-        })}
-        {type === 'button' ? ` ${t('button-link')}` : ''}
+  const lines = [
+    isSubject
+      ? t('length-subject', { count: value.length, max: limit, phone: PHONE_SUBJECT })
+      : value.length >= limit * NEAR_LIMIT
+        ? t('length', { count: value.length, max: limit })
+        : null,
+    type === 'button' ? t('button-link') : null,
+    slotsRequired.length === 0
+      ? null
+      : t('keeps', {
+          count: slotsRequired.length,
+          details: slotsRequired.map((slot) => `{${slot}}`).join(', '),
+        }),
+  ].filter((line) => line !== null);
+  const help =
+    lines.length + warnings.length === 0 ? null : (
+      <span className="flex flex-col gap-1">
+        {lines.map((line) => (
+          <span key={line}>{line}</span>
+        ))}
+        {warnings.map((warning) => (
+          <span key={warning} className="text-attention-fg">
+            {t('warning', { warning })}
+          </span>
+        ))}
       </span>
-      {slotsRequired.length === 0 ? null : (
-        <span>
-          {t('keeps', {
-            count: slotsRequired.length,
-            details: slotsRequired.map((slot) => `{${slot}}`).join(', '),
-          })}
-        </span>
-      )}
-      {warnings.map((warning) => (
-        <span key={warning} className="text-attention-fg">
-          {warning}
-        </span>
-      ))}
-    </span>
-  );
+    );
   const shared = {
     label,
     value,
@@ -231,8 +235,29 @@ export function EmailFields({
   readonly onChange: (change: (text: EditedText) => EditedText) => void;
 }) {
   const t = useTranslations('emails.editor');
+  const wordsOf = useProblemWords();
   const { ask, dialog } = useConfirm();
   const { parts, samples, limits } = email;
+  const root = useRef<HTMLDivElement>(null);
+  /** The part that a step made or left behind: the focus goes there, also when it is far from the button. */
+  const next = useRef<string | null>(null);
+  const goTo = (id: string) => {
+    next.current = id;
+  };
+  // Once the changed parts stand on the page, and after the menu or the dialog has given the focus back.
+  useEffect(() => {
+    if (next.current === null) return;
+    const place = `[data-part="${next.current}"]`;
+    next.current = null;
+    setTimeout(() => {
+      const part = root.current?.querySelector(place);
+      const target =
+        part?.querySelector<HTMLElement>('input, textarea') ??
+        part?.querySelector<HTMLElement>('button');
+      target?.focus();
+      target?.scrollIntoView?.({ block: 'nearest' });
+    }, 0);
+  }, [text]);
   /** The words of a paragraph that was left out, for Put back. */
   const leftOut = useRef<Record<string, string>>({});
   const places = parts.filter(({ takesParagraphAfter }) => takesParagraphAfter);
@@ -254,20 +279,24 @@ export function EmailFields({
       body: t('remove-body'),
       confirmLabel: t('remove'),
       cancelLabel: t('cancel'),
-      onConfirm: () =>
+      onConfirm: () => {
         onChange((now) => {
           const { [id]: words, ...texts } = now.texts;
           if (words !== undefined) leftOut.current[id] = words;
           return { ...now, texts, removed: [...now.removed, id] };
-        }),
+        });
+        goTo(id);
+      },
     });
   }
-  const putBack = ({ id, text: words }: EmailPart) =>
+  const putBack = ({ id, text: words }: EmailPart) => {
     onChange((now) => ({
       ...now,
       texts: { ...now.texts, [id]: leftOut.current[id] ?? words },
       removed: now.removed.filter((each) => each !== id),
     }));
+    goTo(id);
+  };
 
   const added = (after: string) =>
     text.added
@@ -286,19 +315,26 @@ export function EmailFields({
         </div>
       );
     }
+    // The place is wrong, not the words.
+    const isPlace = ({ code, part }: TextProblem) => code === 'paragraph.misplaced' && part === id;
+    const misplaced = notes.problems.find(isPlace);
     const options = places.map((place) => ({
       value: place.id,
       label: t('after', { part: place.name }),
     }));
     return (
-      <div key={id} className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3">
+      <div
+        key={id}
+        data-part={id}
+        className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3"
+      >
         <WordsField
           part={{ id, type: 'paragraph', slotsAllowed: [], slotsRequired: [] }}
           label={label}
           value={words}
           limit={limits.part}
           samples={samples}
-          notes={notes}
+          notes={{ ...notes, problems: notes.problems.filter((each) => !isPlace(each)) }}
           onChange={(value) => setAdded(id, { text: value })}
           headAction={
             <Button
@@ -311,7 +347,10 @@ export function EmailFields({
                   body: t('remove-added-body'),
                   confirmLabel: t('remove'),
                   cancelLabel: t('cancel'),
-                  onConfirm: () => setAdded(id, null),
+                  onConfirm: () => {
+                    setAdded(id, null);
+                    goTo('add');
+                  },
                 })
               }
             >
@@ -323,6 +362,7 @@ export function EmailFields({
           label={t('place')}
           value={options.some(({ value }) => value === after) ? after : ''}
           placeholder={t('place-choose')}
+          error={misplaced === undefined ? undefined : wordsOf(misplaced)}
           options={options}
           onChange={(event) => setAdded(id, { after: event.target.value })}
         />
@@ -380,11 +420,15 @@ export function EmailFields({
   /** Added paragraphs whose place is gone from the email. */
   const lost = text.added.filter(({ after }) => parts.every(({ id }) => id !== after));
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div ref={root} className="flex min-w-0 flex-col gap-5">
       {paragraphsOf(parts).map((group) => (
         <div key={group[0]?.id} className="flex min-w-0 flex-col gap-5">
           {group.length === 1 ? (
-            group.map((part) => <div key={part.id}>{field(part)}</div>)
+            group.map((part) => (
+              <div key={part.id} data-part={part.id}>
+                {field(part)}
+              </div>
+            ))
           ) : (
             <div
               role="group"
@@ -393,7 +437,9 @@ export function EmailFields({
             >
               <p className="m-0 text-sm text-fg-muted">{t('one-paragraph')}</p>
               {group.map((part) => (
-                <div key={part.id}>{field(part)}</div>
+                <div key={part.id} data-part={part.id}>
+                  {field(part)}
+                </div>
               ))}
             </div>
           )}
@@ -402,7 +448,7 @@ export function EmailFields({
       ))}
       {lost.map((paragraph) => addedField(paragraph))}
       {!canEdit || places.length === 0 ? null : (
-        <div className="flex flex-wrap items-center gap-3">
+        <div data-part="add" className="flex flex-wrap items-center gap-3">
           {nextId === null ? null : (
             <Menu
               label={t('add')}
@@ -412,11 +458,13 @@ export function EmailFields({
               items={places.map(({ id, name }) => ({
                 id,
                 label: t('after', { part: name }),
-                onSelect: () =>
+                onSelect: () => {
                   onChange((now) => ({
                     ...now,
                     added: [...now.added, { id: nextId, after: id, text: '' }],
-                  })),
+                  }));
+                  goTo(nextId);
+                },
               }))}
             />
           )}

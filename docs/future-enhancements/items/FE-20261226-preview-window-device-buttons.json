@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-preview-window-device-buttons",
+  "area": "admin",
+  "title": "Taller, shared-style device buttons in the preview window",
+  "desc": "The Phone and Desktop buttons of PreviewModal (packages/ui) are 34 px high and do not look like the SegmentedControl beside them. Use SegmentedControl there, in every page that opens the window.",
+  "src": "Reza's review of PR 2562 (email texts 1.7)",
+  "date": "2026-12-26",
+  "trig": "The next change to PreviewModal",
+  "prio": "پایین",
+  "status": "موکول"
+}

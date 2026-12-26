@@ -23,6 +23,10 @@ export class ConfigNotificationsPolicy implements NotificationsPolicy {
     return { address: fromAddress, name: fromName };
   }
 
+  sampleTrackingHost(market: MarketContext): string | null {
+    return this.markets.get(market.marketId).mailLayout?.trackingHosts?.[0] ?? null;
+  }
+
   marketTimezone(market: MarketContext): string {
     return this.markets.get(market.marketId).timezone;
   }

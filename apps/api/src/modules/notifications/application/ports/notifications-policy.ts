@@ -15,6 +15,9 @@ export interface NotificationsPolicy {
   /** The Market's mail sender (the same one identity's mail uses). */
   mailSender(market: MarketContext): MailSender;
 
+  /** A delivery company whose tracking page a mail of the Market may link to, for examples; null: none. */
+  sampleTrackingHost(market: MarketContext): string | null;
+
   /** The Market's time zone (an IANA id): what "business hours" of its admins' queues mean. */
   marketTimezone(market: MarketContext): string;
 

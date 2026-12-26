@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
+import { toast } from '@mondapac/ui';
 import { callApi } from '../api/client.ts';
 import { TRANSLATION_EDIT_PERMISSION } from '../translations/types.ts';
 import { EmailTextPage } from './email-text-page.tsx';
@@ -259,11 +260,14 @@ describe('the editor of one email', () => {
     fireEvent.click(button('Remove Opening text'));
     expect(field('Opening text')).toBeTruthy();
     fireEvent.click(button('Remove'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Put back Opening text' }));
+    const putBack = await screen.findByRole('button', { name: 'Put back Opening text' });
+    await waitFor(() => expect(document.activeElement).toBe(putBack));
+    fireEvent.click(putBack);
+    await waitFor(() => expect(document.activeElement).toBe(field('Opening text')));
     expect(field('Opening text').value).toBe('My opening');
   });
 
-  it('adds up to three paragraphs, only where one may stand', () => {
+  it('adds up to three paragraphs, only where one may stand', async () => {
     mount();
     for (let at = 1; at <= 3; at += 1) {
       fireEvent.click(button('Add paragraph'));
@@ -272,7 +276,7 @@ describe('the editor of one email', () => {
         'After Opening text',
       ]);
       fireEvent.click(screen.getByRole('menuitem', { name: 'After Heading' }));
-      expect(field(`Added paragraph ${at}`)).toBeTruthy();
+      await waitFor(() => expect(document.activeElement).toBe(field(`Added paragraph ${at}`)));
     }
     expect(screen.queryByRole('button', { name: 'Add paragraph' })).toBeNull();
   });
@@ -293,7 +297,7 @@ describe('the editor of one email', () => {
     expect(await screen.findByText('Put the detail {orderNumber} back.')).toBeTruthy();
     expect(field('Subject').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('These words cannot be used here. Change them.')).toBeTruthy();
-    expect(screen.getByText('Some mail apps do not show emoji well.')).toBeTruthy();
+    expect(screen.getByText('Warning: Some mail apps do not show emoji well.')).toBeTruthy();
     expect(screen.getByText(/has a part that this email does not have any more/)).toBeTruthy();
   });
 
@@ -379,6 +383,39 @@ describe('the editor of one email', () => {
       expectedVersion: 3,
       text: draftOf('Mine').text,
     });
+  });
+
+  it('says when a saved draft has mistakes', async () => {
+    mount();
+    type('Heading', 'www.example.com');
+    const draft = draftOf('www.example.com', {
+      problems: [{ code: 'content.address', part: 'heading' }],
+    });
+    change = () => ok(draft);
+    stored = { ...EMAIL, version: 3, draft };
+    const said = vi.spyOn(toast, 'info').mockImplementation(() => '');
+    fireEvent.click(button('Save draft'));
+    await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining('mistakes')));
+  });
+
+  it('does not call an edited text sent that is not used', async () => {
+    mount({
+      ...EMAIL,
+      published: draftOf('Old').text,
+      attention: { reason: 'misfit', problems: [] },
+    });
+    expect(await screen.findByText(/^The edited text, which is not sent now/)).toBeTruthy();
+  });
+
+  it('puts a wrong place on the choice of the place', async () => {
+    preview = () =>
+      ok({ ...PREVIEW, problems: [{ code: 'paragraph.misplaced', part: 'added-1' }] });
+    const draft = draftOf('Mine');
+    const added = [{ id: 'added-1', after: 'gone', text: 'More words' }];
+    mount({ ...EMAIL, draft: { ...draft, text: { ...draft.text, added } } });
+    await screen.findByText(/Choose another place/);
+    expect(field('Added paragraph 1').getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText('Where it stands').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('discards the draft after a question', async () => {
@@ -481,6 +518,14 @@ describe('the preview', () => {
     expect(screen.getByRole('link', { name: 'Open Translations' }).getAttribute('href')).toBe(
       '/content/translations?language=fa',
     );
+  });
+
+  it('says beside the fields that the checks failed where the preview is closed', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(375);
+    preview = () => refused(500, 'internal');
+    mount();
+    await screen.findByText(/so the checks may be out of date/);
+    expect(button('Try again')).toBeTruthy();
   });
 
   it('opens in a window where there is no room beside the fields', async () => {

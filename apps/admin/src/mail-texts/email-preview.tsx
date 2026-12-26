@@ -34,6 +34,8 @@ export interface EmailPreviewState {
   /** The last answer; it stays in place while the next one is read, and when that fails. */
   readonly answer: EmailPreview | null;
   readonly status: 'loading' | 'ready' | 'failed';
+  /** The language the last answer was asked for. */
+  readonly answeredFor: string | null;
   /** Null: the default language of the Market. */
   readonly language: string | null;
   readonly setLanguage: (language: string) => void;
@@ -56,7 +58,10 @@ export function useEmailPreview({
   readonly text: EditedText | null;
   readonly csrfToken: string;
 }): EmailPreviewState {
-  const [answer, setAnswer] = useState<EmailPreview | null>(null);
+  const [answered, setAnswered] = useState<{
+    readonly answer: EmailPreview | null;
+    readonly language: string | null;
+  }>({ answer: null, language: null });
   const [status, setStatus] = useState<EmailPreviewState['status']>('loading');
   const [language, setLanguage] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -80,7 +85,7 @@ export function useEmailPreview({
       ).then((result) => {
         if (stop.signal.aborted) return;
         if (result.ok) {
-          setAnswer(result.body);
+          setAnswered({ answer: result.body, language });
           setStatus('ready');
         } else if (result.failure.status === 401) window.location.assign('/session-ended');
         else setStatus('failed');
@@ -93,7 +98,8 @@ export function useEmailPreview({
   }, [mail, state, editability, source, words, language, csrfToken, attempt]);
 
   return {
-    answer,
+    answer: answered.answer,
+    answeredFor: answered.language,
     status,
     language,
     setLanguage,
@@ -103,6 +109,23 @@ export function useEmailPreview({
 
 type Look = 'light' | 'dark';
 type Format = 'email' | 'plain';
+
+/** The preview, and with it the checks of the words, did not come. */
+export function PreviewFailed({ onRetry }: { readonly onRetry: () => void }) {
+  const t = useTranslations('emails.preview');
+  return (
+    <div role="status">
+      <Banner tone="critical">
+        <div className="flex flex-wrap items-center gap-3">
+          <span>{t('failed')}</span>
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            {t('retry')}
+          </Button>
+        </div>
+      </Banner>
+    </div>
+  );
+}
 
 /** What stands in the inbox, and the email under it, scaled down to the room there is. */
 function Stage({
@@ -126,31 +149,19 @@ function Stage({
   const plain = answer !== null && (format === 'plain' || answer.html === null);
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {status === 'failed' ? (
-        <Banner tone="critical">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>{t('failed')}</span>
-            <Button variant="secondary" size="sm" onClick={retry}>
-              {t('retry')}
-            </Button>
-          </div>
-        </Banner>
-      ) : null}
+      {status === 'failed' ? <PreviewFailed onRetry={retry} /> : null}
       {/* The colours of the browser's own light and dark page, whatever the panel's theme is: emails are
           light only, so dark shows how one stands in a dark mail app. */}
       <div
         className="overflow-hidden rounded-md border border-line"
+        hidden={answer === null && status === 'failed'}
         style={{ colorScheme: look, background: 'Canvas', color: 'CanvasText' }}
         aria-busy={status === 'loading'}
       >
         {answer === null ? (
           <div className="flex items-center justify-center gap-2 p-6" style={{ height }}>
-            {status === 'loading' ? (
-              <>
-                <Spinner />
-                <span>{t('loading')}</span>
-              </>
-            ) : null}
+            <Spinner />
+            <span>{t('loading')}</span>
           </div>
         ) : (
           <>
@@ -214,7 +225,9 @@ function useControls(preview: EmailPreviewState, canTranslate: boolean) {
   const { answer, language, setLanguage } = preview;
   const languages = answer?.languages ?? [];
   const asked = language ?? languages[0] ?? null;
-  const isOther = answer !== null && preview.status === 'ready' && asked !== answer.language;
+  // Of the answer that is shown: the note stays while the next one is read.
+  const shownFor = preview.answeredFor ?? languages[0] ?? null;
+  const isOther = answer !== null && shownFor !== null && shownFor !== answer.language;
   const controls = (
     <>
       <SegmentedControl
@@ -246,26 +259,25 @@ function useControls(preview: EmailPreviewState, canTranslate: boolean) {
       ) : null}
     </>
   );
-  const note: ReactNode =
-    isOther && asked !== null ? (
-      <Banner tone="info">
-        {t('not-translated', {
-          asked: languageName(asked, locale),
-          shown: languageName(answer.language, locale),
-        })}
-        {canTranslate ? (
-          <>
-            {' '}
-            <a
-              className="font-medium underline"
-              href={`/content/translations?language=${encodeURIComponent(asked)}`}
-            >
-              {t('open-translations')}
-            </a>
-          </>
-        ) : null}
-      </Banner>
-    ) : null;
+  const note: ReactNode = isOther ? (
+    <Banner tone="info">
+      {t('not-translated', {
+        asked: languageName(shownFor, locale),
+        shown: languageName(answer.language, locale),
+      })}
+      {canTranslate ? (
+        <>
+          {' '}
+          <a
+            className="font-medium underline"
+            href={`/content/translations?language=${encodeURIComponent(shownFor)}`}
+          >
+            {t('open-translations')}
+          </a>
+        </>
+      ) : null}
+    </Banner>
+  ) : null;
   return { controls, note, look, format };
 }
 

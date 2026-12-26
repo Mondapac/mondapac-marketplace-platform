@@ -27,7 +27,7 @@ What you save is a **draft**. People keep getting the text of today until a draf
 
 1. Change the words in the open fields: the subject, the heading, the paragraphs and the words on the button.
 2. Look at the **Preview**. It follows what you type. On a narrow screen, select **Preview** at the top.
-3. Correct what is marked in red under a field. You can save a draft with mistakes, but not test or publish it.
+3. Correct what is marked in red under a field. You can save a draft with mistakes, but not test or publish it. A line that starts with "Warning" is advice: it stops nothing.
 4. Select **Save draft**.
 5. Select **Send me a test** to get the email in your own inbox. The test has the words you saved last.
 
