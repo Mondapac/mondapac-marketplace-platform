@@ -22,7 +22,7 @@ light and dark is another load. Loads count toward the same allowance as the sho
 ## A Market whose switch is off has no token
 
 `sellerMap.mapboxEnabled` of the Market keeps the page on the plain map, but the panel's proxy does not read Market
-settings: the page may still *reach* Mapbox while the token is set. Leave the token empty for a panel whose Market has it off.
+settings: the page may still _reach_ Mapbox while the token is set. Leave the token empty for a panel whose Market has it off.
 
 ## What Mapbox receives (tell the admins)
 
@@ -46,4 +46,5 @@ drawn by our page over the picture.
 - [ ] One try in Safari, light and dark. If the map stays empty there and the console names `blob:` images, add `img-src blob:`
       for this page only.
 - [ ] The admins know what Mapbox receives.
+- [ ] Where a Market's `mapboxEnabled` is off, its panel has no token set (the security policy opens with the token).
 - [ ] The council boundaries are in (`FE-20261225-seller-map-council-boundaries`).

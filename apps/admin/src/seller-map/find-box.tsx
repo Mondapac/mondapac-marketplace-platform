@@ -113,9 +113,10 @@ export function FindBox({
     setBusy(true);
     if (!looksLikePostcode(typed)) {
       if (!(await findStores(typed))) say(t('store-not-found'));
-    } else if ((await openAt({ postcode: typed })) === 'not-found') {
+    } else {
+      const outcome = await openAt({ postcode: typed });
       // "Shop 786" can be a store too; its answer replaces "not found" only when there is one.
-      await findStores(typed);
+      if (outcome === 'not-found' || outcome === 'no-match') await findStores(typed);
     }
     if (mine === call.current) setBusy(false);
   };

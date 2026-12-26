@@ -64,6 +64,8 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<{ key: string; reason: MapFailure } | null>(null);
   const [opened, setOpened] = useState<OpenedPostcode | null>(null);
+  /** The activity the opened postcode was read for. */
+  const [openedActivity, setOpenedActivity] = useState<string | null>(null);
   const [openedStale, setOpenedStale] = useState(false);
   const marks = useRef(new Map<string, string>());
   const openCall = useRef(0);
@@ -164,6 +166,8 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
 
   const show = useCallback((body: OpenedPostcode | null) => {
     setOpened(body);
+    // An answer is shown only while it is the one asked for.
+    setOpenedActivity(asked.current.activityId);
     setOpenedStale(false);
   }, []);
   /** The call that is still on its way: it follows a change of the period or activity itself. */
@@ -215,6 +219,7 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
 
   const open = useCallback(
     async (at: PostcodeAt): Promise<OpenOutcome> => {
+      const before = askedNow(asked.current);
       const result = await read(at);
       if (result === null) return 'stale';
       if (!result.ok) {
@@ -227,6 +232,8 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
       }
       const { body } = result;
       if (!body.hasShape && sellersOf(body.total.counts) === 0) {
+        // The postcode that was open waited for this answer: never its figures of other days.
+        if (askedNow(asked.current) !== before) show(null);
         return asked.current.activityId === null ? 'not-found' : 'no-match';
       }
       const home: MapPlace = { region: body.region?.code ?? null, area: body.area?.code ?? null };
@@ -313,6 +320,7 @@ export function useSellerMap(csrfToken: string, period: KpiSelection, enabled: b
     busy: enabled && failed === null && loaded?.key !== key,
     failure: failed,
     opened,
+    openedActivity,
     openedStale,
     go,
     open,

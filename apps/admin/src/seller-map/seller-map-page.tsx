@@ -11,7 +11,7 @@ import {
   useMediaQuery,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PERIOD_KEY } from '../dashboard/kpi-format.ts';
 import { validateRange, type KpiSelection } from '../dashboard/kpi-range.ts';
 import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
@@ -74,7 +74,12 @@ export function SellerMapPage({
   const activities = useActivityNames();
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const canvas = useRef<SellerMapHandle>(null);
-  const [said, setSaid] = useState('');
+  const [said, setSpoken] = useState({ text: '', count: 0 });
+  // A new element each time: the same words twice are read out twice.
+  const setSaid = useCallback(
+    (text: string) => setSpoken(({ count }) => ({ text, count: count + 1 })),
+    [],
+  );
 
   // What the map shows changed without a new page: say it once, for those who do not see it.
   const levelName = totals?.scope.name ?? null;
@@ -89,7 +94,7 @@ export function SellerMapPage({
       // The link or circle that was used is gone with its level: the focus goes on from the map.
       if (document.activeElement === document.body) canvas.current?.focusCircle(null);
     }
-  }, [levelName, levelSellers, map.busy, t]);
+  }, [levelName, levelSellers, map.busy, t, setSaid]);
 
   const at: MapPlace =
     totals === null ? (place ?? COUNTRY) : { region: totals.scope.region, area: totals.scope.area };
@@ -104,7 +109,7 @@ export function SellerMapPage({
 
   useEffect(() => {
     if (openedTitle !== '') setSaid(t('opened', { place: openedTitle, sellers: openedSellers }));
-  }, [openedTitle, openedSellers, t]);
+  }, [openedTitle, openedSellers, t, setSaid]);
 
   const opener = useRef<Element | null>(null);
   const openAt = async (where: Parameters<typeof map.open>[0]) => {
@@ -178,7 +183,7 @@ export function SellerMapPage({
           opened={opened}
           settings={totals.settings}
           activities={activities}
-          activityId={activityId}
+          activityId={map.openedActivity}
           zone={zone}
           busy={map.openedStale}
           onPage={map.turnTo}
@@ -264,7 +269,7 @@ export function SellerMapPage({
               <SellerMap
                 ref={canvas}
                 marketId={marketId}
-                mapbox={mapbox}
+                mapbox={totals.settings.mapboxEnabled ? mapbox : null}
                 outlines={outlines}
                 totals={totals}
                 opened={
@@ -368,7 +373,7 @@ export function SellerMapPage({
         </div>
       </PeriodSwitch>
       <p role="status" className="sr-only">
-        {said}
+        <span key={said.count}>{said.text}</span>
       </p>
     </section>
   );

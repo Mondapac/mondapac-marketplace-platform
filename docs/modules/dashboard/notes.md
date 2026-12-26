@@ -1009,7 +1009,7 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
   postcodes only. The council table takes over once the file is in.
 - **Selling unknown** (no order yet, orders failed, no key): cards, legend and tables say Approved and Waiting, never Not selling.
 - **A kept postcode** is dropped when any page but the Sellers list opens (sign-in pages too), when such a page
-  comes back from the browser's memory, after a minute, and at sign-out.
+  comes back from the browser's memory, and at sign-out. After a minute no list takes it.
 - **Not here:** Sales, Coverage and Worth a look (PR 6).
 
 ## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)
