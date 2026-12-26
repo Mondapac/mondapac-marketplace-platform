@@ -18,6 +18,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { PaidSellerOrder, RefundedSellerOrder } from '../contracts';
 import { MarketCommissionReader } from './market-commission-reader';
+import { readGeneralRate } from './rate-flow';
 import { ViewGeneralCommissionRate } from './use-cases/view-general-commission-rate.use-case';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import {
@@ -700,6 +701,13 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       ]);
       expect(await both(start)).toEqual([{ ...market, rateBps: 1700, standardRateBps: 1700 }, own]);
       expect(await new ViewGeneralCommissionRate(gate, deps).execute(admin)).toEqual(ok(1400));
+      const actingAs = {
+        ...admin,
+        actor: { ...admin.actor, actingAs: { adminAccountId: ADMIN } },
+      } as unknown as CallContext;
+      for (const context of [sellerA, actingAs]) {
+        expect(await readGeneralRate(deps, context)).toEqual(err({ code: 'access.denied' }));
+      }
       expect(await new ViewGeneralCommissionRate(gate, deps).execute(sellerA)).toEqual(
         err({ code: 'access.denied' }),
       );

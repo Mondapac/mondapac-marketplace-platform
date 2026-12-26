@@ -52,9 +52,24 @@ model CommissionPayoutsMarketCommissionVersion {
 
   follows   CommissionPayoutsMarketCommissionVersion?  @relation("MarketCommissionChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], map: "market_commission_versions_supersedes_fkey", onDelete: Restrict, onUpdate: Restrict)
   followers CommissionPayoutsMarketCommissionVersion[] @relation("MarketCommissionChain")
+  start     CommissionPayoutsMarketCommissionStart?
 
   @@unique([marketId, setting, id])
   @@map("market_commission_versions")
+  @@schema("commission_payouts")
+}
+
+/// The start of a version was recorded (commission settings PR 2): the audit row and the event of a start
+/// are written once, in the unit of this row. It never decides which value holds.
+model CommissionPayoutsMarketCommissionStart {
+  versionId  String   @id @map("version_id") @db.Uuid
+  marketId   String   @map("market_id") @db.VarChar(8)
+  tenantId   String   @map("tenant_id")
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  version CommissionPayoutsMarketCommissionVersion @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("market_commission_starts")
   @@schema("commission_payouts")
 }
 
@@ -118,6 +133,8 @@ model CommissionPayoutsLedgerEntry {
   @@index([marketId, sellerId, recordedAt(sort: Desc), id(sort: Desc)])
   @@index([marketId, orderId], map: "ledger_entries_market_id_order_id_idx")
   @@index([marketId, sellerOrderId])
+  /// The whole Market by time: the preview of a commission change, and the accounting lists.
+  @@index([marketId, recordedAt(sort: Desc), id(sort: Desc)])
   @@map("ledger_entries")
   @@schema("commission_payouts")
 }

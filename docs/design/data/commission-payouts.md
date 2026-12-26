@@ -358,6 +358,21 @@ One row per decision about a Market's commission value. Nothing here is in force
 - Read: all uncancelled versions of a Market in one query, a handful of rows. The unique index on (`market_id`, `setting`, `id`) serves it.
 - The migration back is refused while a row exists.
 
+### 3.16 Changes of the Market's commission (commission settings PR 2; migrations 20261225188910, 20261225188920)
+- `market_commission_starts`: one row for each version whose start was recorded (primary key `version_id`, a foreign key to 3.15),
+  `recorded_at`. `SELECT` and `INSERT` only. It says that the audit entry and the event were written, never what is in force.
+- `notifications.commission_change_notices` belongs to `notifications`: one row per (`market_id`, `version_id`, `moment`,
+  `seller_id`), with `attempts`, `next_try_at` and `sent_at` for its mail. No foreign key to 3.15: another module.
+- Index `ledger_entries (market_id, recorded_at DESC, id DESC)`, built `CONCURRENTLY`, for the preview (commission lines of the last
+  30 days) and the accounting lists to come. Measured on 1,000,000 synthetic rows (local, PostgreSQL 16), general-rate query:
+
+| Share of the table that is recent | With the index | Without |
+|---|---|---|
+| 4% (about 40,000 rows) | bitmap scan, 9 to 13 ms | parallel scan of the table, 57 ms |
+| 25% (125,000 commission lines) | parallel scan of the table, 67 to 80 ms | the same, 63 ms |
+
+  So it pays once the ledger is much longer than 30 days, and costs 62 MB per million rows. Measure again on real data.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |

@@ -626,6 +626,15 @@
     }
   },
   {
+    "type": "commission-payouts.market-commission-decided.v1",
+    "aggregateType": "market-commission-version",
+    "fields": {
+      "versionId": "id",
+      "setting": "enumOf(general-rate|exclusive-customer)",
+      "decision": "enumOf(scheduled|cancelled|started)"
+    }
+  },
+  {
     "type": "commission-payouts.seller-order-dispute-decided.v1",
     "aggregateType": "dispute-decision",
     "fields": {

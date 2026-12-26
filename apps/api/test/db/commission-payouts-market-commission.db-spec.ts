@@ -281,7 +281,8 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     for (const statement of [
       `UPDATE ${table} SET rate_bps = 1 WHERE id = '${waiting}'`,
       `DELETE FROM ${table} WHERE id = '${waiting}'`,
-      `TRUNCATE ${table}`,
+      // CASCADE: without it the foreign key of the recorded starts refuses first.
+      `TRUNCATE ${table} CASCADE`,
     ]) {
       expect(await codeOf(owner.query(statement))).toBe(REFUSED);
     }

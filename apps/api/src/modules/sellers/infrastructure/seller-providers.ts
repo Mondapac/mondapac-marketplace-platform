@@ -351,6 +351,11 @@ import {
   SETUP_PROGRESS_READER,
   type SetupProgressReader,
 } from '../application/ports/setup-progress.reader';
+import {
+  APPROVED_SELLERS_PAGE_READER,
+  type ApprovedSellersPageReader,
+} from '../application/ports/approved-sellers.reader';
+import { PrismaApprovedSellersReader } from './prisma-approved-sellers.reader';
 import { PrismaSetupProgressReader } from './prisma-setup-progress.reader';
 import { SubjectKeySellerFileCipher } from './subject-key-seller-file-cipher';
 import {
@@ -545,6 +550,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TaxRegistrationReader =>
       new PrismaTaxRegistrationReader(prisma),
+  },
+  {
+    provide: APPROVED_SELLERS_PAGE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ApprovedSellersPageReader =>
+      new PrismaApprovedSellersReader(prisma),
   },
   {
     provide: SETUP_PROGRESS_READER,

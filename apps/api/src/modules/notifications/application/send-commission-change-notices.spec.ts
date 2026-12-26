@@ -1,0 +1,294 @@
+import { Logger } from '@nestjs/common';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import {
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+  TEST_MARKETS,
+} from '../../../../test/support/test-config';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import type { MailMessage } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { CommissionAnnouncement } from '../../commission-payouts';
+import type { IdentityFacade } from '../../identity';
+import { parseNoticeParams } from '../domain/in-app-notice';
+import type { NoticeRecord } from '../domain/points-change-notice';
+import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
+import type {
+  CommissionChangeNoticeKey,
+  CommissionChangeNoticeRepository,
+  CommissionMomentKey,
+} from './ports/commission-change-notice.repository';
+import type { InAppNoticeRepository, NewNotice } from './ports/in-app-notice.repository';
+import {
+  SendCommissionChangeNotices,
+  type CommissionChangeNoticeDependencies,
+} from './use-cases/send-commission-change-notices.use-case';
+
+// What sellers are told about the Market's commission, on both Market fixtures, with the other modules
+// and the table in memory: who is told, by which way, once, and never about something that no longer holds.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2027-01-10T02:00:00Z');
+type Seller = Id<'Seller'>;
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const [ANNA, BEN, CARA] = [id<'Seller'>(1), id<'Seller'>(2), id<'Seller'>(3)];
+const FAILED = err({ code: 'notifications.commission-change-notices-failed' });
+const RATE: CommissionAnnouncement = {
+  versionId: id<'MarketCommissionVersion'>(0x91),
+  setting: 'general-rate',
+  moment: 'scheduled',
+  before: { rateBps: 1500 },
+  after: { rateBps: 1650 },
+  startsAt: Temporal.Instant.from('2027-02-28T14:00:00Z'),
+  timeZone: 'Australia/Brisbane',
+};
+const RULE: CommissionAnnouncement = {
+  ...RATE,
+  versionId: id<'MarketCommissionVersion'>(0x92),
+  setting: 'exclusive-customer',
+  before: { reductionBps: 5000, floorBps: 300, months: 12 },
+  after: { reductionBps: 5000, floorBps: 300, months: 1 },
+};
+
+class MemoryRecords implements CommissionChangeNoticeRepository {
+  readonly rows = new Map<string, NoticeRecord & { readonly createdAt: Temporal.Instant }>();
+  readonly #key = (key: CommissionChangeNoticeKey) =>
+    [key.versionId, key.moment, key.sellerId].join('|');
+
+  recordsOf(_market: unknown, { versionId, moment }: CommissionMomentKey, ids: readonly Seller[]) {
+    return Promise.resolve(
+      new Map(
+        ids.flatMap((sellerId) => {
+          const row = this.rows.get(this.#key({ versionId, moment, sellerId }));
+          return row === undefined ? [] : [[sellerId, row] as const];
+        }),
+      ),
+    );
+  }
+  take(
+    _market: unknown,
+    key: CommissionChangeNoticeKey,
+    attempts: number,
+    { now, nextTryAt }: { now: Temporal.Instant; nextTryAt: Temporal.Instant },
+  ) {
+    const row = this.rows.get(this.#key(key));
+    if ((row?.attempts ?? 0) !== attempts) return Promise.resolve(false);
+    const createdAt = row?.createdAt ?? now;
+    this.rows.set(this.#key(key), { attempts: attempts + 1, nextTryAt, sentAt: null, createdAt });
+    return Promise.resolve(true);
+  }
+  markSent(_market: unknown, key: CommissionChangeNoticeKey, sentAt: Temporal.Instant) {
+    this.rows.set(this.#key(key), { ...this.rows.get(this.#key(key))!, sentAt });
+    return Promise.resolve();
+  }
+  purgeCreatedBefore(_market: unknown, cutoff: Temporal.Instant, limit: number) {
+    const old = [...this.rows]
+      .filter(([, { createdAt }]) => Temporal.Instant.compare(createdAt, cutoff) < 0)
+      .slice(0, limit);
+    for (const [key] of old) this.rows.delete(key);
+    return Promise.resolve(old.length);
+  }
+}
+
+describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission', (code) => {
+  const market = testMarketContext(code, 'default');
+  const context = testCallContext(market, 'system', 'commission-notices-ab');
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+
+  let clock: FixedClock;
+  let announced: CommissionAnnouncement[];
+  let approved: Seller[];
+  let ownRate: Seller[];
+  let records: MemoryRecords;
+  let notices: NewNotice[];
+  let mails: MailMessage[];
+  let addresses: Map<Seller, string | null>;
+  let deps: CommissionChangeNoticeDependencies;
+
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    clock = new FixedClock(T0);
+    announced = [RATE];
+    approved = [ANNA, BEN, CARA];
+    ownRate = [BEN];
+    records = new MemoryRecords();
+    notices = [];
+    mails = [];
+    addresses = new Map([
+      [ANNA, 'anna@example.com'],
+      [BEN, 'ben@example.com'],
+      [CARA, 'cara@example.com'],
+    ]);
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      commission: {
+        dueAnnouncements: () => Promise.resolve(ok(announced)),
+        sellersWithOwnRate: (_context, ids) =>
+          Promise.resolve(ok(new Set(ids.filter((seller) => ownRate.includes(seller))))),
+      },
+      sellers: {
+        approvedSellers: (_context, { after, limit }) =>
+          Promise.resolve(
+            ok(approved.filter((seller) => after === null || seller > after).slice(0, limit)),
+          ),
+      },
+      records,
+      notices: {
+        add: (_market: unknown, added: readonly NewNotice[]) => {
+          notices.push(...added);
+          return Promise.resolve();
+        },
+        trim: () => Promise.resolve(0),
+      } as unknown as InAppNoticeRepository,
+      identity: {
+        contactEmailOf: (_context: unknown, { sellerId }: { sellerId: Seller }) =>
+          Promise.resolve(ok(addresses.get(sellerId) ?? null)),
+      } as unknown as IdentityFacade,
+      transport: {
+        send: (message) => {
+          mails.push(message);
+          return Promise.resolve();
+        },
+      },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
+      policy: new ConfigNotificationsPolicy(markets),
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    };
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const run = () => new SendCommissionChangeNotices(gate, deps).execute(context, {});
+  const told = () =>
+    notices.map(({ owner }) => (owner.audience === 'seller' ? owner.sellerId : ''));
+
+  it('tells every seller on the general rate once, in the panel and by email, without the reason', async () => {
+    expect(await run()).toEqual(
+      ok({
+        announcements: 1,
+        outcomes: { sent: 2, 'panel-only': 0, 'no-address': 0, failed: 0 },
+        purged: 0,
+      }),
+    );
+    expect(told()).toEqual([ANNA, CARA]);
+    expect(notices[0]).toMatchObject({
+      kind: 'seller.commission-rate-changed',
+      params: { moment: 'scheduled', fromBps: 1500, toBps: 1650, startsOn: 20270301 },
+    });
+    expect(parseNoticeParams(notices[0]!.kind, notices[0]!.params)).toEqual(notices[0]!.params);
+    expect(mails.map(({ to }) => to)).toEqual(['anna@example.com', 'cara@example.com']);
+    const text = mails[0]!.text.replaceAll('\u00a0', ' ');
+    expect(text).toMatch(/goes from 15\s?% to 16[.,]5\s?%/);
+    expect(text).toContain('00:00 Brisbane time');
+    expect(await run()).toMatchObject({ ok: true, value: { outcomes: { sent: 0 } } });
+    expect(notices).toHaveLength(2);
+  });
+
+  it('tells a seller approved meanwhile, and one whose own rate was cleared', async () => {
+    approved = [ANNA];
+    await run();
+    approved = [ANNA, BEN, CARA];
+    ownRate = [];
+    await run();
+    expect(told()).toEqual([ANNA, BEN, CARA]);
+  });
+
+  it('tells every seller about the rule for exclusive customers, whatever their rate', async () => {
+    announced = [RULE];
+    await run();
+    expect(told()).toEqual([ANNA, BEN, CARA]);
+    expect(notices[0]).toMatchObject({
+      kind: 'seller.exclusive-commission-changed',
+      params: { moment: 'scheduled', startsOn: 20270301 },
+    });
+    expect(mails[0]!.text).toContain('for 12 months');
+    expect(mails[0]!.text).toContain('for 1 month\n');
+  });
+
+  it('tells of a cancellation only who was told of the change, also with an own rate by now', async () => {
+    approved = [ANNA, BEN];
+    ownRate = [];
+    await run();
+    approved = [ANNA, BEN, CARA];
+    ownRate = [BEN];
+    announced = [{ ...RATE, moment: 'cancelled' }];
+    await run();
+    expect(told()).toEqual([ANNA, BEN, ANNA, BEN]);
+    expect(mails.at(-1)!.text).toContain("won't happen");
+  });
+
+  it('shows something better in the panel only, once it is in force', async () => {
+    announced = [{ ...RATE, moment: 'started', after: { rateBps: 1400 } }];
+    expect(await run()).toMatchObject({ value: { outcomes: { sent: 0, 'panel-only': 2 } } });
+    expect(told()).toEqual([ANNA, CARA]);
+    expect(mails).toEqual([]);
+    await run();
+    expect(notices).toHaveLength(2);
+  });
+
+  it('stops as soon as the change is cancelled in the middle of a run', async () => {
+    deps = {
+      ...deps,
+      transport: {
+        send: (message) => {
+          mails.push(message);
+          announced = [];
+          return Promise.resolve();
+        },
+      },
+    };
+    await run();
+    expect(told()).toEqual([ANNA]);
+  });
+
+  it('sends a mail that did not leave again later, without a second notice in the panel', async () => {
+    addresses.set(ANNA, null);
+    const send = jest.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValue(undefined);
+    deps = { ...deps, transport: { send } };
+    expect(await run()).toMatchObject({
+      ok: true,
+      value: { outcomes: { 'no-address': 1, failed: 1 } },
+    });
+    await run();
+    expect(send).toHaveBeenCalledTimes(1);
+    addresses.set(ANNA, 'anna@example.com');
+    clock.set(T0.add({ hours: 1 }));
+    expect(await run()).toMatchObject({ value: { outcomes: { sent: 2 } } });
+    expect(notices).toHaveLength(2);
+  });
+
+  it('ends the run when the provider refuses everything, or another module cannot answer', async () => {
+    approved = Array.from({ length: 9 }, (_, n) => id<'Seller'>(0x100 + n));
+    addresses = new Map(approved.map((seller) => [seller, 'all@example.com']));
+    const send = jest.fn().mockRejectedValue(new Error('down'));
+    deps = { ...deps, transport: { send } };
+    expect(await run()).toEqual(FAILED);
+    expect(send).toHaveBeenCalledTimes(5);
+    const unavailable = () => Promise.resolve(err({ code: 'sellers.unavailable' as const }));
+    deps = { ...deps, sellers: { approvedSellers: unavailable } };
+    expect(await run()).toEqual(FAILED);
+  });
+
+  it('forgets who was told after 500 days', async () => {
+    await run();
+    announced = [];
+    clock.set(T0.add({ hours: 500 * 24 }));
+    expect(await run()).toMatchObject({ value: { purged: 0 } });
+    clock.set(T0.add({ hours: 500 * 24, seconds: 1 }));
+    expect(await run()).toMatchObject({ value: { purged: 2 } });
+  });
+});

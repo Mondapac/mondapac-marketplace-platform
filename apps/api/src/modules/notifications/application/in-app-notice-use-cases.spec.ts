@@ -1,4 +1,7 @@
 import { Logger } from '@nestjs/common';
+import type { CommissionAnnouncement } from '../../commission-payouts';
+import { MARKET_COMMISSION_DECISIONS } from '../../commission-payouts/domain/events';
+import { MARKET_COMMISSION_SETTINGS } from '../../commission-payouts/domain/market-commission-change';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -31,6 +34,11 @@ import {
   ADMIN_DELIVERY_FALLBACK_OVER_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_COMMISSION_CHANGE,
+  COMMISSION_CHANGE_MOMENTS,
+  COMMISSION_DECISION_CODES,
+  COMMISSION_SETTING_CODES,
+  SELLER_COMMISSION_RATE_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_SELLER_REFUND_LIMIT_REACHED,
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
@@ -310,6 +318,16 @@ describe('parseNoticeParams', () => {
       { textId: id(1), action: 'gone' },
     ],
     [
+      'a commission notice with an unknown decision',
+      ADMIN_COMMISSION_CHANGE,
+      { setting: 'general-rate', decision: 'approved' },
+    ],
+    [
+      "a seller's commission notice without a rate",
+      SELLER_COMMISSION_RATE_CHANGED,
+      { moment: 'scheduled', fromBps: 1500, startsOn: 20270301 },
+    ],
+    [
       'a spend cap notice with an unknown cap',
       ADMIN_ASSISTANT_SPEND_CAP_REACHED,
       { cap: 'weekly' },
@@ -322,6 +340,13 @@ describe('parseNoticeParams', () => {
   ])('refuses %s', (_label, kind, raw) => {
     expect(parseNoticeParams(kind, raw)).toBeNull();
   });
+});
+
+it("matches the codes of commission-payouts' event and of what sellers are told", () => {
+  expect(COMMISSION_SETTING_CODES).toEqual(MARKET_COMMISSION_SETTINGS);
+  expect(COMMISSION_DECISION_CODES).toEqual(MARKET_COMMISSION_DECISIONS);
+  const moments: readonly CommissionAnnouncement['moment'][] = COMMISSION_CHANGE_MOMENTS;
+  expect([...moments].sort()).toEqual(['cancelled', 'scheduled', 'started']);
 });
 
 describe('the in-house rollback codes', () => {

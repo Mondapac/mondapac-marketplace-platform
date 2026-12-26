@@ -24,6 +24,9 @@ import {
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_COMMISSION_CHANGE,
+  type COMMISSION_DECISION_CODES,
+  type COMMISSION_SETTING_CODES,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_EMAIL_CODE_CAP,
@@ -129,6 +132,11 @@ export type AdminReviewItem =
       readonly action: MailTextAction;
     }
   | {
+      readonly kind: typeof ADMIN_COMMISSION_CHANGE;
+      readonly setting: (typeof COMMISSION_SETTING_CODES)[number];
+      readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_WALLET_BOOKS_MISMATCH;
       readonly mismatches: number;
     }
@@ -212,6 +220,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { campaignId: item.campaignId, alert: item.alert };
     case ADMIN_MAIL_TEXT_CHANGED:
       return { textId: item.textId, action: item.action };
+    case ADMIN_COMMISSION_CHANGE:
+      return { setting: item.setting, decision: item.decision };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
     case ADMIN_EMAIL_CODE_CAP:
@@ -242,7 +252,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
  * `languages.language-turned-off.v1`, `storefront.page-schedule-alert.v1`, `storefront.slider-alert.v1`,
  * `marketing.campaign-budget-alert.v1`, `wallet.books-mismatched.v1`,
  * `identity.email-code-cap-alerted.v1` and
- * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`. A product revision makes a notice only while it is still
+ * `ordering.automatic-cancels-held.v1`, `ordering.order-credit-stuck.v1`,
+ * `commission-payouts.market-commission-decided.v1`. A product revision makes a notice only while it is still
  * pending (a seller revision may publish at once, and a platform one is the admins' own); this is
  * read through catalog before the unit. Written in the inbox unit, so a repeated delivery adds
  * nothing; the Market's oldest admin notices of the same kind beyond the cap leave in the same

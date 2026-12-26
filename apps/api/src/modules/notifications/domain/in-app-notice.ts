@@ -88,6 +88,16 @@ export const SELLER_ORDER_DISPUTED = 'seller.order-disputed';
 /** The seller's payout terms were set or cleared by an admin (package 6d). No ids, no amounts. */
 export const SELLER_PAYOUT_TERMS_CHANGED = 'seller.payout-terms-changed';
 
+/**
+ * The Market's general commission rate changes (ADR-0077): the rates in basis points and the day it
+ * starts as a number (20270301). Only to sellers without a rate of their own. No reason: it stays in the log.
+ */
+export const SELLER_COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
+/** The lower commission for sellers' exclusive customers changes (ADR-0077): the day it starts. */
+export const SELLER_EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed';
+/** Something worse is planned, that plan was cancelled, or something better is in force. */
+export const COMMISSION_CHANGE_MOMENTS = ['scheduled', 'cancelled', 'started'] as const;
+
 /** A buyer's review of the seller's product became visible (buyer reviews, package 4b). */
 export const SELLER_REVIEW_POSTED = 'seller.review-posted';
 /** An admin hid or removed a review of the seller's product. No reason: it stays in the log. */
@@ -164,6 +174,8 @@ export type SellerNoticeKind =
   | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
   | typeof SELLER_PAYOUT_TERMS_CHANGED
+  | typeof SELLER_COMMISSION_RATE_CHANGED
+  | typeof SELLER_EXCLUSIVE_COMMISSION_CHANGED
   | typeof SELLER_REVIEW_POSTED
   | typeof SELLER_REVIEW_HIDDEN
   | typeof SELLER_REVIEW_RESTORED
@@ -191,6 +203,8 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
   SELLER_PAYOUT_TERMS_CHANGED,
+  SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_EXCLUSIVE_COMMISSION_CHANGED,
   SELLER_REVIEW_POSTED,
   SELLER_REVIEW_HIDDEN,
   SELLER_REVIEW_RESTORED,
@@ -360,6 +374,16 @@ export const ORDER_CREDIT_STEP_CODES = ['refund', 'payment'] as const;
  * it. No word of it and nobody's name: the email's history has both. `all-reset` is every email at once.
  */
 export const ADMIN_MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
+
+/**
+ * A change of the Market's commission was scheduled, was cancelled or came into force (ADR-0077): the
+ * alert to every admin who may change it, so another one can stop it before its start. The setting and
+ * what happened only; the values, the reason and the admin are on the page's history.
+ */
+export const ADMIN_COMMISSION_CHANGE = 'admin.commission-change';
+/** commission-payouts' codes; in-app-notice-use-cases.spec checks they match its event. */
+export const COMMISSION_SETTING_CODES = ['general-rate', 'exclusive-customer'] as const;
+export const COMMISSION_DECISION_CODES = ['scheduled', 'cancelled', 'started'] as const;
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
@@ -537,6 +561,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | typeof ADMIN_MAIL_TEXT_CHANGED
+  | typeof ADMIN_COMMISSION_CHANGE
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
@@ -563,6 +588,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_COMMISSION_CHANGE,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
 
@@ -658,6 +684,16 @@ const PARAM_SHAPES: Readonly<
   [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },
   [SELLER_ORDER_DISPUTED]: { ids: ['sellerOrderId', 'orderId'], enums: {} },
   [SELLER_PAYOUT_TERMS_CHANGED]: { ids: [], enums: {} },
+  [SELLER_COMMISSION_RATE_CHANGED]: {
+    ids: [],
+    enums: { moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['fromBps', 'toBps', 'startsOn'],
+  },
+  [SELLER_EXCLUSIVE_COMMISSION_CHANGED]: {
+    ids: [],
+    enums: { moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['startsOn'],
+  },
   [SELLER_REVIEW_POSTED]: { ids: ['reviewId', 'productId'], enums: {}, counts: ['rating'] },
   [SELLER_REVIEW_HIDDEN]: { ids: ['reviewId', 'productId'], enums: {} },
   [SELLER_REVIEW_RESTORED]: { ids: ['reviewId', 'productId'], enums: {} },
@@ -718,6 +754,10 @@ const PARAM_SHAPES: Readonly<
   [ADMIN_EMAIL_CODE_CAP]: {
     ids: [],
     enums: { share: EMAIL_CODE_CAP_SHARE_CODES, level: EMAIL_CODE_CAP_LEVEL_CODES },
+  },
+  [ADMIN_COMMISSION_CHANGE]: {
+    ids: [],
+    enums: { setting: COMMISSION_SETTING_CODES, decision: COMMISSION_DECISION_CODES },
   },
   [ADMIN_MAIL_TEXT_CHANGED]: {
     ids: ['textId'],
