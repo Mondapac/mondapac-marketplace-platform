@@ -69,11 +69,15 @@ export function escapeHtml(value: string): string {
     .replace(/'/gu, '&#39;');
 }
 
+/** What mail programs read in more than one way: a backslash, a space or a control character. */
+const AMBIGUOUS = /[\\\s\p{Cc}]/u;
+
 /**
  * A link target only when it is an http(s) URL on one of the Market's own origins; otherwise null
  * (the label is rendered as text).
  */
 function safeHref(url: string, origins: readonly string[]): string | null {
+  if (AMBIGUOUS.test(url)) return null;
   try {
     const parsed = new URL(url);
     const web = parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -85,13 +89,15 @@ function safeHref(url: string, origins: readonly string[]): string | null {
 
 /** The link of a tracking button: plain https on a listed delivery company's host, or on an own origin. */
 function trackingHref(url: string, settings: MailLayoutSettings): string | null {
+  if (AMBIGUOUS.test(url)) return null;
   try {
-    const { protocol, username, password, port, hostname } = new URL(url);
+    const { protocol, username, password, port, hostname, href } = new URL(url);
     const plain = protocol === 'https:' && username === '' && password === '' && port === '';
     const listed = settings.trackingHosts.some(
       (host) => hostname === host || hostname.endsWith(`.${host}`),
     );
-    if (plain && listed) return escapeHtml(url);
+    // The address that was checked, never the string it was read from.
+    if (plain && listed) return escapeHtml(href);
   } catch {
     return null;
   }

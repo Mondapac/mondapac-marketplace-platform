@@ -314,6 +314,10 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
       'https://auspost.com.au:8443/x',
       'http://auspost.com.au/x',
       'javascript:alert(1)//auspost.com.au',
+      'https://auspost.com.au\\@evil.example/x',
+      'https://www.mondapac.com.au\\@evil.example/x',
+      'https://auspost.\tcom.au/x',
+      ' https://auspost.com.au/x',
       'not a url',
     ])('leaves the button out for any other link: %s', async (url) => {
       const html = await shipped(url, true);
@@ -321,6 +325,11 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
       expect(html).not.toContain(escapeHtml(url));
       // The order button is then the first, so the orange one.
       expect(html).toMatch(/bgcolor="#FE7002"[^>]*>\s*<a href="https:\/\/x\.test\/o1"/u);
+    });
+
+    it('writes the address that was checked, not the string', async () => {
+      const html = await shipped('https://aus%70ost.com.au/x', true);
+      expect(html).toContain('<a href="https://auspost.com.au/x"');
     });
 
     it('gives no other button a link to a delivery company', async () => {

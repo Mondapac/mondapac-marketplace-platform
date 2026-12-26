@@ -81,6 +81,13 @@ describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (c
   const configured = layout?.companyLine ?? null;
   afterEach(() => jest.restoreAllMocks());
 
+  it("reads the Market's tracking hosts, and none where it lists none", async () => {
+    const settings = await mailLayoutSettings(markets, message);
+    // AU delivers with outside carriers; ZZ has a mail layout and lists none.
+    expect(settings.trackingHosts.includes('auspost.com.au')).toBe(code === 'AU');
+    expect(settings.trackingHosts).toEqual(layout?.trackingHosts ?? []);
+  });
+
   it('keeps the configured line while Business details has no legal name', async () => {
     const settings = await mailLayoutSettings(markets, message, {
       details: { read: () => Promise.resolve(null) },
