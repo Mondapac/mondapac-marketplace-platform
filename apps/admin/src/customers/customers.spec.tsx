@@ -390,7 +390,7 @@ describe('the club level and the wallet balance on the list', () => {
     [refused(403, 'access.denied'), "You don't have access to one of these filters."],
     [
       refused(400, 'validation.failed', { fields: [{ path: 'filters.club', code: 'too-broad' }] }),
-      'Too many customers match the club or wallet filter.',
+      'Too many customers match the club, wallet or points filter.',
     ],
   ])('says what is wrong with a filter the API refuses: %#', async (answer, text) => {
     await show(standing());
@@ -1016,6 +1016,87 @@ describe('the wallet tile', () => {
     expect(screen.getByText('Wallet balance')).toBeTruthy();
     expect(screen.queryByText('$0.00')).toBeNull();
     expect(screen.queryByText('Could not be read')).toBeNull();
+  });
+});
+
+describe('the points on the customers', () => {
+  const POINTS = 'loyalty.member.view';
+  const showColumn = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Columns/ }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Points' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  };
+  const show = (answer: ApiResult<unknown>, keys: readonly string[] = [VIEW, POINTS]) => {
+    // The chosen columns are kept in the browser.
+    window.localStorage.clear();
+    route(answer);
+    render(wrap(<CustomersList {...listProps} permissionKeys={keys} />));
+    return screen.findByRole('link', { name: 'Sara Ahmadi' });
+  };
+  const points = { available: '1250', pending: '40' };
+
+  it('are a column to choose, with what still waits, only with their own key', async () => {
+    await show(standing({ points: { state: 'shown' } }, [goldRow({ points })]));
+    await showColumn();
+    expect(await screen.findByRole('columnheader', { name: 'Points' })).toBeTruthy();
+    expect(screen.getByText('1,250')).toBeTruthy();
+    expect(screen.getByText('40 waiting')).toBeTruthy();
+    cleanup();
+    await show(standing({ points: { state: 'hidden' } }), [VIEW]);
+    expect(screen.queryByRole('columnheader', { name: 'Points' })).toBeNull();
+  });
+
+  it.each([
+    ['off', 'Off'],
+    ['unavailable', 'Could not be read'],
+  ] as const)('are named when they are %s, never zero', async (state, text) => {
+    await show(standing({ points: { state } }, [goldRow({ points: null })]));
+    await showColumn();
+    await screen.findByRole('columnheader', { name: 'Points' });
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('are a filter, kept in a saved filter', async () => {
+    await show(standing({ points: { state: 'shown' } }, [goldRow({ points })]));
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    fireEvent.change(await screen.findByLabelText('Points'), { target: { value: 'yes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(listBodies().at(-1)).toMatchObject({ filters: { points: true } }));
+    expect(await screen.findByText('Points: Has points')).toBeTruthy();
+    const query = { ...DEFAULT_QUERY, filters: { points: 'no' as const } };
+    expect(queryOfPayload(payloadOf(query), 25).filters).toEqual(query.filters);
+  });
+
+  const member = { open: true, member: { ...points, available: '-30' } };
+  it.each([
+    [ok(member), '-30'],
+    [ok({ ...member, open: false }), 'Program off'],
+    [refused(503, 'loyalty.unavailable'), 'Could not be read'],
+  ])('are a tile of the customer page: %#', async (answer, text) => {
+    routePage();
+    const base = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      path === `loyalty/admin/members/${ID}`
+        ? Promise.resolve(answer as ApiResult<never>)
+        : base(method, path, ...rest),
+    );
+    render(wrap(<CustomerPage {...pageProps} permissionKeys={[VIEW, POINTS]} />));
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect(screen.getByText('Points to use')).toBeTruthy();
+    if (text === '-30') {
+      const link = screen.getByRole('link', { name: 'Points to use: -30' });
+      expect(link.getAttribute('href')).toBe(`/points-program/members/${ID}`);
+      expect(screen.getByText('40 waiting')).toBeTruthy();
+    }
+  });
+
+  it('are not asked for without their key', async () => {
+    routePage();
+    render(wrap(<CustomerPage {...pageProps} permissionKeys={[VIEW]} />));
+    await screen.findByRole('heading', { name: 'Sara Ahmadi' });
+    expect(screen.queryByText('Points to use')).toBeNull();
+    expect(call.mock.calls.some(([, path]) => path.startsWith('loyalty/'))).toBe(false);
   });
 });
 

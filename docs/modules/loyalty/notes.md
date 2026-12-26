@@ -349,6 +349,13 @@ usable points (docs/modules/customers/notes.md).
 Before `loyalty.enabled`: FE-20261226-points-correction-own-request-reject (an admin can reject, though never
 approve, a request about their own points).
 
+In the admin panel (second PR of 6.6): Points program has three pages, Program, Members and Report, in one
+row of tabs; an admin with `loyalty.member.view` alone starts at Members. A correction is made on the page of
+the member. The dialog works out from `limits` whether it goes to a second admin and says so before it is sent;
+the server decides. One press keeps its `requestKey` until what is asked changes. On Customers the points are a
+column to choose (not shown at first, because the eight others just fit 1280 px), a filter, two columns of the
+file and a tile. `/points-program/report` warns from the level on, and so does the program page.
+
 Not here: points that end soon and members by level (6.7 and 6.9).
 
 ## An erased buyer (R22)

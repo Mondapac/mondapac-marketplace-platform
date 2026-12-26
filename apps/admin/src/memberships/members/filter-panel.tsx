@@ -3,7 +3,7 @@
 import { Button, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type FormEvent } from 'react';
-import { decimalsOf, isMore, parseAmount } from '../../wallet/money.ts';
+import { isMore, parseAmount, typedAmount } from '../../wallet/money.ts';
 import { byRank } from '../builder/types.ts';
 import {
   SOURCES,
@@ -15,16 +15,6 @@ import {
   type ProgramOption,
 } from './types.ts';
 import { useMemberText } from './use-member-text.ts';
-
-/** Minor units as the amount an admin types ("25000" is "250"); an odd currency shows nothing. */
-function typedAmount(minor: string | undefined, currency: string): string {
-  const decimals = decimalsOf(currency);
-  if (minor === undefined || decimals === null) return '';
-  const padded = minor.padStart(decimals + 1, '0');
-  const fraction = decimals === 0 ? '' : padded.slice(-decimals);
-  const whole = decimals === 0 ? padded : padded.slice(0, -decimals);
-  return /^0*$/.test(fraction) ? whole : `${whole}.${fraction}`;
-}
 
 type Field = 'untilFrom' | 'untilTo' | 'minSpend' | 'maxSpend' | 'minOrders';
 
