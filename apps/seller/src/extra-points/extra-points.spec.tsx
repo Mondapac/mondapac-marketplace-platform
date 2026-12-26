@@ -93,6 +93,10 @@ describe('Extra points', () => {
     await show();
     expect(screen.getByText(/You pay \$1\.00 for 100 points.*now \$1\.50/)).toBeTruthy();
     expect(screen.getByText('$1.60')).toBeTruthy();
+    const per = screen.getByLabelText(/Extra points for each/);
+    fireEvent.change(per, { target: { value: '3' } });
+    expect(screen.getByText(/also changes your price .* from \$1\.00 to \$1\.50/)).toBeTruthy();
+    fireEvent.change(per, { target: { value: '2' } });
     fireEvent.click(button('Save at the new price'));
     await waitFor(() => expect(saves()).toHaveLength(1));
     expect(saves()).toEqual([

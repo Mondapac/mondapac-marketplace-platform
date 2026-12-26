@@ -25,5 +25,5 @@ For example, a product costs $20.00 and the page says "about 70 points", and und
 
 - The number is about right. You get fewer points for what you pay with store credit.
 - Extra points wait like your other points, until the order can no longer be returned. Then you can use them.
-- If goods are refunded, their points go back too.
+- If goods are refunded, the points you got for them are taken back.
 - A shop can stop at any time. Orders you placed before keep their extra points.

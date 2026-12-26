@@ -29,7 +29,7 @@ The new price is for shops that save their extra points from now on. A shop that
 
 ## Compare it with what the points are worth
 
-The card shows **100 points give a buyer up to**: the most money a reward gives for 100 points. When that is more than the price, Mondapac pays the difference on every point, and the card warns you.
+The card shows **Worth to a buyer, up to**: the most money a reward gives for 100 points. When that is more than the price, Mondapac pays the difference on every point, and the card warns you.
 
 For example, a reward gives $5 for 500 points, so 100 points are worth $1.00. A shop pays $0.80 for them. Mondapac pays $0.20 for each 100 points.
 

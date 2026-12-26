@@ -242,7 +242,7 @@ function Terms({
             />
             {draft.chosen ? (
               <ProductField
-                label={t('give.chosen')}
+                label={t('give.field')}
                 help={t('give.chosen-help', { max: MAX_POINTS_PRODUCTS })}
                 error={noProduct ? t('give.none-chosen') : undefined}
                 noAccess={t('give.no-products', { count: draft.productIds.length })}
@@ -262,7 +262,7 @@ function Terms({
         <Card title={t('cost.title')}>
           {oldPrice ? (
             <Banner tone="info">
-              {t('cost.old-price', {
+              {t(dirty ? 'cost.new-price' : 'cost.old-price', {
                 agreed: money(terms.pricePer100Minor),
                 now: money(price.pricePer100Minor),
               })}
@@ -277,7 +277,10 @@ function Terms({
                 label: t('cost.points', { goods: major(SAMPLE_GOODS) }),
                 value: t('give.points', { count: cost.points }),
               },
-              { label: t('cost.pay'), value: money(cost.price) },
+              {
+                label: t(own.taxRateBps === null ? 'cost.pay-only' : 'cost.pay'),
+                value: money(cost.price),
+              },
               ...(own.taxRateBps === null
                 ? []
                 : [
@@ -287,7 +290,7 @@ function Terms({
             ]}
           />
           <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-fg-muted">
-            {(['when', 'refund', 'unused', 'new-orders', 'less'] as const).map((id) => (
+            {(['when', 'refund', 'unused', 'kept', 'new-orders', 'less'] as const).map((id) => (
               <li key={id}>{t(`cost.rule.${id}`)}</li>
             ))}
           </ul>

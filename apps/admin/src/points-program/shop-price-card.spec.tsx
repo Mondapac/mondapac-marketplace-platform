@@ -7,6 +7,7 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { StepUpProvider } from '../step-up/step-up.tsx';
 import { ShopPriceCard } from './shop-price-card.tsx';
 import type { ShopPointsPriceView } from './types.ts';
 
@@ -22,9 +23,12 @@ const VIEW: ShopPointsPriceView = {
 const show = (over: Partial<ShopPointsPriceView> = {}, publisher = true) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
-      <ShopPriceCard initial={{ ...VIEW, ...over }} publisher={publisher} csrfToken="csrf-1" />
+      <StepUpProvider>
+        <ShopPriceCard initial={{ ...VIEW, ...over }} publisher={publisher} csrfToken="csrf-1" />
+      </StepUpProvider>
     </NextIntlClientProvider>,
   );
+const ACTION = 'loyalty.program.publish';
 const LOSS = /Mondapac pays the difference/;
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (value: string) =>
@@ -55,7 +59,10 @@ it('shows the price beside the worth, and warns when Mondapac pays the differenc
   expect(screen.getByText('No reward gives money')).toBeTruthy();
 });
 
-it('saves a price in range with the version it read, and warns before', async () => {
+it('saves a price in range with the version it read, after a two-step code, and warns before', async () => {
+  const code = { status: 403, code: 'second-factor.required', details: { actionKey: ACTION } };
+  call.mockResolvedValueOnce({ ok: false, failure: code });
+  call.mockResolvedValueOnce({ ok: true, status: 200, body: { code: 'step-up-verified' } });
   call.mockResolvedValue({
     ok: true,
     status: 200,
@@ -72,10 +79,18 @@ it('saves a price in range with the version it read, and warns before', async ()
   type('0.80');
   expect(within(screen.getByRole('dialog')).getByText(LOSS)).toBeTruthy();
   press('Save price');
+  await screen.findByRole('dialog', { name: 'Confirm it is you' });
+  fireEvent.change(document.querySelector('input[autocomplete="one-time-code"]')!, {
+    target: { value: '123456' },
+  });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(call.mock.calls).toEqual([
-    ['PUT', 'loyalty/admin/shop-points', { pricePer100Minor: 80, expectedVersion: 2 }, 'csrf-1'],
-  ]);
+  const put = [
+    'PUT',
+    'loyalty/admin/shop-points',
+    { pricePer100Minor: 80, expectedVersion: 2 },
+    'csrf-1',
+  ];
+  expect(call.mock.calls.filter(([method]) => method === 'PUT')).toEqual([put, put]);
   expect(document.body.textContent).toContain('$0.80');
 });
 

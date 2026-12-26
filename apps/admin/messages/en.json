@@ -40690,11 +40690,11 @@
       "open": "Shops can give extra points",
       "closed": "Not open to shops yet",
       "change": "Change the price",
-      "price": "A shop pays for 100 points, without tax",
-      "worth": "100 points give a buyer up to",
+      "price": "Shop price of 100 points",
+      "worth": "Worth to a buyer, up to",
       "no-money": "No reward gives money",
       "loss": "The points are worth more to a buyer than a shop pays for them. Mondapac pays the difference.",
-      "help": "A shop can give extra points on its products. It pays when an order can no longer be returned, out of its payout.",
+      "help": "A shop can give extra points on its products. It pays when an order can no longer be returned, out of its payouts. The price is without tax.",
       "cancel": "Cancel",
       "save": "Save price",
       "reload": "Load again",
@@ -40702,7 +40702,7 @@
       "label": "Price of 100 points ({currency}), without tax",
       "label-help": "At most {most}.",
       "wrong": "Enter an amount above zero, at most {most}.",
-      "from-now": "The new price is for shops that save their extra points from now on. A shop that already gives them keeps the price it agreed to. You need your two-step code.",
+      "from-now": "The new price is for shops that save their extra points from now on. A shop that already gives them keeps its price until it saves again. You need your two-step code.",
       "done": "Price saved"
     },
     "earning": {

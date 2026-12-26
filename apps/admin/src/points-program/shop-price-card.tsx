@@ -4,6 +4,7 @@ import { Badge, Banner, Button, Card, DataList, Dialog, TextField, toast } from 
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { formatMinor, isMore, parseAmount, typedAmount } from '../wallet/money.ts';
 import { pointsProblemOf, type PointsProblem } from './commands.ts';
 import { SHOP_POINTS_PATH, type ShopPointsPrice, type ShopPointsPriceView } from './types.ts';
@@ -25,6 +26,7 @@ export function ShopPriceCard({
   const t = useTranslations('points-program.shop-price');
   const tp = useTranslations('points-program.problem');
   const locale = useLocale();
+  const guarded = useGuardedCall();
   const [view, setView] = useState(initial);
   const [typed, setTyped] = useState<string | null>(null);
   const [wrong, setWrong] = useState(false);
@@ -58,13 +60,14 @@ export function ShopPriceCard({
     }
     setSaving(true);
     setProblem(null);
-    const result = await callApi<ShopPointsPrice>(
+    const result = await guarded<ShopPointsPrice>(
       'PUT',
       SHOP_POINTS_PATH,
       { pricePer100Minor: Number(parsed.minor), expectedVersion: view.version },
       csrfToken,
     );
     setSaving(false);
+    if (isStepUpCancelled(result)) return;
     if (result.ok) {
       setView((now) => ({ ...now, ...result.body }));
       setTyped(null);
