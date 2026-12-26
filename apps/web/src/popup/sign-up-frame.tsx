@@ -15,7 +15,7 @@ import { CodeBoxes } from '../account/code-boxes.tsx';
 import { AcField } from '../account/fields.tsx';
 import { useLegalLinks } from '../account/legal-links.tsx';
 import { useDialog } from '../account/use-dialog.ts';
-import type { CodeProblem, CodeStep } from '../account/use-email-code.ts';
+import { codeIsWrong, type CodeProblem, type CodeStep } from '../account/use-email-code.ts';
 import { Icon } from '../icons/icon.tsx';
 import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -350,13 +350,13 @@ export function SignUpFrame({
                 </p>
               </div>
               <form className="ac-f">
-                <div className={problem === null ? 'ac-fld ac-code' : 'ac-fld ac-code bad'}>
+                <div className={codeIsWrong(problem) ? 'ac-fld ac-code bad' : 'ac-fld ac-code'}>
                   <CodeBoxes
                     groupId={`${id}-code`}
                     value={digits}
                     label={tcode('code-label')}
                     digitLabel={(position, total) => tcode('code-digit', { position, total })}
-                    invalid={problem !== null}
+                    invalid={codeIsWrong(problem)}
                     describedBy={problem === null ? `${id}-sent` : `${id}-sent ${id}-problem`}
                     onChange={(next) => {
                       typed(setDigits)(next);

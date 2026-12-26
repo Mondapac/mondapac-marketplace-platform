@@ -272,6 +272,7 @@ export function AuthForms({
           {...(codeSource === undefined ? {} : { source: codeSource })}
           inline={inline}
           {...(intro === undefined ? {} : { intro })}
+          startEmail={typedEmail}
           onUsePassword={(email) => {
             clearProblems();
             setTypedEmail(email.trim());

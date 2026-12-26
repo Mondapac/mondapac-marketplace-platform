@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { isSocialOutcome, type SocialOutcome } from '../storefront/social-outcomes.ts';
 import { clearSignUpMarker, reportSignedUpAway } from '../popup/sign-up-marker.ts';
+import { rememberBeenHere } from './been-here.ts';
 import { clearFollowIntent, readFollowIntent } from './follow-button.tsx';
 import { keepSocialNote } from './social-return.tsx';
 import {
@@ -153,6 +154,7 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
   // Signed in by the provider: back to where the buyer was.
   useEffect(() => {
     if (!signedIn || (outcome !== 'signed-in' && outcome !== 'signed-up')) return;
+    rememberBeenHere();
     const back = readFollowIntent()?.path ?? takeReturnPath();
     if (back !== null) router.replace(back);
   }, [signedIn, outcome, router]);

@@ -35,7 +35,8 @@ export function SignUpPopup({
   readonly view: PopupSignUp;
   readonly known: boolean;
   readonly resumed: boolean;
-  readonly onProgress: (done: CodeProgress) => void;
+  /** `here`: false when the answer came after this window was gone. */
+  readonly onProgress: (done: CodeProgress, here: boolean) => void;
   readonly onClose: () => void;
   readonly onSignedIn: () => void;
   /**
@@ -72,7 +73,7 @@ export function SignUpPopup({
     onUnavailable: (email) => goOn('login', email),
     onProgress: (done) => {
       if (done === 'requested') setMailed(true);
-      onProgress(done);
+      onProgress(done, here.current);
     },
   });
   const providers = useSignInProviders(SOCIAL_SIGN_IN_SHOWN);

@@ -94,6 +94,8 @@ const shots = [
     small,
     'keyboard=290',
   ]),
+  ['typing', [844, 390], 'keyboard=200'],
+  ['typing', [1024, 768], 'keyboard=400'],
   ['email', phone, 'known'],
   ...['email', 'code', 'welcome'].map((step) => [step, phone, 'rtl']),
   // 1280 wide at 200%, and a phone at 200%.

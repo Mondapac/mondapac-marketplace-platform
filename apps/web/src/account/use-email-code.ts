@@ -35,6 +35,16 @@ export type CodeProblem =
 export type CodeProgress = 'requested' | 'confirmed' | 'created';
 
 /** Whole hours to show for a lock, rounded up, at least one. */
+/** The kinds of problem that lie in the digits; the others leave the boxes as they are. */
+const IN_DIGITS: ReadonlySet<CodeProblem['kind']> = new Set([
+  'invalid',
+  'format',
+  'exhausted',
+  'expired',
+]);
+export const codeIsWrong = (problem: CodeProblem | null): boolean =>
+  problem !== null && IN_DIGITS.has(problem.kind);
+
 const hoursOf = (seconds: number | undefined): number =>
   Math.max(1, Math.ceil((seconds ?? 24 * 3600) / 3600));
 
@@ -71,6 +81,7 @@ function refusalOf(result: ApiResult<unknown>, step: CodeStep): CodeProblem {
 export function useEmailCode({
   form,
   startWith,
+  startEmail,
   source,
   finishSignIn,
   onSignedIn,
@@ -79,6 +90,8 @@ export function useEmailCode({
 }: {
   readonly form: CodeForm;
   readonly startWith: PendingCode | null;
+  /** What the email field starts with when nothing was asked for yet. */
+  readonly startEmail?: string | undefined;
   readonly source?: EmailCodeSource | undefined;
   /** Reads the session the API just opened and sets the signed-in customer. */
   readonly finishSignIn: () => Promise<'ok' | 'failed'>;
@@ -88,7 +101,7 @@ export function useEmailCode({
   readonly onProgress?: ((done: CodeProgress) => void) | undefined;
 }) {
   const [step, setStep] = useState<CodeStep>(startWith === null ? 'email' : 'code');
-  const [email, setEmail] = useState(startWith?.email ?? '');
+  const [email, setEmail] = useState(startWith?.email ?? startEmail ?? '');
   const [digits, setDigits] = useState('');
   const [problem, setProblem] = useState<CodeProblem | null>(null);
   const [pending, setPending] = useState(false);

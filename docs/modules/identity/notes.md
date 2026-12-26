@@ -568,7 +568,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   is sent before a sign-up popup runs and the privacy policy says so, with Global Privacy Control, or where
   somebody logged in before. The relay passes only listed values on a provider's start, and none with `Sec-GPC`.
   The `source` of a code request is separate and as before.
-- `mp-been-here` (localStorage): a yes that somebody logged in on this browser, written by a log-in, 90 days,
+- `mp-been-here` (localStorage): a yes that somebody logged in on this browser, written by a log-in (code, password,
+  Google, Facebook), 90 days,
   deleted at log-out and when the account's deletion is asked for. It only changes the popup's title and leaves
   the browser out of the comparison; it is never sent.
 - A log-in at Google or Facebook that was cancelled, came too late or failed takes a guest back to the page they

@@ -4,10 +4,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import messages from '../messages/en.json';
 import { AccountArea } from '../src/account/account-area.tsx';
+import { BEEN_HERE_KEY } from '../src/account/been-here.ts';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { forgetPasswordRules } from '../src/account/password-rules.ts';
 import { browser, forgetSignInProviders } from '../src/account/social-sign-in.tsx';
 import { SocialReturnNote } from '../src/account/social-return.tsx';
+import { clearSignUpMarker, keepSignUpMarker } from '../src/popup/sign-up-marker.ts';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { loadAccount } from '../src/storefront/source.ts';
 
@@ -164,6 +166,41 @@ describe('Continue with Google', () => {
     expect(replace).toHaveBeenCalledWith('/products/dates?x=1');
     expect(window.location.search).toBe('');
     expect(window.sessionStorage.getItem('mp.social-return')).toBeNull();
+  });
+
+  it.each([
+    ['signed-in', true, true],
+    ['signed-up', true, true],
+    // Nobody logged in: the session was already there, or could not be read.
+    ['linked', true, false],
+    ['cancelled', true, false],
+    ['signed-in', false, false],
+  ])('%s, signed in %s: remembers a log-in here: %s', async (outcome, member, kept) => {
+    window.localStorage.removeItem(BEEN_HERE_KEY);
+    signedIn = member;
+    window.history.replaceState(null, '', `/account?social=${outcome}`);
+    renderLive();
+    if (member) await screen.findByText('the account');
+    await settle();
+    expect(window.localStorage.getItem(BEEN_HERE_KEY) !== null).toBe(kept);
+  });
+
+  it('counts the account a guest made at Google after the sign-up popup, once', async () => {
+    const popup = { id: '0f8fad5b-d9cb-469f-a165-70867728950e', versionNo: 4 };
+    keepSignUpMarker(popup, 'B', 'away');
+    signedIn = true;
+    window.history.replaceState(null, '', '/account?social=signed-up');
+    renderLive();
+    await screen.findByText('the account');
+    await settle();
+    const sent = fetchMock.mock.calls.filter(([url]) => url === '/api/popup/sign-up-step');
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]![1]!.body as string)).toMatchObject({
+      popupId: popup.id,
+      arm: 'B',
+      step: 'account-created',
+    });
+    clearSignUpMarker();
   });
 
   it('never goes back to a path that leaves the site', async () => {

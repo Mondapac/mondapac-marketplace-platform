@@ -1013,7 +1013,8 @@ second person approves it, and it must not be approved before the list at the en
 
 - **Which popup** (`popup-memory.ts`, `firstAllowed`): by rank, among those this browser may see now. A
   sign-up form is for guests, so a member goes on to the next one, and nothing below it is drawn before the
-  session is read. From its page of the visit on (`pageNumber`, every page counts, per tab) it opens on the
+  session is read, or when the API could not say who is here (`sessionUnknown`). A visit in which somebody was
+  logged in gets no form any more, so none opens at a log-out (`mp-popup-member`, sessionStorage). From its page of the visit on (`pageNumber`, every page counts, per tab) it opens on the
   first page that allows popups. Before that page it keeps the visit's one place, so no lower promotion
   takes it from a guest who may still see the form. A popup ranked above it still comes first.
 - **Comparison** (`comparison-group.ts`, `mp-sign-up-group` in localStorage): `A` or `B`, drawn when a
@@ -1022,7 +1023,9 @@ second person approves it, and it must not be approved before the list at the en
   rest, and counts `shown` and `closed`. No letter is drawn, sent or counted with Global Privacy Control,
   with blocked storage, or in a browser somebody logged in to before; those see the form. `holdoutPercent`
   0 ends the comparison: everybody is A.
-- **Steps**: `reportSignUpStep` posts to `/api/popup/sign-up-step`, each step once per showing. The ordinary
+- **Steps**: `reportSignUpStep` posts to `/api/popup/sign-up-step`, each step once per showing. An
+  account made with a code in the log-in dialog the guest went on to counts as `account-created` too, its other
+  steps do not. The ordinary
   counts (`/api/popup/event`) go on for A; `used` is only a log-in that came of the form.
 - **Form** (`sign-up-popup.tsx`): the emailed-code sign-in of the log-in dialog, shared as
   `account/use-email-code.ts`, in the window of the preview (`sign-up-frame.tsx`). A password, a forgotten
@@ -1034,13 +1037,16 @@ second person approves it, and it must not be approved before the list at the en
 - **Phone keyboard**: `use-visible-room.ts` measures `visualViewport`; the sheet is at most 90% of what the
   keyboard leaves, and the field and its button are scrolled into sight.
 - **After the log-in** the page's `h1` takes the keyboard and "You're logged in" is read out.
+- **Later**: a reload on the Welcome step, and a word after a log-in at Google that worked
+  (`FE-20261226-sign-up-popup-welcome-reload`).
 - **Memory**: a form has no end date, so its key is renewed whenever it is in an answer.
 - **Deploy**: all API nodes, then the site and the admin panel. An older site drops the form.
 - **Rollback**: pause the form first; an older API still serves it but refuses to resume it.
 - **Before a sign-up form is approved**: bot control at the edge (`FE-20261129-edge-waf-bot-control`); the
   hourly cap of code mails sized for the traffic; the Privacy policy names the source and the comparison
-  group, and the Cookie policy the two notes in the browser (the AU starting text has them; a page
-  published earlier must be changed by hand). A test that a used-up popup share leaves checkout sign-in
+  group, for accounts made anywhere on the site (**still to be written**, by the lawyer; no starting text has
+  it); the Cookie policy names the two notes in the browser (the AU starting text does; a page published
+  earlier must be changed by hand). Source totals leave out browsers without a letter, so compare by arm. A test that a used-up popup share leaves checkout sign-in
   working is in `customer-email-code.e2e.spec.ts`.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)

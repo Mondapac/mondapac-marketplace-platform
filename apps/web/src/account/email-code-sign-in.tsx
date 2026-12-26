@@ -5,11 +5,12 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { EmailCodeSource } from './customer-api.ts';
+import { reportSignedUpAway } from '../popup/sign-up-marker.ts';
 import { CodeBoxes } from './code-boxes.tsx';
 import { AcField } from './fields.tsx';
 import { useLegalLinks } from './legal-links.tsx';
 import { readPendingCode } from './pending-code.ts';
-import { useEmailCode, type CodeProblem, type CodeStep } from './use-email-code.ts';
+import { codeIsWrong, useEmailCode, type CodeProblem, type CodeStep } from './use-email-code.ts';
 
 /** Why the buyer is asked to log in, in place of the first step's general title. */
 export interface SignInIntro {
@@ -43,6 +44,7 @@ export function EmailCodeSignIn({
   onResetPassword,
   onUnavailable,
   source,
+  startEmail,
   inline = false,
   intro,
   children,
@@ -58,6 +60,8 @@ export function EmailCodeSignIn({
   readonly onResetPassword: (email: string) => void;
   readonly onUnavailable: (email: string) => void;
   readonly source?: EmailCodeSource;
+  /** An address typed in another form of this window. */
+  readonly startEmail?: string;
   readonly inline?: boolean;
   /** Named on the email step; the later steps keep their own titles. */
   readonly intro?: SignInIntro;
@@ -89,10 +93,15 @@ export function EmailCodeSignIn({
   } = useEmailCode({
     form: inline ? 'page' : 'other',
     startWith: pendingCode,
+    startEmail,
     source,
     finishSignIn,
     onSignedIn,
     onUnavailable,
+    // A guest who went on here from the sign-up popup.
+    onProgress: (done) => {
+      if (done === 'created') reportSignedUpAway();
+    },
   });
   const [firstName, setFirstName] = useState('');
   const [marketing, setMarketing] = useState(false);
@@ -231,13 +240,13 @@ export function EmailCodeSignIn({
           <button className="lnk" type="button" onClick={changeEmail}>
             {t('change-email')}
           </button>
-          <div className={problem !== null ? 'ac-fld ac-code bad' : 'ac-fld ac-code'}>
+          <div className={codeIsWrong(problem) ? 'ac-fld ac-code bad' : 'ac-fld ac-code'}>
             <CodeBoxes
               groupId={`${id}-code`}
               value={digits}
               label={t('code-label')}
               digitLabel={(position, total) => t('code-digit', { position, total })}
-              invalid={problem !== null}
+              invalid={codeIsWrong(problem)}
               describedBy={problem !== null ? `${id}-sent ${id}-problem` : `${id}-sent`}
               onChange={(next) => {
                 setDigits(next);

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import messages from '../messages/en.json';
 import { BEEN_HERE_KEY } from '../src/account/been-here.ts';
@@ -238,6 +239,52 @@ describe('who gets the sign-up popup, and when', () => {
     expect(heading().textContent).toBe('Free delivery');
   });
 
+  it('waits, and counts nothing, while nobody can say who is here', async () => {
+    popups = [{ ...form, holdoutPercent: 100 }, promo];
+    for (const broken of ['GET identity/customer/session', 'GET customers/me/addresses']) {
+      const good = answers[broken]!;
+      signedIn = broken.endsWith('addresses');
+      answers[broken] = { status: 503, body: { code: 'access.unavailable' } };
+      await openPage(3);
+      expect(popup(), broken).toBeNull();
+      expect(steps(), broken).toEqual([]);
+      expect(window.localStorage.getItem(GROUP_KEY), broken).toBeNull();
+      answers[broken] = good;
+      cleanup();
+    }
+  });
+
+  it('does not open for somebody who has just logged out, on this page or the next', async () => {
+    signedIn = true;
+    answers['POST identity/customer/sign-out'] = () => {
+      signedIn = false;
+      return { status: 200, body: {} };
+    };
+    const result = await openPage(3);
+    await press('Log out');
+    await settle();
+    expect(window.localStorage.getItem(BEEN_HERE_KEY)).toBeNull();
+    expect(popup()).toBeNull();
+    nav.pathname = '/offers';
+    result.rerender(page());
+    await settle();
+    expect(popup()).toBeNull();
+    expect(steps()).toEqual([]);
+  });
+
+  it('is one showing, counted once, when React runs every effect twice', async () => {
+    window.sessionStorage.setItem('mp-popup-pages', '2');
+    render(<StrictMode>{page()}</StrictMode>);
+    await settle();
+    expect(popup()).not.toBeNull();
+    expect(steps()).toEqual(['A reached', 'A shown']);
+    expect(events()).toEqual(['shown']);
+    expect(memory()).toMatchObject({ views: 1 });
+    await typeEmail();
+    await reload();
+    expect(heading().textContent).toBe('Enter your code');
+  });
+
   it('leaves the place to the next popup once it was closed', async () => {
     popups = [form, promo];
     const long = Date.now() - 5 * 24 * 60 * 60 * 1000;
@@ -294,6 +341,16 @@ describe('the comparison group', () => {
       window.localStorage.setItem(GROUP_KEY, damaged);
       expect(currentArm()).toBeNull();
     }
+  });
+
+  it('goes on time on any page, also where no form asks for it', async () => {
+    popups = [promo];
+    const old = Date.now() - 91 * 24 * 60 * 60 * 1000;
+    window.localStorage.setItem(GROUP_KEY, JSON.stringify({ arm: 'A', at: old }));
+    window.localStorage.setItem(BEEN_HERE_KEY, JSON.stringify({ at: old }));
+    await openPage(1);
+    expect(window.localStorage.getItem(GROUP_KEY)).toBeNull();
+    expect(window.localStorage.getItem(BEEN_HERE_KEY)).toBeNull();
   });
 
   it('is not kept, sent or counted under Global Privacy Control, and the popup still works', async () => {
@@ -466,6 +523,45 @@ describe('signing up in it', () => {
     expect(steps()).not.toContain('A closed');
   });
 
+  it('does not come back where the answer finds the guest on another page', async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    answers['POST identity/customer/email-code'] = () =>
+      new Promise<Answer>((resolve) => {
+        answer = resolve;
+      });
+    const result = await openPage(3);
+    await typeEmail();
+    nav.pathname = '/offers';
+    result.rerender(page());
+    await settle();
+    answer(SENT);
+    await settle();
+    await reload();
+    expect(popup()).toBeNull();
+  });
+
+  it('has nothing to pull once a code was asked for', async () => {
+    await openPage(3);
+    expect(document.querySelector('.pu-handle')).not.toBeNull();
+    await typeEmail();
+    expect(document.querySelector('.pu-handle')).toBeNull();
+    await press('Change email');
+    expect(document.querySelector('.pu-handle')).toBeNull();
+  });
+
+  it('marks the boxes only for a problem of the code itself', async () => {
+    await openPage(3);
+    await typeEmail();
+    const box = () => screen.getByRole('textbox', { name: 'Digit 1 of 6' });
+    answers['POST identity/customer/email-code/verify'] = refused(429, 'request.throttled');
+    await typeCode('123456');
+    expect(within(popup()!).getByRole('alert').textContent).toContain('Too many requests.');
+    expect(box().getAttribute('aria-invalid')).not.toBe('true');
+    answers['POST identity/customer/email-code/verify'] = refused(400, 'code.invalid');
+    await press('Continue');
+    expect(box().getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('asks for a new code only after the wait', async () => {
     answers['POST identity/customer/email-code'] = {
       status: 202,
@@ -547,6 +643,22 @@ describe('signing up in it', () => {
     await settle();
     expect(events()).toEqual(['shown', 'used']);
     expect(memory()).toMatchObject({ clicked: true });
+  });
+
+  it('takes the address back to a code in the log-in dialog, and counts the account made there', async () => {
+    await openPage(3);
+    await typeEmail();
+    await press('Use password instead');
+    await settle();
+    await press('Email me a code instead');
+    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe('jo@example.com');
+    fireEvent.submit(screen.getByLabelText('Email').closest('form')!);
+    await settle();
+    await typeCode('123456');
+    await press('Create account');
+    await settle();
+    expect(steps().filter((step) => step === 'A account-created')).toHaveLength(1);
+    expect(events()).toEqual(['shown', 'used']);
   });
 
   it('opens the password form at once where the Market has no codes', async () => {

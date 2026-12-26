@@ -174,6 +174,8 @@ interface StoreState {
   readonly live: boolean;
   /** False until the first session read has answered (live mode); the account pages wait for it. */
   readonly sessionReady: boolean;
+  /** The first read got no answer about who is here: `customer` is null, but it may be a member. */
+  readonly sessionUnknown: boolean;
   /** Live sign-in: signs in, reads the session and sets `customer`. */
   readonly signIn: (email: string, password: string) => Promise<SignInOutcome>;
   /** After a sign-in by emailed code: reads the session the API just opened and sets `customer`. */
@@ -302,6 +304,7 @@ export function StoreProvider({
   const [cartOpen, setCartOpen] = useState(false);
   const [customer, setCustomer] = useState<CheckoutCustomer | null>(initialCustomer);
   const [sessionReady, setSessionReady] = useState(!live);
+  const [sessionUnknown, setSessionUnknown] = useState(false);
   const [saved, setSaved] = useState<readonly string[]>([]);
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const [codesOn, setCodesOn] = useState(false);
@@ -636,8 +639,9 @@ export function StoreProvider({
     if (!live) return;
     let current = true;
     if (initialLiveCart === null) void readCart();
-    void readCustomer().then((read) => {
+    void readVisitor().then(({ customer: read, known }) => {
       if (!current) return;
+      setSessionUnknown(!known);
       if (read) {
         // Also back from Google or Facebook, which signs in without this page's forms.
         clearPendingCode();
@@ -658,7 +662,7 @@ export function StoreProvider({
   // The API has just started a session (sign-in or email confirmation): read who it is.
   const startSession = useCallback(async (): Promise<'ok' | 'failed'> => {
     clearPendingCode();
-    const read = await readCustomer();
+    const { customer: read } = await readVisitor();
     if (!read) return 'failed';
     rememberBeenHere();
     setAccountCart(false);
@@ -715,6 +719,7 @@ export function StoreProvider({
     // Nor the address a sign-in code was asked for, nor that somebody logged in here.
     clearPendingCode();
     forgetBeenHere();
+    setSessionUnknown(false);
     // Nor a discount code: it may be the account's own. (A session that ran out at Pay keeps it.)
     setDiscount(null);
     setCustomer(null);
@@ -791,6 +796,7 @@ export function StoreProvider({
       setCustomer,
       live,
       sessionReady,
+      sessionUnknown,
       signIn,
       confirmEmail,
       finishCodeSignIn: startSession,
@@ -861,6 +867,7 @@ export function StoreProvider({
       customer,
       live,
       sessionReady,
+      sessionUnknown,
       signIn,
       confirmEmail,
       startSession,
@@ -894,17 +901,21 @@ export function StoreProvider({
 
 /**
  * Reads the session and the address book: the customer, with the account's look applied (so it
- * follows the buyer to any device); null when signed out or when a read fails.
+ * follows the buyer to any device); null when signed out or when a read fails, and `known` tells
+ * the two apart.
  */
-async function readCustomer(): Promise<CheckoutCustomer | null> {
+async function readVisitor(): Promise<{
+  readonly customer: CheckoutCustomer | null;
+  readonly known: boolean;
+}> {
   const session = await api.readSession();
-  if (session.kind !== 'ok') return null;
+  if (session.kind !== 'ok') return { customer: null, known: session.kind === 'signed-out' };
   const book = await api.listAddresses();
-  if (book.kind !== 'ok') return null;
+  if (book.kind !== 'ok') return { customer: null, known: false };
   const look = session.value.appearance;
   if (look?.palette) applyPalette(look.palette);
   if (look?.textSize) savePreference(TEXT_SIZE_COOKIE, 'textSize', look.textSize);
-  return api.customerOf(session.value, book.value);
+  return { customer: api.customerOf(session.value, book.value), known: true };
 }
 
 export function useStore(): StoreState {

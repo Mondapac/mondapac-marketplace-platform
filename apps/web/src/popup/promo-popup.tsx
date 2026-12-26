@@ -24,7 +24,7 @@ import { readPendingCode } from '../account/pending-code.ts';
 import type { CodeProgress } from '../account/use-email-code.ts';
 import { reportPopupEvent } from '../storefront/popup-stats.ts';
 import { reportSignUpStep, type SignUpCount } from '../storefront/sign-up-steps.ts';
-import { joinGroup, type Arm } from './comparison-group.ts';
+import { currentArm, joinGroup, type Arm } from './comparison-group.ts';
 import type {
   PopupAnswer,
   PopupPoster,
@@ -73,6 +73,8 @@ import { SignUpPopup } from './sign-up-popup.tsx';
 
 const VISIT_FLAG = 'mp-popup-visit';
 const PAGE_COUNT = 'mp-popup-pages';
+/** Somebody was logged in during this visit: no sign-up form for the rest of it, also after a log-out. */
+const MEMBER_FLAG = 'mp-popup-member';
 const SEARCH_ENGINE = /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex)\./iu;
 /** A sheet dragged down by this many pixels closes. */
 const DRAG_CLOSE_PX = 80;
@@ -117,7 +119,7 @@ function cameFromSearch(): boolean {
 export function PromoPopup({ consentPending }: { readonly consentPending: boolean }) {
   const t = useTranslations('popup.sign-up');
   const pathname = usePathname();
-  const { layers, cart, cartReady, customer, sessionReady } = useStore();
+  const { layers, cart, cartReady, customer, sessionReady, sessionUnknown } = useStore();
   const [ranked, setRanked] = useState<readonly RankedPopup[] | null>(null);
   const [view, setView] = useState<RankedPopup | null>(null);
   const [rules, setRules] = useState({ restDays: DEFAULT_REST_DAYS, holdWithCart: false });
@@ -134,8 +136,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const [known, setKnown] = useState(false);
   const [welcomed, setWelcomed] = useState(false);
 
-  // Who is here: null while the session is still being read.
-  const guest = sessionReady ? customer === null : null;
+  // Who is here: null while the session is still being read, or when nobody could say.
+  const guest = customer !== null ? false : sessionReady && !sessionUnknown ? true : null;
   const modal = view?.format === 'modal';
   // Two questions, answered per layer in open-layers.ts: must a closed popup wait, and must an open
   // one leave. The cookie bar only holds back.
@@ -160,6 +162,9 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     setRanked(null);
     setPages(countPage());
     pruneMemory(local(), Date.now());
+    // Read on every page, so that neither is kept past its time where no form asks for it.
+    currentArm();
+    beenHere();
     // Inside a frame the page is a preview in the admin panel: no live popup, so none is counted.
     if (popupPageOf(pathname) === null || window.top !== window.self) return;
     const controller = new AbortController();
@@ -212,7 +217,11 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       }
       clearSignUpMarker();
     }
-    const next = firstAllowed<RankedPopup>(ranked, local(), Date.now(), rules.restDays, {
+    const offered =
+      guest && session()?.getItem(MEMBER_FLAG) === '1'
+        ? ranked.filter((popup) => !isSignUp(popup))
+        : ranked;
+    const next = firstAllowed<RankedPopup>(offered, local(), Date.now(), rules.restDays, {
       guest,
       pages,
     });
@@ -232,6 +241,11 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const loggedIn = guest === false;
   useEffect(() => {
     if (!loggedIn) return;
+    try {
+      session()?.setItem(MEMBER_FLAG, '1');
+    } catch {
+      // Without session storage the visit has no memory.
+    }
     const marker = readSignUpMarker();
     if (marker?.way === 'away') {
       recordClicked(local(), marker.id, Date.now());
@@ -377,11 +391,11 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   if (view === null || !open) return said;
 
   if (isSignUp(view)) {
-    const onProgress = (done: CodeProgress) => {
+    const onProgress = (done: CodeProgress, here: boolean) => {
       if (done === 'requested') {
         count(view, 'code-requested');
-        // An answer that came after the popup was closed is not taken up again.
-        if (!answered.current) keepSignUpMarker(view, arm.current, 'code');
+        // An answer that came after the popup was closed, or on another page, is not taken up again.
+        if (here) keepSignUpMarker(view, arm.current, 'code');
       } else {
         count(view, done === 'confirmed' ? 'code-confirmed' : 'account-created');
         clearSignUpMarker();
