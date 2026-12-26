@@ -770,6 +770,23 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(await run()).toMatchObject({ evaluated: 0, failed: 0 });
     });
 
+    it('stops also when nothing can be written any more after the last alert of the run', async () => {
+      const sellers = MAX_FAILURE_ALERTS + MAX_UNRECORDED_FAILURES + 3;
+      for (let n = 0; n < sellers; n += 1) {
+        const sellerId = id<'Seller'>(0x700 + n);
+        await addSeller(sellerId);
+        await addOrder(id<'SellerOrder'>(0x800 + n), 20000n, sellerId);
+      }
+      const plan = breakPlanOf(() => true);
+      const lock = stores.cursors.lock.bind(stores.cursors);
+      jest.spyOn(stores.cursors, 'lock').mockImplementation((target, sellerId) => {
+        if (alerts().length >= MAX_FAILURE_ALERTS) throw new Error('no connection');
+        return lock(target, sellerId);
+      });
+      await expect(run()).rejects.toMatchObject({ count: MAX_UNRECORDED_FAILURES });
+      expect(plan).toHaveBeenCalledTimes(MAX_FAILURE_ALERTS + MAX_UNRECORDED_FAILURES);
+    });
+
     it('stops when no failure can be written down: the fault is not one seller', async () => {
       for (let n = 0; n < MAX_UNRECORDED_FAILURES + 3; n += 1) {
         const sellerId = id<'Seller'>(0x700 + n);

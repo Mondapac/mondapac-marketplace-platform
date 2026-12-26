@@ -97,7 +97,7 @@ export class Tally {
   failed = 0;
   /** `run-failed` alerts of this run. */
   failureAlerts = 0;
-  /** Failures whose alert could not be written. */
+  /** Failures of which nothing could be written: the alert or, past the bound, the cursor. */
   unrecorded = 0;
   /** Payouts that became INSTRUCTING and still need `instructTransfer`. */
   summary(): RunSummary {
@@ -222,7 +222,8 @@ async function recordFailure(
   tally.failed += 1;
   logger.error({ msg: 'commission-payouts.payout-run.seller-failed', ...about, err: error });
   // The alert first and in a unit of its own: what failed may be the seller's cursor lock.
-  if (alert && tally.failureAlerts < MAX_FAILURE_ALERTS) {
+  const alerting = alert && tally.failureAlerts < MAX_FAILURE_ALERTS;
+  if (alerting) {
     try {
       await deps.unitOfWork.run<true, never>(market, async () => {
         await deps.securityEvents.record(
@@ -248,7 +249,9 @@ async function recordFailure(
       blockReason: cursor.blockReason,
     });
   } catch (failure) {
-    // The seller is still due: the next run looks at it again.
+    // The seller is still due: the next run looks at it again. Without an alert of its own this is
+    // the only sign that nothing can be written any more.
+    if (!alerting) tally.unrecorded += 1;
     logger.error({ msg: 'commission-payouts.payout-run.cursor-failed', ...about, err: failure });
   }
 }
