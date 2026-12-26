@@ -219,7 +219,6 @@ const panel = () => {
           initial={{ status: 'active', updatedAt: '2026-12-01T02:00:00.000Z' }}
           canManageSwitch
           canManagePromotions
-          canFindSellers
           csrfToken="tok"
         />
       );
@@ -229,7 +228,6 @@ const panel = () => {
           initial={{ status: 'off', updatedAt: null }}
           canManageSwitch
           canManagePromotions
-          canFindSellers
           csrfToken="tok"
         />
       );

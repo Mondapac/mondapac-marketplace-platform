@@ -1019,6 +1019,7 @@
   { "name": "loyalty.settle-due-points", "rule": "system" },
   { "name": "loyalty.settle-order-points", "rule": "system" },
   { "name": "loyalty.sweep-points", "rule": "system" },
+  { "name": "loyalty.view-my-earning", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "loyalty.view-my-points", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "loyalty.view-my-redemption",
@@ -1098,6 +1099,11 @@
   },
   {
     "name": "memberships.read-own-plan-months",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "memberships.read-own-plan-names",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1591,6 +1597,7 @@
   },
   { "name": "sellers.handled-allergens", "rule": "anonymous" },
   { "name": "sellers.handled-allergens-system", "rule": "system" },
+  { "name": "sellers.list-approved-store-names", "rule": "anonymous" },
   { "name": "sellers.may-propose-categories", "rule": "anonymous" },
   { "name": "sellers.may-propose-categories-system", "rule": "system" },
   {

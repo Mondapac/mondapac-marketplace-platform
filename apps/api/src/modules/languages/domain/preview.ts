@@ -11,13 +11,11 @@ export const PREVIEW_LIFETIME_SECONDS = 60 * 60;
 /** The path of the route that redeems a link, on the buyer site and in a panel (`app/language-preview`). */
 export const PREVIEW_SITE_PATH = '/language-preview';
 
-/**
- * The surfaces that can redeem a preview link today. The admin panel joins with its own languages
- * (translation plan 1.4): it needs a controller of its population and the route in the panel.
- */
+/** The surfaces that can redeem a preview link: each has its controller and its own route. */
 export const PREVIEW_SURFACES = [
   'site',
   'seller-panel',
+  'admin-panel',
 ] as const satisfies readonly LanguageSurface[];
 export type PreviewSurface = (typeof PREVIEW_SURFACES)[number];
 

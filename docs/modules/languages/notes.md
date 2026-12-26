@@ -419,10 +419,9 @@ there: the picker and the guest's cookie follow the published list. See
   own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
 - **The site gate counts in the database** (`coverage`) and reads no translation, no longer a
   whole language.
-- **Publish no language of the admin panel before** FE-20261225-panel-language-draft-preview is built (1.4; the seller panel has its preview since 1.3): someone
-  has to see the pages first, and a panel shows only published languages. It is a separate read for staff with
-  `languages.language.view`, never a flag on the routes above, and needs Hassan's review. No session carries the
-  acting-as marker yet, so the seller panel needs its own way in.
+- **Someone has to see a panel in a language before it is published**: both panels have a staff preview since plans 1.3 and
+  1.4 (below), because a panel shows only published languages. It is a separate read for staff with
+  `languages.language.view`, never a flag on the routes above.
 - **A Market whose default language is not English** cannot offer that language in its panels yet: the default has no
   row in `market_languages` and is not translated (FE-20261225-panel-language-of-market-default).
 - **Before an outside translator gets an account**: this release on every node, a scope on the account, and
@@ -639,10 +638,9 @@ there: the picker and the guest's cookie follow the published list. See
   surfaces cannot be read, the page says so and the list still works.
 - **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
   other value opens the site's tab. English has no panel tabs, because it is always published there.
-- **Publish and "I saw the pages" stay off** on the Admin panel tab, with the reason above the checks, and the list says
-  "Waiting for preview" when every check is done, until that panel can show a draft (plan 1.4):
-  `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`, one value per panel. The seller panel can since plan 1.3.
-  This is only the page: the API would still publish. Turn off always works.
+- **Publish and "I saw the pages" stay off** for a panel that cannot show a draft: `PANEL_PREVIEW_READY` in
+  `apps/admin/src/languages/types.ts`, one value per panel; both are on since plan 1.4. Such a panel says "Waiting for preview"
+  in the list. This is only the page: the API would still publish. Turn off always works.
 - **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
   `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
   what follows for a translator (no access) and for a person who manages languages (no limit).
@@ -784,3 +782,28 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - **Rollback**: the image of the release before may be started again without a down. A newer release without this code may not while a mail is
   edited: its key sync would write over the admin's words and fail on an added paragraph. Return every email to its default first and wait until
   no key is `edited`. `down.sql` refuses while an edit is in force or a `follow` revision exists.
+
+## The admin panel in its languages, part 1 (translation plan 1.4)
+
+- **As the seller panel** (1.3, above): the same choice of language, reads, fall-back to English and preview, on the shared
+  code of `@mondapac/panel-server`. The admin's own files are `apps/admin/src/i18n/*`, `app/language-preview/*` and
+  `src/auth/sign-in-language.tsx`. An admin picks the language in the account menu, in Profile or on the sign-in page;
+  nothing is offered until a language is published for the admin panel.
+- **Preview**: surface `admin-panel`, routes `languages/admin/preview` (read, `redeem`, `end`) beside the start route, called by the
+  panel server only. The link opens in the panel the admin is using, so the preview covers every tab of that browser until
+  Exit in the bar, which is always English. Words only: it gives no session and no permission. Signed in, only the admin
+  who started it sees it (`startedBy` in the read): a link sent to a colleague must not put drafts nobody approved on the
+  buttons that colleague decides by. The sign-in page shows it to whoever has the cookie. The seller panel cannot compare
+  the two accounts (FE-20261226-seller-panel-preview-starter).
+- **What reads in the language now**: the shell, sign-in, account, dashboard, Analytics, orders, shipments, invoices, refunds,
+  delivery costs, customers, disputes, payouts, wallet, commission, tax strategies, price holds,
+  work queue and notifications. Part 2
+  (1.5: catalogue, certificates, sellers) and part 3 (1.6: content, marketing, settings, promotions, memberships) follow; their
+  texts are already read from the messages, but dates, lists and names there are not checked yet. Publish no language of the
+  admin panel before 1.6.
+- **Zone names**: `zoneLabel` in `apps/admin/src/shared/format.ts`; `When` builds the day and the time apart, never by splitting a text.
+- **Stays in English**: names of countries, codes a courier sends (`DELIVERY_FAILED`), what people typed, and the bare 404
+  (FE-20261226-admin-panel-english-leftovers).
+- **Deploy**: no migration. All API nodes first, then the panels. Logs in front of the admin panel must drop the query of
+  `/language-preview`. The Market needs `allowedOrigins.admin`, or Preview says that it is not set up.
+- **Rollback**: turn the admin panel's languages off, then the panel, then the API.

@@ -7,6 +7,7 @@ import {
   StatDelta,
   type BadgeTone,
 } from '@mondapac/ui';
+import { isolate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { analyticsHref } from '../analytics/pages.ts';
@@ -129,6 +130,7 @@ function AddedCard<T>({
 
 function TodayCard({ source }: { readonly source: AdminDashboardSources['now'] }) {
   const t = useTranslations('dashboard.today');
+  const tk = useTranslations('dashboard.kpis');
   const locale = useLocale();
   if (source === null) return null;
   const count = (value: number) => numberFormat(locale, {}).format(value);
@@ -146,7 +148,9 @@ function TodayCard({ source }: { readonly source: AdminDashboardSources['now'] }
             t(`no-change.${naReason ?? 'none'}`)
           ) : (
             <StatDelta
-              value={kpiDelta(change, 'percent', locale)}
+              value={kpiDelta(change, 'percent', locale, (points) =>
+                tk('delta.points', { points }),
+              )}
               direction={change.direction}
               sentiment={kpiSentiment(change, 'better')}
               comparedWith={t('compared', { weekday })}
@@ -366,7 +370,9 @@ function NextDaysCard({
                         {[
                           item.day === part.from ? t('today') : shortDay(item.day, locale),
                           ...(timed ? [clock(item.at, locale, zone)] : []),
-                        ].join(' ')}
+                        ]
+                          .map((text) => isolate(text, locale))
+                          .join(' ')}
                       </span>
                       <a
                         href={aheadHref(item, group, mayOpenPromotion)}

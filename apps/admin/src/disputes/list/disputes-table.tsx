@@ -4,12 +4,13 @@ import { SuperTable, type MenuItem, type RowSelectionState, type SuperColumn } f
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
+import { listText } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import { formatMinor } from '../../wallet/money.ts';
 import { BucketBadge } from '../bucket-badge.tsx';
 import { EvidenceDueText } from '../evidence-due.tsx';
-import { reasonText } from '../evidence.ts';
 import { MoneyStateBadge } from '../money-state-badge.tsx';
+import { useReasonText } from '../use-reason-text.ts';
 import type { OptionalColumn } from './disputes-columns.ts';
 import { STATUSES, type DisputeListRow } from './disputes-list-types.ts';
 
@@ -39,17 +40,19 @@ export function DisputesTable({
 }) {
   const t = useTranslations('disputes');
   const tl = useTranslations('disputes.list');
+  const reasonText = useReasonText();
   const locale = useLocale();
   // The deadline badges ("In 2 days", "Overdue") count from when the page opened.
   const [now] = useState(() => Date.now());
   const sellers = (row: DisputeListRow) =>
     row.sellers.length === 0
       ? t('sellers-none')
-      : row.sellers
-          .map(
+      : listText(
+          row.sellers.map(
             (seller) => seller.storeName?.trim() || t('unnamed', { id: shortId(seller.sellerId) }),
-          )
-          .join(', ');
+          ),
+          locale,
+        );
 
   const optional = (column: OptionalColumn, row: DisputeListRow): ReactNode => {
     switch (column) {

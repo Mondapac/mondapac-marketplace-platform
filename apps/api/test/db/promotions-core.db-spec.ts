@@ -21,6 +21,14 @@ import { PausePromotion } from '../../src/modules/promotions/application/use-cas
 import { ViewAutomaticDiscount } from '../../src/modules/promotions/application/use-cases/view-automatic-discount.use-case';
 import { saleUnitKeyOf } from '../../src/modules/promotions/contracts/promotions.facade';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
+import { ChangeOwnAmounts } from '../../src/modules/promotions/application/use-cases/change-own-amounts.use-case';
+import { MAX_BULK_AMOUNTS } from '../../src/modules/promotions/application/own-amount-list-flow';
+import { PROMOTIONS_AUDIT_ACTIONS } from '../../src/modules/promotions/domain/audit';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { ExceljsSheetWriter } from '../../src/platform/list-export';
+import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { ListSellerCampaigns } from '../../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { SetCoFundingOptIn } from '../../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFreeDeliverySettings } from '../../src/modules/promotions/application/use-cases/set-free-delivery-settings.use-case';
@@ -968,6 +976,9 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
                 deliveryEnabled: true,
               })),
             ),
+          areaDirectory: () => Promise.reject(new Error('not read here')),
+          approvedStoreNames: () => Promise.resolve(new Map()),
+          storeNames: () => Promise.resolve(new Map()),
           unknownSellers: () => Promise.resolve([]),
         },
       }).execute(admin, {
@@ -1000,6 +1011,75 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(off.ok && off.value.version).toBe((on.ok ? on.value.version : 0) + 1);
       expect(await stored()).toHaveLength(0);
     });
+
+    it('changes 1000 areas at once with the real audit writer, well inside the unit', async () => {
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const codes = Array.from({ length: MAX_BULK_AMOUNTS }, (_, n) => `bulk-${run}-${n}`);
+      const areas = codes.map((zone) => ({
+        code: zone,
+        names: {},
+        region: null,
+        deliveryEnabled: true,
+      }));
+      const catalogue = new AuditActionCatalogue();
+      catalogue.register('promotions', PROMOTIONS_AUDIT_ACTIONS);
+      catalogue.seal();
+      const audit = PersistenceModule.auditWriterFor('promotions').useFactory(
+        catalogue,
+        ids,
+        clock,
+        NO_PERMISSION_KEYS,
+      ) as AuditWriter;
+      const change = async (input: Record<string, unknown>) => {
+        const row = await rows(
+          `SELECT version FROM promotions.free_shipping_modes WHERE market_id = $1`,
+          [mk],
+        );
+        const useCase = new ChangeOwnAmounts(gate, {
+          ...deps,
+          audit,
+          sheetWriter: new ExceljsSheetWriter(),
+          freeDeliveryTargets: {
+            areasOf: () => Promise.resolve(areas),
+            areaDirectory: () => Promise.resolve({ areas, areaOfPostcode: () => null }),
+            approvedStoreNames: () => Promise.resolve(new Map()),
+            storeNames: () => Promise.resolve(new Map()),
+            unknownSellers: () => Promise.resolve([]),
+          },
+        });
+        const asked = {
+          kind: 'areas' as const,
+          expectedVersion: Number(row[0]?.version ?? 0),
+          matching: { view: 'all', q: `bulk-${run}` },
+          ...input,
+        };
+        const seen = await useCase.execute(admin, { ...asked, dryRun: true });
+        return useCase.execute(admin, {
+          ...asked,
+          expectedRows: seen.ok ? seen.value.rowsKey : undefined,
+        });
+      };
+      const stored = async () =>
+        rows(
+          `SELECT count(*)::int AS n, min(threshold_minor)::int AS low, max(threshold_minor)::int AS high
+               FROM promotions.free_shipping_thresholds WHERE market_id = $1 AND zone_code LIKE $2`,
+          [mk, `bulk-${run}-%`],
+        );
+      const started = performance.now();
+      expect(await change({ action: 'set', thresholdMinor: '99999998' })).toMatchObject({
+        ok: true,
+        value: { matched: MAX_BULK_AMOUNTS, changed: MAX_BULK_AMOUNTS },
+      });
+      // The unit may take 25 s; more than half of that here means it needs batch writes.
+      expect(performance.now() - started).toBeLessThan(12_500);
+      expect(await stored()).toEqual([{ n: MAX_BULK_AMOUNTS, low: 99999998, high: 99999998 }]);
+      // Rows that are there already are updated in place, and one batch id names the change.
+      expect((await change({ action: 'set', thresholdMinor: '99999999' })).ok).toBe(true);
+      expect(await stored()).toEqual([{ n: MAX_BULK_AMOUNTS, low: 99999999, high: 99999999 }]);
+      stepUp.fresh = true;
+      expect((await change({ action: 'default' })).ok).toBe(true);
+      expect(await stored()).toEqual([{ n: 0, low: null, high: null }]);
+    }, 60_000);
 
     it('lets one of two changes of the same version through', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });

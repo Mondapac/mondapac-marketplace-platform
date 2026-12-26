@@ -537,13 +537,18 @@ describe('the KPI formats', () => {
     expect(kpiMoney(money('12.5'), 'en-AU')).toBe('-');
     expect(kpiRate(1250, 'en-AU')).toBe('12.5%');
     expect(kpiRate(null, 'en-AU')).toBe('-');
-    expect(kpiDelta({ value: -300, direction: 'down', state: 'ok' }, 'percent', 'en-AU')).toBe(
+    const pts = (points: string) => `${points} pts`;
+    expect(kpiDelta({ value: -300, direction: 'down', state: 'ok' }, 'percent', 'en-AU', pts)).toBe(
       '−3%',
     );
-    expect(kpiDelta({ value: 150, direction: 'up', state: 'ok' }, 'points', 'en-AU')).toBe(
+    expect(kpiDelta({ value: 150, direction: 'up', state: 'ok' }, 'points', 'en-AU', pts)).toBe(
       '+1.5 pts',
     );
-    expect(kpiDelta(na(), 'percent', 'en-AU')).toBe('n/a');
+    expect(kpiDelta(na(), 'percent', 'en-AU', pts)).toBe('n/a');
+    // On a right-to-left page the sign stays in front of its figure.
+    expect(kpiDelta({ value: 1250, direction: 'up', state: 'ok' }, 'percent', 'fa-AU', pts)).toBe(
+      '\u2066+\u206612.5%\u2069\u2069',
+    );
     expect(kpiDayLabel('2026-11-22', 'en-AU')).toBe('22 Nov');
     expect(minutesBetween('2026-11-22T09:57:00Z', GENERATED)).toBe(3);
     expect(minutesBetween(null, GENERATED)).toBeNull();

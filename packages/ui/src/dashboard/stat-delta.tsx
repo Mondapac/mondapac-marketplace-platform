@@ -47,7 +47,7 @@ export function StatDelta({
       {plain === true || value === 'n/a' ? null : (
         <span aria-hidden="true">{ARROW[direction]}</span>
       )}
-      <bdi>{value}</bdi>
+      <bdi>{value === 'n/a' ? words.noFigure : value}</bdi>
       <span className="sr-only">
         {value === 'n/a' || plain === true
           ? `${hint === undefined ? '' : `${hint} `}${comparedWith}`

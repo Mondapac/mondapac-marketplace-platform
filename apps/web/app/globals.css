@@ -10513,6 +10513,135 @@ button.login {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Points (marketing plan PR 6.4): the balance, what it buys, where it went, and the window before. */
+.pt {
+  grid-template-columns: minmax(0, 1fr);
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
+}
+.pt h2:focus,
+.pt-dlg h2:focus {
+  outline: none;
+}
+.pt h3 {
+  margin-top: 4px;
+  font-size: calc(16px * var(--fs));
+  line-height: calc(24px * var(--fs));
+  font-weight: 800;
+}
+.pt-sum {
+  display: grid;
+  gap: 2px;
+}
+.ac-card .pt-sum p {
+  color: var(--sf-slate);
+  text-align: start;
+}
+.ac-card .pt-sum p.pt-total {
+  color: var(--sf-ink);
+  font-size: calc(28px * var(--fs));
+  line-height: calc(36px * var(--fs));
+  font-weight: 800;
+}
+.pt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.pt-list li:first-child {
+  border-top: 0;
+}
+.pt-list li > div {
+  grid-row: 1 / span 2;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.pt-list small,
+.pt-list li > span,
+.rw-log.pt-log small {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.pt-list li > :not(div) {
+  grid-column: 2;
+  justify-self: end;
+  text-align: end;
+}
+.pt-list .btn {
+  min-width: 72px;
+  min-height: 44px;
+}
+.pt-body {
+  display: grid;
+  gap: 12px;
+}
+.pt-body p:empty {
+  position: absolute;
+}
+.pt-body dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-mist-soft);
+}
+.pt-body dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pt-body dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+.pt-body ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--sf-slate);
+}
+.pt-earn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.pt-earn span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pt-earn .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: var(--sf-teal);
+}
+@media (min-width: 700px) {
+  .pt-list li {
+    grid-template-columns: minmax(0, 1fr) auto minmax(140px, auto);
+  }
+  .pt-list li > div {
+    grid-row: 1;
+  }
+  .pt-list li > :not(div):not(.pt-cost) {
+    grid-column: 3;
+  }
+}
 /* Savings and activity (marketing plan PR 3.9): beside the title, the newest rows and their page. */
 .rw-title {
   display: flex;
@@ -16453,6 +16582,79 @@ button.login {
   /* Without the handle, on the code and Welcome steps. */
   .pu-sign > .pu-x + .pu-scroll:nth-child(2) {
     padding-block-start: 28px;
+  }
+}
+/* A picture with the form (guest sign-up PR 1.4), beside it or above it: use-art-place.ts says which
+   of the two there is room for, and without one the window is as above. A designed picture is always
+   whole; only one beside its text may be cut to fill the column. */
+.pu-dialog.pu-side {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: min(800px, 100%);
+}
+.pu-side > .pu-handle {
+  display: none;
+}
+.pu-side .pu-scroll {
+  align-content: safe center;
+}
+.pu-art {
+  background: var(--sf-surface);
+}
+.pu-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pu-side .pu-art {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+/* The height the picture asks for; it gets less where a keyboard leaves less, and is then smaller. */
+.pu-side .pu-art::before {
+  content: '';
+  display: block;
+  height: 425px;
+}
+.pu-side .pu-art img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: contain;
+}
+.pu-side[data-look='picture-text'] .pu-art img {
+  object-fit: cover;
+}
+.pu-top .pu-art {
+  margin: -28px -24px 0;
+}
+.pu-top .pu-art img {
+  aspect-ratio: 8 / 3;
+}
+/* On the picture, whatever its colours. */
+.pu-top .pu-x {
+  z-index: 2;
+  box-shadow: 0 1px 4px var(--sf-shadow-modal);
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  /* The picture reaches the top of the sheet, under the handle. */
+  .pu-top .pu-handle {
+    position: relative;
+    z-index: 1;
+    margin-block-end: -44px;
+  }
+  .pu-top .pu-handle::before {
+    background: var(--sf-surface);
+    box-shadow: 0 0 3px var(--sf-shadow-modal);
+  }
+  .pu-top .pu-art {
+    margin-block-start: 0;
+  }
+  /* The handle goes while the email is sent; the picture stays where it is. */
+  .pu-sign.pu-top > .pu-x + .pu-scroll:nth-child(2) {
+    padding-block-start: 0;
   }
 }
 /* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most

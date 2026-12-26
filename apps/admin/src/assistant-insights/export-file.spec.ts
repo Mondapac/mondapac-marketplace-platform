@@ -30,6 +30,11 @@ describe('export file', () => {
     expect(text(toCsv(['q'], [['=1+1']]))).toContain("'=1+1");
   });
 
+  it('leaves out the invisible marks of a right-to-left page, before it looks for a formula', () => {
+    expect(text(toCsv(['وضعیت'], [['\u20673 ساعت\u2069']]))).toBe('وضعیت\r\n3 ساعت\r\n');
+    expect(safeText('\u2066=1+1\u2069')).toBe("'=1+1");
+  });
+
   it('checks CRC-32 against the standard value', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   });

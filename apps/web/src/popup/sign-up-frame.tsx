@@ -19,7 +19,8 @@ import { codeIsWrong, type CodeProblem, type CodeStep } from '../account/use-ema
 import { Icon } from '../icons/icon.tsx';
 import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import type { PopupSignUp } from './popup-answer.ts';
+import type { PopupSignUp, SignUpPicture } from './popup-answer.ts';
+import { useArtPlace } from './use-art-place.ts';
 import { useVisibleRoom } from './use-visible-room.ts';
 
 /** The kinds of problem that are put right in the field of the step. */
@@ -39,6 +40,42 @@ export interface ResendState {
   readonly ready: boolean;
 }
 
+/** The picture of the form, whole or nothing: one that does not load gives its place to the text. */
+function ArtPicture({
+  picture: { src, set },
+  alt,
+  id,
+  onFail,
+}: {
+  readonly picture: SignUpPicture;
+  readonly alt: string;
+  readonly id: string;
+  readonly onFail: () => void;
+}) {
+  return (
+    <div className="pu-art">
+      <picture>
+        {(set?.sources ?? []).map((source) => (
+          <source
+            key={source.type}
+            type={source.type}
+            srcSet={source.srcSet}
+            {...(set?.sizes === undefined ? {} : { sizes: set.sizes })}
+          />
+        ))}
+        <img
+          id={id}
+          alt={alt}
+          onError={onFail}
+          {...(set?.srcSet === undefined ? {} : { srcSet: set.srcSet })}
+          {...(set?.sizes === undefined ? {} : { sizes: set.sizes })}
+          src={src}
+        />
+      </picture>
+    </div>
+  );
+}
+
 /** A pull of the sheet this far closes it (as the other popups). */
 const DRAG_CLOSE_PX = 80;
 
@@ -48,6 +85,10 @@ const DRAG_CLOSE_PX = 80;
  * its keyboard only: it sends nothing and remembers nothing. Which step it is on and what each
  * button does come from outside: from the emailed-code sign-in for a guest (./sign-up-popup.tsx),
  * and from nothing at all in the admin's preview, which walks through it without an email.
+ *
+ * On the email step a picture may stand beside the form, or above it on a phone (guest sign-up PR
+ * 1.4). It is only ever an addition: without the room for it, or when it does not load, the window
+ * is the text look, and a designed picture then gives its place to the text and the benefits.
  *
  * Every step names the dialog with its own title and starts there. Once an email is on its way a
  * press beside the window or a pull does nothing: only the close button and Esc close it.
@@ -116,6 +157,23 @@ export function SignUpFrame({
   const [digits, setDigits] = useState('');
   const [firstName, setFirstName] = useState('');
   const [marketing, setMarketing] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const art = step === 'email' ? view.art : undefined;
+  const place = useArtPlace(art !== undefined);
+  const wanted = place === 'side' ? art?.desktop : place === 'top' ? art?.phone : undefined;
+  const picture = wanted?.src === failed ? undefined : wanted;
+  // The message is on the picture, so the words that stand in for it would say it twice.
+  const told = picture !== undefined && art?.look === 'designed';
+  const drawn =
+    picture === undefined || art === undefined ? null : (
+      <ArtPicture
+        key={picture.src}
+        picture={picture}
+        alt={art.alt}
+        id={`${id}-art`}
+        onFail={() => setFailed(picture.src)}
+      />
+    );
   const closable = step === 'email' && !mailed && !busy;
   const locked = step === 'code' && problem?.kind === 'locked';
   // The dialog's keyboard is set up once; it closes with what is known when it is asked to.
@@ -228,7 +286,8 @@ export function SignUpFrame({
       }}
     >
       <div
-        className="pu-dialog pu-sign"
+        className={`pu-dialog pu-sign${drawn === null ? '' : ` pu-${place}`}`}
+        data-look={drawn === null ? undefined : art?.look}
         ref={panel}
         role="dialog"
         aria-modal="true"
@@ -238,9 +297,11 @@ export function SignUpFrame({
             ? locked
               ? undefined
               : `${id}-sent`
-            : step === 'email' && view.body !== undefined
-              ? 'pu-body'
-              : undefined
+            : told
+              ? `${id}-art`
+              : step === 'email' && view.body !== undefined
+                ? 'pu-body'
+                : undefined
         }
         onClick={(event) => event.stopPropagation()}
         style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
@@ -258,17 +319,19 @@ export function SignUpFrame({
         <button className="iconbtn pu-x" type="button" aria-label={tform('close')} onClick={close}>
           <Icon name="close" />
         </button>
+        {place === 'side' ? drawn : null}
         <div className="pu-scroll">
+          {place === 'top' ? drawn : null}
           {step === 'email' ? (
             <>
               <div className="pu-text">
                 {heading(view.headline)}
-                {view.body === undefined ? null : (
+                {told || view.body === undefined ? null : (
                   <p className="pu-body" id="pu-body">
                     <bdi>{view.body}</bdi>
                   </p>
                 )}
-                {view.benefits.length === 0 ? null : (
+                {told || view.benefits.length === 0 ? null : (
                   <ul className="pu-benefits">
                     {view.benefits.map((benefit) => (
                       <li key={benefit}>

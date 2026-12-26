@@ -120,10 +120,9 @@ export class PrismaShippingThresholdRepository implements ShippingThresholdRepos
         };
   }
 
-  async save(
+  async saveMany(
     market: MarketContext,
-    newId: Id<'FreeShippingThreshold'>,
-    zoneCode: string,
+    zones: readonly { readonly newId: Id<'FreeShippingThreshold'>; readonly zoneCode: string }[],
     thresholdMinor: bigint,
     at: Temporal.Instant,
     by: Id<'Account'>,
@@ -131,20 +130,24 @@ export class PrismaShippingThresholdRepository implements ShippingThresholdRepos
     const tx = this.prisma.tx(market);
     const data = { thresholdMinor, updatedAt: toDate(at), updatedByAccountId: by };
     await tx.promotionsFreeShippingThreshold.createMany({
-      data: [
-        { ...data, id: newId, marketId: market.marketId, tenantId: market.tenantId, zoneCode },
-      ],
+      data: zones.map(({ newId, zoneCode }) => ({
+        ...data,
+        id: newId,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        zoneCode,
+      })),
       skipDuplicates: true,
     });
     await tx.promotionsFreeShippingThreshold.updateMany({
-      where: { marketId: market.marketId, zoneCode },
+      where: { marketId: market.marketId, zoneCode: { in: zones.map((zone) => zone.zoneCode) } },
       data,
     });
   }
 
-  async remove(market: MarketContext, zoneCode: string): Promise<void> {
+  async removeMany(market: MarketContext, zoneCodes: readonly string[]): Promise<void> {
     await this.prisma.tx(market).promotionsFreeShippingThreshold.deleteMany({
-      where: { marketId: market.marketId, zoneCode },
+      where: { marketId: market.marketId, zoneCode: { in: [...zoneCodes] } },
     });
   }
 }
@@ -284,10 +287,12 @@ export class PrismaFreeShippingModeRepository implements FreeShippingModeReposit
     return row === null ? null : toSellerThreshold(row);
   }
 
-  async saveSeller(
+  async saveSellers(
     market: MarketContext,
-    newId: Id<'SellerShippingThreshold'>,
-    sellerId: Id<'Seller'>,
+    sellers: readonly {
+      readonly newId: Id<'SellerShippingThreshold'>;
+      readonly sellerId: Id<'Seller'>;
+    }[],
     thresholdMinor: bigint,
     at: Temporal.Instant,
     by: Id<'Account'>,
@@ -295,20 +300,27 @@ export class PrismaFreeShippingModeRepository implements FreeShippingModeReposit
     const tx = this.prisma.tx(market);
     const data = { thresholdMinor, updatedAt: toDate(at), updatedByAccountId: by };
     await tx.promotionsSellerFreeShippingThreshold.createMany({
-      data: [
-        { ...data, id: newId, marketId: market.marketId, tenantId: market.tenantId, sellerId },
-      ],
+      data: sellers.map(({ newId, sellerId }) => ({
+        ...data,
+        id: newId,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId,
+      })),
       skipDuplicates: true,
     });
     await tx.promotionsSellerFreeShippingThreshold.updateMany({
-      where: { marketId: market.marketId, sellerId },
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: sellers.map((seller) => seller.sellerId) },
+      },
       data,
     });
   }
 
-  async removeSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<void> {
+  async removeSellers(market: MarketContext, sellerIds: readonly Id<'Seller'>[]): Promise<void> {
     await this.prisma.tx(market).promotionsSellerFreeShippingThreshold.deleteMany({
-      where: { marketId: market.marketId, sellerId },
+      where: { marketId: market.marketId, sellerId: { in: [...sellerIds] } },
     });
   }
 }

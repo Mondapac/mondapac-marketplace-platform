@@ -2,7 +2,7 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PreviewSurface } from '../../domain/preview';
 
 /**
- * The origin that a preview link opens: the Market's buyer site or its seller panel (the first of the
+ * The origin that a preview link opens: the Market's buyer site or one of its panels (the first of the
  * Market's `allowedOrigins` of that population), or null when the Market lists none.
  */
 export interface PreviewSite {

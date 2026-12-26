@@ -225,7 +225,10 @@ export function workQueueTone(status: WorkQueueStatus): WorkQueueTone {
   }
 }
 
-/** A short age in the viewer's locale: "45m", "3h", "2d" (narrow units of Intl). */
+/**
+ * A short age in the viewer's locale: "45m", "3h", "2d". English alone has clear narrow
+ * units: Persian and Japanese would mix in the Latin "h", and the Malay day reads as an hour.
+ */
 export function shortAge(minutes: number, locale: string): string {
   const [value, unit] =
     minutes < 60
@@ -233,7 +236,8 @@ export function shortAge(minutes: number, locale: string): string {
       : minutes < 48 * 60
         ? [Math.floor(minutes / 60), 'hour']
         : [Math.floor(minutes / (24 * 60)), 'day'];
-  return numberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(value);
+  const unitDisplay = new Intl.Locale(locale).language === 'en' ? 'narrow' : 'short';
+  return numberFormat(locale, { style: 'unit', unit, unitDisplay }).format(value);
 }
 
 /** One level's tile of the card: how many items wait in it and in how many queues. */

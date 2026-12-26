@@ -1,8 +1,9 @@
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
-import type { SellersFacade } from '../../sellers';
+import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type {
   FreeDeliveryArea,
+  FreeDeliveryAreas,
   FreeDeliveryTargets,
 } from '../application/ports/free-delivery-targets';
 
@@ -13,17 +14,36 @@ const BATCH = 100;
 export class FacadeFreeDeliveryTargets implements FreeDeliveryTargets {
   constructor(
     private readonly areas: Pick<ServiceAreaReader, 'directoryOf'>,
-    private readonly sellers: Pick<SellersFacade, 'sellerSummaries'>,
+    private readonly sellers: Pick<
+      SellersFacade,
+      'sellerSummaries' | 'adminSellerNames' | 'approvedStoreNames'
+    >,
   ) {}
 
   async areasOf(market: MarketContext): Promise<readonly FreeDeliveryArea[]> {
+    return (await this.areaDirectory(market)).areas;
+  }
+
+  async areaDirectory(market: MarketContext): Promise<FreeDeliveryAreas> {
     const directory = await this.areas.directoryOf(market);
-    return directory.areasOf(market.marketId).map((area) => ({
-      code: area.code,
-      names: area.names,
-      region: area.region ?? null,
-      deliveryEnabled: area.deliveryEnabled,
-    }));
+    return {
+      areas: directory.areasOf(market.marketId).map((area) => ({
+        code: area.code,
+        names: area.names,
+        region: area.region ?? null,
+        deliveryEnabled: area.deliveryEnabled,
+      })),
+      areaOfPostcode: (postcode) => directory.areaFor(market.marketId, postcode)?.code ?? null,
+    };
+  }
+
+  async approvedStoreNames(context: CallContext) {
+    const answer = await this.sellers.approvedStoreNames(context);
+    return answer.ok ? answer.value : ('unavailable' as const);
+  }
+
+  storeNames(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return readAdminStoreNames(this.sellers, context, sellerIds);
   }
 
   async unknownSellers(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {

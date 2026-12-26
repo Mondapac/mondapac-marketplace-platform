@@ -104,10 +104,12 @@ function Name({
         ? PROMOTIONS_SETTINGS_HREF
         : null;
   return href === null ? (
-    <span className="break-words font-medium text-fg">{name}</span>
+    <span className="break-words font-medium text-fg">
+      <bdi>{name}</bdi>
+    </span>
   ) : (
     <a className={LINK} href={href}>
-      {name}
+      <bdi>{name}</bdi>
     </a>
   );
 }
@@ -135,19 +137,19 @@ function Table({ caption, rows, zone, canOpenSettings }: RowsProps) {
             <th scope="col" className={`${TH} text-start`}>
               {t('col.payer')}
             </th>
-            <th scope="col" className={`${TH} text-end`}>
+            <th scope="col" className={`${TH} text-end rtl:text-start`}>
               {t('col.orders')}
             </th>
-            <th scope="col" className={`${TH} text-end`}>
+            <th scope="col" className={`${TH} text-end rtl:text-start`}>
               {t('col.sales')}
             </th>
-            <th scope="col" className={`${TH} text-end`}>
+            <th scope="col" className={`${TH} text-end rtl:text-start`}>
               {t('col.cost')}
             </th>
             <th scope="col" className={`${TH} w-60 text-start`}>
               {t('col.budget')}
             </th>
-            <th scope="col" className={`${TH} text-end`}>
+            <th scope="col" className={`${TH} text-end rtl:text-start`}>
               {t('col.ends')}
             </th>
           </tr>
@@ -163,25 +165,29 @@ function Table({ caption, rows, zone, canOpenSettings }: RowsProps) {
                 </th>
                 <td className={`${TD} whitespace-nowrap text-fg`}>{t(`payer.${row.payer}`)}</td>
                 {figures === null ? (
-                  <td colSpan={3} className={`${TD} text-end text-fg-secondary`}>
+                  <td colSpan={3} className={`${TD} text-end rtl:text-start text-fg-secondary`}>
                     {missing}
                   </td>
                 ) : (
                   <>
-                    <td className={`${TD} text-end tabular-nums text-fg`}>{figures.orders}</td>
-                    <td className={`${TD} text-end tabular-nums text-fg`}>
+                    <td className={`${TD} text-end rtl:text-start tabular-nums text-fg`}>
+                      {figures.orders}
+                    </td>
+                    <td className={`${TD} text-end rtl:text-start tabular-nums text-fg`}>
                       {figures.sales}
                       {figures.incomplete ? (
                         <span className={`block ${MUTED}`}>{t('sales-incomplete')}</span>
                       ) : null}
                     </td>
-                    <td className={`${TD} text-end tabular-nums text-fg`}>{figures.cost}</td>
+                    <td className={`${TD} text-end rtl:text-start tabular-nums text-fg`}>
+                      {figures.cost}
+                    </td>
                   </>
                 )}
                 <td className={TD}>
                   <BudgetUsed budget={row.budget} />
                 </td>
-                <td className={`${TD} whitespace-nowrap text-end text-fg`}>
+                <td className={`${TD} whitespace-nowrap text-end rtl:text-start text-fg`}>
                   {ends ?? t('no-end')}
                 </td>
               </tr>

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Redemption } from '../application/use-cases/redeem-points.use-case';
+import type { MyEarning } from '../application/use-cases/view-my-earning.use-case';
 import type { MyPoints } from '../application/use-cases/view-my-points.use-case';
 import { benefitJson, REWARD_KINDS } from '../domain/rewards';
 
@@ -40,6 +41,17 @@ export class MyRewardBody {
   @ApiProperty({ enum: [...STANDINGS] }) standing!: string;
 }
 
+class RewardPlanBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    description: 'By language code.',
+  })
+  names!: Record<string, string>;
+  @ApiProperty({ description: 'neutral, bronze, silver, gold or brand' }) tone!: string;
+}
+
 export class MyPointsBody {
   @ApiProperty({ nullable: true, type: String, description: 'What the points are called.' })
   name!: string | null;
@@ -51,6 +63,40 @@ export class MyPointsBody {
   @ApiProperty({ nullable: true, type: String }) currency!: string | null;
   @ApiProperty({ type: [MyRewardBody], description: 'The cheapest first.' })
   rewards!: MyRewardBody[];
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Points end after so many months without a purchase.',
+  })
+  expiryMonths!: number | null;
+  @ApiProperty({ type: () => [RedemptionBody], description: 'The newest five, newest first.' })
+  redemptions!: RedemptionBody[];
+  @ApiProperty({
+    type: [RewardPlanBody],
+    description: 'The plans named by `planId` above; one that is absent cannot be named.',
+  })
+  plans!: RewardPlanBody[];
+}
+
+class EarningRateBody {
+  @ApiProperty({ description: `Orders from this amount of goods. ${MINOR}` }) fromMinor!: string;
+  @ApiProperty() rate!: number;
+}
+
+export class MyEarningBody {
+  @ApiProperty({ description: 'What the points are called.' }) name!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty({
+    description:
+      'Points of an order: goods after discounts (minor units) x `rate` / `divisor`, rounded down. ' +
+      'Digits only.',
+  })
+  divisor!: string;
+  @ApiProperty({
+    type: [EarningRateBody],
+    description: 'Rising; the last row not above the goods of the whole order is its rate.',
+  })
+  rates!: EarningRateBody[];
 }
 
 export class RedeemRequestBody {
@@ -99,6 +145,16 @@ export const myPointsBody = (view: MyPoints): MyPointsBody => ({
     benefit: benefitJson(reward.benefit),
     standing,
   })),
+  expiryMonths: view.expiryMonths,
+  redemptions: view.redemptions.map(redemptionBody),
+  plans: view.plans.map(({ id, names, tone }) => ({ id, names: { ...names }, tone })),
+});
+
+export const myEarningBody = ({ name, currency, divisor, rates }: MyEarning): MyEarningBody => ({
+  name,
+  currency,
+  divisor: String(divisor),
+  rates: rates.map(({ fromMinor, rate }) => ({ fromMinor: String(fromMinor), rate })),
 });
 
 export const redemptionBody = (one: Redemption): RedemptionBody => ({

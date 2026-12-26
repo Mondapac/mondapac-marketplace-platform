@@ -14,6 +14,7 @@ export function DiscountStatus({
   waitingFor,
   unsaved,
   onState = 'on',
+  className = 'px-5 pt-4',
 }: {
   /** The message group with the four states. */
   readonly messages: string;
@@ -23,13 +24,15 @@ export function DiscountStatus({
   readonly unsaved: boolean;
   /** The message of "on", for a discount that works in more than one way. */
   readonly onState?: string;
+  /** The space round it; by default that of a settings card. */
+  readonly className?: string;
 }) {
   // messages: by caller
   const t = useTranslations(messages);
   const state =
     waitingFor === null ? (enabled ? onState : 'off') : enabled ? 'waiting-on' : 'waiting-off';
   return (
-    <div className="px-5 pt-4">
+    <div className={className}>
       <Banner
         tone={waitingFor !== null ? 'attention' : enabled ? 'success' : 'info'}
         title={t(`${state}.title`)}

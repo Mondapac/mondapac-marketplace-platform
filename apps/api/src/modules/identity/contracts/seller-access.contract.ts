@@ -74,6 +74,13 @@ export interface SellerIdsByStatePage {
   readonly rejectedLimitReached: number;
 }
 
+/** One seller of `sellerAccessStates`: never a rejected one, never a reason. */
+export interface SellerAccessStateEntry {
+  readonly sellerId: Id<'Seller'>;
+  readonly state: Exclude<SellerAccessState, 'rejected'>;
+  readonly stateChangedAt: Temporal.Instant;
+}
+
 /** One page of registered seller ids (sellers design R-6, id paging for the backfill). */
 export interface RegisteredSellerPage {
   readonly items: readonly {
@@ -268,6 +275,17 @@ export interface SellerAccessContract {
       readonly reapplyLimitReached?: boolean | null;
     },
   ): Promise<Result<SellerIdsByStatePage, AccessDenied | FacadeValidationFailed>>;
+
+  /**
+   * Every registered seller of the Market that is not rejected, with its access state, in one read
+   * (seller map, ADR-0074 decision 6), for the reports that count all sellers; a page of a list uses
+   * `sellerIdsByState`. Rule `permissions [identity.seller-access.view]`, checked by the gate and
+   * again in `identity`'s read; the system actor, a seller actor and an acting-as session are
+   * refused. A failed read rejects, never a partial answer.
+   */
+  sellerAccessStates(
+    context: CallContext,
+  ): Promise<Result<readonly SellerAccessStateEntry[], AccessDenied>>;
 
   /**
    * The calling seller's own state and re-apply standing (sellers slice 7b): a thin call of

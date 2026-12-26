@@ -133,7 +133,7 @@ export function ReportBreakdown({
       <td
         key={column}
         data-label={t(`col.${column}`)}
-        className={`${CARD_TABLE.labelled} tabular-nums lg:text-end`}
+        className={`${CARD_TABLE.labelled} tabular-nums lg:text-end lg:rtl:text-start`}
       >
         {column === 'deliveries' &&
         query !== null &&
@@ -181,7 +181,11 @@ export function ReportBreakdown({
                 {t(`option.${by}`)}
               </th>
               {FIGURES.map((column) => (
-                <th key={column} scope="col" className="px-4 py-3 text-end font-medium">
+                <th
+                  key={column}
+                  scope="col"
+                  className="px-4 py-3 text-end rtl:text-start font-medium"
+                >
                   {t(`col.${column}`)}
                 </th>
               ))}

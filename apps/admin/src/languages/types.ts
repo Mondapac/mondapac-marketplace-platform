@@ -172,7 +172,7 @@ export const PANEL_DEFAULT_LANGUAGE = 'en';
  */
 export const PANEL_PREVIEW_READY: Readonly<Record<PanelSurface, boolean>> = {
   'seller-panel': true,
-  'admin-panel': false,
+  'admin-panel': true,
 };
 
 export interface SurfaceState {

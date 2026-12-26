@@ -562,7 +562,7 @@ describe('Invoices Issued filter', () => {
     expect(
       screen.queryByText(/(Times|Dates)( and days)?( are shown)?( are)? in [A-Z]/u),
     ).toBeNull();
-    expect(screen.getByText(/125,50\s€/)).toBeTruthy();
+    expect(screen.getByText('€125.50')).toBeTruthy();
     expect(screen.queryByText(/\$/)).toBeNull();
     await applyFilter('today');
     // 16 Nov 20:30 UTC is 21:30 in Berlin (UTC+1): today runs from 23:00 UTC on the 15th.
@@ -584,7 +584,7 @@ describe('Invoices Issued filter', () => {
     await screen.findByText('Cedar Lane Halal Meats');
     fireEvent.click(screen.getByRole('button', { name: /^Credit notes/ }));
     await waitFor(() => expect(paramsOf(lastUrl())['kind']).toBe('credit-note'));
-    expect(await screen.findByText(/40,00\s€/)).toBeTruthy();
+    expect(await screen.findByText(/€40\.00/)).toBeTruthy();
     expect(screen.getAllByText('Not recorded').length).toBeGreaterThanOrEqual(1);
   });
 

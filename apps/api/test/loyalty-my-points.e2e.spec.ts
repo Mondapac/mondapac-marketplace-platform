@@ -8,6 +8,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { RedeemPoints } from '../src/modules/loyalty/application/use-cases/redeem-points.use-case';
 import { SwitchRedemption } from '../src/modules/loyalty/application/use-cases/switch-redemption.use-case';
+import { ViewMyEarning } from '../src/modules/loyalty/application/use-cases/view-my-earning.use-case';
 import { ViewMyPoints } from '../src/modules/loyalty/application/use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from '../src/modules/loyalty/application/use-cases/view-my-redemption.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -45,6 +46,7 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
   });
   const USE_CASES = [
     ['mine', ViewMyPoints],
+    ['earning', ViewMyEarning],
     ['redeem', RedeemPoints],
     ['one', ViewMyRedemption],
     ['switch', SwitchRedemption],
@@ -168,6 +170,9 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
           standing: 'NOT_ENOUGH_POINTS',
         },
       ],
+      expiryMonths: 12,
+      redemptions: [REDEEMED],
+      plans: [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' }],
     });
     const shown = await call('get', 'mine');
     expect([shown.status, shown.body]).toEqual([
@@ -188,9 +193,35 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
             standing: 'NOT_ENOUGH_POINTS',
           },
         ],
+        expiryMonths: 12,
+        redemptions: [REDEEMED_SENT],
+        plans: [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' }],
       },
     ]);
     expect(shown.headers['cache-control']).toBe('no-store');
+  });
+
+  it('shows what a purchase gives, or that it cannot say', async () => {
+    next = ok({
+      name: 'Mondapoint',
+      currency: 'AUD',
+      divisor: 10_000n,
+      rates: [{ fromMinor: 0n, rate: 150 }],
+    });
+    const shown = await call('get', 'mine/earning');
+    expect([shown.status, shown.body]).toEqual([
+      200,
+      {
+        name: 'Mondapoint',
+        currency: 'AUD',
+        divisor: '10000',
+        rates: [{ fromMinor: '0', rate: 150 }],
+      },
+    ]);
+    expect(shown.headers['cache-control']).toBe('no-store');
+    expect(calls).toEqual([{ name: 'earning', input: {} }]);
+    next = err({ code: 'loyalty.unavailable' });
+    expect((await call('get', 'mine/earning')).status).toBe(503);
   });
 
   it('redeems and shows how it went', async () => {

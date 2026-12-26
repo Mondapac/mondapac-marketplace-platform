@@ -8227,6 +8227,69 @@ describe('relay of the points program (marketing plan PR 6.2)', () => {
   });
 });
 
+describe('relay of free delivery by area and by seller', () => {
+  const id = '01990000-0000-7000-8000-0000000000a1';
+  const areas = 'promotions/admin/free-delivery/areas';
+  const sellers = 'promotions/admin/free-delivery/sellers';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    [
+      'GET',
+      `${areas}?view=unknown&q=gold&region=QLD&delivers=yes&amountFrom=5000&amountTo=9900&sort=region&direction=desc&page=2&pageSize=25&paging=pages`,
+    ],
+    ['GET', `${areas}/counts?delivers=no`],
+    [
+      'GET',
+      `${areas}/export?format=xlsx&columns=region%2Cdelivers%2Camount%2Csource&ids=logan%2Cgold_coast`,
+    ],
+    ['POST', `${areas}/bulk`],
+    ['GET', `${sellers}?view=own&amountFrom=1&sort=amount&page=400`],
+    ['GET', `${sellers}/counts?q=honey`],
+    ['GET', `${sellers}/export?format=csv&columns=amount&ids=${id}%2C${id}`],
+    ['POST', `${sellers}/bulk`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    `${areas}?view=secret`,
+    `${areas}?delivers=maybe`,
+    `${areas}?amountFrom=9.50`,
+    `${sellers}?view=unknown`,
+    `${areas}/export?format=csv&columns=postcodes`,
+    `${sellers}/export?format=csv&ids=logan`,
+  ])('refuses %s instead of answering more than was asked', async (target) => {
+    expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
+  });
+
+  it.each([
+    ['GET', `${areas}/bulk`],
+    ['PUT', areas],
+    ['POST', `${areas}/export`],
+    ['GET', `${areas}/logan`],
+    ['POST', 'promotions/admin/free-delivery/everyone/bulk'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});
+
 describe('relay of the buyer referral reward and its referrals (marketing plan PR 3.3)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const program = 'promotions/admin/referral-program';

@@ -183,7 +183,9 @@ export function CreditDetailsDialog({
                 label: tl('details.note'),
                 value:
                   row.note === null ? null : (
-                    <span className="whitespace-pre-line wrap-anywhere">{row.note}</span>
+                    <span className="whitespace-pre-line wrap-anywhere">
+                      <bdi>{row.note}</bdi>
+                    </span>
                   ),
               },
               {

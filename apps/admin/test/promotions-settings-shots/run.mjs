@@ -42,15 +42,6 @@ const views = [
       await page.getByLabel('Default amount').fill('0');
     },
   ],
-  ['areas', 'whole', async (page) => page.getByRole('button', { name: 'Manage areas' }).click()],
-  [
-    'sellers',
-    'seller',
-    async (page) => {
-      await page.getByRole('button', { name: 'Manage sellers' }).click();
-      await page.getByLabel('Mt Gravatt Fresh Produce', { exact: true }).waitFor();
-    },
-  ],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const [name, scenario, act] of views) {

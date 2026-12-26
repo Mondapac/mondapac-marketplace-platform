@@ -16,6 +16,7 @@ import type { LinkTargets } from './ports/link-targets';
 import type { PageTranslations } from './ports/page-translations';
 import type { PageSeeds } from './ports/page-seeds';
 import type { PlanPrograms } from './ports/plan-programs';
+import type { GuestSignUpForms } from './ports/guest-sign-up-forms';
 import type { MarketZones } from './ports/market-zones';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
@@ -101,6 +102,8 @@ export interface StorefrontDependencies {
   readonly planPrograms?: PlanPrograms;
   /** The Market's time zone, for a showcase's weekly recurrence (phase 5); absent: not shown. */
   readonly zones?: MarketZones;
+  /** Whether the Market may show sign-up forms to guests; absent: it may not. */
+  readonly guestSignUpForms?: GuestSignUpForms;
   /** Names the admins behind a version (identity's change-actors rule); absent: not named. */
   readonly actors?: ChangeActorSource;
   /**

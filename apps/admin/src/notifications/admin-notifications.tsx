@@ -13,11 +13,13 @@ import {
   type NoticeTone,
 } from '@mondapac/ui';
 import { platformLanguage } from '@mondapac/ui/languages';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
+import { languageName } from '../shared/intl.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import {
   AI_IN_HOUSE_ROLLED_BACK,
   ASSISTANT_SPEND_CAP_REACHED,
@@ -204,7 +206,8 @@ export function AdminNotifications({
   readonly opensSettings?: boolean;
 }) {
   const t = useTranslations('notifications');
-  const format = useFormatter();
+  const format = usePanelFormat();
+  const locale = useLocale();
   const router = useRouter();
   const chime = useMemo(() => (panelChime ??= createChime()), []);
   // Each page brings a new object: only another choice makes new rings (they restart the polling).
@@ -232,6 +235,15 @@ export function AdminNotifications({
     if (item.href === null) return;
     feed.close();
     router.push(item.href);
+  }
+
+  /** The registry's own English name, else the name in the page's language; empty when unknown. */
+  function languageOf(code: string | undefined): string {
+    const language = platformLanguage(code);
+    if (language === null) return '';
+    return new Intl.Locale(locale).language === 'en'
+      ? language.englishName
+      : languageName(language.code, locale);
   }
 
   function message(notice: AdminNotice): ReactNode {
@@ -294,7 +306,7 @@ export function AdminNotifications({
         return t.rich('kind.language-turned-off', {
           strong,
           known: platformLanguage(notice.params.language) === null ? 'no' : 'yes',
-          language: platformLanguage(notice.params.language)?.englishName ?? '',
+          language: languageOf(notice.params.language),
         });
       case PAGE_SCHEDULE_ALERT:
         return t.rich('kind.page-schedule-alert', {

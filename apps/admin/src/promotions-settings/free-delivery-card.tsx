@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  Button,
+  LinkButton,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -9,6 +9,7 @@ import {
   SettingsSection,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { OWN_AMOUNTS_HREF } from '../free-delivery-list/types.ts';
 import { DiscountStatus } from './discount-status.tsx';
 import {
   amountRange,
@@ -30,7 +31,7 @@ export const FREE_DELIVERY_ROW = {
 /**
  * Free delivery in one card: what buyers get now, the switch, how it is earned and the default
  * amount. The areas and sellers with an amount of their own are only counted here, so the card
- * stays the same size with 5 areas and with 500; they are edited in a drawer.
+ * stays the same size with 5 areas and with 500; each kind has a page of its own.
  */
 export function FreeDeliveryCard({
   saved,
@@ -39,7 +40,6 @@ export function FreeDeliveryCard({
   invalid,
   money,
   onChange,
-  onManage,
 }: {
   readonly saved: FreeDeliveryView;
   readonly draft: FreeDeliveryDraft;
@@ -47,7 +47,6 @@ export function FreeDeliveryCard({
   readonly invalid: readonly FreeDeliveryField[];
   readonly money: (minor: string) => string;
   readonly onChange: (patch: Partial<FreeDeliveryDraft>) => void;
-  readonly onManage: (list: 'areas' | 'sellers') => void;
 }) {
   const t = useTranslations(P);
   const perSeller = draft.mode === 'PER_SELLER';
@@ -55,10 +54,10 @@ export function FreeDeliveryCard({
   const list = perSeller ? 'sellers' : 'areas';
 
   const known = new Set(saved.areas.map((area) => area.code));
-  const ownAreas = draft.areas.filter((row) => known.has(row.key));
-  const unknown = draft.areas.length - ownAreas.length;
+  const ownAreas = saved.zones.filter((row) => known.has(row.zoneCode));
+  const unknown = saved.zones.length - ownAreas.length;
   const total = saved.areas.length;
-  const rangeOf = (rows: FreeDeliveryDraft['areas']) => {
+  const rangeOf = (rows: Parameters<typeof amountRange>[0]) => {
     const range = amountRange(rows);
     if (range === null) return '';
     return range.from === range.to
@@ -66,9 +65,9 @@ export function FreeDeliveryCard({
       : t('range.many', { from: money(range.from), to: money(range.to) });
   };
   const sellerSummary =
-    draft.sellers.length === 0
+    saved.sellers.length === 0
       ? t('sellers.all-default')
-      : t('sellers.own', { own: draft.sellers.length, range: rangeOf(draft.sellers) });
+      : t('sellers.own', { own: saved.sellers.length, range: rangeOf(saved.sellers) });
   const areaSummary =
     total === 0
       ? t('areas.none')
@@ -83,7 +82,6 @@ export function FreeDeliveryCard({
   const summary = [
     perSeller ? sellerSummary : areaSummary,
     ...(perSeller || unknown === 0 ? [] : [t('areas.unknown', { count: unknown })]),
-    ...(changed.includes(list) ? [t('unsaved')] : []),
   ].join(' ');
 
   return (
@@ -144,17 +142,11 @@ export function FreeDeliveryCard({
         key={list}
         label={t(`field.${list}`)}
         help={<span id={SUMMARY}>{summary}</span>}
-        changed={changed.includes(list)}
         plain
       >
-        <Button
-          type="button"
-          variant="secondary"
-          aria-describedby={SUMMARY}
-          onClick={() => onManage(list)}
-        >
+        <LinkButton variant="secondary" aria-describedby={SUMMARY} href={OWN_AMOUNTS_HREF[list]}>
           {t(`${list}.manage`)}
-        </Button>
+        </LinkButton>
       </SettingRow>
     </SettingsSection>
   );

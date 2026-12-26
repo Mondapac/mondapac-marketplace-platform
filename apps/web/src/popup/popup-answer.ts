@@ -1,5 +1,5 @@
 import { under } from '../shell/breakpoints.ts';
-import { popupSet, tallSet, type PictureSet } from '../storefront/picture-set.ts';
+import { librarySet, popupSet, tallSet, type PictureSet } from '../storefront/picture-set.ts';
 import { DEFAULT_REST_DAYS } from './popup-memory.ts';
 import type { WordOffer } from './popup-offer-words.ts';
 import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
@@ -75,6 +75,24 @@ export interface PopupPoster extends PopupBase {
 
 export type PopupView = PopupCard | PopupPoster;
 
+/** An uploaded picture of a sign-up form. */
+export interface SignUpPicture {
+  readonly src: string;
+  readonly set?: PictureSet;
+}
+
+/** The pictures of a sign-up form in the language of the page; the form itself is never on them. */
+export interface SignUpArt {
+  /** Beside the headline and the text, or a designed one that says what they would. */
+  readonly look: 'picture-text' | 'designed';
+  /** Tall (4:5), beside the form. */
+  readonly desktop: SignUpPicture;
+  /** Wide (8:3), above the form on a phone; absent: a phone shows the text look. */
+  readonly phone?: SignUpPicture;
+  /** The words and message of the picture; empty: it is decorative. */
+  readonly alt: string;
+}
+
 /**
  * The site's own form that makes an account, with the admin's words over it (guest sign-up PR 1.1).
  */
@@ -85,6 +103,8 @@ export interface PopupSignUp extends PopupBase {
   readonly headline: string;
   readonly body?: string | undefined;
   readonly benefits: readonly string[];
+  /** Absent: the text look, which is also what stands in for a picture that cannot be shown. */
+  readonly art?: SignUpArt | undefined;
   /** The page of the visit it waits for: it opens there or on a later page. */
   readonly pageNumber: number;
   /** The percent of guests that do not see it, to compare with (./comparison-group.ts). */
@@ -147,10 +167,14 @@ function optionalText(value: unknown, max: number): string | undefined | null {
 }
 
 const LIBRARY_PATH =
-  /^\/storefront\/slide-images\/[A-Z]{2}\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(popup|mobile)$/u;
+  /^\/storefront\/slide-images\/[A-Z]{2}\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(popup|mobile|desktop)$/u;
 
 /** The path of one size of the library picture `key`; undefined when it is not exactly that. */
-function libraryPath(key: unknown, path: unknown, size: 'popup' | 'mobile'): string | undefined {
+function libraryPath(
+  key: unknown,
+  path: unknown,
+  size: 'popup' | 'mobile' | 'desktop',
+): string | undefined {
   if (typeof path !== 'string') return undefined;
   const match = LIBRARY_PATH.exec(path);
   return match !== null && match[1] === key && match[2] === size ? path : undefined;
@@ -297,7 +321,7 @@ export function popupOf(
   if (!isObject(raw) || shared === null) return null;
   // An API that predates the picture-only popup names no layout.
   if (raw.layout === 'picture') return posterOf(raw, shared, mediaOrigin);
-  if (raw.layout === 'sign-up') return signUpOf(raw, shared);
+  if (raw.layout === 'sign-up') return signUpOf(raw, shared, mediaOrigin);
   if (!isKnownKind(raw)) return null;
   return cardOf(raw, shared, mediaOrigin);
 }
@@ -305,7 +329,43 @@ export function popupOf(
 const inRange = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
-function signUpOf(raw: Record<string, unknown>, shared: PopupBase): PopupSignUp | null {
+/** The sizes the two pictures of a sign-up form are drawn at (globals.css, `.pu-side`, `.pu-top`). */
+const SIDE_SIZES = '340px';
+const TOP_SIZES = `${under('tablet')} 100vw, 420px`;
+
+/**
+ * The pictures of a sign-up form, or undefined: the text look. A picture that fails a check costs
+ * the form its picture and nothing else, because the headline is always there.
+ */
+function signUpArtOf(
+  { look, art }: Record<string, unknown>,
+  mediaOrigin: string | null,
+): SignUpArt | undefined {
+  if ((look !== 'picture-text' && look !== 'designed') || !isObject(art)) return undefined;
+  if (mediaOrigin === null) return undefined;
+  const pictureOf = (raw: unknown, size: 'mobile' | 'desktop'): SignUpPicture | undefined => {
+    const path = isObject(raw) ? libraryPath(raw.key, raw.url, size) : undefined;
+    if (path === undefined) return undefined;
+    const set =
+      size === 'mobile'
+        ? tallSet(mediaOrigin, path, SIDE_SIZES)
+        : librarySet(mediaOrigin, path, TOP_SIZES);
+    return { src: `${mediaOrigin}${path}`, ...(set === undefined ? {} : { set }) };
+  };
+  const desktop = pictureOf(art.desktop, 'mobile');
+  const phone = pictureOf(art.phone, 'desktop');
+  // Only a picture beside its text may say nothing.
+  const decorative = art.description === null && look === 'picture-text';
+  const alt = decorative ? '' : plainText(art.description, translated(250));
+  if (desktop === undefined || alt === undefined) return undefined;
+  return { look, desktop, ...(phone === undefined ? {} : { phone }), alt };
+}
+
+function signUpOf(
+  raw: Record<string, unknown>,
+  shared: PopupBase,
+  mediaOrigin: string | null,
+): PopupSignUp | null {
   const headline = plainText(raw.headline, translated(60));
   const body = optionalText(raw.body, translated(160));
   if (shared.format !== 'modal' || shared.offerText !== undefined) return null;
@@ -318,10 +378,12 @@ function signUpOf(raw: Record<string, unknown>, shared: PopupBase): PopupSignUp 
   const { pageNumber, holdoutPercent } = raw.signUp;
   const waits = shared.trigger === 'page-number';
   if (waits && (!inRange(pageNumber, 2, 10) || !inRange(holdoutPercent, 0, 50))) return null;
+  const art = signUpArtOf(raw.signUp, mediaOrigin);
   return {
     ...shared,
     format: 'modal',
     signUp: true,
+    ...(art === undefined ? {} : { art }),
     headline,
     ...(body === undefined ? {} : { body }),
     benefits,

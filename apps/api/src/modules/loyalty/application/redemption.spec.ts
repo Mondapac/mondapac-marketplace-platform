@@ -27,6 +27,7 @@ import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
 import { FinishRedemptions } from './use-cases/finish-redemptions.use-case';
 import { RedeemPoints } from './use-cases/redeem-points.use-case';
+import { ViewMyEarning } from './use-cases/view-my-earning.use-case';
 import { ViewMyPoints } from './use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from './use-cases/view-my-redemption.use-case';
 
@@ -38,6 +39,7 @@ const T0 = Temporal.Instant.from('2027-03-01T09:00:00Z');
 const uuid = <K extends string>(n: number) =>
   `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}` as Id<K>;
 const [BUYER, STRANGER] = [uuid<'Account'>(0xa1), uuid<'Account'>(0xa2)];
+const [GOLD, SECRET] = [uuid<'MembershipPlan'>(0x51), uuid<'MembershipPlan'>(0x52)];
 const [CREDIT, COUPON, OFF] = [1, 2, 3].map((n) => uuid<'LoyaltyReward'>(n)) as [
   Reward['id'],
   Reward['id'],
@@ -71,6 +73,8 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
   /** What the owner of the credit answers next; null: it makes the credit. */
   let refusal: MakeRefusal | Error | null;
   let offered: boolean;
+  /** The buyer's plan now, or that it cannot be read. */
+  let planNow: Id<'MembershipPlan'> | null | 'unknown';
   /** The credits made, by redemption: the owner makes one per key. */
   let credits: Map<string, string>;
   let during: (() => Promise<unknown>) | null;
@@ -118,6 +122,7 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     asked = [];
     settings = { enabled: true, taxConfirmed: true };
     [objection, refusal, offered, during] = [null, null, true, null];
+    planNow = null;
     credits = new Map();
     const makers = new LateBoundRewardMakers();
     const maker: RewardMaker<'STORE_CREDIT'> = {
@@ -140,6 +145,15 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
       programs,
       redemptions,
       makers,
+      plans: {
+        planNow: () => Promise.resolve(planNow),
+        named: (_context, planIds) =>
+          Promise.resolve(
+            planIds
+              .filter((id) => id !== SECRET)
+              .map((id) => ({ id, names: { en: 'Gold' }, tone: 'gold' })),
+          ),
+      },
       outbox: {
         append: (_context, events) => {
           asked.push(...events.map(({ type }) => type));
@@ -305,6 +319,9 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
         [COUPON, 'NOT_AVAILABLE'],
         [CREDIT, 'AVAILABLE'],
       ],
+      expiryMonths: 12,
+      redemptions: [],
+      plans: [],
     });
     publish([reward(CREDIT, { perMonth: 1 }), reward(COUPON, { points: 700 })]);
     await held();
@@ -313,6 +330,69 @@ describe.each(['AU', 'ZZ'])('turning points into rewards in market %s', (code) =
     expect((await view()).rewards).toEqual([[CREDIT, 'NOT_ENOUGH_POINTS']]);
     redemptions.switches.push({ version: 1, on: false });
     expect((await view()).rewards).toEqual([[CREDIT, 'NOT_AVAILABLE']]);
+  });
+
+  it('shows the newest five redemptions of the buyer, and names the plans they speak of', async () => {
+    const plan = (id: Reward['id'], planId: Id<'MembershipPlan'>) =>
+      reward(id, {
+        points: 1,
+        benefit: { kind: 'PLAN', planId, months: 1, freeDeliveriesPerMonth: null },
+      });
+    publish([reward(CREDIT, { points: 1 }), plan(COUPON, GOLD), plan(OFF, SECRET)]);
+    const made: string[] = [];
+    for (let n = 0; n < 6; n += 1) {
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      made.unshift(await held());
+    }
+    give(10n, STRANGER);
+    await redeem({}, session(STRANGER));
+    const seen = await new ViewMyPoints(gate, deps).execute(buyer, {});
+    expect(seen).toMatchObject({
+      ok: true,
+      value: {
+        redemptions: made.slice(0, 5).map((id) => ({ id, accountId: BUYER })),
+        plans: [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' }],
+      },
+    });
+    // The terms of a plan nobody may tell this buyer about are not in the answer either.
+    expect(seen.ok && seen.value.rewards.map(({ reward: { id } }) => id)).toEqual([CREDIT, COUPON]);
+  });
+
+  it('says what a purchase gives at the level of the buyer, and never guesses the level', async () => {
+    const see = (context = buyer) => new ViewMyEarning(gate, deps).execute(context, {});
+    // Before the first name there is nothing to call them.
+    expect(await see()).toEqual(err({ code: 'loyalty.disabled' }));
+    programs.names.push({ version: 1, name: 'Mondapoint', setAt: T0, setBy: STRANGER });
+    const rows = [
+      { fromMinor: 0n, on: true, base: 100, plans: new Map([[GOLD, 150]]) },
+      { fromMinor: 4000n, on: false, base: 900, plans: new Map() },
+      { fromMinor: 9000n, on: true, base: 200, plans: new Map() },
+    ];
+    const last = programs.versions.at(-1)!;
+    programs.versions.push({ ...last, version: last.version + 1, rows });
+    const rates = async () => {
+      const result = await see();
+      return result.ok ? result.value.rates.map(({ rate }) => rate) : result.error.code;
+    };
+    expect(await see()).toEqual(
+      ok({
+        name: 'Mondapoint',
+        currency,
+        // A rate is hundredths of a point for one dollar or one yen.
+        divisor: currency === 'JPY' ? 100n : 10_000n,
+        rates: [
+          { fromMinor: 0n, rate: 100 },
+          { fromMinor: 9000n, rate: 200 },
+        ],
+      }),
+    );
+    planNow = GOLD;
+    expect(await rates()).toEqual([150, 200]);
+    planNow = 'unknown';
+    expect(await rates()).toBe('loyalty.unavailable');
+    settings = { enabled: false, taxConfirmed: true };
+    expect(await rates()).toBe('loyalty.disabled');
+    expect(await see(session(BUYER, 'admin'))).toEqual(err({ code: 'access.denied' }));
   });
 
   it('shows a redemption to its buyer only', async () => {

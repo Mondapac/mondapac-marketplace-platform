@@ -1,4 +1,20 @@
+import { numberLocaleOf } from '@mondapac/ui/format';
 import { dateFormat } from './intl.ts';
+
+/**
+ * The zone's short name at that instant in the page's language ("MEZ"), else the Market's own
+ * English one ("AEST", which most languages have no word for; "GMT+4" where there is none): a
+ * language's own offset ("\u200e+۴ گرینویچ") would not read in a line of Latin figures.
+ */
+export function zoneLabel(date: Date, locale: string, zone: string): string {
+  const nameIn = (words: string) =>
+    dateFormat(words, { timeZoneName: 'short', timeZone: zone })
+      .formatToParts(date)
+      .find((part) => part.type === 'timeZoneName')?.value;
+  const own = nameIn(locale);
+  if (own !== undefined && !/^(GMT|UTC)|\p{Nd}/u.test(own)) return own;
+  return nameIn(numberLocaleOf(locale)) ?? zone;
+}
 
 /** An instant from the API in UTC, labelled so; a bad value shows as a dash. */
 export function formatInstant(iso: string | null, locale: string): string {
@@ -38,15 +54,15 @@ export function formatInstantInZone(iso: string | null, locale: string, zone: st
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '-';
   try {
-    return dateFormat(locale, {
+    const text = dateFormat(locale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
-      timeZoneName: 'short',
       timeZone: zone,
     }).format(date);
+    return `${text} ${zoneLabel(date, locale, zone)}`;
   } catch {
     return formatInstant(iso, locale);
   }
@@ -71,6 +87,38 @@ export function instantInZone(iso: string | null, locale: string, zone: string):
     return dateFormat(locale, { ...options, timeZone: zone }).format(date);
   } catch {
     return dateFormat(locale, { ...options, timeZone: 'UTC' }).format(date);
+  }
+}
+
+/**
+ * The day and the time of an instant on a zone's clock, apart ("25 Dec 2026" and "7:52 pm AEST"),
+ * for a cell that shows one over the other; `named` adds the zone's short name to the time. A zone
+ * this runtime does not know reads in UTC, a bad value is null.
+ */
+export function dayAndTime(
+  iso: string,
+  locale: string,
+  zone: string,
+  named: boolean,
+): { readonly day: string; readonly time: string } | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const inZone = (timeZone: string, label: boolean) => {
+    const time = dateFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone }).format(date);
+    return {
+      day: dateFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone,
+      }).format(date),
+      time: label ? `${time} ${zoneLabel(date, locale, timeZone)}` : time,
+    };
+  };
+  try {
+    return inZone(zone, named);
+  } catch {
+    return inZone('UTC', named);
   }
 }
 

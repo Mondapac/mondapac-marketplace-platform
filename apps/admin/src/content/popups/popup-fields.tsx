@@ -13,7 +13,11 @@ export interface PopupSectionProps {
   /** The message of a field's problem, if it has one. */
   readonly errorOf: (field: FormField) => string | undefined;
   /** Changes values and clears the problems of the named fields. */
-  readonly change: (patch: Partial<PopupFormState>, ...fields: FormField[]) => void;
+  /** `patch` as a function gets the newest form: an upload ends after other edits. */
+  readonly change: (
+    patch: Partial<PopupFormState> | ((now: PopupFormState) => Partial<PopupFormState>),
+    ...fields: FormField[]
+  ) => void;
 }
 
 /** One part of the editor as a card; its heading takes the focus when the section list moves here. */

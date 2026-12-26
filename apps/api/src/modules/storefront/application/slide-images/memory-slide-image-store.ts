@@ -1,12 +1,13 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { ImageFormat } from '../../../../platform/images/image-pipeline';
-import type {
-  ListedSlideImage,
-  NewSlideImage,
-  SlideImageFacts,
-  SlideImageShape,
-  SlideImageStore,
-  StoredSlideRendition,
+import {
+  hasShape,
+  type ListedSlideImage,
+  type NewSlideImage,
+  type SlideImageFacts,
+  type SlideImageShape,
+  type SlideImageStore,
+  type StoredSlideRendition,
 } from '../ports/slide-image.store';
 import type { SlideImageSize } from './slide-image';
 
@@ -52,7 +53,7 @@ export class MemorySlideImageStore implements SlideImageStore {
     const own = [...this.images.entries()]
       .filter(([key, { id }]) => key === this.key(market, id) && (before === null || id < before))
       .map(([, image]) => ({ ...image, hasPopup: (image.popup ?? null) !== null }))
-      .filter((image) => shape === null || (shape === 'popup' ? image.hasPopup : image.hasMobile))
+      .filter((image) => shape === null || hasShape(image, shape))
       .sort((a, b) => (a.id < b.id ? 1 : -1));
     return Promise.resolve(own.slice(0, limit));
   }

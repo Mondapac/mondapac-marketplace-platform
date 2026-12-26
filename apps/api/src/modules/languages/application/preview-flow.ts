@@ -91,6 +91,8 @@ export interface PreviewCatalogue {
   readonly expiresAt: Temporal.Instant;
   /** Saved texts of every status but Obsolete, by key; a key with no text shows its English. */
   readonly messages: Readonly<Record<string, string>>;
+  /** The account of the admin who started it. */
+  readonly startedBy: string;
 }
 
 const INVALID: PreviewFailure = Object.freeze({ code: 'languages.preview-invalid' });
@@ -264,7 +266,12 @@ export async function readPreview(
         language,
         previewKinds(surface),
       );
-      return ok({ language, expiresAt: preview.expiresAt, messages: Object.fromEntries(texts) });
+      return ok({
+        language,
+        expiresAt: preview.expiresAt,
+        messages: Object.fromEntries(texts),
+        startedBy: preview.adminAccountId,
+      });
     },
     { readOnly: true },
   );

@@ -1422,6 +1422,13 @@ without that key gets `null` from the server for that half; one that fails leave
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
 - **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.
 
+## Sales of every seller, for the seller map (seller map PR 2, 2026-12-25)
+
+- `marketplaceSellerOrders` (key `ordering.order.view`): paid orders by seller in the period, without money, and whether
+  the Market has ever had a paid order. `marketplaceSellerSales` (key `commission-payouts.settlement.view`): goods with GST
+  before refunds, by seller, the GMV of the Sales page.
+- Contract only. One seller's money: a caller answers sums only, under the small-group rule of ADR-0074 decision 7.1.
+
 ## Guest sign-ups: accounts and first orders per place and group (guest sign-up PR 1.2)
 
 - `reporting.guest_sign_up_days`: per Market, UTC day the accounts were created, `source` and `arm` (`A`, `B`, or `none` for

@@ -3,7 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PopupRecord } from '../../src/modules/storefront/application/ports/popup.repository';
-import { NO_END } from '../../src/modules/storefront/domain/popups';
+import { jsonbBytes, NO_END } from '../../src/modules/storefront/domain/popups';
 import { PrismaPopupRepository } from '../../src/modules/storefront/infrastructure/prisma-popup.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
@@ -271,11 +271,18 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       headline: 'Make your next shop easier',
       benefits: ['Keep your cart on all your devices'],
     };
+    const pictures = { desktop: { ref: ids.next() }, phone: null, description: 'Weekly shop' };
+    const withArt = {
+      ...signUp,
+      look: 'designed',
+      art: { ...pictures, byLanguage: { fa: pictures } },
+    };
     for (const [layout, endsAt] of [
       [card, T0.add({ hours: 48 })],
       [picture, T0.add({ hours: 48 })],
       [signUp, T0.add({ hours: 48 })],
       [signUp, NO_END],
+      [withArt, NO_END],
     ] as const) {
       const popup = popupRecord({ endsAt });
       const row = { ...version(popup.id, 1), content: layout, endsAt };
@@ -297,7 +304,8 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     const later = await value(market, () =>
       popups.servedAfter(market, T0.add({ hours: 24 * 400 }), 500),
     );
-    expect(later.map(({ endsAt }) => endsAt)).toEqual([NO_END]);
+    expect(later.map(({ endsAt }) => endsAt)).toEqual([NO_END, NO_END]);
+    // Each form read back whole, with its look and pictures.
   });
 
   it('refuses a version without an end that is no sign-up form', async () => {
@@ -405,6 +413,20 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       for (const other of ['eyebrow', 'ctaLabel', 'ctaPath', 'image', 'picture']) {
         expect(await insertVersionRow({ ...signUp, [other]: '/new' }, 2)).toBe(CHECK);
       }
+      // The size the domain keeps to (`CONTENT_BYTES_MAX`) is the one PostgreSQL counts.
+      const bytes = (description: string) => {
+        const pictures = { desktop: { ref: 'a' }, phone: null, description };
+        const art = { ...pictures, byLanguage: { fa: pictures, ar: pictures } };
+        return { ...signUp, headline: 'H', benefits: ['a', 'b'], look: 'designed', art };
+      };
+      const counted = await sql.query<{ size: number }>(
+        `SELECT octet_length($1::jsonb::text) AS size`,
+        [JSON.stringify(bytes('توضیح "x"\n😀'))],
+      );
+      expect(jsonbBytes(JSON.parse(JSON.stringify(bytes('توضیح "x"\n😀'))))).toBe(
+        counted.rows[0]!.size,
+      );
+      expect(await insertVersionRow(bytes('x'.repeat(8192 / 3)), 2)).toBe(CHECK);
       expect(await insertVersionRow({ ...signUp, benefits: ['x'.repeat(60), 'b'] }, 2)).toBe(
         'allowed',
       );

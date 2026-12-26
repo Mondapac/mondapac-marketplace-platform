@@ -70,6 +70,7 @@ import { RedeemLanguagePreview } from './application/use-cases/redeem-language-p
 import { StartLanguagePreview } from './application/use-cases/start-language-preview.use-case';
 import {
   AdminLanguagePreviewController,
+  AdminPanelLanguagePreviewController,
   PublicLanguagePreviewController,
   SellerLanguagePreviewController,
 } from './presentation/preview.controller';
@@ -329,6 +330,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminLanguagePreviewController,
     PublicLanguagePreviewController,
     SellerLanguagePreviewController,
+    AdminPanelLanguagePreviewController,
     AdminLanguageGateController,
     AdminLegalSignOffController,
     AdminPanelLanguagesController,

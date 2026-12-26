@@ -6,7 +6,34 @@
   "panel": {
     "name": "Admin",
     "market": "Mondapac {marketName}",
-    "support": "Need help? Email {supportEmail}."
+    "support": "Need help? Email {supportEmail}.",
+    "language": "Language",
+    "language-now": "This page is now in {language}.",
+    "preview": {
+      "title": "Language preview:",
+      "note": "Only this browser shows it. Texts can be unfinished, and some stay in English.",
+      "exit": "Exit preview"
+    },
+    "words": {
+      "on": "On",
+      "off": "Off",
+      "loading": "Loading…",
+      "scroll-left": "Scroll tabs left",
+      "scroll-right": "Scroll tabs right",
+      "better": "better",
+      "worse": "worse",
+      "unsaved": "Not saved yet",
+      "neutral": "no judgement",
+      "no-figure": "n/a",
+      "select": {
+        "search": "Search",
+        "no-results": "No results",
+        "retry": "Try again",
+        "remove": "Remove {name}",
+        "limit-reached": "You can pick up to {max}",
+        "none": "None"
+      }
+    }
   },
   "toast": {
     "region": "Action notifications",
@@ -108,7 +135,10 @@
     "sign-out": "Sign out",
     "signing-out": "Signing out…",
     "sign-out-failed": "We couldn't sign you out. Check your connection and try again.",
-    "zone": "Times are in {zone}. <change>Change</change>"
+    "zone": "Times are in {zone}. <change>Change</change>",
+    "language": "Language",
+    "language-failed": "We couldn't save your language. Try again.",
+    "language-now": "The panel is now in {language}."
   },
   "nav": {
     "menu": "Open navigation menu",
@@ -632,6 +662,7 @@
         },
         "choose": "Choose a valid range to see figures, or",
         "back": "go back to 30 days",
+        "days": "{from} to {to}",
         "showing": "Showing {period} until you apply."
       },
       "period": {
@@ -675,7 +706,8 @@
         "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Where referral rewards are given, Shop referrals is also in the total and in Mondapac funded. It is not a discount: it is commission Mondapac did not charge because one shop referred another, after refunds and with no GST added, so a past period can go down. Coupons are the discounts used with a code or a coupon, also when it gave free delivery, but not those taken with points; Promotions are those that need no code. Points rewards are what buyers took with points, also in the total and in Mondapac funded: store credit counts on the day it is given, even if it ends unused; a coupon or free delivery counts when the order that used it is paid. Paying with store credit is not counted again. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Of these costs, Net revenue takes off only two: the discounts Mondapac paid on goods, and the store credit taken with points, which is in its row Cashback and credits. Free delivery is in its delivery result, and discounts sellers paid are not in it, so the two do not match."
       },
       "delta": {
-        "na": "Too little in the previous period to compare."
+        "na": "Too little in the previous period to compare.",
+        "points": "{points} pts"
       },
       "gmv": {
         "label": "GMV (incl. GST)",
@@ -4884,6 +4916,7 @@
         "dismissLabel": "Dismiss text",
         "image-alt": "Image description",
         "picture-description": "What the picture says",
+        "art-description": "What a picture of the form says",
         "benefits": "A benefit"
       }
     },
@@ -7008,6 +7041,7 @@
       },
       "attention": {
         "target-not-served": "Partly or not shown on the site",
+        "sign-up-off": "Sign-up forms are off",
         "target-gone": "A target is no longer on the site",
         "offer-missing": "Offer no longer exists",
         "offer-ended": "Offer ended",
@@ -7233,9 +7267,18 @@
           "picture-phone": "On phones",
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
+          "art-words": "Check in every language that the words on the pictures match the descriptions, and that no picture promises a discount or an amount: this form has no offer.",
+          "art-wordless": "No words on it, so screen readers skip it.",
+          "art-no-phone": "Phones show the text only.",
+          "art-desktop-only": "This form is not shown on phones.",
+          "confirm-wordless": "I have checked that the pictures without a description have no words on them.",
+          "confirm-needed-all": "Tick both boxes to confirm you have reviewed it.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it.",
-          "sign-up-first-title": "Before guests see a sign-up form",
-          "sign-up-first-body": "Bot protection must be on, the hourly limit of code emails must fit your traffic, and the Privacy and Cookie policies must describe the form and its comparison group.",
+          "sign-up-first-title": "Guests see this form as soon as it starts",
+          "sign-up-first-body": "Check that bot protection is on, that the hourly limit of code emails fits your traffic, and that the Privacy and Cookie policies describe the form and its comparison group.",
+          "sign-up-off-title": "Sign-up forms are turned off in this Market",
+          "sign-up-off-body": "This form cannot be approved yet. First bot protection, the hourly limit of code emails, and the Privacy and Cookie policy texts must be ready. Then the technical team turns sign-up forms on. The draft keeps waiting here.",
+          "sign-up-off-note": "Approve is off because sign-up forms are turned off in this Market.",
           "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
         "problem": {
@@ -7261,6 +7304,7 @@
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute.",
+          "sign-up-off": "Sign-up forms are turned off in this Market, so nothing was changed.",
           "sign-up-not-served": "The buyer site does not show sign-up forms yet, so nothing was changed. This one can be approved after the next update of the site."
         }
       },
@@ -7300,6 +7344,9 @@
           "ctaLabel": "Button label",
           "ctaPath": "Button opens",
           "dismissLabel": "“No thanks” text",
+          "look": "Look",
+          "artPictures": "Pictures",
+          "artDescriptions": "What the pictures say",
           "image": "Picture",
           "alt": "Picture description",
           "phoneImage": "Phone picture",
@@ -7321,6 +7368,9 @@
           "holdout": "Comparison group"
         },
         "holdout": "{percent}% of guests never see it",
+        "main-language": "Main language",
+        "art-pictures": "{language}: picture …{picture}{phone, select, none {, no phone picture} other {, phone picture …{phonePicture}}}",
+        "art-description": "{language}: {text}",
         "from-page": "From page {page} of the visit, {seconds, plural, =0 {at once} one {after # second} other {after # seconds}}"
       },
       "actions": {
@@ -7551,9 +7601,14 @@
           "shape": "This picture does not have the shape needed here. Upload it here, or choose another one.",
           "picture-required": "Choose or upload the picture.",
           "description-required": "Type what the picture says. Without it, some buyers cannot know what the popup is about.",
+          "art-description-required": "Type the words on the picture, or turn on “There are no words on this picture”.",
+          "art-too-large": "The picture descriptions are too long together. Shorten some of them.",
           "link-path": "Choose what the picture opens: a page of this site, such as /offers. Or turn the link off."
         },
         "preview": "Preview",
+        "sign-up-off-title": "Sign-up forms are turned off in this Market",
+        "sign-up-off-body": "You can write, preview and send this form for approval. It can be approved after the technical team turns sign-up forms on.",
+        "sign-up-off-live": "Guests do not see this form now, and it cannot be resumed after a pause, until the technical team turns sign-up forms on.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
         "not-served-body": "The live version is aimed at a delivery area saved in an old form, which the buyer site cannot use. It cannot be resumed after a pause. Pick the area again by name and send a new version for approval.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
@@ -7725,6 +7780,25 @@
             "remove": "Remove phone picture",
             "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
             "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
+          },
+          "of-language": "the {language} picture",
+          "phone-of-language": "the {language} phone picture",
+          "art": {
+            "title": "Picture",
+            "choose": "Choose a picture",
+            "choose-title": "Choose a tall picture",
+            "upload": "Upload a picture",
+            "remove": "Remove picture",
+            "help": "Beside the form on desktops and large tablets. Tall (4:5), at least 640 px wide; you choose the part to use before it is sent."
+          },
+          "art-phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a wide phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Above the form on phones with a tall screen; the others show the text only. Wide (8:3), at least 960 px wide, with the same words on it.",
+            "missing": "Without a phone picture, phones show the text only."
           }
         },
         "format-sign-up": "Popup window, sign-up form",
@@ -7736,6 +7810,39 @@
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
         "sign-up-no-offer": "A sign-up form has no offer.",
+        "look": "Look",
+        "look-option": {
+          "text": "Text only",
+          "picture-text": "Picture and text",
+          "designed": "Designed picture"
+        },
+        "look-help": {
+          "text": "The headline, the text and the benefits above the form.",
+          "picture-text": "A picture next to the headline, the text and the benefits.",
+          "designed": "A picture with your message on it. The headline stays above the form. The text and the benefits show only where the picture has no room or does not load."
+        },
+        "art-guide": {
+          "title": "What to tell the designer",
+          "sizes": "Picture beside the form: 1200 × 1500 px (4:5), at least 640 × 800. Phone picture: 1920 × 720 px (8:3), at least 960 × 360.",
+          "text": "Smallest text: 60 px high on the 1200 px picture and 96 px high on the phone picture. Contrast at least 4.5 to 1.",
+          "edges": "Keep a tenth of the picture free of words along every edge.",
+          "phone": "On the phone picture keep both top corners empty, 340 × 340 px each: the ✕ stands there, on the right or, in Persian and Arabic, on the left.",
+          "file": "JPEG, PNG or WebP, up to 4 MB.",
+          "never": "Leave out buttons, email fields, small print, countdowns, amounts or discounts, and claims such as Halal or Organic. The site’s own form follows the picture."
+        },
+        "art-decorative": "There are no words on this picture",
+        "art-decorative-help": "Screen readers skip it. The person who approves the form confirms this.",
+        "art-description-help": "Type the words on the picture, for people who cannot see it. If it has none, turn on the switch above.",
+        "art-description-designed": "Type the words on the picture. People who cannot see it hear this after the headline.",
+        "art-languages": "Pictures in other languages",
+        "art-languages-help": "Buyers who read the site in a language without a picture of its own see the text only.",
+        "art-languages-decorative": "Buyers of every other language see the picture above, as it has no words. Add one only for a language that needs a different picture.",
+        "art-language": "Language",
+        "art-main": "Main language",
+        "art-languages-unknown": "The languages could not be read, or your role cannot see them, so none can be added here.",
+        "art-language-add": "Add language",
+        "art-language-remove": "Remove {language} pictures",
+        "art-of-language": "the {language} pictures",
         "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
@@ -10213,6 +10320,7 @@
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
         "promotions": "Promotion rules",
+        "free-delivery-areas": "Free delivery by area",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
         "buyer-sign-in": "Buyer sign-in",
@@ -10243,6 +10351,7 @@
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
         "promotions": "Promotions,discounts,free delivery,first order",
+        "free-delivery-areas": "free shipping,threshold,delivery amount,suburb,city,state,own amount",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "buyer-sign-in": "sign up,log in,login,register,Google,Facebook,social login,buyer accounts",
@@ -10273,6 +10382,7 @@
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
+        "free-delivery-areas": "The order amount for free delivery in each area",
         "assistant": "On or off, who sees it, what it answers and spends",
         "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
         "ai": "AI drafts of product descriptions, on or off",
@@ -16274,7 +16384,8 @@
       "network": "You're offline or the connection dropped. Check it and try again.",
       "unknown": "Something went wrong on our side. Try again.",
       "replace-unavailable": "Nothing is waiting to be confirmed. Start again from your current code."
-    }
+    },
+    "language-help-choose": "The panel uses this language wherever you sign in. Default is English. Texts that are not translated yet stay in English."
   },
   "sessions": {
     "title": "Signed-in devices",
@@ -17270,6 +17381,24 @@
       "won": "Won",
       "closed": "Closed",
       "unknown": "Unknown"
+    },
+    "stripe-reason": {
+      "bank-cannot-process": "Bank cannot process",
+      "check-returned": "Check returned",
+      "credit-not-processed": "Credit not processed",
+      "customer-initiated": "Customer initiated",
+      "debit-not-authorized": "Debit not authorized",
+      "duplicate": "Duplicate",
+      "fraudulent": "Fraudulent",
+      "general": "General",
+      "incorrect-account-details": "Incorrect account details",
+      "insufficient-funds": "Insufficient funds",
+      "noncompliant": "Noncompliant",
+      "product-not-received": "Product not received",
+      "product-unacceptable": "Product unacceptable",
+      "subscription-canceled": "Subscription canceled",
+      "unrecognized": "Unrecognized",
+      "other": "Other"
     },
     "footnote": "An inquiry does not move money. Only that order's seller share is held while a dispute is open.",
     "loading": "Loading disputes",
@@ -24933,7 +25062,8 @@
       "postcodes": "Postcodes",
       "sellers": "Sellers",
       "sign-up": "Seller sign-up",
-      "delivery": "Delivery"
+      "delivery": "Delivery",
+      "free-delivery": "Free delivery from"
     },
     "empty": "No service areas are configured for this Market.",
     "edited": "Edited",
@@ -25170,6 +25300,14 @@
       "unplaced": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} this area until the next postcode check:",
       "unplaced-archive": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} the archived area's code until the postcode is known, and {count, plural, one {is} other {are}} shown under sellers outside open areas:",
       "unplaced-label": "Sellers whose postcode is not known yet"
+    },
+    "free-delivery": {
+      "own": "Own amount",
+      "default": "Default",
+      "per-seller": "Amounts by seller",
+      "open": "{amount}, change the free delivery amount of {name}",
+      "inactive": "Buyers do not get free delivery now. The amounts apply when it starts.",
+      "unavailable": "Free delivery amounts can't be loaded right now. Reload the page to try again."
     }
   },
   "languages": {
@@ -26569,42 +26707,17 @@
       "sellers": {
         "all-default": "All sellers use the default.",
         "own": "{own, plural, one {# seller has its own amount} other {# sellers have their own amount}}, {range}. All others use the default.",
-        "manage": "Manage sellers",
-        "unknown": "Store {id}"
+        "manage": "Manage sellers"
       },
       "range": {
         "one": "{from}",
         "many": "from {from} to {to}"
       },
       "invalid": "Enter an amount above zero, for example 60.00.",
-      "drawer": {
-        "areas-title": "Free delivery amounts by area",
-        "sellers-title": "Free delivery amounts by seller",
-        "areas-body": "Areas that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
-        "sellers-body": "Sellers that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
-        "empty-areas": "No area has its own amount.",
-        "empty-sellers": "No seller has its own amount.",
-        "use-default": "Use default",
-        "use-default-for": "Use default for {name}",
-        "ask-title": "Use the default for {name}?",
-        "ask-body": "Its own amount is removed and it uses the default, {amount}. Nothing changes until you save.",
-        "ask-cancel": "Cancel",
-        "not-an-area": "Not in Service areas",
-        "remove": "Remove",
-        "remove-for": "Remove {name}",
-        "add-area": "Add an area",
-        "add-area-choose": "Choose an area",
-        "add-area-help": "It starts at the default amount.",
-        "add-seller": "Add a seller",
-        "done": "Done",
-        "add-area-button": "Add",
-        "no-seller-view": "You need permission to view sellers to add one."
-      },
       "state": {
         "on": "On",
         "off": "Off"
-      },
-      "unsaved": "Not saved yet."
+      }
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
@@ -31229,6 +31342,45 @@
           {
             "label": "Customer groups",
             "href": "/customers/groups"
+          }
+        ]
+      },
+      "settings-free-delivery-areas": {
+        "title": "Free delivery by area",
+        "about": "The order amount from which delivery is free, for each service area. An area without its own amount uses the default of Promotion rules.",
+        "good": [
+          "Tick areas to set one amount for all of them, or to go back to the default. Select all matching covers every page.",
+          "A lower amount asks for a fresh sign-in code, once for the whole change.",
+          "Unknown area lists saved amounts whose area is no longer in Service areas. No buyer uses them, so you can remove them.",
+          "These amounts are used only while free delivery is earned on the whole order."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Service areas",
+            "href": "/settings/service-areas"
+          }
+        ]
+      },
+      "settings-free-delivery-sellers": {
+        "title": "Free delivery by seller",
+        "about": "The amount of goods from one seller from which delivery from that seller is free. A seller without its own amount uses the default of Promotion rules.",
+        "good": [
+          "Tick sellers to set one amount for all of them, or to go back to the default.",
+          "A lower amount asks for a fresh sign-in code, once for the whole change.",
+          "These amounts are used only while free delivery is earned per seller."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Free delivery by area",
+            "href": "/settings/free-delivery/areas"
           }
         ]
       },
@@ -40128,6 +40280,287 @@
       "buyers-few": "Shown when new buyers and repeat orders are each 0, or at least 5",
       "held-back": "Held back",
       "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small."
+    }
+  },
+  "free-delivery-list": {
+    "page": {
+      "permission": "Manage promotions",
+      "not-an-area": "Not in Service areas",
+      "store": "Store {id}",
+      "yes": "Yes",
+      "no": "No",
+      "source": {
+        "own": "Own amount",
+        "default": "Default"
+      },
+      "action": {
+        "set": "Set amount",
+        "default": "Use default",
+        "remove": "Remove"
+      },
+      "sort": {
+        "name": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "region": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "amount": {
+          "first": "Lowest first",
+          "second": "Highest first"
+        }
+      },
+      "filter": {
+        "region": "State",
+        "delivers": "We deliver here",
+        "amountFrom": "Amount from",
+        "amountTo": "Amount up to"
+      },
+      "invalid": "Enter an amount above zero, for example 60.00.",
+      "counting": "Counting the selected rows…",
+      "cancel": "Cancel",
+      "too-many": "One change takes at most {max, number} rows. Narrow the search or the filters and try again.",
+      "change-default": "Change the default",
+      "set": {
+        "title": "Set the amount",
+        "title-one": "Set the amount for {name}",
+        "label": "Free delivery from",
+        "confirm": "Set amount"
+      },
+      "default": {
+        "title": "Use the default?",
+        "title-one": "Use the default for {name}?",
+        "body-one": "Its own amount is removed and the default, {amount}, applies. A lower amount needs a fresh sign-in code.",
+        "confirm": "Use default"
+      },
+      "remove": {
+        "title": "Remove the amounts?",
+        "title-one": "Remove the amount of {name}?",
+        "body-one": "{name} is not in Service areas, so no buyer uses this amount. This cannot be undone.",
+        "confirm": "Remove",
+        "done": "{count, plural, one {Amount removed for # unknown area} other {Amounts removed for # unknown areas}}"
+      },
+      "outdated": {
+        "refused": "Nothing was changed",
+        "cleared": "Your selection was cleared",
+        "body": "Someone else changed free delivery or the areas meanwhile. The list now shows the current amounts. Select the rows again."
+      },
+      "chip": {
+        "amountFrom": "Amount from {amount}",
+        "amountTo": "Amount up to {amount}"
+      },
+      "range": "\"Amount from\" is above \"Amount up to\". Change one of them.",
+      "uncounted": "The selected rows can't be counted right now, so nothing can be changed.",
+      "retry": "Try again"
+    },
+    "areas": {
+      "no-access": "You do not have access to free delivery amounts.",
+      "title": "Free delivery by area",
+      "tabs": "Area views",
+      "tab": {
+        "all": "All",
+        "own": "Own amount",
+        "default": "Default",
+        "unknown": "Unknown area"
+      },
+      "search": {
+        "label": "Search areas",
+        "placeholder": "Search by area or postcode"
+      },
+      "filter": {
+        "title": "Filter areas"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "name": "Area",
+          "region": "State",
+          "amount": "Free delivery from"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Area",
+        "region": "State",
+        "delivers": "We deliver here",
+        "amount": "Free delivery from",
+        "source": "Amount type"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading areas",
+      "match": "{count, plural, one {# area matches} other {# areas match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} areas match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Areas can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No areas in this view",
+        "body": "Areas come from Settings → Service areas.",
+        "no-match": "No areas match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No area has its own amount. All use the default.",
+        "view-default": "Every area has its own amount.",
+        "view-unknown": "Every saved amount belongs to a service area."
+      },
+      "select": {
+        "page": "Select all areas on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# area selected} other {# areas selected}}",
+        "all": "{count, plural, one {The # matching area is selected} other {All # matching areas are selected}}",
+        "all-open": "All matching areas are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# area selected} other {# areas selected}}",
+        "all-open": "All matching areas selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export areas",
+        "body": "The file holds every area the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # area you ticked} other {The file holds the # areas you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} areas match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "changed": "{count, plural, =0 {Nothing changed: the amounts were already like that} one {Amount changed for # area} other {Amounts changed for # areas}}",
+      "set-title": "{count, plural, one {Set the amount for # area} other {Set the amount for # areas}}",
+      "set-help": "The default for areas is {amount}. A lower amount needs a fresh sign-in code.",
+      "default-title": "{count, plural, one {Use the default for # area?} other {Use the default for # areas?}}",
+      "default-body": "{own, plural, one {# of {rows} selected areas has its own amount. It is removed and the default, {amount}, applies.} other {# of {rows} selected areas have their own amount. These are removed and the default, {amount}, applies.}} A lower amount needs a fresh sign-in code.",
+      "none-own": "The selected areas already use the default. There is nothing to change.",
+      "default-line": "Areas without their own amount use the default, {amount}.",
+      "remove-title": "{count, plural, one {Remove the amount of # unknown area?} other {Remove the amounts of # unknown areas?}}",
+      "remove-body": "{own, plural, one {# saved amount is removed. It is for a code that is not in Service areas, so no buyer uses it.} other {# saved amounts are removed. They are for codes that are not in Service areas, so no buyer uses them.}} This cannot be undone.",
+      "not-used": {
+        "title": "Amounts by area are not used now",
+        "body": "Free delivery is earned per seller, so each seller’s amount applies. You can still prepare the areas.",
+        "action": "Open amounts by seller"
+      }
+    },
+    "sellers": {
+      "no-access": "You do not have access to free delivery amounts.",
+      "title": "Free delivery by seller",
+      "tabs": "Seller views",
+      "tab": {
+        "all": "All",
+        "own": "Own amount",
+        "default": "Default"
+      },
+      "search": {
+        "label": "Search sellers",
+        "placeholder": "Search by store name"
+      },
+      "filter": {
+        "title": "Filter sellers"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "name": "Seller",
+          "amount": "Free delivery from"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Seller",
+        "amount": "Free delivery from",
+        "source": "Amount type"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading sellers",
+      "match": "{count, plural, one {# seller matches} other {# sellers match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} sellers match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Sellers can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No sellers in this view",
+        "body": "Approved sellers show here, and any seller with its own amount.",
+        "no-match": "No sellers match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No seller has its own amount. All use the default.",
+        "view-default": "Every seller has its own amount."
+      },
+      "select": {
+        "page": "Select all sellers on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all": "{count, plural, one {The # matching seller is selected} other {All # matching sellers are selected}}",
+        "all-open": "All matching sellers are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all-open": "All matching sellers selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export sellers",
+        "body": "The file holds every seller the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # seller you ticked} other {The file holds the # sellers you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} sellers match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "changed": "{count, plural, =0 {Nothing changed: the amounts were already like that} one {Amount changed for # seller} other {Amounts changed for # sellers}}",
+      "set-title": "{count, plural, one {Set the amount for # seller} other {Set the amount for # sellers}}",
+      "set-help": "The default for sellers is {amount}. A lower amount needs a fresh sign-in code.",
+      "default-title": "{count, plural, one {Use the default for # seller?} other {Use the default for # sellers?}}",
+      "default-body": "{own, plural, one {# of {rows} selected sellers has its own amount. It is removed and the default, {amount}, applies.} other {# of {rows} selected sellers have their own amount. These are removed and the default, {amount}, applies.}} A lower amount needs a fresh sign-in code.",
+      "none-own": "The selected sellers already use the default. There is nothing to change.",
+      "default-line": "Sellers without their own amount use the default, {amount}.",
+      "not-used": {
+        "title": "Amounts by seller are not used now",
+        "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
+        "action": "Open amounts by area"
+      }
     }
   }
 }
