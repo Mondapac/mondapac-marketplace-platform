@@ -55,7 +55,7 @@ const body = (units: Unit[]): ProductDetailBody => ({
     {
       offerId: '01990000-0000-7000-8000-000000001001',
       sellerId: '01990000-0000-7000-8000-000000005001',
-      seller: { storeName: 'Kedron Grocers', slug: 'kedron' },
+      seller: { storeName: 'Kedron Grocers', storeSlug: 'kedron' },
       units,
     },
   ],
