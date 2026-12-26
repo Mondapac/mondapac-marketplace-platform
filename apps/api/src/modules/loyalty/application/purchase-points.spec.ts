@@ -264,7 +264,7 @@ describe.each(['AU', 'ZZ'])('the points of a purchase in market %s', (code) => {
     expect(await reasonOf(order(part(0)))).toMatchObject({ reason: 'BELOW_ONE_POINT' });
   });
 
-  it.each([
+  it.each<[string, () => unknown, number[], number?]>([
     ['earns points', () => undefined, [80, 50]],
     ['is under one point', () => undefined, [0, 50], 0],
     ['comes while the program is off', () => (settings = { ...settings, enabled: false }), [0, 50]],
