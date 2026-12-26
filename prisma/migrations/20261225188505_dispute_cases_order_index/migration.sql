@@ -7,5 +7,5 @@ SET lock_timeout = '5s';
 -- docs/design/data/commission-payouts.md 6.3). CONCURRENTLY: the table holds rows, so the build takes
 -- no write lock; it is the only DDL of its file because it cannot run inside a transaction.
 -- If the build stops half way it leaves an INVALID index: drop it (down.sql), run
--- `prisma migrate resolve --rolled-back 20261225188700_dispute_cases_order_index`, then deploy again.
+-- `prisma migrate resolve --rolled-back 20261225188505_dispute_cases_order_index`, then deploy again.
 CREATE INDEX CONCURRENTLY "dispute_cases_market_id_order_id_idx" ON "commission_payouts"."dispute_cases" ("market_id", "order_id");
