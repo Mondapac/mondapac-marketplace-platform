@@ -43,6 +43,7 @@ const REGISTERING_MODULES: readonly (readonly [string, string])[] = [
   ['certification', 'certification'],
   ['commission-payouts', 'money'],
   ['identity', 'people'],
+  ['loyalty', 'money'],
   ['memberships', 'money'],
   ['notifications', 'content'],
   ['settings', 'marketplace'],
@@ -108,6 +109,13 @@ const REGISTERED_KINDS: readonly (readonly [string, string, string, string, stri
     'people',
     'approval',
     ['identity.platform-role.delete'],
+  ],
+  [
+    'loyalty.points-correction',
+    'loyalty',
+    'money',
+    'approval',
+    ['loyalty.member.view', 'loyalty.points.correct'],
   ],
   [
     'memberships.member-move',
@@ -295,7 +303,7 @@ describe('the kinds the booted application registers', () => {
     expect(registered).toEqual(REGISTERED_KINDS);
   });
 
-  it('come from exactly the nine registering modules, each in an area it owns', () => {
+  it('come from exactly the ten registering modules, each in an area it owns', () => {
     const modules = new Set(registry.kinds().map((kind) => registry.find(kind)!.module));
     expect([...modules].sort()).toEqual(REGISTERING_MODULES.map(([name]) => name));
     for (const kind of registry.kinds()) {

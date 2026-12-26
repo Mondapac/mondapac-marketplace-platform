@@ -18216,6 +18216,12 @@
         }
       },
       "loyalty": {
+        "member": {
+          "export": "export the members of the points program"
+        },
+        "points": {
+          "correct": "correct the points of a customer"
+        },
         "program": {
           "publish": "change the points program"
         }

@@ -48,7 +48,7 @@ export interface AdminCustomersExportDependencies {
   readonly clock: Clock;
   /** The zone the day filters are read in (the admin's, else the Market's). */
   readonly dayZone: AdminDayZone;
-  /** The club plan and the store credit, from their owners. */
+  /** The club plan, the store credit and the points, from their owners. */
   readonly standing: CustomerStandingPeers;
 }
 
@@ -75,10 +75,10 @@ const OWN_KEYS = new Set(['format', 'columns', 'ids', 'view', 'q', 'filters']);
  * of `customers.customers.export`, spent in the unit that picks the customers and writes the audit
  * row (a refusal commits nothing). The customers are the named `ids` (at most 1000) or what the
  * list's `view`, `q` and `filters` match, at most 10,000 (more is refused whole). `columns` picks
- * the optional columns in the order given; email is always first. The club level and the store credit
- * are left out unless asked for: their owners check their own keys, and one that refuses or does not
+ * the optional columns in the order given; email is always first. The club level, the store credit and
+ * the points are left out unless asked for: their owners check their own keys, and one that refuses or does not
  * answer refuses the file before the proof is spent. The audit row holds the format,
- * the count, how the customers were picked and whether the club or the credit is in it, never the search text or a filter value. The answer
+ * the count, how the customers were picked and whether the club, the credit or the points are in it, never the search text or a filter value. The answer
  * is a stream of chunks that each read their own page (a read-only unit). CSV: a text cell that a
  * spreadsheet would run as a formula gets a leading quote. XLSX: every cell is a string value.
  */
@@ -176,6 +176,7 @@ export class AdminCustomersExport extends UseCase<
             selection: requestedIds !== null ? 'ids' : 'filter',
             withClub: columns.value.includes('club'),
             withCredit: columns.value.includes('credit'),
+            withPoints: withPoints(columns.value),
             groupId:
               requestedIds !== null ? null : (resolved.value.group as Id<'CustomerGroup'> | null),
             stepUpSessionId: spent.value.sessionId,
@@ -219,7 +220,7 @@ export class AdminCustomersExport extends UseCase<
     ids: readonly Id<'Account'>[],
     columns: readonly CustomerExportColumn[],
     answered: Standing | null,
-  ): AsyncGenerator<readonly (readonly string[])[]> {
+  ): AsyncGenerator<Rows> {
     const { deps } = this;
     yield [
       [CUSTOMER_EXPORT_HEADERS.email, ...columns.map((column) => exportHeader(column, answered))],
@@ -237,7 +238,9 @@ export class AdminCustomersExport extends UseCase<
         standing = await standingOf(deps.standing, context, chunk);
         // An owner that stopped answering breaks the file off: an empty cell would read as none.
         if (standingProblem(standing, columns) !== null) {
-          throw new Error('customers.admin-customers-export: the club or the credit read failed');
+          throw new Error(
+            'customers.admin-customers-export: an owner of a column stopped answering',
+          );
         }
       }
       yield read.value.map((row) => [
@@ -248,32 +251,34 @@ export class AdminCustomersExport extends UseCase<
   }
 }
 
+const withPoints = (columns: readonly CustomerExportColumn[]): boolean =>
+  columns.includes('points') || columns.includes('points-waiting');
+
 const needsStanding = (columns: readonly CustomerExportColumn[]): boolean =>
-  columns.includes('club') || columns.includes('credit');
+  columns.includes('club') || columns.includes('credit') || withPoints(columns);
 
 /** Why an asked column cannot be filled; null when its owner answered. */
 function standingProblem(
-  { club, credit }: Standing,
+  { club, credit, points }: Standing,
   columns: readonly CustomerExportColumn[],
 ): Result<never, AdminCustomersExportFailure> | null {
   const states = [
     ...(columns.includes('club') ? [club.state] : []),
     ...(columns.includes('credit') ? [credit.state] : []),
+    ...(withPoints(columns) ? [points.state] : []),
   ];
   if (states.includes('hidden')) return err({ code: 'access.denied' });
   if (states.includes('unavailable')) return err({ code: 'access.unavailable' });
   return states.includes('off') || states.includes('none') ? invalidField('columns', 'off') : null;
 }
 
-async function* flat(
-  groups: AsyncIterable<readonly (readonly string[])[]>,
-): AsyncGenerator<readonly string[]> {
-  for await (const group of groups) for (const row of group) yield row;
+type Rows = readonly (readonly (string | number)[])[];
+
+async function* flat(groups: AsyncIterable<Rows>): AsyncGenerator<readonly string[]> {
+  for await (const group of groups) for (const row of group) yield row.map(String);
 }
 
-async function* csvChunks(
-  groups: AsyncIterable<readonly (readonly string[])[]>,
-): AsyncGenerator<string> {
+async function* csvChunks(groups: AsyncIterable<Rows>): AsyncGenerator<string> {
   let first = true;
   for await (const group of groups) {
     const text = group.map((row) => csvLine(row)).join('');
