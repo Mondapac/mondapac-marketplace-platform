@@ -41,7 +41,7 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | --- | --- |
 | **Waiting** | No answer is recorded. The topic is closed |
 | **Must change** | The adviser said that the plan is not right. The topic is closed |
-| **On hold** | The adviser confirmed it, but Mondapac's calculation must change first. The topic is closed until a new release |
+| **On hold** | The adviser confirmed it, but Mondapac's calculation must change first. The topic is closed until a new release changes it, and then opens |
 | **Answered** | The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built |
 | **In use** | The topic is open and its feature follows it |
 
@@ -49,21 +49,21 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 
 | Topic | Unlocks |
 | --- | --- |
-| Sellers not registered for GST | Sales by these sellers, where the rule that closes a store for buying is on |
+| Sellers not registered for GST | Buying from these sellers. Until then their stores stay closed, where that rule is on |
 | GST on commission | Lower commission as a reward for sellers |
-| Discounts Mondapac pays | Discounts, coupons and free delivery that Mondapac pays |
-| Gifts, cashback and points | Gifts with a purchase, cashback, points turned into rewards, and referral rewards |
+| Discounts Mondapac pays | Discounts, coupons and free delivery that Mondapac pays, also as a reward for points |
+| Gifts, cashback and points | Cashback, referral rewards, and points turned into store credit |
 | The other six topics | Nothing yet. The features that will need them are not built |
 
-A membership with paid benefits, and a gift with a purchase, need both of the last two topics.
+These need both **Discounts Mondapac pays** and **Gifts, cashback and points**: a membership with paid benefits, a gift with a purchase, and points turned into a coupon, free delivery or a membership.
 
-**Discounts Mondapac pays** is on hold for now. You can record its answer, but these discounts stay closed until the way GST is counted on them has changed.
+**Discounts Mondapac pays** is on hold for now. You can record its answer, but these discounts stay closed until a new release changes the way GST is counted on them. Then the topic opens with the answer you recorded.
 
 For the other topics, the recorded answer is the only lock. What is already set up and waits for it, such as commission rewards, starts as soon as the topic opens.
 
 ## Withdraw an answer
 
-In the **Actions** menu of the topic, select **Withdraw answer…**, write the reason and enter your two-step code. The topic closes at once for what is new. Orders already placed and rewards already given do not change.
+In the **Actions** menu of the topic, select **Withdraw answer…**, write the reason and enter your two-step code. The topic closes at once for what is new. Orders already placed do not change. A reward given earlier cannot be used on a new order while the topic is closed.
 
 ## Example
 

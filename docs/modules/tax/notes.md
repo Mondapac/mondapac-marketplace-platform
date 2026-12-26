@@ -147,8 +147,8 @@ sale and refund".
   | `sellers` (`UNREGISTERED_SELLERS_TOPIC`, bound late by `SellerTaxTopicsModule`) | `unregistered-sellers` |
   | `commission-payouts`, `marketing` (commission rewards) | `commission` |
   | `promotions`: what Mondapac pays | `platform-discounts` |
-  | `promotions`: cashback, referral rewards, points coupons; `loyalty` | `gifts-and-credit` |
-  | `promotions`: gifts with purchase, codes in a batch; `memberships` | both |
+  | `promotions`: cashback, referral rewards; `loyalty` | `gifts-and-credit` |
+  | `promotions`: gifts with purchase, codes in a batch (points, apology and invite coupons too); `memberships` | both |
 
 - **A fault is not a "no".** `tax.unavailable`: a request does as if the topic were closed, a job tries again and
   remembers nothing.
@@ -158,7 +158,8 @@ sale and refund".
 - **On hold.** `TOPICS_ON_HOLD` (`domain/adviser-topic.ts`, and its copy in the admin panel's `answers-types.ts`): a topic whose
   confirmed answer the calculation does not follow yet stays closed, and the page says "On hold". Today `platform-discounts`:
   the adviser says that a discount Mondapac pays does not lower the seller's taxable amount, and the software lowers it.
-  The PR that puts the corrected calculation to use takes the topic off both lists.
+  The PR that puts the corrected calculation to use takes the topic off both lists; a confirmed answer recorded
+  meanwhile then opens the topic. The admin was told so when recording it.
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
   `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can

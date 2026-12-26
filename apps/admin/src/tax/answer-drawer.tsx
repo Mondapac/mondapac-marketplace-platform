@@ -19,6 +19,7 @@ import {
   ANSWER_MAX,
   ANSWERS_PATH,
   FIRST_ANSWER_DAY,
+  TOPICS_ON_HOLD,
   type AdviserAnswers,
   type Topic,
   type Verdict,
@@ -171,7 +172,11 @@ export function AnswerDrawer({
           options={(['confirmed', 'must-change'] as const).map((value) => ({
             value,
             label: tt(`verdict.${value}`),
-            help: t(`${value}-help`),
+            help: t(
+              value === 'confirmed' && TOPICS_ON_HOLD.some((held) => held === topic)
+                ? 'on-hold-help'
+                : `${value}-help`,
+            ),
           }))}
           onChange={(value) => setVerdict(value as Verdict)}
         />

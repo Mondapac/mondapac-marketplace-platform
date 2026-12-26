@@ -26726,7 +26726,7 @@
     "new": "Record answer",
     "prepared": "Prepared",
     "no-answer": "No answer yet",
-    "no-letter": "No letter yet",
+    "no-letter": "None yet",
     "unknown-admin": "Unknown admin",
     "actions-for": "Actions for {name}",
     "col": {
@@ -26758,13 +26758,13 @@
     },
     "unlocks": {
       "own-registration": "Nothing yet. GST on commission will need it.",
-      "unregistered-sellers": "Sales by sellers who are not registered for GST, where the rule that closes a store for buying is on.",
+      "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
       "tax-invoice": "Nothing yet. Numbered tax invoices will need it.",
       "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
       "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
       "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
-      "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays.",
-      "gifts-and-credit": "Gifts with a purchase, cashback, points turned into rewards, and referral rewards.",
+      "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
+      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
       "costs": "Nothing yet. Reports of net revenue will need it.",
       "accounting-method": "Nothing yet. GST reports will need it."
     },
@@ -26778,7 +26778,7 @@
     "state-about": {
       "waiting": "The topic is closed until an answer is recorded.",
       "must-change": "The adviser said the plan is not right, so the topic is closed.",
-      "on-hold": "The adviser confirmed this, but Mondapac's calculation must change first. The topic stays closed until a new release.",
+      "on-hold": "The adviser confirmed this, but Mondapac's calculation must change first. The topic stays closed until a new release changes it, and then opens.",
       "answered": "The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built.",
       "in-use": "The topic is open, and its feature follows it."
     },
@@ -26825,6 +26825,7 @@
       "verdict": "What does the adviser say?",
       "verdict-required": "Choose what the adviser says.",
       "confirmed-help": "Opens the topic once the answer is recorded.",
+      "on-hold-help": "The topic stays closed until Mondapac's calculation has changed. Then it opens.",
       "must-change-help": "The topic stays closed, or closes.",
       "answer": "Answer",
       "answer-help": "The adviser's words, or a short summary of them.",
@@ -26858,10 +26859,11 @@
         "stays-closed": "This topic stays closed."
       },
       "covers": "It covers: {what}",
-      "before": "It counts from now on. What was ordered, given or published before does not change.",
+      "before": "It counts from now on. Orders already placed do not change.",
       "replaces": "It replaces the answer of {day}, which moves to the earlier answers.",
       "answer": "Answer",
       "adviser": "Adviser",
+      "letter": "Letter",
       "reason": "Reason",
       "reason-short": "Write at least {min} characters.",
       "reason-long": "Write at most {max} characters.",
@@ -26871,14 +26873,14 @@
     "record": {
       "title": "Record the answer on {name}?",
       "confirm": "Record answer",
-      "back": "Back",
+      "back": "Not now",
       "done": "Answer recorded: {name}.",
       "reason-help": "Say why you record it now. Do not write personal details."
     },
     "withdraw": {
       "title": "Withdraw the answer on {name}?",
       "confirm": "Withdraw answer",
-      "back": "Back",
+      "back": "Keep answer",
       "done": "Answer withdrawn: {name}.",
       "reason-help": "Say why it no longer counts. Do not write personal details."
     },

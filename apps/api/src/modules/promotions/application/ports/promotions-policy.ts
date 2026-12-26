@@ -62,8 +62,8 @@ export interface PromotionsPolicy {
   /** Null when the Market has no promotions settings: promotions are unavailable (fail closed). */
   settings(market: MarketContext): PromotionsSettings | null;
   /**
-   * What the tax adviser's answers open for the platform's money; empty while the Market's own flag
-   * is off. Ask it before a unit. Throws when it cannot be read.
+   * What the tax adviser's answers open for the platform's money. Ask it before a unit.
+   * Throws when it cannot be read.
    */
   openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>>;
 }

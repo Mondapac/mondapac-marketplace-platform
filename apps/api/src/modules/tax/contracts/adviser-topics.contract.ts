@@ -14,8 +14,8 @@ export interface AdviserTopicsFacade {
    * Which of the asked topics are open in the Market now: the recorded answer of the adviser says the
    * plan is right. For any actor, the system included. Opens a unit of its own: ask it before a unit,
    * never inside one. `tax.unavailable` is a fault, not a "no": a request then does as if the topic
-   * were closed, a job tries again. Closing a topic counts for what is new; what was sold, granted or
-   * published before keeps its promise.
+   * were closed, a job tries again. Closing a topic counts for new orders: those already placed
+   * do not change, and a reward given before cannot be used while the topic is closed.
    */
   openTopics(
     context: CallContext,

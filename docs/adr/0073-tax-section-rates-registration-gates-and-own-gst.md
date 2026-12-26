@@ -319,4 +319,6 @@ This changes decision 4 and point 4 of the roll-out; nothing else.
 2. The letter is optional. An answer without one still names the adviser, the registration number and the date.
 3. A topic can be **on hold** in code: its confirmed answer says something the calculation does not do yet, so it
    stays closed until that is corrected. This is a safety lock of a known fault, not a second approval.
-   Today: `platform-discounts`.
+   Today: `platform-discounts`. When the hold is lifted, a confirmed answer recorded meanwhile opens the topic;
+   the dialog says so before the two-step code, so the admin's own act still opens it.
+4. ADR-0067 decision 7 names the old flag; it now means the topic `commission` alone.

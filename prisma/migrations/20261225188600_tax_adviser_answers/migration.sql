@@ -51,7 +51,7 @@ CREATE TABLE "tax"."adviser_letters" (
 );
 
 -- CreateIndex
-CREATE INDEX "adviser_answers_market_id_topic_created_at_idx" ON "tax"."adviser_answers"("market_id", "topic", "created_at" DESC);
+CREATE INDEX "adviser_answers_market_id_created_at_id_idx" ON "tax"."adviser_answers"("market_id", "created_at" DESC, "id" DESC);
 
 -- CreateIndex
 CREATE INDEX "adviser_answers_market_id_letter_id_idx" ON "tax"."adviser_answers"("market_id", "letter_id");
@@ -66,7 +66,7 @@ CREATE UNIQUE INDEX "adviser_letters_market_id_id_key" ON "tax"."adviser_letters
 ALTER TABLE "tax"."adviser_answers" ADD CONSTRAINT "adviser_answers_market_id_letter_id_fkey" FOREIGN KEY ("market_id", "letter_id") REFERENCES "tax"."adviser_letters"("market_id", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 
--- Hand-written: CHECKs. The topics are the closed list of `tax/contracts/adviser-topics.ts`; a new one
+-- Hand-written: CHECKs. The topics are the closed list of `tax/domain/adviser-topic.ts`; a new one
 -- comes with a migration.
 ALTER TABLE "tax"."adviser_letters"
   ADD CONSTRAINT "adviser_letters_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
@@ -125,7 +125,19 @@ DECLARE
   allowed text[];
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    IF NEW."status" = 'draft' THEN RETURN NEW; END IF;
+    IF NEW."status" = 'draft' THEN
+      -- The lock makes a purge of the letter wait, and an answer wait for a purge.
+      IF NEW."letter_id" IS NOT NULL THEN
+        PERFORM 1 FROM "tax"."adviser_letters" AS l
+          WHERE l."market_id" = NEW."market_id" AND l."id" = NEW."letter_id" AND l."purged_at" IS NULL
+          FOR SHARE;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'tax.adviser_answers: the letter is not kept'
+            USING ERRCODE = 'restrict_violation';
+        END IF;
+      END IF;
+      RETURN NEW;
+    END IF;
   ELSIF TG_OP = 'DELETE' THEN
     IF OLD."status" = 'draft' THEN RETURN OLD; END IF;
   ELSE

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -19,6 +21,7 @@ import { letterProblemOf } from './adviser-letter.tsx';
 import { AnswersPanel } from './answers-panel.tsx';
 import {
   TOPICS,
+  TOPICS_ON_HOLD,
   type AdviserAnswer,
   type AdviserAnswers,
   type AdviserTopic,
@@ -209,6 +212,8 @@ describe('the Adviser answers page', () => {
     press('Continue');
     expect(await screen.findByText(`Record the answer on ${TOPIC}?`)).toBeTruthy();
     expect(writes().at(-1)![2]).toMatchObject({ letterId: null });
+    // Said again before the code: a refused file may have been taken for a sent one.
+    expect(within(screen.getByRole('dialog')).getByText('No letter added')).toBeTruthy();
   });
 
   it('says that no letter was added', () => {
@@ -224,6 +229,15 @@ describe('the Adviser answers page', () => {
     const effect = within(screen.getByTestId('tax-answer-effect'));
     expect(effect.getByText(/This topic stays closed/)).toBeTruthy();
     expect(effect.getByText(/calculation must change first/)).toBeTruthy();
+  });
+
+  it('does not promise in the form that a topic on hold opens', () => {
+    mount();
+    pick(TOPIC, 'Record answer…');
+    expect(screen.getByText(/^Opens the topic once/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Topic'), { target: { value: 'platform-discounts' } });
+    expect(screen.queryByText(/^Opens the topic once/)).toBeNull();
+    expect(screen.getByText(/^The topic stays closed until Mondapac's calculation/)).toBeTruthy();
   });
 
   it('offers a letter that is already here for another topic', () => {
@@ -311,6 +325,18 @@ describe('the Adviser answers page', () => {
     for (const problem of problems) {
       expect(messages['tax-answers']['letter-error']).toHaveProperty(problem);
     }
+  });
+});
+
+describe('the topics on hold', () => {
+  it('are the same as in the API', () => {
+    const domain = join(__dirname, '../../../api/src/modules/tax/domain/adviser-topic.ts');
+    const list = /TOPICS_ON_HOLD[^=]*= new Set<AdviserTopic>\(\[([^\]]*)\]/u.exec(
+      readFileSync(domain, 'utf8'),
+    )?.[1];
+    expect([...list!.matchAll(/'([^']+)'/gu)].map(([, topic]) => topic)).toEqual([
+      ...TOPICS_ON_HOLD,
+    ]);
   });
 });
 

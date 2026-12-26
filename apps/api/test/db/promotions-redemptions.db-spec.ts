@@ -109,7 +109,6 @@ const UNIQUE = '23505';
 describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (code) => {
   const market = marketOf(code);
   const taxAnswered = taxAnsweredIn(market.marketId);
-  const rules = markets.get(market.marketId).promotions!;
   const configured = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   // A customer adds codes of real promotions only. The tests that need one of the platform's take the
   // Market's tax ruling as confirmed; for all the others the Market's own answer holds.

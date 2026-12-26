@@ -93,7 +93,7 @@ model TaxAdviserAnswer {
   /// Only of a withdrawal; a replaced answer has its successor's `record_reason`.
   withdrawReason String?          @map("withdraw_reason")
 
-  @@index([marketId, topic, createdAt(sort: Desc)])
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([marketId, letterId])
   @@map("adviser_answers")
   @@schema("tax")

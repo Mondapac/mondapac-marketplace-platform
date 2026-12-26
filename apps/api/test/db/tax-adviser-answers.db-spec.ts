@@ -8,7 +8,11 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { TaxSecondAdminRule } from '../../src/modules/settings';
-import type { AdviserDependencies } from '../../src/modules/tax/application/adviser-answer-flow';
+import {
+  listAdviserAnswers,
+  recordAdviserAnswer,
+  type AdviserDependencies,
+} from '../../src/modules/tax/application/adviser-answer-flow';
 import { CreateAdviserAnswer } from '../../src/modules/tax/application/use-cases/create-adviser-answer.use-case';
 import { DiscardAdviserAnswer } from '../../src/modules/tax/application/use-cases/discard-adviser-answer.use-case';
 import { DownloadAdviserLetter } from '../../src/modules/tax/application/use-cases/download-adviser-letter.use-case';
@@ -216,6 +220,43 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
       (error: { code?: string }) => error.code,
     );
 
+  it('refuses an admin without the key, and an answer or a letter of another Market', async () => {
+    const id = await prepared('costs');
+    const { letterId } = (await topicOf('costs')).draft!;
+    const without = createUseCaseGate(markets, {
+      check: () => Promise.resolve({ allowed: false, denial: { code: 'access.denied' } }),
+    });
+    const denied = err({ code: 'access.denied' });
+    const recording = { answerId: id, version: 1, reason: REASON, replacesId: null };
+    const ending = { answerId: id, version: 2, reason: REASON };
+    expect(await new ListAdviserAnswers(without, deps).execute(admin, {})).toEqual(denied);
+    expect(await new RecordAdviserAnswer(without, deps).execute(admin, recording)).toEqual(denied);
+    expect(await new WithdrawAdviserAnswer(without, deps).execute(admin, ending)).toEqual(denied);
+    expect(await new DownloadAdviserLetter(without, deps).execute(admin, { letterId })).toEqual(
+      denied,
+    );
+
+    // The gate takes no context made by hand, so the marker is checked behind it.
+    const actingAs = {
+      ...admin,
+      actor: { ...admin.actor, actingAs: { adminAccountId: randomUUID() } },
+    } as CallContext;
+    expect(await listAdviserAnswers(deps, actingAs)).toEqual(denied);
+    expect(await recordAdviserAnswer(deps, actingAs, recording)).toEqual(denied);
+
+    const elsewhere = adminNamed(0xa1, marketOf(otherMarketOf(code)));
+    expect((await topicOf('costs', elsewhere)).draft).toBeNull();
+    expect(await record(id, null, elsewhere)).toMatchObject({ ok: false });
+    expect(await new WithdrawAdviserAnswer(gate, deps).execute(elsewhere, ending)).toMatchObject({
+      ok: false,
+    });
+    expect(await new DownloadAdviserLetter(gate, deps).execute(elsewhere, { letterId })).toEqual(
+      err({ code: 'tax.adviser-letter-not-found' }),
+    );
+    expect(await topicOf('costs')).toMatchObject({ draft: { id }, recorded: null });
+    await new DiscardAdviserAnswer(gate, deps).execute(admin, { answerId: id, version: 1 });
+  });
+
   it('starts with every topic closed and waiting', async () => {
     const read = await facade().openTopics(guest, ADVISER_TOPICS);
     expect(read).toEqual(ok(new Set()));
@@ -413,6 +454,15 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
     expect(await topicOf('adjustment-document')).toMatchObject({
       history: [{ id, letterStored: days === undefined }],
     });
+    // The database takes no answer with a letter whose content is gone, whatever the software read.
+    if (days !== undefined) {
+      const again = `INSERT INTO tax.adviser_answers (id, market_id, tenant_id, topic, version, status,
+           verdict, answer, adviser_name, adviser_number, answered_on, letter_id, created_at, created_by)
+         SELECT $2, market_id, tenant_id, topic, 1, 'draft', verdict, answer, adviser_name,
+           adviser_number, answered_on, letter_id, created_at, created_by
+         FROM tax.adviser_answers WHERE id = $1`;
+      expect(await refusedBy(sql, again, [id, randomUUID()])).toBe(REFUSED);
+    }
     clock.set(START);
   });
 

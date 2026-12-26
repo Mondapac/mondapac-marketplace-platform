@@ -71,8 +71,6 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
   const market = marketOf(code);
   const taxAnswered = taxAnsweredIn(market.marketId);
   const mk = market.marketId;
-  const config = markets.get(market.marketId);
-  const rules = config.promotions!;
   const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = policy.settings(market)!.currency;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));

@@ -14,6 +14,7 @@ import {
 } from './answers-types.ts';
 import { blockedText, isOutdated } from './errors.ts';
 import { reasonProblem } from './rates.ts';
+import { LetterDownload } from './adviser-letter.tsx';
 import { REASON_MAX, REASON_MIN } from './types.ts';
 import { useAnswerWords } from './use-answer-words.ts';
 import { useTaxCall } from './use-tax-call.ts';
@@ -168,6 +169,22 @@ export function AnswerDecision({
             <dd className="m-0">
               <bdi>{answer.adviserName}</bdi> · <bdi>{answer.adviserNumber}</bdi> ·{' '}
               {dayText(answer.answeredOn)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-fg-muted">{td('letter')}</dt>
+            <dd className="m-0">
+              {answer.letterId === null ? (
+                t('letter.none')
+              ) : answer.letterStored ? (
+                <LetterDownload
+                  letterId={answer.letterId}
+                  answeredOn={answer.answeredOn}
+                  name={name}
+                />
+              ) : (
+                t('letter.deleted')
+              )}
             </dd>
           </div>
         </dl>
