@@ -1,0 +1,23 @@
+{
+  "name": "@mondapac/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Documentation site of the platform: seller, buyer and admin guides, developer guide and API reference.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "check": "node scripts/check-docs.mjs",
+    "touched": "node scripts/touched.mjs",
+    "test": "node --test \"test/*.test.mjs\" && node scripts/check-docs.mjs"
+  },
+  "devDependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "@mondapac/api": "workspace:*",
+    "astro": "7.4.2",
+    "sharp": "^0.35.0",
+    "yaml": "^2.8.0"
+  }
+}

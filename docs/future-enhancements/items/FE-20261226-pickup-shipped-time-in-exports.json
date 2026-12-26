@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-pickup-shipped-time-in-exports",
+  "area": "orders",
+  "title": "The sales exports show a shipped time for a collected pickup order",
+  "desc": "Confirming a pickup handover stamps shippedAt and deliveredAt together, because inventory reads shippedAt. The admin sales export (sales-list-export-columns.ts) and the seller's orders CSV (orders-csv.ts) print it, and the shipped date filter matches these orders. Leave the cell empty for a pickup order.",
+  "src": "PR 2543 (review by QA)",
+  "date": "2026-12-26",
+  "trig": "when the sales exports change next",
+  "prio": "پایین",
+  "status": "موکول"
+}

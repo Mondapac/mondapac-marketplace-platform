@@ -1,0 +1,37 @@
+# Developers: the modules of the API.
+# Pages that still have to be written. Remove a line when a page names it under "covers".
+module:agents
+module:assistant
+module:blog
+module:cart
+module:catalog
+module:certification
+module:commission-payouts
+module:customers
+module:dashboard
+module:engagement
+module:identity
+module:inventory
+module:languages
+module:legal
+module:lists
+module:loyalty
+module:marketing
+module:memberships
+module:notifications
+module:ordering
+module:payments
+module:pricing
+module:promotions
+module:reporting
+module:returns
+module:reviews
+module:search
+module:security
+module:sellers
+module:settings
+module:shipping
+module:storefront
+module:system-requests
+module:tax
+module:wallet

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-pickup-delivered-label-seller",
+  "area": "orders",
+  "title": "The seller order page calls the collection of a pickup order Delivered",
+  "desc": "The details of a collected pickup order show the time under the label Delivered (orders.delivered-on in apps/seller/messages/en.json, order-detail.tsx). The step bar says Collected already; use the same word.",
+  "src": "PR 2543 (review by QA)",
+  "date": "2026-12-26",
+  "trig": "when the seller order page changes next",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,15 @@
+---
+import { guideOf, guides } from '../guides.mjs';
+const { pathname } = Astro.url;
+const open = guideOf(pathname);
+---
+
+<div class="mp-title">
+  <a class="mp-name" href="/">Mondapac <span>Docs</span></a>
+  <nav aria-label="Guides">
+    <a href="/" aria-current={pathname === '/' ? 'page' : undefined}>Home</a>
+    {guides.map((guide) => (
+      <a href={guide.href} aria-current={open?.id === guide.id ? 'true' : undefined}>{guide.label}</a>
+    ))}
+  </nav>
+</div>
