@@ -289,7 +289,7 @@ describe('a mail made of typed parts', () => {
   });
 
   it('puts the lines of the marketing footer under the document', () => {
-    expect(withFooterLines(mail.document, '\n--\nYou agreed.\nStop: https://u.test\n')).toEqual({
+    expect(withFooterLines(mail.document, '\n--\r\nYou agreed.\rStop: https://u.test\n')).toEqual({
       ...mail.document,
       marketingFooter: ['You agreed.', 'Stop: https://u.test'],
     });

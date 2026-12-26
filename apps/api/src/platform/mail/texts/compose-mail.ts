@@ -290,7 +290,7 @@ export function composeMail(
  */
 export function withFooterLines(document: MailDocument, footer: string): MailDocument {
   const lines = footer
-    .split('\n')
+    .split(/\r\n?|\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== '' && line !== '--');
   return { ...document, marketingFooter: lines };
