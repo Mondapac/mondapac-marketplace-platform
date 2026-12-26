@@ -18,6 +18,10 @@ const config: NextConfig = {
   images: { unoptimized: true },
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
+  // No Turbopack cache between two runs of `next dev`: after a restart on changed code Next.js 16.4 can
+  // reload every open page in a loop (github.com/vercel/next.js/issues/100267). Turn it back on
+  // only with a Next.js version that fixes that. A production build has neither the cache nor the loop.
+  experimental: { turbopackFileSystemCacheForDev: false },
   headers() {
     return Promise.resolve([
       {
