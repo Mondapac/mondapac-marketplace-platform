@@ -606,6 +606,14 @@ describe.each(TEST_MARKETS)('product tax corrections in market %s (database)', (
     );
     expect(elsewhere).toMatchObject({ value: [null, []] });
     await t.confirmed(prepared);
+    // A confirmed batch does not become a draft again, so it cannot be deleted that way either.
+    await expect(
+      owner.query(
+        `UPDATE catalog.product_tax_corrections SET state = 'draft', confirmed_at = NULL
+          WHERE id = $1`,
+        [id],
+      ),
+    ).rejects.toThrow('append-only');
     await t.turn();
     for (const [table, key] of [
       ['product_tax_corrections', 'id'],

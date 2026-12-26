@@ -11,7 +11,9 @@ sources:
 The tax category of a product decides the GST on it. When a seller's product has the wrong one, you can correct it yourself. The seller gets an email.
 
 - <i class="i-package"></i> **Where:** in the menu of the admin panel, open **Catalog**, then **Products**.
-- <i class="i-users"></i> **Who can use it:** admins whose role has the permission to correct tax categories. No role has it at the start. You also need two-step verification.
+- <i class="i-users"></i> **Who can use it:** Platform Administrators, and admins with a role that has **Override** under **Tax category**. You also need two-step verification.
+
+To let another admin do it, a Platform Administrator opens **Settings**, then **Roles & permissions**, and selects **New role** or edits a custom role. Under **Tax category**, tick **Override**. The default roles from Mondapac do not have it and cannot be changed.
 
 ## Correct one product or many
 
@@ -46,7 +48,7 @@ You have ten products in **Tea**. Nine are **Taxable** and one is **GST-free** a
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| **Correct tax…** is not in the menu | Your role may not do it, or the product is not published or belongs to Mondapac | Ask an admin who manages roles. Change a Mondapac product on its own page |
+| **Correct tax…** is not in the menu | Your role may not do it, or the product is not published or belongs to Mondapac | Ask a Platform Administrator. Change a Mondapac product on its own page |
 | "Not available with Select all" | You selected every product in the filter | Tick the products instead, up to 200 |
 | "None of these products can be corrected" | They have the tax category already, or their category gives none | Read the reasons below the message, and choose another tax category |
 | "changed since you confirmed" | The product got a new version in the meantime | Select the same products again. The ones already corrected are left out |

@@ -129,8 +129,9 @@ CREATE INDEX "product_tax_corrections_market_id_draft_idx"
 -- revisions are never deleted, so no delete looks items up by them.
 
 -- A confirmed batch and its items are the record of a bulk publish: no role deletes them, a done
--- batch never changes, and what became of a product is written once. Only a draft can go, and only a
--- draft gets items: the two-step code covers exactly the items of its draft.
+-- batch never changes, and what became of a product is written once. No batch becomes a draft
+-- again. Only a draft can go, and only a draft gets items: the two-step code covers exactly the
+-- items of its draft.
 CREATE FUNCTION "catalog"."product_tax_correction_items_guard"() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -153,6 +154,10 @@ CREATE TRIGGER "product_tax_corrections_no_delete" BEFORE DELETE
 CREATE TRIGGER "product_tax_corrections_done_no_update" BEFORE UPDATE
   ON "catalog"."product_tax_corrections"
   FOR EACH ROW WHEN (OLD."state" = 'done') EXECUTE FUNCTION "catalog"."reject_mutation"();
+CREATE TRIGGER "product_tax_corrections_no_redraft" BEFORE UPDATE
+  ON "catalog"."product_tax_corrections"
+  FOR EACH ROW WHEN (OLD."state" <> 'draft' AND NEW."state" = 'draft')
+  EXECUTE FUNCTION "catalog"."reject_mutation"();
 CREATE TRIGGER "product_tax_corrections_no_truncate" BEFORE TRUNCATE
   ON "catalog"."product_tax_corrections"
   FOR EACH STATEMENT EXECUTE FUNCTION "catalog"."reject_mutation"();
