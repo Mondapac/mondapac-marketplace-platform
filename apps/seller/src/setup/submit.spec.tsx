@@ -257,6 +257,9 @@ describe('review and submit (S6)', () => {
     cleanup();
     review({ ...file, status: 'awaiting-review' });
     expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+    // Opened from "See what you sent": it does not read as a step still to do.
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What you sent us');
+    expect(screen.queryByText(/Step 4 of 4/)).toBeNull();
   });
 
   it('has no submit button once no re-application is left, and the account page says so', () => {

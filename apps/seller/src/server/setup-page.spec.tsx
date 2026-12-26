@@ -206,7 +206,7 @@ describe('the reason of a rejection', () => {
     answers({
       'sellers/my-file': {
         kind: 'ok',
-        body: { status, missing: [], latestWithdrawal: null, submission: null },
+        body: { status, missing: [], latestWithdrawal: null, submission: null, general: {} },
       },
       'identity/seller/status': { kind: 'ok', body: { state: 'rejected', reason } },
     });

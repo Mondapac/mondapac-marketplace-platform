@@ -344,6 +344,7 @@ export function ProductsList({
   const sortOrder = t(`sort.${orderKey(query.sort, query.direction)}`);
 
   const rowActions = useProductRowActions({
+    permissionKeys,
     csrfToken,
     onChanged: () => {
       void load(query);

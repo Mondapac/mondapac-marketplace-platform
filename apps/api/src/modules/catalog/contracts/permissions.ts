@@ -275,6 +275,17 @@ export const CATALOG_CATEGORY_TAX_MANAGE = definePermission('catalog', {
 });
 
 /**
+ * Correct the tax category of sellers' products, which publishes a version in the admin's name
+ * (catalog design 4.3; ADR-0073 decision 10.1). No default role lists it; every use needs a reason
+ * and a two-step code.
+ */
+export const CATALOG_TAX_CATEGORY_OVERRIDE = definePermission('catalog', {
+  key: 'catalog.tax-category.override',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * Read attributes, feature sets (attribute families), their product counts, where each attribute
  * is used and its revision history (attributes plan 14, package A1). Platform scope; unprotected,
  * so Catalogue Moderator, Operations and Viewer receive it by identity's seed.
@@ -507,6 +518,7 @@ export const CATALOG_PERMISSIONS = declarePermissions('catalog', [
   CATALOG_CATEGORY_TREE_RESTRUCTURE,
   CATALOG_CATEGORY_TREE_IMPORT,
   CATALOG_CATEGORY_TAX_MANAGE,
+  CATALOG_TAX_CATEGORY_OVERRIDE,
   CATALOG_VARIANT_VIEW,
   CATALOG_VARIANT_TYPE_EDIT,
   CATALOG_VARIANT_REQUEST_REVIEW,

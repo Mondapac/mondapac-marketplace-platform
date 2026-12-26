@@ -1292,6 +1292,49 @@ describe('admin product bulk action', () => {
         true,
       );
     });
+
+    it('corrects the tax of ticked rows, or of one published seller product, with its key', async () => {
+      const CORRECT = [...ALL_KEYS, 'catalog.tax-category.override'];
+      const menu = await open(() => null, CORRECT);
+      fireEvent.click(within(menu).getByRole('menuitem', { name: /^Correct tax/ }));
+      expect(
+        await screen.findByRole('dialog', { name: 'Correct the tax category of 3 products' }),
+      ).toBeTruthy();
+      cleanup();
+
+      const all = await open(() => null, CORRECT);
+      fireEvent.click(within(all).getByRole('menuitem', { name: /^Select all 26/ }));
+      const item = within(await openMenu()).getByRole('menuitem', { name: /^Correct tax/ });
+      expect(item.textContent).toContain('Tick up to 200 products instead');
+      cleanup();
+
+      const rowMenu = async (over: Partial<ProductRow>, keys: readonly string[]) => {
+        serveBulk(
+          () => null,
+          () => page([row({ actions: ['open'], tax: { ...tax, check: 'same' }, ...over })]),
+        );
+        mount(keys);
+        const [trigger] = await screen.findAllByRole('button', {
+          name: 'Actions for Lamb cutlets 500 g',
+        });
+        fireEvent.click(trigger!);
+        return within(await screen.findByRole('menu')).queryByRole('menuitem', {
+          name: 'Correct tax…',
+        });
+      };
+      expect(await rowMenu({}, ALL_KEYS)).toBeNull();
+      cleanup();
+      expect(await rowMenu({ scope: 'PLATFORM' }, CORRECT)).toBeNull();
+      cleanup();
+      expect(await rowMenu({ tax: null }, CORRECT)).toBeNull();
+      cleanup();
+      fireEvent.click((await rowMenu({}, CORRECT))!);
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'Correct the tax category of Lamb cutlets 500 g',
+        }),
+      ).toBeTruthy();
+    });
   });
 
   // A filter missing from the selector would act on products the list does not show.
