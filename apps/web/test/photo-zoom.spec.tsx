@@ -496,7 +496,7 @@ describe('the lightbox', () => {
     expect(more.getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('tells the zoom of a button once, and nothing during a pinch', () => {
+  it('tells the zoom of a button every time, and no percentage during a pinch', () => {
     const { dialog, getByRole } = opened();
     const { stage } = sized(dialog);
     fireEvent.click(getByRole('button', { name: 'Zoom in' }));
@@ -504,7 +504,32 @@ describe('the lightbox', () => {
     fireEvent.pointerDown(stage, at('touch', 450, 300, 2));
     fireEvent.pointerMove(stage, at('touch', 470, 300, 2));
     expect(dialog.querySelector('.gzoom-scale span')!.textContent).toBe('180%');
-    expect(dialog.querySelector('[role="status"]')!.textContent).toBe('Zoom 150%');
+    const status = dialog.querySelector('[role="status"]')!;
+    expect(status.textContent).toBe('Photo 1 of 2');
+    fireEvent.pointerUp(stage, at('touch', 470, 300, 2));
+    fireEvent.pointerUp(stage, at('touch', 350, 300, 1));
+    fireEvent.click(getByRole('button', { name: 'Zoom out' }));
+    expect(status.textContent).toBe('Zoom 150%');
+  });
+
+  it('goes back to fitted from the thumbnail of the photo on show', () => {
+    const { dialog, getByRole } = opened();
+    const { frame } = sized(dialog);
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Photo 1' }));
+    expect(frame.style.transform).toBe('');
+  });
+
+  it('lets a finger take over from the slide of the last swipe', () => {
+    const { dialog } = opened();
+    const { stage } = sized(dialog);
+    fireEvent.pointerDown(stage, at('touch', 600, 300));
+    fireEvent.pointerMove(stage, at('touch', 300, 300));
+    fireEvent.pointerUp(stage, at('touch', 300, 300));
+    const slide = dialog.querySelector('.gzoom-photo')!;
+    expect(slide.classList.contains('from-right')).toBe(true);
+    fireEvent.pointerDown(stage, at('touch', 400, 300));
+    expect(slide.classList.contains('from-right')).toBe(false);
   });
 
   it('starts the next photo fitted when the zoomed one fails', () => {

@@ -261,9 +261,11 @@ export function usePhotoView({
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const finger = fingers.current.get(event.pointerId);
     const now = gesture.current;
-    if (finger === undefined || now === null) return;
+    if (finger === undefined) return;
+    // Also without a gesture (a zoom button ended it): a second finger starts from here.
     finger.x = event.clientX;
     finger.y = event.clientY;
+    if (now === null) return;
     if (now.kind === 'pinch') {
       const [a, b] = [...fingers.current.values()];
       if (a === undefined || b === undefined || now.distance === 0) return;

@@ -14511,7 +14511,6 @@ button.login {
 /* Under a finger or the mouse, the photo follows at once. */
 .gzoom-photo.free {
   transition: none;
-  animation: none;
 }
 @keyframes gzoom-turn {
   from {

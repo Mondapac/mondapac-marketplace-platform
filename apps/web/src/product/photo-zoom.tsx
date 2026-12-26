@@ -77,8 +77,8 @@ export function PhotoZoom({
   const titleId = useId();
   const [index, setIndex] = useState(start ?? 0);
   /**
-   * What the status line tells: the scale a button or key set last, or the photo on show. A pinch
-   * tells nothing: it would be read out at every move.
+   * The scale a button or key set last: the status line tells it while it is the scale on show, and
+   * the photo otherwise. So a pinch is not read out at every move.
    */
   const [told, setTold] = useState<number | 'photo'>('photo');
   const open = start !== null;
@@ -157,6 +157,8 @@ export function PhotoZoom({
     setIndex(next);
     setFrom(side);
     setTold('photo');
+    // The photo on show again, from its thumbnail: fitted.
+    if (next === at) reset();
   };
   const go = (step: number) => {
     if (count > 1) show((at + step + count) % count);
@@ -264,6 +266,12 @@ export function PhotoZoom({
             count > 1 ? t('photo-of', { index: at + 1, total: count }) : t('photo-gallery')
           }
           {...zoom.gestures}
+          onPointerDown={(event) => {
+            // A finger takes over from the slide of the last swipe.
+            setFrom(null);
+            zoom.gestures.onPointerDown(event);
+          }}
+          onAnimationEnd={() => setFrom(null)}
           tabIndex={0}
         >
           {/* Only while open: an image in a closed dialog is still downloaded by the browser. */}
@@ -306,8 +314,8 @@ export function PhotoZoom({
         <p className="sr-only" role="status">
           {!open
             ? null
-            : told !== 'photo'
-              ? t('zoom-level', { percent: Math.round(told * 100) })
+            : told === zoom.scale
+              ? t('zoom-level', { percent })
               : count > 1
                 ? t('photo-of', { index: at + 1, total: count })
                 : null}
