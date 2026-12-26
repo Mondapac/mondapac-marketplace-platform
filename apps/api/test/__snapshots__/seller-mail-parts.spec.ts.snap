@@ -57,6 +57,25 @@ C
 }
 `;
 
+exports[`attribute-suggestion.mapped:no-name is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "af971c2f920a49ab1a081761d4712ce38c5eef8bd723b1636c5174eb9379aee0",
+  "subject": "A value on "Origin" covers your suggestion",
+  "text": "MONDAPAC
+--------------------------------------------
+
+You asked for the value "Kashmir" on the field "Origin".
+
+The list already has "", which fits. Open your product in the seller panel and choose it.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`attribute-suggestion.rejected is what the seller got before, byte by byte 1`] = `
 {
   "htmlSha256": "7024f7fe8f48a33acf4964c7f51918ac2394b6e61f249c48fff81107eeaa50a3",
@@ -466,6 +485,25 @@ exports[`topic-suggestion.mapped is what the seller got before, byte by byte 1`]
 You asked for the tag "Ramadan".
 
 The list already has "Ramadan specials", which fits. Open your product in the seller panel and add it. Changes to tags are checked by us before they go live.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`topic-suggestion.mapped:no-name is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "789edba4bd8e8d21bfb84f35f1a6ccfa19cb8b364f1262c601b69c6670bf8325",
+  "subject": "A tag on the list covers your suggestion",
+  "text": "MONDAPAC
+--------------------------------------------
+
+You asked for the tag "Ramadan".
+
+The list already has "Ramadan", which fits. Open your product in the seller panel and add it. Changes to tags are checked by us before they go live.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.

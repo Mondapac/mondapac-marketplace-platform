@@ -30,7 +30,7 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 | `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
 | `optional` | Left out when its value is empty (tracking number); a text, when a slot it must keep has no value (the reason of an admin)                                         |
-| `keep`     | May be reworded but not left out, because a locked part speaks of it                                                                                               |
+| `keep`     | May be reworded but not left out: a locked part speaks of it, or the mail makes no sense without it |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
 
 `compose-mail.ts` makes three things from the parts: the subject, the plain text and the document of the
@@ -51,8 +51,14 @@ The 15 mails of `catalog` (PR 2.3) are composed in `catalog/application/seller-m
 - A text with several lines in a slot (`{products}` of `missing-details`) is a paragraph per line in the layout.
 - `{offersShow}` ("3 of your offers show") and `{productsNeed}` ("2 of your products need") are English phrases, because
   the verb goes with the number. The editor shows them with their sample.
-- In `certificate-expiry` the two sentences about what the certificate counts for and what happens to the badge are locked
-  (`condition`): their words follow the claim rules (ADR-0019).
+- Locked (`condition`): all of `certificate-expiry` but its last line (whose certificate it is, what it counts for and what
+  happens to the badge follow the claim rules, ADR-0019), "stays on sale" (`category-move`, `missing-details`), the normal
+  review (`variant-request.approved`) and "checked by us before they go live" (`topic-suggestion.*`). A lock can be opened
+  later; a lock that comes after an edit makes that edit misfit.
+- Locked (`shared`): "Reply to this email" of `missing-details`. The footer looks for these words in the body
+  (`render-mail.ts`) and else says that replies are not read.
+- The layout no longer reads a reason: one with words such as "do not share" was shown as a security notice and is now a
+  plain paragraph. The plain text is the same.
 
 ## Edited texts (ADR-0075)
 
@@ -126,9 +132,13 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
   account, invitations), and lock their safety lines.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
   `version` too, so accept a version greater than the last one, not the next one.
-- **1.1, claim words.** The editable parts of `certificate-expiry` (subject, heading, last line) and of the other `catalog`
-  mails take any words until the content rules check them; the subject and the heading keep `{type}` and `{lastDay}`.
-- **2.1, 2.2, 2.4.** Put the parts in `english-parts/` and make them `sellerTyped` (or `typed` with a recipient) in the registry.
+- **1.1, from the review of 2.3.** Refuse "reply to this email" in an edited text whose default does not have it, or give the
+  footer a typed field. An added paragraph can come between texts that belong together (the last line before the product list
+  of `missing-details`, `badge-basis` and `after-expiry`): mark the parts nothing may stand after, not with `gap`, which changes
+  the plain text. Consider fixed paragraphs for the topic `certificates` too.
+- **2.1, 2.2, 2.4.** Put the parts in `english-parts/` and make them `sellerTyped` (or `typed` with a recipient) in the registry. The first
+  of them moves the small builders of `catalog-mails.ts` (`kept`, `subject`, `reason`) to a file of that folder, and gives
+  `sellerMail` of `catalog` and `messageOf` of `notifications` one shared function beside `composeInForce`, with a state id.
 - **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
 
 ## Add or change a mail

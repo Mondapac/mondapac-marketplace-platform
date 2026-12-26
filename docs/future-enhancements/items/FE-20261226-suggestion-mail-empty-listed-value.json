@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-suggestion-mail-empty-listed-value",
+  "area": "catalog",
+  "title": "Attribute suggestion mail without the name of the listed value",
+  "desc": "When the listed value (or its attribute) is gone before the mail is sent, the mail about a suggestion that another value covers says: The list already has \"\", which fits. Give it a fallback, as the tag mail has, or skip the mail.",
+  "src": "Email texts PR 2.3, review by Mohammad (26 Dec 2026)",
+  "date": "2026-12-26",
+  "trig": "The next change of the texts of the catalog mails",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -77,11 +77,31 @@ describe('the parts of the catalog mails', () => {
     });
   });
 
-  it('keep what a certificate counts for, and the names of the platform, locked', () => {
+  it('keep promises, limits, what a certificate counts for and the values locked', () => {
     const locked = (id: TypedMailId) =>
       TYPED_MAILS[id].parts.filter(({ lock }) => lock !== null).map((part) => part.id);
-    expect(locked('catalog.certificate-expiry')).toEqual(['badge-basis', 'after-expiry']);
-    expect(locked('catalog.missing-details')).toEqual(['greeting', 'products']);
+    expect(locked('catalog.certificate-expiry')).toEqual([
+      'subject',
+      'heading',
+      'badge-basis',
+      'after-expiry',
+    ]);
+    // "Still on sale", and the words about replies that the footer goes by.
+    expect(locked('catalog.missing-details')).toEqual([
+      'greeting',
+      'opening',
+      'products',
+      'questions',
+    ]);
+    // "Your product stays on sale", "goes through the normal review", "checked by us".
+    for (const id of [
+      'catalog.category-move',
+      'catalog.variant-request.approved',
+      'catalog.topic-suggestion.approved',
+      'catalog.topic-suggestion.mapped',
+    ] as const) {
+      expect(locked(id)).toEqual(['next-step']);
+    }
   });
 });
 

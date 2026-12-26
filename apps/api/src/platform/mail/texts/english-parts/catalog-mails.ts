@@ -35,6 +35,11 @@ const nextStep = (text: string, slots?: Slots): TextPart => ({
   lock: null,
   ...(slots === undefined ? {} : { slots }),
 });
+/** What the seller can do, with a promise or a limit of ours in the same text: nobody rewords it. */
+const lockedNextStep = (text: string, slots?: Slots): TextPart => ({
+  ...nextStep(text, slots),
+  lock: 'condition',
+});
 /** What was decided: may be reworded, but the mail never goes out without it. */
 const decision = (text: string): TextPart => ({
   id: 'decision',
@@ -158,7 +163,7 @@ export const MAIL_PARTS = {
     [
       subject('Your suggested tag was added'),
       askedTag,
-      nextStep(
+      lockedNextStep(
         'It was added to the list as "{listedTag}". Open your product in the seller panel and add it. Changes to tags are checked by us before they go live.',
         kept('listedTag'),
       ),
@@ -169,7 +174,7 @@ export const MAIL_PARTS = {
     [
       subject('A tag on the list covers your suggestion'),
       askedTag,
-      nextStep(
+      lockedNextStep(
         'The list already has "{listedTag}", which fits. Open your product in the seller panel and add it. Changes to tags are checked by us before they go live.',
         kept('listedTag'),
       ),
@@ -190,12 +195,9 @@ export const MAIL_PARTS = {
     [
       subject('Your requested variant of {product} was added', kept('product')),
       askedVariant,
-      {
-        ...nextStep(
-          'The variant was added to the product. It goes through the normal review, and you can sell it as soon as it is published. Open Sizes you sell on your offer in the seller panel to switch it on.',
-        ),
-        keep: true,
-      },
+      lockedNextStep(
+        'The variant was added to the product. It goes through the normal review, and you can sell it as soon as it is published. Open Sizes you sell on your offer in the seller panel to switch it on.',
+      ),
     ],
     VARIANT,
   ),
@@ -228,7 +230,7 @@ export const MAIL_PARTS = {
         'Our team moved your product {product} from the category "{fromCategory}" to "{toCategory}".',
         kept('product', 'fromCategory', 'toCategory'),
       ),
-      nextStep(
+      lockedNextStep(
         'Your product stays on sale. If the new category asks for details your product does not have yet, add them the next time you edit it.',
       ),
     ],
@@ -237,16 +239,19 @@ export const MAIL_PARTS = {
   // `offersShow` is an English phrase ("3 of your offers show"), because the verb goes with the number.
   'catalog.certificate-expiry': account(
     [
-      subject(
-        'A certificate behind your {type} badges expires on {lastDay}',
-        kept('type', 'lastDay'),
-      ),
+      {
+        ...subject(
+          'A certificate behind your {type} badges expires on {lastDay}',
+          kept('type', 'lastDay'),
+        ),
+        lock: 'condition',
+      },
       {
         id: 'heading',
         type: 'heading',
         name: 'Heading',
         text: 'A certificate behind your {type} badges expires on {lastDay}',
-        lock: null,
+        lock: 'condition',
         slots: kept('type', 'lastDay'),
       },
       {
@@ -292,8 +297,7 @@ export const MAIL_PARTS = {
         type: 'paragraph',
         name: 'Opening text',
         text: 'We have added new required details for some product categories. The products below are still on sale, and nothing changes for buyers right now. The next time you update one of them, you will need to fill in these details:',
-        lock: null,
-        keep: true,
+        lock: 'condition',
       },
       {
         id: 'products',
@@ -319,11 +323,12 @@ export const MAIL_PARTS = {
         lock: null,
       },
       {
+        // Locked: the footer says that replies are read because the body has these words (render-mail.ts).
         id: 'questions',
         type: 'paragraph',
         name: 'Where to ask',
         text: 'Questions? Reply to this email or contact seller support from your panel.',
-        lock: null,
+        lock: 'shared',
       },
       {
         id: 'closing',

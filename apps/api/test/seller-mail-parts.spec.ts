@@ -102,6 +102,10 @@ function mails(): Readonly<Record<string, SellerMail>> {
       },
       NO_EDITED_TEXTS,
     ),
+    'attribute-suggestion.mapped:no-name': attributeSuggestionMail(
+      { ...value, status: 'mapped' },
+      NO_EDITED_TEXTS,
+    ),
     'attribute-suggestion.rejected': attributeSuggestionMail(
       { ...value, status: 'rejected' },
       NO_EDITED_TEXTS,
@@ -145,6 +149,10 @@ function mails(): Readonly<Record<string, SellerMail>> {
         status: 'mapped',
         topicName: 'Ramadan specials',
       },
+      NO_EDITED_TEXTS,
+    ),
+    'topic-suggestion.mapped:no-name': topicSuggestionMail(
+      { ...topic, status: 'mapped' },
       NO_EDITED_TEXTS,
     ),
     'topic-suggestion.rejected': topicSuggestionMail(
