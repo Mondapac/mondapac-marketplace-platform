@@ -130,9 +130,23 @@ export const eventWords = (name) =>
     .replace(/(?<!^)([A-Z])/g, ' $1')
     .toLowerCase();
 
-/** The names of the events in a file: `export const OrderPaid = defineEvent({`. */
-export const eventsIn = (text) =>
-  [...text.matchAll(/export const (\w+) = defineEvent\(/g)].map(([, name]) => name);
+/**
+ * The names of the events of a module, from the texts of its files: `export const OrderPaid =
+ * defineEvent({`, and the second name of `export { StoreFollowedEvent as StoreFollowed }`.
+ */
+export function eventsIn(texts) {
+  const names = texts.flatMap((text) =>
+    [...text.matchAll(/export const (\w+) = (?:define|account)Event\w*\(/g)].map(
+      ([, name]) => name,
+    ),
+  );
+  const others = texts.flatMap((text) =>
+    [...text.matchAll(/\b(\w+) as (\w+)/g)]
+      .filter(([, name]) => names.includes(name))
+      .map(([, , other]) => other),
+  );
+  return [...new Set([...names, ...others])];
+}
 
 /**
  * The events a subscriptions file listens to. An event can be the `event` of a subscription, an
@@ -156,9 +170,7 @@ export function subscriptionsIn(text, events) {
 export function eventMap() {
   const map = new Map();
   const publisher = new Map(
-    moduleNames().flatMap((name) =>
-      codeOf(name).flatMap((text) => eventsIn(text).map((event) => [event, name])),
-    ),
+    moduleNames().flatMap((name) => eventsIn([...codeOf(name)]).map((event) => [event, name])),
   );
   const all = [...publisher.keys()];
   for (const name of moduleNames()) {
@@ -168,8 +180,10 @@ export function eventMap() {
       if (!file.endsWith('.subscriptions.ts')) continue;
       for (const event of subscriptionsIn(readFileSync(file, 'utf8'), all)) {
         const from = publisher.get(event);
+        // Two versions of one event are one line.
+        const words = eventWords(event);
         const events = map.get(from) ?? map.set(from, new Map()).get(from);
-        (events.get(event) ?? events.set(event, new Set()).get(event)).add(name);
+        (events.get(words) ?? events.set(words, new Set()).get(words)).add(name);
       }
     }
   }
@@ -179,7 +193,7 @@ export function eventMap() {
       from,
       events: [...events]
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([event, listeners]) => ({ event: eventWords(event), to: [...listeners].sort() })),
+        .map(([event, listeners]) => ({ event, to: [...listeners].sort() })),
     }));
 }
 

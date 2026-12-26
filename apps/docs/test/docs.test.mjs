@@ -285,11 +285,12 @@ test('the map of the events reads what a module listens to, also through a helpe
     subscription({ name: 'a', event: OrderPaid }), mail(CapReached)
     // CardRefunded is for later
     handle(event: DomainEvent)`;
-  const events = eventsIn(
-    ['OrderPaid', 'CardRefunded', 'SpendCapReached']
-      .map((name) => `export const ${name} = defineEvent({ version: 1 });`)
-      .join('\n'),
-  );
+  const events = eventsIn([
+    ...['OrderPaid', 'CardRefunded', 'SpendCapReachedEvent'].map(
+      (name) => `export const ${name} = defineEvent({ version: 1 });`,
+    ),
+    "export { SpendCapReachedEvent as SpendCapReached } from '../domain/events';",
+  ]);
   assert.deepEqual(subscriptionsIn(file, events), ['OrderPaid', 'SpendCapReached']);
   assert.equal(eventWords('SeoIndexingChangedV2Event'), 'seo indexing changed');
 });

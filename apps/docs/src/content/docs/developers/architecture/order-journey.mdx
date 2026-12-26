@@ -69,7 +69,11 @@ Sara has one order. Each store has its own part of it, a **seller order**, and s
   steps={[
     { from: 'Seller', to: 'ordering', text: 'Accepts the order' },
     { from: 'Seller', to: 'ordering', text: 'Marks it ready' },
-    { from: 'ordering', to: 'shipping', text: 'Event “seller order ready”: book the courier' },
+    {
+      from: 'ordering',
+      to: 'shipping',
+      text: 'After its own event “seller order ready”: book the courier',
+    },
     { from: 'shipping', to: 'Courier', text: 'Collect at the store, bring it to Sara' },
     { from: 'Courier', to: 'shipping', text: 'Collected, then delivered' },
     { from: 'shipping', to: 'ordering', text: 'Event: the delivery has moved on' },
