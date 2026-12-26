@@ -9,8 +9,9 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { MemoryCoupons } from '../../../../test/support/promotions-fakes';
 import {
+  everyTaxTopicOpen,
+  type MemoryCoupons,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -48,13 +49,14 @@ import {
 } from './gift-coupon-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
 import { quote } from './quote-flow';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // The limits of a gift coupon in both Market fixtures (AU: 20.00 a customer and 200.00 an admin a
 // month; ZZ: 30.00 and 50.00). What a personal coupon does once it is given is in
 // coupon-flow.spec.ts; the limits under a race are in the database test.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new ConfigPromotionsPolicy(markets);
+const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {
@@ -71,9 +73,9 @@ const PROMOTION = id<'Promotion'>(0x901);
 
 describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const settings = policy.settings(market)!;
   const { currency } = settings;
-  const { gstRulingConfirmed } = settings.rules;
   const { perCustomerMonthlyMinor, monthlyPerStaffMinor } = settings.giftLimits!;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
@@ -174,7 +176,7 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
       code: null,
       startsAt: T0.subtract(DAY),
       endsAt: null,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
       specialCampaign: false,
       reward: { kind: 'FIXED', amount: 10_000n },
       capMinor: null,
@@ -618,7 +620,10 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
     }
     deps = {
       ...deps,
-      policy: { settings: (m) => ({ ...policy.settings(m)!, giftLimits: null }) },
+      policy: {
+        openTopics: everyTaxTopicOpen,
+        settings: (m) => ({ ...policy.settings(m)!, giftLimits: null }),
+      },
     };
     for (const answer of [await ask(), await viewCouponOptions(deps, admin)]) {
       expect(answer).toMatchObject({ error: { code: 'promotions.unavailable' } });

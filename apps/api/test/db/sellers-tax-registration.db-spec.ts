@@ -448,7 +448,7 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
 
   it('counts approved sellers by where the answer in force stands for their number', async () => {
     const readiness = (unregisteredMaySell = false) =>
-      inUnit(() => store.readiness(market, NOW, unregisteredMaySell));
+      inUnit(() => store.readiness(market, NOW, { unregisteredMaySell, differenceCloses: false }));
     const before = await readiness();
     // Not approved: never counted.
     await newSeller();

@@ -12,6 +12,7 @@ import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.mo
 import { SellerDraftWorkModule } from './sellers/seller-draft-work.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
 import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
+import { SellerTaxTopicsModule } from './sellers/seller-tax-topics.module';
 import { SellerStoreStatusModule } from './sellers/seller-store-status.module';
 import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
@@ -128,6 +129,7 @@ export const BINDING_MODULES = [
   SellerDraftWorkModule,
   SellerHealthModule,
   SellerTaxRegistrationModule,
+  SellerTaxTopicsModule,
   SellerStoreStatusModule,
   CustomersAccountDeletionModule,
   CustomersReadModelsModule,

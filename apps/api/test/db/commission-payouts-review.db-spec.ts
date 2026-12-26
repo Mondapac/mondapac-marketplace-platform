@@ -53,6 +53,7 @@ import {
 } from '../support/test-config';
 import { marketOf } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Area money of Admin Inbox › System requests on the real recorder and the real commission-payouts
 // stores, in both Market fixtures (money is reviewed by default): a change without a note leaves
@@ -103,7 +104,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       rates: new PrismaSellerRateRepository(prisma),
       ledger: new PrismaLedgerRepository(prisma),
       rewards: new PrismaCommissionRewardRepository(prisma),
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       termsOverrides,
       terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
       anchors: new PrismaEligibilityAnchorRepository(prisma),

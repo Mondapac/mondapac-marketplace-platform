@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
+  everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -48,6 +49,7 @@ import { QuoteDiscounts } from './use-cases/quote-discounts.use-case';
 import { RedeemDiscounts } from './use-cases/redeem-discounts.use-case';
 import { SetCoFundingOptIn } from './use-cases/set-co-funding-opt-in.use-case';
 import { ViewStoreFollowGift } from './use-cases/view-store-follow-gift.use-case';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // Marketing plan PR 2.2: a promotion that runs in given hours and weekdays, from the write to the
 // redemption, on both Market fixtures. A seller's is on the seller's own clock and the platform's on
@@ -66,7 +68,8 @@ const EVENING = { weekdays: [1, 2, 3, 4, 5, 6, 7], from: '18:00', until: '21:00'
 
 describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const policy = new ConfigPromotionsPolicy(markets);
+  const taxAnswered = taxAnsweredIn(market.marketId);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const { currency, timeZone: marketZone } = settings;
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -159,7 +162,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
     funding: 'PLATFORM',
     startsAt: START,
     budgetMinor: '100000',
-    testMode: !settings.rules.gstRulingConfirmed,
+    testMode: !taxAnswered,
     reward: { kind: 'PERCENT', bps: 1000 },
     hours: EVENING,
     ...extra,
@@ -317,8 +320,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
   });
 
   it('holds a page that follows a platform offer until its hours, and says why', async () => {
-    const confirmed = { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
-    deps = { ...deps, policy: { ...policy, settings: () => confirmed } };
+    deps = { ...deps, policy: { openTopics: everyTaxTopicOpen, settings: () => settings } };
     const { id: promotionId } = await create(platform({ testMode: false }));
     const ref = { kind: 'promotion', id: promotionId } as const;
     const seen = async () => {

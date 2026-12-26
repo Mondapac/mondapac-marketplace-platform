@@ -39,7 +39,7 @@ type Open =
   | { readonly kind: 'view' | 'cancel'; readonly id: string };
 
 /**
- * Settings, Money & tax, Rules (ADR-0076): the numbers a law or an adviser sets, what applies now, and
+ * Settings, Law & tax, Rules (ADR-0076): the numbers a law or an adviser sets, what applies now, and
  * every change with its start. A change is scheduled with a reason and a two-step code and never
  * edited; before its start it can be cancelled. The server answers drive the page.
  */

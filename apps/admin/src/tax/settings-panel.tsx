@@ -44,7 +44,7 @@ import {
 const PAGE_CODES = [THRESHOLD_CODE, PERCENT_CODE, PERIOD_CODE] as const;
 
 /**
- * Settings, Money & tax, Tax settings (tax section PR 1.1): what is open before real sales, the
+ * Settings, Law & tax, Tax settings (tax section PR 1.1): what is open before real sales, the
  * settings with a Save bar, and the two controls that are changed with a reason and a two-step code
  * (ADR-0073 decisions 6.2 and 10). The server answers drive the page.
  */

@@ -757,6 +757,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX sliders_active_slot_key ON storefront.sliders USING btree (market_id, slot) WHERE (archived_at IS NULL)',
   'storefront.slider_versions_published_idx':
     "CREATE INDEX slider_versions_published_idx ON storefront.slider_versions USING btree (market_id, slider_id, version DESC) WHERE ((kind)::text = 'published'::text)",
+  // One prepared and one recorded answer of the tax adviser per topic (ADR-0073 decision 4).
+  'tax.adviser_answers_market_id_topic_draft_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_draft_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'draft'::text)",
+  'tax.adviser_answers_market_id_topic_recorded_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_recorded_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'recorded'::text)",
   // One uncancelled version per start of a Market; the read at checkout uses it too (ADR-0073).
   'tax.tax_strategies_market_id_starts_at_scheduled_key':
     "CREATE UNIQUE INDEX tax_strategies_market_id_starts_at_scheduled_key ON tax.tax_strategies USING btree (market_id, starts_at) NULLS NOT DISTINCT WHERE (status = 'scheduled'::text)",

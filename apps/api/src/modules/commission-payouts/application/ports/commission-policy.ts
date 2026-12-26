@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { ExclusiveCommissionRule } from '../../domain/commission';
 
 /** The Market's commission settings (Market config `commissionPayouts`). */
@@ -15,13 +15,17 @@ export interface CommissionSettings {
   readonly timeZone: string;
   /** The lower commission for a seller's exclusive customer; null: none in this Market. */
   readonly exclusiveCustomer: ExclusiveCommissionRule | null;
-  /**
-   * Whether the tax adviser's answer on Mondapac-funded reductions is in (`promotions.
-   * gstRulingConfirmed`, the build brief's R12); while it is not, no commission reward is given or used.
-   */
-  readonly rewardsAllowed: boolean;
   /** How many days before the bank's date a seller's own dispute deadline falls (AU 3). */
   readonly sellerDisputeLeadDays: number;
+}
+
+export interface CommissionRewardTax {
+  /**
+   * Whether the tax adviser's answer on commission is in (topic `commission`, the build brief's R12);
+   * while it is not, no commission reward is given or used. Ask it before a unit. Throws when it
+   * cannot be read.
+   */
+  rewardsOpen(context: CallContext): Promise<boolean>;
 }
 
 export interface CommissionPolicy {

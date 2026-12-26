@@ -175,6 +175,13 @@ describe('the body', () => {
     });
   });
 
+  it('keeps in test mode only the types that wait for the tax adviser', () => {
+    const options = { ...AU, testModeOnly: false, testModeTypes: ['GIFT_WITH_PURCHASE'] };
+    expect(emptyForm('CART_CODE', options, NOW).testMode).toBe(false);
+    expect(emptyForm('GIFT_WITH_PURCHASE', options, NOW).testMode).toBe(true);
+    expect(formOf(saved({ testMode: false }), options).testMode).toBe(false);
+  });
+
   it('never sends a field the type does not have', () => {
     const body = requestOf(
       {

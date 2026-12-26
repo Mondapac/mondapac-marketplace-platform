@@ -68,9 +68,10 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   platform's exposure of a budget is new or has grown past the Market step-up amount (AU 2000.00),
   and to mark a special campaign. The routes carry no `@RequiresStepUp` because the need depends on
   the data.
-- Platform money in a Market whose tax ruling is not confirmed (AU: `gstRulingConfirmed: false`)
-  stays in test mode: it is refused outside test mode at write time and left out of a real order
-  at quote time.
+- Platform money of a type whose adviser topic is closed (`taxAllowsType` in `domain/promotion.ts`;
+  docs/modules/tax/notes.md, "The tax adviser's answers") stays in test mode: it is refused outside test
+  mode at write time and left out of a real order at quote time. So each type can be in test mode alone.
+  "The tax ruling" in these notes means this topic; the old Market flag is gone since tax section PR 1.7.
 - Every write is refused in an acting-as session.
 - On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
@@ -222,7 +223,7 @@ touches wallet tables. PENDING and GRANTED credits hold budget and count against
 GST test mode: a test-mode promotion only records the intended credit (status RECORDED, no wallet call, no
 budget held, no use counted, not part of the per-order cap). A RECORDED note is made only when no real promotion
 applies to the order, and a test-mode referral is left PENDING (not counted toward the referrer cap), so a real
-program can still reward the referee later. A real platform promotion in a Market whose `gstRulingConfirmed` is false earns
+program can still reward the referee later. A real platform promotion whose adviser topic is closed earns
 nothing (skipped, nothing recorded); creation already requires test mode there. A test order never earns real
 credit.
 
@@ -590,8 +591,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
 - **Tries of a code** are limited in one place for every screen that takes a code (`contracts/code-tries.ts`,
   `openCodeTry`): 10 per account and 30 per origin, a code that was no wrong guess is given back. The Rewards box
   must use it too. Codes are never logged.
-- **Prices**: the discounts are stored per line and per seller order; tax is worked out on what the buyer pays
-  (line minus discount, delivery minus its discount); the Stripe packages are the net goods, the net delivery
+- **Prices**: the discounts are stored per line and per seller order; tax is worked out on the line minus
+  the seller's share of its discount (ADR-0073, addendum) and on the delivery minus its discount; the Stripe packages are the net goods, the net delivery
   and the added tax; the commission ledger gets each line minus its seller share; refunds are per unit of the
   net line (the shares floored cumulatively) and of the net delivery.
 - **Why a delivery was discounted** (delivery cost report PR 1.1, migration
@@ -706,7 +707,7 @@ case and one read-only unit. None of them returns a customer or a code.
   and `promotions.promotion.manage`, a platform admin acting as themselves): how many discounts a
   buyer can get now, and the first ones by the caller's ranking. Test-mode promotions and wallet
   credits are left out. The first-order discount and free delivery are "Market settings": keys
-  `first-order` and `free-shipping`, no name, and there only once `gstRulingConfirmed` is true, as at
+  `first-order` and `free-shipping`, no name, and there only once the topic `platform-discounts` is open, as at
   checkout. The first-order budget is the current month's; free delivery has none, and all its zones
   are one row. With promotions off nothing runs.
 - `reviewsToDecide` and `budgetsNearLimit` (key `promotions.promotion.manage`): two counts for the
@@ -790,9 +791,9 @@ subscriber reads the credit again and never applies the event as a delta. Report
   `20261225186820_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
   means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
   promotions and coupons and membership delivery do not depend on it.
-- **The tax ruling still comes first**: while `promotions.gstRulingConfirmed` is false no buyer gets a
-  discount the platform pays for, whatever the switch says. The gate is Market config and no route
-  opens it; the views only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
+- **The tax ruling still comes first**: while the adviser topic `platform-discounts` is closed no buyer gets a
+  discount the platform pays for, whatever the switch says. An admin opens it on Adviser answers and
+  nowhere else; the views here only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
   Free delivery that is switched on earlier starts when the gate opens.
 - **Default amount** (`default_threshold_minor`): editable, null until an admin saves (the config
   amount applies: AU A$99.00). It is never null while the switch is on (CHECK), so a later change of
@@ -935,7 +936,7 @@ of the offer, for a seller's own discount only (see "Offers page" below).
   (the read ordering takes the exclusive commission from). An admin's preview, an acting-as session,
   a question about another account and any failure stay "unknown" (no discount, checkout goes on).
 - **Unchanged.** Group discounts are the platform's money: nothing is given while
-  `gstRulingConfirmed` is false. A seller's exclusive-customer discount is the seller's money and
+  the adviser topic `platform-discounts` is closed. A seller's exclusive-customer discount is the seller's money and
   does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
@@ -943,7 +944,7 @@ of the offer, for a seller's own discount only (see "Offers page" below).
 ## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
 
 Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
-platform's money, so no Market pays them before `gstRulingConfirmed`.
+platform's money, so no Market pays them before their adviser topics are open.
 
 - **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and
   `maxUsesPerAccount` (1 to `maxUses`); both are 1 when left out, which is what every earlier code
@@ -1004,7 +1005,7 @@ own. The panel pages came with 1.4.
   `GET promotions/admin/customers/:id/coupons`, `GET promotions/coupons/mine`. No new permission: giving
   and cancelling need `promotions.promotion.manage`. The panel calls them since 1.4 (see above).
   These routes give source `GIFT` only, within the limits below; `APOLOGY` has its own, with an order.
-- **Platform money** (R5). While `gstRulingConfirmed` is false the server answers
+- **Platform money** (R5). While the promotion's adviser topics are closed the server answers
   `promotions.tax-ruling-pending` for a promotion that is not in test mode. A coupon of a test promotion
   is a test coupon for ever: no real order takes it, the customer never sees it, and it does not become
   real when its promotion leaves test mode.
@@ -1027,7 +1028,7 @@ own. The panel pages came with 1.4.
 
 Migration `20261225186520_promotions_points_coupons`. `loyalty` asks through `PROMOTIONS_POINTS_FACADE`;
 there is no route, no permission and no AI tool. Nothing is made while promotions are off, while
-`gstRulingConfirmed` is false, or in a Market without `loyalty` (its `maxRewardMinor` is the most one
+the adviser topics of a coupon are closed, or in a Market without `loyalty` (its `maxRewardMinor` is the most one
 coupon takes off).
 
 - **What it is.** A personal coupon with source `POINTS`, for one use. Its amount and its **own minimum
@@ -1093,7 +1094,7 @@ customer's Overview, code in `apps/admin/src/coupons`.
 - **Never to oneself.** Neither a gift nor an apology goes to the customer account of the admin who gives
   or approves it (`promotions.own-account`): identity compares the sign-in emails
   (`identity.customer-account-is-own`).
-- **Tax ruling.** While `gstRulingConfirmed` is false both forms offer test promotions only and say why;
+- **Tax ruling.** While the adviser topics are closed both forms offer test promotions only and say why;
   the server answers `promotions.tax-ruling-pending` for any other.
 - **Audit**: apology given, asked for, approved and declined, with ids and amounts and the reason, never
   the note. An account deletion closes the requests that wait and blanks the notes.
@@ -1281,7 +1282,7 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   customer came by: `waiting`, `rewarded` or `ended`).
 - **Nothing is offered in test mode.** The two new reads answer as if there were no program, and
   `referral/me` says `testMode: true`, also when the Market's tax ruling was taken back
-  (`gstRulingConfirmed`); the site then shows nothing.
+  (the adviser's answer was withdrawn); the site then shows nothing.
 - **Only buyers who ordered may invite** (john, 25 Dec 2026). `referral/me` answers `code: null` and stores no code
   until the customer's own first order is paid (`customers.ownLastOrderAt`), because there would be nothing to
   compare a friend's order with. A code nobody has on file is unknown to `apply`, so nothing else checks it. An order
@@ -1375,7 +1376,7 @@ site page yet.
   had with the code sent beside it, so a cap by commission can differ a little; the summary asked with the coupon is what counts. A cart
   below a seller's minimum order gets no summary, so no coupons either
   (FE-20261130-cart-discount-below-minimum-and-line-discounts).
-- **While `gstRulingConfirmed` is false** what the platform pays for is for tests only, so buyers see no
+- **While the adviser topics are closed** what the platform pays for is for tests only, so buyers see no
   coupon of it; a code paid by a seller can show.
 - **Deploy.** The API before the site. An older API sends no `coupons` and the site then shows no list.
 
@@ -1402,7 +1403,7 @@ store credit, coupons and added codes with the code box, and one next step. No m
   advise credit that ends soon.
 - **The menu.** Rewards has the place of Mondapac Club, with the club on or off. `/account/club` and
   `/account/credit` keep their addresses and mark Rewards in the menu.
-- **While `gstRulingConfirmed` is false** a buyer sees only coupons that a seller pays for, and no first-order
+- **While the adviser topics are closed** a buyer sees only coupons that a seller pays for, and no first-order
   discount.
 - **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
   cannot show the coupons.

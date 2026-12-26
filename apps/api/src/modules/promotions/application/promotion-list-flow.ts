@@ -33,6 +33,7 @@ import {
   type Funding,
   type PausedBy,
   type PromotionRecord,
+  taxAllowsType,
 } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
@@ -429,7 +430,7 @@ async function opened(
   if (!switched.ok) return switched;
   return ok({
     manager: await managesPromotions(deps, context),
-    testMode: !switched.value.rules.gstRulingConfirmed,
+    testMode: CREATABLE_TYPES.every((type) => !taxAllowsType(switched.value.rules, type)),
   });
 }
 
