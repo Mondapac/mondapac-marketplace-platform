@@ -1,3 +1,4 @@
+import { MAX_LIST_PAGE } from '../../../../platform/list-query';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -14,7 +15,7 @@ import { invalid, sellerOf, type ValidationFailure } from '../own-reads/own-read
 
 export const PLATFORM_SEARCH_PAGE_SIZE = 25;
 export const PLATFORM_SEARCH_MAX_LENGTH = 100;
-export const PLATFORM_SEARCH_MAX_PAGE = 200;
+export const PLATFORM_SEARCH_MAX_PAGE = MAX_LIST_PAGE;
 /** Barcodes pasted at once. */
 export const PLATFORM_SEARCH_MAX_BARCODES = 200;
 

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-tax-correction-seller-notice",
+  "area": "catalog",
+  "title": "Own in-app notice when an admin corrects the tax category",
+  "desc": "After an admin corrects the tax category of a seller's product (tax section PR 1.6) the seller gets a mail that says it, and in the panel the usual notice that the changes of the product are published. An own notice should say that Mondapac corrected the tax category and link to the product's history.",
+  "src": "docs/modules/catalog/notes.md, Correct the tax of sellers' products",
+  "date": "2026-12-26",
+  "trig": "A seller asks what the notice is about, or notices of the seller panel are worked on",
+  "prio": "پایین",
+  "status": "موکول"
+}

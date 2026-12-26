@@ -9,7 +9,8 @@ import { SetupHeading } from './heading-focus.tsx';
 import { currentStep, leftIn, SETUP_STEPS, stepHref, stepNumber } from './steps.ts';
 import { placeOfZone } from './store-time.ts';
 import { RefreshOnFocus } from './refresh-on-focus.tsx';
-import { WithdrawSubmission } from './withdraw-submission.tsx';
+import type { PrepareStep } from './prepare-steps.ts';
+import { PrepareCard, SentCard } from './waiting-cards.tsx';
 import type { MyFile } from './types.ts';
 import { usePanelFormat } from '../shared/use-panel-format.ts';
 
@@ -137,6 +138,8 @@ export function SetupHub({
   certificates = false,
   rejectionReason = null,
   identifierLabelKey,
+  prepare = [],
+  supportEmail = '',
 }: {
   readonly file: MyFile;
   readonly csrfToken: string;
@@ -152,14 +155,18 @@ export function SetupHub({
   readonly rejectionReason?: string | null;
   /** The Market's own name for the business number. */
   readonly identifierLabelKey?: string;
+  /** What the seller may prepare while its application waits. */
+  readonly prepare?: readonly PrepareStep[];
+  /** Empty: no way to write to us is shown. */
+  readonly supportEmail?: string;
 }) {
   const t = useTranslations('sellers');
   const tc = useTranslations('certification');
   const format = usePanelFormat();
   const zone = file.timezone?.operatingTimezone;
   const outside = file.outsideServiceArea === true;
-  // While an application waits every step reads done (as in the API's `onboardingSteps`): it was sent
-  // under the rules of its day, and nothing is asked of the seller.
+  // While an application waits nothing is asked of the seller: it was sent under the rules of its
+  // day. The steps give way to what can be prepared and to what we have (sign-up PR 3.2).
   const waiting = file.status === 'awaiting-review';
   const missing = waiting ? [] : file.missing;
   // A number the register does not know holds the application back like a missing detail.
@@ -261,68 +268,72 @@ export function SetupHub({
           {t(withdrawnKey(withdrawal), { date: when(withdrawal.at, 'date') })}
         </Banner>
       ) : null}
-      <Card title={t('account.steps')}>
-        <ol className="flex flex-col divide-y divide-line">
-          <Row title={t('account.account-created')} state="done" />
-          <Row title={t('account.email-confirmed')} state="done" />
-          {SETUP_STEPS.map((step) => {
-            if (step.key === 'review') {
+      {waiting ? (
+        <>
+          {prepare.length === 0 ? null : <PrepareCard steps={prepare} />}
+          <SentCard
+            file={file}
+            csrfToken={csrfToken}
+            identifierLabelKey={identifierLabelKey}
+            supportEmail={supportEmail}
+          />
+        </>
+      ) : (
+        <Card title={t('account.steps')}>
+          <ol className="flex flex-col divide-y divide-line">
+            <Row title={t('account.account-created')} state="done" />
+            <Row title={t('account.email-confirmed')} state="done" />
+            {SETUP_STEPS.map((step) => {
+              if (step.key === 'review') {
+                return (
+                  <Row
+                    key={step.key}
+                    title={t('steps.review')}
+                    state={canSubmit ? 'todo' : 'waiting'}
+                    detail={canSubmit ? undefined : t('account.submit-later')}
+                    href={canSubmit ? step.href : undefined}
+                  />
+                );
+              }
+              const count = leftIn(step.key, missing);
+              const detail =
+                step.key === 'address' && outside
+                  ? t('account.detail-not-in-area')
+                  : step.key === 'business' && file.registerResult === 'not-matched'
+                    ? t('account.detail-number')
+                    : askedIn(step.key, asked) > 0
+                      ? [
+                          t('asked.step', { count: askedIn(step.key, asked) }),
+                          ...(count === 0 ? [] : [t('account.detail-fields-left', { count })]),
+                        ].join(' · ')
+                      : undefined;
               return (
                 <Row
                   key={step.key}
-                  title={t('steps.review')}
-                  state={waiting ? 'done' : canSubmit ? 'todo' : 'waiting'}
+                  title={t(`steps.${step.key}`)}
+                  state={detail !== undefined ? 'needs' : count === 0 ? 'done' : 'todo'}
                   detail={
-                    waiting
-                      ? t('account.submit-done')
-                      : canSubmit
-                        ? undefined
-                        : t('account.submit-later')
+                    detail ?? (count === 0 ? undefined : t('account.detail-fields-left', { count }))
                   }
-                  href={canSubmit ? step.href : undefined}
+                  href={step.href}
                 />
               );
-            }
-            const count = leftIn(step.key, missing);
-            const detail = waiting
-              ? undefined
-              : step.key === 'address' && outside
-                ? t('account.detail-not-in-area')
-                : step.key === 'business' && file.registerResult === 'not-matched'
-                  ? t('account.detail-number')
-                  : askedIn(step.key, asked) > 0
-                    ? [
-                        t('asked.step', { count: askedIn(step.key, asked) }),
-                        ...(count === 0 ? [] : [t('account.detail-fields-left', { count })]),
-                      ].join(' · ')
-                    : undefined;
-            return (
-              <Row
-                key={step.key}
-                title={t(`steps.${step.key}`)}
-                state={detail !== undefined ? 'needs' : count === 0 ? 'done' : 'todo'}
-                detail={
-                  detail ?? (count === 0 ? undefined : t('account.detail-fields-left', { count }))
-                }
-                href={step.href}
-              />
-            );
-          })}
-          <Row title={t('account.review')} state={waiting ? 'waiting' : 'todo'} />
-        </ol>
-      </Card>
+            })}
+            <Row title={t('account.review')} state="todo" />
+          </ol>
+        </Card>
+      )}
       {certificates ? (
         <Card title={tc('seller.title')}>
-          <p className="text-sm text-fg-muted">{tc('setup.line')}</p>
+          <p className="text-sm text-fg-muted">{tc(waiting ? 'setup.waiting' : 'setup.line')}</p>
           <Link
             href={CERTIFICATES_PATH}
-            className="self-start font-medium text-link underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center self-start font-medium text-link underline-offset-2 hover:underline lg:min-h-0"
           >
             {tc('action.add')}
           </Link>
         </Card>
       ) : null}
-      {waiting ? <WithdrawSubmission csrfToken={csrfToken} /> : null}
     </div>
   );
 }

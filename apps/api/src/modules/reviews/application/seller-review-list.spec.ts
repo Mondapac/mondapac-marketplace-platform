@@ -267,7 +267,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller review list in market %s', (cod
     expect([prevNext.items.length, prevNext.total, prevNext.hasNext]).toEqual([2, null, true]);
   });
 
-  it('refuses unknown keys, bad values and a page past 10,000 rows', async () => {
+  it('refuses unknown keys, bad values and a page past 1,000,000 rows', async () => {
     const bad = async (input: Record<string, unknown>) => {
       const result = await query(input);
       return result.ok ? null : result.error;
@@ -282,7 +282,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller review list in market %s', (cod
     expect(await bad({ q: 'a'.repeat(101) })).toMatchObject({ code: 'validation.failed' });
     expect(await bad({ q: 'a\nb' })).toMatchObject({ code: 'validation.failed' });
     expect(await bad({ sort: 'buyer' })).toMatchObject({ code: 'validation.failed' });
-    expect(await bad({ page: 101, pageSize: 100 })).toMatchObject({ code: 'validation.failed' });
+    expect(await bad({ page: 10_001, pageSize: 100 })).toMatchObject({ code: 'validation.failed' });
   });
 
   describe('row actions', () => {

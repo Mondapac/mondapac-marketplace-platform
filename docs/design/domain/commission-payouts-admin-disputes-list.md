@@ -27,7 +27,7 @@ written here (only the case page carries it, for the Dashboard link).
   `sellerId` without a search), on the list and on the export.
 - **Sort:** opened (default, newest first), amount, evidence-due (a case without a deadline last
   either way), updated; the dispute id breaks ties.
-- **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 10,000) or
+- **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 1,000,000) or
   Previous/Next with `cursor` and `limit` (default 50), newest opened first only. The older panel
   sends `filter`, `limit` and `cursor` and reads the same rows and `nextCursor` as before.
 - **Rows:** as before plus `updatedAt` and `actions`: `open`, and `decide` on a decision-needed

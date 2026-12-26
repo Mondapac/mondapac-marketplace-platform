@@ -236,6 +236,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX product_variants_market_id_product_id_single_key ON catalog.product_variants USING btree (market_id, product_id) WHERE (variant_model = 'single'::text)",
   'catalog.product_tax_acceptances_market_id_product_id_open_key':
     'CREATE UNIQUE INDEX product_tax_acceptances_market_id_product_id_open_key ON catalog.product_tax_acceptances USING btree (market_id, product_id) WHERE (ended_at IS NULL)',
+  'catalog.product_tax_corrections_market_id_draft_idx':
+    "CREATE INDEX product_tax_corrections_market_id_draft_idx ON catalog.product_tax_corrections USING btree (market_id, created_at) WHERE (state = 'draft'::text)",
+  'catalog.product_tax_corrections_market_id_queue_idx':
+    "CREATE INDEX product_tax_corrections_market_id_queue_idx ON catalog.product_tax_corrections USING btree (market_id, confirmed_at, id) WHERE (state = ANY (ARRAY['queued'::text, 'running'::text]))",
   'catalog.products_market_id_owner_seller_id_created_at_idx':
     'CREATE INDEX products_market_id_owner_seller_id_created_at_idx ON catalog.products USING btree (market_id, owner_seller_id, created_at, id) WHERE (owner_seller_id IS NOT NULL)',
   'catalog.products_market_id_pending_submitted_at_idx':

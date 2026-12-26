@@ -318,10 +318,11 @@ describe('QueueList', () => {
     expect(lastList().get('pageSize')).toBe('25');
   });
 
-  it('writes 10,000+ for a total at the cap', async () => {
-    call.mockResolvedValue(ok(page([row(1)], { total: 10_000 })));
+  it('writes the exact total of a list longer than the count cap, and its last page', async () => {
+    call.mockResolvedValue(ok(page([row(1)], { total: 27_306, counts: counts({ all: 10_000 }) })));
     mount('pages');
-    expect(await screen.findByText('1–1 of 10,000+')).toBeTruthy();
+    expect(await screen.findByText('1–1 of 27,306')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Page 1093' })).toBeTruthy();
   });
 
   it('walks cursors in Previous and next mode', async () => {

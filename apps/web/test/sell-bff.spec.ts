@@ -319,20 +319,63 @@ describe('sell page wired through the BFF', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('fails without a call when the storefront has no signing key', async () => {
+  // Allowed only while every host is *.localhost (the base's start-up tripwire).
+  const NO_KEY = {
+    STOREFRONT_HOSTS: 'http://storefront.localhost:3003=ZZ',
+    SELLER_SIGN_IN_URLS: 'ZZ=http://seller.localhost:3001/sign-in',
+    BFF_CLIENT_ADDRESS_KEY_ID: '',
+    BFF_CLIENT_ADDRESS_SECRET: '',
+  };
+
+  it('without a key, on a local host, sends what the local seller panel form sends', async () => {
+    const { signUpSeller, send } = await connected('storefront.localhost:3003', NO_KEY);
+    await expect(signUpSeller({ name: 'Maryam', email: 'maryam@example.com' })).resolves.toEqual({
+      kind: 'accepted',
+      next: 'http://seller.localhost:3001/sign-up/code#sr1_abc',
+    });
+    const headers = new Headers(send.mock.calls[1]![1].headers);
+    expect(headers.get('origin')).toBe('http://seller.localhost:3001');
+    expect(headers.get('sec-fetch-site')).toBe('same-origin');
+    expect(headers.has('x-client-address')).toBe(false);
+  });
+
+  it.each([
+    ['no seller panel is set', ''],
+    ['the seller panel is not local', 'ZZ=https://seller.example.au/sign-in'],
+  ])('without a key, fails without a call when %s', async (_, urls) => {
     const { signUpSeller, send } = await connected('storefront.localhost:3003', {
-      // Allowed only while every host is *.localhost (the base's start-up tripwire).
-      STOREFRONT_HOSTS: 'http://storefront.localhost:3003=ZZ',
-      SELLER_SIGN_IN_URLS: 'ZZ=http://seller.localhost:3001/sign-in',
-      BFF_CLIENT_ADDRESS_KEY_ID: '',
-      BFF_CLIENT_ADDRESS_SECRET: '',
+      ...NO_KEY,
+      SELLER_SIGN_IN_URLS: urls,
     });
     await expect(signUpSeller({ name: 'Maryam', email: 'maryam@example.com' })).resolves.toEqual({
       kind: 'failed',
     });
     expect(send.mock.calls.some(([, init]) => init.method === 'POST')).toBe(false);
     expect(console.log).toHaveBeenCalledWith(
-      JSON.stringify({ msg: 'storefront.seller-sign-up.off', reason: 'no-key' }),
+      JSON.stringify({ msg: 'storefront.seller-sign-up.off', reason: 'no-local-seller-panel' }),
     );
+  });
+
+  it('without a key, sends nothing from a real host', async () => {
+    const { signUpSeller, submitSupportMessage, send } = await connected('shop.example.au', {
+      ...NO_KEY,
+      STOREFRONT_HOSTS: ENV.STOREFRONT_HOSTS,
+      SELLER_SIGN_IN_URLS: ENV.SELLER_SIGN_IN_URLS,
+    });
+    await expect(signUpSeller({ name: 'Maryam', email: 'maryam@example.com' })).rejects.toThrow(
+      'must sign the client address',
+    );
+    await expect(submitSupportMessage({} as never)).rejects.toThrow('must sign the client address');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('without a key, on a local host, sends the contact form under its own origin', async () => {
+    const { submitSupportMessage, send } = await connected('storefront.localhost:3003', NO_KEY);
+    await expect(submitSupportMessage({} as never)).resolves.toEqual({ kind: 'sent' });
+    const [url, init] = send.mock.calls[0]!;
+    expect(url).toBe('http://localhost:3000/notifications/support-messages');
+    const headers = new Headers(init.headers);
+    expect(headers.get('origin')).toBe('http://storefront.localhost:3003');
+    expect(headers.has('x-client-address')).toBe(false);
   });
 });

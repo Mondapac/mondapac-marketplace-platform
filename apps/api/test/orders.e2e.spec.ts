@@ -2265,7 +2265,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         .get('/ordering/admin/orders?page=1&pageSize=10&sort=total&direction=asc')
         .set(adminHeaders(VIEWER, 16));
       const tooDeep = await http()
-        .get('/ordering/admin/orders?page=401')
+        .get('/ordering/admin/orders?page=40001')
         .set(adminHeaders(VIEWER, 17));
       const strayPageSize = await http()
         .get('/ordering/admin/orders?pageSize=10')

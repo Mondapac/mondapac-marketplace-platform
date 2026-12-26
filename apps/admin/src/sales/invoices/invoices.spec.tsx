@@ -261,29 +261,29 @@ describe('Invoices tabs and page numbers', () => {
     expect(screen.getByText('Sorted by Amount: Lowest first')).toBeTruthy();
   });
 
-  it('stops page numbers at row 10,000, with the banner, and sends no page past 400', async () => {
+  it('stops page numbers at row 1,000,000, with the banner, and sends no page past 40,000', async () => {
     serve((url) =>
-      pageOf([confirmation()], { total: 12_345, page: Number(paramsOf(url)['page']) }),
+      pageOf([confirmation()], { total: 1_234_567, page: Number(paramsOf(url)['page']) }),
     );
     mount();
     await screen.findByText('Cedar Lane Halal Meats');
     expect(
       screen.getByText(
-        /Page numbers stop at the first 10,000 order confirmations\. Narrow the filters/,
+        /Page numbers stop at the first 1,000,000 order confirmations\. Narrow the filters/,
       ),
     ).toBeTruthy();
-    expect(screen.getByText('1 to 1 of 12,345')).toBeTruthy();
+    expect(screen.getByText('1 to 1 of 1,234,567')).toBeTruthy();
     // The banner sits above the table, with the other banners.
-    const banner = screen.getByText(/Page numbers stop at the first 10,000 order confirmations/);
+    const banner = screen.getByText(/Page numbers stop at the first 1,000,000 order confirmations/);
     expect(
       banner.compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Page 400' }));
-    await waitFor(() => expect(lastUrl()).toContain('page=400'));
+    fireEvent.click(screen.getByRole('button', { name: 'Page 40000' }));
+    await waitFor(() => expect(lastUrl()).toContain('page=40000'));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true),
     );
-    expect(screen.queryByRole('button', { name: 'Page 401' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Page 40001' })).toBeNull();
     expect(screen.queryByText('Narrow the list to see more.')).toBeNull();
   });
 

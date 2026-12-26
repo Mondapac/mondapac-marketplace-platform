@@ -12,14 +12,14 @@ import { DIET_REVIEW_FILTER_KEYS, type AdminDietReviewRow } from '../diet-review
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 import { CSV_BOM, csvLine } from '../products/products-csv';
 import {
-  DIET_REVIEWS_MAX_PAGE,
   DIET_REVIEWS_PAGE_MAX,
   DIET_REVIEWS_SORTS,
   type AdminDietReviewsList,
 } from './admin-diet-reviews-list.use-case';
 
-/** Rows one export may hold: the rows the list's page read reaches (20 pages of 50). */
-export const DIET_REVIEWS_EXPORT_MAX_ROWS = DIET_REVIEWS_PAGE_MAX * DIET_REVIEWS_MAX_PAGE;
+const DIET_REVIEWS_EXPORT_MAX_PAGES = 20;
+/** Rows one export may hold (20 pages of 50); the list itself pages further. */
+export const DIET_REVIEWS_EXPORT_MAX_ROWS = DIET_REVIEWS_PAGE_MAX * DIET_REVIEWS_EXPORT_MAX_PAGES;
 export const DIET_REVIEWS_EXPORT_HEAD = [
   'diet_review_id',
   'status',
@@ -122,7 +122,7 @@ export class AdminDietReviewsExport extends UseCase<
       }
       rows.push(...read.value.items);
       if (!read.value.hasNext) break;
-      if (page >= DIET_REVIEWS_MAX_PAGE) {
+      if (page >= DIET_REVIEWS_EXPORT_MAX_PAGES) {
         return err({ code: 'batch.too-large', max: DIET_REVIEWS_EXPORT_MAX_ROWS });
       }
     }

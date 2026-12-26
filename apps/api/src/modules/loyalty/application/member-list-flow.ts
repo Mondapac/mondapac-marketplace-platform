@@ -12,6 +12,7 @@ import {
 } from '../../../platform/list-export';
 import {
   listPage,
+  MAX_LIST_PAGE,
   MAX_PAGED_ROWS,
   pageWindow,
   parseInstantRange,
@@ -229,7 +230,7 @@ export async function listMembers(
     defaultSort: 'available',
     defaultPageSize: DEFAULT_PAGE_SIZE,
     maxPageSize: MAX_PAGE_SIZE,
-    maxPage: MAX_PAGED_ROWS,
+    maxPage: MAX_LIST_PAGE,
   });
   if (!query.ok) fields.push(...query.error.fields);
   else if (query.value.page * query.value.pageSize > MAX_PAGED_ROWS) {

@@ -48,7 +48,7 @@ import { PayoutsTable } from './payouts-table.tsx';
 type Failure = 'refused' | 'unavailable';
 
 function failureOf(status: number, code: string): Failure {
-  // The API refused the query itself (a page past row 10,000, a cursor of another sort): asking
+  // The API refused the query itself (a page past row 1,000,000, a cursor of another sort): asking
   // again can never work.
   return status === 400 && code === 'validation.failed' ? 'refused' : 'unavailable';
 }
@@ -520,7 +520,7 @@ export function PayoutsList({
               page,
               pageSize,
               pageSizes: PAGE_SIZES,
-              // Page numbers stop at row 10,000; Previous and next tells the footer one row past
+              // Page numbers stop at row 1,000,000; Previous and next tells the footer one row past
               // this page while another follows, so Next knows where the end is.
               total:
                 mode === 'pages'

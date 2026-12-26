@@ -274,7 +274,7 @@ describe('the delivery picker', () => {
     renderPicker({ kedron: { kind: 'loading' }, paddington: { kind: 'no-address' } });
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(
-      screen.getByText('Choose a saved address to see delivery methods and prices.'),
+      screen.getByText('Add a delivery address to see delivery methods and prices.'),
     ).toBeTruthy();
     expect(
       screen

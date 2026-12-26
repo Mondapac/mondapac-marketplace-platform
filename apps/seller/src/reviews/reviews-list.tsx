@@ -52,7 +52,7 @@ function failureOf(status: number, code: string): Failure {
   // Reviews were switched off after the page opened: the API answers "not found", and asking
   // again cannot work either.
   if (status === 404) return 'off';
-  // The API refused the query itself (a page past row 10,000, a closed value): asking again
+  // The API refused the query itself (a page past row 1,000,000, a closed value): asking again
   // can never work.
   return status === 400 && code === 'validation.failed' ? 'refused' : 'unavailable';
 }
@@ -524,7 +524,7 @@ export function ReviewsList({
               page,
               pageSize,
               pageSizes: PAGE_SIZES,
-              // The footer is never offered a page past row 10,000: a total above it is cut here
+              // The footer is never offered a page past row 1,000,000: a total above it is cut here
               // (the note above the rows says why).
               total:
                 mode === 'pages'

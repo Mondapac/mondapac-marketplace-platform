@@ -11,8 +11,8 @@ export const SEARCH_MAX = 100;
 export const PAGE_SIZES = [25, 50, 100] as const;
 /** The export takes at most this many ticked ids. */
 export const SELECT_MAX = 200;
-/** The API stops page numbers at this row (an identity state tab stops sooner). */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 
 export const FILTER_FIELDS = [
   'kind',

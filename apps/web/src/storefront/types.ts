@@ -1282,23 +1282,9 @@ export interface CheckoutSource extends AreaCheckSource {
   readonly customer: CheckoutCustomer;
   /** Sample only: the order Pay creates gives its reference when checkout is wired. */
   readonly orderReference: string;
-  /**
-   * Sample only: the places the stubbed address search knows (suburbs and street addresses in the
-   * service area). The address-lookup provider replaces this list.
-   */
-  readonly places: readonly CheckoutPlace[];
+  /** The address modal's search and map: the Deliver to modal's own. */
+  readonly locator: DeliveryLocatorSource;
   readonly card: CardSetup;
-}
-
-/** A suburb (no street) or a street address the checkout's address search suggests. */
-export interface CheckoutPlace {
-  readonly id: string;
-  /** The street part ("12 Example Street"); empty for a suburb. */
-  readonly street: string;
-  readonly suburb: string;
-  /** The state or region as written in an address ("QLD"). */
-  readonly regionCode: string;
-  readonly postcode: string;
 }
 
 /** The API's answer for one postcode: `off` while the storefront reads sample data. */

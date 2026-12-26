@@ -11,6 +11,12 @@ import {
 } from '@mondapac/panel-server/signer';
 import type { PanelConfig, PanelHost } from './config.ts';
 
+/**
+ * A page number of any list, up to the last page the API serves (`MAX_LIST_PAGE`, 40,000). The API
+ * checks the range itself; a smaller pattern here cuts a long list short of its last rows.
+ */
+const PAGE_NUMBER = /^[1-9][0-9]{0,4}$/;
+
 /** The paths this panel may reach, by method (its own population's identity routes). */
 const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   GET: new Set([
@@ -560,7 +566,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     q: null,
     sort: /^(created|status|label)$/,
     direction: /^(asc|desc)$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^(25|50)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -571,7 +577,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     q: null,
     sort: /^(created|status|label)$/,
     direction: /^(asc|desc)$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^(25|50)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -599,7 +605,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
   },
   'promotions/seller/list': {
     ...OWN_DISCOUNT_SELECTOR,
-    page: /^([1-9][0-9]?|100)$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
   },
@@ -628,7 +634,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
   'commission-payouts/seller/payouts': {
     limit: /^[0-9]{1,3}$/,
     cursor: /^(slot|created)\.[0-9]{1,15}\.[0-9a-f-]{36}$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^[0-9]{1,3}$/,
     ...OWN_PAYOUT_SELECTOR,
   },
@@ -647,7 +653,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
   'catalog/seller/products/platform-search': {
     q: null,
     barcodes: /^[0-9A-Za-z ,;-]{1,4000}$/,
-    page: /^[0-9]{1,3}$/,
+    page: PAGE_NUMBER,
     notSelling: /^(true|false)$/,
   },
   'catalog/seller/offers': {
@@ -657,7 +663,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     listed: /^(true|false)$/,
     sort: /^(created|sku|status)$/,
     direction: /^(asc|desc)$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^(25|50|100)$/,
     paging: /^(pages|prev-next)$/,
     afterId: UUID,
@@ -694,7 +700,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     typeCode: /^[A-Za-z0-9_.-]{1,64}$/,
     sort: /^(name|updated|created)$/,
     direction: /^(asc|desc)$/,
-    page: /^[0-9]{1,5}$/,
+    page: PAGE_NUMBER,
     pageSize: /^(25|50|100)$/,
   },
   // The export takes the list's selector (no page), the file format, the columns shown and the
@@ -729,7 +735,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     sort: /^(published|rating)$/,
     direction: /^(asc|desc)$/,
     paging: /^(pages|prev-next)$/,
-    page: /^[1-9][0-9]{0,4}$/,
+    page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
   'reviews/seller/export': {
@@ -759,7 +765,7 @@ const RECEIVE_LINES =
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
   // The studio version of an own photo, for the before and after view (photo studio 1d).
   'catalog/seller/products/:id/images/:id/:size': { version: /^(studio|original)$/ },
-  'customers/seller/customers/:code': { page: /^[0-9]{1,4}$/, pageSize: /^[0-9]{1,3}$/ },
+  'customers/seller/customers/:code': { page: PAGE_NUMBER, pageSize: /^[0-9]{1,3}$/ },
   'catalog/seller/imports/:id/report': { kind: /^(errors|full)$/ },
   'catalog/seller/products/:id/revision-history': {
     before: /^([2-9]|[1-9][0-9]{1,8})$/,

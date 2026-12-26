@@ -17,7 +17,6 @@ import { useServerSummary } from '../cart/cart-pricing.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { recipientLine } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
-import { useAreaCheck } from '../delivery/area-check.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { useSupportEmail } from '../shell/support-email.tsx';
@@ -27,19 +26,11 @@ import type {
   PayAnswer,
   PayRequest,
   QuoteAddress,
+  SavedAddress,
 } from '../storefront/types.ts';
-import {
-  AddressSection,
-  EMPTY_ADDRESS,
-  Field,
-  newAddressComplete,
-  newAddressLine,
-  newPostcode,
-  splitName,
-  newRegion,
-  type NewAddress,
-  type SaveNewAddress,
-} from './address-section.tsx';
+import { AddressSection, useAddressDraft } from './address-section.tsx';
+import { Field } from './field.tsx';
+import { FIELD_OF_PATH, type AddressToSave, type SaveAnswer } from './new-address.ts';
 import {
   DeliverySection,
   deliveryChoices,
@@ -55,7 +46,7 @@ import { onOtherFormsCode } from '../account/pending-code.ts';
 import { forgetWallet } from '../account/wallet-api.ts';
 import { liveCartOf } from '../cart/live-cart.ts';
 import { CreditBox, CreditConfirm } from './credit-box.tsx';
-import { firstFieldToFix, revealField } from './focus-error.ts';
+import { revealField } from './focus-error.ts';
 import {
   legalLinks,
   PaymentSection,
@@ -125,34 +116,14 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   } = useStore();
   const sellerIds = viewCart(cart, cartSource)?.groups.map((g) => g.seller.id) ?? [];
   const addresses = customer?.addresses ?? [];
-  // Live, the address book is the session's (it may arrive after the first render); the sample
-  // customer's book is only for the local preview.
-  const [choice, setChoice] = useState<string>(
-    () =>
-      (live ? (customer?.addresses ?? []) : source.customer.addresses).find((a) => a.isDefault)
-        ?.id ?? 'new',
-  );
-  const pickedDefault = useRef(customer !== null);
-  useEffect(() => {
-    if (!live || pickedDefault.current || customer === null) return;
-    pickedDefault.current = true;
-    const fallback = customer.addresses.find((a) => a.isDefault);
-    if (fallback && !customer.addresses.some((a) => a.id === choice)) setChoice(fallback.id);
-  }, [live, customer, choice]);
-  // Live, a new address is typed in the separate fields: the place search is the sample's.
-  const [fresh, setFresh] = useState<NewAddress>(() =>
-    live ? { ...EMPTY_ADDRESS, mode: 'manual' } : EMPTY_ADDRESS,
-  );
-  const [savingNew, setSavingNew] = useState<SaveNewAddress['state']>('idle');
-  const areaCheck = useAreaCheck(source, newPostcode(fresh));
-  const saved = addresses.find((a) => a.id === choice);
-  const freshReady = newAddressComplete(fresh) && areaCheck.state === 'in';
-  // Live, only a saved address is priced and ordered: a new one is saved first (below).
-  const quoteAddress: QuoteAddress | null = saved
-    ? { kind: 'saved', id: saved.id }
-    : freshReady && !live
-      ? { kind: 'new', postcode: newPostcode(fresh) }
-      : null;
+  // The buyer's choice, or else the default address; the address book may arrive after the first
+  // render (live, it is the session's).
+  const [choice, setChoice] = useState<string | null>(null);
+  const newAddress = useAddressDraft(customer);
+  const saved =
+    addresses.find((a) => a.id === choice) ?? addresses.find((a) => a.isDefault) ?? addresses[0];
+  // Only a saved address is priced and ordered: a new one is saved first (saveNewAddress).
+  const quoteAddress: QuoteAddress | null = saved ? { kind: 'saved', id: saved.id } : null;
   const { states, retry, replace } = useDeliveryOptions(
     customer ? quoteAddress : null,
     sellerIds,
@@ -334,15 +305,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     );
   }
 
-  const addressLine = saved
-    ? recipientLine(saved, locale)
-    : newAddressLine(fresh, newRegion(fresh, areaCheck), t('new-address-summary'));
+  const addressLine = saved ? recipientLine(saved, locale) : '';
   const ready = deliveryStatus(sellerIds, states, choices);
   const block: PayBlock = !online
     ? 'offline'
     : checkingHold !== null
       ? 'checking'
-      : !saved && (!freshReady || live)
+      : !saved
         ? 'address'
         : ready === 'loading'
           ? 'loading'
@@ -525,12 +494,9 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       return;
     }
     // Blocked: the focus goes to the first thing to fix.
-    const address = document.getElementById('checkout-address');
     const target =
       block === 'address'
-        ? address
-          ? firstFieldToFix(address)
-          : null
+        ? document.querySelector<HTMLElement>('#checkout-address button')
         : block === 'delivery'
           ? document.querySelector<HTMLElement>('.dcard .dwarn2 button, .dcard .dwarn2 a')
           : block === 'choose'
@@ -538,32 +504,28 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             : null;
     if (target) revealField(target);
   };
-  /** Live: the new address goes into the address book, then it is the chosen one. */
-  const saveNewAddress = async () => {
-    const name = splitName(fresh.name);
-    if (savingNew === 'saving' || name === null || !freshReady) return;
-    setSavingNew('saving');
-    const created = await api.createAddress({
-      ...name,
-      phone: fresh.phone.trim(),
-      street: fresh.street.trim(),
-      line2: null,
-      suburb: fresh.suburb.trim(),
-      region: newRegion(fresh, areaCheck),
-      postcode: newPostcode(fresh),
-      deliveryNotes: fresh.note.trim() === '' ? null : fresh.note.trim(),
-    });
+  /** The new address goes into the address book, then it is the chosen one. */
+  const saveNewAddress = async (address: AddressToSave): Promise<SaveAnswer> => {
+    const isDefault = addresses.length === 0;
+    const created: api.ApiResult<SavedAddress> = live
+      ? await api.createAddress(address)
+      : // The local preview's address book lives in this tab only.
+        { kind: 'ok', value: { ...address, id: `new-${addresses.length + 1}`, isDefault } };
     if (created.kind !== 'ok') {
-      const region = created.kind === 'invalid' && created.fields.some((f) => f.path === 'region');
-      setSavingNew(region ? 'region' : 'failed');
-      return;
+      // The session has ended: back to the Log in step, as in the address book.
+      if (created.kind === 'signed-out') setCustomer(null);
+      const invalid = created.kind === 'invalid';
+      return {
+        ok: false,
+        reason: invalid && created.code === 'customers.address-limit-reached' ? 'limit' : 'failed',
+        fields: invalid ? created.fields.flatMap(({ path }) => FIELD_OF_PATH[path] ?? []) : [],
+      };
     }
-    const book = await api.listAddresses();
-    const next = book.kind === 'ok' ? book.value : [...addresses, created.value];
+    const book = live ? await api.listAddresses() : null;
+    const next = book?.kind === 'ok' ? book.value : [...addresses, created.value];
     setCustomer((current) => (current ? { ...current, addresses: next } : current));
     setChoice(created.value.id);
-    setFresh({ ...EMPTY_ADDRESS, mode: 'manual' });
-    setSavingNew('idle');
+    return { ok: true };
   };
   if (!customer)
     return (
@@ -624,14 +586,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             <AddressSection
               source={source}
               addresses={addresses}
-              choice={choice}
+              newAddress={newAddress}
+              chosen={saved}
               onChoice={setChoice}
-              fresh={fresh}
-              onFresh={setFresh}
-              areaCheck={areaCheck}
-              {...(live
-                ? { saveNew: { onSave: () => void saveNewAddress(), state: savingNew } }
-                : {})}
+              onSave={saveNewAddress}
             />
             <DeliverySection view={view} states={states} onRetry={retry} />
           </div>

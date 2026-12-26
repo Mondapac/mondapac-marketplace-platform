@@ -300,10 +300,10 @@ describe('orders list', () => {
     expect(paramsOf(lastUrl())['page']).toBe('1');
   });
 
-  it('shows page numbers with the total, the range and the 10,000 row limit', async () => {
+  it('shows page numbers with the total, the range and the 1,000,000 row limit', async () => {
     serve((url) =>
       pageOf([row()], {
-        total: 12_345,
+        total: 1_234_567,
         paging: 'pages',
         page: Number(paramsOf(url)['page']),
       }),
@@ -311,10 +311,10 @@ describe('orders list', () => {
     mount({ paging: 'pages' });
     await screen.findByRole('table');
     expect(paramsOf(lastUrl())['paging']).toBe('pages');
-    expect(screen.getByText('1 to 1 of 12345'.replace('12345', '12,345'))).toBeTruthy();
-    expect(screen.getByText(/Page numbers stop at the first 10,000 orders/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Page 400' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Page 401' })).toBeNull();
+    expect(screen.getByText('1 to 1 of 1,234,567')).toBeTruthy();
+    expect(screen.getByText(/Page numbers stop at the first 1,000,000 orders/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Page 40000' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Page 40001' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     await waitFor(() => expect(paramsOf(lastUrl())['page']).toBe('2'));
     // The focus moves from the pager to the top of the new rows.

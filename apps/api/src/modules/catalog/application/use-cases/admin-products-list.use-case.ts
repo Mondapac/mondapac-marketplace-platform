@@ -26,6 +26,7 @@ import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 import {
+  MAX_LIST_PAGE,
   heldKeys,
   listPage,
   pageWindow,
@@ -84,7 +85,6 @@ export const LISTED_STATUSES: readonly AdminProductStatus[] = VIEW_MATCHES.all.m
 
 export const DEFAULT_ADMIN_PAGE_SIZE = 25;
 export const MAX_ADMIN_PAGE_SIZE = 100;
-export const MAX_ADMIN_PAGE = 1000;
 export const SEARCH_MAX_LENGTH = 100;
 
 export interface AdminProductsListInput {
@@ -438,7 +438,7 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
     defaultDirection: (sort) => (sort === 'name' ? 'asc' : 'desc'),
     defaultPageSize: DEFAULT_ADMIN_PAGE_SIZE,
     maxPageSize: MAX_ADMIN_PAGE_SIZE,
-    maxPage: MAX_ADMIN_PAGE,
+    maxPage: MAX_LIST_PAGE,
   });
   if (!paged.ok) return paged;
   return ok({ ...selector.value, productIds: productIds.value, ...paged.value });

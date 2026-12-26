@@ -10,7 +10,7 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import type { CardSetup, Money, PayRefusal } from '../storefront/types.ts';
-import { Field } from './address-section.tsx';
+import { Field } from './field.tsx';
 import { lockEnd } from './credit-box.tsx';
 import type { CardFieldsState } from './stripe-card.ts';
 

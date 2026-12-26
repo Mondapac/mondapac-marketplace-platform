@@ -6,6 +6,7 @@ import { ListFilterPanel } from './list-filter-panel.tsx';
 import { ListPagination, pageItems, type ListPaginationProps } from './list-pagination.tsx';
 import { ListSortPanel } from './list-sort-panel.tsx';
 import { ListThumb } from './list-thumb.tsx';
+import { MAX_PAGED_ROWS } from '../paged-list/types.ts';
 
 describe('pageItems', () => {
   it('lists every page up to seven pages', () => {
@@ -52,18 +53,21 @@ const pagination = (over: Partial<ListPaginationProps> = {}) =>
   );
 
 describe('pageItems on a phone', () => {
-  it('keeps the first, the last and the current page with one on each side', () => {
+  it('keeps the first, the current and the last page, with a neighbour only at an end', () => {
     expect(pageItems(1, 497, true)).toEqual([1, 2, 'gap', 497]);
-    expect(pageItems(2, 497, true)).toEqual([1, 2, 3, 'gap', 497]);
-    expect(pageItems(6, 497, true)).toEqual([1, 'gap', 5, 6, 7, 'gap', 497]);
+    expect(pageItems(2, 497, true)).toEqual([1, 2, 'gap', 497]);
+    expect(pageItems(546, 1093, true)).toEqual([1, 'gap', 546, 'gap', 1093]);
+    expect(pageItems(1092, 1093, true)).toEqual([1, 'gap', 1092, 1093]);
     expect(pageItems(497, 497, true)).toEqual([1, 'gap', 496, 497]);
-    expect(pageItems(3, 6, true)).toEqual([1, 2, 3, 4, 'gap', 6]);
+    expect(pageItems(3, 6, true)).toEqual([1, 'gap', 3, 'gap', 6]);
+    // The list got shorter: no button for a page that is gone.
+    expect(pageItems(12, 9, true)).toEqual([1, 'gap', 9]);
   });
 
-  it('lists every page up to five, and never more than seven entries', () => {
+  it('lists every page up to five, and never more than five entries', () => {
     expect(pageItems(2, 5, true)).toEqual([1, 2, 3, 4, 5]);
     for (let current = 1; current <= 50; current++) {
-      expect(pageItems(current, 50, true).length).toBeLessThanOrEqual(7);
+      expect(pageItems(current, 50, true).length).toBeLessThanOrEqual(5);
     }
   });
 });
@@ -104,15 +108,25 @@ describe('ListPagination', () => {
     expect(pagination({ mode: 'prev-next', page: 6 })).toMatch(/disabled=""[^>]*>Next</);
   });
 
-  it('stops at row 10,000: the last reachable page says to narrow the list', () => {
-    const last = pagination({ total: 12_408, page: 400 });
+  it('stops at `maxRows`: the last reachable page says to narrow the list', () => {
+    const capped = { maxRows: 10_000, total: 12_408 };
+    const last = pagination({ ...capped, page: 400 });
     expect(last).toContain('Narrow the list to see more.');
     expect(last).toContain('aria-label="Page 400"');
     expect(last).not.toContain('aria-label="Page 401"');
     expect(last).toMatch(/aria-label="Next"[^>]*disabled=""/);
-    expect(pagination({ total: 12_408, page: 399 })).not.toContain('Narrow the list');
-    expect(pagination({ total: 10_000, page: 400 })).not.toContain('Narrow the list');
-    expect(pagination({ total: 12_408, page: 100, pageSize: 100 })).toContain('Narrow the list');
+    expect(pagination({ ...capped, page: 399 })).not.toContain('Narrow the list');
+    expect(pagination({ maxRows: 10_000, total: 10_000, page: 400 })).not.toContain(
+      'Narrow the list',
+    );
+    expect(pagination({ ...capped, page: 100, pageSize: 100 })).toContain('Narrow the list');
+  });
+
+  it("reaches the last row of a long list under the panels' cap", () => {
+    const last = pagination({ maxRows: MAX_PAGED_ROWS, total: 27_306, page: 1093 });
+    expect(last).toContain('aria-label="Page 1093"');
+    expect(last).toMatch(/aria-label="Next"[^>]*disabled=""/);
+    expect(last).not.toContain('Narrow the list');
   });
 });
 

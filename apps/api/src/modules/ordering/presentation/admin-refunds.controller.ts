@@ -57,8 +57,8 @@ export class AdminRefundsController {
     summary: "The Market's refunds, newest first (admin)",
     description:
       'Needs ordering.order.view. Follows the List paging setting: page numbers with a total ' +
-      '(page x pageSize may not pass 10,000, `too-deep`), or Previous/Next with `cursor` and ' +
-      '`limit`, which also reaches rows past 10,000.',
+      '(page x pageSize may not pass 1,000,000, `too-deep`), or Previous/Next with `cursor` and ' +
+      '`limit`, which also reaches rows past 1,000,000.',
   })
   @ApiQuery({ name: 'page', required: false, description: 'From 1; default 1.' })
   @ApiQuery({ name: 'pageSize', required: false, description: '1 to 100; default 25.' })
@@ -66,7 +66,7 @@ export class AdminRefundsController {
     name: 'cursor',
     required: false,
     description:
-      'Previous/Next paging (List paging prev-next, or past row 10,000): the nextCursor of the ' +
+      'Previous/Next paging (List paging prev-next, or past row 1,000,000): the nextCursor of the ' +
       'page before. Newest request first; not with page, pageSize, sort or direction.',
   })
   @ApiQuery({

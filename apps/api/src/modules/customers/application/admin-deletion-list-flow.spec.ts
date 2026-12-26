@@ -308,7 +308,7 @@ describe.each([['AU'], ['ZZ']] as const)(
         [{ direction: 'up' }, 'direction', 'value'],
         [{ page: 0 }, 'page', 'range'],
         [{ pageSize: 101 }, 'pageSize', 'range'],
-        [{ page: 101, pageSize: 100 }, 'page', 'too-deep'],
+        [{ page: 10_001, pageSize: 100 }, 'page', 'too-deep'],
         [{ limit: 0 }, 'limit', 'range'],
         [{ limit: '5' }, 'limit', 'range'],
         [{ cursor: 'garbage' }, 'cursor', 'format'],

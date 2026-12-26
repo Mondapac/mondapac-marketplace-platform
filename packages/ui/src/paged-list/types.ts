@@ -8,8 +8,12 @@ export type ListPagingMode = 'pages' | 'prev-next';
 export type Direction = 'asc' | 'desc';
 
 export const PAGE_SIZE = 25;
-/** The API stops page numbers at 100 pages (`maxPage` of its list contract). */
-export const MAX_PAGED_ROWS = 100 * PAGE_SIZE;
+/**
+ * The deepest row page numbers reach, on every list of both panels: the cap of the API
+ * (`MAX_PAGED_ROWS` of `platform/list-query`). It guards the database, not the person reading: no
+ * list is expected to come near it, so every list pages to its last row.
+ */
+export const MAX_PAGED_ROWS = 1_000_000;
 
 /** What a list asks for: its built-in tab, the search text, the filters, the sort and the page. */
 export interface PagedQuery {

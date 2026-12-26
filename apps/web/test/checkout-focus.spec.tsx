@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import type { Cart } from '../src/cart/cart.ts';
 import { CheckoutPage } from '../src/checkout/checkout-page.tsx';
-import { firstFieldToFix } from '../src/checkout/focus-error.ts';
 import { isCheckoutFocusPath } from '../src/shell/checkout-focus.tsx';
 import { Dock } from '../src/shell/dock.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
@@ -108,7 +107,7 @@ const NZ_CHECKOUT: CheckoutSource = {
   },
 };
 
-/** `empty`: a buyer with no saved address, so the new address form is on the page itself. */
+/** `empty`: a buyer with no saved address, so the page asks for one. */
 function renderCheckout(source: CheckoutSource, cartSource: CartSource, cart: Cart, empty = false) {
   return render(
     intl(
@@ -272,7 +271,7 @@ describe('order summary disclosure', () => {
 describe('address fields', () => {
   function manualFields(source: CheckoutSource, cartSource: CartSource, cart: Cart) {
     renderCheckout(source, cartSource, cart, true);
-    fireEvent.click(screen.getByRole('radio', { name: /Add a new address/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add delivery address' }));
     fireEvent.click(screen.getByRole('button', { name: 'Enter address manually' }));
   }
   const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
@@ -282,7 +281,7 @@ describe('address fields', () => {
     expect(input('Mobile number').type).toBe('tel');
     expect(input('Mobile number').getAttribute('autocomplete')).toBe('tel');
     expect(input('Full name').getAttribute('autocomplete')).toBe('name');
-    expect(input('Street address and unit').getAttribute('autocomplete')).toBe('address-line1');
+    expect(input('Street address').getAttribute('autocomplete')).toBe('address-line1');
     expect(input('Suburb').getAttribute('autocomplete')).toBe('address-level2');
     // The state is fixed by the service area (read-only): nothing to autofill.
     expect(input('State').getAttribute('autocomplete')).toBeNull();
@@ -307,24 +306,7 @@ describe('address fields', () => {
 });
 
 describe('first error', () => {
-  it('finds the first invalid or empty field in page order, skipping read-only and radios', () => {
-    document.body.innerHTML = `
-      <div id="r">
-        <input type="radio" />
-        <input readonly value="" />
-        <input id="empty" value="" />
-        <input id="bad" value="x" aria-invalid="true" />
-      </div>`;
-    const root = document.getElementById('r')!;
-    // Page order: the empty field comes before the invalid one.
-    expect(firstFieldToFix(root)?.id).toBe('empty');
-    (document.getElementById('empty') as HTMLInputElement).value = 'y';
-    expect(firstFieldToFix(root)?.id).toBe('bad');
-    document.getElementById('bad')!.removeAttribute('aria-invalid');
-    expect(firstFieldToFix(root)).toBeNull();
-  });
-
-  it('scrolls to and focuses the first empty address field when Pay is pressed too early', () => {
+  it('scrolls to and focuses Add delivery address when Pay is pressed without an address', () => {
     renderCheckout(SAMPLE_CHECKOUT, SAMPLE_CART_SOURCE, AU_CART, true);
     const bar = document.querySelector<HTMLElement>('.paybar')!;
     const pay = within(bar).getByRole('button');
@@ -333,9 +315,8 @@ describe('first error', () => {
       fireEvent.click(pay);
     });
     const section = document.getElementById('checkout-address')!;
-    const active = document.activeElement as HTMLInputElement;
-    expect(section.contains(active)).toBe(true);
-    expect(active.tagName).toBe('INPUT');
+    const add = within(section).getByRole('button', { name: 'Add delivery address' });
+    expect(document.activeElement).toBe(add);
     expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }));
   });
 });

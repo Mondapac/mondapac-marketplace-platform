@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   pageWindow,
   parseListQuery,
   type ListPagingMode,
@@ -34,8 +35,6 @@ import {
 export const OFFER_POST_REVIEWS_SORTS = ['opened', 'decided'] as const;
 export const OFFER_POST_REVIEWS_PAGE_DEFAULT = 25;
 export const OFFER_POST_REVIEWS_PAGE_MAX = 50;
-/** Page numbers stop at 1,000 rows, as the other review lists: a work list, not an archive. */
-export const OFFER_POST_REVIEWS_MAX_PAGE = 20;
 const PAGE_KEYS = ['sort', 'direction', 'page', 'pageSize', 'paging'] as const;
 
 export interface AdminOfferPostReviewsListOutput {
@@ -128,7 +127,7 @@ export class AdminOfferPostReviewsList extends UseCase<
       defaultDirection: () => 'asc',
       defaultPageSize: OFFER_POST_REVIEWS_PAGE_DEFAULT,
       maxPageSize: OFFER_POST_REVIEWS_PAGE_MAX,
-      maxPage: OFFER_POST_REVIEWS_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
     });
     if (!query.ok) return query;
     const { offset, limit } = pageWindow(query.value);

@@ -6,6 +6,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import {
   heldKeys,
   listQueryInvalid,
+  MAX_LIST_PAGE,
   pageWindow,
   parseListQuery,
   parseNamedInstantRange,
@@ -31,13 +32,9 @@ import { invalid, parsePage, isoOf, type ValidationFailure } from '../own-reads/
 export const REVIEW_QUEUE_SORTS = ['submitted'] as const;
 export const REVIEW_QUEUE_PAGE_DEFAULT = 25;
 export const REVIEW_QUEUE_PAGE_MAX = 50;
-/** Page numbers stop at 1,000 rows: the queue is a work list, and the merge of two sources is in memory. */
-export const REVIEW_QUEUE_MAX_PAGE = 20;
 /** The search text `q`, after trimming, in code points. */
 export const REVIEW_QUEUE_SEARCH_MIN_LENGTH = 2;
 export const REVIEW_QUEUE_SEARCH_MAX_LENGTH = 100;
-/** The most rows read from each source for one descending page. */
-const DESC_MAX_ROWS = 1000;
 /** The most stores the seller filter offers (one page of the store-name read). */
 export const REVIEW_QUEUE_SELLERS_MAX = 100;
 
@@ -463,7 +460,7 @@ export class ReviewQueueList extends UseCase<
         defaultDirection: () => 'asc',
         defaultPageSize: REVIEW_QUEUE_PAGE_DEFAULT,
         maxPageSize: REVIEW_QUEUE_PAGE_MAX,
-        maxPage: REVIEW_QUEUE_MAX_PAGE,
+        maxPage: MAX_LIST_PAGE,
       });
       if (!paged.ok) return paged;
       const window = pageWindow(paged.value);
@@ -562,16 +559,32 @@ export class ReviewQueueList extends UseCase<
             : totals['product-revision']
           : 0;
         const total = offerTotal + revisionTotal;
-        // A descending page reads every row of each source (the sources only walk oldest first).
-        if (descending && (offerTotal > DESC_MAX_ROWS || revisionTotal > DESC_MAX_ROWS)) {
-          return err({
-            code: 'validation.failed' as const,
-            fields: [{ path: 'direction', code: 'range' }],
-          });
-        }
-        const fetchCount = cursorMode ? limit + 1 : descending ? DESC_MAX_ROWS : offset + limit;
+        // The sources walk oldest first, so a page is a window of that order: from `start`, and a
+        // descending page is the window counted from the end, turned around. The full rows are read
+        // from after the row before the window, so a deep page never loads the rows above it.
+        const end = descending ? Math.max(0, total - offset) : offset + limit;
+        const start = descending ? Math.max(0, end - limit) : offset;
+        const fetchCount = cursorMode ? limit + 1 : end - start;
+        const inQueue = cursorMode || offset < total;
+        const fromEnd = start > total / 2;
+        const before =
+          cursorMode || !inQueue || start === 0
+            ? null
+            : await this.deps.ownReader.pendingQueuePositionAt(
+                market,
+                {
+                  offers: withOffers ? offerFilter : null,
+                  revisions: withRevisions ? revisionFilter : null,
+                },
+                fromEnd ? total - start + 1 : start,
+                fromEnd,
+              );
+        // Decisions made since the count can leave the queue shorter than `start`: the page is then
+        // empty, never the first rows again.
+        const beyond = !inQueue || (!cursorMode && start > 0 && before === null);
+        const from = cursorMode ? after : before;
         const offers =
-          withOffers && !(pagesMode && offset >= total)
+          withOffers && !beyond
             ? await readChunks(
                 (position, take) =>
                   this.deps.offers.listPendingReview(
@@ -583,12 +596,12 @@ export class ReviewQueueList extends UseCase<
                   submittedAt: offer.state.submittedAt ?? Temporal.Instant.fromEpochMilliseconds(0),
                   id: offer.state.id,
                 }),
-                after,
+                from,
                 fetchCount,
               )
             : [];
         const revisions =
-          withRevisions && !(pagesMode && offset >= total)
+          withRevisions && !beyond
             ? await readChunks(
                 (position, take) =>
                   this.deps.ownReader.listPendingRevisions(
@@ -598,7 +611,7 @@ export class ReviewQueueList extends UseCase<
                     revisionFilter,
                   ),
                 (row) => ({ submittedAt: row.submittedAt, id: row.productId }),
-                after,
+                from,
                 fetchCount,
               )
             : [];
@@ -620,8 +633,8 @@ export class ReviewQueueList extends UseCase<
             row,
           })),
         ].sort((a, b) => a.at - b.at || (a.position.id < b.position.id ? -1 : 1));
-        const merged = descending ? ordered.reverse() : ordered;
-        const found = cursorMode ? merged : merged.slice(offset, offset + limit);
+        const window = cursorMode ? ordered : ordered.slice(0, fetchCount);
+        const found = descending ? window.reverse() : window;
         const shown = found.slice(0, pageSize);
         const labels = await this.deps.ownReader.productLabels(
           market,
@@ -678,7 +691,7 @@ export class ReviewQueueList extends UseCase<
       { readOnly: true },
     );
     if (!read.ok) {
-      return read.error.code === 'validation.failed' ? read : err({ code: 'access.unavailable' });
+      return err({ code: 'access.unavailable' });
     }
     const {
       found,

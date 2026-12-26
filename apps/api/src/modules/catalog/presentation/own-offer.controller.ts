@@ -247,7 +247,7 @@ export class OwnOfferController {
     description:
       'List mode (any of view, q, status, listed, sort, direction, page, pageSize, paging selects ' +
       'it; send `page=1` for the first page): one numbered page with row `actions`. `afterId` and ' +
-      '`limit` are then refused. Rows stop at 10,000 in both paging modes: a page whose first ' +
+      '`limit` are then refused. Rows stop at 1,000,000 in both paging modes: a page whose first ' +
       'row is past it is refused (validation.failed, page).',
   })
   @ApiQuery({ name: 'pageSize', required: false, enum: ['25', '50', '100'] })

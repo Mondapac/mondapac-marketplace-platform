@@ -393,7 +393,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Blog posts list in %s', (cod
       [{ direction: 'up' }, 'direction', 'value'],
       [{ page: '0' }, 'page', 'range'],
       [{ pageSize: '101' }, 'pageSize', 'range'],
-      [{ page: '101', pageSize: '100' }, 'page', 'too-deep'],
+      [{ page: '10001', pageSize: '100' }, 'page', 'too-deep'],
       [{ limit: '0' }, 'limit', 'range'],
       [{ cursor: 'nope' }, 'cursor', 'format'],
       [{ limit: '5', sort: 'updated' }, 'sort', 'with-cursor'],

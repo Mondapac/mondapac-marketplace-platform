@@ -644,7 +644,7 @@ describe('brand routes over HTTP (integration)', () => {
         const past = (await http().get(`${ADMIN}?page=100`).set(editor).expect(200)).body as Body;
         expect(past).toMatchObject({ items: [], hasNext: false, nextAfterId: null });
         await http().get(`${ADMIN}?pageSize=101`).set(editor).expect(400);
-        await http().get(`${ADMIN}?page=101`).set(editor).expect(400);
+        await http().get(`${ADMIN}?page=40001`).set(editor).expect(400);
         await http().get(`${ADMIN}?afterId=${BRAND_A}&direction=desc`).set(editor).expect(400);
       });
 

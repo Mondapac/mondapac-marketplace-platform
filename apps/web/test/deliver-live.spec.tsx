@@ -26,6 +26,7 @@ import {
   writeAddressPrefill,
 } from '../src/delivery/address-prefill.ts';
 import {
+  answerAddress,
   answerKeep,
   answerSearch,
   answerSuburb,
@@ -618,6 +619,56 @@ describe('server routes', () => {
     });
     const bad = new URL('http://storefront.localhost:3003/api/deliver-to/suburb?lat=x&lng=1');
     expect((await answerSuburb(deps(), incoming(), bad)).status).toBe(400);
+  });
+
+  it('answers the street address at a pin to a signed-in buyer only', async () => {
+    mapbox.mockResolvedValue(
+      Response.json({
+        features: [feature('m9', '3 Near Road', 'Kedron', '4031', 153.031, -27.401)],
+      }),
+    );
+    const url = new URL(
+      'http://storefront.localhost:3003/api/deliver-to/address?lat=-27.4&lng=153.03',
+    );
+    const before = mapbox.mock.calls.length;
+    expect((await answerAddress(deps(), incoming(), url)).status).toBe(401);
+    const buyer = new Headers({
+      host: 'storefront.localhost:3003',
+      'x-mp-client-address': '203.0.113.9',
+      'sec-fetch-site': 'same-origin',
+      cookie: '__Host-session-customer-AU=s3ss10n',
+    });
+    const elsewhere = new Headers(buyer);
+    elsewhere.set('sec-fetch-site', 'cross-site');
+    expect((await answerAddress(deps(), elsewhere, url)).status).toBe(403);
+    const bad = new URL('http://storefront.localhost:3003/api/deliver-to/address?lat=x&lng=1');
+    expect((await answerAddress(deps(), buyer, bad)).status).toBe(400);
+    expect(mapbox.mock.calls.length).toBe(before);
+    const response = await answerAddress(deps(), buyer, url);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    // Mapbox's own id is left out; the pin stays where the buyer set it.
+    expect(((await response.json()) as { place: unknown }).place).toEqual({
+      id: '4031:Kedron',
+      street: '3 Near Road',
+      suburb: 'Kedron',
+      region: 'QLD',
+      postcode: '4031',
+      point: { lat: -27.4, lng: 153.03 },
+    });
+  });
+
+  it('counts the pin requests against the same limit as the searches', async () => {
+    mapbox.mockImplementation(() => Promise.resolve(Response.json({ features: [] })));
+    const one = { ...deps(), limiter: fixedWindowLimiter(1, 60_000) };
+    const buyer = new Headers({
+      host: 'storefront.localhost:3003',
+      'x-mp-client-address': '203.0.113.9',
+      'sec-fetch-site': 'same-origin',
+      cookie: '__Host-session-customer-AU=s3ss10n',
+    });
+    const url = new URL('http://storefront.localhost:3003/api/deliver-to/address?lat=-27&lng=153');
+    expect((await answerAddress(one, buyer, url)).status).toBe(200);
+    expect((await answerAddress(one, buyer, url)).status).toBe(429);
   });
 });
 

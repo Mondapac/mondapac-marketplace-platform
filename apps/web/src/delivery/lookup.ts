@@ -17,6 +17,11 @@ export interface AddressLookup {
   search(query: string, near?: GeoPoint): Promise<readonly Place[]>;
   /** The suburb at a point (reverse geocoding), or null when there is none. */
   suburbAt(point: GeoPoint): Promise<Place | null>;
+  /**
+   * The street address nearest to a point, for a signed-in buyer adding an address at checkout;
+   * its street is empty when only the suburb is known, and null when nothing was found.
+   */
+  addressAt(point: GeoPoint): Promise<Place | null>;
   /** The suburb a buyer chose before (a guest keeps only its name and postcode). */
   locate(area: DeliverTo): Promise<Place | null>;
   /**
@@ -37,6 +42,18 @@ const MAX_RESULTS = 6;
 export function sampleLookup(
   source: Pick<DeliveryLocatorSource, 'addresses' | 'suburbs'>,
 ): AddressLookup {
+  const nearest = (places: readonly Place[], point: GeoPoint): Place | null => {
+    let best: Place | null = null;
+    let distance = Infinity;
+    for (const place of places) {
+      const d = (place.point.lat - point.lat) ** 2 + (place.point.lng - point.lng) ** 2;
+      if (d < distance) {
+        distance = d;
+        best = place;
+      }
+    }
+    return best;
+  };
   return {
     search(query) {
       const words = query
@@ -51,16 +68,11 @@ export function sampleLookup(
       return Promise.resolve(found.slice(0, MAX_RESULTS));
     },
     suburbAt(point) {
-      let best: Place | null = null;
-      let distance = Infinity;
-      for (const suburb of source.suburbs) {
-        const d = (suburb.point.lat - point.lat) ** 2 + (suburb.point.lng - point.lng) ** 2;
-        if (d < distance) {
-          distance = d;
-          best = suburb;
-        }
-      }
-      return Promise.resolve(best);
+      return Promise.resolve(nearest(source.suburbs, point));
+    },
+    addressAt(point) {
+      const place = nearest(source.addresses, point);
+      return Promise.resolve(place && { ...place, point });
     },
     locate({ suburb, postcode }) {
       const name = suburb.toLowerCase();
@@ -127,7 +139,7 @@ async function getJson(deps: LiveDeps, path: string): Promise<unknown> {
 }
 
 /**
- * The live lookup: /api/deliver-to/search and /suburb (Mapbox on the server) and the API's
+ * The live lookup: /api/deliver-to/search, /suburb and /address (Mapbox on the server) and the API's
  * delivery area. `search` rejects with a SearchProblem when it could not search, so the modal
  * says so instead of "No match"; a failed reverse lookup or locate answers null and the modal
  * keeps the place found before.
@@ -142,6 +154,13 @@ export function liveLookup(deps: LiveDeps): AddressLookup {
     } | null;
     return Array.isArray(body?.places) ? body.places.filter(isPlace) : [];
   };
+  const placeAt = async (route: 'suburb' | 'address', point: GeoPoint): Promise<Place | null> => {
+    const body = (await getJson(
+      deps,
+      `/api/deliver-to/${route}?lat=${point.lat.toFixed(6)}&lng=${point.lng.toFixed(6)}`,
+    ).catch(() => null)) as { place?: unknown } | null;
+    return isPlace(body?.place) ? body.place : null;
+  };
   return {
     search(query, near) {
       clearTimeout(pause);
@@ -151,13 +170,8 @@ export function liveLookup(deps: LiveDeps): AddressLookup {
         pause = setTimeout(() => void search(query, near).then(resolve, reject), SEARCH_PAUSE_MS);
       });
     },
-    async suburbAt(point) {
-      const body = (await getJson(
-        deps,
-        `/api/deliver-to/suburb?lat=${point.lat.toFixed(6)}&lng=${point.lng.toFixed(6)}`,
-      ).catch(() => null)) as { place?: unknown } | null;
-      return isPlace(body?.place) ? body.place : null;
-    },
+    suburbAt: (point) => placeAt('suburb', point),
+    addressAt: (point) => placeAt('address', point),
     async locate({ suburb, postcode }) {
       const name = suburb.toLowerCase();
       const found = await search(`${suburb} ${postcode}`).catch(() => []);

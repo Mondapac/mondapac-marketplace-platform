@@ -22,7 +22,7 @@ export type AdminCustomersListFailure =
  * deletion), a search (`q`: sign-in address prefix or a part of the display name), filters (status,
  * email verified, joined and last order dates, order count, amount spent), a sort and a page: with
  * `page` (and `pageSize`) the answer carries the total (the page-number mode of the List paging
- * setting, at most 10,000 rows deep), without it a `cursor` and `limit` read the next page without
+ * setting, at most 1,000,000 rows deep), without it a `cursor` and `limit` read the next page without
  * a total. The answer also carries the size of every tab. Rule: the key `customers.customers.view`
  * and the admin population. The rows are personal data and are never logged.
  */

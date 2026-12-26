@@ -4,6 +4,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   heldKeys,
   listPage,
   pageWindow,
@@ -45,9 +46,6 @@ import {
   type BrandTextMark,
 } from '../ports/brand.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
-
-/** The highest page number: 100 pages of 100 stay within the paged rows cap. */
-export const BRAND_MAX_PAGE = 100;
 
 /**
  * What each row action needs (the plan's table, row 8): `edit`, `merge` and `deactivate` (the
@@ -229,7 +227,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
       defaultDirection: (sort) => (sort === 'name' ? 'asc' : 'desc'),
       pageDefault: BRAND_PAGE_DEFAULT,
       pageMax: BRAND_PAGE_MAX,
-      maxPage: BRAND_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
       cursorIdOf: (value) => {
         const parsed = brandIdOf(value, 'afterId');
         return parsed.ok ? parsed.value : null;

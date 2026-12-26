@@ -129,7 +129,7 @@ export class AdminPointsMembersController {
     description:
       'Needs loyalty.member.view. `q` is a part of the name (2 to 80 characters, for an admin who may ' +
       'see customers) or an account id. `joinedFrom` and `joinedTo` are instants. `paging` is pages ' +
-      '(default, with a total, at most 10,000 rows deep) or prev-next. A name cannot be sorted by: ' +
+      '(default, with a total, at most 1,000,000 rows deep) or prev-next. A name cannot be sorted by: ' +
       'identity keeps it. Every view but `closed` leaves deleted accounts out. Personal data.',
   })
   @ApiQuery({ name: 'view', required: false, enum: POINTS_MEMBER_VIEWS })

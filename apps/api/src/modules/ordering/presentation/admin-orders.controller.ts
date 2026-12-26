@@ -165,7 +165,7 @@ export class AdminOrdersController {
     required: false,
     description:
       'Page mode (List paging: page numbers): the page from 1. The answer carries `total`, `page` ' +
-      'and `pageSize` and no cursor. page x pageSize may not pass 10,000 (`too-deep`); narrow the ' +
+      'and `pageSize` and no cursor. page x pageSize may not pass 1,000,000 (`too-deep`); narrow the ' +
       'filter instead. `pageSize`, `sort` and `direction` need `page`.',
   })
   @ApiQuery({ name: 'pageSize', required: false, description: '1 to 100; default 25.' })
@@ -186,7 +186,7 @@ export class AdminOrdersController {
     description:
       'The Market’s List paging setting, only with `page` (else 422 `needs-page`): `pages` answers ' +
       'the total, `prev-next` answers `hasNext` and no total. Default `pages`. Both stop at row ' +
-      '10,000 (`too-deep`); `hasNext` is false on the last reachable page.',
+      '1,000,000 (`too-deep`); `hasNext` is false on the last reachable page.',
   })
   @ApiQuery({
     name: 'paymentState',

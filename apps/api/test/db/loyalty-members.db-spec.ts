@@ -286,7 +286,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
       q: 'x',
       minPoints: '5',
       maxPoints: '4',
-      page: 1000,
+      page: 40_000,
       pageSize: 100,
     });
     expect(refused).toMatchObject({

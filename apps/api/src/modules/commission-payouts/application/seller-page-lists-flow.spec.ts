@@ -281,7 +281,7 @@ describe.each([['AU'], ['ZZ']] as const)('the seller page lists in market %s', (
       expect(await list({ cursor: 'nope' })).toMatchObject({
         error: { fields: [{ path: 'cursor', code: 'format' }] },
       });
-      expect(await list({ page: 101, pageSize: 100 })).toMatchObject({
+      expect(await list({ page: 10_001, pageSize: 100 })).toMatchObject({
         error: { fields: [{ path: 'page', code: 'too-deep' }] },
       });
       expect(await list({ minAmount: '9', maxAmount: '1' })).toMatchObject({

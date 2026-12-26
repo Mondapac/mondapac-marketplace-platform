@@ -185,7 +185,7 @@ describe.each(['AU', 'ZZ'] as const)('own-product.platform-search in market %s',
       unknown
     >);
     expect(!unknown.ok && unknown.error.code).toBe('validation.failed');
-    for (const page of [201, 1.5, 'abc', -1]) {
+    for (const page of [40_001, 1.5, 'abc', -1]) {
       const refused = await useCase.execute(contextOf('seller'), { page });
       expect(!refused.ok && refused.error.code).toBe('validation.failed');
     }

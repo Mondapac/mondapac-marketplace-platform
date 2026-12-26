@@ -439,8 +439,8 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         { page: 0 },
         { page: '2' },
         { paging: 'x' },
-        { page: 401, pageSize: 25 },
-        { page: 101, pageSize: 100, paging: 'prev-next' },
+        { page: 40_001, pageSize: 25 },
+        { page: 10_001, pageSize: 100, paging: 'prev-next' },
       ]) {
         expect([input, await t.query.execute(t.admin(), input)]).toMatchObject([
           input,
@@ -448,7 +448,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         ]);
       }
       // The deepest page that fits is served.
-      expect((await t.query.execute(t.admin(), { page: 400, pageSize: 25 })).ok).toBe(true);
+      expect((await t.query.execute(t.admin(), { page: 40_000, pageSize: 25 })).ok).toBe(true);
     });
 
     it('answers sellers.unavailable when the read fails, and never a partial page', async () => {

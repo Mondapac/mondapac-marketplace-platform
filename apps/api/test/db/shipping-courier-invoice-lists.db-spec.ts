@@ -242,7 +242,7 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       [{ issuedFrom: '2026-12-02', issuedTo: '2026-12-01' }, 'issuedTo', 'range'],
       [{ sort: 'fleet' }, 'sort', 'value'],
       [{ pageSize: 101 }, 'pageSize', 'range'],
-      [{ page: 101, pageSize: 100 }, 'page', 'too-deep'],
+      [{ page: 10_001, pageSize: 100 }, 'page', 'too-deep'],
     ] as const) {
       expect(await refused(query)).toEqual({
         code: 'validation.failed',

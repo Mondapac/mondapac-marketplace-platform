@@ -15,15 +15,15 @@ import {
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 import { CSV_BOM, csvLine } from '../products/products-csv';
 import {
-  OFFER_POST_REVIEWS_MAX_PAGE,
   OFFER_POST_REVIEWS_PAGE_MAX,
   OFFER_POST_REVIEWS_SORTS,
   type AdminOfferPostReviewsList,
 } from './admin-offer-post-reviews-list.use-case';
 
-/** Rows one export may hold: the rows the list's page read reaches (20 pages of 50). */
+const OFFER_POST_REVIEWS_EXPORT_MAX_PAGES = 20;
+/** Rows one export may hold (20 pages of 50); the list itself pages further. */
 export const OFFER_POST_REVIEWS_EXPORT_MAX_ROWS =
-  OFFER_POST_REVIEWS_PAGE_MAX * OFFER_POST_REVIEWS_MAX_PAGE;
+  OFFER_POST_REVIEWS_PAGE_MAX * OFFER_POST_REVIEWS_EXPORT_MAX_PAGES;
 export const OFFER_POST_REVIEWS_EXPORT_HEAD = [
   'post_review_id',
   'status',
@@ -128,7 +128,7 @@ export class AdminOfferPostReviewsExport extends UseCase<
       }
       rows.push(...read.value.items);
       if (!read.value.hasNext) break;
-      if (page >= OFFER_POST_REVIEWS_MAX_PAGE) {
+      if (page >= OFFER_POST_REVIEWS_EXPORT_MAX_PAGES) {
         return err({ code: 'batch.too-large', max: OFFER_POST_REVIEWS_EXPORT_MAX_ROWS });
       }
     }

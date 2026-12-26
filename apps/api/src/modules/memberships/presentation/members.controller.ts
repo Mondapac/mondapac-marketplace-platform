@@ -175,7 +175,7 @@ export class AdminMembersController {
       'Needs memberships.member.view. `q` is a part of the name (2 to 80 characters) or a member id; ' +
       'buyers are found by name only for an admin who may see customers. `untilFrom` and `untilTo` ' +
       'are instants; spend is in minor units. `paging` is pages (default, with a total, at most ' +
-      '10,000 rows deep) or prev-next. A name cannot be sorted by: it is kept by its owner. The rows ' +
+      '1,000,000 rows deep) or prev-next. A name cannot be sorted by: it is kept by its owner. The rows ' +
       'are personal data.',
   })
   @ApiQuery({ name: 'view', required: false, enum: MEMBER_LIST_VIEWS })

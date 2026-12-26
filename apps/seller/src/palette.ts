@@ -5,7 +5,7 @@ import {
   type PaletteEntry,
   type PaletteSettingsPage,
 } from '@mondapac/ui';
-import { sellerNav, sellerNavItems } from './nav.ts';
+import { sellerNav, sellerNavItems, type OpenBeforeApproval } from './nav.ts';
 import { settingEntries, settingsGroups } from './settings/settings-nav.ts';
 import { SOURCE_EDIT_PERMISSION } from './stock/types.ts';
 import { TEAM_INVITE_PERMISSION } from './team/types.ts';
@@ -82,19 +82,20 @@ export const sellerActions: readonly PaletteActionSpec[] = [
 ];
 
 /**
- * Every page, setting and action the keys allow. Before approval the menu holds only the setup
- * page (and the account pages), and so does the palette: settings need an approved seller.
+ * Every page, setting and action the keys allow. Before approval the palette holds
+ * the pages of the menu (`open`: what a waiting seller may prepare) and the account pages.
  */
 export function sellerPaletteEntries(
   accessState: 'pending' | 'approved' | 'rejected',
   permissionKeys: readonly string[],
   label: (key: string) => string,
+  open?: OpenBeforeApproval,
 ): readonly PaletteEntry[] {
   const approved = accessState === 'approved';
   return buildPaletteEntries({
     label,
     permissionKeys,
-    navItems: sellerNavItems(accessState, permissionKeys),
+    navItems: sellerNavItems(accessState, permissionKeys, open),
     settingsPages: approved
       ? settingsPages
       : accessState === 'rejected'

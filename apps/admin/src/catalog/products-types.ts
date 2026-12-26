@@ -1,6 +1,8 @@
 // The admin product list (catalog design 9.2b, GET catalog/admin/products): the answer, the query
 // and the per-viewer column choice. Ids, codes and names only; the API sends no price and no stock.
 
+import { MAX_PAGED_ROWS } from '@mondapac/ui';
+
 export const VIEW_PERMISSION = 'catalog.product.view';
 
 export const VIEWS = ['active', 'all', 'inactive'] as const;
@@ -92,7 +94,7 @@ export type ListPagingMode = 'pages' | 'prev-next';
 
 export const PAGE_SIZES = [25, 50, 100] as const;
 /** The rows past which the API refuses a page. */
-export const MAX_LIST_ROWS = 10_000;
+export const MAX_LIST_ROWS = MAX_PAGED_ROWS;
 
 /** The categories of GET catalog/categories (public tree, depth first). */
 export interface CategoryTree {
@@ -250,6 +252,9 @@ export const RETIRE_PERMISSION = 'catalog.platform-product.retire';
 
 /** Accepting that a product's tax differs from its category, as on the review page. */
 export const ACCEPT_TAX_PERMISSION = 'catalog.product.approve';
+
+/** Correcting the tax category of sellers' products; also the action its two-step code is for. */
+export const CORRECT_TAX_PERMISSION = 'catalog.tax-category.override';
 
 /** The most products one request names by id; more is chosen with "Select all in this filter". */
 export const BULK_MAX_IDS = 200;

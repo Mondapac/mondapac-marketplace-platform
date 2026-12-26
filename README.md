@@ -89,6 +89,10 @@ from their own server. Without a signing key (`BFF_CLIENT_ADDRESS_KEY_ID` and
 read shares one per-origin counter. This is accepted only on `*.localhost` hosts; a real host
 refuses to start without a key.
 
+The API takes a seller sign-up from the buyer site only under that key. Without one, on
+`*.localhost`, the sell page's form (`/sell`) therefore sends what the local seller panel's own
+sign-up form sends; it needs that panel in `SELLER_SIGN_IN_URLS` (`scripts\dev-local.bat` sets it).
+
 On one machine the default is what you want. Signing does not spread the load there, because the
 browser is `127.0.0.1` too, so every read still counts against one origin. Turn it on only to try
 the production path:

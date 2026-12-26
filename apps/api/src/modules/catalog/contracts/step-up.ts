@@ -19,6 +19,11 @@ export const CATALOG_SELLER_CATEGORY_EXCEPTION_STEP_UP = 'catalog.seller-categor
  * 10.1). Each code covers one stored draft on one version of the category tree (`taxDraftSubject`).
  */
 export const CATALOG_CATEGORY_TAX_STEP_UP = 'catalog.category-tax.change';
+/**
+ * Correcting the tax category of sellers' products (tax section PR 1.6). Each code covers one stored
+ * batch: its id, version and digest (`taxCorrectionSubject`).
+ */
+export const CATALOG_TAX_CORRECTION_STEP_UP = 'catalog.tax-category.override';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -67,6 +72,14 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // Tax section 1.3: spent by SetCategoryTaxRule and by CategoryMove, never checked on the route.
   {
     key: CATALOG_CATEGORY_TAX_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  // Tax section 1.6: spent by ProductTaxCorrectionConfirm, never checked on the route.
+  {
+    key: CATALOG_TAX_CORRECTION_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

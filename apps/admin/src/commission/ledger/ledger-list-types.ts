@@ -8,8 +8,8 @@ import { LEDGER_KINDS, type Ledger, type LedgerKind } from '../types.ts';
 export const PAGE_SIZES = [25, 50, 100] as const;
 /** Rows that can be ticked one by one for an export (the API takes up to 200 ids). */
 export const SELECTION_MAX = 200;
-/** The API stops page numbers at this row; deeper rows need a filter. */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 
 export const SORTS = ['recorded', 'occurred', 'amount'] as const;
 export type Sort = (typeof SORTS)[number];

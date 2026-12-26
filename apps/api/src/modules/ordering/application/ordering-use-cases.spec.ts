@@ -2051,13 +2051,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         ).toEqual(refused([{ path: 'paging', code: 'needs-page' }]));
       });
 
-      it('stops page numbers at row 10,000 and names the refusal', async () => {
-        expect(await list({ page: 400, pageSize: 25 })).toMatchObject({ ok: true });
-        expect(await list({ page: 401, pageSize: 25 })).toEqual(
+      it('stops page numbers at row 1,000,000 and names the refusal', async () => {
+        expect(await list({ page: 40_000, pageSize: 25 })).toMatchObject({ ok: true });
+        expect(await list({ page: 40_001, pageSize: 25 })).toEqual(
           refused([{ path: 'page', code: 'too-deep' }]),
         );
-        expect(await list({ page: 100, pageSize: 100 })).toMatchObject({ ok: true });
-        expect(await list({ page: 101, pageSize: 100 })).toEqual(
+        expect(await list({ page: 10_000, pageSize: 100 })).toMatchObject({ ok: true });
+        expect(await list({ page: 10_001, pageSize: 100 })).toEqual(
           refused([{ path: 'page', code: 'too-deep' }]),
         );
       });
@@ -3327,8 +3327,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await list(sellerA, { sort: 'total' })).toEqual(
           refused([{ path: 'sort', code: 'needs-page' }]),
         );
-        expect(await list(sellerA, { page: 400, pageSize: 25 })).toMatchObject({ ok: true });
-        expect(await list(sellerA, { page: 401, pageSize: 25 })).toEqual(
+        expect(await list(sellerA, { page: 40_000, pageSize: 25 })).toMatchObject({ ok: true });
+        expect(await list(sellerA, { page: 40_001, pageSize: 25 })).toEqual(
           refused([{ path: 'page', code: 'too-deep' }]),
         );
         expect(await list(sellerA, { page: 0 })).toEqual(

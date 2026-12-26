@@ -12313,6 +12313,58 @@
           "unavailable": "That didn’t work. Reload the page to see what was saved, then try again."
         }
       },
+      "correct-tax": {
+        "title": "Correct the tax category of {count, plural, one {# product} other {# products}}",
+        "title-one": "Correct the tax category of {name}",
+        "target": "New tax category",
+        "by-category": "Same as the product’s category",
+        "by-category-help": "Each product gets the tax category its own category gives.",
+        "by-category-help-one": "The product gets the tax category its category gives.",
+        "reason": "Reason",
+        "reason-help": "Required. 10 to 500 characters. The seller reads it in the product’s history, so leave out personal details.",
+        "loading": "Loading tax categories",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "continue": "Continue",
+        "back": "Back",
+        "close": "Close",
+        "confirm-title": "Correct {count, plural, one {# product} other {# products}}?",
+        "confirm-title-one": "Correct the tax category of {name}?",
+        "confirm": "Correct tax",
+        "group": "{count, plural, one {# product} other {# products}}: from {from} to {to}.",
+        "left-out": "{count, plural, one {# product is left out} other {# products are left out}}: {reasons}.",
+        "none": "{count, plural, one {This product cannot be corrected.} other {None of these products can be corrected.}}",
+        "effect-orders": "The new tax category counts for orders placed from now on. Orders already placed do not change.",
+        "effect-sellers": "{count, plural, one {The seller gets one email.} other {# sellers get one email each.}}",
+        "effect-differ": "{count, plural, one {# product will differ from its category. This is recorded as an accepted difference, with your reason.} other {# products will differ from their categories. This is recorded as accepted differences, with your reason.}}",
+        "effect-pending": "{count, plural, one {# product has a change waiting for review. Its seller must submit it again.} other {# products have changes waiting for review. Their sellers must submit them again.}}",
+        "code-note": "You will be asked for a two-step code next.",
+        "progress-title": "Correcting {count, plural, one {# product} other {# products}}",
+        "progress": "{n, number} of {count, plural, one {# product} other {# products}} handled.",
+        "progress-note": "You can close this window. The correction continues in the background.",
+        "goes-on": "The tax correction goes on in the background. Reload the list later to see it.",
+        "done": "{count, plural, one {# product corrected.} other {# products corrected.}}",
+        "skipped": "{count, number} skipped: {reasons}.",
+        "failed": "{count, plural, one {# product could not be corrected.} other {# products could not be corrected.}} Select the same products and try again. The ones already corrected are left out.",
+        "skip": {
+          "platform": "owned by Mondapac",
+          "not-published": "not published",
+          "unchanged": "already in this tax category",
+          "no-category-value": "in a product category that has no tax category set",
+          "changed": "changed since you confirmed",
+          "not-offered": "with a tax category that is no longer offered",
+          "other": "not corrected"
+        },
+        "error": {
+          "load": "Tax categories could not be loaded.",
+          "denied": "You don’t have access to correct tax.",
+          "second-admin": "Tax changes need a second admin in this market, and that step is not available yet.",
+          "expired": "The summary is out of date. Select Continue to make a new one.",
+          "conflict": "Another admin was changing the same products. Try again.",
+          "invalid": "Some of these products can’t be found. Close this and reload the page.",
+          "unavailable": "That didn’t work. Try again."
+        }
+      },
       "seller-platform": "Platform",
       "seller-unknown": "Unnamed seller",
       "unnamed": "Unnamed product",
@@ -12356,6 +12408,8 @@
         "menu": {
           "resume": "Activate",
           "pause": "Deactivate",
+          "tax-correct": "Correct tax…",
+          "tax-correct-help": "Give the products another tax category",
           "tax-accept": "Accept tax difference…",
           "tax-accept-help": "The products keep their own tax category",
           "tax-reopen": "End accepted tax difference…",
@@ -12486,7 +12540,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other products."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other products."
       },
       "actions": {
         "header": "Actions",
@@ -12496,6 +12550,7 @@
         "menu": {
           "open": "Open",
           "edit": "Edit",
+          "tax-correct": "Correct tax…",
           "pause": "Deactivate…",
           "resume": "Activate",
           "delete": "Delete…"
@@ -14297,8 +14352,11 @@
         },
         "fact": {
           "decision": "Decision",
-          "reason": "Reason"
+          "reason": "Reason",
+          "tax-category": "Tax category",
+          "tax-reason": "Why"
         },
+        "tax-change": "{from} to {to}",
         "who": {
           "seller": "The seller",
           "system": "Platform",
@@ -15618,7 +15676,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow-title": "Narrow the list to see more",
-        "narrow-body": "Page numbers stop at 10,000 customers. Search or filter to reach the rest."
+        "narrow-body": "Page numbers stop at 1,000,000 customers. Search or filter to reach the rest."
       },
       "group-subtitle": "{count, plural, one {# member} other {# members}} of {group}",
       "level-in-program": "{program}: {level}",
@@ -17020,7 +17078,7 @@
           "pages": "Pages",
           "page": "Page {page}",
           "narrow-title": "Narrow the list to see more",
-          "narrow-body": "Page numbers stop at 10,000 customers. Search or filter to reach the rest."
+          "narrow-body": "Page numbers stop at 1,000,000 customers. Search or filter to reach the rest."
         },
         "col": {
           "code": "Code",
@@ -17159,7 +17217,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow-title": "Narrow the list to see more",
-        "narrow-body": "Page numbers stop at 10,000 attributions. Search or filter to reach the rest."
+        "narrow-body": "Page numbers stop at 1,000,000 attributions. Search or filter to reach the rest."
       },
       "error": {
         "denied": "You don’t have access to customers.",
@@ -18218,6 +18276,9 @@
         },
         "category-tax": {
           "change": "change the tax for new products in a category"
+        },
+        "tax-category": {
+          "override": "correct the tax category of these products"
         }
       },
       "storefront": {
@@ -27873,7 +27934,7 @@
     "saved": "Saved.",
     "paging": {
       "label": "List paging",
-      "help": "Page numbers show the total and let people jump to a page, up to the first 10,000 rows. Previous and next works for any length and is used when this setting cannot be read.",
+      "help": "Page numbers show the total and let people jump to a page, up to the first 1,000,000 rows. Previous and next works for any length and is used when this setting cannot be read.",
       "option": {
         "pages": "Page numbers",
         "prev-next": "Previous and next"
@@ -28612,7 +28673,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow-title": "Narrow the list to see more",
-      "narrow-body": "Only the first 10,000 requests can be paged through. Add a filter to see the rest."
+      "narrow-body": "Only the first 1,000,000 requests can be paged through. Add a filter to see the rest."
     },
     "bulk": {
       "region": "Bulk actions",
@@ -29345,7 +29406,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow": "Narrow the list to see more.",
-      "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+      "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
     },
     "saved": {
       "manage-link": "Manage filters",
@@ -32935,7 +32996,7 @@
         "title": "List paging",
         "about": "How lists move between pages, in the admin and seller panels.",
         "good": [
-          "Page numbers work up to the first 10,000 rows; Previous and next works for any length."
+          "Page numbers work up to the first 1,000,000 rows; Previous and next works for any length."
         ],
         "related": []
       },
