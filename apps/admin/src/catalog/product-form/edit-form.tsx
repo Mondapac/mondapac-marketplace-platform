@@ -11,7 +11,6 @@ import {
   FOOD_FIELDS,
   isFoodFactsField,
   LoadError,
-  Select,
   TaxCategoryField,
   TextAreaField,
   TextField,
