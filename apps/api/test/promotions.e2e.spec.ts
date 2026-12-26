@@ -10,7 +10,7 @@ import { EditOwnPromotion } from '../src/modules/promotions/application/use-case
 import { EditPromotion } from '../src/modules/promotions/application/use-cases/edit-promotion.use-case';
 import { ListSellerCampaigns } from '../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { PreviewSellerPayout } from '../src/modules/promotions/application/use-cases/preview-seller-payout.use-case';
-import { ListFreeShippingThresholds } from '../src/modules/promotions/application/use-cases/list-free-shipping-thresholds.use-case';
+import { ViewFreeDeliverySettings } from '../src/modules/promotions/application/use-cases/view-free-delivery-settings.use-case';
 import { ListOwnPromotions } from '../src/modules/promotions/application/use-cases/list-own-promotions.use-case';
 import { CountReviewQueue } from '../src/modules/promotions/application/use-cases/count-review-queue.use-case';
 import { ExportReviewQueue } from '../src/modules/promotions/application/use-cases/export-review-queue.use-case';
@@ -77,7 +77,7 @@ import { ResumeOwnPromotion } from '../src/modules/promotions/application/use-ca
 import { ResumePromotion } from '../src/modules/promotions/application/use-cases/resume-promotion.use-case';
 import { SetCoFundingOptIn } from '../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from '../src/modules/promotions/application/use-cases/set-first-order-settings.use-case';
-import { SetFreeShippingThreshold } from '../src/modules/promotions/application/use-cases/set-free-shipping-threshold.use-case';
+import { SetFreeDeliverySettings } from '../src/modules/promotions/application/use-cases/set-free-delivery-settings.use-case';
 import { SetPromotionBudget } from '../src/modules/promotions/application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from '../src/modules/promotions/application/use-cases/view-first-order-settings.use-case';
@@ -125,6 +125,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.code-taken': 409,
     'promotions.own-account': 409,
     'promotions.apology-decided': 409,
+    'promotions.free-delivery-changed': 409,
     'promotions.gift-coupon-decided': 409,
     'promotions.approver-is-requester': 409,
     'promotions.invalid-state': 409,
@@ -188,8 +189,8 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['decide-review', DecidePromotionReview],
     ['view-first-order', ViewFirstOrderSettings],
     ['set-first-order', SetFirstOrderSettings],
-    ['list-thresholds', ListFreeShippingThresholds],
-    ['set-threshold', SetFreeShippingThreshold],
+    ['view-free-delivery', ViewFreeDeliverySettings],
+    ['set-free-delivery', SetFreeDeliverySettings],
     ['preview', PreviewQuote],
     ['form-options', ViewPromotionFormOptions],
     ['create-own', CreateOwnPromotion],
@@ -1140,24 +1141,45 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
 
     next = ok({
       currency: 'AUD',
-      defaultThresholdMinor: 5000n,
-      zones: [{ zoneCode: 'remote', thresholdMinor: 12000n }],
+      version: 3,
+      enabled: true,
+      waitingFor: 'tax-ruling',
+      mode: 'WHOLE_CART',
+      defaultMinor: 9900n,
+      sellerDefaultMinor: 5000n,
+      zones: [{ id: 'x', zoneCode: 'remote', thresholdMinor: 12000n }],
+      sellers: [],
+      areas: [{ code: 'remote', names: { en: 'Remote' }, region: 'QLD', deliveryEnabled: false }],
     });
-    const thresholds = await call('admin', 'get', '/promotions/admin/free-shipping', session);
-    expect(thresholds.body).toEqual({
+    const answer = {
       currency: 'AUD',
-      defaultThresholdMinor: '5000',
+      version: 3,
+      enabled: true,
+      waitingFor: 'tax-ruling',
+      mode: 'WHOLE_CART',
+      defaultMinor: '9900',
+      sellerDefaultMinor: '5000',
       zones: [{ zoneCode: 'remote', thresholdMinor: '12000' }],
+      sellers: [],
+      areas: [{ code: 'remote', names: { en: 'Remote' }, region: 'QLD', deliveryEnabled: false }],
+    };
+    const route = '/promotions/admin/free-delivery';
+    expect((await call('admin', 'get', route, session)).body).toEqual(answer);
+    const change = {
+      expectedVersion: 2,
+      enabled: true,
+      zones: [{ zoneCode: 'remote', thresholdMinor: '12000' }],
+    };
+    expect((await call('admin', 'put', route, session, change)).body).toEqual(answer);
+    expect(calls.at(-1)).toEqual({ name: 'set-free-delivery', input: change });
+    // The tax ruling is no field of this route.
+    const before = calls.length;
+    const refused = await call('admin', 'put', route, session, {
+      ...change,
+      gstRulingConfirmed: true,
     });
-    next = ok({ zoneCode: 'remote', thresholdMinor: 12000n });
-    const set = await call('admin', 'put', '/promotions/admin/free-shipping/remote', session, {
-      thresholdMinor: '12000',
-    });
-    expect(set.body).toEqual({ zoneCode: 'remote', thresholdMinor: '12000' });
-    expect(calls.at(-1)).toEqual({
-      name: 'set-threshold',
-      input: { zoneCode: 'remote', thresholdMinor: '12000' },
-    });
+    expect(refused.status).toBe(400);
+    expect(calls).toHaveLength(before);
   });
 
   it('previews a quote for an admin', async () => {

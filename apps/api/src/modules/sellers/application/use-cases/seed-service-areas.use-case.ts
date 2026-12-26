@@ -16,7 +16,7 @@ import type {
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { ServiceAreaFleetsSeeded, ServiceAreaSeeded } from '../../domain/audit';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
-import { areaTargetId } from '../service-areas/area-target-id';
+import { areaTargetId } from '../../../../platform/market-config/area-target-id';
 
 export interface SeedServiceAreasResult {
   /** Areas this run inserted; 0 when the Market's store already had areas. */

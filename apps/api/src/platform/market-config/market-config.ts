@@ -2456,7 +2456,7 @@ const marketSchema = z
         lineDiscountCapBps: z.number().int().min(1).max(10000),
         sellerMaxDiscountBps: z.number().int().min(1).max(10000),
         platformBudgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-        freeShippingThresholdMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        freeShippingThresholdMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({

@@ -152,9 +152,15 @@ export class PrismaShippingThresholdRepository implements ShippingThresholdRepos
 const toMode = (row: {
   readonly mode: string;
   readonly sellerDefaultMinor: bigint;
+  readonly enabled: boolean;
+  readonly defaultThresholdMinor: bigint | null;
+  readonly version: number;
 }): FreeShippingModeRecord => ({
   mode: row.mode as FreeShippingMode,
   sellerDefaultMinor: row.sellerDefaultMinor,
+  enabled: row.enabled,
+  defaultThresholdMinor: row.defaultThresholdMinor,
+  version: row.version,
 });
 
 const toSellerThreshold = (row: {
@@ -215,6 +221,9 @@ export class PrismaFreeShippingModeRepository implements FreeShippingModeReposit
           tenantId: market.tenantId,
           mode: record.mode,
           sellerDefaultMinor: record.sellerDefaultMinor,
+          enabled: record.enabled,
+          defaultThresholdMinor: record.defaultThresholdMinor,
+          version: record.version,
           updatedAt: toDate(at),
           updatedByAccountId: by,
         },
@@ -233,6 +242,9 @@ export class PrismaFreeShippingModeRepository implements FreeShippingModeReposit
     const data = {
       mode: record.mode,
       sellerDefaultMinor: record.sellerDefaultMinor,
+      enabled: record.enabled,
+      defaultThresholdMinor: record.defaultThresholdMinor,
+      version: record.version,
       updatedAt: toDate(at),
       updatedByAccountId: by,
     };

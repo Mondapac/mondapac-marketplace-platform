@@ -527,6 +527,7 @@
   "(shell)/settings/languages": ["identity.role", "languages"],
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
   "(shell)/settings/promotions": [
+    "confirm-remove",
     "customers.seller-picker",
     "promotions.unavailable",
     "promotionsSettings"
