@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import { NestedUnitOfWorkError } from '../../unit-of-work/errors';
 import { defaultFingerprint } from './edited-text';
 import {
   mailTextAttention,
@@ -91,6 +92,14 @@ describe.each(['AU', 'ZZ'])('the edited mail texts in force in Market %s', (code
     expect(await subjectOf(texts)).toBeNull();
     expect(reads).toHaveLength(1);
     time = RETRY;
+    expect(await subjectOf(texts)).toBe('Ours');
+  });
+
+  it('does not let a caller inside a unit of work take the edits from the next mail', async () => {
+    failure = new NestedUnitOfWorkError();
+    const texts = reader();
+    expect(await subjectOf(texts)).toBeNull();
+    failure = null;
     expect(await subjectOf(texts)).toBe('Ours');
   });
 
