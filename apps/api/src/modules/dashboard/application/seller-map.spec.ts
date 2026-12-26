@@ -43,9 +43,12 @@ const ACCESS = 'identity.seller-access.view' as PermissionKey;
 const ORDERS = 'ordering.order.view' as PermissionKey;
 const MONEY = 'commission-payouts.settlement.view' as PermissionKey;
 const DETAILS = 'sellers.business-details.view' as PermissionKey;
+const PRODUCTS = 'catalog.product.view' as PermissionKey;
 const PAGE = [SELLERS, ACCESS] as const;
-const ALL = [...PAGE, ORDERS, MONEY, DETAILS] as const;
+const ALL = [...PAGE, ORDERS, MONEY, DETAILS, PRODUCTS] as const;
 const SINCE = Temporal.Instant.from('2026-12-01T00:00:00Z');
+const NOW = Temporal.Instant.from('2026-12-20T01:00:00Z');
+const BREAK_END = Temporal.Instant.from('2026-12-27T14:00:00Z');
 const CURRENCIES: Record<string, string> = { AU: 'AUD', ZZ: 'JPY' };
 const COUNTRY = { region: null, area: null };
 const id = <T extends string>(n: number): Id<T> => {
@@ -102,6 +105,9 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
   let asked: string[];
   let broken: Set<string>;
   let hang: boolean;
+  /** By seller; a seller that is not named has one active Offer, and no break. */
+  let offers: Map<string, number>;
+  let breaks: Map<string, object>;
   let limits: { sellerIds: readonly string[]; postcode: string | null; list: unknown }[];
 
   beforeEach(() => {
@@ -112,6 +118,8 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     asked = [];
     broken = new Set();
     hang = false;
+    offers = new Map();
+    breaks = new Map();
     limits = [];
   });
 
@@ -198,7 +206,24 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
           limits.push(input);
           return Promise.resolve(ok({ filename: 'sellers.csv' }));
         },
+        storeBreaksOf: (_context: CallContext, ids: readonly string[]) => {
+          asked.push('breaks');
+          return Promise.resolve(
+            broken.has('breaks')
+              ? err({ code: 'sellers.unavailable' })
+              : ok(new Map(ids.map((one) => [one, breaks.get(one) ?? { kind: 'none' }]))),
+          );
+        },
       },
+      catalog: {
+        activeOfferCounts: (_context: CallContext, ids: readonly string[]) => {
+          asked.push('offers');
+          return broken.has('offers')
+            ? Promise.reject(new Error('down'))
+            : Promise.resolve(ok(new Map(ids.map((one) => [one, offers.get(one) ?? 1]))));
+        },
+      },
+      clock: { now: () => NOW },
       reporting: {
         resolvePeriod: () => ok(range.value),
         marketplaceSellerOrders: () => part('orders', { ordersPaid: orders, marketHasSold }),
@@ -227,7 +252,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
   const open = async (keys: readonly PermissionKey[], postcode = place.inArea[0]) => {
     const out = await setUp(keys).open.execute(admin, {
       period: '30d',
-      postcode,
+      at: { postcode },
       activityId: null,
       page: 1,
     });
@@ -251,6 +276,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       region: null,
       area: null,
       name: code === 'AU' ? 'Australia' : 'Zedland',
+      box: expect.any(Array) as number[],
     });
     expect(body.selling).toBe('known');
     expect(body.rowKind).toBe('region');
@@ -296,6 +322,11 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     if (place.poBox !== null) add(place.poBox, 1, 300n);
     const body = await view(ALL, { region: place.region, area: place.area });
     expect(body.scope).toMatchObject({ level: 'area', name: 'The area' });
+    const [west, south, east, north] = body.scope.box!;
+    for (const { centre } of body.postcodes!) {
+      const [lng, lat] = centre!;
+      expect(lng >= west && lng <= east && lat >= south && lat <= north).toBe(true);
+    }
     expect(body.postcodes!.map((one) => [one.postcode, one.counts.approved])).toEqual(
       [...place.inArea].sort().map((postcode) => [postcode, postcode === place.inArea[0] ? 2 : 3]),
     );
@@ -392,7 +423,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       await expect(
         openOne.execute(admin, {
           period: '30d',
-          postcode: place.inArea[0],
+          at: { postcode: place.inArea[0] },
           activityId: null,
           page: 1,
         }),
@@ -405,12 +436,112 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       await expect(
         openOne.execute(admin, {
           period: '30d',
-          postcode: place.inArea[0],
+          at: { postcode: place.inArea[0] },
           activityId: null,
           page: 1,
         }),
       ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
       expect(asked).toEqual([]);
+    });
+  });
+
+  /** Six sellers of one postcode that do not sell: one of each reason, one unreadable, and two at once. */
+  function addReasons() {
+    const from = sellers.length;
+    add(place.inArea[0], 6);
+    const [noProduct, paused, recent, , unreadable, two] = sellers.slice(from);
+    offers.set(noProduct!.sellerId, 0);
+    const onBreak = { kind: 'break', zone: 'Australia/Brisbane', break: { until: BREAK_END } };
+    breaks.set(paused!.sellerId, onBreak);
+    breaks.set(two!.sellerId, onBreak);
+    breaks.set(unreadable!.sellerId, { kind: 'unreadable' });
+    const yesterday = NOW.subtract({ hours: 24 });
+    sellers = sellers.map((one) =>
+      one === recent || one === two ? { ...one, since: yesterday } : one,
+    );
+  }
+
+  describe('why sellers are not selling', () => {
+    it('gives each seller one reason, and they add up to the figure', async () => {
+      add(place.inArea[0], 2, 100n);
+      add(place.inArea[1], 1, 0n, 'suspended');
+      addReasons();
+      const body = await view(ALL);
+      expect(body.total.counts.notSelling).toBe(6);
+      expect(body.whyNotSelling).toEqual({
+        status: 'ok',
+        noProduct: 1,
+        noOrder: 1,
+        paused: 2,
+        recent: 1,
+        unknown: 1,
+      });
+    });
+
+    it('follows the activity filter and the scope, as the figure does', async () => {
+      addReasons();
+      add(place.outside, 2);
+      sellers = sellers.map((one, at) => ({ ...one, inActivity: at === 0 || at >= 6 }));
+      const why = { status: 'ok', noProduct: 1, noOrder: 0, paused: 0, recent: 0, unknown: 0 };
+      const body = await view(ALL, { region: place.region, area: place.area });
+      expect(body.total.counts.notSelling).toBe(1);
+      expect(body.whyNotSelling).toEqual(why);
+      expect((await view(ALL)).whyNotSelling).toEqual({ ...why, noOrder: 2 });
+    });
+
+    it('says nothing about products without their key, and does not ask', async () => {
+      addReasons();
+      const body = await view(ALL.filter((key) => key !== PRODUCTS));
+      expect(body.whyNotSelling).toEqual({
+        status: 'ok',
+        noProduct: null,
+        noOrder: null,
+        paused: 2,
+        recent: 1,
+        unknown: 3,
+      });
+      expect(asked).not.toContain('offers');
+    });
+
+    it.each(['offers', 'breaks'])('guesses no reason when the %s cannot be read', async (part) => {
+      addReasons();
+      broken = new Set([part]);
+      const body = await view(ALL);
+      expect(body.total.counts.notSelling).toBe(6);
+      expect(body.whyNotSelling).toMatchObject({ status: 'error', noProduct: null, noOrder: null });
+      const opened = await open(ALL);
+      expect(opened.reasonsRead).toBe(false);
+      expect(opened.sellers.every(({ reason }) => reason === null)).toBe(true);
+    });
+
+    it('is not asked while nobody can be called not selling', async () => {
+      addReasons();
+      expect((await view([...PAGE, PRODUCTS])).whyNotSelling).toBeNull();
+      marketHasSold = false;
+      expect((await view(ALL)).whyNotSelling).toBeNull();
+      expect(asked).not.toContain('offers');
+      expect(asked).not.toContain('breaks');
+    });
+
+    it('names the reason of each seller of an opened postcode', async () => {
+      add(place.inArea[0], 1, 100n);
+      addReasons();
+      const body = await open(ALL);
+      expect(body.reasonsRead).toBe(true);
+      expect(body.sellers.map(({ reason }) => reason)).toEqual([
+        null,
+        'no-product',
+        'paused',
+        'recent',
+        'no-order',
+        null,
+        'paused',
+      ]);
+      expect(body.sellers[2]).toMatchObject({
+        pausedUntil: '2026-12-27T14:00:00Z',
+        pausedZone: 'Australia/Brisbane',
+      });
+      expect(body.sellers[1]).toMatchObject({ pausedUntil: null, pausedZone: null });
     });
   });
 
@@ -435,7 +566,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       await expect(
         openOne.execute(context, {
           period: '30d',
-          postcode: place.inArea[0],
+          at: { postcode: place.inArea[0] },
           activityId: null,
           page: 1,
         }),
@@ -550,8 +681,31 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         expect.objectContaining({ storeName: 'Shop 00', status: 'selling', orders: 1 }),
         expect.objectContaining({ storeName: 'Shop 01', status: 'not-selling', orders: 0 }),
       ]);
-      // The names are read last, so that the audit row belongs to an answer that goes out.
-      expect(asked.at(-1)).toBe('names');
+      // The orders and sales come first, so that the audit row belongs to an answer that goes out.
+      expect(asked.slice(0, 3)).toEqual(['orders', 'sales', 'names']);
+    });
+
+    it('opens the postcode of a seller, and says when it has none', async () => {
+      add(place.inArea[1], 2);
+      add(null, 1);
+      const find = (sellerId: string) =>
+        setUp(ALL).open.execute(admin, {
+          period: '30d',
+          at: { sellerId },
+          activityId: null,
+          page: 1,
+        });
+      const found = await find(sellers[0]!.sellerId);
+      if (!found.ok) throw new Error(found.error.code);
+      expect(found.value).toMatchObject({ postcode: place.inArea[1], sellerCount: 2 });
+      asked = [];
+      const missing = {
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'sellerId', code: 'not-on-map' }] },
+      };
+      expect(await find(sellers[2]!.sellerId)).toEqual(missing);
+      expect(await find(id(0xdead))).toEqual(missing);
+      expect(asked).toEqual(['sellers', 'sellers']);
     });
 
     it('leaves out orders and money without their keys', async () => {
@@ -578,6 +732,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
   describe('the Sellers list by the filters of the map', () => {
     const NONE: MapSellerFilter = {
       status: null,
+      reason: null,
       region: null,
       area: null,
       selection: null,
@@ -644,6 +799,25 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       );
     });
 
+    it('opens exactly the sellers of each reason, in every scope', async () => {
+      addEverywhere();
+      addReasons();
+      const { region, area } = place;
+      for (const scope of [COUNTRY, { region, area: null }, { region, area }]) {
+        const why = (await view(ALL, scope)).whyNotSelling!;
+        const status = 'not-selling' as const;
+        expect(why.noProduct).toBe(1);
+        expect(await count({ ...scope, status, reason: 'no-product' })).toBe(why.noProduct);
+        expect(await count({ ...scope, status, reason: 'no-order' })).toBe(why.noOrder);
+        expect(await count({ ...scope, status, reason: 'paused' })).toBe(why.paused);
+        expect(await count({ ...scope, status, reason: 'recent' })).toBe(why.recent);
+      }
+      const paused = { status: 'not-selling', reason: 'paused' } as const;
+      expect(await count(paused, [...PAGE, ORDERS])).toBeGreaterThan(0);
+      broken = new Set(['breaks']);
+      expect(await ask(ALL, paused)).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+    });
+
     it('passes the list on, and the postcode to audit', async () => {
       add(place.inArea[0], 2);
       const out = await ask(ALL, { postcode: place.inArea[0], status: 'approved' });
@@ -670,6 +844,8 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         [ALL.filter((key) => key !== ORDERS), { status: 'selling' }],
         [ALL.filter((key) => key !== ORDERS), { status: 'not-selling' }],
         [ALL.filter((key) => key !== DETAILS), { postcode: place.inArea[0] }],
+        [ALL.filter((key) => key !== PRODUCTS), { status: 'not-selling', reason: 'no-product' }],
+        [ALL.filter((key) => key !== PRODUCTS), { status: 'not-selling', reason: 'no-order' }],
       ];
       for (const [keys, filter] of cases) {
         await expect(ask(keys, filter)).resolves.toEqual(DENIED);
@@ -716,6 +892,8 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
         regionLabel: expect.any(String) as string,
         postcodeLabel: expect.any(String) as string,
         statuses: ['selling', 'not-selling', 'approved', 'waiting', 'suspended'],
+        reasons: ['no-product', 'no-order', 'paused', 'recent'],
+        mapboxEnabled: expect.any(Boolean) as boolean,
       });
       expect((every as { regions: readonly object[] }).regions).toContainEqual({
         code: place.region,
@@ -724,7 +902,9 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       expect(await offered(PAGE)).toMatchObject({
         postcodeLabel: null,
         statuses: ['approved', 'waiting', 'suspended'],
+        reasons: [],
       });
+      expect(await offered([...PAGE, ORDERS])).toMatchObject({ reasons: ['paused', 'recent'] });
       expect(await offered([SELLERS])).toEqual({ code: 'access.denied' });
       expect(asked).toEqual([]);
       const none = setUp(ALL, { of: () => Promise.resolve(null) });

@@ -20,6 +20,9 @@ export const MAP_STATUSES = [
   'suspended',
 ] as const;
 export type MapStatus = (typeof MAP_STATUSES)[number];
+/** Why an approved seller is not selling: each has at most one reason. */
+export const MAP_REASONS = ['no-product', 'no-order', 'paused', 'recent'] as const;
+export type MapReason = (typeof MAP_REASONS)[number];
 export const MAP_SELECTIONS = ['outside-areas', 'not-on-map'] as const;
 export type MapSelection = (typeof MAP_SELECTIONS)[number];
 /** The days Selling looks at when none are chosen, as on the map. */
@@ -31,12 +34,21 @@ export const isMapStatus = (value: unknown): value is MapStatus =>
   (MAP_STATUSES as readonly unknown[]).includes(value);
 export const isMapSelection = (value: unknown): value is MapSelection =>
   (MAP_SELECTIONS as readonly unknown[]).includes(value);
+export const isMapReason = (value: unknown): value is MapReason =>
+  (MAP_REASONS as readonly unknown[]).includes(value);
 /** The statuses that depend on paid orders, so on a period. */
 export const asksWhoSells = (status: string | undefined): boolean =>
   status === 'selling' || status === 'not-selling';
 
 /** The fields of the list's filters that only the seller map can answer. */
-export const MAP_FIELDS = ['mapStatus', 'region', 'selection', 'postcode', 'period'] as const;
+export const MAP_FIELDS = [
+  'mapStatus',
+  'reason',
+  'region',
+  'selection',
+  'postcode',
+  'period',
+] as const;
 export type MapField = (typeof MAP_FIELDS)[number];
 export type MapFilters = Partial<Record<MapField, string>>;
 
@@ -47,17 +59,23 @@ export interface MapFilterOptions {
   /** Null when the admin may not see postcodes. */
   readonly postcodeLabel: string | null;
   readonly statuses: readonly string[];
+  /** The reasons this admin may ask for; the ones about products need their own key. */
+  readonly reasons: readonly string[];
+  /** The Market's switch for the street map of the map page. */
+  readonly mapboxEnabled: boolean;
 }
 
 /** The map part of a list's filters; the period only beside a status that depends on it. */
 export function mapFiltersOf(filters: MapFilters): MapFilters {
-  const { mapStatus, region, selection, postcode, period } = filters;
+  const { mapStatus, reason, region, selection, postcode, period } = filters;
   return {
     ...(mapStatus === undefined ? {} : { mapStatus }),
     ...(region === undefined ? {} : { region }),
     ...(selection === undefined ? {} : { selection }),
     ...(postcode === undefined ? {} : { postcode }),
     ...(period === undefined || !asksWhoSells(mapStatus) ? {} : { period }),
+    // A reason is only about sellers that are not selling.
+    ...(reason === undefined || mapStatus !== 'not-selling' ? {} : { reason }),
   };
 }
 
@@ -75,10 +93,11 @@ export function rangeOf(period: string): { readonly from: string; readonly to: s
 
 /** The `map` part of the request body. */
 export function mapBody(filters: MapFilters): Record<string, string> {
-  const { mapStatus, region, selection, postcode, period } = mapFiltersOf(filters);
+  const { mapStatus, reason, region, selection, postcode, period } = mapFiltersOf(filters);
   const range = period === undefined ? null : rangeOf(period);
   return {
     ...(mapStatus === undefined || mapStatus === ANY_MAP_STATUS ? {} : { status: mapStatus }),
+    ...(reason === undefined ? {} : { reason }),
     ...(region === undefined ? {} : { region }),
     ...(selection === undefined ? {} : { selection }),
     ...(postcode === undefined ? {} : { postcode }),
@@ -95,7 +114,8 @@ const matching = (value: Param, pattern: RegExp): string | undefined =>
 /**
  * The filters a link of the seller map opens the Sellers list with:
  * `/sellers?map=selling&region=QLD&area=greater-brisbane&place=not-on-map&period=7d` (or
- * `period=custom&from=&to=`). `map` is required, `any` for every status. There is no `postcode`: see
+ * `period=custom&from=&to=`), and `why=no-product` beside `map=not-selling`. `map` is required, `any`
+ * for every status. There is no `postcode`: see
  * `keepPostcode`. A value that is not known is left out.
  */
 export function mapFiltersFromAddress(
@@ -105,7 +125,7 @@ export function mapFiltersFromAddress(
   if (!isMapStatus(mapStatus)) return {};
   const region = matching(params['region'], REGION);
   const areaCode = matching(params['area'], AREA);
-  const { place, from, to, period } = params;
+  const { place, from, to, period, why } = params;
   const range =
     period === 'custom' && typeof from === 'string' && typeof to === 'string'
       ? rangeValue(from, to)
@@ -119,6 +139,7 @@ export function mapFiltersFromAddress(
     ...mapFiltersOf({
       mapStatus,
       ...(region === undefined ? {} : { region }),
+      ...(isMapReason(why) ? { reason: why } : {}),
       ...(isMapSelection(place) ? { selection: place } : {}),
       ...(days === undefined ? {} : { period: days }),
     }),
@@ -129,6 +150,7 @@ export function mapFiltersFromAddress(
 const HANDOFF_KEY = 'mp-sellers-postcode';
 /** A postcode left by a link that never opened is not picked up later. */
 const HANDOFF_MS = 60_000;
+let expiry: ReturnType<typeof setTimeout> | undefined;
 
 /** This tab's own storage; null where the browser refuses it. */
 function tabStorage(): Storage | null {
@@ -146,6 +168,9 @@ function tabStorage(): Storage | null {
 export function keepPostcode(postcode: string, now: number = Date.now()): void {
   try {
     tabStorage()?.setItem(HANDOFF_KEY, JSON.stringify({ postcode, at: now }));
+    // The page did not open: nothing stays behind.
+    clearTimeout(expiry);
+    expiry = setTimeout(forgetPostcode, HANDOFF_MS);
   } catch {
     // No storage: the list opens without the postcode, and its chips show that.
   }
@@ -165,5 +190,14 @@ export function takePostcode(now: number = Date.now()): string | undefined {
       : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** Drops a postcode that no list took: when any other page opens, and at sign-out. */
+export function forgetPostcode(): void {
+  try {
+    tabStorage()?.removeItem(HANDOFF_KEY);
+  } catch {
+    // No storage: nothing was kept.
   }
 }

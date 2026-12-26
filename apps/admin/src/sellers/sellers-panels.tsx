@@ -20,6 +20,7 @@ import {
   MAP_STATUSES,
   POSTCODE_MAX,
   asksWhoSells,
+  isMapReason,
   isMapStatus,
   rangeOf,
   type MapFilterOptions,
@@ -40,13 +41,18 @@ import { KINDS, isStateTab, type Tab } from './types.ts';
 
 /**
  * The map filters of the applied values; the default period is left out, like any default. A period
- * alone asks who sold in it, unless its row only stayed behind when the status was removed.
+ * alone asks who sold in it, and a reason alone who is not selling for it, unless its row only stayed
+ * behind when the status was removed.
  */
 function mapValues(applied: Readonly<Record<string, string>>, hadStatus: boolean): Filters {
   const values =
-    !hadStatus && applied['period'] !== undefined && applied['mapStatus'] === undefined
-      ? { ...applied, mapStatus: 'selling' }
-      : applied;
+    hadStatus || applied['mapStatus'] !== undefined
+      ? applied
+      : applied['reason'] !== undefined
+        ? { ...applied, mapStatus: 'not-selling' }
+        : applied['period'] !== undefined
+          ? { ...applied, mapStatus: 'selling' }
+          : applied;
   return Object.fromEntries(
     MAP_FIELDS.flatMap((field) => {
       const value = values[field]?.trim() ?? '';
@@ -75,6 +81,7 @@ export function useMapWords() {
   return {
     period,
     status: (value: string): string => (isMapStatus(value) ? t(`map-status.${value}`) : value),
+    reason: (value: string): string => (isMapReason(value) ? t(`reason.${value}`) : value),
     selection: (value: string): string => {
       const known = MAP_SELECTIONS.find((selection) => selection === value);
       return known === undefined ? value : t(`selection.${known}`);
@@ -153,6 +160,11 @@ export function SellersFilterPanel({
                       ? [current.period]
                       : []),
                   ].map((value) => ({ value, label: words.period(value) })),
+                },
+                {
+                  id: 'reason',
+                  label: t('name.reason'),
+                  options: map.reasons.map((value) => ({ value, label: words.reason(value) })),
                 },
               ]
             : []),

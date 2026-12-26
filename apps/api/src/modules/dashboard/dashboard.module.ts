@@ -14,8 +14,10 @@ import {
   type CatalogIndexFacade,
   CATALOG_CATEGORY_PROPOSAL_DECIDE,
   CATALOG_PRODUCT_VIEW,
+  CATALOG_SELLER_OFFERS_FACADE,
   CATALOG_WORK_QUEUE_FACADE,
   CatalogModule,
+  type CatalogSellerOffersFacade,
   type CatalogWorkQueueFacade,
 } from '../catalog';
 import {
@@ -732,6 +734,8 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           SELLER_MAP_SOURCE,
           SELLERS_FACADE,
           REPORTING_KPI_FACADE,
+          CATALOG_SELLER_OFFERS_FACADE,
+          CLOCK,
         ],
         useFactory: (
           gate: UseCaseGate,
@@ -739,8 +743,18 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           source: SellerMapSource,
           sellers: SellersFacade,
           reporting: ReportingKpiFacade,
+          catalog: CatalogSellerOffersFacade,
+          clock: Clock,
         ) =>
-          new type(gate, { viewer, source, sellers, reporting, timeoutMs: SELLER_MAP_TIMEOUT_MS }),
+          new type(gate, {
+            viewer,
+            source,
+            sellers,
+            reporting,
+            catalog,
+            clock,
+            timeoutMs: SELLER_MAP_TIMEOUT_MS,
+          }),
       }),
     ),
     {

@@ -163,10 +163,26 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
 
   it('takes a typed postcode with spaces and small letters, and the page', async () => {
     await post(POSTCODE, { postcode: ' zz1 9aa ', page: 3, period: '7d' }).expect(403);
-    expect(calls).toEqual([{ period: '7d', activityId: null, postcode: 'ZZ19AA', page: 3 }]);
+    expect(calls).toEqual([
+      { period: '7d', activityId: null, at: { postcode: 'ZZ19AA' }, page: 3 },
+    ]);
   });
 
-  const NO_FILTER = { status: null, region: null, area: null, selection: null, postcode: null };
+  it('takes a seller in place of a postcode', async () => {
+    await post(POSTCODE, { sellerId: ACTIVITY }).expect(403);
+    expect(calls).toEqual([
+      { period: '30d', activityId: null, at: { sellerId: ACTIVITY }, page: 1 },
+    ]);
+  });
+
+  const NO_FILTER = {
+    status: null,
+    reason: null,
+    region: null,
+    area: null,
+    selection: null,
+    postcode: null,
+  };
 
   it('splits the body of the Sellers list from the filters of the map', async () => {
     const list = { view: 'all', q: 'sho', activityId: ACTIVITY, sort: 'name', page: 2 };
@@ -175,12 +191,19 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     await post(LIST, { ...list, ...area, map }).expect(403);
     await post(EXPORT, { format: 'csv', map: { selection: 'not-on-map' } }).expect(403);
     await post(LIST, {
-      map: { status: 'not-selling', period: 'custom', from: '2026-12-01', to: '2026-12-10' },
+      map: {
+        status: 'not-selling',
+        reason: 'paused',
+        period: 'custom',
+        from: '2026-12-01',
+        to: '2026-12-10',
+      },
     }).expect(403);
     expect(calls).toEqual([
       {
         filter: {
           status: 'selling',
+          reason: null,
           region: 'QLD',
           area: 'greater-brisbane',
           selection: null,
@@ -191,7 +214,7 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
       },
       { filter: { ...NO_FILTER, selection: 'not-on-map' }, period: '30d', list: { format: 'csv' } },
       {
-        filter: { ...NO_FILTER, status: 'not-selling' },
+        filter: { ...NO_FILTER, status: 'not-selling', reason: 'paused' },
         period: { from: '2026-12-01', to: '2026-12-10' },
         list: {},
       },
@@ -229,6 +252,8 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     [POSTCODE, {}, 'postcode'],
     [POSTCODE, { postcode: 4113 }, 'postcode'],
     [POSTCODE, { postcode: 'Canary Street 4113' }, 'postcode'],
+    [POSTCODE, { postcode: '4113', sellerId: ACTIVITY }, 'sellerId'],
+    [POSTCODE, { sellerId: 'Canary' }, 'sellerId'],
     [POSTCODE, { postcode: '4113', page: 0 }, 'page'],
     [POSTCODE, { postcode: '4113', page: '2' }, 'page'],
     [POSTCODE, { postcode: '4113', region: 'QLD' }, 'body'],
@@ -236,6 +261,8 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     [LIST, { map: '4113' }, 'map'],
     [LIST, { map: { '4113': 'Canary' } }, 'map'],
     [LIST, { map: { status: 'closed' } }, 'status'],
+    [LIST, { map: { status: 'not-selling', reason: 'lazy' } }, 'reason'],
+    [LIST, { map: { status: 'selling', reason: 'paused' } }, 'reason'],
     [LIST, { map: { region: 'Queensland' } }, 'region'],
     [LIST, { map: { selection: 'here' } }, 'selection'],
     [LIST, { map: { postcode: 'Canary Street 4113' } }, 'postcode'],

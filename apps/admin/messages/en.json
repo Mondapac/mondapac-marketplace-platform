@@ -192,6 +192,7 @@
       "orders": "Orders",
       "delivery-costs": "Delivery costs",
       "sellers": "Sellers",
+      "seller-map": "Seller map",
       "catalogue": "Catalogue",
       "customers": "Customers",
       "marketing": "Marketing",
@@ -202,6 +203,7 @@
       "orders": "Order analytics",
       "delivery-costs": "Delivery cost analytics",
       "sellers": "Seller analytics",
+      "seller-map": "Seller map analytics",
       "catalogue": "Catalogue analytics",
       "customers": "Customer analytics",
       "marketing": "Marketing analytics",
@@ -556,6 +558,135 @@
         },
         "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
       }
+    },
+    "seller-map": {
+      "status": {
+        "selling": "Selling",
+        "not-selling": "Not selling",
+        "approved": "Approved",
+        "waiting": "Waiting for approval",
+        "suspended": "Suspended"
+      },
+      "legend": "Sellers by status",
+      "map-label": "Map of {place}",
+      "outside": "Outside service areas",
+      "none-here": "No sellers yet",
+      "circle": {
+        "joined": "{count} places close together",
+        "label": "{place}: {sellers, plural, one {# seller} other {# sellers}}. {parts}"
+      },
+      "controls": {
+        "label": "Move the map",
+        "in": "Zoom in",
+        "out": "Zoom out",
+        "home": "Show all of {place}"
+      },
+      "street-map-failed": "The street map could not be loaded, so a plain map is shown. The figures are the same.",
+      "credit": "Circles that touch are joined; zoom in to split them. No circle is the address of a shop.",
+      "credit-boundaries": "Boundaries: {source}",
+      "trail": "Map level",
+      "level": "Showing {place}: {sellers, plural, one {# seller} other {# sellers}}",
+      "opened": "Opened {place}: {sellers, plural, one {# seller} other {# sellers}}",
+      "activity": "Business activity",
+      "activity-all": "All",
+      "loading": "Loading the seller map",
+      "retry": "Try again",
+      "now": "Now",
+      "kpi": {
+        "what": "What is {name}?",
+        "approved-of": "Of {approved, plural, one {# approved seller} other {# approved sellers}}",
+        "selling-means": "Approved sellers with a paid order in the period.",
+        "not-selling": "No paid order in the period",
+        "not-selling-means": "Approved sellers without a paid order in the period. The card on the right says why.",
+        "approved-means": "Sellers approved now.",
+        "waiting-means": "Sellers who sent their application and wait for a decision now.",
+        "suspended-means": "Sellers suspended now.",
+        "postcodes": "{label}s covered",
+        "postcodes-of": "Of {total} in {place}",
+        "postcodes-means": "How many places have at least one seller who is approved, waiting for approval or suspended."
+      },
+      "table": {
+        "by": "By {label}",
+        "by-area": "By service area",
+        "area": "Service area",
+        "place": "Place",
+        "waiting": "Waiting",
+        "orders-each": "Orders each",
+        "none": "None",
+        "outside-councils": "Outside every one",
+        "top": "The {shown} with the most sellers, of {total}. Find the others on the map or by search."
+      },
+      "why": {
+        "title": "Why {count, plural, one {# is} other {# are}} not selling",
+        "failed": "The reasons could not be loaded.",
+        "other": "Another reason",
+        "unknown": "Not known",
+        "no-product": "No product on sale",
+        "no-order": "On sale, no order yet",
+        "paused": "Paused by the store",
+        "recent": "Approved under 14 days ago"
+      },
+      "first-weeks": {
+        "title": "No orders yet",
+        "body": "Selling and Not selling appear after the first paid order."
+      },
+      "orders-failed": {
+        "title": "Orders could not be loaded",
+        "body": "So the map cannot say who is selling. Approved sellers are shown in one colour.",
+        "short": "The orders could not be loaded, so this cannot say who is selling."
+      },
+      "not-on-map": "{count, plural, one {# seller is} other {# sellers are}} not on the map.",
+      "not-on-map-link": "Show {count, plural, one {it} other {them}}",
+      "empty": {
+        "title": "No sellers yet",
+        "body": "A seller appears here after sending an application.",
+        "filtered": "No sellers match these filters",
+        "clear": "Show all activities"
+      },
+      "error": {
+        "unavailable": "The figures could not be loaded.",
+        "no-map": "There is no map for this market yet",
+        "no-map-body": "The map needs the postcodes of the market."
+      },
+      "sellers": "{count, plural, one {# seller} other {# sellers}}",
+      "gmv": "{amount} GMV in the period",
+      "postcode-title": "{label} {postcode}",
+      "close-postcode": "Close",
+      "postcode-empty": "No sellers here yet.",
+      "no-match": "No sellers match these filters",
+      "no-shape": "This {label} has no shape on the map.",
+      "open-in-sellers": "Open {count, plural, one {this seller} other {these #}} in Sellers",
+      "seller": {
+        "no-name": "Store without a name",
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "sent": "Sent on {day}",
+        "since": "Since {day}",
+        "paused-until": "Paused by the store until {day}"
+      },
+      "page": {
+        "previous": "Previous",
+        "next": "Next",
+        "of": "Page {page} of {pages}"
+      },
+      "find": {
+        "label": "Find a {label} or store",
+        "submit": "Find",
+        "too-short": "Type at least 2 characters.",
+        "postcode-not-found": "{label} not found",
+        "store-not-found": "No store with this name",
+        "store-not-on-map": "This store is not on the map: its address has no postcode the map knows.",
+        "open-store": "Open {name}",
+        "choose": "Choose a store",
+        "more": "More stores match. Type more of the name.",
+        "no-name": "Store without a name",
+        "too-broad": "Too many stores match. Type more of the name.",
+        "denied": "You do not have access to this.",
+        "failed": "The search did not work. Try again.",
+        "no-match": "No sellers match the chosen business activity there."
+      },
+      "two-fingers": "Use two fingers to move the map",
+      "zoomed": "Zoomed in: {count} places, {sellers, plural, one {# seller} other {# sellers}}",
+      "money-failed": "The sales could not be loaded."
     }
   },
   "home": {
@@ -1886,7 +2017,8 @@
           "postcode": "Postcode",
           "selection": "Place on the map",
           "period": "Selling period",
-          "mapArea": "Service area by postcode"
+          "mapArea": "Service area by postcode",
+          "reason": "Why not selling"
         },
         "kind": {
           "onboarding": "New application",
@@ -1914,7 +2046,13 @@
           "outside-areas": "Outside every service area",
           "not-on-map": "Postcode not on the map"
         },
-        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for approval or suspended. A selling period goes with Selling or Approved, not selling; alone it lists who sold in it."
+        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for approval or suspended. A selling period goes with Selling or Approved, not selling; alone it lists who sold in it. Why not selling goes with Approved, not selling.",
+        "reason": {
+          "no-product": "No product on sale",
+          "no-order": "On sale, no order yet",
+          "paused": "Paused by the store",
+          "recent": "Approved under 14 days ago"
+        }
       },
       "sort": {
         "by": "Sort by",
@@ -29960,6 +30098,27 @@
           {
             "label": "Sellers that need a look",
             "href": "/sellers/needs-a-look"
+          }
+        ]
+      },
+      "analytics-seller-map": {
+        "title": "Seller map",
+        "about": "Where your sellers are, who sells in the period, and why the others do not.",
+        "good": [
+          "Click a circle or a name in a table to go one level down, and the Back button to go up. Zooming only splits or joins circles.",
+          "A circle stands on the middle of a postcode. It is never the address of a shop.",
+          "Selling means approved, with a paid order in the period. Waiting for approval and Suspended are of now, whatever the period.",
+          "A shared link keeps the place, the period and the business activity, but not an opened postcode.",
+          "Percentages show from 10 approved sellers. Store names and circles by postcode need access to business details."
+        ],
+        "related": [
+          {
+            "label": "Seller analytics",
+            "href": "/analytics/sellers"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
           }
         ]
       },

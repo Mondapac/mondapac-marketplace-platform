@@ -541,6 +541,8 @@ describe('relay of the Sellers super list (list 15)', () => {
     'sellers/admin/sellers/export',
     'dashboard/admin/seller-map/sellers/list',
     'dashboard/admin/seller-map/sellers/export',
+    'dashboard/admin/seller-map/totals',
+    'dashboard/admin/seller-map/postcode',
   ])('relays %s as a same-origin POST with its body, and nothing else', async (path) => {
     const fetchImpl = upstreamOk();
     const body = JSON.stringify({ view: 'awaiting-review', q: 'al', page: 2, pageSize: 50 });

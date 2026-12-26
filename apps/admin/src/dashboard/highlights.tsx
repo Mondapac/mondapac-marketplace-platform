@@ -5,7 +5,7 @@ import {
   analyticsHref,
   highlightPages,
   type AnalyticsPage,
-  type AnalyticsPageId,
+  type HighlightPageId,
 } from '../analytics/pages.ts';
 import { approvedOf, type SellerCountsSource } from '../analytics/sellers.tsx';
 import { HighlightRetry } from './highlight-retry.tsx';
@@ -35,7 +35,7 @@ const FIELD = {
   customers: 'customers',
   marketing: 'marketing',
   finance: 'finance',
-} as const satisfies Readonly<Record<AnalyticsPageId, keyof AnalyticsHighlights>>;
+} as const satisfies Readonly<Record<HighlightPageId, keyof AnalyticsHighlights>>;
 
 /** What a tile says. Without a figure, `words` say why: never a zero, never a dash. */
 interface TileContent {
@@ -72,7 +72,7 @@ function useChange() {
 }
 
 type Contents = {
-  readonly [Id in AnalyticsPageId]: (
+  readonly [Id in HighlightPageId]: (
     kpis: Extract<AnalyticsHighlights[(typeof FIELD)[Id]], { readonly status: 'ok' }>['kpis'],
     value: AdminKpis,
   ) => TileContent;
@@ -359,7 +359,7 @@ export function AnalyticsHighlightsCard({
       </>
     ),
   }));
-  const tileOf = (id: AnalyticsPageId, value: AdminKpis): ReactNode => {
+  const tileOf = (id: HighlightPageId, value: AdminKpis): ReactNode => {
     const section = value.highlights?.[FIELD[id]] ?? null;
     if (section === null) return null;
     if (section.status === 'error') {

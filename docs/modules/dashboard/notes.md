@@ -962,7 +962,7 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 (`seller-map-places.ts`) and the same status rule (`mapStatusOf`) as the totals.
 
 - **HTTP.** `POST dashboard/admin/seller-map/sellers/list` and `.../sellers/export`: the body of the Sellers list (view
-  `all`) and a closed `map` `{status, region, selection, postcode, period, from, to}`. `areaCode` is then the area of the
+  `all`) and a closed `map` `{status, reason, region, selection, postcode, period, from, to}`. `areaCode` is then the area of the
   seller's postcode, as on the map. `GET dashboard/admin/seller-map/filters` names the filters the viewer may use.
 - **They are here** because Selling needs `reporting`. This module works out the ids; `sellers` reads, sorts, searches and
   pages within them (`mapSellerList`, `mapSellerExport`).
@@ -981,6 +981,36 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
 - **For the map page (PR 5):** "Not on the map" links the figure `withoutCircle`, not the remainder `notOnMap`. Before it calls
   `keepPostcode`, a postcode that no list took must also be cleared when another panel page opens and at sign-out.
 - **Not here:** a filter by council, until its file is in (`FE-20261225-seller-map-council-boundaries`).
+
+## Seller map: the page and the Activity view (seller map PR 5, 2026-12-26)
+
+`apps/admin/src/seller-map/`, page `/analytics/seller-map`, both keys together (`sellers.seller.view`,
+`identity.seller-access.view`). The token, the security policy and the release checks: `seller-map-mapbox.md`.
+
+- **The level** changes only by a circle, a table row, the breadcrumb or the search. Each is a history entry, so Back goes up.
+  Zoom and drag only join or split circles; the zoom stops at suburb size. Without a level in the address the page opens at the
+  only region or area with sellers, else at the country (`level=country` says the country was chosen).
+- **The address** holds level, period and activity. An opened postcode has a history entry with a random
+  name that only this load of the page knows, never the postcode.
+- **One view for all**: the plain map, Mapbox and the circles share one Web Mercator view (`geo.ts`). Circles are buttons over
+  the picture; Mapbox is a still picture that follows (`interactive: false`). It fails or takes over 15 s: the plain map and a notice.
+- **The page scrolls over the map**: one finger is the page's and two move the map; the wheel zooms only with Ctrl or Cmd held,
+  or once the map has the focus.
+- **The Mapbox token** leaves the server only when `mapboxEnabled` of `GET dashboard/admin/seller-map/filters` is true, read by the
+  page on the server within 2 s. Off or not readable: the plain map.
+- **While a new period or activity loads** the old figures are dimmed, and their links still open what they counted.
+- **Why N are not selling** (`whyNotSelling` of the totals): the first that holds of no product on sale, paused by the store, approved under 14
+  days ago, on sale without an order. `noProduct` and `noOrder` need `catalog.product.view` too, checked by
+  `catalog`, null without it. A failed read is `status: error`, never zero. `reason` in the filter of the Sellers list
+  (`why=` in the link, only with `not-selling`) opens exactly those sellers.
+- **The postcode request** takes `postcode` or `sellerId`, so that a store is found by its name without its postcode reaching the
+  browser first. A store without a postcode on the map: 400 `not-on-map`.
+- **A service area without councils** shows its ten postcodes with the most sellers in the table's place, with the key of
+  postcodes only. The council table takes over once the file is in.
+- **Selling unknown** (no order yet, orders failed, no key): cards, legend and tables say Approved and Waiting, never Not selling.
+- **A kept postcode** is dropped when any page but the Sellers list opens (sign-in pages too), when such a page
+  comes back from the browser's memory, and at sign-out. After a minute no list takes it.
+- **Not here:** Sales, Coverage and Worth a look (PR 6).
 
 ## The missing Needs action rows (dashboard added cards, PR 1, 2026-12-25)
 

@@ -18,7 +18,8 @@ export interface CatalogSellerOffersFacade {
    * off-sale cause (a paused or retired product, a suspended tag, …). Only catalog's own state is
    * read: stock, price, the culture a buyer looks at, the Variants a seller switched off and
    * whether the seller may sell now are not. An unknown id and another Market's id answer 0, like a seller
-   * without Offers. Rule `permissions [sellers.seller.view]`. More than
+   * without Offers. Rule `permissions [sellers.seller.view,
+   * catalog.product.view]`. More than
    * {@link MAX_ACTIVE_OFFER_SELLER_IDS} ids is `batch.too-large` and a malformed one
    * `validation.failed`, both refused whole before any read. A failed read rejects: never a 0.
    */

@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { PeriodRequest, ResolvedPeriod, SellerSalesAnswer } from '../../../reporting';
 import { mapStatusOf, type SellerMapSeller } from '../../../sellers';
-import type { MapGeography, MapPoint } from '../../domain/seller-map-geography';
+import type { MapBox, MapGeography, MapPoint } from '../../domain/seller-map-geography';
 import {
   moneyOfScope,
   type MoneyFigure,
@@ -29,6 +29,7 @@ import {
   type OrdersBySeller,
   type SellerCounts,
 } from '../../domain/seller-map-totals';
+import { countReasons, type ReasonCounts } from '../../domain/seller-map-reasons';
 import type { SellerMapSettings } from '../ports/seller-map-source';
 import {
   openMap,
@@ -42,6 +43,7 @@ import {
   type SellerMapFailure,
   type SellingState,
 } from '../seller-map-flow';
+import { readReasons } from '../seller-map-reasons';
 
 export type { SellerMapFailure } from '../seller-map-flow';
 
@@ -78,6 +80,8 @@ export interface SellerMapTotals {
   readonly level: MapLevel;
   readonly scope: MapScope;
   readonly scopeName: string;
+  /** Around the points of the scope's postcodes, with or without a seller. */
+  readonly box: MapBox | null;
   readonly selling: SellingState;
   /** Null without the money key; `error`: the sales could not be read. */
   readonly money:
@@ -98,6 +102,11 @@ export interface SellerMapTotals {
    * `sellers.business-details.view`.
    */
   readonly postcodes: readonly MapPostcodeRow[] | null;
+  /**
+   * Why the `notSelling` of `total` are not selling, each counted once. Null unless `selling` is
+   * `known`; `error`: the offers or the store breaks could not be read.
+   */
+  readonly whyNotSelling: MapPart<ReasonCounts>;
 }
 
 /**
@@ -107,7 +116,7 @@ export interface SellerMapTotals {
  * holds the key for it (decision 7): the server leaves out what the session may not see.
  *
  * Rule: both keys of {@link SELLER_MAP_KEYS}. Orders, money and postcodes each need one more, and are
- * null without it. An orders or sales read that fails leaves the counts standing.
+ * null without it. A read of the orders, the sales or the reasons that fails leaves the counts standing.
  */
 export class ViewSellerMapTotals extends UseCase<
   SellerMapTotalsInput,
@@ -150,6 +159,20 @@ export class ViewSellerMapTotals extends UseCase<
     const kind = rowKindOf(scope, levels);
     const counted = countScope(placed, scope, levels, orders);
     const money = moneyFor(parts.sales, placed, scope, geography, viewer);
+    const why =
+      state === 'known'
+        ? await readReasons(
+            this.deps,
+            context,
+            viewer,
+            read.value.sellers.filter(({ standing, inActivity }, at) => {
+              const place = placed[at]!;
+              return (
+                standing === 'approved' && inActivity && !place.selling && isInScope(place, scope)
+              );
+            }),
+          )
+        : null;
     const names = nameLookup(settings, read.value.areas);
     const figuresOf = (group: string): MapFigures => ({
       counts: counted.groups.get(group) ?? counted.none,
@@ -181,6 +204,7 @@ export class ViewSellerMapTotals extends UseCase<
           : scope.region !== null
             ? (names('region', scope.region) ?? scope.region)
             : settings.countryName,
+      box: geography.boxOf(scope),
       selling: state,
       money:
         parts.sales === null
@@ -199,6 +223,16 @@ export class ViewSellerMapTotals extends UseCase<
       postcodes: viewer.postcodes
         ? postcodeRows(placed, scope, geography, orders, parts.sales)
         : null,
+      whyNotSelling:
+        why?.status === 'ok'
+          ? {
+              status: 'ok',
+              value: countReasons(
+                [...why.value.why.values()].map(({ reason }) => reason),
+                why.value.offersKnown,
+              ),
+            }
+          : why,
     });
   }
 }

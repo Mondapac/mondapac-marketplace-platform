@@ -868,6 +868,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // holds `map`, whose postcode is never in a URL.
     'dashboard/admin/seller-map/sellers/list',
     'dashboard/admin/seller-map/sellers/export',
+    // The figures of one level of the seller map, and the sellers of one postcode, which is never in
+    // a URL (dashboard, ADR-0074).
+    'dashboard/admin/seller-map/totals',
+    'dashboard/admin/seller-map/postcode',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
     // A new service area (step-up), and the Add/Edit area form's Check, which writes nothing

@@ -21,8 +21,8 @@ export interface MapSellersPage {
 /**
  * `dashboard.list-map-sellers` (seller map PR 4, ADR-0074): the admin Sellers list, limited to the
  * sellers that the map's filters keep. Rule: the keys of the map; Selling and Not selling also need
- * `ordering.order.view`, a postcode `sellers.business-details.view` (`sellers` then writes the audit
- * row, decision 7.3). The rows are those of the Sellers list and hold no postcode.
+ * `ordering.order.view`, a reason that speaks of products `catalog.product.view`, a postcode
+ * `sellers.business-details.view` (`sellers` then writes the audit row, decision 7.3). The rows are those of the Sellers list and hold no postcode.
  */
 export class ListMapSellers extends UseCase<MapSellersInput, MapSellersPage, MapSellersFailure> {
   static override readonly access: AccessDeclaration = {

@@ -2,6 +2,7 @@
 // default Market: a host that is not listed is unknown and answers 404 (ADR-0020 decision 3).
 import 'server-only';
 import { parseClientAddressKey, type ClientAddressKey } from '@mondapac/panel-server/signer';
+import { parseSellerMapConfig, type SellerMapConfig } from './seller-map-config.ts';
 
 export interface PanelHost {
   /** `scheme://host[:port]`, exactly what a browser sends in `Origin`. */
@@ -25,6 +26,8 @@ export interface PanelConfig {
   readonly storefrontOrigin?: string | null;
   /** This panel's key for the signed client address (ADR-0037); null when it is not set. */
   readonly clientAddressKey: ClientAddressKey | null;
+  /** The seller map's Mapbox token and styles; null: the page draws its plain map (ADR-0074). */
+  readonly sellerMap?: SellerMapConfig | null;
 }
 
 const MARKET_ID = /^[A-Z]{2}$/;
@@ -147,6 +150,7 @@ export function parsePanelConfig(env: Readonly<Record<string, string | undefined
     supportEmail: required(env, 'PANEL_SUPPORT_EMAIL'),
     storefrontOrigin,
     clientAddressKey: parseClientAddressKey(env),
+    sellerMap: parseSellerMapConfig(env),
   };
 }
 

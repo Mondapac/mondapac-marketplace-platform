@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { PeriodRequest } from '../../reporting';
 import { mapStatusOf, type MapStatus, type SellerSuperListFailure } from '../../sellers';
+import type { NotSellingReason } from '../domain/seller-map-reasons';
 import { isInScope, isSelected, type MapSelection } from '../domain/seller-map-places';
 import {
   openMap,
@@ -12,11 +13,14 @@ import {
   type SellerMapFailure,
   type SellingState,
 } from './seller-map-flow';
+import { readReasons } from './seller-map-reasons';
 import { paidOrdersOf } from './use-cases/view-seller-map-totals.use-case';
 
 /** What the seller map can narrow the Sellers list by; every part null: every seller on the map. */
 export interface MapSellerFilter {
   readonly status: MapStatus | null;
+  /** Why they are not selling: only beside the status `not-selling`. */
+  readonly reason: NotSellingReason | null;
   readonly region: string | null;
   /** The service area of the seller's postcode, as the map counts, not the one of its file. */
   readonly area: string | null;
@@ -56,9 +60,15 @@ export async function selectMapSellers(
   const opened = await openMap(deps, context, period);
   if (!opened.ok) return opened;
   const { viewer, map } = opened.value;
-  const { status, selection, postcode } = filter;
+  const { status, reason, selection, postcode } = filter;
   const needsOrders = asksWhoSells(status);
-  if ((needsOrders && !viewer.orders) || (postcode !== null && !viewer.postcodes)) {
+  // "On sale, no order yet" says as much about the seller's products as "No product on sale".
+  const needsProducts = reason === 'no-product' || reason === 'no-order';
+  if (
+    (needsOrders && !viewer.orders) ||
+    (needsProducts && !viewer.products) ||
+    (postcode !== null && !viewer.postcodes)
+  ) {
     return err({ code: 'access.denied' });
   }
   const [read, part] = await Promise.all([
@@ -68,16 +78,24 @@ export async function selectMapSellers(
   if (!read.ok) return err(sellersRefusal(read.error));
   const { state, orders } = sellingOf(part);
   if (needsOrders && state === 'error') return err({ code: 'access.unavailable' });
-  const sellerIds = read.value.sellers.flatMap((seller) => {
+  const kept = read.value.sellers.filter((seller) => {
     const place = map.geography.placeOf(seller.postcode);
-    const kept =
+    return (
       isInScope(place, filter) &&
       isSelected(place, selection) &&
       (postcode === null || seller.postcode === postcode) &&
       (status === null ||
         status ===
-          mapStatusOf(seller.standing, needsOrders ? paidOrdersOf(orders, seller.sellerId) : null));
-    return kept ? [seller.sellerId] : [];
+          mapStatusOf(seller.standing, needsOrders ? paidOrdersOf(orders, seller.sellerId) : null))
+    );
   });
-  return ok({ sellerIds, selling: needsOrders ? state : null });
+  const selling = needsOrders ? state : null;
+  if (reason === null) return ok({ sellerIds: kept.map(({ sellerId }) => sellerId), selling });
+  const reasons = await readReasons(deps, context, viewer, kept);
+  if (reasons.status === 'error') return err({ code: 'access.unavailable' });
+  const { why } = reasons.value;
+  const sellerIds = kept.flatMap(({ sellerId }) =>
+    why.get(sellerId)?.reason === reason ? [sellerId] : [],
+  );
+  return ok({ sellerIds, selling });
 }
