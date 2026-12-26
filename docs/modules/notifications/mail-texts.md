@@ -84,7 +84,7 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
   counts, what the offers show and how the certification comes back are locked (`condition`): they follow the claim rules (ADR-0019).
 - `approved`, `revoked`, `expired`, `issuer-derecognised` and `issuer-added` have no open part at all, so no edit is read for them (`EDITABLE_MAIL_IDS`).
 - `paragraphs: 'fixed'` in the registry: an edit neither adds nor leaves out a paragraph, because an added one could promise a
-  badge. `catalog.certificate-expiry` is not fixed yet (see 1.1 below).
+  badge. `catalog.certificate-expiry` is fixed as well.
 - `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
 - The reason is the Market's label of the reason code. An approval and an added issuer have no line for one.
 
@@ -256,11 +256,11 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
 - A translated safety line or a web address in a part is not held for a second person yet (1.3).
-- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. The check
-  before publishing (1.1) must cover both. `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
+- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. A date or
+  an amount typed by hand is refused there (`content.fixed-offer`, 1.1). `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
-- **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed only for the
-  topic `security`: decide for the `account` mails with a code or link (confirm email, confirm email change, existing
+- **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed for the
+  topic `security` and where the registry says `paragraphs: 'fixed'`: decide it for the `account` mails with a code or link (confirm email, confirm email change, existing
   account, invitations), and lock their safety lines.
 - **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Events come in any
   order, and drafts raise `version` too. So keep the last handled `revision` (it has no gaps); on an event read every revision after it up to the
@@ -279,7 +279,9 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   in the registry, and compose them with `englishMail`.
 - **Seller mails** (2.x): give a part `holdsNext` when what follows belongs to it, so that no added paragraph can stand between them.
 - **Claims in certificate mails.** The content rules do not know "Your offers now show the badge" (no certification word in it), so the
-  last sentence of `certification.decision.approved` is locked too. Do not open it before the rules can tell.
+  last sentence of `certification.decision.approved` is locked too, and no paragraph can be added. `next-step` stays open in `changes-requested`,
+  `declined`, `not-accepted`, `expiry.warning` and `catalog.certificate-expiry`: before `mailTexts.editing` goes on, make the rules refuse the word "badge"
+  in these mails, or lock them as well (FE-20261226-certificate-mails-badge-words).
 - **1.6, from 2.4.** `next-step` and the button of `sellers.changes-requested` never name a part of the application or a reason, and the
   open parts of `sellers.application-receipt` never state an answer time or a decision (ADR-0071): say so beside their fields.
 

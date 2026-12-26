@@ -93,6 +93,11 @@ describe('an edited mail text', () => {
     ]);
     const added = [{ id: 'added-1', after: 'decision', text: 'Your badge stays for ever.' }];
     expect(codesOf(mail, { ...same, added })).toEqual([['paragraph.not-allowed', 'added-1']]);
+    const expiry = 'catalog.certificate-expiry';
+    const badge = [{ id: 'added-1', after: 'heading', text: 'Your offers now show the badge.' }];
+    expect(codesOf(expiry, { ...unchanged(expiry), added: badge })).toEqual([
+      ['paragraph.not-allowed', 'added-1'],
+    ]);
   });
 
   it.each([
@@ -248,6 +253,15 @@ describe('an edited mail text', () => {
         added: [{ id: 'added-1', after: 'opening', text: 'Words' }],
       }),
     ).toEqual([['paragraph.misplaced', 'added-1']]);
+    for (const mail of [
+      'sellers.activity-request.approved',
+      'sellers.activity-request.turned-down',
+    ] as const) {
+      const added = [{ id: 'added-1', after: 'decision', text: 'Words' }];
+      expect(codesOf(mail, { ...unchanged(mail), added })).toEqual([
+        ['paragraph.misplaced', 'added-1'],
+      ]);
+    }
   });
 
   it('answers what the store may hold but nobody can read', () => {

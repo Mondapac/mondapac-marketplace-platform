@@ -552,6 +552,7 @@ export const MAILS = {
   'catalog.certificate-expiry': sellerTyped(CATALOG_MAILS['catalog.certificate-expiry'], {
     name: 'Products of an expiring certificate',
     topic: 'certificates',
+    paragraphs: 'fixed',
     sentWhen: 'before a product certificate its products rely on ends',
   }),
   'certification.decision.approved': certificate(

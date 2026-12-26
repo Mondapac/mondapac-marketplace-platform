@@ -296,7 +296,8 @@ export function checkEditedText(
 
 /**
  * The mail with the words of an edit that may still be wrong, for a preview of what is being written. What
- * is locked comes from the default here too. Never for a mail that is sent: that is {@link checkEditedText}.
+ * is locked comes from the default here too. A paragraph that comes or goes where none may is shown so; its
+ * problem says that it cannot stay. Never for a mail that is sent: that is {@link checkEditedText}.
  */
 export const mailTextsWithDraft = (texts: MailTexts, edit: EditedMailText): MailTexts =>
   withEdit(texts, {
