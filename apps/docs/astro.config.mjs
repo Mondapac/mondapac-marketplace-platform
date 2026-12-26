@@ -14,7 +14,7 @@ export default defineConfig({
     starlight({
       title: 'Mondapac Docs',
       favicon: '/favicon.svg',
-      customCss: ['./src/styles/docs.css', './src/styles/icons.css'],
+      customCss: ['./src/styles/docs.css', './src/styles/diagrams.css', './src/styles/icons.css'],
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
         Sidebar: './src/components/Sidebar.astro',

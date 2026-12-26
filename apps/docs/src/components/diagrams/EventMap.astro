@@ -1,0 +1,33 @@
+---
+// Who hears whose events, made from the code (scripts/lib/architecture.mjs).
+import facts from '../../generated/architecture.json';
+const rows = facts.events
+  .map(({ from, events }) => ({
+    from,
+    events,
+    to: [...new Set(events.flatMap((one) => one.to))].filter((name) => name !== from).sort(),
+  }))
+  .filter((row) => row.to.length > 0);
+---
+
+<figure class="mp-diagram not-content">
+  <ul class="mp-events">
+    {rows.map((row) => (
+      <li>
+        <details>
+          <summary>
+            <span class="mp-chip mp-chip-main">{row.from}</span>
+            <span class="mp-event-arrow"><span>heard by</span></span>
+            <span class="mp-chips">{row.to.map((name) => <span class="mp-chip">{name}</span>)}</span>
+          </summary>
+          <dl>
+            {row.events.map((one) => (
+              <div><dt>{one.event}</dt><dd>{one.to.join(', ')}</dd></div>
+            ))}
+          </dl>
+        </details>
+      </li>
+    ))}
+  </ul>
+  <figcaption>First the module that says something, then the modules that react. Open a row to see its events.</figcaption>
+</figure>

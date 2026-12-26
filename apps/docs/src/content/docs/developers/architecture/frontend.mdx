@@ -1,0 +1,130 @@
+---
+title: Frontend
+description: The four apps, how a click reaches the API, and what the apps share.
+reviewed: 2026-12-26
+sources:
+  - docs/adr/0033-*.md
+  - docs/adr/0034-*.md
+  - apps/seller/package.json
+  - apps/web/package.json
+---
+
+import Layers from '../../../../components/diagrams/Layers.astro';
+import Sequence from '../../../../components/diagrams/Sequence.astro';
+
+There are four websites. Each is a Next.js app with its own address, its own server and its own sign-in.
+
+## The apps and what they share
+
+<Layers
+  caption="The apps share code, never sessions. A fault in one panel cannot read the cookies of another."
+  layers={[
+    {
+      title: 'Apps',
+      boxes: [
+        { icon: 'globe', title: 'Buyer site', tone: 'main', text: 'apps/web, port 3003' },
+        { icon: 'store', title: 'Seller panel', tone: 'main', text: 'apps/seller, port 3001' },
+        { icon: 'monitor', title: 'Admin panel', tone: 'main', text: 'apps/admin, port 3002' },
+        { icon: 'users', title: 'Agent portal', tone: 'main', text: 'apps/agent, port 3004' },
+      ],
+      arrow: 'import',
+    },
+    {
+      title: 'Shared packages',
+      boxes: [
+        {
+          icon: 'layout',
+          title: 'packages/ui',
+          text: 'Buttons, tables, lists, dialogs, icons and the frame of the panels',
+        },
+        {
+          icon: 'lock',
+          title: 'packages/panel-server',
+          text: 'What the servers of the apps need: safe passing on of requests, languages, limits',
+        },
+      ],
+      arrow: 'take their colours and sizes from',
+    },
+    {
+      title: 'Design system',
+      boxes: [
+        {
+          icon: 'sliders',
+          title: 'Design tokens',
+          text: 'docs/design/tokens: each colour, size and space has a name',
+        },
+      ],
+    },
+  ]}
+/>
+
+## How a click reaches the API
+
+The browser sends its requests to the website it is on, and the app's own server passes them on. Only public pictures of the buyer site may come straight from the API or a CDN. This server is called the **BFF**, the backend for the frontend.
+
+<Sequence
+  caption="A seller opens an order and accepts it."
+  parties={['Browser', 'App server (BFF)', 'API']}
+  steps={[
+    { from: 'Browser', to: 'App server (BFF)', text: 'Opens the page of the order' },
+    { from: 'App server (BFF)', to: 'API', text: 'Asks for the session and the order' },
+    { from: 'API', to: 'App server (BFF)', text: 'The answer, only what this person may see' },
+    { from: 'App server (BFF)', to: 'Browser', text: 'The finished page' },
+    { from: 'Browser', to: 'App server (BFF)', text: 'Presses Accept' },
+    {
+      from: 'App server (BFF)',
+      text: 'Checks that the request comes from its own page and is on its list',
+    },
+    { from: 'App server (BFF)', to: 'API', text: 'Passes it on, with the Market of this address' },
+    { from: 'API', to: 'App server (BFF)', text: 'Accepted' },
+    { from: 'App server (BFF)', to: 'Browser', text: 'The page shows the new state' },
+  ]}
+/>
+
+What the app server does, and what it does not do:
+
+| It does                                  | It does not                                  |
+| ---------------------------------------- | -------------------------------------------- |
+| Finds the Market from the web address    | Accept a Market sent by the browser          |
+| Passes on only the addresses on its list | Open the whole API to the internet           |
+| Passes the sign-in cookie on unchanged   | Hold business rules: they are all in the API |
+
+## Inside a panel
+
+<Layers
+  caption="The parts of a panel screen, for example Orders in the seller panel."
+  layers={[
+    {
+      title: 'app/: the addresses',
+      boxes: [
+        { title: 'page.tsx', text: 'One folder for each address. Reads the data on the server.' },
+      ],
+      arrow: 'shows',
+    },
+    {
+      title: 'src/: one folder for each subject',
+      boxes: [
+        { title: 'src/orders', tone: 'main', text: 'The screens, forms and texts of the subject' },
+        { title: 'src/nav.ts', text: 'The menu, and the permission each entry needs' },
+        { title: 'messages/', text: 'Every text, so that it can be translated' },
+      ],
+      arrow: 'built from',
+    },
+    {
+      title: 'packages/ui',
+      boxes: [
+        { title: 'Components', text: 'A screen never makes its own button or table' },
+        { title: 'Lists', text: 'Views, filters, sorting, columns and export for each long list' },
+      ],
+    },
+  ]}
+/>
+
+## Hiding is not protecting
+
+The panel hides a button when the person has no permission. That is only for a tidy screen. The API checks every request again, so a hidden button is never the protection.
+
+## Read next
+
+- [Local setup](/developers/get-started/local-setup/): start the apps on your computer
+- [Backend](/developers/architecture/backend/): what the API does with the request

@@ -1,0 +1,150 @@
+---
+title: Architecture in pictures
+description: The whole platform on one page, from the people who use it to the database, and where to read more.
+reviewed: 2026-12-26
+sources:
+  - apps/api/src/main.ts
+  - docker-compose.yml
+  - docs/adr/0008-*.md
+---
+
+import Layers from '../../../../components/diagrams/Layers.astro';
+
+Mondapac is a marketplace: many sellers sell on one site, and Mondapac runs it. This page shows the parts of the platform and how they are connected. Each part has a page of its own.
+
+## The whole platform
+
+<Layers
+  caption="A request goes from top to bottom. People reach the API only through an app. Stripe and the couriers send it signed messages directly."
+  layers={[
+    {
+      title: 'People',
+      boxes: [
+        { icon: 'user', title: 'Buyer', text: 'Shops on the buyer site' },
+        { icon: 'store', title: 'Seller', text: 'Runs a store' },
+        { icon: 'shield-check', title: 'Mondapac team', text: 'Checks, helps and decides' },
+        { icon: 'users', title: 'Marketer', text: 'Brings new sellers' },
+      ],
+      arrow: 'A browser, on a computer or a phone',
+    },
+    {
+      title: 'Apps: one website for each kind of user',
+      boxes: [
+        { icon: 'globe', title: 'Buyer site', text: 'apps/web' },
+        { icon: 'store', title: 'Seller panel', text: 'apps/seller' },
+        { icon: 'monitor', title: 'Admin panel', text: 'apps/admin' },
+        { icon: 'users', title: 'Agent portal', text: 'apps/agent' },
+      ],
+      arrow: 'Each app’s own server calls the API',
+    },
+    {
+      title: 'The API: one application, started in three roles',
+      boxes: [
+        {
+          icon: 'layout',
+          title: 'API',
+          tone: 'main',
+          text: 'Answers requests and holds every business rule',
+        },
+        { icon: 'clock', title: 'Worker', tone: 'main', text: 'Events, emails and timed jobs' },
+        {
+          icon: 'image',
+          title: 'Photo worker',
+          tone: 'main',
+          text: 'Product photos in the photo studio',
+        },
+      ],
+      arrow: 'Only the API application touches the data',
+    },
+    {
+      title: 'Data',
+      boxes: [
+        { icon: 'columns', title: 'PostgreSQL', text: 'Everything that must last' },
+        { icon: 'zap', title: 'Redis', text: 'Counters that limit the number of requests' },
+        {
+          icon: 'file',
+          title: 'File store',
+          text: 'Pictures and documents: a folder locally, S3 on a server',
+        },
+      ],
+    },
+  ]}
+/>
+
+For example, a buyer in Brisbane presses **Add to cart**. The browser asks the buyer site, the buyer site's server asks the API, the API checks the price and the stock and saves the cart in PostgreSQL.
+
+## Services outside Mondapac
+
+The API talks to other companies through an adapter: one small piece of code that knows the other side. The rest of the platform does not know which company it is, so one can be replaced.
+
+<Layers
+  caption="Some of these are built but switched off until launch."
+  layers={[
+    {
+      title: 'Our side',
+      boxes: [
+        {
+          icon: 'layout',
+          title: 'API application',
+          tone: 'main',
+          text: 'payments, shipping, identity, sellers, catalog, assistant and others',
+        },
+      ],
+      arrow: 'One adapter for each service',
+    },
+    {
+      title: 'Other companies',
+      boxes: [
+        { icon: 'wallet', title: 'Stripe', text: 'Card payments, and payouts to sellers' },
+        {
+          icon: 'package',
+          title: 'Couriers',
+          text: 'Mondapac Drive, Uber Direct, DoorDash Drive, Zoom2u and Australia Post',
+        },
+        { icon: 'key', title: 'Google and Facebook', text: 'Sign-in of buyers' },
+        {
+          icon: 'briefcase',
+          title: 'Australian Business Register',
+          text: 'Checks a seller’s business number',
+        },
+        { icon: 'tag', title: 'Open Food Facts', text: 'Product facts from a barcode' },
+        { icon: 'sparkles', title: 'AI models', text: 'Reached only through platform/ai' },
+      ],
+    },
+  ]}
+/>
+
+## Five rules that shape everything
+
+1. **One application, many modules.** The API is one program, so it is simple to run. Inside, more than 30 modules keep their own data and rules, so one can change without breaking the others. See [Backend](/developers/architecture/backend/).
+2. **The browser sends its requests to the app it is on, not to the API.** Only public pictures of the buyer site may come straight from the API or a CDN. See [Frontend](/developers/architecture/frontend/).
+3. **Modules talk in two ways only:** a direct question through a public door, or an event that says what has happened. See [Modules and events](/developers/architecture/domains/).
+4. **Every request belongs to one Market.** A Market is a country with its own currency, tax and languages. Australia is the first one. See [How the platform grows](/developers/architecture/growth/).
+5. **Money is a whole number with a currency.** $12.50 is stored as `1250` and `AUD`, never as a decimal.
+
+## Where the code is
+
+| Folder                                    | What is in it                                                                           |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `apps/api`                                | The API, the worker and the photo worker                                                |
+| `apps/web`                                | The buyer site                                                                          |
+| `apps/seller`, `apps/admin`, `apps/agent` | The two panels and the agent portal                                                     |
+| `apps/docs`                               | This documentation                                                                      |
+| `packages/ui`                             | The components, colours and icons the panels share                                      |
+| `packages/panel-server`                   | What the servers of the apps share                                                      |
+| `packages/shared-kernel`                  | Small building blocks such as money, time and ids                                       |
+| `prisma/schema`                           | The tables, one file for each module                                                    |
+| `config/markets`                          | The settings of each Market                                                             |
+| `docs/adr`                                | The [decisions](/developers/architecture/reference/decision-records/) and their reasons |
+
+## Read next
+
+- <i class="i-layout"></i> [Backend](/developers/architecture/backend/): what happens inside the API
+- <i class="i-monitor"></i> [Frontend](/developers/architecture/frontend/): the four apps and what
+  they share
+- <i class="i-columns"></i> [Modules and events](/developers/architecture/domains/): the map of all
+  modules
+- <i class="i-package"></i> [One order, step by step](/developers/architecture/order-journey/): all
+  parts at work together
+- <i class="i-globe"></i> [How the platform grows](/developers/architecture/growth/): new countries,
+  new kinds of business, new features
