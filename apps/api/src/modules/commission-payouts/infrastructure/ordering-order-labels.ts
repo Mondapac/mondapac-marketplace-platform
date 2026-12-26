@@ -49,7 +49,11 @@ export class OrderingOrderLabels implements OrderLabels {
       const orderId: Id<'Order'> | null = answer.value;
       return orderId === null ? { kind: 'unknown' } : { kind: 'found', orderId };
     }
-    return { kind: answer.error.code === 'access.denied' ? 'not-allowed' : 'not-reference' };
+    const { code } = answer.error;
+    if (code === 'access.denied') return { kind: 'not-allowed' };
+    if (code === 'validation.failed') return { kind: 'not-reference' };
+    // The check itself could not be made: a fault, not the admin's text.
+    throw new Error(`commission-payouts.order-labels: ${code}`);
   }
 
   #warn(context: CallContext, error: string): void {

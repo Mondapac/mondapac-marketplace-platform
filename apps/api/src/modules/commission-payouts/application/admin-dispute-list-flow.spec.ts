@@ -538,8 +538,10 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
       }
       const lines = await linesOf(must(await exportAdminDisputes(deps, admin, {})));
       expect(lines).toHaveLength(502);
-      const written = lines.slice(1).map((line) => line.split(',')[2]);
-      expect(new Set(written)).toEqual(new Set(labels.orders.values()));
+      for (const line of lines.slice(1)) {
+        const [, orderId, reference] = line.split(',');
+        expect(reference).toBe(labels.orders.get(orderId!));
+      }
     });
   });
 

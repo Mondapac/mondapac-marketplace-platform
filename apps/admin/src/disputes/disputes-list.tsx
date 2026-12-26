@@ -458,10 +458,10 @@ export function DisputesList({
       }}
       search={{
         label: t('search.label'),
-        placeholder: t('search.placeholder'),
+        placeholder: t(canSeeOrders ? 'search.placeholder' : 'search.placeholder-store'),
         value: draft,
         maxLength: SEARCH_MAX,
-        help: t('search.help'),
+        help: t(canSeeOrders ? 'search.help' : 'search.help-store'),
         onChange: (value) => {
           setHinted(false);
           setDraft(value);
@@ -474,7 +474,7 @@ export function DisputesList({
         },
         extra: showHint ? (
           <p role="status" className="w-full text-sm text-fg-muted">
-            {t('search.too-short', { min: SEARCH_MIN })}
+            {t(canSeeOrders ? 'search.too-short' : 'search.too-short-store', { min: SEARCH_MIN })}
           </p>
         ) : null,
       }}

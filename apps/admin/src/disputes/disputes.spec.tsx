@@ -224,16 +224,17 @@ describe('dispute detail', () => {
       `/sellers/${SELLER}`,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Decide' }));
-    expect(
-      within(screen.getByRole('dialog')).getByText('Cedar Lane Halal Meats, order MP-7K3D-9QXA-2.'),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Cedar Lane Halal Meats, order MP-7K3D-9QXA-2.',
+    );
   });
 
   it('shows plain text to an admin who may open neither, and short ids without references', () => {
     mountDetail(detail(), true, false);
     expect(screen.queryByRole('link', { name: 'MP-7K3D-9QXA' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Cedar Lane Halal Meats' })).toBeNull();
-    expect(screen.getByText('MP-7K3D-9QXA')).toBeTruthy();
+    // In the title and in the summary.
+    expect(screen.getAllByText('MP-7K3D-9QXA')).toHaveLength(2);
     cleanup();
     mountDetail(
       detail({
@@ -249,11 +250,9 @@ describe('dispute detail', () => {
     );
     expect(screen.getByText('Seller order 000000B1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Decide' }));
-    expect(
-      within(screen.getByRole('dialog')).getByText(
-        'Cedar Lane Halal Meats, seller order 000000B1.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Cedar Lane Halal Meats, seller order 000000B1.',
+    );
   });
 
   it('names who decided and who returned the money', () => {

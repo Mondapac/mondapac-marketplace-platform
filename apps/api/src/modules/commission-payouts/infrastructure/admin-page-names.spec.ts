@@ -92,6 +92,13 @@ describe.each(['AU', 'ZZ'] as const)('names of the admin pages in market %s', (c
       }
       const { labels } = facade({ orderOfReference: () => Promise.reject(new Error('down')) });
       await expect(labels.orderOf(context, 'MP-7K3D-9QXA')).rejects.toThrow('down');
+      // The gate answers a fault of the permission check instead of throwing.
+      const unchecked = facade({
+        orderOfReference: () => Promise.resolve(err({ code: 'access.unavailable' })),
+      }).labels;
+      await expect(unchecked.orderOf(context, 'MP-7K3D-9QXA')).rejects.toThrow(
+        /^commission-payouts\.order-labels: access\.unavailable$/,
+      );
     });
 
     it('has no labels and refuses a search until ordering is bound', async () => {
@@ -127,8 +134,11 @@ describe.each(['AU', 'ZZ'] as const)('names of the admin pages in market %s', (c
       expect((await namesOf(() => Promise.resolve(err({ code: 'access.denied' })), ids)).size).toBe(
         0,
       );
+      expect(warn).not.toHaveBeenCalled();
+      const unchecked = () => Promise.resolve(err({ code: 'access.unavailable' }));
+      expect((await namesOf(unchecked, ids)).size).toBe(0);
       expect((await namesOf(() => Promise.reject(new Error('Dana Ali')), ids)).size).toBe(0);
-      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledTimes(2);
       expect(JSON.stringify(warn.mock.calls)).not.toContain('Dana');
     });
   });

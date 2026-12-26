@@ -21,20 +21,27 @@ export class IdentityAdminNames implements AdminNames {
     try {
       for (let at = 0; at < ids.length; at += MAX_IDS) {
         const answer = await this.identity.changeActors(context, ids.slice(at, at + MAX_IDS));
-        if (!answer.ok) return names;
+        if (!answer.ok) {
+          if (answer.error.code !== 'access.denied') this.#warn(context, answer.error.code);
+          return names;
+        }
         for (const { accountId, displayName } of answer.value) {
           const name = displayName?.trim();
           if (name) names.set(accountId, name);
         }
       }
     } catch (error) {
-      this.#logger.warn({
-        msg: 'commission-payouts.admin-names-unavailable',
-        error: error instanceof Error ? error.name : 'unknown',
-        marketId: context.market.marketId,
-        correlationId: context.correlationId,
-      });
+      this.#warn(context, error instanceof Error ? error.name : 'unknown');
     }
     return names;
+  }
+
+  #warn(context: CallContext, error: string): void {
+    this.#logger.warn({
+      msg: 'commission-payouts.admin-names-unavailable',
+      error,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
   }
 }

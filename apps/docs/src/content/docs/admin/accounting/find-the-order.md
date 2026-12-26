@@ -17,7 +17,7 @@ A buyer, a seller and you all use the same order reference, for example `MP-7K3D
 
 ## Read a reference
 
-`MP-7K3D-9QXA` is the whole order. When an order has goods from more than one seller, each seller has a part with its own number at the end: `MP-7K3D-9QXA-2` is the second seller's part.
+`MP-7K3D-9QXA` is the whole order. Each seller's part of it has its own number at the end, also when there is only one seller: `MP-7K3D-9QXA-1` is the first seller's part, `MP-7K3D-9QXA-2` the second's.
 
 ## From a payout to its orders
 
@@ -35,11 +35,11 @@ The **Approval** card names the admin who approved the payout. **You** means you
 
 A reference with a seller's number, such as `MP-7K3D-9QXA-2`, finds the dispute of the whole order, because a bank disputes the whole payment. A full dispute ID or order ID and a part of a store name still work.
 
-In the case, the order and each store are links. **Decided by** names the admin who recorded the decision, and **Recovery returned** the admin who gave the money back to the seller.
+In the case, the order and each store are links when your role can open them. **Decided by** names the admin who recorded the decision, and **Recovery returned** the admin who gave the money back to the seller.
 
 ## In the export
 
-The file of **Disputes** has a column **Order reference** beside **Order ID**. The cell is empty when your role cannot see orders.
+The file of **Disputes** has a column **Order reference** beside **Order ID**. The cell is empty when your role cannot see orders, or when the reference could not be read.
 
 ## Example
 
@@ -53,4 +53,6 @@ A buyer calls about order `MP-7K3D-9QXA`. Sara types it in **Disputes**, opens t
 | The reference or the store is not a link | Your role cannot open orders, or sellers | Ask for a role with `ordering.order.view` or `sellers.seller.view` |
 | **Another admin** and a short code | The name of that admin could not be read | Reload the page |
 | "No disputes match" for a reference | The order has no dispute in this tab, or the reference has a typing mistake | Select **All** and check the reference |
+| "No disputes match" for every reference | Your role cannot see orders, so the text was searched as a store name | Ask for a role with `ordering.order.view` |
+| "This search can't be run." | The reference has the letter U, which references never use | Check the reference |
 | "The disputes could not be loaded." | The search could not be done just now. It does not mean that there is no dispute | Select **Try again** |

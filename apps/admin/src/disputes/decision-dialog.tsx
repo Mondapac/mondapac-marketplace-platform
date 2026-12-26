@@ -168,9 +168,15 @@ export function DecisionDialog({
       {order === null || cap === null ? null : (
         <div className="flex flex-col gap-4">
           <p>
-            {t(order.reference === null ? 'about' : 'about-reference', {
+            {t.rich(order.reference === null ? 'about' : 'about-reference', {
               store: order.storeName ?? shortId(order.sellerId),
               order: order.reference ?? shortId(order.sellerOrderId),
+              name: (text) => <bdi>{text}</bdi>,
+              ref: (text) => (
+                <bdi className="whitespace-nowrap" title={order.sellerOrderId}>
+                  {text}
+                </bdi>
+              ),
             })}
           </p>
           {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}

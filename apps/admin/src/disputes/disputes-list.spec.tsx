@@ -226,6 +226,9 @@ describe('Disputes list: page numbers', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(lastParams()['search']).toBe(REFERENCE));
     expect(lastParams()['q']).toBeUndefined();
+    // The box does not offer what this admin cannot do.
+    expect(box.getAttribute('placeholder')).toBe('Store name or ID');
+    expect(screen.queryByText(/order reference/)).toBeNull();
   });
 
   it('sends an id as q and a store name as search; one letter asks nothing', async () => {

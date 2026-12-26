@@ -18702,7 +18702,7 @@
     "another-admin": "Another admin ({id})",
     "detail": {
       "page-title": "Dispute",
-      "title": "Dispute on order {id}"
+      "title": "Dispute on order <ref>{id}</ref>"
     },
     "review": {
       "badge": "Needs review",
@@ -18759,8 +18759,8 @@
     "decision": {
       "title": "Who bears this loss?",
       "title-reverse": "Return the recovered amount",
-      "about": "{store}, seller order {order}.",
-      "about-reference": "{store}, order {order}.",
+      "about": "<name>{store}</name>, seller order <ref>{order}</ref>.",
+      "about-reference": "<name>{store}</name>, order <ref>{order}</ref>.",
       "reverse-about": "The {amount} recovered from the seller is returned to their earnings, and Mondapac bears the loss.",
       "bearer": {
         "legend": "Who bears the loss",
@@ -18827,8 +18827,11 @@
       "search": {
         "label": "Search",
         "placeholder": "Store name, order reference or ID",
-        "help": "A store name (2 characters or more), an order reference such as MP-7K2D-9QXA, or a full dispute or order ID.",
-        "too-short": "Type at least {min} characters, an order reference, or a full dispute or order ID."
+        "placeholder-store": "Store name or ID",
+        "help": "A store name (2 characters or more), an order reference such as MP-7K3D-9QXA, or a full dispute or order ID.",
+        "help-store": "A store name (2 characters or more), or a full dispute or order ID.",
+        "too-short": "Type at least {min} characters, an order reference, or a full dispute or order ID.",
+        "too-short-store": "Type at least {min} characters, or a full dispute or order ID."
       },
       "chip-id": "Dispute or order ID is {text}",
       "chip-reference": "Order reference is {text}",

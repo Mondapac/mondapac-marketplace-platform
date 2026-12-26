@@ -100,6 +100,16 @@ describe('the commission-payouts saved-filter lists', () => {
     });
   });
 
+  it('keeps an order reference typed in the disputes search, and refuses text that is none', () => {
+    const payload = { v: 1, view: 'all', sort: 'opened', direction: 'desc' };
+    const kept = DISPUTES.parsePayload({ ...payload, q: ' MP-7K3D-9QXA ' });
+    expect(kept).toMatchObject({ ok: true, value: { q: 'MP-7K3D-9QXA' } });
+    if (kept.ok) expect(DISPUTES.parsePayload(kept.value)).toEqual(kept);
+    expect(fieldsOf(DISPUTES.parsePayload({ ...payload, q: 'MP-7K3D' }))).toEqual([
+      { path: 'payload.q', code: 'format' },
+    ]);
+  });
+
   it.each([
     [{ v: 1, view: 'all', sort: 'created', direction: 'desc', page: 2 }, 'payload.page', 'unknown'],
     [

@@ -182,7 +182,14 @@ export function DisputeDetailView({
     <div className="flex flex-col gap-4">
       <BackLink href="/disputes" label={t('title')} />
       <PageHeader
-        title={t('detail.title', { id: detail.orderReference ?? shortId(detail.orderId) })}
+        title={t.rich('detail.title', {
+          id: detail.orderReference ?? shortId(detail.orderId),
+          ref: (text) => (
+            <bdi className="whitespace-nowrap" title={detail.orderId}>
+              {text}
+            </bdi>
+          ),
+        })}
         headingRef={headingRef}
         badges={<BucketBadge bucket={detail.bucket} />}
       />
