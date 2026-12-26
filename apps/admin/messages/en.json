@@ -15020,6 +15020,7 @@
   },
   "load": {
     "retry": "Try again",
+    "not-updated": "The list could not be updated, so what you see may be out of date. Try again.",
     "slow": "Still loading…"
   },
   "payments": {

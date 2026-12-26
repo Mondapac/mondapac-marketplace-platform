@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PagedSuperList } from './paged-super-list.tsx';
 import { payloadOf } from './saved.tsx';
@@ -155,4 +156,48 @@ it('starts again at the first page, with nothing ticked, when the body changes',
   rerender(list('today'));
   await waitFor(() => expect(asked().at(-1)![2]).toMatchObject({ period: 'today', page: 1 }));
   expect(box().checked).toBe(false);
+});
+
+it('asks once when each answer gives the page a new config, and again when the source changes', async () => {
+  function Page({ area }: { readonly area: string }) {
+    const [, setAnswered] = useState<unknown>(null);
+    return (
+      <PagedSuperList
+        config={{ ...config, postBody: { area } }}
+        paging="pages"
+        accountId="a"
+        marketId="ZZ"
+        csrfToken="t"
+        onAnswer={(answer) => setAnswered({ answer })}
+        runtime={runtime}
+      />
+    );
+  }
+  const { rerender } = render(<Page area="a-1" />);
+  await screen.findByText('one');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(asked()).toHaveLength(1);
+  rerender(<Page area="a-2" />);
+  await waitFor(() => expect(asked()).toHaveLength(2));
+  expect(asked()[1]?.[2]).toMatchObject({ area: 'a-2' });
+});
+
+it('says that the rows on show may be old when a later read fails', async () => {
+  const page = (refreshKey: number) => (
+    <PagedSuperList
+      config={config}
+      paging="pages"
+      accountId="a"
+      marketId="ZZ"
+      refreshKey={refreshKey}
+      runtime={runtime}
+    />
+  );
+  const { rerender } = render(page(0));
+  await screen.findByText('one');
+  callApi.mockResolvedValue({ ok: false, failure: { status: 429, code: 'request.throttled' } });
+  rerender(page(1));
+  await screen.findByText('not-updated');
+  expect(screen.queryByText('error.unavailable')).toBeNull();
+  expect(screen.getByText('one')).toBeTruthy();
 });

@@ -267,8 +267,19 @@ export function PagedSuperList<Row>({
     );
   }, [storageKey, config]);
 
+  // What is asked decides when to ask, not the identity of the config: a page may build its config anew
+  // from each answer (a filter's options), and that must not ask again.
+  const configRef = useRef(config);
+  configRef.current = config;
+  const sourceKey = JSON.stringify([
+    config.endpoint,
+    config.postBody ?? null,
+    config.tabParams?.(query.tab) ?? null,
+  ]);
+
   const load = useCallback(
     async (asked: PagedQuery) => {
+      const { current: config } = configRef;
       const ticket = ++latest.current;
       setLoading(true);
       setFailure(null);
@@ -300,7 +311,7 @@ export function PagedSuperList<Row>({
       seenVersion.current = version;
       onAnswerRef.current?.(result.body);
     },
-    [config, paging, csrfToken],
+    [paging, csrfToken],
   );
 
   const queryNow = useRef(query);
@@ -308,7 +319,7 @@ export function PagedSuperList<Row>({
   const queryKey = JSON.stringify(query);
   useEffect(() => {
     void load(queryNow.current);
-  }, [load, queryKey, refreshKey]);
+  }, [load, sourceKey, queryKey, refreshKey]);
 
   // The tab counts follow the filters (not the tab, search or page).
   // A saved filter's own filters are not the built-in tabs': their counts stay on the clean list.
@@ -956,7 +967,8 @@ export function PagedSuperList<Row>({
           : failure === 'refused'
             ? { message: t('error.refused') }
             : {
-                message: t('error.unavailable'),
+                // Rows that stay on show: the message says they may be old, not that there are none.
+                message: answer === null ? t('error.unavailable') : tl('not-updated'),
                 retry: { label: tl('retry'), onClick: () => void load(query) },
               }
       }
