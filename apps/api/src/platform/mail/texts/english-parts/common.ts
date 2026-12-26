@@ -36,16 +36,19 @@ export const paragraph = (id: string, name: string, text: string, slots?: Slots)
 export const nextStep = (text: string, slots?: Slots): TextPart =>
   paragraph('next-step', 'What the seller can do', text, slots);
 
-/** A promise, a limit or what a decision means: nobody rewords it. */
+/** A decision and what it means, a promise or a limit: nobody rewords it. */
 export const condition = (part: TextPart): TextPart => ({ ...part, lock: 'condition' });
 /** Goes on in the paragraph of the part before it, so one of the two can be locked. */
 export const beside = (part: TextPart): TextPart => ({ ...part, gap: 'space' });
 
-/** The words of the admin who decided; the line is left out when there are none. */
+/**
+ * Why it was decided: the words of the admin, or the Market's label of a reason code. The line is left out
+ * when there is none.
+ */
 export const reason: TextPart = {
   id: 'reason',
   type: 'paragraph',
-  name: 'Reason of the admin',
+  name: 'Reason for the decision',
   text: 'Reason: {reason}',
   lock: 'data',
   slots: kept('reason'),

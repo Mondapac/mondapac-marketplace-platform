@@ -56,7 +56,8 @@ export interface MailDefinition {
   readonly access: 'editable' | 'view-only';
   /**
    * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail says what a certificate
-   * counts for. A mail with the topic `security` never does.
+   * counts for, or tells about an application, where we give no reason and no answer time. A mail with the
+   * topic `security` never does.
    */
   readonly paragraphs?: 'fixed';
   /** Absent: the mail always says the same. */
@@ -390,6 +391,7 @@ export const MAILS = {
     name: 'Application received',
     topic: 'account',
     sentWhen: 'when a seller submits the application',
+    paragraphs: 'fixed',
     states: [
       {
         id: 'first',
@@ -407,6 +409,7 @@ export const MAILS = {
     name: 'Changes needed in the application',
     topic: 'account',
     sentWhen: 'when an admin asks for changes in an application',
+    paragraphs: 'fixed',
   }),
   'sellers.activity-request.approved': sellerTyped(
     STORE_MAILS['sellers.activity-request.approved'],

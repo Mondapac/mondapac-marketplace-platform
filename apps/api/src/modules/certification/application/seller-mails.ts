@@ -1,7 +1,7 @@
 import { englishMail, type EnglishMail } from '../../../platform/mail/texts/compose-in-force';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { IssuerRequestOutcome } from '../domain/issuer-request';
-import type { DecisionOutcome } from '../domain/review';
+import type { MailedDecision } from '../domain/review';
 
 // The mails of this module to a seller's Owner (certification design 12; docs/modules/notifications/
 // mail-texts.md): each function gives the values of one mail; its words are in
@@ -17,9 +17,6 @@ const line = (value: string): string =>
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-
-/** A review decision on a submission, or the revoke of the record (CERT-16: "the seller is told"). */
-export type MailedDecision = DecisionOutcome | 'revoked';
 
 export const certificateDecisionMail = (
   facts: {

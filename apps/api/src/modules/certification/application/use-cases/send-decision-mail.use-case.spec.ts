@@ -14,7 +14,11 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
-import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
+import { mailTextsOf } from '../../../../platform/mail/texts/mail-registry';
+import {
+  NO_EDITED_TEXTS,
+  type EditedMailTexts,
+} from '../../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { DecisionOutcome } from '../../domain/review';
@@ -38,7 +42,11 @@ describe.each(['AU', 'ZZ'] as const)('decision mail, Market %s', (code) => {
 
   function rig(
     outcome: DecisionOutcome | null,
-    options: { reasonCode?: string | null; email?: string | null } = {},
+    options: {
+      reasonCode?: string | null;
+      email?: string | null;
+      edited?: EditedMailTexts;
+    } = {},
   ) {
     const clock = new FixedClock(T0);
     const ids = new SequenceIdGenerator(clock);
@@ -68,11 +76,19 @@ describe.each(['AU', 'ZZ'] as const)('decision mail, Market %s', (code) => {
     );
     const sent: MailMessage[] = [];
     const handled = new Set<string>();
+    let unitOpen = false;
     const unitOfWork = {
-      run: <T, E>(
+      run: async <T, E>(
         _m: MarketContext,
         work: () => Promise<{ ok: true; value: T } | { ok: false; error: E }>,
-      ) => work(),
+      ) => {
+        unitOpen = true;
+        try {
+          return await work();
+        } finally {
+          unitOpen = false;
+        }
+      },
       runOnce: fakeRunOnce(handled),
     };
     const useCase = new SendDecisionMail(gate, {
@@ -82,7 +98,12 @@ describe.each(['AU', 'ZZ'] as const)('decision mail, Market %s', (code) => {
         emailOf: () =>
           Promise.resolve(options.email === undefined ? 'owner@example.test' : options.email),
       },
-      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
+      mailTexts: {
+        inForce: () =>
+          unitOpen
+            ? Promise.reject(new Error('the texts are read inside a unit of work'))
+            : Promise.resolve(options.edited ?? NO_EDITED_TEXTS),
+      },
       transport: {
         send: (message) => {
           sent.push(message);
@@ -149,6 +170,26 @@ describe.each(['AU', 'ZZ'] as const)('decision mail, Market %s', (code) => {
       expect(r.sent[0]!.text).not.toContain('reviewer-private-text');
     },
   );
+
+  it('sends the words an admin put in force', async () => {
+    const own = mailTextsOf('certification.decision.declined', null)!;
+    const parts = own.parts.map((part) =>
+      part.id === 'next-step' ? { ...part, text: 'Our own words.' } : part,
+    );
+    const r = rig('declined', {
+      edited: {
+        of: (id) => (id === 'certification.decision.declined' ? { ...own, parts } : null),
+      },
+    });
+    await r.useCase.execute(r.system, {
+      delivery: r.delivery(),
+      sellerId: r.sellerId,
+      submissionId: r.submissionId,
+      decision: 'declined',
+    });
+    expect(r.sent[0]!.text).toContain('Our own words.');
+    expect(r.sent[0]!.text).toContain('could not accept it');
+  });
 
   it('skips when the decision is gone or differs, and when there is no recipient', async () => {
     const none = rig(null);

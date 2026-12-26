@@ -52,20 +52,24 @@ it('locks decisions, promises, what happens to an application and what AI is giv
   expect(Object.fromEntries(locked)).toEqual({
     'sellers.application-receipt first': ['review', 'while-waiting', ...end],
     'sellers.application-receipt again': ['review', 'while-waiting', ...end],
-    'sellers.changes-requested': ['decision', 'saved', ...end],
+    'sellers.changes-requested': ['subject', 'heading', 'decision', 'saved', ...end],
     'sellers.activity-request.approved': [
+      'subject',
+      'heading',
       'decision',
       'main-activity',
       'other-activities',
       'allowed',
     ],
     'sellers.activity-request.turned-down': [
+      'subject',
+      'heading',
       'decision',
       'main-activity',
       'other-activities',
       'reason',
     ],
-    'sellers.ai-access-enabled': ['check-text', 'data-used', 'optional'],
+    'sellers.ai-access-enabled': ['decision', 'check-text', 'data-used', 'optional'],
   });
 });
 

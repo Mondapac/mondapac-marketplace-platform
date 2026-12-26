@@ -94,12 +94,21 @@ describe('an edited mail text', () => {
     expect(codesOf(mail, { ...same, added })).toEqual([['paragraph.not-allowed', 'added-1']]);
   });
 
+  it('never adds a paragraph to a mail about an application', () => {
+    const added = [{ id: 'added-1', after: 'decision', text: 'Usually the address is wrong.' }];
+    const mail = 'sellers.changes-requested';
+    expect(codesOf(mail, { ...unchanged(mail), added })).toEqual([
+      ['paragraph.not-allowed', 'added-1'],
+    ]);
+  });
+
   it('is not asked for when every part of the mail is locked', () => {
     const closed = MAILS_WITH_PARTS.filter((id) => !EDITABLE_MAIL_IDS.includes(id));
     expect(closed.sort()).toEqual([
       'certification.decision.revoked',
       'certification.expiry.expired',
       'certification.issuer-derecognised',
+      'certification.issuer-request.issuer-added',
     ]);
   });
 

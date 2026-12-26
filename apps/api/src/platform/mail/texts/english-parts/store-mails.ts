@@ -1,8 +1,10 @@
 // The mails of `sellers` about a seller's store as typed parts (email texts plan PR 2.4). Data only, as
-// `parts/`. Locked are what was decided and what it allows, what happens to an application, what
-// Write with AI does with the seller's data, and the warning to check its text.
+// `parts/`. Locked are what was decided and what it allows, also in the subject and the heading, what
+// happens to an application, what Write with AI does with the seller's data, and the warning to check its
+// text. The subject and the heading of the receipt and of the AI mail announce no decision: they are open.
 //
-// The mails about an application never say which part needs a change or why (ADR-0071 decision 1.7).
+// The mails about an application never say which part needs a change or why (ADR-0071 decision 1.7), and
+// promise no answer time. So their paragraphs are fixed too (mail-registry.ts).
 import type { MailPart, MailTexts, TextPart } from '../mail-parts';
 import {
   account,
@@ -66,7 +68,7 @@ const receipt = (words: {
         condition(
           paragraph(
             'review',
-            'What we have, and what we do',
+            'What we received, and what happens next',
             "We got your business and shop details on {submittedAt}. We'll review them and email you when there's a decision.",
             kept('submittedAt'),
           ),
@@ -112,8 +114,8 @@ const ACTIVITIES = { mainActivity: 'Grocery', otherActivities: 'Butcher, Bakery'
 export const MAIL_PARTS = {
   'sellers.changes-requested': account(
     [
-      subject('Your Mondapac seller application needs changes'),
-      heading('Your application needs changes'),
+      condition(subject('Your Mondapac seller application needs changes')),
+      condition(heading('Your application needs changes')),
       condition(
         paragraph(
           'decision',
@@ -121,10 +123,7 @@ export const MAIL_PARTS = {
           "We've looked at your seller application, and we need you to change some details before we can decide.",
         ),
       ),
-      {
-        ...nextStep('Sign in to see what to change, then submit your application again.'),
-        keep: true,
-      },
+      nextStep('Sign in to see what to change, then submit your application again.'),
       beside(
         condition(
           paragraph(
@@ -141,8 +140,8 @@ export const MAIL_PARTS = {
   ),
   'sellers.activity-request.approved': account(
     [
-      subject('Your business activity change was approved'),
-      heading('Your business activity change was approved'),
+      condition(subject('Your business activity change was approved')),
+      condition(heading('Your business activity change was approved')),
       activityDecision(
         'Mondapac approved your request to change the business activities of your store. Your store now has:',
       ),
@@ -160,8 +159,8 @@ export const MAIL_PARTS = {
   ),
   'sellers.activity-request.turned-down': account(
     [
-      subject('Your business activity change was not approved'),
-      heading('Your business activity change was not approved'),
+      condition(subject('Your business activity change was not approved')),
+      condition(heading('Your business activity change was not approved')),
       activityDecision(
         'Mondapac did not approve your request to change the business activities of your store. Your store keeps:',
       ),
@@ -178,14 +177,14 @@ export const MAIL_PARTS = {
     [
       subject('Write with AI is now available in your seller panel'),
       heading('Write with AI is now available in your seller panel'),
-      {
-        ...paragraph(
-          'opening',
-          'Opening text',
+      // "That form" below is the form named here.
+      condition(
+        paragraph(
+          'decision',
+          'What was switched on, and where it is',
           'Mondapac has switched on Write with AI for your store. It is a button in the product description form that drafts a description for you.',
         ),
-        keep: true,
-      },
+      ),
       {
         ...paragraph(
           'check-text',
@@ -197,7 +196,7 @@ export const MAIL_PARTS = {
       condition(
         paragraph(
           'data-used',
-          'What it is given',
+          'What Write with AI can see',
           'It works only from the product details you enter in that form. It is not given your sales, orders, customers or payment details.',
         ),
       ),

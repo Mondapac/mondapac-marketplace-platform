@@ -3,7 +3,7 @@
 // Certificate words follow the claim rules (ADR-0019): what a certificate is, what it counts for, until
 // when, and what the seller's offers show come from the platform, never from a person or a model. So the
 // subject, the heading, the decision and its consequence are locked in all nine. Open is only the
-// sentence that says where the seller goes next, when no rule or promise stands in it; three of
+// sentence that says where the seller goes next, when no rule or promise stands in it; four of
 // them have no such sentence. Their paragraphs are fixed too (mail-registry.ts): an added one could say
 // what the locked ones do not.
 //
@@ -36,7 +36,6 @@ const lockedNextStep = (text: string): TextPart => condition(nextStep(text));
 
 const TYPE = { type: 'organic' };
 const REASON = { ...TYPE, reason: 'The scan is not readable' };
-const EXPIRY = { ...TYPE, expiryDate: '2026-12-31' };
 
 export const MAIL_PARTS = {
   'certification.decision.approved': account(
@@ -85,7 +84,8 @@ export const MAIL_PARTS = {
       decision(
         'We checked your request for a missing {type} issuer and added the issuer to the list.',
       ),
-      nextStep(
+      // The only words here that say the certificate is not approved yet.
+      lockedNextStep(
         'Open your seller panel, choose the issuer in your certificate and submit it for review.',
       ),
     ],
@@ -143,7 +143,7 @@ export const MAIL_PARTS = {
       ),
       nextStep('Open your seller panel to renew it.'),
     ],
-    { ...EXPIRY, submitWhen: 'by 2026-12-17' },
+    { ...TYPE, expiryDate: '2026-12-31', submitWhen: 'by 2026-12-17' },
   ),
   'certification.expiry.expired': account(
     [
@@ -163,6 +163,6 @@ export const MAIL_PARTS = {
         ),
       ),
     ],
-    EXPIRY,
+    { ...TYPE, expiryDate: '2026-11-30' },
   ),
 } as const satisfies Readonly<Record<string, MailTexts>>;

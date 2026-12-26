@@ -51,11 +51,6 @@ describe('the parts of the certificate mails', () => {
       ],
       ['decision.declined', 'next-step', 'You can add a new certificate in your seller panel.'],
       [
-        'issuer-request.issuer-added',
-        'next-step',
-        'Open your seller panel, choose the issuer in your certificate and submit it for review.',
-      ],
-      [
         'issuer-request.not-accepted',
         'next-step',
         'You can choose another listed issuer in your seller panel, or contact support.',

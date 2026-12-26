@@ -80,7 +80,7 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
 
 - Open is only the sentence that says where the seller goes next. The subject, the heading, the decision, until when a certificate
   counts, what the offers show and how the certification comes back are locked (`condition`): they follow the claim rules (ADR-0019).
-- `revoked`, `expired` and `issuer-derecognised` have no open part at all, so no edit is read for them (`EDITABLE_MAIL_IDS`).
+- `revoked`, `expired`, `issuer-derecognised` and `issuer-added` have no open part at all, so no edit is read for them (`EDITABLE_MAIL_IDS`).
 - `paragraphs: 'fixed'` in the registry: an edit neither adds nor leaves out a paragraph, because an added one could promise a
   badge. `catalog.certificate-expiry` is not fixed yet (see 1.1 below).
 - `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
@@ -89,9 +89,10 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
 The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller-mails.ts`:
 
 - `application-receipt` has two states, `first` and `again`, each edited on its own.
-- Locked (`condition`): what we have and will do, what a change does while the seller waits, what stays saved, the decision about
-  the business activities and what the store may offer, what Write with AI is given and how to have it switched off. Locked (`safety`):
+- Locked (`condition`): the subject, the heading and the decision of `changes-requested` and `activity-request.*`, what we have and will do, what a change does while the seller waits, what stays saved, what the
+  store may offer, what Write with AI is, what it is given and how to have it switched off. Locked (`safety`):
   the seller decides about the text of Write with AI and checks its claims.
+- `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
@@ -177,7 +178,9 @@ The database refuses a second row for a mail without states too (`NULLS NOT DIST
   the plain text. The same goes for `decision` of `sellers.activity-request.*`, which introduces the activities under it.
   Consider `paragraphs: 'fixed'` for `catalog.certificate-expiry` too.
 - **1.1, from 2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`. They
-  matter for the open `next-step` of six certificate mails, and for any mail with an added paragraph.
+  matter for the open `next-step` of five certificate mails, and for any mail with an added paragraph. Test that "Your offers now show
+  the badge" is refused in `certification.decision.approved` (an approval alone does not show a badge); if the rules cannot catch it,
+  lock that part. `next-step` of `sellers.changes-requested` never names a part of the application or a reason: say so beside its field.
 - **2.1, 2.2.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
 

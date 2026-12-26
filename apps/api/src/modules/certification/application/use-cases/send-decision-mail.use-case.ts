@@ -6,10 +6,11 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { MailedDecision } from '../../domain/review';
 import type { SellerOwnerContact } from '../ports/decision-mail.ports';
 import type { CertificationMailPolicy, ReviewPolicyProvider } from '../ports/review.ports';
 import type { CertificateReviewRepository } from '../ports/review.repository';
-import { certificateDecisionMail, type MailedDecision } from '../seller-mails';
+import { certificateDecisionMail } from '../seller-mails';
 
 export interface DecisionMailDependencies {
   readonly unitOfWork: UnitOfWork;

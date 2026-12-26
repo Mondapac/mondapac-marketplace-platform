@@ -4,7 +4,6 @@ import {
   type RegisteredSubscription,
   type SubscriberContext,
 } from '../../../../platform/events/event-subscriptions';
-import type { MailedDecision } from '../../application/seller-mails';
 import type { SendDecisionMail } from '../../application/use-cases/send-decision-mail.use-case';
 import {
   SellerCertificationApproved,
@@ -12,6 +11,7 @@ import {
   SellerCertificationDeclined,
   SellerCertificationRevoked,
 } from '../../domain/events';
+import type { MailedDecision } from '../../domain/review';
 
 /** The subscriber names: also the `handler` of `certification.inbox`. */
 export const APPROVED_MAIL_SUBSCRIBER = 'certification.approved-mail';
