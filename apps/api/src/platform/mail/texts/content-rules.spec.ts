@@ -394,6 +394,9 @@ describe('the open sentence of the certificate mails', () => {
       'It is good until next year.',
       'Your products keep their mark.',
       'Offers will keep the ba-dge.',
+      'Offers will keep the ba/dge.',
+      'Offers will keep the ba(d)ge.',
+      'Offers will keep the trustmark.',
       'Buyers can see it on your products.',
       'We accept it.',
     ])('promises nothing: %s', (text) => {

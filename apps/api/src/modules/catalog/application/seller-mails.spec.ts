@@ -85,6 +85,7 @@ describe('the parts of the catalog mails', () => {
       'heading',
       'badge-basis',
       'after-expiry',
+      'next-step',
     ]);
     // "Still on sale", and the words about replies that the footer goes by.
     expect(locked('catalog.missing-details')).toEqual([

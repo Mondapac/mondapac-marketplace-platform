@@ -412,7 +412,17 @@ const REASONS = compileBlockedTerms([
 ]);
 
 /** Only the platform says that something has a badge (ADR-0010), so no text of any mail names one. */
-const BADGE = compileBlockedTerms(['badge', 'badged', 'badges', 'emblem', 'emblems', 'trust mark']);
+const BADGE = compileBlockedTerms([
+  'badge',
+  'badged',
+  'badges',
+  'emblem',
+  'emblems',
+  'trust mark',
+  'trust marks',
+  'trustmark',
+  'trustmarks',
+]);
 /** What a certificate counts for, what the offers show, and that nobody has to renew. */
 const BADGES = compileBlockedTerms([
   'accept it',
@@ -617,7 +627,7 @@ function problemsTogether(
   const unsigned = own.map((sentence) => ({
     ...sentence,
     readings: sentence.readings.flatMap((reading) =>
-      [reading.replace(/(?<=\p{L})[\u2010-\u2015-](?=\p{L})/gu, ''), reading].map((words) =>
+      [reading.replace(/(?<=\p{L})[/()\u2010-\u2015-]+(?=\p{L})/gu, ''), reading].map((words) =>
         words.replace(/[\s,;:/()[\]*\u2010-\u2015-]+/gu, ' ').trim(),
       ),
     ),
