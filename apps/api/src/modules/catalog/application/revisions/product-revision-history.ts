@@ -46,6 +46,8 @@ export interface ProductRevisionHistoryItem {
   readonly actingAs: boolean;
   /** The sensitive-change codes the submit derived (SENSITIVE_REASONS). */
   readonly reasons: readonly string[];
+  /** What an admin's tax correction did and why (`kind` `tax-override`), else null. */
+  readonly taxCorrection: ProductRevisionHistoryRecord['taxCorrection'];
   /** The product's published or pending revision now, else null. */
   readonly current: 'published' | 'pending' | null;
   readonly decision: {
@@ -191,6 +193,7 @@ function itemOf(
     by,
     actingAs,
     reasons: [...record.sensitiveReasons],
+    taxCorrection: record.taxCorrection,
     current:
       state.publishedRevisionId === record.revisionId
         ? 'published'

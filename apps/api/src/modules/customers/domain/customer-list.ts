@@ -32,8 +32,6 @@ export type SortDirection = 'asc' | 'desc';
 export const CUSTOMER_SEARCH_MIN = 2;
 export const CUSTOMER_SEARCH_MAX = 80;
 
-/** Page numbers stop at this row; deeper rows are reached by narrowing the filter. */
-export const CUSTOMER_MAX_PAGED_ROWS = 10_000;
 export const CUSTOMER_DEFAULT_PAGE_SIZE = 25;
 export const CUSTOMER_MAX_PAGE_SIZE = 100;
 /** Customers one export may hold; more is refused whole and the admin narrows the filter. */

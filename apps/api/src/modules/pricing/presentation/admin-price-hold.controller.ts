@@ -162,7 +162,7 @@ export class AdminPriceHoldController {
   @ApiQuery({
     name: 'page',
     required: false,
-    description: 'From 1; page x pageSize at most 10,000.',
+    description: 'From 1; page x pageSize at most 1,000,000.',
   })
   @ApiQuery({ name: 'pageSize', required: false, description: '1 to 100; default 25.' })
   @ApiOkResponse({ type: PriceHoldListBody })

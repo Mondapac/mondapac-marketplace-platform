@@ -10,6 +10,7 @@ import type {
 } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   heldKeys,
   pageWindow,
   rowActions,
@@ -43,7 +44,6 @@ export const GAP_SCAN_MAX = 2000;
  * `complete: false` and `total` counts what was read.
  */
 export const GAP_PAGE_SCAN_MAX = 10_000;
-export const GAP_MAX_PAGE = 100;
 export const GAP_SORTS = ['code', 'name', 'family', 'missing'] as const;
 /**
  * Which gaps the report lists (diet and allergen plan section 10): `required` (default) the
@@ -235,7 +235,7 @@ export class ProductsMissingDetailsList extends UseCase<
       defaultDirection: (sort) => (sort === 'missing' ? 'desc' : 'asc'),
       pageDefault: GAP_PAGE_DEFAULT,
       pageMax: GAP_PAGE_MAX,
-      maxPage: GAP_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
       cursorIdOf: (value) => (typeof value === 'string' && ID.test(value) ? value : null),
     });
     if (!read.ok) return read;

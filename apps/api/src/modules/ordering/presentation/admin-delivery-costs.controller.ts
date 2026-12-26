@@ -62,8 +62,8 @@ export class AdminDeliveryCostsController {
     description:
       'Replaced by GET reporting/admin/deliveries; goes once the panel reads that one. ' +
       'Needs ordering.order.view. Follows the List paging setting: page numbers with a total ' +
-      '(page x pageSize may not pass 10,000, `too-deep`), or Previous/Next with `cursor` and ' +
-      '`limit`, which also reaches rows past 10,000. The fallback, fee and net fields come from ' +
+      '(page x pageSize may not pass 1,000,000, `too-deep`), or Previous/Next with `cursor` and ' +
+      '`limit`, which also reaches rows past 1,000,000. The fallback, fee and net fields come from ' +
       'shipping and need shipping.carrier-delivery.view (`costsAvailable`); no filter or sort uses them.',
   })
   @ApiQuery({ name: 'page', required: false, description: 'From 1; default 1.' })

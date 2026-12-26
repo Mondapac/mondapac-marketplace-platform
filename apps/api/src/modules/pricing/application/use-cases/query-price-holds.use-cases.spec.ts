@@ -235,7 +235,7 @@ describe.each(['AU', 'ZZ'] as const)('held-price list and export in market %s', 
     expect(await refused({ minAmount: '9', maxAmount: '2' })).toMatchObject({
       fields: [{ path: 'maxAmount', code: 'range' }],
     });
-    expect(await refused({ page: 401, pageSize: 100 })).toMatchObject({
+    expect(await refused({ page: 40_001, pageSize: 100 })).toMatchObject({
       fields: [{ path: 'page' }],
     });
     expect(await refused({ pageSize: 101 })).toMatchObject({ fields: [{ path: 'pageSize' }] });

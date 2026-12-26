@@ -41,7 +41,7 @@ export interface DocumentListInput {
   readonly page?: unknown;
   readonly pageSize?: unknown;
   /**
-   * Previous/Next paging (List paging `prev-next`, and past row 10,000): `limit` rows from 1 to
+   * Previous/Next paging (List paging `prev-next`, and past row 1,000,000): `limit` rows from 1 to
    * 100, after `cursor` (the `nextCursor` of the page before). Newest first only; no `page`,
    * `pageSize`, `sort` or `direction` with it.
    */

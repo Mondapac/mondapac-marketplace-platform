@@ -268,11 +268,12 @@ describe('payout list paging', () => {
     await waitFor(() => expect(paramsOf(lastUrl())).toEqual({ status: 'paid', limit: '25' }));
   });
 
-  it('shows page numbers with the total, the range and the 10,000 row limit', async () => {
+  it('shows page numbers with the total, the range and the last page past row 10,000', async () => {
     mount(pages([row(1)], 12_345), 'pages');
     expect(screen.getByText('1 to 1 of 12,345')).toBeTruthy();
-    expect(screen.getByText(/Page numbers stop at the first 10,000 payouts/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Page 401' })).toBeNull();
+    expect(screen.queryByText(/Page numbers stop at the first/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Page 494' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Page 495' })).toBeNull();
     serve((url) => pages([row(1)], 12_345, { page: Number(paramsOf(url)['page']) }));
     fireEvent.click(OPEN('Page 2'));
     await waitFor(() =>
@@ -283,6 +284,13 @@ describe('payout list paging', () => {
         direction: 'desc',
       }),
     );
+  });
+
+  it('says where page numbers stop when the total is past the cap', () => {
+    mount(pages([row(1)], 1_234_567), 'pages');
+    expect(screen.getByText(/Page numbers stop at the first 1,000,000 payouts/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Page 40000' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Page 40001' })).toBeNull();
   });
 
   it('goes back a page once when the last page has no rows left', async () => {

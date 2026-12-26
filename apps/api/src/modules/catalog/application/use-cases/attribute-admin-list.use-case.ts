@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   heldKeys,
   listPage,
   pageWindow,
@@ -60,7 +61,6 @@ export interface AttributeAdminListInput {
 
 /** The sorts of the attribute list: by code (default), by name in the default locale, type, status. */
 export const ATTRIBUTE_SORTS = ['code', 'name', 'type', 'status'] as const;
-export const ATTRIBUTE_MAX_PAGE = 100;
 const COLLATOR = new Intl.Collator('en');
 
 /** What each row action needs (the plan's table, row 5): the key its use case checks and the state. */
@@ -224,7 +224,7 @@ export class AttributeAdminList extends UseCase<
       defaultDirection: () => 'asc',
       defaultPageSize: ATTRIBUTE_PAGE_DEFAULT,
       maxPageSize: 100,
-      maxPage: ATTRIBUTE_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
     });
     if (!paged.ok) return paged;
     const { sort, direction } = paged.value;

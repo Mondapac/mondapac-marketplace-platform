@@ -19,8 +19,8 @@ A super list (CLAUDE.md rule 14); saved filters and CSV/XLSX export follow on th
 - **Counts and total:** two counts per request (confirmations, credit notes); a filter that is
   only a tab takes its total from them, a narrower filter is counted.
 - **Paging (List paging setting):** page numbers with a total (`page`, `pageSize`, `sort`,
-  `direction`; up to 10,000 rows, else `too-deep`), or Previous/Next with `limit` and `cursor`
-  (`<issued-at ms>.<document id>`, newest first, no total), which also reaches rows past 10,000.
+  `direction`; up to row 1,000,000, else `too-deep`), or Previous/Next with `limit` and `cursor`
+  (`<issued-at ms>.<document id>`, newest first, no total), which also reaches rows past 1,000,000.
 - **Search:** `q` is an exact order, seller order, credit note or refund id; `search` (2 to 80
   characters) goes to the owning modules first and fails closed.
 - **Row actions:** `view-order` on both; `download-order-document` on confirmations (the order

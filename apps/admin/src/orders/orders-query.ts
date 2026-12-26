@@ -43,8 +43,8 @@ export function tabOfWord(word: string | undefined): {
 export type ListPaging = 'pages' | 'prev-next';
 
 export const PAGE_SIZE = 25;
-/** The API stops page numbers at this row (ordering list contract); deeper rows need a filter. */
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 
 export const PAYMENT_FILTERS = ['none', 'authorised', 'captured', 'voided'] as const;
 export const FULFILMENT_FILTERS = ['to-ship', 'shipped', 'delivered'] as const;

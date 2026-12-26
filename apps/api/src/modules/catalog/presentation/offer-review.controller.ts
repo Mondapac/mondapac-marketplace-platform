@@ -263,7 +263,7 @@ export class OfferReviewController {
       'the search text `q`), oldest submit first. `format` is csv (the default) or xlsx, with the same ' +
       'columns: kind, product_code, product_name, seller_id, store_name, seller_sku, ' +
       'first_publication, reasons, required_checks, has_images, warnings, submitted_at. At most ' +
-      '1,000 rows (the pages the list reaches); a longer queue is refused whole as ' +
+      '1,000 rows; a longer queue is refused whole as ' +
       'batch.too-large, never cut; a `q` whose store names match more stores than can be ' +
       'searched is refused as validation.failed (q, too-broad). The file is an attachment. CSV: a text cell that starts with ' +
       '= + - @ is written with a leading quote. XLSX: every cell is a string value, never a formula.',

@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   listPage,
   pageWindow,
   parseListQuery,
@@ -20,7 +21,6 @@ import {
   parseFilter,
   parseLimit,
   queryOf,
-  VARIANTS_MAX_PAGE,
   VARIANTS_PAGE_SIZE,
   type AdminReadFailure,
   type VariantsFilter,
@@ -100,7 +100,7 @@ export class AdminVariantsList extends UseCase<
       defaultDirection: (sort) => (sort === 'newest' ? 'desc' : 'asc'),
       defaultPageSize: VARIANTS_PAGE_SIZE.default,
       maxPageSize: VARIANTS_PAGE_SIZE.max,
-      maxPage: VARIANTS_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
     });
     if (!paged.ok) return paged;
     const locales = localesOf(this.deps.policy, context);

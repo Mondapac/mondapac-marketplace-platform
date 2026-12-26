@@ -13,13 +13,14 @@ import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 import { CSV_BOM, csvLine } from '../products/products-csv';
 import {
   OFFER_CHANGES_FILTER_KEYS,
-  OFFER_CHANGES_MAX_PAGE,
   OFFER_CHANGES_PAGE_MAX,
   type AdminOfferChangesList,
 } from './admin-offer-changes-list.use-case';
 
-/** Rows one export may hold: the rows the list's page read reaches (20 pages of 50). */
-export const OFFER_CHANGES_EXPORT_MAX_ROWS = OFFER_CHANGES_PAGE_MAX * OFFER_CHANGES_MAX_PAGE;
+const OFFER_CHANGES_EXPORT_MAX_PAGES = 20;
+/** Rows one export may hold (20 pages of 50); the list itself pages further. */
+export const OFFER_CHANGES_EXPORT_MAX_ROWS =
+  OFFER_CHANGES_PAGE_MAX * OFFER_CHANGES_EXPORT_MAX_PAGES;
 export const OFFER_CHANGES_EXPORT_HEAD = [
   'change_id',
   'offer_id',

@@ -15,7 +15,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import type { AreaShape, GeoPoint } from '../storefront/types.ts';
-import { MapLegend, StubMap, type DeliveryMapProps } from './stub-map.tsx';
+import { MapLegend, StubMap, type DeliveryMapProps, type PinMode } from './stub-map.tsx';
 
 type Gl = typeof mapboxgl & { workerUrl: string };
 
@@ -124,6 +124,14 @@ function whenStyled(map: GlMap, then: () => void) {
   else map.once('load', then);
 }
 
+/** The pin as its mode asks: absent, shown only, or the buyer's to move. */
+function setPinMode(button: HTMLButtonElement, mode: PinMode) {
+  button.hidden = mode === 'set' || mode === 'none';
+  button.disabled = mode === 'view';
+  if (mode === 'view') button.setAttribute('aria-hidden', 'true');
+  else button.removeAttribute('aria-hidden');
+}
+
 export function MapboxMap(props: MapboxMapProps) {
   const {
     token: accessToken,
@@ -134,6 +142,7 @@ export function MapboxMap(props: MapboxMapProps) {
     point,
     outside,
     accuracy,
+    pin: mode = 'move',
     onMove,
   } = props;
   const t = useTranslations('deliver');
@@ -142,9 +151,9 @@ export function MapboxMap(props: MapboxMapProps) {
   const marker = useRef<GlMarker | null>(null);
   const pin = useRef<HTMLButtonElement | null>(null);
   // The latest props for the map's own event handlers, which are bound once.
-  const latest = useRef({ point, onMove, boundary, credit, accuracy });
+  const latest = useRef({ point, onMove, boundary, credit, accuracy, mode });
   useEffect(() => {
-    latest.current = { point, onMove, boundary, credit, accuracy };
+    latest.current = { point, onMove, boundary, credit, accuracy, mode };
   });
   /** The credit the drawn area's source carries (a source's attribution is set when it is added). */
   const drawnCredit = useRef<string | null>(null);
@@ -192,7 +201,7 @@ export function MapboxMap(props: MapboxMapProps) {
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
         button.addEventListener('keydown', (event) => {
           const step = ARROWS[event.key];
-          if (!step) return;
+          if (!step || latest.current.mode !== 'move') return;
           event.preventDefault();
           event.stopPropagation();
           const at = live.project(lngLat(latest.current.point));
@@ -200,7 +209,12 @@ export function MapboxMap(props: MapboxMapProps) {
           latest.current.onMove({ lat: next.lat, lng: next.lng });
         });
         pin.current = button;
-        const placed = new gl.Marker({ element: button, draggable: true, anchor: 'bottom' })
+        setPinMode(button, latest.current.mode);
+        const placed = new gl.Marker({
+          element: button,
+          draggable: latest.current.mode === 'move',
+          anchor: 'bottom',
+        })
           .setLngLat(lngLat(start))
           .addTo(live);
         // Live while dragged, so the pin turns red as it leaves the area (as on the stub map).
@@ -212,6 +226,7 @@ export function MapboxMap(props: MapboxMapProps) {
         placed.on('dragend', dragged);
         marker.current = placed;
         live.on('click', (event) => {
+          if (latest.current.mode === 'view' || latest.current.mode === 'none') return;
           latest.current.onMove({ lat: event.lngLat.lat, lng: event.lngLat.lng });
         });
         live.on('zoomend', () => setZoom(live.getZoom()));
@@ -286,6 +301,11 @@ export function MapboxMap(props: MapboxMapProps) {
   }, [outside]);
 
   useEffect(() => {
+    if (pin.current) setPinMode(pin.current, mode);
+    marker.current?.setDraggable(mode === 'move');
+  }, [mode]);
+
+  useEffect(() => {
     const live = map.current;
     if (!live) return;
     whenStyled(live, () => {
@@ -316,10 +336,14 @@ export function MapboxMap(props: MapboxMapProps) {
   if (failed) return <StubMap {...props} />;
 
   return (
-    <div className="lmmap gl" role="group" aria-label={t('map', { area: areaName })}>
+    <div
+      className="lmmap gl"
+      role="group"
+      aria-label={t(mode === 'move' ? 'map' : 'map-area', { area: areaName })}
+    >
       {props.children}
       <div className="lmgl" ref={canvas} />
-      <div className="lmhint">{t('hint')}</div>
+      {mode === 'move' || mode === 'set' ? <div className="lmhint">{t('hint')}</div> : null}
       <div className="lmzoom">
         <button
           type="button"

@@ -22,7 +22,7 @@ or requirement content is ever answered or written to the file.
 - **Sort:** created (default, newest first), last-read (never read last when newest first),
   requirements (past due first, then the count); the seller id breaks ties.
 - **Paging:** the shared list query (`paging` pages or prev-next, `page`, `pageSize` 1 to 100,
-  default 25, up to row 10,000). The older card's `cursor` keeps working: newest created first,
+  default 25, up to row 1,000,000). The older card's `cursor` keeps working: newest created first,
   25 rows; `nextCursor` is set whenever the rows are newest created first and more follow.
 - **Counts and total** are separate statements in one read-only unit with no transaction (ADR-0025):
   while accounts change they can be a row apart. Advisory, like every list count.

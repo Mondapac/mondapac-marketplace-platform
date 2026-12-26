@@ -44,8 +44,8 @@ function editedWith(
 }
 
 describe('the parts of the catalog mails', () => {
-  it('are there for all fifteen, to sellers', () => {
-    expect(CATALOG).toHaveLength(15);
+  it('are there for all sixteen, to sellers', () => {
+    expect(CATALOG).toHaveLength(16);
     for (const id of CATALOG) {
       expect(mailDefinition(id)).toMatchObject({ recipient: 'seller', texts: TYPED_MAILS[id] });
       expect(mailDefinition(id).states).toBeUndefined();

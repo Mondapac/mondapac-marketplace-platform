@@ -1,6 +1,7 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import {
+  MAX_LIST_PAGE,
   listQueryInvalid,
   parseNamedInstantRange,
   type InstantRange,
@@ -11,7 +12,6 @@ import { readCatalogListInput, type CatalogListRead } from './catalog-list-input
 
 export const OWN_SUGGESTION_PAGE_DEFAULT = 25;
 export const OWN_SUGGESTION_PAGE_MAX = 50;
-export const OWN_SUGGESTION_MAX_PAGE = 100;
 
 const STATUSES = ['open', 'approved', 'mapped', 'rejected'] as const;
 export type OwnSuggestionStatusFilter = (typeof STATUSES)[number];
@@ -75,7 +75,7 @@ export function readOwnSuggestionList(
     defaultDirection: (sort) => (sort === 'created' ? 'desc' : 'asc'),
     pageDefault: OWN_SUGGESTION_PAGE_DEFAULT,
     pageMax: OWN_SUGGESTION_PAGE_MAX,
-    maxPage: OWN_SUGGESTION_MAX_PAGE,
+    maxPage: MAX_LIST_PAGE,
     cursorIdOf,
   });
   if (!read.ok) return read;

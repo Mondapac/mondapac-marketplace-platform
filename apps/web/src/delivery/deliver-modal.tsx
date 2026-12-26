@@ -14,17 +14,18 @@ import {
 import { createPortal } from 'react-dom';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { Icon } from '../icons/icon.tsx';
+import { isolate } from '../i18n/bidi.ts';
 import { useStore } from '../shell/store-context.tsx';
-import type { AreaOutline, DeliveryLocatorSource, GeoPoint, Place } from '../storefront/types.ts';
-import { fetchAreaOutline, joinedShape, paddedBounds } from './area-outline.ts';
+import type { DeliveryLocatorSource, GeoPoint, Place } from '../storefront/types.ts';
 import { saveDeliverTo } from './deliver-to.ts';
 import { addressLine, insideArea, locality } from './geo.ts';
-import { joinedNames } from './open-areas.ts';
 import { deliveryAreaFor } from '../checkout/actions.ts';
 import { liveLookup, sampleLookup } from './lookup.ts';
 import { AddressSearchField, useAddressSearch } from './address-search.tsx';
 import { DeliveryMap } from './delivery-map.tsx';
 import { writeAddressPrefill } from './address-prefill.ts';
+import { useAreaOutline } from './use-area-outline.ts';
+import { useDeviceLocation } from './use-device-location.ts';
 
 /** How the pin got where it is: an address picked, the pin moved, or the device location. */
 type Origin = 'place' | 'pin' | 'device';
@@ -39,8 +40,6 @@ interface Pick {
   /** The lookup has not yet answered for this point; `place` is still the one before. */
   readonly pending?: boolean;
 }
-
-type Locating = 'idle' | 'busy' | 'blocked' | 'failed';
 
 const NARROW = '(max-width: 760px)';
 
@@ -74,30 +73,14 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
         : sampleLookup(source),
     [source],
   );
-  /** The real outline of the areas open for delivery (API on), read when the modal first opens. */
-  const [outline, setOutline] = useState<AreaOutline | null>(null);
-  const [outlineRead, setOutlineRead] = useState<'reading' | 'failed'>('reading');
-  useEffect(() => {
-    if (!open || !source.outlineFromApi || outline !== null) return;
-    let current = true;
-    setOutlineRead('reading');
-    void fetchAreaOutline().then((answer) => {
-      if (!current) return;
-      if (answer === null) setOutlineRead('failed');
-      else setOutline(answer);
-    });
-    return () => {
-      current = false;
-    };
-  }, [open, source.outlineFromApi, outline]);
-  const boundary = source.outlineFromApi
-    ? outline === null
-      ? []
-      : joinedShape(outline)
-    : source.area.boundary;
-  const bounds = outline?.bounds ? paddedBounds(outline.bounds) : source.bounds;
-  /** The open areas' names: the outline's once read, else the page's; null when neither says. */
-  const areaName = (outline && joinedNames(outline.areas, locale)) ?? source.area.name;
+  // The real outline of the areas open for delivery (API on), read when the modal first opens.
+  const {
+    outline,
+    failed: outlineRefused,
+    boundary,
+    bounds,
+    areaName,
+  } = useAreaOutline(source, open, locale);
   /** The API's answer for the last postcode asked (live lookup only). */
   const [areaAnswer, setAreaAnswer] = useState<{
     readonly postcode: string;
@@ -109,14 +92,22 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     origin: 'place',
     place: source.start,
   });
-  const [locating, setLocating] = useState<Locating>('idle');
   const finder = useAddressSearch({
     lookup,
     live: source.live === true,
     // Rank towards the pin only once the buyer set it: the start point is the sample area's.
     near: pick.point === source.start.point ? undefined : pick.point,
-    onPick: (place) => choose(place),
+    onPick: (place) => {
+      // A device location still on its way does not replace the newer pick.
+      device.reset();
+      choose(place);
+    },
   });
+  const device = useDeviceLocation(open, (point) => {
+    finder.setQuery('');
+    pinAt(point, 'device');
+  });
+  const { locating } = device;
   /** A saved address could not be looked up; shown under the saved addresses. */
   const [savedFailed, setSavedFailed] = useState(false);
   /** "Save to my addresses": asking for the storable answer, or it failed. */
@@ -143,7 +134,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
         : document.querySelector('.top .deliver');
     finder.close();
     finder.setQuery('');
-    setLocating('idle');
+    device.reset();
     setSavedFailed(false);
     setKeeping('idle');
     if (confirmed.current) setPick(confirmed.current);
@@ -183,7 +174,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   const inside = typeof answered === 'boolean' ? answered : insideArea(pick.point, boundary);
   /** Without a live lookup the outline alone answers: until it is read, nobody can say. */
   const onOutline = source.live !== true && source.outlineFromApi === true && outline === null;
-  const outlineFailed = onOutline && outlineRead === 'failed';
+  const outlineFailed = onOutline && outlineRefused;
   const checking =
     (source.live === true && postcode !== undefined && answered === undefined) ||
     (onOutline && !outlineFailed);
@@ -214,28 +205,6 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     void lookup.suburbAt(point).then((place) => {
       if (ticket === placeTicket.current) setPick({ point, origin, place });
     });
-  };
-  const locateDevice = () => {
-    if (locating === 'busy') return;
-    finder.close();
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocating('failed');
-      return;
-    }
-    setLocating('busy');
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (!openNow.current) return;
-        setLocating('idle');
-        finder.setQuery('');
-        pinAt({ lat: position.coords.latitude, lng: position.coords.longitude }, 'device');
-      },
-      (error) => {
-        if (!openNow.current) return;
-        setLocating(error.code === error.PERMISSION_DENIED ? 'blocked' : 'failed');
-      },
-      { timeout: 15000, maximumAge: 60000 },
-    );
   };
   const chooseSaved = (id: string, line: string) => {
     setSavedFailed(false);
@@ -312,12 +281,13 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   if (!mounted || !open) return null;
 
   let summary: string;
-  if (pick.origin === 'place') summary = pick.place ? addressLine(pick.place) : area;
+  if (pick.origin === 'place')
+    summary = pick.place ? isolate(addressLine(pick.place), locale) : area;
   else if (!inside && !unchecked)
     summary = t(pick.origin === 'device' ? 'device-outside' : 'dropped-outside', { area });
   else
     summary = t(pick.origin === 'device' ? 'device-near' : 'dropped-near', {
-      place: pick.place ? locality(pick.place) : area,
+      place: pick.place ? isolate(locality(pick.place), locale) : area,
     });
   let status: string;
   if (checking) status = t('checking');
@@ -351,7 +321,10 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                 className="lmgps"
                 type="button"
                 aria-busy={locating === 'busy' || undefined}
-                onClick={locateDevice}
+                onClick={() => {
+                  finder.close();
+                  device.locate();
+                }}
               >
                 {locating === 'busy' ? (
                   <>
@@ -424,8 +397,8 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                             checked={pick.savedId === address.id}
                             onChange={() => chooseSaved(address.id, line)}
                           />
-                          <b>{recipientName(address)}</b>
-                          <span>{line}</span>
+                          <b>{isolate(recipientName(address), locale)}</b>
+                          <span>{isolate(line, locale)}</span>
                         </label>
                       );
                     })}

@@ -11,14 +11,14 @@ import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
 import { CSV_BOM, csvLine } from '../products/products-csv';
 import {
-  REVIEW_QUEUE_MAX_PAGE,
   REVIEW_QUEUE_PAGE_MAX,
   type ReviewQueueList,
   type ReviewQueueRow,
 } from './review-queue-list.use-case';
 
-/** Rows one export may hold: the rows the queue's page read reaches (20 pages of 50). */
-export const REVIEW_QUEUE_EXPORT_MAX_ROWS = REVIEW_QUEUE_PAGE_MAX * REVIEW_QUEUE_MAX_PAGE;
+const REVIEW_QUEUE_EXPORT_MAX_PAGES = 20;
+/** Rows one export may hold (20 pages of 50); the list itself pages further. */
+export const REVIEW_QUEUE_EXPORT_MAX_ROWS = REVIEW_QUEUE_PAGE_MAX * REVIEW_QUEUE_EXPORT_MAX_PAGES;
 export const REVIEW_QUEUE_EXPORT_HEAD = [
   'kind',
   'product_code',

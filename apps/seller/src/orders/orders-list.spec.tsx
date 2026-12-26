@@ -267,17 +267,24 @@ describe('seller orders list', () => {
     expect(paramsOf(lastUrl())['page']).toBe('1');
   });
 
-  it('shows page numbers with the total, the range and the 10,000 row limit', async () => {
+  it('shows page numbers with the total, the range and the last page past row 10,000', async () => {
     mount(pageOf([row()], { total: 12_345, paging: 'pages' }), { paging: 'pages' });
     expect(screen.getByText('1 to 1 of 12,345')).toBeTruthy();
-    expect(screen.getByText(/Page numbers stop at the first 10,000 orders/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Page 400' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Page 401' })).toBeNull();
+    expect(screen.queryByText(/Page numbers stop at the first/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Page 494' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Page 495' })).toBeNull();
     serve((url) =>
       pageOf([row()], { total: 12_345, paging: 'pages', page: Number(paramsOf(url)['page']) }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Page 2' }));
     await waitFor(() => expect(paramsOf(lastUrl())['page']).toBe('2'));
+  });
+
+  it('says where page numbers stop when the total is past the cap', () => {
+    mount(pageOf([row()], { total: 1_234_567, paging: 'pages' }), { paging: 'pages' });
+    expect(screen.getByText(/Page numbers stop at the first 1,000,000 orders/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Page 40000' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Page 40001' })).toBeNull();
   });
 
   it('keeps the rows and offers Try again when a page cannot be loaded, and never retries a refused query', async () => {

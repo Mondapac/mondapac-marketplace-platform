@@ -268,12 +268,12 @@ describe.each(['AU', 'ZZ'] as const)('admin document list in market %s', (code) 
       'minAmount:format',
       'maxAmount:format',
     ]);
-    const deep = await list.execute(context, { page: 101, pageSize: 100 });
+    const deep = await list.execute(context, { page: 10_001, pageSize: 100 });
     expect(fieldsOf(deep)).toEqual([{ path: 'page', code: 'too-deep' }]);
     expect(reader.asked).toEqual([]);
   });
 
-  it('walks Previous/Next pages newest first, past row 10,000, with no total', async () => {
+  it('walks Previous/Next pages newest first, past row 1,000,000, with no total', async () => {
     const { list, reader, context } = setup();
     const rows = [record(), record(), record()];
     reader.records = rows;

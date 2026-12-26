@@ -386,7 +386,7 @@ and a revert of one subject at the same time can therefore deadlock; the unit of
 
 `GET system-requests/admin/requests` is a super list: views (`needs-my-review`, `all-open`,
 `mine`, `approved`, `reverted`, `overdue`, `all`) with a count each, search (`SR-12` or text),
-filters, sort, page numbers with a total (10,000 rows at most) or a cursor, and each row's actions.
+filters, sort, page numbers with a total (to row 1,000,000) or a cursor, and each row's actions.
 Other routes: `requests-count` (menu badge), `requests/:id`, comments, approve, bulk-approve,
 bulk-approve-matching, reject, withdraw, `review-policy`, and the two policy writes.
 

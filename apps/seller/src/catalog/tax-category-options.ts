@@ -18,3 +18,13 @@ export function useTaxCategoryOptions(
     label: t.has(labelKey) ? t(labelKey) : readable(code),
   }));
 }
+
+/** The name of a tax category by its code alone, for an answer that carries no `labelKey`. */
+export function useTaxCodeLabel(): (code: string) => string {
+  const t = useTranslations('catalog.tax');
+  return (code) => {
+    // The Market files name the message of `gst_free` `gst-free`.
+    const key = code.replaceAll('_', '-');
+    return t.has(key) ? t(key) : readable(code);
+  };
+}

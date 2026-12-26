@@ -127,13 +127,15 @@ describe('own Offer list query', () => {
     expect(parseOfferListQuery({ limit: 5 })).toEqual(fields('limit', 'unknown'));
   });
 
-  it('stops page numbers at row 10,000 in both paging modes', () => {
+  it('stops page numbers at row 1,000,000 in both paging modes', () => {
     for (const paging of ['pages', 'prev-next']) {
-      expect(parseOfferListQuery({ page: 400, pageSize: 25, paging })).toMatchObject({ ok: true });
-      expect(parseOfferListQuery({ page: 401, pageSize: 25, paging })).toEqual(
+      expect(parseOfferListQuery({ page: 40_000, pageSize: 25, paging })).toMatchObject({
+        ok: true,
+      });
+      expect(parseOfferListQuery({ page: 40_001, pageSize: 25, paging })).toEqual(
         fields('page', 'range'),
       );
-      expect(parseOfferListQuery({ page: 101, pageSize: 100, paging })).toEqual(
+      expect(parseOfferListQuery({ page: 10_001, pageSize: 100, paging })).toEqual(
         fields('page', 'range'),
       );
     }

@@ -174,7 +174,7 @@ function unknownKey(record: SellerReviewListInput, allowed: ReadonlySet<string>)
   return Object.keys(record).find((key) => !allowed.has(key)) ?? null;
 }
 
-/** Page and Previous/Next both read by offset: a page past 10,000 rows is refused. */
+/** Page and Previous/Next both read by offset: a page past 1,000,000 rows is refused. */
 const SPEC = {
   sorts: SELLER_REVIEW_SORT_KEYS,
   defaultSort: 'published',
@@ -262,7 +262,7 @@ export async function listSellerReviewRows(
   if (!read.ok) throw new Error('reviews.query-seller-reviews: the read failed');
 
   const listed = listPage(read.value.rows, query.value, read.value.total);
-  // Page numbers stop at 10,000 rows, so Previous/Next must not offer a page that is refused.
+  // Page numbers stop at 1,000,000 rows, so Previous/Next must not offer a page that is refused.
   const page =
     offset + query.value.pageSize >= MAX_PAGED_ROWS ? { ...listed, hasNext: false } : listed;
   const granted =

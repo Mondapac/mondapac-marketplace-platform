@@ -129,7 +129,7 @@ export interface PayoutListInput {
   readonly maxAmount?: unknown;
   readonly sort?: unknown;
   readonly direction?: unknown;
-  /** Page numbers (List paging `pages`): page from 1, page x pageSize at most 10,000. */
+  /** Page numbers (List paging `pages`): page from 1, page x pageSize at most 1,000,000. */
   readonly page?: unknown;
   readonly pageSize?: unknown;
   /**

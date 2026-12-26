@@ -15,10 +15,14 @@ export type PageItem = number | 'gap';
  */
 export function pageItems(current: number, last: number, compact = false): PageItem[] {
   if (compact) {
-    // A phone: the first, the last and the current page with one on each side, gaps between.
+    // A phone: the first, the current and the last page, gaps between; at either end also the page
+    // beside it. A middle page shows no neighbours: with four-digit numbers they push Next off the
+    // screen, and Previous and Next reach them.
     if (last <= 5) return Array.from({ length: last }, (_, index) => index + 1);
-    const shown = [...new Set([1, current - 1, current, current + 1, last])]
-      .filter((page) => page >= 1 && page <= last)
+    const beside = current === 1 ? [2] : current === last ? [last - 1] : [];
+    // A list that got shorter can leave the current page past the last one: no button for it.
+    const shown = [...new Set([1, ...beside, current, last])]
+      .filter((page) => page <= last)
       .sort((a, b) => a - b);
     return shown.flatMap((page, index) =>
       index > 0 && page - shown[index - 1]! > 1 ? (['gap', page] as PageItem[]) : [page],
@@ -50,7 +54,7 @@ export interface ListPaginationProps {
   readonly pageSize: number;
   readonly pageSizes: readonly number[];
   readonly total: number;
-  /** The rows past which the API refuses a page (10,000). */
+  /** The rows past which the API refuses a page (`MAX_PAGED_ROWS`). */
   readonly maxRows: number;
   /** "1–25 of 143 products", already worded. */
   readonly range: string;

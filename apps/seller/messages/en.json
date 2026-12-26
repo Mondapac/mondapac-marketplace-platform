@@ -1173,7 +1173,7 @@
         },
         "awaiting-review": {
           "title": "We're reviewing your application",
-          "body": "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your application."
+          "body": "We'll email you when there's a decision. Until then you can't sell."
         },
         "changes-needed": {
           "title": "Your application needs changes",
@@ -1198,7 +1198,6 @@
       "answer-late": "This is taking longer than we said. We're sorry.",
       "withdrawn": "Your application was withdrawn on {date} because Mondapac edited your details. Send it again when you're ready.",
       "withdrawn-self": "You withdrew your application on {date}. Send it again when you're ready.",
-      "submit-done": "Sent",
       "review-link": "Check and send",
       "withdrawn-refused": "Your application was withdrawn on {date}. Contact us if you have questions.",
       "continue": "Continue: step {current} of {total}",
@@ -1537,6 +1536,52 @@
         "title": "You haven't changed everything we asked about",
         "body": "Send again only if these details are right as they are."
       }
+    },
+    "waiting": {
+      "prepare": {
+        "title": "Get ready while you wait",
+        "body": "Customers can't see your store yet. You can prepare it now.",
+        "all-done": "You're ready. There is nothing more to do now."
+      },
+      "unknown": "We could not check this just now.",
+      "two-step": {
+        "title": "Turn on two-step sign-in",
+        "todo": "It protects your store. You need it later to connect your bank account.",
+        "done": "It is on."
+      },
+      "products": {
+        "title": "Prepare your first products",
+        "todo": "You can prepare up to {max}. You send them for review after we approve your store.",
+        "done": "{count} of {max} prepared. You can send them for review after we approve your store."
+      },
+      "hours": {
+        "title": "Set your opening hours",
+        "todo": "They show when you take orders. Until you set them, your store follows our usual hours.",
+        "done": "Your hours are saved."
+      },
+      "profile": {
+        "title": "Add your logo and a short text",
+        "todo": "Customers see them on your store page.",
+        "no-logo": "Your text is saved. Add your logo.",
+        "no-about": "Your logo is saved. Add a short text about your store.",
+        "done": "Your logo and text are saved."
+      },
+      "action": {
+        "turn-on": "Turn on",
+        "add-product": "Add product",
+        "open-products": "Open products",
+        "set-hours": "Set hours",
+        "open-profile": "Open store profile",
+        "change-hours": "Change hours"
+      },
+      "sent": {
+        "title": "What you sent us",
+        "change": "To correct something, open what you sent. If you change a detail, your application is withdrawn and you send it again. We ask you first.",
+        "see": "See what you sent",
+        "subject": "My seller application",
+        "about": "To correct something, select Change beside it. If you save a change, your application is withdrawn and you send it again. We ask you first."
+      },
+      "not-checked": "Not checked"
     }
   },
   "catalog": {
@@ -1752,7 +1797,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other products."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other products."
       },
       "sheet-close": "Close",
       "loading": "Loading products",
@@ -2038,7 +2083,7 @@
           "pages": "Pages",
           "page": "Page {page}",
           "narrow": "Narrow the list to see more.",
-          "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+          "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
         },
         "row-actions": {
           "header": "Actions",
@@ -4269,8 +4314,11 @@
       },
       "fact": {
         "decision": "Decision",
-        "reason": "Reason"
+        "reason": "Reason",
+        "tax-category": "Tax category",
+        "tax-reason": "Why"
       },
+      "tax-change": "{from} to {to}",
       "who": {
         "platform": "Mondapac team",
         "system": "Mondapac",
@@ -4857,7 +4905,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
       },
       "error": {
         "refused": "This search can't be run. Change the text or the filters, or clear them."
@@ -5696,7 +5744,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
       },
       "row-actions": {
         "for": "Actions for {name}",
@@ -6853,7 +6901,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
       },
       "error": {
         "refused": "This search can't be run. Change the text or the filters, or clear them."
@@ -7344,7 +7392,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow": "Narrow the list to see more",
-      "narrow-help": "Page numbers stop at 10,000 customers."
+      "narrow-help": "Page numbers stop at 1,000,000 customers."
     },
     "export": {
       "button": "Export…",
@@ -7654,7 +7702,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow": "Narrow the list to see more.",
-      "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+      "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
     },
     "saved": {
       "manage-link": "Manage filters",
@@ -8653,7 +8701,8 @@
       "body": "Your role doesn't include certificates. Ask your shop owner."
     },
     "setup": {
-      "line": "Certificates aren't needed to send your application. You can add one now or later."
+      "line": "Certificates aren't needed to send your application. You can add one now or later.",
+      "waiting": "You don't need a certificate for this review. You can add one now or later."
     },
     "upload": {
       "title": "Certificate file",

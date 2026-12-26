@@ -228,7 +228,7 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
       'range',
     );
     await bad({ page: 0 }, 'page', 'range');
-    await bad({ page: 101, pageSize: 100 }, 'page', 'too-deep');
+    await bad({ page: 10_001, pageSize: 100 }, 'page', 'too-deep');
     await bad({ cursor: 'x' }, 'cursor', 'format');
     await bad({ limit: 5, sort: 'margin' }, 'sort', 'with-cursor');
   });

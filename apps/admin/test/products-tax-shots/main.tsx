@@ -6,7 +6,8 @@ import { ProductsList } from '../../src/catalog/products-list.tsx';
 import { filtersFromLink } from '../../src/catalog/products-types.ts';
 
 // Tax section PR 1.5: the Products list opened from the readiness list of Tax settings
-// (`?link`), or with every kind of tax check (without it).
+// (`?link`), or with every kind of tax check (without it). PR 1.6: "Correct tax", with an API that
+// asks for no two-step code.
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 const linked = new URLSearchParams(window.location.search).has('link');
 const all = [
@@ -59,6 +60,28 @@ window.fetch = ((input: string) => {
       paging: 'pages',
       counts: { active: rows.length - 1, all: rows.length, inactive: 1 },
     };
+  } else if (url.endsWith('product-tax-corrections/options')) {
+    body = {
+      taxCategories: [
+        { code: 'taxable', labelKey: 'catalog.tax.taxable' },
+        { code: 'gst_free', labelKey: 'catalog.tax.gst-free' },
+      ],
+    };
+  } else if (url.endsWith('product-tax-corrections')) {
+    body = {
+      draft: { id: 'b', subject: 'b:1:d', expiresAt: daysAgo(0) },
+      products: 3,
+      groups: [{ fromTaxCode: 'taxable', toTaxCode: 'gst_free', products: 3 }],
+      skipped: [
+        { code: 'tax.unchanged', products: 1 },
+        { code: 'tax.no-category-value', products: 1 },
+      ],
+      sellers: 2,
+      differ: 1,
+      pending: 1,
+    };
+  } else if (url.includes('product-tax-corrections/')) {
+    body = { id: 'b', state: 'running', waiting: 2, corrected: 1, failed: 0, skipped: [] };
   } else if (url.includes('product-tax-differences')) {
     status = 409;
     body = { code: 'conflict.retry' };
@@ -81,6 +104,7 @@ createRoot(document.getElementById('root')!).render(
           'catalog.product.view',
           'catalog.product.pause',
           'catalog.product.approve',
+          'catalog.tax-category.override',
         ]}
         csrfToken="csrf"
         paging="pages"

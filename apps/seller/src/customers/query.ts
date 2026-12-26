@@ -4,7 +4,8 @@ import type { CustomerView } from './types.ts';
 
 export type ListPaging = 'pages' | 'prev-next';
 export const PAGE_SIZE = 25;
-export const MAX_PAGED_ROWS = 10_000;
+/** The deepest row page numbers reach, the same on every list; deeper rows need a filter. */
+export { MAX_PAGED_ROWS } from '@mondapac/ui';
 
 export const SORT_FIELDS = [
   'last-order',

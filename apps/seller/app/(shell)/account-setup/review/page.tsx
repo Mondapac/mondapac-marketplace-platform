@@ -17,8 +17,11 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
-  const t = await getTranslations('sellers');
-  return { title: `${t('steps.review')} – ${t('page.title-suffix')}` };
+  const [t, page] = await Promise.all([getTranslations('sellers'), loadSetupPage()]);
+  const sent = page.kind === 'ok' && page.file.status === 'awaiting-review';
+  return {
+    title: `${t(sent ? 'waiting.sent.title' : 'steps.review')} – ${t('page.title-suffix')}`,
+  };
 }
 
 export default async function ReviewPage() {

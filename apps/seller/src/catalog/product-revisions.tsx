@@ -13,6 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { useTaxCodeLabel } from './tax-category-options.ts';
 
 /**
  * Who sent or decided a version (GET catalog/seller/products/:id/revision-history): a member of the
@@ -39,6 +40,12 @@ export interface ProductVersionEntry {
     readonly at: string;
     readonly by: VersionActor;
   } | null;
+  /** Only a tax category Mondapac corrected; absent from an API that does not know it yet. */
+  readonly taxCorrection?: {
+    readonly fromTaxCode: string;
+    readonly toTaxCode: string;
+    readonly reason: string;
+  } | null;
 }
 
 export interface ProductVersionPage {
@@ -57,6 +64,13 @@ const isActor = (value: unknown): value is VersionActor =>
   ((value as VersionActor).displayName === null ||
     typeof (value as VersionActor).displayName === 'string');
 
+const isTaxCorrection = (value: unknown): boolean =>
+  value == null ||
+  (typeof value === 'object' &&
+    ['fromTaxCode', 'toTaxCode', 'reason'].every(
+      (key) => typeof (value as Record<string, unknown>)[key] === 'string',
+    ));
+
 const isEntry = (value: unknown): value is ProductVersionEntry => {
   if (typeof value !== 'object' || value === null) return false;
   const row = value as ProductVersionEntry;
@@ -70,6 +84,7 @@ const isEntry = (value: unknown): value is ProductVersionEntry => {
     Array.isArray(row.reasons) &&
     row.reasons.every((reason) => typeof reason === 'string') &&
     (row.current === null || row.current === 'published' || row.current === 'pending') &&
+    isTaxCorrection(row.taxCorrection) &&
     (decision === null ||
       (typeof decision === 'object' &&
         typeof (decision as { outcome?: unknown }).outcome === 'string' &&
@@ -103,6 +118,7 @@ const OUTCOME_TONE: Readonly<Record<string, 'success' | 'critical' | 'neutral'>>
 export function ProductRevisions({ productId }: { readonly productId: string }) {
   const t = useTranslations('catalog.history');
   const locale = useLocale();
+  const taxLabel = useTaxCodeLabel();
 
   const load = useCallback(
     async (before: number | null): Promise<KeysetPage<ProductVersionEntry, number> | null> => {
@@ -180,6 +196,19 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
   const items = pages.rows.map((entry): RevisionFactsItem => {
     const { decision } = entry;
     const facts: { label: string; value: ReactNode }[] = [];
+    const { taxCorrection } = entry;
+    if (taxCorrection != null) {
+      facts.push(
+        {
+          label: t('fact.tax-category'),
+          value: t('tax-change', {
+            from: taxLabel(taxCorrection.fromTaxCode),
+            to: taxLabel(taxCorrection.toTaxCode),
+          }),
+        },
+        { label: t('fact.tax-reason'), value: taxCorrection.reason },
+      );
+    }
     if (decision !== null) {
       facts.push({ label: t('fact.decision'), value: decisionOf(decision) });
       if (decision.reasonCode !== null) {

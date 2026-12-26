@@ -1,3 +1,4 @@
+import { MAX_PAGED_ROWS } from '../../../platform/list-query';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
@@ -5,7 +6,6 @@ import {
   CUSTOMER_DEFAULT_PAGE_SIZE,
   CUSTOMER_FILTER_KEYS,
   CUSTOMER_MAX_PAGE_SIZE,
-  CUSTOMER_MAX_PAGED_ROWS,
   parseCustomerSelector,
   parseSort,
   type CustomerListRow,
@@ -158,7 +158,7 @@ export function parseListRequest(input: unknown): Result<ListPageRequest, ListVa
         ? CUSTOMER_DEFAULT_PAGE_SIZE
         : wholeNumber(input['pageSize'], 1, CUSTOMER_MAX_PAGE_SIZE);
     if (size === null) return invalidField('pageSize', 'range');
-    if ((page - 1) * size >= CUSTOMER_MAX_PAGED_ROWS) return invalidField('page', 'range');
+    if ((page - 1) * size >= MAX_PAGED_ROWS) return invalidField('page', 'range');
     return ok({
       selector: selector.value,
       ...order.value,
@@ -181,7 +181,7 @@ export function parseListRequest(input: unknown): Result<ListPageRequest, ListVa
     if (match === null) return invalidField('cursor', 'format');
     offset = Number(match[1]);
     // A hand-made cursor must not walk past the depth the page numbers stop at.
-    if (offset >= CUSTOMER_MAX_PAGED_ROWS) return invalidField('cursor', 'range');
+    if (offset >= MAX_PAGED_ROWS) return invalidField('cursor', 'range');
   }
   return ok({ selector: selector.value, ...order.value, page: null, offset, limit, orderNumber });
 }
@@ -322,11 +322,9 @@ export async function listCustomers(
             total,
             page: request.page,
             pageSize: request.limit,
-            maxRows: CUSTOMER_MAX_PAGED_ROWS,
+            maxRows: MAX_PAGED_ROWS,
           },
     nextCursor:
-      request.page === null && more && nextOffset < CUSTOMER_MAX_PAGED_ROWS
-        ? `o${nextOffset}`
-        : null,
+      request.page === null && more && nextOffset < MAX_PAGED_ROWS ? `o${nextOffset}` : null,
   });
 }

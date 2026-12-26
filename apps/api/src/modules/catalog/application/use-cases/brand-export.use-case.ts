@@ -1,3 +1,4 @@
+import { MAX_LIST_PAGE } from '../../../../platform/list-query';
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
@@ -37,7 +38,6 @@ import {
 import { readCatalogListInput } from '../lists/catalog-list-input';
 import { BRAND_SORTS, type BrandReader, type BrandTextMark } from '../ports/brand.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
-import { BRAND_MAX_PAGE } from './brand-list.use-case';
 
 export { EXPORT_FORMATS } from '../../../../platform/list-export';
 
@@ -183,7 +183,7 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
         defaultDirection: (sort) => (sort === 'name' ? 'asc' : 'desc'),
         pageDefault: BRAND_PAGE_DEFAULT,
         pageMax: BRAND_PAGE_MAX,
-        maxPage: BRAND_MAX_PAGE,
+        maxPage: MAX_LIST_PAGE,
         cursorIdOf: () => null,
       },
     );

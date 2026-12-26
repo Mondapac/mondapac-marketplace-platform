@@ -149,7 +149,7 @@ export class AdminBlogController {
       'sellerId, featured (true or false), q (part of the title or slug, at most 100 ' +
       'characters; never echoed), from/to on the last change. Sort: created (default), updated, ' +
       'published, scheduled (not published or not scheduled last), direction. Paging: page and ' +
-      'pageSize (default 25, at most 100, up to row 10,000) with `total` and `hasMore`, or ' +
+      'pageSize (default 25, at most 100, up to row 1,000,000) with `total` and `hasMore`, or ' +
       '`cursor` and `limit` (newest created first; no page, pageSize, sort or direction). Each ' +
       'row has `actions`: open, and the lifecycle actions its state allows and the caller holds ' +
       'the key of (edit, submit and archive on platform posts only), duplicate on a platform ' +

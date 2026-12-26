@@ -2,6 +2,8 @@
 // payments, refunds from ordering, promotion usages from promotions). Money is minor units as
 // digits with the currency; instants are ISO 8601.
 
+import { MAX_PAGED_ROWS } from '@mondapac/ui';
+
 export interface MoneyAmount {
   readonly amount: string;
   readonly currency: string;
@@ -19,7 +21,7 @@ export interface ListAnswer<T> {
 }
 
 /** The deepest row the lists reach (the API's page cap); narrow the filter for more. */
-export const MONEY_MAX_ROWS = 10_000;
+export const MONEY_MAX_ROWS = MAX_PAGED_ROWS;
 
 export interface PaymentRow {
   readonly orderId: string;
