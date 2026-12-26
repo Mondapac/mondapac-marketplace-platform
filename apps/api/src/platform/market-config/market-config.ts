@@ -2335,7 +2335,10 @@ const marketSchema = z
      * second approval (AU 50000); read from package 2. `adminRequestExpiryDays`: an admin credit
      * request above either cap that no second admin decided expires after this many calendar days
      * in the Market's time zone (AU 7). `expiringSoonDays`: promo credit expiring
-     * within this many days is shown as expiring soon. Without this section the Market has no wallet
+     * within this many days is shown as expiring soon. These six and `confirmAboveMinor` are the
+     * starting values: an admin changes them in the panel (Settings, Customer wallet), and from the
+     * first change of a value on, the file is not read for it. The hard minimum and maximum of a
+     * change are in `modules/wallet/domain/wallet-limits.ts`. Without this section the Market has no wallet
      * settings and the wallet fails closed. Whether the wallet is on is not config: an admin sets
      * it at runtime (`wallet.market_settings`), off by default.
      * `spendAtCheckout`: paying with store credit (marketing 3.1). `minimumCardMinor`: when the
