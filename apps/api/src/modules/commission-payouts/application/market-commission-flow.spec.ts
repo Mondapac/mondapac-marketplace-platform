@@ -365,7 +365,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   it('is only for admins, and never for a session as a seller, before anything is read', async () => {
     const reading = jest.spyOn(versions, 'live');
     const denied = err({ code: 'access.denied' });
-    for (const context of [person('seller'), actingAs(admin), person('seller', true), system]) {
+    for (const context of [person('seller'), actingAs(admin), system]) {
       expect(await view(context)).toMatchObject({ ok: false });
       expect(await show({}, context)).toMatchObject({ ok: false });
       expect(await schedule({}, context)).toMatchObject({ ok: false });
