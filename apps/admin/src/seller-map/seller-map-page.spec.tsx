@@ -43,10 +43,15 @@ const base = {
     regionLabel: 'Province',
     councilLabel: null,
     postcodeLabel: 'Zip code',
+    coverage: { unit: 'mi', near: 3, far: 6 },
     mapboxEnabled: true,
   },
   selling: 'known',
+  money: null,
   total: { counts: counts(), money: null },
+  otherAreas: null,
+  areaPostcodes: null,
+  notOnMap: { counts: counts({ approved: 0 }), money: null },
   withoutCircle: 0,
   postcodesWithSeller: 2,
   postcodesInScope: 7,
@@ -88,12 +93,14 @@ const AREA: MapTotals = {
   postcodes: [
     {
       postcode: 'Z1A',
+      council: null,
       centre: [19.9, 10],
       counts: counts({ approved: 3, waiting: 0 }),
       money: null,
     },
     {
       postcode: 'Z2B',
+      council: null,
       centre: [20.1, 10],
       counts: counts({ approved: 1, selling: 0, notSelling: 1, orders: 0 }),
       money: null,
@@ -203,6 +210,8 @@ function page(
         mapbox={mapbox}
         regions={[{ code: 'ZR', name: 'North' }]}
         canSeePostcodes={canSeePostcodes}
+        canSeeProducts={false}
+        canSeeMoney={false}
         selection={selection}
         today="2026-12-26"
         zone="Europe/London"

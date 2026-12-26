@@ -83,7 +83,7 @@ export function useOutlines(marketId: string): MapOutlines | null {
 /** The key of a region's file; a Market without regions has one file, `all`. */
 export const fileOf = (region: string | null): string => region ?? 'all';
 
-/** The postcode shapes of the files asked for so far, by file. One that fails is left out. */
+/** The postcode shapes of the files asked for so far, by file. One that fails is empty. */
 export function usePostcodeShapes(
   marketId: string,
   wanted: readonly string[],
@@ -98,7 +98,7 @@ export function usePostcodeShapes(
         (file) => {
           if (!current) return;
           setShapes((known) =>
-            known.has(region)
+            (known.get(region)?.length ?? 0) > 0
               ? known
               : new Map(known).set(
                   region,
@@ -109,7 +109,11 @@ export function usePostcodeShapes(
                 ),
           );
         },
-        () => undefined,
+        () => {
+          if (current) {
+            setShapes((known) => (known.has(region) ? known : new Map(known).set(region, [])));
+          }
+        },
       );
     }
     return () => {

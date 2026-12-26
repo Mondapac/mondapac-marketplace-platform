@@ -6,7 +6,11 @@ import {
   type AnalyticsSearchParams,
 } from '../../../../src/analytics/analytics-page.tsx';
 import { SellerMapPage } from '../../../../src/seller-map/seller-map-page.tsx';
-import { BUSINESS_DETAILS_PERMISSION } from '../../../../src/seller-map/types.ts';
+import {
+  BUSINESS_DETAILS_PERMISSION,
+  PRODUCTS_PERMISSION,
+} from '../../../../src/seller-map/types.ts';
+import { KPI_MONEY_PERMISSION } from '../../../../src/dashboard/kpi-types.ts';
 import {
   DEFAULT_MAP_PERIOD,
   MAP_FILTERS_PATH,
@@ -36,6 +40,8 @@ async function MapOfMarket({ session, title, selection, today, zone }: Analytics
       mapbox={options?.mapboxEnabled === true ? (config.sellerMap ?? null) : null}
       regions={options?.regions ?? []}
       canSeePostcodes={session.permissionKeys.includes(BUSINESS_DETAILS_PERMISSION)}
+      canSeeProducts={session.permissionKeys.includes(PRODUCTS_PERMISSION)}
+      canSeeMoney={session.permissionKeys.includes(KPI_MONEY_PERMISSION)}
       selection={selection}
       today={today}
       zone={zone}

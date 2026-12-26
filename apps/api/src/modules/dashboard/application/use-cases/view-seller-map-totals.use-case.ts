@@ -30,7 +30,7 @@ import {
   type SellerCounts,
 } from '../../domain/seller-map-totals';
 import { countReasons, type ReasonCounts } from '../../domain/seller-map-reasons';
-import type { SellerMapSettings } from '../ports/seller-map-source';
+import type { SellerMapMarket, SellerMapSettings } from '../ports/seller-map-source';
 import {
   openMap,
   readSales,
@@ -72,6 +72,8 @@ export interface MapRow extends MapFigures {
 export interface MapPostcodeRow extends MapFigures {
   readonly postcode: string;
   readonly centre: MapPoint | null;
+  /** The name of its council; null while it is not known. */
+  readonly council: string | null;
 }
 
 export interface SellerMapTotals {
@@ -102,6 +104,11 @@ export interface SellerMapTotals {
    * `sellers.business-details.view`.
    */
   readonly postcodes: readonly MapPostcodeRow[] | null;
+  /**
+   * Every postcode with a shape of a service area, with or without a seller: what the Sales view
+   * colours. Null above an area and wherever `postcodes` is null.
+   */
+  readonly areaPostcodes: readonly string[] | null;
   /**
    * Why the `notSelling` of `total` are not selling, each counted once. Null unless `selling` is
    * `known`; `error`: the offers or the store breaks could not be read.
@@ -220,9 +227,11 @@ export class ViewSellerMapTotals extends UseCase<
       withoutCircle: counted.withoutCircle,
       postcodesWithSeller: counted.postcodesWithSeller,
       postcodesInScope: geography.postcodeCount(scope),
-      postcodes: viewer.postcodes
-        ? postcodeRows(placed, scope, geography, orders, parts.sales)
-        : null,
+      postcodes: viewer.postcodes ? postcodeRows(placed, scope, map, orders, parts.sales) : null,
+      areaPostcodes:
+        viewer.postcodes && scope.area !== null
+          ? geography.postcodesOf(scope).map(({ postcode }) => postcode)
+          : null,
       whyNotSelling:
         why?.status === 'ok'
           ? {
@@ -309,7 +318,7 @@ function codesWithSellers(
 function postcodeRows(
   placed: readonly PlacedSeller[],
   scope: MapScope,
-  geography: MapGeography,
+  { geography, settings }: SellerMapMarket,
   orders: OrdersBySeller,
   sales: MapPart<SellerSalesAnswer>,
 ): readonly MapPostcodeRow[] {
@@ -325,10 +334,19 @@ function postcodeRows(
     .map(([postcode, counts]) => ({
       postcode,
       centre: geography.centreOf(postcode),
+      council: councilNameOf({ geography, settings }, postcode),
       counts,
       money:
         sales?.status === 'ok' ? { status: 'shown', amount: amounts.get(postcode) ?? 0n } : null,
     }));
+}
+
+export function councilNameOf(
+  { geography, settings }: SellerMapMarket,
+  postcode: string,
+): string | null {
+  const { council } = geography.placeOf(postcode);
+  return council === null ? null : (settings.councilNames.get(council) ?? council);
 }
 
 /** The name of a group, or null when nobody named it. */

@@ -108,6 +108,7 @@ No new permission key. The server leaves out what the session may not see; hidin
 | Store names by postcode, circles by postcode, the postcode filter in Sellers | also `sellers.business-details.view` |
 | Money | also `commission-payouts.settlement.view` |
 | Money by postcode | the money key and `sellers.business-details.view` |
+| Coverage, by postcode (PR 6) | `sellers.business-details.view` and `catalog.product.view`; no store name in it |
 
 1. **Small groups.** With the money key but without `sellers.business-details.view`:
    - The rule covers every figure of money in every answer: the headline, regions, areas, councils, "Outside every
@@ -134,7 +135,8 @@ No new permission key. The server leaves out what the session may not see; hidin
      promise more.
    - PR 2 has a test for each of these cases.
 2. **A postcode never enters a URL**, and neither does search text: they travel in the body of a POST. Answers are
-   `no-store`, errors too. The page size is capped. There is no export of sellers from the map. A shared link keeps
+   `no-store`, errors too. The page size is capped. There is no export of sellers from the map; the file of the Coverage list (PR 6)
+   holds postcode, council and distance only. A shared link keeps
    the city, view, period and activity only.
 3. Opening a postcode with names writes one audit event: admin, postcode, count. It is written in the read's own unit
    before the names are returned; when it fails, no names are returned. The postcode there is the place the admin

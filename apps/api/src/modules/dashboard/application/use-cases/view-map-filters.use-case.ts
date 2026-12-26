@@ -2,6 +2,7 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { MAP_STATUSES, type MapStatus } from '../../../sellers';
+import type { CoverageSettings } from '../../domain/seller-map-coverage';
 import { NOT_SELLING_REASONS, type NotSellingReason } from '../../domain/seller-map-reasons';
 import {
   openMap,
@@ -17,6 +18,10 @@ export interface MapFilterOptions {
   readonly regions: readonly { readonly code: string; readonly name: string }[];
   /** Null when the viewer may not filter by postcode. */
   readonly postcodeLabel: string | null;
+  /** Null as above, and while the Market's councils are not known. */
+  readonly councilLabel: string | null;
+  /** The two distances of the Coverage view, and their unit. */
+  readonly coverage: CoverageSettings;
   readonly statuses: readonly MapStatus[];
   /** Empty when the viewer may not see who is not selling. */
   readonly reasons: readonly NotSellingReason[];
@@ -51,12 +56,15 @@ export class ViewMapFilters extends UseCase<
     const opened = await openMap(this.deps, context, '30d');
     if (!opened.ok) return opened;
     const { viewer, map } = opened.value;
-    const { regionLabel, regionNames, postcodeLabel, mapboxEnabled } = map.settings;
+    const { regionLabel, regionNames, postcodeLabel, councilLabel, coverage, mapboxEnabled } =
+      map.settings;
     return ok({
       mapboxEnabled,
       regionLabel,
       regions: [...regionNames].map(([code, name]) => ({ code, name })),
       postcodeLabel: viewer.postcodes ? postcodeLabel : null,
+      councilLabel: viewer.postcodes ? councilLabel : null,
+      coverage,
       statuses: MAP_STATUSES.filter(
         (status) => viewer.orders || (status !== 'selling' && status !== 'not-selling'),
       ),

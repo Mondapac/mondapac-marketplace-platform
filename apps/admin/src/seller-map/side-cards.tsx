@@ -7,7 +7,7 @@ import { kpiRate } from '../dashboard/kpi-format.ts';
 import type { KpiSelection } from '../dashboard/kpi-range.ts';
 import type { MapReason } from '../sellers/seller-map-filters.ts';
 import { numberFormat } from '../shared/intl.ts';
-import { mapHref, sellersHref, type MapPlace } from './place.ts';
+import { mapHref, sellersHref, type MapPlace, type MapView } from './place.ts';
 import { sellersOf, type Counts, type MapTotals } from './types.ts';
 
 /** How many postcodes the table of a service area lists; the Sellers list has them all. */
@@ -40,19 +40,21 @@ export function PlaceLink({
   place,
   activityId,
   period,
+  view,
   onGo,
   children,
 }: {
   readonly place: MapPlace;
   readonly activityId: string | null;
   readonly period: KpiSelection;
+  readonly view: MapView;
   readonly onGo: (place: MapPlace) => void;
   readonly children: ReactNode;
 }) {
   return (
     <a
       className={ROW_LINK}
-      href={mapHref(place, activityId, period)}
+      href={mapHref(place, activityId, period, view)}
       onClick={(event) => {
         if (!isPlainClick(event)) return;
         event.preventDefault();
@@ -64,15 +66,17 @@ export function PlaceLink({
   );
 }
 
-const HEAD =
+export const HEAD =
   'py-1.5 ps-3 text-end align-bottom font-medium text-fg-secondary first:ps-0 first:text-start';
-const CELL = 'py-2 ps-3 text-end align-middle max-lg:py-0 tabular-nums first:ps-0 first:text-start';
+export const CELL =
+  'py-2 ps-3 text-end align-middle max-lg:py-0 tabular-nums first:ps-0 first:text-start';
 
 /** The figures of the places one step down, in words and numbers: all the map says, without it. */
 export function PlacesCard({
   totals,
   activityId,
   period,
+  view,
   shown,
   onGo,
   onPostcode,
@@ -80,6 +84,7 @@ export function PlacesCard({
   readonly totals: MapTotals;
   readonly activityId: string | null;
   readonly period: KpiSelection;
+  readonly view: MapView;
   /** What the figures were read for: the list behind one is asked the same. */
   readonly shown: { readonly activityId: string | null; readonly period: KpiSelection };
   readonly onGo: (place: MapPlace) => void;
@@ -199,7 +204,13 @@ export function PlacesCard({
           place === null ? (
             (name ?? code)
           ) : (
-            <PlaceLink place={place} activityId={activityId} period={period} onGo={onGo}>
+            <PlaceLink
+              place={place}
+              activityId={activityId}
+              period={period}
+              view={view}
+              onGo={onGo}
+            >
               {name ?? code}
             </PlaceLink>
           ),

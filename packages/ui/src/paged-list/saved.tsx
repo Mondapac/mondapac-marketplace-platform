@@ -43,7 +43,10 @@ export interface SavedFiltersAnswer {
   readonly canShare: boolean;
 }
 
-type TabsOf<Row> = Pick<PagedListConfig<Row>, 'tabs' | 'tabParam' | 'tabParams' | 'savedViews'>;
+type TabsOf<Row> = Pick<
+  PagedListConfig<Row>,
+  'tabs' | 'tabParam' | 'tabParams' | 'savedViews' | 'search'
+>;
 
 /** The query parameters a built-in tab sets (the route's payload has no views). */
 export function tabFilters<Row>(config: TabsOf<Row>, tab: string): Record<string, string> {
@@ -59,11 +62,12 @@ export function tabFilters<Row>(config: TabsOf<Row>, tab: string): Record<string
 
 /** What a list holds now, as the document a saved filter keeps (paging and columns are not kept). */
 export function payloadOf<Row>(config: TabsOf<Row>, query: PagedQuery): SavedPayload {
+  const q = config.search?.saved === false ? '' : query.q;
   if (config.savedViews === true) {
     return {
       v: 1,
       view: query.tab,
-      ...(query.q === '' ? {} : { q: query.q }),
+      ...(q === '' ? {} : { q }),
       filters: query.filters,
       sort: query.sort,
       direction: query.direction,
@@ -71,7 +75,7 @@ export function payloadOf<Row>(config: TabsOf<Row>, query: PagedQuery): SavedPay
   }
   return {
     v: 1,
-    ...(query.q === '' ? {} : { q: query.q }),
+    ...(q === '' ? {} : { q }),
     filters: { ...query.filters, ...tabFilters(config, query.tab) },
     sort: query.sort,
     direction: query.direction,

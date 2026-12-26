@@ -50,6 +50,12 @@ describe('the seller map page on the server', () => {
     ['not readable', { kind: 'unavailable' }, null],
   ])('with the switch %s', async (_name, read, mapbox) => {
     mocks.get.mockResolvedValue(read);
-    expect(await sent()).toMatchObject({ mapbox, marketId: 'ZZ', canSeePostcodes: false });
+    expect(await sent()).toMatchObject({
+      mapbox,
+      marketId: 'ZZ',
+      canSeePostcodes: false,
+      canSeeProducts: false,
+      canSeeMoney: false,
+    });
   });
 });

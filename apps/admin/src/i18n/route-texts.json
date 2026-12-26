@@ -142,6 +142,7 @@
     "analytics.marketing.coupons",
     "analytics.marketing.new-buyers",
     "analytics.seller-map",
+    "analytics.seller-map-postcodes",
     "dashboard.kpis.compared",
     "dashboard.kpis.delta",
     "delivery-costs.fleet",

@@ -28,7 +28,7 @@ type Batch<T> = (
 ) => Promise<Result<ReadonlyMap<Id<'Seller'>, T>, { readonly code: string }>>;
 
 /** A bulk read in as many calls as its limit asks; one that fails or is refused fails the whole. */
-async function readAll<T>(
+export async function readAll<T>(
   ids: readonly Id<'Seller'>[],
   max: number,
   read: Batch<T>,
