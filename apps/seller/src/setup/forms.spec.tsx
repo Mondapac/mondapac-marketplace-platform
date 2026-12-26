@@ -134,7 +134,9 @@ describe('Your business', () => {
     show({ ...full, taxRegistration: null });
     press();
     expect(await screen.findByText('Choose Yes or No.')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Yes' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Yes' })),
+    );
     expect(call).not.toHaveBeenCalled();
   });
 
@@ -177,6 +179,27 @@ describe('Your business', () => {
     press();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(sent().map(([path]) => path)).toEqual(['sellers/my-file/tax-registration']);
+  });
+
+  it('goes on after a lost answer to the number, however it was typed', async () => {
+    call.mockResolvedValueOnce(refused(503, 'access.unavailable'));
+    show(full);
+    typed(/ABN/, '53.004.085.616');
+    press();
+    await screen.findByRole('alert');
+    call.mockClear();
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { ...full, version: 7, identifier: { value: '53004085616', display: '' } },
+    });
+    call.mockResolvedValueOnce(saved(7, { registerResult: 'matched' }));
+    press();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup/store'));
+    expect(sent()[1]).toEqual([
+      'sellers/my-file/identifier',
+      { identifier: '53.004.085.616', expectedVersion: 7 },
+    ]);
   });
 
   it('stays to say that the register does not know the number, and goes on at the next press', async () => {
@@ -398,7 +421,8 @@ describe('SetupHub states', () => {
   });
 
   it('marks the business step when the register does not know the number', () => {
-    render(wrap(<SetupHub file={{ ...allSaved, registerResult: 'not-matched' }} csrfToken="t" />));
+    const file = { ...allSaved, status: 'ready-to-submit', registerResult: 'not-matched' } as const;
+    render(wrap(<SetupHub file={file} csrfToken="t" />));
     expect(screen.getByText('Needs attention')).toBeTruthy();
     expect(screen.getByText(/did not match the official register/)).toBeTruthy();
     // Nothing can be sent yet, so the page does not say that it is ready.

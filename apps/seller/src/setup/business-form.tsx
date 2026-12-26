@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import type { FormDescriptors, IdentifierSaved, MyFile, RegisterResult } from './types.ts';
+import { sameNumber, samePhone, sameText } from './kept.ts';
 import { ProblemBanner } from './problem-banner.tsx';
 import { StepActions } from './step-actions.tsx';
 import { useStepSave } from './use-step-save.ts';
@@ -37,8 +38,6 @@ const INPUTS = [
 ];
 const isInput = (path: string) => INPUTS.includes(path);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-const digitsOf = (value: string) => value.replace(/\D/g, '');
 
 /**
  * Step 1: the business number, the GST question, the business name and the phone. The number is
@@ -138,15 +137,15 @@ export function BusinessForm({
           body: { ...values, storeName: file.general.storeName },
           onSaved: () => setSavedValues(values),
           holds: ({ general }) =>
-            (general.businessName ?? '') === values.businessName.trim() &&
-            (general.contactEmail ?? '') === values.contactEmail.trim() &&
-            digitsOf(general.phone ?? '') === digitsOf(values.phone),
+            sameText(values.businessName, general.businessName) &&
+            sameText(values.contactEmail, general.contactEmail) &&
+            samePhone(values.phone, general.phone),
         },
         {
           path: 'sellers/my-file/identifier',
           // A save that leaves the number alone asks the register nothing (ADR-0071 decision 3.5).
           when: () => identifier !== savedIdentifier,
-          holds: (kept) => (kept.identifier?.value ?? '') === identifier.replace(/[\s-]/g, ''),
+          holds: (kept) => sameNumber(identifier, kept.identifier?.value ?? null),
           body: { identifier: identifier.trim() === '' ? null : identifier },
           onSaved: (body: IdentifierSaved) => {
             setSavedIdentifier(identifier);

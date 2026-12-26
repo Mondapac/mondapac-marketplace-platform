@@ -6,6 +6,7 @@ import { useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { ActivityFields, type ChosenActivities } from './activity-fields.tsx';
 import { claimWordsIn, claimWordsInSlug } from './claim-words.ts';
+import { sameText } from './kept.ts';
 import { ProblemBanner } from './problem-banner.tsx';
 import { SLUG_MAX, SLUG_MIN, slugFormatOk, suggestSlug } from './slug.ts';
 import { StepActions } from './step-actions.tsx';
@@ -109,7 +110,7 @@ export function StoreForm({
           // The whole group is replaced: the details of the step before go back as they are.
           body: { ...file.general, storeName: name },
           onSaved: () => setSavedName(name),
-          holds: ({ general }) => general.storeName === name.trim(),
+          holds: ({ general }) => sameText(name, general.storeName),
         },
         {
           path: 'sellers/my-file/slug',
@@ -129,8 +130,8 @@ export function StoreForm({
             extraActivityIds: activities.extras.filter((id) => id !== activities.main),
           },
           onSaved: () => setSavedActivities(activities),
-          // Only the first choice raises the version, and it is what the file then no longer misses.
-          holds: ({ missing }) => !missing.includes('activity'),
+          // Only the first choice raises the version, so only then can the new one be this save's.
+          holds: ({ missing }) => savedActivities === null && !missing.includes('activity'),
         },
       ],
       {

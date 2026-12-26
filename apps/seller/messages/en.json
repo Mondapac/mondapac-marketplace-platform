@@ -7901,7 +7901,7 @@
         "title": "Certificates",
         "about": "The certificates you send to Mondapac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
         "good": [
-          "You don't need a certificate to submit your seller application.",
+          "You don't need a certificate to send your seller application.",
           "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
           "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
         ],
@@ -8046,7 +8046,7 @@
       "load-error": "We couldn't load your certificates. Try again."
     },
     "empty": {
-      "hint": "Add one to use certificate badges on your offers. You don't need one to submit your seller application."
+      "hint": "Add one to use certificate badges on your offers. You don't need one to send your seller application."
     },
     "seller-state": {
       "line": "Your seller account: {status}",

@@ -23,8 +23,11 @@ export interface StepPart {
   readonly holds: (file: MyFile) => boolean;
 }
 
-/** No answer, or a relay that gave up: the API may have saved it all the same. */
-const LOST = new Set([0, 502, 504]);
+/**
+ * No answer, or one from between here and the API (the panel's own relay says 503 when the API's
+ * answer is lost): it may have saved the part all the same.
+ */
+const answerLost = (status: number) => status === 0 || status >= 500;
 
 /**
  * The save of a setup step. Its parts are sent one after the other, each over the version the one
@@ -72,16 +75,20 @@ export function useStepSave({
   /**
    * After a save whose answer was lost: if the file is one version on and has what was sent, that
    * version is this page's own. Anything else stays as it was, and the API says that it is stale.
+   * Answers the path of the part that turned out to be saved.
    */
-  async function catchUp() {
+  async function catchUp(): Promise<string | null> {
     const part = lost.current;
-    if (part === null) return;
+    if (part === null) return null;
     const file = await callApi<MyFile>('GET', 'sellers/my-file');
-    if (!file.ok) return;
-    lost.current = null;
+    if (!file.ok) return null;
+    // On the same version still: the save may yet arrive, so the next try asks again.
     if (file.body.version === current.current + 1 && part.holds(file.body)) {
       current.current = file.body.version;
+      lost.current = null;
+      return part.path;
     }
+    return null;
   }
 
   /**
@@ -101,9 +108,11 @@ export function useStepSave({
     let form: SaveProblem['form'] = null;
     let somethingSaved = false;
     let stopped = false;
-    await catchUp();
+    const arrived = await catchUp();
     for (const part of parts) {
-      if (part.when !== undefined && !part.when()) continue;
+      // A part that arrived unseen goes again even when its old values are typed back: the file has
+      // the ones in between, not the ones the page thinks are saved.
+      if (part.path !== arrived && part.when !== undefined && !part.when()) continue;
       const result = await callGuarded<{ readonly version?: number }>(
         'PUT',
         part.path,
@@ -116,15 +125,19 @@ export function useStepSave({
       }
       if (result.ok) {
         current.current = result.body.version ?? current.current;
+        lost.current = null;
         somethingSaved = true;
         part.onSaved(result.body as never);
         continue;
       }
       if (result.failure.status === 401) {
+        // The browser asks before typed values are left; whoever stays has a page that works.
+        busy.current = false;
+        setPending(false);
         window.location.assign('/session-ended');
         return false;
       }
-      if (LOST.has(result.failure.status)) lost.current = part;
+      if (answerLost(result.failure.status)) lost.current = part;
       const found = problemOf(result.failure);
       Object.assign(fields, found.fields);
       form ??= found.form;

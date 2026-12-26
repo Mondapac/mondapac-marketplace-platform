@@ -209,7 +209,7 @@ export function ReviewSubmit({
                 key={row.key}
                 className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <dt className="text-sm text-fg-muted">{row.label}</dt>
                   <dd className="break-words text-fg">
                     {row.value !== null && row.value !== '' ? (

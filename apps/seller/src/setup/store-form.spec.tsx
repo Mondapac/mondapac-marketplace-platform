@@ -178,11 +178,12 @@ describe('Your store: one button', () => {
   });
 
   describe('when the answer to a save is lost', () => {
-    const LOST = { ok: false, failure: { status: 0, code: 'network' } } as const;
+    const lost = (status: number) =>
+      ({ ok: false, failure: { status, code: 'access.unavailable' } }) as const;
     const fileNow = (more: Partial<MyFile>) =>
       ({ ok: true, status: 200, body: { ...file, ...more } }) as never;
-    const loseFirst = async () => {
-      call.mockResolvedValueOnce(LOST);
+    const loseFirst = async (status = 0) => {
+      call.mockResolvedValueOnce(lost(status));
       render(form());
       type(NAME, 'Noor Grocers');
       press();
@@ -190,20 +191,24 @@ describe('Your store: one button', () => {
       call.mockClear();
     };
 
-    it('takes the version of its own save and goes on', async () => {
-      await loseFirst();
-      apiSaves(5);
-      call.mockResolvedValueOnce(
-        fileNow({ version: 5, general: { ...file.general, storeName: 'Noor Grocers' } }),
-      );
-      press();
-      await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup/address'));
-      expect(call.mock.calls[0]!.slice(0, 2)).toEqual(['GET', 'sellers/my-file']);
-      expect(sent()[1]).toEqual([
-        'PUT sellers/my-file/general',
-        { ...file.general, storeName: 'Noor Grocers', expectedVersion: 5 },
-      ]);
-    });
+    // 503 is what the panel's own relay says when the API's answer does not come.
+    it.each([0, 500, 503, 504])(
+      'takes the version of its own save and goes on (%i)',
+      async (status) => {
+        await loseFirst(status);
+        apiSaves(5);
+        call.mockResolvedValueOnce(
+          fileNow({ version: 5, general: { ...file.general, storeName: 'Noor Grocers' } }),
+        );
+        press();
+        await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup/address'));
+        expect(call.mock.calls[0]!.slice(0, 2)).toEqual(['GET', 'sellers/my-file']);
+        expect(sent()[1]).toEqual([
+          'PUT sellers/my-file/general',
+          { ...file.general, storeName: 'Noor Grocers', expectedVersion: 5 },
+        ]);
+      },
+    );
 
     it.each([
       ['another change was made', { version: 5 }],
@@ -216,6 +221,98 @@ describe('Your store: one button', () => {
       await waitFor(() => expect(sent().length).toBeGreaterThan(1));
       expect(sent()[1]![1]).toMatchObject({ expectedVersion: 4 });
     });
+
+    it('asks again at the next press when the save arrives after it asked', async () => {
+      await loseFirst();
+      call.mockResolvedValueOnce(fileNow({ version: 4 }));
+      call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+      press();
+      await screen.findByText(/changed somewhere else/);
+      call.mockClear();
+      apiSaves(5);
+      call.mockResolvedValueOnce(
+        fileNow({ version: 5, general: { ...file.general, storeName: 'Noor Grocers' } }),
+      );
+      press();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(call.mock.calls[0]!.slice(0, 2)).toEqual(['GET', 'sellers/my-file']);
+      expect(sent()[1]![1]).toMatchObject({ expectedVersion: 5 });
+    });
+
+    it('sends the old name again when it is typed back after a save that arrived', async () => {
+      call.mockResolvedValueOnce(lost(503));
+      render(form({ file: complete }));
+      const before = input(NAME).value;
+      type(NAME, 'Another Name');
+      press();
+      await screen.findByText(/Something went wrong|couldn.t|Try again/i);
+      call.mockClear();
+      type(NAME, before);
+      const version = complete.version + 1;
+      apiSaves(version);
+      call.mockResolvedValueOnce(
+        fileNow({
+          ...complete,
+          version,
+          general: { ...complete.general, storeName: 'Another Name' },
+        }),
+      );
+      press();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(sent()[1]).toEqual([
+        'PUT sellers/my-file/general',
+        { ...complete.general, storeName: before, expectedVersion: version },
+      ]);
+    });
+
+    it.each([
+      ['its first choice', { ...complete, missing: ['activity'] as MyFile['missing'] }, 5],
+      // A later choice never raises the version: the new one is somebody else's change.
+      ['a later choice', complete, 4],
+    ])('knows %s of activities by the version', async (_what, before, expected) => {
+      const now = complete.version + 1;
+      call.mockResolvedValueOnce(lost(503));
+      render(
+        form({
+          file: before,
+          initialActivities: { main: before === complete ? 'a2' : 'a1', extras: [] },
+        }),
+      );
+      if (before === complete) {
+        vi.stubGlobal('matchMedia', () => ({
+          matches: false,
+          addEventListener() {},
+          removeEventListener() {},
+        }));
+        fireEvent.click(screen.getByRole('combobox', { name: /What do you mainly sell/ }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Butcher' }));
+      }
+      press();
+      await screen.findByText(/Something went wrong|couldn.t|Try again/i);
+      call.mockClear();
+      apiSaves(now);
+      call.mockResolvedValueOnce(fileNow({ ...complete, version: now }));
+      press();
+      await waitFor(() => expect(sent().length).toBeGreaterThan(1));
+      expect(sent()[1]![1]).toMatchObject({
+        expectedVersion: complete.version + (expected - 4),
+      });
+    });
+  });
+
+  it('works again for whoever stays on the page when the session has ended', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { assign });
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 401, code: 'session.required' } });
+    render(form());
+    type(NAME, 'Noor Grocers');
+    press();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
+    await waitFor(() => expect(saveButton().textContent).toBe('Save and continue'));
+    apiSaves(4);
+    press();
+    await waitFor(() => expect(sent().length).toBeGreaterThan(1));
+    vi.unstubAllGlobals();
   });
 
   it('asks before a link leaves typed values behind, and not once they are saved', async () => {

@@ -7,6 +7,7 @@ import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { StepActions } from './step-actions.tsx';
 import { browserZone, expectedZone, placeOfZone } from './store-time.ts';
 import type { AddressSaved, FormDescriptors, MyFile, ZoneState } from './types.ts';
+import { sameAddress } from './kept.ts';
 import { ProblemBanner } from './problem-banner.tsx';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
@@ -35,13 +36,6 @@ function blankAddress(
 /** The address is saved, but we are not there yet, or it gives no time zone. */
 const needsReading = (answer: AddressSaved | null): boolean =>
   answer !== null && (answer.outsideServiceArea || answer.timezone === null);
-
-/** Whether the file has the address as typed; an empty field is one the file leaves out. */
-function sameAddress(typed: AddressValues, kept: Readonly<Record<string, string>> | null): boolean {
-  return [...new Set([...Object.keys(typed), ...Object.keys(kept ?? {})])].every(
-    (key) => (typed[key] ?? '').trim() === (kept?.[key] ?? ''),
-  );
-}
 
 /** Step 3: where the store works from, which sets its area and its time. */
 export function AddressForm({

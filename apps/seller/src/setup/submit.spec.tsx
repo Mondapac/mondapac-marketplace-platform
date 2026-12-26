@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { SetupHeading } from './heading-focus.tsx';
 import { ReviewSubmit } from './review-submit.tsx';
 import { SetupHub } from './setup-hub.tsx';
 import type { FormDescriptors, MyFile, SubmitDocuments } from './types.ts';
@@ -118,6 +119,11 @@ describe('review and submit (S6)', () => {
       { sellerTerms: 4, licenceStatement: 1, detailsStatement: 2 },
       'csrf-1',
     );
+
+    // The account page takes its place: its heading has the focus, not the empty body.
+    cleanup();
+    render(wrap(<SetupHeading title="Your seller account" />));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it('starts with three empty boxes and sends nothing until all are ticked', () => {

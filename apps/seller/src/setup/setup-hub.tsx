@@ -76,7 +76,8 @@ function hubStateOf(file: MyFile, derived: HubState): HubState {
     case 'outside-service-area':
       return 'outside-area';
     case 'ready-to-submit':
-      return 'ready';
+      // Not while the register does not know the number: it cannot be sent then.
+      return file.registerResult === 'not-matched' ? derived : 'ready';
     case 'details-incomplete':
       return derived;
     default:
