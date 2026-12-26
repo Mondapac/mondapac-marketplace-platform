@@ -1,7 +1,9 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import type { NoticeChange, NoticeReward, ProgramNotice } from '../../loyalty';
+import { checkEditedText } from '../../../platform/mail/texts/edited-text';
 import { TYPED_MAILS } from '../../../platform/mail/texts/mail-registry';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { pointsChangeMail } from './points-change-mail';
 
 const URL = 'https://shop.example/account/rewards';
@@ -26,7 +28,13 @@ const mail = (
   changes: readonly NoticeChange[],
   over: Partial<ProgramNotice> = {},
   locale = 'en-AU',
-) => pointsChangeMail({ notice: notice(changes, over), pointsUrl: URL, locale });
+) =>
+  pointsChangeMail({
+    notice: notice(changes, over),
+    pointsUrl: URL,
+    locale,
+    edited: NO_EDITED_TEXTS,
+  });
 /** What the mail says of these changes. */
 const rows = (...args: Parameters<typeof mail>) =>
   mail(...args)
@@ -176,7 +184,13 @@ describe('the mail about a change of the points program', () => {
       ]),
     );
     const composed = (translated: Record<string, string>) =>
-      pointsChangeMail({ notice: notice([rate()]), pointsUrl: URL, locale: 'en-AU', translated });
+      pointsChangeMail({
+        notice: notice([rate()]),
+        pointsUrl: URL,
+        locale: 'en-AU',
+        translated,
+        edited: NO_EDITED_TEXTS,
+      });
     expect(composed(all).subject).toBe('XX Your Mondapoint points will change');
     expect(composed(all).text).toContain('\nXX Gold: 1.75');
     // Also a row this mail does not use, and a row that lost a value.
@@ -186,5 +200,24 @@ describe('the mail about a change of the points program', () => {
     }
     const lost = { ...all, 'notifications.points-change.rate': 'XX {who}: {after}' };
     expect(composed(lost)).toEqual(mail([rate()]));
+  });
+
+  it('keeps the rows of the platform under an edited opening, which nobody can leave out', () => {
+    const ID = 'notifications.points-change';
+    const texts: Record<string, string> = {};
+    for (const { id, lock, text } of TYPED_MAILS[ID].parts) if (lock === null) texts[id] = text;
+    const opening = 'From {day} some rules of {name} are new:';
+    const edit = { texts: { ...texts, opening }, removed: [], added: [] };
+    const checked = checkEditedText(ID, null, edit);
+    if (!checked.fits) throw new Error(JSON.stringify(checked.problems));
+    const input = { notice: notice([rate()]), pointsUrl: URL, locale: 'en-AU' };
+    const edited = { of: () => checked.texts };
+    expect(pointsChangeMail({ ...input, edited }).text).toContain(
+      'From 26 February 2027 some rules of Mondapoint are new:\n\nGold: 1.75',
+    );
+    expect(checkEditedText(ID, null, { ...edit, removed: ['opening'] })).toMatchObject({
+      fits: false,
+      problems: [{ code: 'part.not-removable', part: 'opening' }],
+    });
   });
 });

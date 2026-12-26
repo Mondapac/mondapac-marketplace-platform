@@ -214,6 +214,7 @@ export class SendReviewRequests extends UseCase<
         stage.mail,
         { reviewsUrl: reviewsLinkOf(reviewsPage, request.sellerOrderId) },
         chosen?.messages,
+        await this.deps.mailTexts.inForce(context.market),
       );
       return await sendMarketingMail(this.deps, context, {
         accountId: request.accountId,

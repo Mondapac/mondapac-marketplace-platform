@@ -5,6 +5,7 @@ import type { MailDocument } from '../../../platform/mail/layout/mail-document';
 import { MailSendError, type MailTransport } from '../../../platform/mail/mail-transport';
 import { withFooterLines } from '../../../platform/mail/texts/compose-mail';
 import type { MailId } from '../../../platform/mail/texts/mail-registry';
+import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { EmailKind, LegalFacade } from '../../legal';
@@ -36,6 +37,7 @@ export interface MarketingDependencies extends MarketingLimitDependencies {
   readonly identity: IdentityFacade;
   readonly languages: LanguagesFacade;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly tokens: UnsubscribeTokens;
 }
 

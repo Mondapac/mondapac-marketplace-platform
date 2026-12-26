@@ -42,8 +42,8 @@ const fillSlots = (part: MailPart, text: string, values: Readonly<Record<string,
       : slot,
   );
 
-/** Whether a translated text has only slots its part may use, and each one it must have. */
-function keepsSlots({ slots }: MailPhrase, text: string): boolean {
+/** Whether an edited or translated text has only slots its part may use, and each one it must have. */
+export function keepsSlots({ slots }: MailPhrase, text: string): boolean {
   const used = [...text.matchAll(SLOT)].map(([, name]) => name!);
   return (
     used.every((name) => slots?.allowed.includes(name)) &&

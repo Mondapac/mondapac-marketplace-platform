@@ -3,7 +3,8 @@
 Email texts plan PRs 0.1 and 0.3 (25 December 2026). Every mail the platform sends is in one registry, and
 every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). No text
-of a mail changed. There is no page for the texts yet: later PRs of the plan build it on this registry.
+of a mail changed. PR 0.2 added the store of edited texts and the port that
+reads it (ADR-0075). There is no page or API for the texts yet, so nothing is stored: later PRs of the plan build them.
 
 Code: `apps/api/src/platform/mail/texts/`.
 
@@ -30,6 +31,7 @@ A mail with parts has no body text. Each part has an `id`, a `type`, a name, its
 | `slots`    | The `{slots}` its text may use, and the ones it must keep. The composer fills no other; a translation that breaks this is not used                                 |
 | `value`    | For a value part (fact, items, amount, count, code, button): the slot with the value. The value is always locked, also a button's link; the text is only its label |
 | `optional` | Left out when its value is empty (tracking number)                                                                                                                 |
+| `keep`     | May be reworded but not left out, because a locked part speaks of it                                                                                               |
 | `gap`      | `line` or `space`: it stands right under, or in the line of, the part before it in the plain text                                                                  |
 
 Three more rules came with 0.3:
@@ -47,6 +49,30 @@ the English one. `LaidOutMailTransport` uses `MailMessage.document` when it is t
 mails without parts and for campaign emails.
 
 `parts/*.ts` may only `import type`: the translation kit reads these files without a build.
+
+## Edited texts (ADR-0075)
+
+The default stays in code. An edit is a row of `notifications.mail_texts`; no row means the default.
+
+- **Shape** (`edited-text.ts`): `{ texts, removed, added }`. `texts` has the words of every editable part, also of the ones
+  that did not change; `removed` the default paragraphs that are left out; `added` up to three paragraphs
+  (`added-1` to `added-3`, each `after` a part of the default). Locked parts are never in it.
+- **Checks** (`checkEditedText`): the parts and locks of today's code, the slots, 100 characters for a subject and 600 for
+  a part, no line break or hidden character. A removable paragraph is unlocked, has no slot it must keep and is not marked `keep`. No
+  paragraph stands between two parts that belong together. Mails with the topic `security` neither gain nor lose one. It answers every
+  problem, so the API uses the same function; content rules (links, code requests, claim words) are added there in 1.1.
+- **Reading** (`mail-texts-in-force.ts`): inject `MAIL_TEXTS`, `await mailTexts.inForce(market)` **before** opening a unit of
+  work, and pass the answer to `composeInForce` (`compose-in-force.ts`; in `notifications` through `renderMail`). It never
+  throws: a failed read, one of more than 2 seconds or a text that does not fit means the whole default mail. The texts
+  are remembered 15 seconds per process, so a change is in force within that time.
+- **Needs attention** (`mailTextAttention`): `misfit` (the default is sent) or `default-changed` (the edit is sent, but the
+  code's words changed since). Worked out at every read, never stored.
+- **Log**: `mail.texts.misfit` and `mail.texts.read-failed`, with ids and codes, never a word of a text.
+- An edited mail is sent in English in every language until translations follow the edited text (1.3).
+
+Tables: `mail_texts` (in force, draft, `version` for concurrent editors, `revision` of the last publish),
+`mail_text_revisions` (append-only by rights and trigger; `published`, `reset`, `all-reset`) and `outbox` (no event yet).
+The database refuses a second row for a mail without states too (`NULLS NOT DISTINCT`). `down.sql` refuses while a text exists.
 
 ## Translations
 
@@ -77,22 +103,40 @@ mails without parts and for campaign emails.
 
 ## For the next PRs of the plan
 
-- The table key and the read port of edited texts (0.2) hold a **state id** from the start, null for a mail without
-  states. The first mail whose parts differ per state (seller welcome, 1.2) gives `MailState` its own `texts`.
+- The table key and the read port of edited texts hold a **state id**, null for a mail without states. The first mail whose parts differ per state (seller welcome, 1.2) gives `MailState` its own `texts`.
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
 - A translated safety line or a web address in a part is not held for a second person yet (1.3).
 - Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. The check
   before publishing (1.1) must cover both. `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
+- **1.1, the API.** No writer of the tables merges before the content rules are in `checkEditedText`. From the reviews of 0.2:
+  - Compare on normalised (NFKC), case-folded text: bare domains, email addresses, phone numbers, requests for a password,
+    a sign-in code or the **pickup code**, and sentences that cancel a safety line; labels and the whole mail too.
+  - Store and hash the parsed `edit`, never the request body. Bound a part id that comes back in a problem.
+  - Refuse view-only mails on every route, bulk ones too. The emergency return empties misfits as well, and locks rows by `id`.
+  - A null `state_id` does not work in Prisma's compound key: `findFirst`, then insert, and map the unique violation. Clear a
+    JSON column with `Prisma.DbNull`. Cap a draft's size before the database does (64 kB).
+  - "Reset to default" stores the default's words as the draft; a publish of them writes `reset`. The emergency return writes
+    `meaning-changed`. A test asserts that `revision` has its history row. The note cannot be erased: its field says "no
+    personal data". Add the event type to the event catalogue.
+- **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed only for the
+  topic `security`: decide for the `account` mails with a code or link (confirm email, confirm email change, existing
+  account, invitations), and lock their safety lines.
+- **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Drafts raise
+  `version` too, so accept a version greater than the last one, not the next one.
+- **2.4.** `checkEditedText` is pure and in `platform`: claim words come to it as data, not by a call to `certification`.
 
 ## Add or change a mail
 
 1. Add it to `MAILS` and pass its id as `mail` when it is sent. The type check asks for both.
 2. Add a sample to `email-standard.spec.ts` (one per state).
-3. A new customer mail gets typed parts: a file entry in `parts/`, composed with `renderMail` (`notifications`).
-4. A changed text changes the snapshot of `test/buyer-mail-parts.spec.ts`. Buyer texts need the owner's OK.
-5. Do not change a part's English without a look at `body-carry-over.spec.ts`: its fingerprints are those of the old
+3. A new customer mail gets typed parts: a file entry in `parts/`, composed with `renderMail` (`notifications`), which
+   asks for the edited texts in force.
+4. Renaming a part, changing its slots or adding an editable part makes an existing edit of that mail misfit: the
+   default is sent until an admin has looked. Say so in the release notes.
+5. A changed text changes the snapshot of `test/buyer-mail-parts.spec.ts`. Buyer texts need the owner's OK.
+6. Do not change a part's English without a look at `body-carry-over.spec.ts`: its fingerprints are those of the old
    bodies, and an environment that has not synced yet needs them. Once every environment runs this release, the
    carry-over can go (FE-20261225-mail-body-carry-over-removal).
 

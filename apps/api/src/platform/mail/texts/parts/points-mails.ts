@@ -74,6 +74,8 @@ export const MAIL_PARTS = {
         lock: null,
         slots: named('name', 'day'),
         rows: 'rows',
+        // Without it the rows would go too.
+        keep: true,
       },
       {
         id: 'until-then',

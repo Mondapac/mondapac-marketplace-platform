@@ -7,6 +7,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { partKey } from '../../../platform/mail/texts/compose-mail';
@@ -167,6 +168,7 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       catalog,
       identity,
       languages,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message) => {
           if (sendError !== null) return Promise.reject(sendError);
@@ -313,6 +315,34 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
         expect(sent[0]?.text).not.toMatch(/[\u0600-\u06FF]/u);
         expect(sent[0]).not.toHaveProperty('language');
       }
+    });
+
+    it('sends the words an admin put in force, in English until the translations follow them', async () => {
+      chosenLanguage = 'fa';
+      catalogue = published(FA);
+      const asked: string[] = [];
+      const own = TYPED_MAILS['notifications.order-confirmation-accepted'];
+      const parts = own.parts.map((part) =>
+        part.id === 'opening' ? { ...part, text: 'Our own words.' } : part,
+      );
+      deps = {
+        ...deps,
+        mailTexts: {
+          inForce: (asking) => {
+            asked.push(asking.marketId);
+            return Promise.resolve({
+              of: (mail) =>
+                mail === 'notifications.order-confirmation-accepted' ? { ...own, parts } : null,
+            });
+          },
+        },
+      };
+      await confirmation();
+      expect(asked).toEqual([market.marketId]);
+      expect(sent[0]?.text).toContain('Our own words.');
+      expect(sent[0]?.text).toContain('Order reference:');
+      expect(sent[0]?.text).not.toMatch(/[\u0600-\u06FF]/u);
+      expect(sent[0]).not.toHaveProperty('language');
     });
 
     it('still sends in English when the language cannot be read', async () => {
