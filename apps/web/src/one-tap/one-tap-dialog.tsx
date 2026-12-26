@@ -149,7 +149,7 @@ export function OneTapDialog({
                 {t(step.at === 'link' ? 'log-in' : 'other-way')}
               </button>
             ) : (
-              <Link className="btn" href="/help" onClick={close}>
+              <Link className="btn" href="/help/contact" onClick={close}>
                 {t('support')}
               </Link>
             )}

@@ -458,7 +458,7 @@ describe('quick sign-in with Google in the cookie choice (guest sign-up PR 4.1c)
         /(With your permission|[Ii]f you agree)[^.]*quick sign-in with Google.*(learns|tells Google)/,
       );
     // The way back is said last, so it covers Google too.
-    expect(document.querySelector('.consent-long')?.textContent).toMatch(/at any time\.$/);
+    expect(document.querySelector('.consent-long')?.textContent).toMatch(/at any time too\.$/);
     expect(document.querySelector('.consent-short')?.textContent).toMatch(/Cookie settings$/);
   });
 

@@ -218,11 +218,16 @@ async function pass(ms: number) {
 
 const { customer } = await loadCheckout();
 function Buttons() {
-  const { setCartOpen } = useStore();
+  const { setCartOpen, setMegaOpen } = useStore();
   return (
-    <button type="button" onClick={() => setCartOpen(true)}>
-      Open cart
-    </button>
+    <>
+      <button type="button" onClick={() => setCartOpen(true)}>
+        Open cart
+      </button>
+      <button type="button" onClick={() => setMegaOpen('meat')}>
+        Open mega menu
+      </button>
+    </>
   );
 }
 interface Shown {
@@ -524,6 +529,17 @@ describe('after a press in Google’s window', () => {
     expect(document.querySelector('.ot-live')!.textContent).toContain('Your account is ready.');
   });
 
+  it('puts no error over the cart when the new session cannot be read', async () => {
+    const send = later(ONE_TAP);
+    const { rerender } = await openPage(2);
+    await pressGoogle();
+    nav.pathname = '/cart';
+    rerender(page());
+    answers['GET identity/customer/session'] = { status: 503 };
+    await send(SIGNED_IN);
+    expect(dialog()).toBeNull();
+  });
+
   it.each([
     ['the cart page', CONFIRM, 1],
     ['the cart page', { status: 503 }, 0],
@@ -632,23 +648,61 @@ describe('something changes before the window opens', () => {
     expect(google.settings).toMatchObject({ nonce: 'new' });
   });
 
-  it('opens nothing for a buyer who logged in, or withdrew, in another tab meanwhile', async () => {
+  it.each(['logged in', 'withdrew'])(
+    'opens nothing for a buyer who %s in another tab meanwhile',
+    async (what) => {
+      const send = later(`${ONE_TAP}/start`);
+      const { rerender } = await openPage(2);
+      nav.pathname = '/cart';
+      rerender(page());
+      await send({ status: 200, body: { code: 'one-tap.started', nonce: 'old' } });
+      if (what === 'logged in') signedIn = true;
+      answers[`POST ${ONE_TAP}/start`] =
+        what === 'logged in'
+          ? { status: 200, body: { code: 'one-tap.started', nonce: 'new' } }
+          : refused(403, 'one-tap.not-allowed');
+      nav.pathname = '/offers';
+      rerender(page());
+      await pass(1500);
+      expect(calls(`${ONE_TAP}/start`)).toHaveLength(what === 'logged in' ? 1 : 2);
+      nothingOfGoogle();
+      // The API's no counts for the rest of the document.
+      nav.pathname = '/c/bread';
+      rerender(page());
+      await pass(1500);
+      expect(calls(`${ONE_TAP}/start`)).toHaveLength(what === 'logged in' ? 1 : 2);
+    },
+  );
+
+  it('waits for a start that is still on its way, so that its cookie never comes last', async () => {
     const send = later(`${ONE_TAP}/start`);
     const { rerender } = await openPage(2);
-    nav.pathname = '/cart';
-    rerender(page());
-    await send({ status: 200, body: { code: 'one-tap.started', nonce: 'old' } });
-    signedIn = true;
     nav.pathname = '/offers';
     rerender(page());
     await pass(1500);
-    nothingOfGoogle();
-    signedIn = false;
-    answers[`POST ${ONE_TAP}/start`] = refused(403, 'one-tap.not-allowed');
-    nav.pathname = '/deals';
+    expect(calls(`${ONE_TAP}/start`)).toHaveLength(1);
+    await send({ status: 200, body: { code: 'one-tap.started', nonce: 'old' } });
+    expect(calls(`${ONE_TAP}/start`)).toHaveLength(2);
+    await send({ status: 200, body: { code: 'one-tap.started', nonce: 'new' } });
+    expect(google.settings).toMatchObject({ nonce: 'new' });
+  });
+
+  it('starts once only where Google’s script does not come', async () => {
+    google.comes = false;
+    const { rerender } = await openPage(2);
+    nav.pathname = '/offers';
     rerender(page());
     await pass(1500);
-    nothingOfGoogle();
+    expect(calls(`${ONE_TAP}/start`)).toHaveLength(1);
+  });
+
+  it('stays while the mega menu opens under the mouse', async () => {
+    await openPage(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Open mega menu' }));
+    await pass(50);
+    expect(google.cancel).not.toHaveBeenCalled();
+    await pressGoogle();
+    expect(document.querySelector('.ot-live')!.textContent).toBe("You're logged in.");
   });
 
   it('opens nothing on a page the buyer left while Google’s script was loading', async () => {
@@ -672,7 +726,9 @@ describe('something changes before the window opens', () => {
     vi.setSystemTime(Date.now() + ONE_TAP_OPEN_MS);
     expect(google.cancel).not.toHaveBeenCalled();
     window.dispatchEvent(new Event('pageshow'));
-    expect(google.cancel).toHaveBeenCalled();
+    expect(google.cancel).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(google.cancel).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -706,6 +762,16 @@ describe('several tabs of one browser', () => {
     await otherTab('asking');
     expect(dialog()).not.toBeNull();
     await otherTab('pressed');
+    expect(dialog()).toBeNull();
+    expect(calls(`${ONE_TAP}/dismiss`)).toEqual([]);
+  });
+
+  it('drops an answer on its way when Google was pressed elsewhere, and leaves the ticket', async () => {
+    const send = later(ONE_TAP);
+    await openPage(2);
+    await pressGoogle();
+    await otherTab('pressed');
+    await send(CONFIRM);
     expect(dialog()).toBeNull();
     expect(calls(`${ONE_TAP}/dismiss`)).toEqual([]);
   });

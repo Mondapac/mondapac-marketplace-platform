@@ -19,7 +19,7 @@ import { Icon } from '../icons/icon.tsx';
 import { usePageClaimed } from '../popup/page-claim.ts';
 import { clearSignUpMarker } from '../popup/sign-up-marker.ts';
 import { memberThisVisit, pagesOfVisit, visitStore } from '../popup/visit.ts';
-import { holdsPopup } from '../shell/open-layers.ts';
+import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { focusPageTitle } from '../shell/page-title.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { emailIn } from './credential.ts';
@@ -109,6 +109,7 @@ export function OneTap({
   const [welcomed, setWelcomed] = useState<'logged-in' | 'created' | null>(null);
   // Another tab asks now: Google's window comes no more in this document.
   const [elsewhere, setElsewhere] = useState(false);
+  const [shown, setShown] = useState(false);
   /** This document took the turn of the visit; it keeps it when something opens before the window. */
   const turn = useRef(false);
   /** The window opened, or the API said no: not again in this document. */
@@ -124,7 +125,8 @@ export function OneTap({
     guest &&
     phase.at === 'idle' &&
     !claimed &&
-    !holdsPopup(layers) &&
+    // As a popup: the mega menu, which opens under a passing mouse, holds it back but never takes it away.
+    !(shown ? closesPopup(layers) : holdsPopup(layers)) &&
     oneTapPage(pathname);
 
   const busyHere = phase.at !== 'idle';
@@ -150,6 +152,14 @@ export function OneTap({
     browser.reload();
   }, [agreed]);
 
+  // Why an answer that is still on its way opens no window any more: the buyer closed ours, or
+  // pressed Google's window in another tab, which then has the browser's one ticket.
+  const over = useRef<'closed' | 'elsewhere' | null>(null);
+  const stepsMayOpen = useRef(true);
+  useEffect(() => {
+    stepsMayOpen.current = oneTapPage(pathname) && !closesPopup({ ...layers, oneTap: false });
+  });
+
   const loggedIn = useCallback(
     async (created: boolean) => {
       // It was not the sign-up popup's doing.
@@ -157,20 +167,11 @@ export function OneTap({
       if ((await finishCodeSignIn()) === 'ok') {
         setPhase(IDLE);
         setWelcomed(created ? 'created' : 'logged-in');
-      } else setPhase({ at: 'problem', why: 'failed' });
+      } else if (over.current !== null || !stepsMayOpen.current) setPhase(IDLE);
+      else setPhase({ at: 'problem', why: 'failed' });
     },
     [finishCodeSignIn],
   );
-
-  // Why an answer that is still on its way opens no window any more: the buyer closed ours, or
-  // pressed Google's window in another tab, which then has the browser's one ticket.
-  const over = useRef<'closed' | 'elsewhere' | null>(null);
-  const stepsMayOpen = useRef(true);
-  useEffect(() => {
-    // The mega menu opens under a passing mouse: no reason to drop what the buyer asked for.
-    const others = { ...layers, oneTap: false, megaPanel: false };
-    stepsMayOpen.current = oneTapPage(pathname) && !holdsPopup(others);
-  });
 
   /** Goes on with what the API said to Google's answer, or to "Create account" (`creating`). */
   const goOn = useCallback(
@@ -246,9 +247,12 @@ export function OneTap({
       if (begun.kind !== 'ok') done.current = true;
       if (!here || begun.kind !== 'ok') return;
       const google = await loadGoogle(mark.nonce);
+      // A script that did not come does not come later in this document either.
+      if (google === null) done.current = true;
       if (!here || google === null) return;
       done.current = true;
       open = true;
+      setShown(true);
       google.initialize({
         client_id: mark.clientId,
         nonce: begun.value,

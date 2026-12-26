@@ -2,7 +2,7 @@
   "id": "FE-20261226-one-tap-confirm-names-address",
   "area": "storefront",
   "title": "Google One Tap: the confirm step names the address it was shown for",
-  "desc": "The API keeps one waiting account per browser. Tabs tell each other over a BroadcastChannel, so an older 'Create your account?' closes when Google's window is pressed in another tab. Two answers in the same second, or a browser without the channel, can still leave a window that shows one address while the ticket holds another. Send the shown address with POST .../one-tap/confirm; the API compares it (normalised) with the ticket and answers one-tap.expired when they differ. It is only a comparison, never the source of the address.",
+  "desc": "The API keeps one waiting account per browser. Tabs tell each other over a BroadcastChannel, so an older 'Create your account?' closes when Google's window is pressed in another tab. Two answers in the same second, or a browser without the channel, can still leave a window that shows one address while the ticket holds another. Send the shown address with POST .../one-tap/confirm; the API compares it (normalised) with the ticket and answers one-tap.expired when they differ. It is only a comparison, never the source of the address. Also: 'Not now' (dismiss) clears the cookie of the start as well, so it breaks Google's window that is open in another tab; let it clear only the ticket.",
   "src": "guest sign-up PR 4.1c, security review",
   "date": "2026-12-26",
   "trig": "Before identity.socialSignIn.google.oneTap goes on",

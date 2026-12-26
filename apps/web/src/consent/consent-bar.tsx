@@ -82,12 +82,18 @@ export function ConsentBar({
         <h2 id="consent-title">{t('title')}</h2>
         <p className="consent-long">
           {t(text.long)}
-          {googleAvailable ? <> {t('google')}</> : null} {t('change')}
+          {googleAvailable ? <> {t('google')}</> : null}
         </p>
         <p className="consent-short">
-          {t(text.short)}
-          {googleAvailable ? <> {t('google-short')}</> : null}{' '}
-          <Link href="/cookies">{t('settings')}</Link>
+          {t.rich(text.short, {
+            // The link stays last.
+            settings: (chunks) => (
+              <>
+                {googleAvailable ? <>{t('google-short')} </> : null}
+                <Link href="/cookies">{chunks}</Link>
+              </>
+            ),
+          })}
         </p>
         {failed ? (
           <p className="consent-error" role="alert">
