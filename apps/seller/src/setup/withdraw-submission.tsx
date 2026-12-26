@@ -50,7 +50,7 @@ export function WithdrawSubmission({ csrfToken }: { readonly csrfToken: string }
 
   return (
     <div>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
+      <Button variant="secondary" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
         {t('sellers.withdraw.open')}
       </Button>
       <Dialog

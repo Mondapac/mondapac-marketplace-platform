@@ -73,13 +73,18 @@ export async function readPrepareSteps(session: SellerSession): Promise<readonly
       : null,
   ]);
   const before = products?.kind === 'ok' ? (products.body.beforeApproval ?? null) : null;
+  // A Market without a limit answers 0: nothing can be prepared there.
+  const mayAdd =
+    products?.kind === 'ok' &&
+    products.body.sellerCanCreateProduct &&
+    (before?.maxProducts ?? 0) > 0;
   return prepareStepsOf({
     secondFactorActive: session.secondFactorActive,
     hours,
     profile,
     products:
       products?.kind === 'ok'
-        ? before === null || (!products.body.sellerCanCreateProduct && before.products === 0)
+        ? before === null || (before.products === 0 && !mayAdd)
           ? null
           : { kind: 'ok', value: before }
         : products === null || products.kind === 'forbidden'

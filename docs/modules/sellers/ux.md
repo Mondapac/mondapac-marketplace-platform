@@ -306,7 +306,7 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
 - **While we read it (PR 3.2).** S1 shows the answer day first. Then "Get ready while you wait": two-step sign-in, first
   products, opening hours, logo and text; one main button, on the first step not done; a step that is closed is left
   out, and one whose read failed says so. Then "What you sent us": store name, business name and business number, how a
-  change withdraws the application, "See what you sent" (S6, read only until a field is opened), "Withdraw application"
+  change withdraws the application, "See what you sent" (S6 with that title, no step counter, and "Change" beside each detail), "Withdraw application"
   and "Contact us". The list of steps is not shown: it has nothing to do. The menu holds only pages that open.
 - **Send again.** "Check and send again" opens Check and send; its button is "Send again". Parts that did not change are
   named there, each with a link to its field, and never block: the seller may be right. With everything changed the card title is "What we asked you

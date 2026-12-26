@@ -325,10 +325,10 @@ export function SetupHub({
       )}
       {certificates ? (
         <Card title={tc('seller.title')}>
-          <p className="text-sm text-fg-muted">{tc('setup.line')}</p>
+          <p className="text-sm text-fg-muted">{tc(waiting ? 'setup.waiting' : 'setup.line')}</p>
           <Link
             href={CERTIFICATES_PATH}
-            className="self-start font-medium text-link underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center self-start font-medium text-link underline-offset-2 hover:underline lg:min-h-0"
           >
             {tc('action.add')}
           </Link>

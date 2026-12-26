@@ -47,7 +47,7 @@ function hours(read: Read<StoreHoursView>): PrepareStep {
   if (read.kind === 'error') return { id: 'hours', state: 'unknown', text: 'todo', action };
   return read.value.week === null
     ? { id: 'hours', state: 'todo', text: 'todo', action }
-    : { id: 'hours', state: 'done', text: 'done' };
+    : { id: 'hours', state: 'done', text: 'done', action: { ...action, label: 'change-hours' } };
 }
 
 function profile(read: Read<StoreProfileView>): PrepareStep {
@@ -55,7 +55,7 @@ function profile(read: Read<StoreProfileView>): PrepareStep {
   if (read.kind === 'error') return { id: 'profile', state: 'unknown', text: 'todo', action };
   const logo = read.value.logo !== null;
   const about = Object.values(read.value.about).some((text) => text.trim() !== '');
-  if (logo && about) return { id: 'profile', state: 'done', text: 'done' };
+  if (logo && about) return { id: 'profile', state: 'done', text: 'done', action };
   return {
     id: 'profile',
     state: 'todo',

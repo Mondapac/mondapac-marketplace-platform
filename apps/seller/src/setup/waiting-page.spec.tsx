@@ -121,6 +121,13 @@ describe('what a waiting seller may prepare', () => {
     });
     expect(await steps()).toEqual(['two-step todo todo', 'profile todo todo']);
     expect((await openBeforeApproval(session())).storeHours).toBe(false);
+    // A Market without a limit answers 0.
+    answer({
+      'catalog/seller/products/options': products(0, {
+        beforeApproval: { products: 0, maxProducts: 0 },
+      }),
+    });
+    expect((await steps()).join()).not.toContain('products');
   });
 
   it('says that a read failed, and hides that page from the menu', async () => {
@@ -178,14 +185,14 @@ describe('the waiting page', () => {
     outsideServiceArea: false,
     timezone: null,
   } as unknown as MyFile;
-  const show = async (over: Partial<MyFile> = {}) =>
+  const show = async (over: Partial<MyFile> = {}, member: Partial<SellerSession> = {}) =>
     render(
       <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
         <SetupHub
           file={{ ...file, ...over }}
           csrfToken="t"
           identifierLabelKey="sellers.business-identifier.abn"
-          prepare={await readPrepareSteps(session())}
+          prepare={await readPrepareSteps(session(member))}
           supportEmail="help@example.com"
         />
       </NextIntlClientProvider>,
@@ -220,6 +227,23 @@ describe('the waiting page', () => {
       'mailto:help@example.com?subject=My%20seller%20application',
     );
     expect(screen.queryByText('Account created')).toBeNull();
+  });
+
+  it('says when everything is ready, and speaks of the store only when it can be prepared', async () => {
+    const intro = /Customers can't see your store yet/;
+    await show();
+    expect(screen.getByText(intro)).toBeTruthy();
+    cleanup();
+    answer({
+      'sellers/store-hours': forbidden,
+      'sellers/store-profile': forbidden,
+      'catalog/seller/products/options': forbidden,
+    });
+    await show();
+    expect(screen.queryByText(intro)).toBeNull();
+    cleanup();
+    await show({}, { secondFactorActive: true });
+    expect(screen.getByText(/nothing more to do now/)).toBeTruthy();
   });
 
   it('keeps the steps for every other state', async () => {

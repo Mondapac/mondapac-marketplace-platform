@@ -1,7 +1,6 @@
 import { Card, LinkButton } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { StepItem } from '../shared/step-item.tsx';
-import { ButtonLink } from './button-link.tsx';
 import type { PrepareStep } from './prepare-steps.ts';
 import { REVIEW_HREF } from './steps.ts';
 import type { MyFile } from './types.ts';
@@ -11,7 +10,7 @@ const TITLE_ID = 'get-ready-while-waiting';
 const STATE_TEXT = {
   done: 'account.step-done',
   todo: 'account.step-todo',
-  unknown: 'waiting.unknown',
+  unknown: 'waiting.not-checked',
 } as const;
 
 /** What the seller can prepare while we read its application (sign-up PR 3.2). */
@@ -19,9 +18,15 @@ export function PrepareCard({ steps }: { readonly steps: readonly PrepareStep[] 
   const t = useTranslations('sellers');
   const locale = useLocale();
   const next = steps.findIndex((step) => step.state === 'todo');
+  const about = steps.every((step) => step.state === 'done')
+    ? 'waiting.prepare.all-done'
+    : // Two-step sign-in alone prepares nothing a customer will see.
+      steps.some((step) => step.id !== 'two-step')
+      ? 'waiting.prepare.body'
+      : null;
   return (
     <Card title={t('waiting.prepare.title')}>
-      <p className="text-sm text-fg-muted">{t('waiting.prepare.body')}</p>
+      {about === null ? null : <p className="text-sm text-fg-muted">{t(about)}</p>}
       <ol className="flex flex-col divide-y divide-line">
         {steps.map((step, index) => {
           const titleId = `${TITLE_ID}-${step.id}`;
@@ -99,10 +104,10 @@ export function SentCard({
         )}
       </dl>
       <p className="text-sm text-fg-muted">{t('sellers.waiting.sent.change')}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <ButtonLink href={REVIEW_HREF} variant="secondary">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <LinkButton href={REVIEW_HREF} variant="secondary" className="w-full sm:w-auto">
           {t('sellers.waiting.sent.see')}
-        </ButtonLink>
+        </LinkButton>
         <WithdrawSubmission csrfToken={csrfToken} />
       </div>
       {supportEmail === '' ? null : (

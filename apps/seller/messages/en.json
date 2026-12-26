@@ -1519,7 +1519,8 @@
     "waiting": {
       "prepare": {
         "title": "Get ready while you wait",
-        "body": "Customers can't see any of this until we approve your store."
+        "body": "Customers can't see your store yet. You can prepare it now.",
+        "all-done": "You're ready. There is nothing more to do now."
       },
       "unknown": "We could not check this just now.",
       "two-step": {
@@ -1549,14 +1550,17 @@
         "add-product": "Add product",
         "open-products": "Open products",
         "set-hours": "Set hours",
-        "open-profile": "Open store profile"
+        "open-profile": "Open store profile",
+        "change-hours": "Change hours"
       },
       "sent": {
         "title": "What you sent us",
         "change": "To correct something, open what you sent. If you change a detail, your application is withdrawn and you send it again. We ask you first.",
         "see": "See what you sent",
-        "subject": "My seller application"
-      }
+        "subject": "My seller application",
+        "about": "To correct something, select Change. Your application is then withdrawn and you send it again. We ask you first."
+      },
+      "not-checked": "Not checked"
     }
   },
   "catalog": {
@@ -8673,7 +8677,8 @@
       "body": "Your role doesn't include certificates. Ask your shop owner."
     },
     "setup": {
-      "line": "Certificates aren't needed to send your application. You can add one now or later."
+      "line": "Certificates aren't needed to send your application. You can add one now or later.",
+      "waiting": "You don't need a certificate for this review. You can add one now or later."
     },
     "upload": {
       "title": "Certificate file",
