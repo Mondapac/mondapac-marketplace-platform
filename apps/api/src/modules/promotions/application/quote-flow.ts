@@ -11,7 +11,7 @@ import type {
 } from '../contracts/promotions.facade';
 import { audienceAllows, calculateDiscounts, validatePhase2 } from '../domain/calculation/engine';
 import { giftOffersOf, type GiftOffer as CalculatedGift } from '../domain/calculation/gift-offers';
-import { couponIdOf, isCouponOver, withCouponAmount, type CouponRecord } from '../domain/coupon';
+import { couponIdOf, isCouponOver, withCouponTerms, type CouponRecord } from '../domain/coupon';
 import { savedCodeIdOf } from '../domain/saved-code';
 import { wholeDaysBetween } from '../domain/credit';
 import type {
@@ -24,7 +24,7 @@ import {
   CODE_TYPES,
   isCreditType,
   isShopHistorySegment,
-  layerOf,
+  layerOfRecord,
   normaliseCode,
   platformShareBps,
   type DiscountType,
@@ -160,7 +160,8 @@ export function calculationPromotionOf(
   return {
     id: record.id,
     type: record.type,
-    layer: layerOf(record.type, record.ownerSellerId === null ? 'platform' : 'seller'),
+    layer: layerOfRecord(record),
+    oneCharge: record.oneDelivery === true,
     platformShareBps: platformShareBps(record.funding, record.platformSplitBps),
     sellerId: record.ownerSellerId,
     combinable: record.combinable,
@@ -668,7 +669,7 @@ export async function loadCart(
     coupon === null
       ? live
       : live.map((record) =>
-          record.id === coupon.promotionId ? withCouponAmount(record, coupon) : record,
+          record.id === coupon.promotionId ? withCouponTerms(record, coupon) : record,
         );
   const ids = records.map((record) => record.id);
   const usage = await deps.promotions.usageOf(context.market, ids);
@@ -1115,10 +1116,12 @@ export async function refusalOf(
     }
   }
   const readRecord = async () => {
-    const record =
+    const stored =
       found === null
         ? await deps.promotions.findByCode(context.market, code)
         : await deps.promotions.find(context.market, found.promotionId);
+    // As the cart was priced: a coupon may have an amount and a minimum spend of its own.
+    const record = stored === null || coupon === null ? stored : withCouponTerms(stored, coupon);
     const usage =
       record === null
         ? undefined

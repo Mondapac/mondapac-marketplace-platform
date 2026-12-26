@@ -365,7 +365,7 @@ describe('cart routes over HTTP', () => {
         .set({ 'x-market-id': code, cookie });
       expect(json(known).includedTax).toEqual({ amount: '273', currency });
       expect(taxAsked).toEqual([
-        [{ offerId: OFFER, amount: money(3000n, currency), taxInclusive: true }],
+        [{ offerId: OFFER, sellerId: SELLER, amount: money(3000n, currency), taxInclusive: true }],
       ]);
 
       includedTax = null;

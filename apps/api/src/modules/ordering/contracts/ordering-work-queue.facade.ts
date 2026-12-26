@@ -47,7 +47,7 @@ export interface OrderingWorkQueueFacade {
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
   /**
    * Paid seller orders whose replacement courier costs more than the cap and that still need a look
-   * (the dashboard's delivery costs card, not a queue).
+   * (the delivery costs card and a queue without a clock: never overdue).
    */
   costOverCap(
     context: CallContext,

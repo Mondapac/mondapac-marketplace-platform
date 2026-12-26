@@ -12,7 +12,7 @@ model MarketingCampaign {
   name               String
   goal               String
   kind               String
-  /// A template key of Market config `marketing.occasions`, with the year it was made for.
+  /// The key of an occasion (Market config `marketing.occasions` or `MarketingOccasion`), with the year it was made for.
   occasionKey        String?                      @map("occasion_key")
   occasionYear       Int?                         @map("occasion_year") @db.SmallInt
   startsAt           DateTime                     @map("starts_at") @db.Timestamptz(3)
@@ -189,6 +189,36 @@ model MarketingCampaignContent {
   /// The campaigns that hold a piece of content, for the buyer site.
   @@index([marketId, contentId])
   @@map("campaign_contents")
+  @@schema("marketing")
+}
+
+/// An occasion an admin added, or a changed copy of the Market config template with the same key. A
+/// removed one keeps its row, so its key is never given again and old campaigns keep its name.
+model MarketingOccasion {
+  /// UUIDv7; the audit target id.
+  id                 String    @id @db.Uuid
+  marketId           String    @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
+  occasionKey        String    @map("occasion_key")
+  name               String
+  /// When it usually falls, in words.
+  usually            String
+  categories         String[]
+  leadWeeks          Int       @map("lead_weeks") @db.SmallInt
+  /// The last day (`MM-DD`) it can still be on in any year; only from a template.
+  overBy             String?   @map("over_by")
+  suggestedText      String    @map("suggested_text")
+  /// Off: not offered to new campaigns and not in the calendar.
+  shown              Boolean
+  removedAt          DateTime? @map("removed_at") @db.Timestamptz(3)
+  /// Optimistic lock.
+  version            Int
+  createdByAccountId String    @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([marketId, occasionKey])
+  @@map("occasions")
   @@schema("marketing")
 }
 

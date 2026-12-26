@@ -101,7 +101,7 @@ const terms = {
 export const PromotionCreated = defineAuditAction({
   action: 'promotions.promotion.created',
   targetType: PROMOTION_TARGET,
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
   after: { ...terms, ...stepUp },
 });
 
@@ -292,6 +292,8 @@ export const CouponGranted = defineAuditAction({
     maxUses: auditField.integer(),
     amount: auditField.optional(auditField.money()),
     cap: auditField.optional(auditField.money()),
+    minSpend: auditField.optional(auditField.money()),
+    freeDelivery: auditField.optional(auditField.boolean()),
     endsAt: auditField.optional(auditField.instant()),
     testMode: auditField.boolean(),
     ...stepUp,

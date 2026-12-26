@@ -1055,7 +1055,10 @@
         "pending-revisions": "Product versions awaiting review",
         "brand-merges": "Brand merge groups",
         "category-proposals": "Category proposals",
-        "photos-need-attention": "Products with a photo that needs attention"
+        "photos-need-attention": "Products with a photo that needs attention",
+        "offer-changes": "Offer edits awaiting review",
+        "offer-post-reviews": "Published offers to check",
+        "diet-reviews": "Diet reviews to do"
       },
       "security": {
         "open-alerts": "Security alerts open"
@@ -1063,7 +1066,8 @@
       "commission-payouts": {
         "disputes-due": "Disputes with a reply due within 24 hours",
         "failed-payouts": "Failed payouts (last 7 days)",
-        "payout-holds": "Active payout holds"
+        "payout-holds": "Active payout holds",
+        "payouts-to-approve": "Payouts waiting for approval"
       },
       "ordering": {
         "late-deliveries": "Orders past their delivery promise",
@@ -1071,7 +1075,8 @@
         "delivery-problems": "Deliveries with a courier problem",
         "failed-payments": "Failed customer payments (last 24 hours)",
         "pending-refunds": "Refunds pending",
-        "pickups-uncollected": "Pickups the buyer hasn't collected"
+        "pickups-uncollected": "Pickups the buyer hasn't collected",
+        "cost-over-cap": "Deliveries with a courier cost over the cap"
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",
@@ -1100,6 +1105,15 @@
       },
       "marketing": {
         "seller-referrals": "Seller referrals to review"
+      },
+      "wallet": {
+        "credit-requests": "Wallet credit requests to decide"
+      },
+      "customers": {
+        "deletion-requests": "Account deletion requests"
+      },
+      "system-requests": {
+        "to-review": "System requests to review"
       }
     },
     "page": {
@@ -1744,7 +1758,7 @@
         "incomplete": "No incomplete applications.",
         "all": "No sellers yet.",
         "changes-needed": "No sellers need changes.",
-        "not-approved": "No sellers are out of applications.",
+        "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
         "no-match": "No seller matches",
@@ -1905,6 +1919,7 @@
         "rejected": "Rejected",
         "superseded": "Replaced",
         "withdrawn": "Withdrawn",
+        "changes-requested": "Changes requested",
         "unknown": "Unknown"
       },
       "access": {
@@ -25099,6 +25114,9 @@
     "panel": {
       "no-preview-title": "Do not publish this yet",
       "no-preview": "Nobody can open the {panel} in {name} before it is published, so nobody can check its pages. A preview is being built. You can publish {name} here when the preview is ready.",
+      "preview": "Preview",
+      "preview-help": "Preview opens the {panel} in {name} in a new tab. If it asks you to sign in, use an account of that panel. Texts that are not reviewed yet show too, and only that browser sees them.",
+      "preview-unavailable": "Preview is not set up for the {panel} of this Market yet.",
       "checks": {
         "panel-texts": "All texts reviewed",
         "sensitive-texts": "Sensitive texts approved by a second person",
@@ -31673,6 +31691,30 @@
           {
             "label": "Campaigns",
             "href": "/campaigns"
+          },
+          {
+            "label": "Occasions",
+            "href": "/campaigns/occasions"
+          }
+        ]
+      },
+      "campaigns-occasions": {
+        "title": "Occasions",
+        "about": "The holidays and events your market plans campaigns for.",
+        "good": [
+          "Turn off Shown to stop offering an occasion to new campaigns. It leaves the calendar too.",
+          "Campaigns keep their occasion, dates and status when you hide it or change its dates.",
+          "Dates are used only after an admin confirms them for that year. They are never worked out for you.",
+          "Only an occasion that no campaign has can be removed."
+        ],
+        "related": [
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          },
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
           }
         ]
       },
@@ -36389,6 +36431,7 @@
       "open-seller": "Open seller",
       "pause": "Pause…",
       "resume": "Resume…",
+      "points-reward": "The platform made this for the coupons buyers get for points. Each coupon has its own amount, so nothing can be edited here. If you pause it, buyers can’t get new ones or use the ones they have until you resume it.",
       "referral-reward": "This is the reward for inviting a friend. Change it, or stop new invites, on the Buyer referral page.",
       "open-referral": "Open Buyer referral",
       "stale": "This promotion could not be read again, so what you see may be out of date. Reload the page.",
@@ -36440,6 +36483,7 @@
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
       "code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with the code {code}, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
+      "points-reward": "Coupons and free deliveries that buyers get for points.",
       "batch-code": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes.",
       "batch-code-group": "{discount} {scope, select, chosen {the chosen products in the cart} store {the store’s products in the cart} other {the cart}} with one of the unique codes, only for customers in {named, select, yes {the group “{group}”} other {one customer group}}.",
       "segment": {
@@ -38246,7 +38290,7 @@
       },
       "kind-help": {
         "COUPON": "Money off one order.",
-        "FREE_DELIVERY": "No delivery fee on one order.",
+        "FREE_DELIVERY": "The delivery fee of one store in one order.",
         "STORE_CREDIT": "Money in the buyer’s wallet, for any order.",
         "PLAN": "A higher plan for some months. After that the buyer goes back to their own."
       },
@@ -38352,8 +38396,8 @@
       "any-amount": "Any amount",
       "from": "From {amount}",
       "coupon": "{amount} off orders of {least} or more",
-      "delivery": "Free delivery",
-      "delivery-over": "Free delivery on orders of {least} or more",
+      "delivery": "Free delivery from one store",
+      "delivery-over": "Free delivery from one store on orders of {least} or more",
       "credit": "{amount} store credit",
       "plan": "{count, plural, one {# month of {plan}} other {# months of {plan}}}",
       "a-reward": "A reward",
@@ -38400,6 +38444,7 @@
     "all-coupons": "Show all coupons",
     "no-end": "No end",
     "reward": "{value} off",
+    "reward-free-delivery": "Free delivery",
     "kind": {
       "CODE": "Public code",
       "CODES": "Set of codes",
@@ -39528,7 +39573,8 @@
         "prepare": "Start preparing",
         "weeks": "{count, plural, one {# week before} other {# weeks before}}",
         "text": "Suggested text",
-        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>."
+        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>.",
+        "none": "Not set"
       },
       "time": "Time",
       "zone": "Times are in {zone}.",
@@ -39577,7 +39623,8 @@
         "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
         "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
         "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
-      }
+      },
+      "occasions-link": "Add or change occasions"
     },
     "calendar": {
       "link": "Calendar",
@@ -39615,6 +39662,74 @@
         "denied": "You do not have permission to do this.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
+    },
+    "occasions": {
+      "title": "Occasions",
+      "back": "Marketing calendar",
+      "list": "Occasions of this market",
+      "no-access": "You do not have permission to see occasions.",
+      "empty": "No occasions yet",
+      "add": "Add occasion",
+      "edit": "Edit {name}",
+      "switch": "Show {name}",
+      "column": {
+        "occasion": "Occasion",
+        "dates": "Dates in {year}",
+        "campaigns": "Campaigns",
+        "shown": "Shown",
+        "actions": "Actions"
+      },
+      "form": {
+        "edit-title": "Edit {name}",
+        "optional": "optional",
+        "name": "Name",
+        "renames": "Campaigns that have this occasion show the new name.",
+        "when": "Usually falls",
+        "when-help": "In words, for example: second Sunday of May.",
+        "starts": "First day in {year}",
+        "ends": "Last day in {year}",
+        "dates-later": "You can leave the dates empty and confirm them later.",
+        "weeks": "Weeks to prepare",
+        "categories": "Categories",
+        "categories-help": "Put a comma between them.",
+        "text": "Suggested text",
+        "save": "Save"
+      },
+      "done": {
+        "added": "{name} is added.",
+        "saved": "{name} is saved.",
+        "shown": "{name} is shown.",
+        "hidden": "{name} is hidden. Campaigns that have it do not change.",
+        "removed": "{name} is removed."
+      },
+      "remove": {
+        "open": "Remove {name}…",
+        "used": "{name} is in campaigns, so it can only be hidden",
+        "title": "Remove “{name}”?",
+        "body": "It leaves the list and the calendar, and its confirmed dates go too. You cannot bring it back. To keep it for later, turn off Shown instead.",
+        "action": "Remove occasion"
+      },
+      "error": {
+        "required": "Fill this in.",
+        "length": "This is too long.",
+        "taken": "Another occasion has this name.",
+        "too-many": "The list is full. Remove an occasion you do not use first.",
+        "day-required": "Choose a day.",
+        "other-year": "The first day must be in {year}.",
+        "before-start": "The last day cannot be before the first.",
+        "too-long": "An occasion can last at most 62 days.",
+        "weeks": "Use a whole number from 0 to 26.",
+        "categories-many": "Use at most 12 categories.",
+        "category-long": "A category can have at most 60 characters.",
+        "value": "Check this field.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "changed": "This occasion was changed a moment ago. The list is up to date now. Open it again and repeat your change.",
+        "in-use": "A campaign has this occasion now, so it cannot be removed. Turn off Shown instead.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      },
+      "used-help": "An occasion that campaigns have cannot be removed. Turn off Shown to hide it.",
+      "read-only": "You can view occasions but not change them."
     },
     "content": {
       "title": "Pages, popups, slides and showcases",

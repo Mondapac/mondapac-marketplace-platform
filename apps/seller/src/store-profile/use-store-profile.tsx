@@ -27,18 +27,10 @@ import {
   type PictureView,
 } from './pictures-section.tsx';
 import type { ImageKind, StoreImageRef, StoreProfileView } from './types.ts';
+import { languageName } from '../shared/intl.ts';
 
 /** Characters as a person counts them (code points), as the API does. */
 const lengthOf = (text: string): number => [...text].length;
-
-/** The name of a locale in the panel's language ("Japanese"), or the code when it has none. */
-function languageName(code: string, uiLocale: string): string {
-  try {
-    return new Intl.DisplayNames([uiLocale], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
 
 /** What the form holds as saved: the About texts, the pictures and the version they were saved at. */
 type Saved = Pick<StoreProfileView, 'version' | 'about' | 'logo' | 'banner' | 'lastChanged'>;

@@ -25,16 +25,24 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ReviewRecordManualCheck } from '../application/use-cases/review-record-manual-check.use-case';
 import { ReviewApprove } from '../application/use-cases/review-approve.use-case';
+import { ReviewRequestChanges } from '../application/use-cases/review-request-changes.use-case';
 import { ReviewReject } from '../application/use-cases/review-reject.use-case';
 import { errorOf, fail } from './my-file.answer';
 import type { FieldProblem } from './my-file.body';
 import { SellersErrorBody } from './my-file.dto';
-import { parseApproveBody, parseManualCheckBody, parseRejectBody } from './review-decision.body';
+import {
+  parseApproveBody,
+  parseManualCheckBody,
+  parseRejectBody,
+  parseRequestChangesBody,
+} from './review-decision.body';
 import {
   ApproveRequest,
+  ChangesRequestedAnswer,
   ManualCheckRecordedBody,
   ManualCheckRequest,
   RejectRequest,
+  RequestChangesRequest,
   ReviewDecidedBody,
 } from './review-decision.dto';
 
@@ -51,7 +59,7 @@ const CONFLICTS =
  * header. Who may decide is the use case's gate (`identity.seller-access.approve`, checked again
  * by `identity`). The seller id of the path is read with the request's Market, so a seller of
  * another Market is `file.not-found`. Bodies are JSON only and closed. The reason of a rejection
- * is never logged; a log line holds the outcome code, the seller and revision ids, the Market and
+ * and the texts of a changes request are never logged; a log line holds the outcome code, the seller and revision ids, the Market and
  * the correlation id only.
  */
 @ApiTags('sellers')
@@ -64,6 +72,7 @@ export class ReviewDecisionController {
   constructor(
     private readonly approve: ReviewApprove,
     private readonly reject: ReviewReject,
+    private readonly requestChanges: ReviewRequestChanges,
     private readonly manualCheck: ReviewRecordManualCheck,
   ) {}
 
@@ -171,6 +180,55 @@ export class ReviewDecisionController {
     );
     if (!result.ok) throw errorOf(result.error, response);
     if (result.value.decision === 'in-progress') response.status(202);
+    return result.value;
+  }
+
+  @Post(':sellerId/review/request-changes')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Ask a seller to change parts of the application (reviewer)',
+    description:
+      'Ends pending revision N as changes-requested, without a decision: the seller stays pending, ' +
+      'corrects the marked parts and submits again. The Seller Owner gets a mail that says changes ' +
+      'are needed, never which or why. The same request sent again by the same reviewer is answered ' +
+      'as done. Needs identity.seller-access.approve.',
+  })
+  @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiBody({ type: RequestChangesRequest })
+  @ApiOkResponse({ type: ChangesRequestedAnswer })
+  @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
+  @ApiConflictResponse({
+    type: SellersErrorBody,
+    description:
+      'file.decision-in-progress, seller-access.wrong-state, review.not-current-revision ' +
+      '(revisionId is no application of this seller), conflict.stale (a decision, an edit, a ' +
+      'withdrawal or another request came first: read the review again)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({
+    type: SellersErrorBody,
+    description: 'sellers.unavailable or access.unavailable',
+  })
+  async postRequestChanges(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<ChangesRequestedAnswer> {
+    response.setHeader('Cache-Control', 'no-store');
+    const msg = 'sellers.review-request-changes';
+    const input = this.shapeOf(msg, context, request, body, parseRequestChangesBody);
+    const result = await this.requestChanges.execute(context, { sellerId, ...input });
+    this.log(msg, context, result.ok ? result.value.decision : result.error.code);
+    if (!result.ok) throw errorOf(result.error, response);
     return result.value;
   }
 

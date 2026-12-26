@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import type { CouponView } from '../application/use-cases/cancel-coupon.use-case';
 import type { CouponPage } from '../application/use-cases/list-customer-coupons.use-case';
 import type { MyCoupon, MyRewards } from '../application/use-cases/list-my-coupons.use-case';
@@ -9,9 +9,20 @@ import {
   COUPON_SOURCES,
   COUPON_STATES,
   couponEndsAt,
-  withCouponAmount,
+  shownReward,
+  withCouponTerms,
 } from '../domain/coupon';
 import { RewardBody } from './promotions.dto';
+
+/** What a coupon gives: as a promotion, or one free delivery. */
+export class CouponRewardBody extends OmitType(RewardBody, ['kind']) {
+  @ApiProperty({
+    enum: ['PERCENT', 'FIXED', 'FREE_DELIVERY'],
+    description:
+      'FREE_DELIVERY: one delivery charge of the order; only a personal coupon gives it.',
+  })
+  kind!: string;
+}
 
 const MINOR = 'Minor units, digits only.';
 const STATE =
@@ -67,7 +78,7 @@ export class CouponBody {
   @ApiProperty({ nullable: true, type: String, description: 'The order or pack it came from.' })
   sourceRef!: string | null;
   @ApiProperty({ enum: COUPON_STATES, description: STATE }) state!: string;
-  @ApiProperty({ type: RewardBody }) reward!: RewardBody;
+  @ApiProperty({ type: CouponRewardBody }) reward!: CouponRewardBody;
   @ApiProperty() currency!: string;
   @ApiProperty() maxUses!: number;
   @ApiProperty({ description: 'The uses orders hold now, paid or not.' }) uses!: number;
@@ -110,7 +121,7 @@ export class MyCouponBody {
   })
   code!: string | null;
   @ApiProperty({ enum: COUPON_STATES, description: STATE }) state!: string;
-  @ApiProperty({ type: RewardBody }) reward!: RewardBody;
+  @ApiProperty({ type: CouponRewardBody }) reward!: CouponRewardBody;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty({ nullable: true, type: String, description: `The most it takes off. ${MINOR}` })
   capMinor!: string | null;
@@ -141,7 +152,7 @@ export class ListedCouponBody extends MyCouponBody {
 }
 
 export class MyFirstOrderBody {
-  @ApiProperty({ type: RewardBody }) reward!: RewardBody;
+  @ApiProperty({ type: CouponRewardBody }) reward!: CouponRewardBody;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty({ nullable: true, type: String, description: `The most it takes off. ${MINOR}` })
   capMinor!: string | null;
@@ -174,10 +185,12 @@ export class SaveCodeBody {
 }
 
 const minor = (amount: bigint | null): string | null => (amount === null ? null : String(amount));
-export const rewardBody = (reward: MyCoupon['reward']): RewardBody =>
-  reward.kind === 'PERCENT'
-    ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
-    : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
+export const rewardBody = (reward: MyCoupon['reward']): CouponRewardBody =>
+  reward.kind === 'FREE_DELIVERY'
+    ? { kind: 'FREE_DELIVERY', bps: null, amountMinor: null }
+    : reward.kind === 'PERCENT'
+      ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
+      : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
 
 export const couponBody = ({ coupon, promotion, state }: CouponView): CouponBody => ({
   id: coupon.id,
@@ -187,7 +200,7 @@ export const couponBody = ({ coupon, promotion, state }: CouponView): CouponBody
   source: coupon.source,
   sourceRef: coupon.sourceRef,
   state,
-  reward: rewardBody(withCouponAmount(promotion, coupon).reward),
+  reward: rewardBody(shownReward(withCouponTerms(promotion, coupon))),
   currency: promotion.currency,
   maxUses: coupon.maxUses,
   uses: coupon.uses,

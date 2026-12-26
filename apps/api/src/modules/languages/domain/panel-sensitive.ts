@@ -26,11 +26,13 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
 > = {
   seller: {
     declarations: [
+      'sellers.business.tax.',
       'sellers.submit.',
       'certification.form.claim',
       'certification.form.correct',
       'certification.form.declaration.',
       'catalog.badges.',
+      'catalog.edit.food.',
       'catalog.edit.food-verify.',
       'catalog.offer.attest',
       'catalog.offer.not-attested',
@@ -65,6 +67,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'payouts.held.',
       'payouts.history.',
       'payouts.next.',
+      'referrals.terms.',
     ],
     deletes: [],
   },

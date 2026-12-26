@@ -10,7 +10,7 @@ import {
   SettingsSection,
   SettingsViewOnlyBanner,
 } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -30,6 +30,7 @@ import {
   type CertificateSummary,
   type CertificateTypeOption,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /**
  * What one type asks for, before anything is started (certificate structure design, sample 6 and
@@ -56,7 +57,7 @@ export function CertificateRequirements({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const router = useRouter();
   const viewOnlyId = useId();
   /** What is being created: the draft, or the draft with its issuer request; null when idle. */
@@ -287,7 +288,7 @@ export function CertificateRequirements({
             <ul className="grid w-full gap-x-6 gap-y-2 sm:grid-cols-2">
               {type.issuers.map((issuer) => (
                 <li key={issuer.issuerId} dir="auto" className="min-w-0 text-fg wrap-anywhere">
-                  {issuer.displayName}
+                  <bdi>{issuer.displayName}</bdi>
                 </li>
               ))}
             </ul>

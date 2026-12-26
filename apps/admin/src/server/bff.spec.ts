@@ -8414,7 +8414,8 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
   const id = '01990000-0000-7000-8000-0000000000a1';
   const list = 'marketing/admin/campaign-list';
   const one = `marketing/admin/campaigns/${id}`;
-  const occasion = 'marketing/admin/occasions/eid-al-fitr/2027';
+  const occasions = 'marketing/admin/occasions';
+  const occasion = `${occasions}/eid-al-fitr/2027`;
   const send = async (method: string, target: string) => {
     const upstream = upstreamOk();
     const response = await relay(
@@ -8448,6 +8449,10 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', `${one}/promotions`],
     ['PUT', `${one}/content`],
     ['PUT', occasion],
+    ['GET', `${occasions}?year=2027`],
+    ['POST', occasions],
+    ['PATCH', `${occasions}/mothers-day`],
+    ['DELETE', `${occasions}/mothers-day?expectedVersion=0`],
     ['DELETE', `${one}?expectedVersion=3`],
     ['GET', `${one}/links`],
     ['GET', `reporting/admin/campaigns/${id}`],
@@ -8479,6 +8484,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     `${list}/export?format=csv&ids=all`,
     `${list}/export?format=csv&columns=secret`,
     'marketing/admin/calendar?from=2027&to=2027-12-31',
+    'marketing/admin/occasions?year=next',
   ])('refuses %s instead of answering more than was asked', async (target) => {
     expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
   });
@@ -8500,6 +8506,9 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['PUT', 'marketing/admin/occasions/eid-al-fitr/27'],
     ['GET', occasion],
     ['DELETE', occasion],
+    ['GET', `${occasions}/mothers-day`],
+    ['PATCH', `${occasions}/Mothers`],
+    ['DELETE', occasions],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });

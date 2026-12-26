@@ -2571,7 +2571,8 @@ const marketSchema = z
      * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
      * campaigns are unavailable (fail closed). `budgetStepUpMinor`: planning a campaign with a
      * budget above this, or with no limit, needs a fresh two-step code (AU A$2,000). `occasions`:
-     * the ready templates of the occasion calendar. `when` says in words when the occasion usually
+     * the ready templates a Market starts with; admins change and add to them on the Occasions page,
+     * and what they changed there stands in place of the one here. `when` says in words when the occasion usually
      * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
      * long before the first day the work should start. `overBy` (optional): the last day of a year
      * (`MM-DD`) the occasion can still be on; after it the calendar stops asking for the dates of

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useHelpTab } from '../help/help-context.tsx';
 import { Icon, type IconName } from '../icon/icon.tsx';
+import { useKitWords } from '../words/kit-words.tsx';
 
 export interface TabItem {
   readonly id: string;
@@ -143,11 +144,12 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
     if (element === null || typeof element.scrollBy !== 'function') return;
     element.scrollBy({ left: direction * element.clientWidth * 0.8, behavior: 'smooth' });
   };
+  const words = useKitWords();
   const arrow = (side: 'left' | 'right') => (
     <button
       type="button"
       tabIndex={-1}
-      aria-label={`Scroll tabs ${side}`}
+      aria-label={words.scrollTabs[side]}
       onClick={() => scrollRow(side === 'left' ? -1 : 1)}
       className={`absolute bottom-2 ${(side === 'left') !== fade.rtl ? 'start-0' : 'end-0'} z-10 inline-flex size-8 items-center justify-center rounded-full border border-line bg-surface text-fg-muted shadow-sm hover:bg-muted hover:text-fg`}
     >

@@ -593,7 +593,11 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
-  previewTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
+  previewTexts(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<ReadonlyMap<string, string>> {
     return Promise.resolve(
       new Map(
         [...this.rowsOf(market).values()]
@@ -601,7 +605,7 @@ export class InMemoryTranslations implements TranslationRepository {
             (r) =>
               r.language === language &&
               r.status !== 'obsolete' &&
-              this.isOfKind(market, r.key, CATALOGUE_KINDS),
+              this.isOfKind(market, r.key, kinds),
           )
           .map((r) => [r.key, r.text]),
       ),

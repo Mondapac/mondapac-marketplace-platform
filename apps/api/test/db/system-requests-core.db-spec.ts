@@ -361,6 +361,15 @@ describe('system requests (database integration)', () => {
       const count = value(await inUnit(market, () => requests.count(market, filter, 10_000)));
       expect(count).toBe(5);
       expect(value(await inUnit(market, () => requests.count(market, filter, 3)))).toBe(3);
+      // The dashboard's read: the same rows, with the nearest review date among them.
+      const summary = value(await inUnit(market, () => requests.dueSummary(market, filter)));
+      expect(summary.count).toBe(count);
+      expect(summary.nearestDue).not.toBeNull();
+      const past = { ...filter, dueBy: Temporal.Instant.from('1990-01-01T00:00:00Z') };
+      expect(value(await inUnit(market, () => requests.dueSummary(market, past)))).toEqual({
+        count: 0,
+        nearestDue: null,
+      });
       const highs = value(
         await inUnit(market, () =>
           requests.page(market, { ...filter, risks: ['high'] }, 'applied', 'asc', {

@@ -205,7 +205,9 @@ function SourceRow({
     <li className="border-b border-line-row px-5 py-4 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-fg-muted">{index + 1}.</span>
-        <h3 className="text-base font-semibold">{source.name}</h3>
+        <h3 className="text-base font-semibold">
+          <bdi>{source.name}</bdi>
+        </h3>
         {source.isDefault ? <Badge tone="info">{t('stock.default')}</Badge> : null}
       </div>
       <div className="mt-3 text-sm">

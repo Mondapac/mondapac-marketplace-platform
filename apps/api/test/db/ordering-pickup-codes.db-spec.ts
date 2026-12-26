@@ -91,6 +91,8 @@ describe.each(TEST_MARKETS)('pickup code store in market %s (database)', (code) 
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total: 2500n,
           fulfilment: 'to-ship',
           carrier: null,

@@ -1,6 +1,8 @@
 // The minimum order's amount: parsed and shown by the page language and the Market currency's
 // exponent (sellers UX 3.1a). Never "x100" and never a bare symbol.
 
+import { numberFormat, numberLocaleOf } from '@mondapac/ui/format';
+
 export const STORE_SETTINGS_EDIT_PERMISSION = 'sellers.store-settings.edit';
 export const STORE_SETTINGS_PATH = 'sellers/store-settings';
 export const MINIMUM_ORDER_PATH = 'sellers/store-settings/minimum-order';
@@ -22,7 +24,7 @@ export interface StoreSettingsView {
 
 /** How many decimals the currency has (AUD 2, JPY 0). */
 export function exponentOf(locale: string, currency: string): number {
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).resolvedOptions()
+  return numberFormat(locale, { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits as number;
 }
 
@@ -36,9 +38,9 @@ const DIGITS: Readonly<Record<string, string>> = Object.fromEntries(
   ),
 );
 
-/** The marks the locale uses between thousands and before the decimals. */
+/** The marks the panels use between thousands and before the decimals. */
 function marksOf(locale: string): { readonly group: string; readonly decimal: string } {
-  const parts = new Intl.NumberFormat(locale).formatToParts(1234567.5);
+  const parts = numberFormat(locale).formatToParts(1234567.5);
   return {
     group: parts.find((part) => part.type === 'group')?.value ?? ',',
     decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
@@ -81,7 +83,8 @@ export function parseAmount(
 /** The amount for the field: plain digits, the locale's decimal mark, no grouping. */
 export function fieldText(minor: number, locale: string, currency: string): string {
   const exponent = exponentOf(locale, currency);
-  return new Intl.NumberFormat(locale, {
+  // A field's value, so plain text: no direction marks.
+  return new Intl.NumberFormat(numberLocaleOf(locale), {
     useGrouping: false,
     minimumFractionDigits: exponent,
     maximumFractionDigits: exponent,
@@ -91,9 +94,7 @@ export function fieldText(minor: number, locale: string, currency: string): stri
 /** The amount shown as money, with `Intl` and the Market currency. */
 export function moneyText(minor: number, locale: string, currency: string): string {
   const exponent = exponentOf(locale, currency);
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
-    minor / 10 ** exponent,
-  );
+  return numberFormat(locale, { style: 'currency', currency }).format(minor / 10 ** exponent);
 }
 
 /** An example for the error text, such as 50.00. */

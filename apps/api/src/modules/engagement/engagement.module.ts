@@ -45,8 +45,14 @@ import { AdminSliderStatsController } from './presentation/admin-slider-stats.co
 import { SliderEventsController } from './presentation/slider-events.controller';
 import { purgeExpiredSliderCountsJob } from './presentation/jobs/purge-expired-slider-counts.job';
 import type { PopupCountDependencies } from './application/popup-count-flow';
+import type { SignUpCountDependencies } from './application/sign-up-count-flow';
 import { LIVE_POPUP_VERSION } from './application/ports/live-popup';
 import { POPUP_COUNT_REPOSITORY } from './application/ports/popup-count.repository';
+import { SIGN_UP_COUNT_REPOSITORY } from './application/ports/sign-up-count.repository';
+import { PurgeExpiredSignUpCounts } from './application/use-cases/purge-expired-sign-up-counts.use-case';
+import { RecordSignUpStep } from './application/use-cases/record-sign-up-step.use-case';
+import { SignUpStepsController } from './presentation/sign-up-steps.controller';
+import { purgeExpiredSignUpCountsJob } from './presentation/jobs/purge-expired-sign-up-counts.job';
 import { PurgeExpiredPopupCounts } from './application/use-cases/purge-expired-popup-counts.use-case';
 import { RecordPopupEvent } from './application/use-cases/record-popup-event.use-case';
 import { ViewPopupStats } from './application/use-cases/view-popup-stats.use-case';
@@ -176,6 +182,30 @@ const POPUP_PORTS: readonly [keyof PopupCountDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
+const SIGN_UP_PORTS: readonly [keyof SignUpCountDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['signUpCounts', SIGN_UP_COUNT_REPOSITORY],
+  ['livePopup', LIVE_POPUP_VERSION],
+  ['clock', CLOCK],
+];
+
+type SignUpUseCaseClass<U> = new (gate: UseCaseGate, deps: SignUpCountDependencies) => U;
+
+/** The use cases of the guest sign-up popup's counts share their own small dependency object. */
+function signUpUseCaseProvider<U>(type: SignUpUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...SIGN_UP_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          SIGN_UP_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SignUpCountDependencies,
+      ),
+  };
+}
+
 /** Marks that engagement registered itself as the source of storefront's popup numbers. */
 const POPUP_STATS_REGISTRATION = Symbol('ENGAGEMENT_POPUP_STATS_REGISTRATION');
 
@@ -226,7 +256,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * live), read by admins holding `storefront.showcase.read`. Slider PR 4.1: the same per slide of a
  * slider and screen class (counted only while the slide is on the site), read by admins holding
  * `storefront.slide.read`. Popup upgrade PR 2.1: shown, used and closed per popup and screen class
- * (counted only for the live version), read by admins holding `storefront.popup.read`.
+ * (counted only for the live version), read by admins holding `storefront.popup.read`. Guest sign-up
+ * PR 1.2: the steps of the sign-up popup per group of its comparison test and screen class.
  */
 @Module({
   imports: [StorefrontModule, SellersModule],
@@ -242,6 +273,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminSliderStatsController,
     PopupEventsController,
     AdminPopupStatsController,
+    SignUpStepsController,
   ],
   providers: [
     PersistenceModule.outboxWriterFor('engagement'),
@@ -282,6 +314,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ),
     ...[RecordPopupEvent, PurgeExpiredPopupCounts, ViewPopupStats].map((type) =>
       popupUseCaseProvider(type as PopupUseCaseClass<unknown>),
+    ),
+    ...[RecordSignUpStep, PurgeExpiredSignUpCounts].map((type) =>
+      signUpUseCaseProvider(type as SignUpUseCaseClass<unknown>),
     ),
     {
       provide: ENGAGEMENT_FACADE,
@@ -355,6 +390,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     registerJobsFrom('engagement', [PurgeExpiredPopupCounts], (purge: PurgeExpiredPopupCounts) => [
       purgeExpiredPopupCountsJob(purge),
     ]),
+    registerJobsFrom(
+      'engagement',
+      [PurgeExpiredSignUpCounts],
+      (purge: PurgeExpiredSignUpCounts) => [purgeExpiredSignUpCountsJob(purge)],
+    ),
   ],
   exports: [ENGAGEMENT_FACADE, CUSTOMER_BEHAVIOUR_FACADE],
 })

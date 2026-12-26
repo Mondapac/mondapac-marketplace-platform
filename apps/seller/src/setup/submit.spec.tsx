@@ -15,8 +15,8 @@ import { SetupHub } from './setup-hub.tsx';
 import type { FormDescriptors, MyFile, SubmitDocuments } from './types.ts';
 
 const call = vi.mocked(callApi);
-const wrap = (node: ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
+const wrap = (node: ReactNode, locale = 'en-AU') => (
+  <NextIntlClientProvider locale={locale} messages={messages}>
     {node}
   </NextIntlClientProvider>
 );
@@ -150,6 +150,23 @@ describe('review and submit (S6)', () => {
     expect(boxes()[0]!.checked).toBe(false);
   });
 
+  it('says in another language than English that the texts are in English only', () => {
+    const page = (
+      <ReviewSubmit file={file} descriptors={descriptors} csrfToken="t" documents={documents} />
+    );
+    const { unmount } = render(wrap(page));
+    expect(screen.queryByText(/in English only/)).toBeNull();
+    unmount();
+    render(wrap(page, 'fa-AU'));
+    expect(
+      screen.getByText('The Seller terms and the statements below are available in English only.'),
+    ).toBeTruthy();
+    // The API's English statement is one island on a right-to-left page.
+    expect(screen.getByText(`\u2068${documents.licenceStatement.text}\u2069`)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the Seller terms' }));
+    expect(screen.getByText(/The Seller terms are available in English only\./)).toBeTruthy();
+  });
+
   it('shows the new version with empty boxes when the terms changed meanwhile', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'terms.outdated' } });
     const view = review(file);
@@ -239,6 +256,34 @@ describe('review and submit (S6)', () => {
     expect(screen.getByText('Not approved')).toBeTruthy();
     expect(screen.getByText('Your application was not approved')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
+  });
+
+  it('lets a rejected seller apply again whichever of the two statuses it reads', () => {
+    for (const status of ['changes-needed', 'not-approved'] as const) {
+      const rejected = { ...file, status, mayApplyAgain: true };
+      review(rejected);
+      expect(screen.getByRole('button', { name: 'Submit again' })).toBeTruthy();
+      cleanup();
+      render(wrap(<SetupHub file={rejected} csrfToken="csrf-1" />));
+      expect(screen.getByText('Not approved')).toBeTruthy();
+      expect(screen.getByText('Your application was not approved')).toBeTruthy();
+      expect(screen.getByText('Update your details and submit again.')).toBeTruthy();
+      expect(screen.queryByText(/used all your new applications/)).toBeNull();
+      cleanup();
+    }
+    review({ ...file, status: 'not-approved', mayApplyAgain: false });
+    expect(screen.queryByRole('button', { name: /Submit/ })).toBeNull();
+  });
+
+  it('asks a seller whose reviewer wants changes to submit again, not as a refusal', () => {
+    const asked = { ...file, status: 'changes-needed' as const, mayApplyAgain: null };
+    review(asked);
+    expect(screen.getByRole('button', { name: 'Submit again' })).toBeTruthy();
+    cleanup();
+    render(wrap(<SetupHub file={asked} csrfToken="csrf-1" />));
+    expect(screen.getByText('Changes needed')).toBeTruthy();
+    expect(screen.getByText('Your application needs changes')).toBeTruthy();
+    expect(screen.queryByText('Not approved')).toBeNull();
   });
 
   it('tells a rejected seller at the limit that it cannot apply again', async () => {

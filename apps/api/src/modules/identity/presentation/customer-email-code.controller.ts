@@ -29,6 +29,7 @@ import { deviceOf } from '../domain/device';
 import { isEmailCodeSource, type EmailCodeSource } from '../domain/email-sign-in-code';
 import { fail, parseStringFields } from './customer-sign-up.controller';
 import { ApiErrorBody } from './customer-sign-up.dto';
+import { splitSignUpSource } from './sign-up-source.request';
 import {
   EmailCodeSent,
   EmailCodeSignedUp,
@@ -172,7 +173,8 @@ export class CustomerEmailCodeController {
     description:
       'Within the window the verify answer gave, in the same browser. The account is verified ' +
       'and has no password until the customer sets one. If an account appeared for the address ' +
-      'meanwhile, this signs in to it (created: false).',
+      'meanwhile, this signs in to it (created: false). The optional source and arm are counted ' +
+      'only when the account is created, and never with Sec-GPC: 1.',
   })
   @ApiBody({ type: EmailCodeSignUpRequest })
   @ApiOkResponse({
@@ -295,13 +297,16 @@ export class CustomerEmailCodeController {
     if (request.is('application/json') !== 'application/json') {
       return fail(415, 'request.body-unsupported');
     }
-    const parsed = parseSignUpBody(body);
+    const split = splitSignUpSource(body, request);
+    if (!split.ok) return fail(400, 'validation.failed', { fields: split.fields });
+    const parsed = parseSignUpBody(split.rest);
     if (Array.isArray(parsed)) return fail(400, 'validation.failed', { fields: parsed });
     const client = this.clientOf(request);
     if (client === null) return fail(503, 'access.unavailable');
     const { marketId } = context.market;
     const result = await this.completeEmailSignUp.execute(context, {
       firstName: (parsed as { firstName: unknown }).firstName,
+      signUpSource: split.signUpSource,
       browserToken: this.browserToken(marketId, request),
       client,
     });
@@ -364,7 +369,7 @@ function parseStartBody(body: unknown): ParsedStart | readonly FieldProblem[] {
   return { email, source };
 }
 
-/** The Welcome body: a closed object with at most `firstName`, a string or null. */
+/** The rest of the Welcome body: a closed object with at most `firstName`, a string or null. */
 function parseSignUpBody(
   body: unknown,
 ): { readonly firstName: string | null } | readonly { path: string; code: string }[] {

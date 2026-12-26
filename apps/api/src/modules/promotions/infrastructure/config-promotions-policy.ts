@@ -80,6 +80,8 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
               // One month for all an admin gives.
               monthlyPerStaffMinor: BigInt(promotions.apologyCoupons.monthlyPerStaffMinor),
             },
+      pointsRewardMaxMinor:
+        config.loyalty === undefined ? null : BigInt(config.loyalty.maxRewardMinor),
       firstOrderDefaults: defaults,
       timeZone: config.timezone,
       referralOrderMargin:
