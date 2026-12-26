@@ -39,7 +39,7 @@ const check = async (page) => {
 };
 const choice = async (page) => {
   await page.getByRole('button', { name: 'Change GST when Mondapac pays a discount' }).click();
-  await page.getByLabel("GST on the seller's sale").selectOption('reduces');
+  await page.getByRole('radio', { name: /after Mondapac/ }).check();
   await page.getByLabel('Start day').fill('2027-02-01');
 };
 const menu = (item) => async (page) => {

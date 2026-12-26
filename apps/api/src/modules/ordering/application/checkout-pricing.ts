@@ -447,7 +447,13 @@ export async function priceOrder(
   if (planLines.some((line) => lineDiscount(line).platformShare > 0n)) {
     try {
       rule = await deps.platformDiscountTax.inForce(context);
-    } catch {
+    } catch (error) {
+      logger.error({
+        msg: 'ordering.platform-discount-tax-rule-missing',
+        error: error instanceof Error ? error.message : 'unknown',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
       return unavailable();
     }
   }

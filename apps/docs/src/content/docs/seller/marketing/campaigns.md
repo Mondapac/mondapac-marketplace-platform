@@ -49,7 +49,7 @@ The campaign "Eid sweets" gives 20% off: the store pays 12% and Mondapac pays 8%
 
 ## GST on a shared discount
 
-Only your part of the discount lowers the GST of your sale. The part that Mondapac pays still counts as part of your sale, before commission. If GST applies to your sale, it is worked out on the price less your part. For the box above that is $30.00 less $3.60: $26.40, with $2.40 of GST in it.
+Under the tax rule we follow now, only your part of the discount lowers the GST of your sale. The part that Mondapac pays still counts as part of your sale, before commission. If GST applies to your sale, it is worked out on the price less your part. For the box above that is $30.00 less $3.60: $26.40, with $2.40 of GST in it. If the rule changes, new orders follow the new one, and orders you already have keep their GST.
 
 ## If something goes wrong
 

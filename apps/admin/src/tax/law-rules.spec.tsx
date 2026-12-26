@@ -142,7 +142,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Buyer named from: $1,000.00')).toBeTruthy();
     expect(screen.getByText('July')).toBeTruthy();
     expect(screen.getByText('2,557 days')).toBeTruthy();
-    expect(screen.getByText('On the full price')).toBeTruthy();
+    expect(screen.getByText("On the price before Mondapac's discount")).toBeTruthy();
     expect(screen.getAllByText('Starting value')).toHaveLength(4);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
@@ -245,12 +245,10 @@ describe('the Rules page', () => {
   it('changes a choice from a list, and sends the option', async () => {
     mount();
     press('Change GST when Mondapac pays a discount');
-    const field = screen.getByLabelText<HTMLSelectElement>("GST on the seller's sale");
-    expect([...field.options].map(({ text }) => text)).toEqual([
-      'On the full price',
-      'On the price after the discount',
-    ]);
-    fireEvent.change(field, { target: { value: 'reduces' } });
+    const before = screen.getByRole<HTMLInputElement>('radio', { name: /before Mondapac/ });
+    expect(before.checked).toBe(true);
+    expect(screen.getByText('Less GST for the seller to pay.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /after Mondapac/ }));
     type('Start day', '2027-03-01');
     call.mockResolvedValueOnce(
       ok(
@@ -263,10 +261,10 @@ describe('the Rules page', () => {
     press('Check change');
     expect(
       await screen.findByText(
-        "GST on the seller's sale: from On the full price to On the price after the discount.",
+        /: “On the price after Mondapac's discount” instead of “On the price before/,
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/keep the GST they were placed with/)).toBeTruthy();
+    expect(screen.getByText(/Earlier orders keep their GST/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
   });
 
@@ -278,8 +276,10 @@ describe('the Rules page', () => {
     });
     press('Change GST when Mondapac pays a discount');
     press('Check change');
-    const field = screen.getByLabelText<HTMLSelectElement>("GST on the seller's sale");
-    expect([field.value, field.getAttribute('aria-invalid')]).toEqual(['', 'true']);
+    const [first, ...others] = screen.getAllByRole<HTMLInputElement>('radio', { name: /Mondapac/ });
+    expect([first!, ...others].some(({ checked }) => checked)).toBe(false);
+    expect(first!.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Choose one of these.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
   });
 

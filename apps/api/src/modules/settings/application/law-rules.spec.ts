@@ -313,7 +313,12 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     const mistake = await scheduled(change('reduces', 4));
     clock.set(rules.rows.at(-1)!.startsAt.subtract({ minutes: 5 }));
     codes = [`settings.law-rule.cancel ${mistake}`];
+    outbox.appended.length = 0;
     expect(await cancel(mistake)).toEqual(ok({ id: mistake }));
+    // Whoever was told that it is coming is told that it is not.
+    expect(outbox.appended).toMatchObject([
+      { payload: { rule: 'platform-discount-tax', decision: 'cancelled' } },
+    ]);
     clock.set(T0);
     outbox.appended.length = 0;
     await scheduled(change('reduces', 10));

@@ -16,6 +16,8 @@ import {
   RISKY_NOTICE_HOURS,
   startIssue,
   startOfDay,
+  type AnyLawRuleValues,
+  type LawRuleOption,
   type LawRuleVersion,
 } from './law-rules';
 
@@ -92,8 +94,8 @@ describe('the law and tax rules', () => {
     expect(evidence(2500, 2000)).toBe(LONG_NOTICE_HOURS);
     expect(evidence(null, 7305)).toBe(LONG_NOTICE_HOURS);
     expect(LAW_RULES['tax-year'].noticeHours({ startMonth: 7 }, { startMonth: 1 })).toBe(0);
-    const discount = (before: object | null, taxableAmount: string) =>
-      LAW_RULES['platform-discount-tax'].noticeHours(before as never, { taxableAmount });
+    const discount = (before: AnyLawRuleValues | null, taxableAmount: LawRuleOption) =>
+      LAW_RULES['platform-discount-tax'].noticeHours(before, { taxableAmount });
     expect(discount({ taxableAmount: 'does-not-reduce' }, 'reduces')).toBe(RISKY_NOTICE_HOURS);
     expect(discount({ taxableAmount: 'reduces' }, 'does-not-reduce')).toBe(RISKY_NOTICE_HOURS);
     expect(discount(null, 'reduces')).toBe(RISKY_NOTICE_HOURS);

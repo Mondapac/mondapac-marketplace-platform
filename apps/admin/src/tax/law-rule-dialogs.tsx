@@ -21,6 +21,7 @@ import {
   LAW_RULE_VERSIONS_PATH,
   LAW_RULES_PREVIEW_PATH,
   type LawRule,
+  type LawRuleField,
   type LawRulePreview,
   type LawRules,
   type LawRuleVersion,
@@ -236,14 +237,19 @@ export function LawRuleChangeDialog({
             };
             if ('options' in field) {
               return (
-                <Select
+                <RadioGroup
                   key={field.name}
-                  {...shared}
-                  {...(from === null ? { placeholder: t('option-required') } : {})}
+                  name={field.name}
+                  legend={shared.label}
+                  value={shared.value}
+                  error={shared.error}
+                  note={shared.help}
                   options={field.options.map((option) => ({
                     value: option,
                     label: valueText(field.name, option),
+                    help: t(`field.${field.name}.option-help.${option}`),
                   }))}
+                  onChange={(value) => shared.onChange({ target: { value } })}
                 />
               );
             }
@@ -300,10 +306,16 @@ export function LawRuleChangeDialog({
     rule.rule === 'tax-status-evidence' &&
     (before === null || after.retentionDays! < before.retentionDays!);
   const effect = t(`rule.${rule.rule}.${deletes ? 'effect-shorter' : 'effect'}`);
+  const reviewKey = (field: LawRuleField) =>
+    before === null
+      ? 'review.first'
+      : 'options' in field
+        ? 'review.change-option'
+        : 'review.change';
   const changes = rule.fields
     .filter((field) => before?.[field.name] !== after[field.name])
     .map((field) =>
-      t(before === null ? 'review.first' : 'review.change', {
+      t(reviewKey(field), {
         name: fieldName(field.name),
         from: before === null ? '' : valueText(field.name, before[field.name]!),
         to: valueText(field.name, after[field.name]!),

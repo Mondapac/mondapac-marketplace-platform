@@ -26990,9 +26990,9 @@
       },
       "platform-discount-tax": {
         "name": "GST when Mondapac pays a discount",
-        "about": "Discounts and coupons on goods that Mondapac pays for, and Mondapac's part of a shared discount. It does not change what the buyer pays, the seller's own discounts, or delivery.",
-        "effect": "Orders placed from the start use this. Orders placed before keep the GST they were placed with, refunds included.",
-        "too-early": "Orders keep the GST they are placed with, so this change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+        "about": "For discounts and coupons on goods where Mondapac pays all or part. It does not change discounts the seller pays, or delivery.",
+        "effect": "Orders placed after it starts use the new choice. Earlier orders keep their GST, also when they are refunded.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27019,15 +27019,19 @@
       "taxableAmount": {
         "name": "GST on the seller's sale",
         "label": "GST on the seller's sale",
-        "help": "Example: a $33.00 item with $8.00 off, paid by Mondapac. The buyer pays $25.00. With GST of 10% in the price, it is $3.00 on the full price, or $2.27 on the price after the discount.",
+        "help": "The starting value is the tax adviser's answer. Change it only on written tax advice. Where prices include GST, the buyer pays the same either way.",
         "option": {
-          "does-not-reduce": "On the full price",
-          "reduces": "On the price after the discount"
+          "does-not-reduce": "On the price before Mondapac's discount",
+          "reduces": "On the price after Mondapac's discount"
+        },
+        "option-help": {
+          "does-not-reduce": "More GST for the seller to pay.",
+          "reduces": "Less GST for the seller to pay."
         }
       }
     },
     "month-required": "Choose a month",
-    "option-required": "Choose one",
+    "option-required": "Choose one of these.",
     "value-invalid": "Enter a value from {min} to {max}.",
     "value-order": "This cannot be less than \"{name}\".",
     "day-required": "Choose the start day.",
@@ -27049,6 +27053,7 @@
       "title": "Check the change: {name}",
       "changes": "What changes",
       "change": "{name}: from {from} to {to}.",
+      "change-option": "{name}: “{to}” instead of “{from}”.",
       "first": "{name}: {to}. There was no rule before.",
       "at-once": "As soon as you confirm",
       "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",

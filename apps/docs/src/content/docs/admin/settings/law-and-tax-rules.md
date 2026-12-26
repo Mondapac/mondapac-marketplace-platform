@@ -23,7 +23,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | Not yet. Tax invoices are not built |
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
-| **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the full price or on the price after the discount | Yes, when an order has a discount on goods that Mondapac pays |
+| **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
 
@@ -33,15 +33,19 @@ An item costs $33.00 with GST in the price. Mondapac pays a discount of $8.00, s
 
 | Choice | GST on the sale |
 | --- | --- |
-| **On the full price** (the starting value, from the tax adviser) | $3.00 |
-| **On the price after the discount** | $2.27 |
+| **On the price before Mondapac's discount** (the starting value: the tax adviser's answer) | $3.00 |
+| **On the price after Mondapac's discount** | $2.27 |
 
-The same goes for coupons bought with points, and for Mondapac's part of a shared discount. The buyer pays the same either way. A discount that the seller pays always lowers the GST. Free delivery does not follow this rule: its GST is counted on what the buyer pays for it. Every order keeps the choice it was placed under, also when it is refunded later.
+The same goes for coupons bought with points, and for Mondapac's part of a shared discount. Where prices include GST, the buyer pays the same either way. In a market that adds tax on top of the price, the total of the buyer changes too. A discount that the seller pays always lowers the GST.
+
+With the first choice the seller has more GST to pay. Change it only on written tax advice. The adviser has not answered yet for free delivery that Mondapac pays and for cashback, and this rule does not decide them: the GST of a delivery is counted on what the buyer pays for it.
+
+Every order keeps the choice it was placed under, also when it is refunded later.
 
 ## Change a rule
 
 1. Select **Change** in the row of the rule.
-2. Write the new values. Choose a day, or **As soon as I confirm it**.
+2. Write the new values or make your choice. Choose a day, or **As soon as I confirm it**.
 3. Select **Check change**. You see the old and the new value, the start and what the change does. Nothing is saved yet.
 4. Write a reason, for example the law or the letter of the adviser. Select **Schedule**.
 5. Enter your two-step code. It works only for the change you just saw.
@@ -61,7 +65,7 @@ If the day you chose is too early, the window offers the first possible day. The
 
 ## Cancel a change
 
-Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change.
+Open the menu of the change in the list **Changes** and select **Cancel change…**. This works until one minute before the start. If two changes of one rule are waiting, cancel the later one first. If cancelling takes something away, such as a longer time to keep files, it needs the same notice as in the table above. The admins get a notice of that too. After the start you cannot cancel it: schedule another change. A wrong choice for the GST of a discount then stays for at least 3 days, and the orders of those days keep it.
 
 ## Example
 

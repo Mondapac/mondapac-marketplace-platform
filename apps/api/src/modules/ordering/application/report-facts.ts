@@ -53,9 +53,11 @@ export function shippedOnTimeOf(
 
 /**
  * Whether the discounts the platform paid are part of the seller's taxed sale, by the rule frozen on
- * the order. An order without a rule has no such discount.
+ * the order. An order with such a discount and without a rule was placed by a release before the rule,
+ * which taxed the price after the whole discount.
  */
-const countsAsSale = (order: OrderState): boolean => order.platformDiscountTax !== 'reduces';
+const countsAsSale = (order: OrderState): boolean =>
+  order.platformDiscountTax === 'does-not-reduce';
 
 /** The facts of one seller order of `order`, for reporting. Ids and money only. */
 export function sellerOrderReportFacts(

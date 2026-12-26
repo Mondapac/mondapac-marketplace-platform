@@ -25,8 +25,11 @@ export interface LawRuleValues {
   readonly 'platform-discount-tax': { readonly taxableAmount: 'does-not-reduce' | 'reduces' };
 }
 export type LawRule = keyof LawRuleValues;
+/** Every option of every choice: a list of its own, because the audit needs it literal. */
+export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
+export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
-export type AnyLawRuleValues = Readonly<Record<string, number | string>>;
+export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
 
 /** A whole number within its limits. */
 export interface LawRuleNumberField {
@@ -41,10 +44,6 @@ export interface LawRuleChoiceField {
 }
 export type LawRuleField = LawRuleNumberField | LawRuleChoiceField;
 
-/** Every option of every choice: a list of its own, because the audit needs it literal. */
-export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
-export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
-
 /** A risky change starts this long after it is decided, so that a mistake can be cancelled. */
 export const RISKY_NOTICE_HOURS = 72;
 /** Shorter retention, which deletes for good, starts later still (owner decision, 26 Dec 2026). */
@@ -58,7 +57,7 @@ export interface LawRuleDefinition {
   readonly noticeHours: (before: AnyLawRuleValues | null, after: AnyLawRuleValues) => number;
   /** The longest of them: what a change needs when what it replaces cannot be read. */
   readonly mostNoticeHours: number;
-  /** Cancelling takes nothing away here, so it never needs notice: what applies now only goes on. */
+  /** Cancelling never needs notice here, so that a mistake is stopped until the last minute. */
   readonly cancelFree?: true;
 }
 

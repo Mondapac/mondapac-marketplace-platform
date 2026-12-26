@@ -20,7 +20,6 @@ import {
   isLawRule,
   lastOf,
   LAW_RULE_NAMES,
-  LAW_RULE_OPTIONS,
   LAW_RULES,
   lawRuleIssues,
   lawRuleReason,
@@ -135,6 +134,10 @@ function noticeOver(
   return noticeHours(last === null ? starting : last.values, after);
 }
 
+/** The version a change follows, or null: the starting value. */
+const followedBy = (versions: readonly LawRuleVersion[], version: LawRuleVersion) =>
+  versions.find(({ id }) => id === version.followsId) ?? null;
+
 /**
  * The notice that not letting a change start needs: cancelling a longer retention takes as much away as
  * shortening it. 0 where nothing readable would be lost, or nothing readable would come back.
@@ -144,11 +147,8 @@ function cancelNotice(
   version: LawRuleVersion,
   starting: AnyLawRuleValues | null,
 ): number {
-  const back =
-    version.followsId === null
-      ? starting
-      : (versions.find(({ id }) => id === version.followsId)?.values ?? null);
-  return cancelNoticeHours(version.rule, version.values, back);
+  const back = followedBy(versions, version);
+  return cancelNoticeHours(version.rule, version.values, back === null ? starting : back.values);
 }
 
 /** Why a change cannot be cancelled now; null: it can. */
@@ -405,12 +405,12 @@ async function write(
   }
 }
 
-/** The rule's numbers and its choices; the audit takes only the options the registry knows. */
+/** The rule's numbers and its choices, each in the order of its fields. */
 const auditValues = (rule: LawRule, values: AnyLawRuleValues | null) => {
   const all = values === null ? [] : LAW_RULES[rule].fields.map(({ name }) => values[name]);
   return {
     values: all.filter((value) => typeof value === 'number'),
-    choices: LAW_RULE_OPTIONS.filter((option) => all.includes(option)),
+    choices: all.filter((value) => typeof value === 'string'),
   };
 };
 
@@ -527,8 +527,11 @@ export function cancelLawRuleChange(
         after: approved(version.rule, spent.value),
       }),
     );
-    if (risky) {
-      const { rule } = version;
+    // Whoever was told that it is coming is told that it is not.
+    const { rule, values } = version;
+    const told =
+      values !== null && noticeOver(rule, followedBy(versions, version), starting, values) > 0;
+    if (risky || told) {
       await tellAdmins(deps, context, { id: version.id, rule, decision: 'cancelled' }, now);
     }
     return ok({ id: version.id });
