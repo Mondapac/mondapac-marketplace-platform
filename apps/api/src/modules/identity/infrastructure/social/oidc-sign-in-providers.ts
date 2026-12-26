@@ -55,7 +55,7 @@ const KEYS_TTL_MS = 60 * 60 * 1000;
 const KEYS_REFETCH_MS = 60 * 1000;
 /** After a failed fetch of the keys, the next one waits this long: anyone can send a credential. */
 const KEYS_RETRY_MS = 10 * 1000;
-/** The longest One Tap credential; also where the request's own body limit did not apply. */
+/** The longest One Tap credential: nothing larger is decoded, whoever calls. */
 const CREDENTIAL_MAX_LENGTH = 4096;
 
 /** What a configured provider of a Market is called with. */

@@ -33,17 +33,6 @@ export function isStripeWebhookPath(url: string | undefined): boolean {
   return path.startsWith(STRIPE_WEBHOOK_PATH);
 }
 
-const ONE_TAP_PATH = /^\/identity\/customer\/social\/google\/one-tap(?:\/|$)/i;
-/** The largest body of a Google One Tap route: an ID token is about 1.2 KB. */
-const ONE_TAP_BODY_LIMIT = 4096;
-
-/** True for a JSON request to a Google One Tap route, query string ignored. */
-export function isOneTapRequest(url: string | undefined, contentType: string | undefined): boolean {
-  const path = (url ?? '').split('?', 1)[0] ?? '';
-  const media = (contentType ?? '').split(';', 1)[0]!.trim().toLowerCase();
-  return media === 'application/json' && ONE_TAP_PATH.test(path);
-}
-
 /** The real-time carrier webhook routes (`shipping`, SHP-03): signed over the raw body too. */
 const CARRIER_WEBHOOK_PATH = /^\/shipping\/carriers\/[a-z0-9-]{1,32}\/webhook\//;
 
@@ -854,14 +843,6 @@ export function configureApp(app: NestExpressApplication): void {
     type: (request) =>
       isListPhotoRequest(request.method, request.url, clientAddressKeyIdOf(request) !== undefined),
     limit: LIST_PHOTO_BODY_LIMIT,
-    inflate: false,
-  });
-  // Google One Tap (guest sign-up phase 4): a credential from the browser, at most 4 KiB. The parser
-  // below then skips the request, since this one has already read it.
-  app.useBodyParser('json', {
-    type: (request) => isOneTapRequest(request.url, request.headers['content-type']),
-    limit: ONE_TAP_BODY_LIMIT,
-    strict: true,
     inflate: false,
   });
   app.useBodyParser('json', { limit: '64kb', strict: true, inflate: false });

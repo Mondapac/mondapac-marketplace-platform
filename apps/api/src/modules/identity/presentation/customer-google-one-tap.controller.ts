@@ -46,6 +46,14 @@ import { splitSignUpSource } from './sign-up-source.request';
 
 const PROVIDER = 'google' as const;
 
+/**
+ * The largest body with a credential: an ID token is about 1.2 KB. Checked on the parsed body, so it
+ * holds however the request's address is written; the parser itself stops at its general limit.
+ */
+const MAX_CREDENTIAL_BODY_BYTES = 4096;
+const isTooLarge = (body: unknown): boolean =>
+  Buffer.byteLength(JSON.stringify(body) ?? '') > MAX_CREDENTIAL_BODY_BYTES;
+
 /** The secret behind this browser's nonce, and its confirm ticket: one cookie each. */
 const flowCookieName = (marketId: MarketId): string => `__Host-one-tap-customer-${marketId}`;
 const ticketCookieName = (marketId: MarketId): string =>
@@ -189,6 +197,12 @@ export class CustomerGoogleOneTapController {
       const { marketId } = context.market;
       if (hasSession(context, request)) return refused('session.exists');
       if (request.is('application/json') !== 'application/json') return notJson();
+      if (isTooLarge(body)) {
+        return {
+          logged: 'request.body-too-large',
+          answer: fail(413, 'request.body-too-large'),
+        };
+      }
       const fields = parseStringFields(body, ['credential'] as const);
       if (Array.isArray(fields)) return invalid(fields as readonly FieldProblem[]);
       const client = clientOf(request);
