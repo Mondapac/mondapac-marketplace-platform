@@ -34,13 +34,14 @@ export function useWindowEntry(
   const holds = useRef(false);
   /** How the browser restores the scroll position, while this window has changed it. */
   const scroll = useRef<ScrollRestoration | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settle = () => {
     const kept = scroll.current;
     if (kept === null) return;
-    scroll.current = null;
-    // The browser scrolls after `popstate`.
-    setTimeout(() => {
+    // The browser scrolls after `popstate`. Opening again before this keeps the setting as it is.
+    timer.current = setTimeout(() => {
       window.history.scrollRestoration = kept;
+      scroll.current = null;
     }, 100);
   };
   const closeNow = useRef(close);
@@ -49,6 +50,7 @@ export function useWindowEntry(
   });
   useEffect(() => {
     if (!open) return;
+    clearTimeout(timer.current);
     // Going back to an address with a part of the page in it (#food) scrolls to that part.
     if (window.location.hash !== '' && scroll.current === null) {
       scroll.current = window.history.scrollRestoration;

@@ -1,7 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { under } from '../shell/breakpoints.ts';
 import { usePageWindow } from '../shell/store-context.tsx';
@@ -68,8 +76,11 @@ export function PhotoZoom({
   const thumbs = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(start ?? 0);
-  /** What the status line tells: the photo on show, or the zoom when that changed last. */
-  const [told, setTold] = useState<'photo' | 'zoom'>('photo');
+  /**
+   * What the status line tells: the scale a button or key set last, or the photo on show. A pinch
+   * tells nothing: it would be read out at every move.
+   */
+  const [told, setTold] = useState<number | 'photo'>('photo');
   const open = start !== null;
   const count = photos.length;
   const at = Math.min(index, Math.max(0, count - 1));
@@ -106,6 +117,7 @@ export function PhotoZoom({
       return;
     }
     setIndex(start);
+    setFrom(null);
     setTold('photo');
     reset();
     if (!node.open && typeof node.showModal === 'function') {
@@ -114,6 +126,16 @@ export function PhotoZoom({
       title.current?.focus();
     }
   }, [start, reset]);
+
+  // Another photo, also after this one failed to load, starts fitted.
+  const src = photo?.src;
+  useEffect(() => reset(), [src, reset]);
+  // The bars that fade away take no focus with them.
+  const foot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (bars && foot.current?.contains(document.activeElement) === true)
+      stage.current?.focus({ preventScroll: true });
+  }, [bars]);
 
   usePageWindow(open);
   useScrollLock(open);
@@ -135,14 +157,12 @@ export function PhotoZoom({
     setIndex(next);
     setFrom(side);
     setTold('photo');
-    reset();
   };
   const go = (step: number) => {
     if (count > 1) show((at + step + count) % count);
   };
   const stepZoom = (direction: 1 | -1) => {
-    setTold('zoom');
-    zoom.step(direction);
+    setTold(zoom.step(direction));
   };
   const percent = Math.round(zoom.scale * 100);
   // Fitted, a phone shows only Zoom in: the focus of Zoom out goes there, not to nothing.
@@ -193,9 +213,10 @@ export function PhotoZoom({
           target.closest('.gzoom-stage, .gzoom-scale') === null ? null : ZOOM_KEYS[event.key];
         if (act !== null && act !== undefined) {
           event.preventDefault();
-          setTold('zoom');
-          if (act === 0) zoom.fit();
-          else zoom.step(act);
+          if (act === 0) {
+            zoom.fit();
+            setTold(1);
+          } else stepZoom(act);
           return;
         }
         if (event.shiftKey || target.closest('.gzoom-buy') !== null) return;
@@ -255,6 +276,7 @@ export function PhotoZoom({
               alt={count > 1 ? t('photo-alt', { name, index: at + 1 }) : name}
               from={from}
               onFail={onFail}
+              onSize={zoom.measure}
             />
           )}
         </div>
@@ -284,8 +306,8 @@ export function PhotoZoom({
         <p className="sr-only" role="status">
           {!open
             ? null
-            : told === 'zoom'
-              ? t('zoom-level', { percent })
+            : told !== 'photo'
+              ? t('zoom-level', { percent: Math.round(told * 100) })
               : count > 1
                 ? t('photo-of', { index: at + 1, total: count })
                 : null}
@@ -348,7 +370,7 @@ export function PhotoZoom({
             {t('zoom-hint')}
           </p>
         ) : null}
-        <div className="gzoom-foot" inert={bars}>
+        <div className="gzoom-foot" ref={foot} inert={bars}>
           {count > 1 && open ? (
             <div className="gzoom-ths" role="group" aria-label={t('photos')} ref={thumbs}>
               {photos.map((shot, i) => (
@@ -358,6 +380,9 @@ export function PhotoZoom({
                   aria-label={t('photo', { index: i + 1 })}
                   aria-current={i === at ? 'true' : undefined}
                   onClick={() => show(i)}
+                  onFocus={(event) =>
+                    event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+                  }
                 >
                   <img src={shot.thumb} alt="" width={64} height={64} decoding="async" />
                 </button>
@@ -379,6 +404,7 @@ function Frame({
   alt,
   from,
   onFail,
+  onSize,
 }: {
   readonly frame: React.RefObject<HTMLDivElement | null>;
   readonly photo: LightboxPhoto;
@@ -387,6 +413,8 @@ function Frame({
   /** The side it slides in from after a swipe. */
   readonly from: 'left' | 'right' | null;
   readonly onFail: ((src: string) => void) | undefined;
+  /** A file arrived. */
+  readonly onSize: () => void;
 }) {
   const known = photo.set === undefined ? undefined : photo.set.width / photo.set.height;
   const [ratio, setRatio] = useState(known);
@@ -399,6 +427,7 @@ function Frame({
   const measure = (img: HTMLImageElement) => {
     if (known === undefined && img.naturalWidth > 0 && img.naturalHeight > 0)
       setRatio(img.naturalWidth / img.naturalHeight);
+    onSize();
   };
   const style: CSSProperties & Record<'--ar', number> = { '--ar': ratio ?? 1 };
   return (

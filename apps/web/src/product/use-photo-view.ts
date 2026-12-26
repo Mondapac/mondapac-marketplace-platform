@@ -123,8 +123,10 @@ export function usePhotoView({
   // The mini map appears with the first zoom, and the photo's area can change with it.
   const zoomed = scale > 1;
   useEffect(() => {
-    if (zoomed) draw(held(view.current, box()), true);
-  }, [zoomed, box, draw]);
+    if (zoomed) draw(held(view.current, box()), frame.current?.classList.contains('free') ?? false);
+  }, [zoomed, box, draw, frame]);
+  /** A file arrived: the largest zoom may have grown. */
+  const measure = useCallback(() => setAtMax(view.current.scale >= max() - 0.01), [max]);
 
   const reset = useCallback(() => {
     fingers.current.clear();
@@ -141,7 +143,12 @@ export function usePhotoView({
     const from = client === undefined && view.current.scale === 1 ? { x: 0, y: 0 } : { x, y };
     draw(held(scaledAt(view.current, Math.min(next, max()), from.x, from.y), box()));
   };
-  const step = (direction: 1 | -1) => toScale(stepScale(view.current.scale, direction, max()));
+  /** The next step; answers the new scale. A finger or mouse that holds the photo lets go of it. */
+  const step = (direction: 1 | -1): number => {
+    gesture.current = null;
+    toScale(stepScale(view.current.scale, direction, max()));
+    return view.current.scale;
+  };
   const toggle = (client: Finger) => {
     if (view.current.scale > 1) draw(FITTED);
     else toScale(CLOSE_LOOK, client);
@@ -236,7 +243,8 @@ export function usePhotoView({
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const touch = event.pointerType !== 'mouse';
-    if ((touch && pageZoomed) || (!touch && event.button !== 0)) return;
+    // Button 0 is a finger, the tip of a pen and the main mouse button.
+    if ((touch && pageZoomed) || event.button !== 0) return;
     // Keeps the moves coming when the pointer leaves the photo. A test browser may not have it.
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const finger = { x: event.clientX, y: event.clientY };
@@ -301,13 +309,20 @@ export function usePhotoView({
     fingers.current.delete(event.pointerId);
     if (now === null) return;
     if (now.kind === 'pinch') {
-      const [left] = fingers.current.values();
+      const [left, right] = fingers.current.values();
+      if (left !== undefined && right !== undefined) {
+        // Of three fingers two stay: the pinch goes on from where they are.
+        begin('pinch', midpoint(left, right), Math.hypot(left.x - right.x, left.y - right.y));
+        return;
+      }
       if (view.current.scale < 1.02) draw(FITTED);
-      if (left !== undefined && fingers.current.size === 1) {
+      if (left !== undefined) {
         // The finger that stays goes on moving the photo.
         begin(view.current.scale > 1 ? 'pan' : 'none', { ...left });
-      } else draw(view.current);
-      if (fingers.current.size === 0) gesture.current = null;
+      } else {
+        draw(view.current);
+        gesture.current = null;
+      }
       return;
     }
     if (fingers.current.size > 0) return;
@@ -365,7 +380,11 @@ export function usePhotoView({
     step,
     pan,
     centre,
-    fit: () => draw(FITTED),
+    measure,
+    fit: () => {
+      gesture.current = null;
+      draw(FITTED);
+    },
     gestures: {
       onPointerDown,
       onPointerMove,

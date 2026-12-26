@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Gallery } from '../src/product/gallery.tsx';
@@ -331,8 +331,8 @@ describe('the lightbox', () => {
       fireEvent.pointerMove(stage, at('touch', toX, 300));
       fireEvent.pointerUp(stage, at('touch', toX, 300));
     };
-    // From the edge of the screen it is the phone's own Back.
-    swipe(5, 400);
+    // From the edge of the screen it is the phone's own Back or Forward.
+    swipe(window.innerWidth - 5, 300);
     expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
     swipe(600, 300);
     expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
@@ -359,6 +359,183 @@ describe('the lightbox', () => {
     await pull(320);
     await gone;
     expect(isOpen()).toBe(false);
+  });
+
+  it('follows the reading direction with a swipe', () => {
+    const { dialog } = opened();
+    dialog.style.direction = 'rtl';
+    const { stage } = sized(dialog);
+    for (const [name, x] of [
+      ['pointerDown', 300],
+      ['pointerMove', 600],
+      ['pointerUp', 600],
+    ] as const)
+      fireEvent[name](stage, at('touch', x, 300));
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+  });
+
+  it('does nothing with a swipe or a pull that the browser takes over', () => {
+    const { dialog, isOpen } = opened();
+    const { stage, frame } = sized(dialog);
+    for (const [x, y] of [
+      [100, 300],
+      [400, 550],
+    ] as const) {
+      fireEvent.pointerDown(stage, at('touch', 400, 300));
+      fireEvent.pointerMove(stage, at('touch', x, y));
+      expect(frame.style.transform).not.toBe('');
+      fireEvent.pointerCancel(stage, at('touch', x, y));
+      expect(frame.style.transform).toBe('');
+    }
+    expect(zoomSrc(dialog)).toBe(url(P1, 'zoom'));
+    expect(isOpen()).toBe(true);
+  });
+
+  it('goes on smoothly when fingers come and go', () => {
+    const { dialog } = opened();
+    const { stage, frame } = sized(dialog);
+    const scale = () => Number(/scale\((.*)\)/.exec(frame.style.transform)?.[1] ?? 1);
+    // A swipe that gets a second finger is a pinch.
+    fireEvent.pointerDown(stage, at('touch', 350, 300, 1));
+    fireEvent.pointerMove(stage, at('touch', 320, 300, 1));
+    fireEvent.pointerDown(stage, at('touch', 420, 300, 2));
+    fireEvent.pointerMove(stage, at('touch', 510, 300, 2));
+    expect(scale()).toBeCloseTo(1.9);
+    // A third finger, and the first one lifted: the two that stay do not make it jump.
+    fireEvent.pointerDown(stage, at('touch', 700, 500, 3));
+    fireEvent.pointerUp(stage, at('touch', 320, 300, 1));
+    fireEvent.pointerMove(stage, at('touch', 511, 300, 2));
+    expect(scale()).toBeCloseTo(1.9, 1);
+    // One finger left moves the photo.
+    fireEvent.pointerUp(stage, at('touch', 700, 500, 3));
+    const before = frame.style.transform;
+    fireEvent.pointerMove(stage, at('touch', 511, 260, 2));
+    expect(frame.style.transform).not.toBe(before);
+    expect(scale()).toBeCloseTo(1.9, 1);
+  });
+
+  it('zooms with Ctrl and the wheel, not with the wheel alone or the right button', () => {
+    const { dialog } = opened();
+    const { stage, frame } = sized(dialog);
+    fireEvent.wheel(stage, { deltaY: -50 });
+    fireEvent.pointerDown(stage, { ...at('mouse', 400, 300), button: 2 });
+    fireEvent.pointerUp(stage, { ...at('mouse', 400, 300), button: 2 });
+    expect(frame.style.transform).toBe('');
+    // False: the browser is kept from zooming the page.
+    expect(fireEvent.wheel(stage, { deltaY: -50, ctrlKey: true, clientX: 400, clientY: 300 })).toBe(
+      false,
+    );
+    expect(frame.style.transform).toContain('scale(1.6');
+  });
+
+  it('is fitted again when its size changes', () => {
+    let changed = () => undefined as void;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          changed = callback;
+        }
+        observe() {
+          changed();
+        }
+        disconnect() {}
+      },
+    );
+    const { dialog, getByRole } = opened();
+    const { frame } = sized(dialog);
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    expect(frame.style.transform).not.toBe('');
+    act(() => changed());
+    expect(frame.style.transform).toBe('');
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves the fingers to the browser while the page itself is zoomed in', () => {
+    const port = Object.assign(new EventTarget(), { scale: 2 });
+    vi.stubGlobal('visualViewport', port);
+    const { dialog } = opened();
+    const { stage, frame } = sized(dialog);
+    expect(stage.classList.contains('page-zoomed')).toBe(true);
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.pointerDown(stage, at('touch', 400, 300));
+      fireEvent.pointerUp(stage, at('touch', 400, 300));
+    }
+    expect(frame.style.transform).toBe('');
+    vi.unstubAllGlobals();
+  });
+
+  it('frames the part in view on the mini map, and goes where the map is pressed', () => {
+    const { dialog, getByRole } = opened();
+    const { frame } = sized(dialog);
+    expect(dialog.querySelector('.gzoom-map')).toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    const map = dialog.querySelector<HTMLElement>('.gzoom-map')!;
+    const mark = map.querySelector('span')!;
+    expect(map.getAttribute('aria-hidden')).toBe('true');
+    // 800 high in a stage of 600: an eighth is hidden above and below.
+    expect([mark.style.top, mark.style.height]).toEqual(['12.5%', '75%']);
+    map.querySelector('div')!.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+    fireEvent.click(map, { clientX: 50, clientY: 99 });
+    expect(frame.style.transform).toBe('translate(0px, -100px) scale(2)');
+    expect(mark.style.top).toBe('25%');
+  });
+
+  it('tells the largest zoom again when the zoom file arrives', () => {
+    const { dialog, getByRole } = opened();
+    sized(dialog);
+    const more = getByRole('button', { name: 'Zoom in' });
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    const file = [...dialog.querySelectorAll('.gzoom-photo img')].at(-1)!;
+    Object.defineProperty(file, 'naturalWidth', { value: 2048 });
+    Object.defineProperty(file, 'naturalHeight', { value: 2048 });
+    fireEvent.load(file);
+    expect(more.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('tells the zoom of a button once, and nothing during a pinch', () => {
+    const { dialog, getByRole } = opened();
+    const { stage } = sized(dialog);
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    fireEvent.pointerDown(stage, at('touch', 350, 300, 1));
+    fireEvent.pointerDown(stage, at('touch', 450, 300, 2));
+    fireEvent.pointerMove(stage, at('touch', 470, 300, 2));
+    expect(dialog.querySelector('.gzoom-scale span')!.textContent).toBe('180%');
+    expect(dialog.querySelector('[role="status"]')!.textContent).toBe('Zoom 150%');
+  });
+
+  it('starts the next photo fitted when the zoomed one fails', () => {
+    const { dialog, getByRole } = opened();
+    sized(dialog);
+    fireEvent.click(getByRole('button', { name: 'Zoom in' }));
+    for (const image of dialog.querySelectorAll('.gzoom-photo img')) fireEvent.error(image);
+    expect(zoomSrc(dialog)).toBe(url(P2, 'zoom'));
+    expect(dialog.querySelector('.gzoom-stage')!.classList.contains('zoomed')).toBe(false);
+    expect(dialog.querySelector('.gzoom-scale span')!.textContent).toBe('100%');
+  });
+
+  it('on an upright phone fades the bars out, without their focus, and shows the hint once', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 899.98px') || query.includes('coarse'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const { dialog, getByRole, queryByText, unmount } = opened();
+    const { stage } = sized(dialog);
+    expect(queryByText('Pinch or double-tap to zoom')).not.toBeNull();
+    const foot = dialog.querySelector<HTMLElement>('.gzoom-foot')!;
+    expect(foot.hasAttribute('inert')).toBe(false);
+    getByRole('button', { name: 'Add to cart' }).focus();
+    fireEvent.wheel(stage, { deltaY: -50, ctrlKey: true, clientX: 400, clientY: 300 });
+    expect(foot.hasAttribute('inert')).toBe(true);
+    expect(document.activeElement).toBe(stage);
+    unmount();
+    window.history.replaceState(null, '', '/p/lamb');
+    expect(opened().queryByText('Pinch or double-tap to zoom')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('closes with Close, back on the button that opened it', async () => {

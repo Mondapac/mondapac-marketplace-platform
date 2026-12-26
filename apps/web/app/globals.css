@@ -14511,6 +14511,7 @@ button.login {
 /* Under a finger or the mouse, the photo follows at once. */
 .gzoom-photo.free {
   transition: none;
+  animation: none;
 }
 @keyframes gzoom-turn {
   from {
@@ -14544,7 +14545,7 @@ button.login {
 .zoomed .gzoom-photo {
   cursor: grab;
 }
-.zoomed .gzoom-photo.free {
+.gzoom-stage.zoomed:active .gzoom-photo {
   cursor: grabbing;
 }
 .gzoom-prev,
@@ -14633,12 +14634,17 @@ button.login {
   box-sizing: border-box;
   border: 2px solid var(--sf-teal);
   border-radius: 3px;
+  /* A white line on both sides, for a dark photo. */
+  box-shadow:
+    0 0 0 1px var(--sf-white),
+    inset 0 0 0 1px var(--sf-white);
 }
 .gzoom-hint {
   z-index: 1;
   grid-area: 2 / 1;
   place-self: end center;
   margin: 20px 68px;
+  border: 1px solid transparent;
   padding: 6px 14px;
   border-radius: var(--sf-radius-pill);
   background: var(--sf-ink);
@@ -14651,6 +14657,10 @@ button.login {
 .gzoom-next,
 .gzoom-scale {
   box-shadow: 0 2px 8px var(--sf-shadow-bar);
+}
+/* The note of a first add stands where the hint does. */
+.gzoom-panel:has(.gzoom-foot .addnote.bar) .gzoom-hint {
+  display: none;
 }
 /* The thumbnails and the buy area. A note of the buy bar ("Added from ...") stands above both, over
    the photo and not over the thumbnails. */
@@ -14789,9 +14799,11 @@ button.login {
   }
   /* Zoomed in on an upright phone, the photo has the whole screen: the bars fade away, and Close and
      the zoom buttons stay. */
-  .gzoom-foot,
-  .gzoom-count {
-    transition: opacity 0.2s;
+  @media (prefers-reduced-motion: no-preference) {
+    .gzoom-foot,
+    .gzoom-count {
+      transition: opacity 0.2s;
+    }
   }
   .gzoom-panel.whole {
     overflow: hidden;
@@ -14887,6 +14899,14 @@ button.login {
     /* The page scrolls under a finger here; pinch and double tap still zoom. */
     .gzoom-stage:not(.zoomed) {
       touch-action: pan-y;
+    }
+    /* No room for the map, and the zoom buttons lie flat, or they would cover the arrows. */
+    .gzoom-map {
+      display: none;
+    }
+    .gzoom-scale.on {
+      grid-auto-flow: column;
+      align-items: center;
     }
     .gzoom-ths {
       display: none;
@@ -15106,6 +15126,15 @@ button.login {
     }
     .gzoom-buy {
       padding-block: 12px;
+    }
+  }
+  @container gzoom (max-height: 359.98px) {
+    .gzoom-map {
+      display: none;
+    }
+    .gzoom-scale {
+      grid-auto-flow: column;
+      align-items: center;
     }
   }
   @container gzoom (max-height: 479.98px) {
