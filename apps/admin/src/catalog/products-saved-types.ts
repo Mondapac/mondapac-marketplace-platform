@@ -11,6 +11,7 @@ import {
   type Scope,
   type Sort,
   type Status,
+  type TaxFilter,
   type View,
 } from './products-types.ts';
 
@@ -31,6 +32,7 @@ export interface SavedPayload {
     readonly scope?: Scope;
     readonly categoryId?: string;
     readonly photo?: PhotoFilter;
+    readonly tax?: TaxFilter;
     readonly brandId?: string;
     readonly brandState?: BrandState;
     readonly brandTextKey?: string;

@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { ProductScope, ProductStatus } from '../../domain/product';
+import type { ProductTaxCheck } from '../../domain/product-tax';
 import type { TopicStatus } from '../../domain/topic';
 
 /**
@@ -41,6 +42,11 @@ export interface AdminProductsFilter {
    * version shows a photo with at least one quality warning; null for no photo condition.
    */
   readonly photo: AdminProductPhotoFilter | null;
+  /**
+   * The tax of published products (paused ones too) against their main category (tax section PR
+   * 1.5): `differs` from it and not accepted, or `accepted` as different; null for any.
+   */
+  readonly tax: AdminProductTaxFilter | null;
   /** Only these products (a lookup of ids the caller already holds); left out for any product. */
   readonly productIds?: readonly Id<'Product'>[] | null;
   /** A case-insensitive part of the name (in `locale`) or of the product code; null for none. */
@@ -61,6 +67,10 @@ export type AdminProductBrandState = (typeof ADMIN_PRODUCT_BRAND_STATES)[number]
 export const ADMIN_PRODUCT_PHOTO_FILTERS = ['needs-attention'] as const;
 export type AdminProductPhotoFilter = (typeof ADMIN_PRODUCT_PHOTO_FILTERS)[number];
 
+/** The tax conditions of the list: a difference that needs a check, and one an admin accepted. */
+export const ADMIN_PRODUCT_TAX_FILTERS = ['differs', 'accepted'] as const;
+export type AdminProductTaxFilter = (typeof ADMIN_PRODUCT_TAX_FILTERS)[number];
+
 export const ADMIN_PRODUCT_SORTS = ['name', 'updated', 'created'] as const;
 export type AdminProductSort = (typeof ADMIN_PRODUCT_SORTS)[number];
 export type SortDirection = 'asc' | 'desc';
@@ -72,6 +82,14 @@ export interface AdminProductTopic {
   /** An archived topic stays on a product until the next revision drops it. */
   readonly status: TopicStatus;
   readonly name: string | null;
+}
+
+/** The tax category of a published product against the one its main category gives now. */
+export interface AdminProductTax {
+  readonly taxCategoryCode: string;
+  /** Null: the category gives none. */
+  readonly categoryTaxCode: string | null;
+  readonly check: ProductTaxCheck;
 }
 
 export interface AdminProductRow {
@@ -91,6 +109,8 @@ export interface AdminProductRow {
   readonly status: AdminProductStatus;
   /** Offers of the product that are not deleted, of every seller. */
   readonly offerCount: number;
+  /** Null for a product that is not published. */
+  readonly tax: AdminProductTax | null;
   readonly updatedAt: Temporal.Instant;
   readonly createdAt: Temporal.Instant;
 }

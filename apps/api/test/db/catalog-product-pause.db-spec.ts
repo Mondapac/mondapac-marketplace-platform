@@ -289,7 +289,7 @@ describe.each(TEST_MARKETS)('catalog product pause in market %s (database integr
       editReview: prismaOfferEditReview(persistence.service, ids, NO_AUDIT),
     });
     const retire = new PlatformProductRetire(gate, base);
-    const reader = new PrismaAdminProductsReader(persistence.service);
+    const reader = new PrismaAdminProductsReader(persistence.service, policy);
     const bulk = new AdminProductsBulk(gate, {
       unitOfWork: persistence.unitOfWork,
       adminProductsReader: reader,

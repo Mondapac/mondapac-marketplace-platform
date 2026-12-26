@@ -356,6 +356,16 @@ deleted when it is used, replaced or expired (by the next draft of the Market). 
 published products per tax category are one `GROUP BY` over the published revisions of the primary
 categories asked for. Test `catalog-category-tax-rules.db-spec.ts`.
 
+`product_tax_acceptances` (tax section PR 1.5, ADR-0073 decision 8, migration
+`20261225187800_catalog_product_tax_acceptances`): an admin's decision that a product may carry
+another tax category than its category gives. Holds the product, the version it was judged on, the
+pair (`tax_category_code`, `category_tax_code`), the reason, `source` (`list` or `review`),
+`accepted_by` and `accepted_at`. A row ends once (`ended_at`, `ended_by`, `end_kind` `replaced` or
+`reopened`) and never changes after that: UPDATE is granted on those three columns only, there is no
+DELETE grant, and triggers refuse a delete, a truncate and an update of an ended row for the owner
+too. Partial unique index: one open row per product; a write ends only the row it read, so a decision made since is a conflict. Whether a product differs is stored nowhere; the
+list resolves the category values in memory and compares. Tests in `catalog-admin-products.db-spec.ts`.
+
 `product_links` (related products phase 5, migration `20261222165000_catalog_product_links`): the
 related products an admin picked for a PLATFORM product's page. `(market_id, product_id,
 linked_product_id)` is the key; `(market_id, product_id, position)` is unique and `position` is 0

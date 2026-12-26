@@ -280,7 +280,7 @@ export function VersionReview({
               canDecide={canDecide}
               csrfToken={csrfToken}
               photosMissing={photosMissing}
-              taxDiffers={read.tax?.differs ?? false}
+              taxDiffers={read.tax?.differs === true && read.tax.accepted !== true}
               taxDefaultSeen={read.tax?.categoryDefault ?? null}
               nextHref={nextHref}
             />
@@ -321,7 +321,9 @@ function TaxAgainstCategory({
     <div className="flex flex-col gap-2">
       {tax.differs ? (
         <p>
-          <Badge tone="attention">{t('differs')}</Badge>
+          <Badge tone={tax.accepted ? 'neutral' : 'attention'}>
+            {t(tax.accepted ? 'accepted' : 'differs')}
+          </Badge>
         </p>
       ) : null}
       <dl className="flex flex-col gap-1 text-sm">

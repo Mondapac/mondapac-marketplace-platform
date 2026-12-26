@@ -33,6 +33,7 @@ export interface ProductsFilterPayload {
     readonly brandState?: string;
     readonly brandTextKey?: string;
     readonly photo?: string;
+    readonly tax?: string;
   };
   readonly sort: (typeof ADMIN_PRODUCT_SORTS)[number];
   readonly direction: 'asc' | 'desc';
@@ -60,6 +61,7 @@ const FILTER_KEYS = [
   'brandState',
   'brandTextKey',
   'photo',
+  'tax',
 ] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -107,6 +109,7 @@ function parseProductsPayload(raw: unknown): Result<ProductsFilterPayload, Valid
       ...(f.brandState === null ? {} : { brandState: f.brandState }),
       ...(f.brandTextKey === null ? {} : { brandTextKey: f.brandTextKey }),
       ...(f.photo === null ? {} : { photo: f.photo }),
+      ...(f.tax === null ? {} : { tax: f.tax }),
     },
     sort,
     direction,

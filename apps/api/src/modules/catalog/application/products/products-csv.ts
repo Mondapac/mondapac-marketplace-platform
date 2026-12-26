@@ -10,6 +10,8 @@ export const EXPORT_COLUMNS = [
   'seller',
   'created',
   'tags',
+  'tax',
+  'tax-check',
 ] as const;
 export type ExportColumn = (typeof EXPORT_COLUMNS)[number];
 
@@ -28,6 +30,8 @@ export const EXPORT_HEADERS: Readonly<
   seller: 'Seller',
   created: 'Created',
   tags: 'Tags',
+  tax: 'Tax category',
+  'tax-check': 'Tax check',
 });
 
 // The formula guard, the CSV line writer and the file chunks are shared: `@mondapac/platform-import`

@@ -49,10 +49,18 @@ const settings: TaxSettings = {
 };
 const readiness: Readiness =
   variant === 'done'
-    ? { categories: { open: 0, total: 86 }, sellers: { open: 0, total: 38 } }
+    ? {
+        categories: { open: 0, total: 86 },
+        products: { open: 0, total: 0 },
+        sellers: { open: 0, total: 38 },
+      }
     : variant === 'unknown'
-      ? { categories: 'no-access', sellers: null }
-      : { categories: { open: 12, total: 86 }, sellers: { open: 2, total: 38 } };
+      ? { categories: 'no-access', products: 'no-access', sellers: null }
+      : {
+          categories: { open: 12, total: 86 },
+          products: { open: 9, total: 9 },
+          sellers: { open: 2, total: 38 },
+        };
 
 window.fetch = () =>
   Promise.resolve(new Response(JSON.stringify({ code: 'access.unavailable' }), { status: 503 }));

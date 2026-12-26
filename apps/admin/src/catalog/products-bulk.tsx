@@ -14,12 +14,16 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { listText, numberFormat } from '../shared/intl.ts';
+import { ProductsTaxDialog, type TaxDialogKind } from './products-tax-dialog.tsx';
 import {
+  ACCEPT_TAX_PERMISSION,
   definedFilters,
+  BULK_MAX_IDS,
   DELETE_PERMISSION,
   PAUSE_PERMISSION,
   RETIRE_PERMISSION,
   type OptionalColumn,
+  type ProductTax,
   type Query,
 } from './products-types.ts';
 
@@ -91,13 +95,15 @@ function bulkFailure(
  * "Bulk action"): Activate, Deactivate, Export and Delete over the ticked rows or, after "Select
  * all N products in this filter", over every product the filter matches. The button sits with the
  * page's header actions and is disabled until a row is selected; the count shows only in the open
- * menu. Deactivate and Delete ask first (Delete shows how many Offers end, from a dry run, and
+ * menu. Ticked rows whose tax differs from their category, or was accepted as different, add their
+ * own item (`ProductsTaxDialog`). Deactivate and Delete ask first (Delete shows how many Offers end, from a dry run, and
  * sends that number back as its confirmation); Export asks for the file format (CSV or XLSX) and then
  * downloads at once; Activate runs at once. Each outcome is a
  * toast with the skipped and failed counts.
  */
 export function ProductsBulk({
   selection,
+  taxOf,
   query,
   columns,
   permissionKeys,
@@ -107,6 +113,8 @@ export function ProductsBulk({
   onChanged,
 }: {
   readonly selection: BulkSelection;
+  /** The tax of a row that was shown, null when it has none to compare. */
+  readonly taxOf: (id: string) => ProductTax | null;
   readonly query: Query;
   readonly columns: readonly OptionalColumn[];
   readonly permissionKeys: readonly string[];
@@ -119,6 +127,7 @@ export function ProductsBulk({
   const t = useTranslations('catalog.products.bulk');
   const locale = useLocale();
   const [dialog, setDialog] = useState<'pause' | 'delete' | 'export' | null>(null);
+  const [taxDialog, setTaxDialog] = useState<TaxDialogKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<
     | { readonly state: 'loading' }
@@ -132,6 +141,34 @@ export function ProductsBulk({
   const canPause = permissionKeys.includes(PAUSE_PERMISSION);
   const canDelete =
     permissionKeys.includes(DELETE_PERMISSION) || permissionKeys.includes(RETIRE_PERMISSION);
+
+  // Accepting names the difference the admin saw on each row, so it takes ticked rows only: after
+  // "Select all" the item stays, off, with the reason; under a tax filter only the one it fits.
+  const canAcceptTax = permissionKeys.includes(ACCEPT_TAX_PERMISSION);
+  const taxRows = (check: 'differs' | 'accepted') =>
+    selection.allMatching
+      ? []
+      : selection.ids.flatMap((id) => {
+          const tax = taxOf(id);
+          return tax?.check === check ? [{ id, tax }] : [];
+        });
+  const taxItem = (kind: TaxDialogKind, check: 'differs' | 'accepted'): ActionMenuItem[] => {
+    const rows = taxRows(check);
+    const off = selection.allMatching && (query.filters.tax ?? check) === check;
+    return !canAcceptTax || (rows.length === 0 && !off)
+      ? []
+      : [
+          {
+            id: `tax-${kind}`,
+            label: t(`menu.tax-${kind}`),
+            description: off
+              ? t('menu.tax-tick', { max: BULK_MAX_IDS })
+              : t(`menu.tax-${kind}-help`),
+            disabled: off,
+            onSelect: () => setTaxDialog(kind),
+          },
+        ];
+  };
 
   /** Who the request is about: the ticked ids, or the tab and filters as a selector. */
   const target = () => {
@@ -327,6 +364,8 @@ export function ProductsBulk({
           },
         ]
       : []),
+    ...taxItem('accept', 'differs'),
+    ...taxItem('reopen', 'accepted'),
     {
       id: 'export',
       label: t('menu.export'),
@@ -393,6 +432,16 @@ export function ProductsBulk({
       >
         <p>{t('pause.body')}</p>
       </Dialog>
+      {taxDialog === null ? null : (
+        <ProductsTaxDialog
+          kind={taxDialog}
+          rows={taxRows(taxDialog === 'accept' ? 'differs' : 'accepted')}
+          selected={selection.ids.length}
+          csrfToken={csrfToken}
+          onClose={() => setTaxDialog(null)}
+          onChanged={onChanged}
+        />
+      )}
       <ExportDialog
         open={dialog === 'export'}
         onClose={() => setDialog(null)}

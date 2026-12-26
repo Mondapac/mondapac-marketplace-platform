@@ -104,6 +104,7 @@ const SELECTOR_KEYS = new Set([
   'brandTextKey',
   'includeSubcategories',
   'photo',
+  'tax',
 ]);
 
 /** Refusals of one product that mean "nothing to do in this state": the item is skipped. */

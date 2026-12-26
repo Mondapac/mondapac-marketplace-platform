@@ -2975,6 +2975,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'catalog.category_tax_rule_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.category_tax_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Tax section 1.5: an accepted tax difference is written once and ended once, never deleted.
+    'catalog.product_tax_acceptances': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['end_kind', 'ended_at', 'ended_by'],
+    },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],

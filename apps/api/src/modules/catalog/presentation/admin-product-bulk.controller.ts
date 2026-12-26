@@ -166,6 +166,7 @@ export class AdminProductBulkController {
   @ApiQuery({ name: 'brandState', required: false, enum: ADMIN_PRODUCT_BRAND_STATES })
   @ApiQuery({ name: 'brandTextKey', required: false })
   @ApiQuery({ name: 'photo', required: false, description: 'needs-attention' })
+  @ApiQuery({ name: 'tax', required: false, description: 'differs or accepted' })
   @ApiOkResponse({
     description:
       'text/csv; charset=utf-8 (products-<date>.csv) or ' +

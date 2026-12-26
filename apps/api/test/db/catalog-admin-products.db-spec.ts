@@ -16,6 +16,8 @@ import { simpleProductType } from '../../src/modules/catalog/domain/product-type
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
 import { PrismaCatalogWorkQueueCountReader } from '../../src/modules/catalog/infrastructure/prisma-work-queue-count.reader';
 import { PrismaAdminProductsReader } from '../../src/modules/catalog/infrastructure/prisma-admin-products.reader';
+import { PrismaCategoryTaxRuleStore } from '../../src/modules/catalog/infrastructure/prisma-category-tax-rule.store';
+import { PrismaProductTaxAcceptanceStore } from '../../src/modules/catalog/infrastructure/prisma-product-tax-acceptance.store';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
 import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
@@ -29,7 +31,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { ownerTestDatabaseUrl } from './test-database';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // `admin-products.list` on PostgreSQL, for both Market fixtures (catalog design 8.2, 9.2): the
 // tabs and their counts, the search over name and code (a LIKE wildcard typed is matched as
@@ -68,7 +70,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
     list = new AdminProductsList(gate, {
       unitOfWork: db.unitOfWork,
-      adminProductsReader: new PrismaAdminProductsReader(db.service),
+      adminProductsReader: new PrismaAdminProductsReader(db.service, policy),
       policy,
       sellerNames: { storeNames: () => Promise.resolve(storeNames) },
       pauseProbe: new ProductPauseProbe(gate),
@@ -252,6 +254,8 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     readonly pendingOnly?: boolean;
     /** A published product the admin paused (catalog design 4.1a). */
     readonly paused?: boolean;
+    /** The tax category of the revision. */
+    readonly tax?: string;
     readonly changedAt?: Temporal.Instant;
     readonly createdAt?: Temporal.Instant;
     readonly target?: typeof market;
@@ -289,7 +293,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       reverted_from_revision_id: null,
       family_revision_id: await family(target),
       definition_revision_ids: [],
-      tax_category_code: 'standard',
+      tax_category_code: options.tax ?? 'standard',
       attribute_values: '{}',
       field_provenance: null,
       sensitive: false,
@@ -317,6 +321,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         revision_id: revisionId,
         category_id: entry.id,
         position: index + 1,
+        is_primary: index === 0,
       });
     }
     for (const [index, entry] of (options.topics ?? []).entries()) {
@@ -521,7 +526,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       await offerOn(a, mine, `SKU-${uuid7().slice(-8)}`);
       await offerOn(a, seller(), `SKU-${uuid7().slice(-8)}`);
       await offerOn(a, seller(), `SKU-${uuid7().slice(-8)}`, true);
-      const reader = new PrismaAdminProductsReader(db.service);
+      const reader = new PrismaAdminProductsReader(db.service, policy);
       const wanted = [a.productId, b.productId, platform.productId, foreign.productId];
 
       const found = await run(market, () => reader.existing(market, wanted));
@@ -545,7 +550,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       const old = await make({ sellerId: mine, changedAt: T0 });
       const newer = await make({ sellerId: mine, changedAt: T0.add({ hours: 1 }) });
       const newest = await make({ sellerId: mine, changedAt: T0.add({ hours: 2 }), paused: true });
-      const reader = new PrismaAdminProductsReader(db.service);
+      const reader = new PrismaAdminProductsReader(db.service, policy);
       const filter = {
         matches: [
           { status: 'published' as const, paused: false },
@@ -559,6 +564,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         brandState: null,
         brandTextKey: null,
         photo: null,
+        tax: null,
         text: null,
         locale,
         includeSubcategories: false,
@@ -603,7 +609,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       otherBrand.productId,
       await newBrand(),
     ]);
-    const reader = new PrismaAdminProductsReader(db.service);
+    const reader = new PrismaAdminProductsReader(db.service, policy);
     const filter = {
       matches: [{ status: 'published' as const, paused: false }],
       scope: null,
@@ -614,6 +620,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       brandState: null,
       brandTextKey: null,
       photo: null,
+      tax: null,
       text: null,
       locale,
       includeSubcategories: false,
@@ -676,7 +683,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     const live = await make({ sellerId: mine });
     const paused = await make({ sellerId: mine, paused: true });
     await make({ sellerId: mine });
-    const reader = new PrismaAdminProductsReader(db.service);
+    const reader = new PrismaAdminProductsReader(db.service, policy);
     const filter = {
       matches: [{ status: 'published' as const, paused: null }],
       scope: null,
@@ -687,6 +694,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       brandState: null,
       brandTextKey: null,
       photo: null,
+      tax: null,
       text: null,
       locale,
       includeSubcategories: false,
@@ -1151,5 +1159,331 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     expect(
       (await ask({ sellerId: mine, view: 'inactive', categoryId: meat.id })).items,
     ).toHaveLength(1);
+  });
+
+  type Barrier = () => Promise<void>;
+  /** Resolves for everybody once `count` callers have arrived. */
+  function barrier(count: number): Barrier {
+    let open: () => void;
+    let waiting = count;
+    const all = new Promise<void>((resolve) => (open = resolve));
+    return () => {
+      waiting -= 1;
+      if (waiting === 0) open();
+      return all;
+    };
+  }
+
+  describe('the tax category against the category (tax section PR 1.5)', () => {
+    const codes = policy.taxCategoryCodes(market);
+    const given = codes[0]!;
+    const own = codes[1]!;
+    const third = codes[2];
+    const reason = 'Checked with the guide.';
+    let taxRules: PrismaCategoryTaxRuleStore;
+    let acceptances: PrismaProductTaxAcceptanceStore;
+    const versions = new Map<string, number>();
+
+    beforeAll(() => {
+      taxRules = new PrismaCategoryTaxRuleStore(db.service);
+      acceptances = new PrismaProductTaxAcceptanceStore(db.service);
+    });
+    // Every other test of this file runs without a rule.
+    afterAll(async () => {
+      for (const id of versions.keys()) await setRule({ id, name: '' }, null);
+    });
+
+    async function setRule(of: Category, taxCategoryCode: string | null): Promise<void> {
+      const version = versions.get(of.id) ?? 0;
+      await run(market, () =>
+        taxRules.save(market, {
+          categoryId: of.id as Id<'Category'>,
+          value: {
+            choice: taxCategoryCode === null ? 'seller-chooses' : 'tax-category',
+            taxCategoryCode,
+          },
+          expectedVersion: version,
+          reason: 'A test changes this rule.',
+          accountId: uuid7() as Id<'Account'>,
+          now: T0,
+        }),
+      );
+      versions.set(of.id, version + 1);
+    }
+    const accept = (made: Made, pair: { own: string; given: string }) =>
+      run(market, async () => {
+        const [read] = await acceptances.facts(market, [made.productId]);
+        return acceptances.accept(
+          market,
+          [
+            {
+              id: uuid7() as Id<'ProductTaxAcceptance'>,
+              productId: made.productId,
+              revisionId: made.revisionId as Id<'ProductRevision'>,
+              taxCategoryCode: pair.own,
+              categoryTaxCode: pair.given,
+              reason,
+              source: 'list',
+              replaces: read?.accepted?.id ?? null,
+            },
+          ],
+          uuid7() as Id<'Account'>,
+          T0,
+        );
+      });
+    const found = async (sellerId: string, tax: 'differs' | 'accepted') => {
+      const answer = await ask({ sellerId, view: 'all', tax });
+      expect(answer.total).toBe(answer.items.length);
+      return answer.items.map((item) => item.productId).sort();
+    };
+    const idsOf = (...made: readonly Made[]) => made.map((entry) => entry.productId).sort();
+
+    it('finds the published products whose main category gives another value now', async () => {
+      const mine = seller();
+      const ruled = await category(market, { [locale]: 'Ruled' });
+      const open = await category(market, { [locale]: 'Open' });
+      await setRule(ruled, given);
+      await setRule(open, null);
+      const at = (tax: string, categories: readonly Category[], more: Options = {}) =>
+        make({ sellerId: mine, tax, categories, ...more });
+      const differs = await at(own, [ruled]);
+      const paused = await at(own, [ruled], { paused: true });
+      const second = await at(own, [open, ruled]);
+      await at(given, [ruled]);
+      await at(own, [open]);
+      await at(own, []);
+      await at(own, [ruled], { status: 'withdrawn' });
+      await at(own, [ruled], { status: 'unpublished', pendingOnly: true });
+
+      expect(await found(mine, 'differs')).toEqual(idsOf(differs, paused));
+      expect(await found(mine, 'accepted')).toEqual([]);
+      const all = await ask({ sellerId: mine, view: 'all', tax: 'differs' });
+      expect(all.counts).toEqual({ active: 1, all: 2, inactive: 1 });
+      expect(all.items[0]!.tax).toEqual({
+        taxCategoryCode: own,
+        categoryTaxCode: given,
+        check: 'differs',
+      });
+      const rows = await ask({ sellerId: mine, view: 'all' });
+      const checks = new Map(rows.items.map((item) => [item.productId, item.tax]));
+      expect(checks.get(second.productId)).toMatchObject({ check: 'not-set' });
+      expect([...checks.values()].filter((tax) => tax === null)).toHaveLength(2);
+
+      // A rule that changes moves them at once: nothing is stored on a product.
+      await setRule(ruled, own);
+      expect(await found(mine, 'differs')).toHaveLength(1);
+      // Without any rule nothing differs: never "every product".
+      await setRule(ruled, null);
+      expect(await found(mine, 'differs')).toEqual([]);
+      expect(await found(mine, 'accepted')).toEqual([]);
+    });
+
+    it('follows the parent, and a merged category to the one its products resolve to', async () => {
+      const mine = seller();
+      const parent = await category(market, { [locale]: 'Parent' });
+      const child = await category(market, { [locale]: 'Child' });
+      const merged = await category(market, { [locale]: 'Merged' });
+      await owner.query(
+        'UPDATE catalog.platform_categories SET parent_id = $3 WHERE market_id = $1 AND id = $2',
+        [market.marketId, child.id, parent.id],
+      );
+      await owner.query(
+        `UPDATE catalog.platform_categories SET status = 'merged', merged_into_id = $3
+          WHERE market_id = $1 AND id = $2`,
+        [market.marketId, merged.id, child.id],
+      );
+      const below = await make({ sellerId: mine, tax: own, categories: [child] });
+      const moved = await make({ sellerId: mine, tax: own, categories: [merged] });
+      await setRule(parent, given);
+      expect(await found(mine, 'differs')).toEqual(idsOf(below, moved));
+      await setRule(child, own);
+      expect(await found(mine, 'differs')).toEqual([]);
+    });
+
+    it('leaves out what an admin accepted, until the product or the category has another value', async () => {
+      const mine = seller();
+      const ruled = await category(market, { [locale]: 'Accepted' });
+      await setRule(ruled, given);
+      const made = await make({ sellerId: mine, tax: own, categories: [ruled] });
+      const waiting = await make({ sellerId: mine, tax: own, categories: [ruled] });
+      await accept(made, { own, given });
+      expect(await found(mine, 'accepted')).toEqual(idsOf(made));
+      expect(await found(mine, 'differs')).toEqual(idsOf(waiting));
+
+      // The value of the category moves away and back: the acceptance is for the exact pair.
+      await setRule(ruled, own);
+      expect(await found(mine, 'accepted')).toEqual([]);
+      expect(await found(mine, 'differs')).toEqual([]);
+      await setRule(ruled, given);
+      expect(await found(mine, 'accepted')).toEqual(idsOf(made));
+      // The same when the product gets another tax category (a correction, or a new version).
+      const setTax = async (tax: string) => {
+        const revisionId = uuid7();
+        for (const [table, key, change] of [
+          ['product_revisions', 'id', { id: revisionId, tax_category_code: tax }],
+          ['product_revision_categories', 'revision_id', { revision_id: revisionId }],
+        ] as const) {
+          const row =
+            table === 'product_revisions' ? { ...change, revision_no: revisionNo++ } : change;
+          await owner.query(
+            `INSERT INTO catalog.${table}
+             SELECT (jsonb_populate_record(NULL::catalog.${table}, to_jsonb(r) || $2::jsonb)).*
+               FROM catalog.${table} r WHERE r.${key} = $1`,
+            [made.revisionId, JSON.stringify(row)],
+          );
+        }
+        await owner.query('UPDATE catalog.products SET published_revision_id = $2 WHERE id = $1', [
+          made.productId,
+          revisionId,
+        ]);
+      };
+      let revisionNo = 2;
+      await setTax(given);
+      expect(await found(mine, 'accepted')).toEqual([]);
+      expect(await found(mine, 'differs')).toEqual(idsOf(waiting));
+      await setTax(own);
+      expect(await found(mine, 'accepted')).toEqual(idsOf(made));
+      if (third !== undefined) {
+        await setRule(ruled, third);
+        expect(await found(mine, 'accepted')).toEqual([]);
+        expect(await found(mine, 'differs')).toEqual(idsOf(made, waiting));
+        await setRule(ruled, given);
+        expect(await found(mine, 'accepted')).toEqual(idsOf(made));
+      }
+      // An acceptance of another pair does not hide this one.
+      await accept(made, { own: given, given: own });
+      expect(await found(mine, 'accepted')).toEqual([]);
+      expect(await found(mine, 'differs')).toEqual(idsOf(made, waiting));
+    });
+
+    it('keeps a delisted tax category in the list, whatever was accepted for it', async () => {
+      const mine = seller();
+      const ruled = await category(market, { [locale]: 'Delisted' });
+      await setRule(ruled, given);
+      const made = await make({ sellerId: mine, tax: 'delisted', categories: [ruled] });
+      await accept(made, { own: 'delisted', given });
+      expect(await found(mine, 'differs')).toEqual(idsOf(made));
+      expect(await found(mine, 'accepted')).toEqual([]);
+      // The row and the export say the same as the filter.
+      const { items } = await ask({ sellerId: mine, view: 'all' });
+      expect(items[0]!.tax?.check).toBe('differs');
+    });
+
+    it('holds one open acceptance per product, written once and ended once', async () => {
+      const made = await make({ tax: own });
+      const rows = async () => {
+        const { rows: stored } = await owner.query<{ id: string; end_kind: string | null }>(
+          `SELECT id, end_kind FROM catalog.product_tax_acceptances
+            WHERE market_id = $1 AND product_id = $2 ORDER BY id`,
+          [market.marketId, made.productId],
+        );
+        return stored;
+      };
+      const reopen = () =>
+        run(market, () =>
+          acceptances.reopen(market, [made.productId], uuid7() as Id<'Account'>, T0),
+        );
+      await accept(made, { own, given });
+      await accept(made, { own, given });
+      expect((await rows()).map((row) => row.end_kind)).toEqual(['replaced', null]);
+      const [facts] = await run(market, () => acceptances.facts(market, [made.productId]));
+      expect(facts).toEqual({
+        productId: made.productId,
+        published: { revisionId: made.revisionId, taxCategoryCode: own, categoryId: null },
+        accepted: {
+          id: (await rows()).at(-1)!.id,
+          taxCategoryCode: own,
+          categoryTaxCode: given,
+        },
+      });
+      expect([...(await reopen()).keys()]).toEqual([made.productId]);
+      expect((await reopen()).size).toBe(0);
+      expect((await rows()).map((row) => row.end_kind)).toEqual(['replaced', 'reopened']);
+
+      const [first] = await rows();
+      const app = new Client({ connectionString: testDatabaseUrl() });
+      await app.connect();
+      const refused = async (client: Client, sql: string) =>
+        client.query(sql, [first!.id]).then(
+          () => 'accepted',
+          (error: { code?: string }) => error.code,
+        );
+      const table = 'catalog.product_tax_acceptances';
+      try {
+        const reason2 = `UPDATE ${table} SET reason = 'Another reason' WHERE id = $1`;
+        expect(await refused(app, reason2)).toBe('42501');
+        expect(await refused(app, `DELETE FROM ${table} WHERE id = $1`)).toBe('42501');
+      } finally {
+        await app.end();
+      }
+      // The owner of the table neither, once a row is ended.
+      expect(await refused(owner, `UPDATE ${table} SET ended_at = now() WHERE id = $1`)).not.toBe(
+        'accepted',
+      );
+      expect(await refused(owner, `DELETE FROM ${table} WHERE id = $1`)).not.toBe('accepted');
+    });
+
+    it('never overwrites a decision another admin made since the read', async () => {
+      const made = await Promise.all([make({ tax: own }), make({ tax: own }), make({ tax: own })]);
+      const products = made.map((entry) => entry.productId);
+      /** Reads, waits for the others to have read, then accepts. */
+      const every = (order: readonly Made[], pair: { own: string; given: string }, read: Barrier) =>
+        run(market, async () => {
+          const facts = await acceptances.facts(market, products);
+          const open = new Map(facts.map((entry) => [entry.productId, entry.accepted?.id ?? null]));
+          await read();
+          await acceptances.accept(
+            market,
+            order.map((entry) => ({
+              id: uuid7() as Id<'ProductTaxAcceptance'>,
+              productId: entry.productId,
+              revisionId: entry.revisionId as Id<'ProductRevision'>,
+              taxCategoryCode: pair.own,
+              categoryTaxCode: pair.given,
+              reason,
+              source: 'list' as const,
+              replaces: open.get(entry.productId)!,
+            })),
+            uuid7() as Id<'Account'>,
+            T0,
+          );
+        });
+      const race = async () => {
+        const read = barrier(2);
+        const outcomes = await Promise.allSettled([
+          every(made, { own, given }, read),
+          every([...made].reverse(), { own: given, given: own }, read),
+        ]);
+        const lost = outcomes.filter((outcome) => outcome.status === 'rejected');
+        expect(lost).toHaveLength(1);
+        expect(['StaleAggregateError', 'TransactionConflictError']).toContain(
+          ((lost[0] as PromiseRejectedResult).reason as Error).name,
+        );
+      };
+      const counted = async () => {
+        const { rows } = await owner.query<{ open: number; pairs: number; total: number }>(
+          `SELECT count(*) FILTER (WHERE ended_at IS NULL)::int AS open, count(*)::int AS total,
+                  count(DISTINCT tax_category_code) FILTER (WHERE ended_at IS NULL)::int AS pairs
+             FROM catalog.product_tax_acceptances WHERE product_id = ANY($1)`,
+          [products],
+        );
+        return rows[0];
+      };
+      // Without an open acceptance, then with one to replace: one of the two wins as a whole.
+      await race();
+      expect(await counted()).toEqual({ open: 3, pairs: 1, total: 3 });
+      await race();
+      expect(await counted()).toEqual({ open: 3, pairs: 1, total: 6 });
+    });
+
+    it('never reads or ends an acceptance of another Market', async () => {
+      const foreign = await make({ target: other });
+      const [facts, ended] = await run(market, async () => [
+        await acceptances.facts(market, [foreign.productId]),
+        await acceptances.reopen(market, [foreign.productId], uuid7() as Id<'Account'>, T0),
+      ]);
+      expect(facts).toEqual([]);
+      expect((ended as ReadonlyMap<string, string>).size).toBe(0);
+    });
   });
 });

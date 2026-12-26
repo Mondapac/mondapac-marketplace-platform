@@ -20,6 +20,7 @@ import {
   ADMIN_PRODUCT_BRAND_STATES,
   ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_SORTS,
+  ADMIN_PRODUCT_TAX_FILTERS,
   ADMIN_PRODUCT_VIEWS,
   AdminProductsList,
   LISTED_STATUSES,
@@ -118,6 +119,15 @@ export class AdminProductListController {
     description:
       'needs-attention: published, not paused products whose published version shows a photo ' +
       'with a quality warning (the Work queue row «Photo needs attention»).',
+  })
+  @ApiQuery({
+    name: 'tax',
+    required: false,
+    enum: ADMIN_PRODUCT_TAX_FILTERS,
+    description:
+      'differs: published products (paused ones too) whose tax category is not the one their main ' +
+      'category gives now, and no admin accepted that; accepted: the ones an admin accepted. A ' +
+      'category that gives no value differs from nothing.',
   })
   @ApiQuery({
     name: 'ids',

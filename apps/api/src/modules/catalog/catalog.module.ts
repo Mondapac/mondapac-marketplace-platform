@@ -818,6 +818,11 @@ import {
 } from './application/ports/category-tax-rule.store';
 import { PRODUCT_LINKS_STORE } from './application/ports/product-links.store';
 import { ProductLinksRead } from './application/use-cases/product-links-read.use-case';
+import { PRODUCT_TAX_ACCEPTANCE_STORE } from './application/ports/product-tax-acceptance.store';
+import { ProductTaxDifferenceAccept } from './application/use-cases/product-tax-difference-accept.use-case';
+import { ProductTaxDifferenceReopen } from './application/use-cases/product-tax-difference-reopen.use-case';
+import { ProductTaxReadiness } from './application/use-cases/product-tax-readiness.use-case';
+import { AdminProductTaxDifferenceController } from './presentation/product-tax-difference.controller';
 import { ProductLinksSet } from './application/use-cases/product-links-set.use-case';
 import { PickedProductsQuery } from './application/use-cases/picked-products.use-case';
 import { PickedProductsSystemQuery } from './application/use-cases/picked-products-system.use-case';
@@ -1175,6 +1180,7 @@ const PORT = {
   ageRules: CATEGORY_AGE_RULE_STORE,
   presets: CATEGORY_ALLERGEN_PRESET_STORE,
   taxRules: CATEGORY_TAX_RULE_STORE,
+  taxAcceptances: PRODUCT_TAX_ACCEPTANCE_STORE,
   taxProbe: CategoryTaxManageProbe,
   secondAdmin: TAX_SECOND_ADMIN,
   links: PRODUCT_LINKS_STORE,
@@ -1597,6 +1603,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     AdminCategoryTaxReadinessController,
     AdminCategoryTaxRuleController,
     AdminProductLinksController,
+    AdminProductTaxDifferenceController,
     FoodBarcodeController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
@@ -1866,6 +1873,27 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       store: true,
       taxRules: true,
       policy: true,
+    }),
+    useCaseProvider(ProductTaxReadiness, {
+      unitOfWork: true,
+      adminProductsReader: true,
+      policy: true,
+    }),
+    useCaseProvider(ProductTaxDifferenceAccept, {
+      unitOfWork: true,
+      treeReader: true,
+      taxRules: true,
+      taxAcceptances: true,
+      policy: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(ProductTaxDifferenceReopen, {
+      unitOfWork: true,
+      taxAcceptances: true,
+      audit: true,
+      clock: true,
     }),
     useCaseProvider(CategoryTaxRuleHistory, { unitOfWork: true, taxRules: true, actors: true }),
     useCaseProvider(ProductLinksRead, {
@@ -4286,6 +4314,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       treeReader: true,
       taxRules: true,
+      taxAcceptances: true,
+      ids: true,
       outbox: true,
       clock: true,
       offerFinder: true,
@@ -4315,6 +4345,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       treeReader: true,
       taxRules: true,
+      taxAcceptances: true,
     }),
     useCaseProvider(OwnProductCreate, {
       unitOfWork: true,

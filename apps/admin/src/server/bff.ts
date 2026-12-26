@@ -176,9 +176,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'wallet/admin/settings',
     // The Market's tax rates and their versions (tax), read again after a change.
     'tax/admin/rate-versions',
-    // The Tax settings page (settings) and the two counts of its readiness list (catalog, sellers).
+    // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
     'catalog/admin/category-tax/readiness',
+    'catalog/admin/product-tax-differences/readiness',
     'sellers/admin/tax/readiness',
     // The caps on seller refunds (ordering): the Market default, and one seller's (query: `sellerId`).
     'ordering/admin/refund-limits',
@@ -1008,6 +1009,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Bulk action menu of the product list (catalog): Activate, Deactivate and Delete over
     // the chosen products (at most 200 ids) or the whole filter; the body is capped at 16 KB.
     'catalog/admin/products/bulk',
+    // Accept that products differ from their category's tax, and take that back (at most 200 ids).
+    'catalog/admin/product-tax-differences/accept',
+    'catalog/admin/product-tax-differences/reopen',
     // Import products (catalog): the checked file, as base64 in a JSON body (the one path with a
     // larger body cap, see UPLOAD_PATH).
     'catalog/admin/platform-imports',
@@ -3037,6 +3041,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'brandState',
     'brandTextKey',
     'photo',
+    'tax',
     'ids',
     'sort',
     'direction',
@@ -3081,6 +3086,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'brandState',
     'brandTextKey',
     'photo',
+    'tax',
   ],
   // The view, search, filters and page mode of the Payouts super list (the API validates them).
   'commission-payouts/admin/payouts': [
@@ -4761,6 +4767,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     brandState: /^(none|unlinked)$/,
     brandTextKey: BRAND_NAME_KEY,
     photo: /^needs-attention$/,
+    tax: /^(differs|accepted)$/,
     // The names and photos of products a form holds.
     ids: LOOKUP_IDS,
     sort: /^(name|updated|created)$/,
@@ -4785,7 +4792,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'catalog/admin/products/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(code|offers|updated|type|scope|seller|created|tags)(,(code|offers|updated|type|scope|seller|created|tags)){0,7}$/,
+      /^(code|offers|updated|type|scope|seller|created|tags|tax|tax-check)(,(code|offers|updated|type|scope|seller|created|tags|tax|tax-check)){0,9}$/,
     // At most 200 product ids, the cap of the bulk action.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(active|all|inactive)$/,
@@ -4798,6 +4805,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     brandState: /^(none|unlinked)$/,
     brandTextKey: BRAND_NAME_KEY,
     photo: /^needs-attention$/,
+    tax: /^(differs|accepted)$/,
   },
   'catalog/admin/offer-changes': {
     afterId: UUID,

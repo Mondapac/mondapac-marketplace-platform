@@ -622,6 +622,30 @@ export const PlatformCategoryAllergenPresetChangedAudit = defineAuditAction({
   after: { containsCount: auditField.integer(), mayContainCount: auditField.integer() },
 });
 
+/**
+ * An admin accepted that a product carries another tax category than its category gives (ADR-0073
+ * decision 8; tax section PR 1.5), in the Products list; one accepted with the approval of a version
+ * is on its decision. The row of `catalog.product_tax_acceptances` holds the two tax category codes
+ * and the reason.
+ */
+export const ProductTaxDifferenceAcceptedAudit = defineAuditAction({
+  action: 'catalog.product.tax-difference-accepted',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    acceptanceId: auditField.id(),
+    reasonGiven: auditField.boolean(),
+  },
+});
+
+/** An admin took an accepted tax difference back: the product shows as different again. */
+export const ProductTaxDifferenceReopenedAudit = defineAuditAction({
+  action: 'catalog.product.tax-difference-reopened',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: { acceptanceId: auditField.id() },
+});
+
 const TAX_RULE_SNAPSHOT = {
   choice: auditField.enumOf(TAX_RULE_CHOICES),
   version: auditField.integer(),
@@ -1640,6 +1664,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryAllergenPresetChangedAudit,
   PlatformCategoryTaxRuleChangedAudit,
   ProductLinksChangedAudit,
+  ProductTaxDifferenceAcceptedAudit,
+  ProductTaxDifferenceReopenedAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,
   ProductImageStudioReprocessAudit,
