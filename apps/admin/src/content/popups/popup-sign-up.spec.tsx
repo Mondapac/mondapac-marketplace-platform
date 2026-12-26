@@ -123,7 +123,7 @@ describe('a sign-up form in the editor', () => {
     press('Continue');
 
     expect(screen.getByText(/Popup window, sign-up form/u)).toBeTruthy();
-    expect(screen.getByText('The buyer site does not show sign-up forms yet')).toBeTruthy();
+    expect(screen.queryByText(/does not show sign-up forms yet/u)).toBeNull();
     // The site has its own button, and there is no picture, small line or offer to choose.
     for (const label of ['Button label', 'Small line above the headline', 'Upload a picture']) {
       expect(screen.queryByLabelText(new RegExp(`^${label}`, 'u'))).toBeNull();
@@ -182,6 +182,14 @@ describe('a sign-up form in the editor', () => {
     await waitFor(() => expect(sent('PUT')).toBeDefined());
     expect(sent('PUT')).toMatchObject({ endsAt: '2027-07-01T00:00:00.000Z' });
     expect(sent('PUT')).not.toHaveProperty('noEnd');
+  });
+
+  it('keeps the start when its end is still ahead', () => {
+    vi.useFakeTimers({ now: new Date('2027-01-10T00:00:00Z'), toFake: ['Date'] });
+    editor(detail());
+    fireEvent.click(screen.getByRole('switch', { name: /^No end date/u }));
+    expect(screen.getByLabelText<HTMLInputElement>('Starts').value).toBe('2026-12-25T10:00');
+    expect(screen.getByLabelText<HTMLInputElement>('Ends').value).toBe('2027-01-24T10:00');
   });
 
   it('marks what cannot be saved in its own sections', () => {
@@ -258,20 +266,59 @@ describe('a sign-up form in the review', () => {
     expect(dialog.getByText('From page 2 of the visit, at once')).toBeTruthy();
     expect(dialog.getByText('From page 3 of the visit, after 5 seconds')).toBeTruthy();
     expect(dialog.getByText('No end date')).toBeTruthy();
-    // The API would refuse it, so the button is off and says why.
-    expect(dialog.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).toBe(
-      'true',
+    // It can be approved, and says what has to be in place first.
+    expect(
+      dialog.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled'),
+    ).toBeNull();
+    expect(dialog.getByText(/Check that bot protection is on/u)).toBeTruthy();
+    expect(dialog.getByRole('checkbox')).toBeTruthy();
+  });
+
+  it('cannot be approved, and says why, while the Market has sign-up forms turned off', () => {
+    const onDone = vi.fn();
+    show(
+      <PopupReviewDialog
+        open
+        popup={detail({ signUpForms: false })}
+        zone={ZONE}
+        categories={{ rowOf: () => null, pathOf: () => [] } as never}
+        marketId="AU"
+        csrfToken="csrf-1"
+        onClose={() => {}}
+        onDone={onDone}
+        onStale={() => {}}
+      />,
     );
-    expect(dialog.getByText(/cannot be approved before its next update/u)).toBeTruthy();
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Sign-up forms are turned off in this Market')).toBeTruthy();
+    const approve = dialog.getByRole('button', { name: 'Approve' });
+    expect(approve.getAttribute('aria-disabled')).toBe('true');
+    const why = document.getElementById(approve.getAttribute('aria-describedby') ?? '');
+    expect(why?.textContent).toMatch(/^Approve is off because sign-up forms are turned off/u);
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(approve);
+    expect(sent('POST')).toBeUndefined();
+  });
+
+  it('tells the editor of a form that the Market has them turned off', () => {
+    editor(detail({ signUpForms: false, pending: false }));
+    expect(screen.getByText(/It can be approved after the technical team/u)).toBeTruthy();
+    cleanup();
+    editor(detail({ signUpForms: false, live: version({ id: 'v1', versionNo: 1 }) }));
+    expect(screen.getByText(/Guests do not see this form now/u)).toBeTruthy();
+    cleanup();
+    editor(detail({ signUpForms: true }));
+    expect(screen.queryByText(/turned off in this Market/u)).toBeNull();
   });
 
   it('says that the site cannot show it yet when an approval is refused for that', () => {
-    const refused = (path: string): ApiFailure => ({
+    const refused = (path: string, code = 'not-served'): ApiFailure => ({
       status: 409,
       code: 'storefront.popup-target-not-served',
-      details: { fields: [{ path, code: 'not-served' }] },
+      details: { fields: [{ path, code }] },
     });
     expect(messageOf(refused('content.layout'))).toBe('sign-up-not-served');
+    expect(messageOf(refused('content.layout', 'switched-off'))).toBe('sign-up-off');
     expect(messageOf(refused('targeting.areas[0]'))).toBe('target-not-served');
   });
 });

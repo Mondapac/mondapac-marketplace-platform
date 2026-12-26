@@ -4,13 +4,15 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import type { MakeRedeemedReward } from '../application/use-cases/make-redeemed-reward.use-case';
 import type { FinishRedemptions } from '../application/use-cases/finish-redemptions.use-case';
 import { RewardRequested } from '../domain/events';
-import type { MembershipsRewardsFacade } from '../../memberships';
+import type { BuyerLevel, MembershipsRewardsFacade } from '../../memberships';
 import type { JobContext } from '../../../platform/scheduler/job-registry';
 import { redemptionJobs } from '../presentation/jobs/redemption.jobs';
 import { redemptionSubscriptions } from '../presentation/subscribers/redemption.subscriptions';
 import { FacadeBuyerChecks } from './facade-buyer-checks';
 import { FacadeCreditRewardMaker } from './facade-credit-reward-maker';
+import { FacadeBuyerPlans } from './facade-buyer-plans';
 import { FacadePlanRewardMaker } from './facade-plan-reward-maker';
+import { LateBoundBuyerPlans } from './late-bound-buyer-plans';
 
 // The edges of turning points into a reward (marketing PR 6.3): the wallet, the checks at the other
 // modules, the event and the job.
@@ -162,6 +164,7 @@ describe.each([
         asked.push(planIds);
         return Promise.resolve([false, true]);
       },
+      ownPlanNames: () => Promise.resolve([]),
       givePlanMonths: (_context, order) => {
         asked.push(order);
         return Promise.resolve(answer);
@@ -192,6 +195,33 @@ describe.each([
       answer = err({ retry, code: 'memberships.paused' });
       expect(await maker.make(context, order)).toEqual(answer);
     }
+  });
+
+  it('takes the level of a buyer and the names of plans from memberships', async () => {
+    const GOLD = uuid<'MembershipPlan'>(6);
+    let level: unknown;
+    const named = [{ id: GOLD, names: { en: 'Gold' }, tone: 'gold' as const }];
+    const plans = new FacadeBuyerPlans(
+      { buyerLevel: () => Promise.resolve(level as BuyerLevel) },
+      { ownPlanNames: () => Promise.resolve(named) },
+    );
+    for (const [said, plan] of [
+      [{ state: 'known', planRef: { id: GOLD } }, GOLD],
+      [{ state: 'none' }, null],
+      [{ state: 'unknown' }, 'unknown'],
+    ]) {
+      level = said;
+      expect(await plans.planNow(context, BUYER)).toBe(plan);
+    }
+    expect(await plans.named(context, [GOLD])).toEqual(named);
+    // Until it is bound, nothing is known.
+    const late = new LateBoundBuyerPlans();
+    expect(await late.planNow(context, BUYER)).toBe('unknown');
+    expect(await late.named(context, [GOLD])).toEqual([]);
+    level = { state: 'known', planRef: { id: GOLD } };
+    late.bind(plans);
+    expect(await late.planNow(context, BUYER)).toBe(GOLD);
+    expect(await late.named(context, [GOLD])).toEqual(named);
   });
 
   it('makes the reward the event names, and fails a delivery or a run that was refused', async () => {

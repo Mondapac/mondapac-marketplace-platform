@@ -59,6 +59,17 @@ export type IdentityMail =
       readonly requestedAt: Temporal.Instant;
     }
   | {
+      /**
+       * The six-digit code of seller sign-up (ADR-0071 decision 6): the same mail for every address,
+       * so it never says whether an account exists. The code is in the body only; no link.
+       */
+      readonly template: 'seller-sign-up-code';
+      readonly population: 'seller';
+      readonly code: string;
+      readonly lifetimeMinutes: number;
+      readonly requestedAt: Temporal.Instant;
+    }
+  | {
       /** The code that confirms a buyer before store credit is spent (marketing 3.1e). */
       readonly template: 'credit-confirmation-code';
       readonly population: 'customer';

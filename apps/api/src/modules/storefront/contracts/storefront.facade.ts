@@ -36,6 +36,8 @@ export interface LiveShowcase {
 export interface LivePopup {
   readonly id: Id<'StorefrontPopup'>;
   readonly versionNo: number;
+  /** Whether that version is a sign-up form (guest sign-up PR 1.2). */
+  readonly signUpForm: boolean;
 }
 
 /**

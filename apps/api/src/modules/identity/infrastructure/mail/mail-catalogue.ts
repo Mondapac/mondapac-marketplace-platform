@@ -1,12 +1,20 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
+import { fingerprintOf } from '@mondapac/translation-kit';
 import { composeInForce } from '../../../../platform/mail/texts/compose-in-force';
-import { isValuePart, keepsSlots, partKey } from '../../../../platform/mail/texts/compose-mail';
+import {
+  isValuePart,
+  keepsSlots,
+  mailKey,
+  partKey,
+  type PartTexts,
+} from '../../../../platform/mail/texts/compose-mail';
 import { EDITABLE_MAIL_IDS } from '../../../../platform/mail/texts/edited-text';
 import type { MailPart } from '../../../../platform/mail/texts/mail-parts';
 import {
-  mailKeysOfStates,
+  mailTextsOf,
   registeredMailId,
+  stateIdsOf,
   TYPED_MAILS,
   type RegisteredMailId,
   type TypedMailId,
@@ -121,6 +129,10 @@ export const MAIL_KEYS = [
   'identity.mail.seller-reinstated.seller.heading',
   'identity.mail.seller-reinstated.seller.body',
   'identity.mail.seller-reinstated.seller.action',
+  'identity.mail.seller-sign-up-code.seller.subject',
+  'identity.mail.seller-sign-up-code.seller.heading',
+  'identity.mail.seller-sign-up-code.seller.body',
+  'identity.mail.seller-sign-up-code.seller.details',
   'identity.mail.common.account-line.seller',
   'identity.mail.common.account-line.admin',
   'identity.mail.common.account-line.agent',
@@ -140,9 +152,16 @@ const TYPED_IDS = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter((id) =>
 );
 /** Their parts with the translation key of each, in every state of the mail. */
 const KEYED_PARTS = TYPED_IDS.flatMap((id) =>
-  mailKeysOfStates(id).flatMap((mail) =>
-    TYPED_MAILS[id].parts.map((part: MailPart) => ({ key: partKey(mail, part), part })),
+  stateIdsOf(id).flatMap((stateId) =>
+    mailTextsOf(id, stateId)!.parts.map((part: MailPart) => ({
+      key: partKey(mailKey(id, stateId), part),
+      part,
+    })),
   ),
+);
+/** A catalogue is written for the words in the code: an edited sentence has no translation in it. */
+const CATALOGUE_FOLLOWS: PartTexts = Object.fromEntries(
+  KEYED_PARTS.map(({ key, part }) => [key, fingerprintOf(part.text)]),
 );
 
 const isTypedMail = (id: RegisteredMailId): id is TypedMailId => Object.hasOwn(TYPED_MAILS, id);
@@ -255,9 +274,14 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       );
     }
     const values = this.valuesOf(market, locale, mail);
-    return isTypedMail(id)
-      ? this.composeTyped(market, id, values)
+    const composed = isTypedMail(id)
+      ? await this.composeTyped(market, id, values)
       : this.composePlain(market, id, mail, values);
+    // A subject is shown in notifications and lists.
+    if ('code' in mail && composed.subject.includes(mail.code)) {
+      throw new Error('a code mail puts the code in its subject');
+    }
+    return composed;
   }
 
   /**
@@ -281,14 +305,12 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       id,
       null,
       values,
-      defaultLocale === CODE_LANGUAGE ? undefined : this.catalogueOf(market.marketId),
+      defaultLocale === CODE_LANGUAGE
+        ? undefined
+        : { messages: this.catalogueOf(market.marketId), follows: CATALOGUE_FOLLOWS },
       // A mail nobody can edit does not wait for the store: a sign-in code is asked for by somebody who waits.
       EDITABLE_MAIL_IDS.includes(id) ? await this.mailTexts.inForce(market) : NO_EDITED_TEXTS,
     );
-    const { code } = values;
-    if (code !== undefined && composed.subject.includes(code)) {
-      throw new Error('a code mail puts the code in its subject');
-    }
     const { subject, text, document } = composed;
     return { mail: id, subject, text, document, family: composed.family as IdentityMailFamily };
   }
@@ -366,13 +388,16 @@ export class CatalogueMailComposer implements IdentityMailComposer {
         ? `body.${mail.change}`
         : 'body';
     // E13 and the factor notice have no button: "if this wasn't you" in place of "ignore this".
-    // E6 (suspended) has none either: the seller cannot sign in while suspended.
+    // E6 (suspended) has none either: the seller cannot sign in while suspended. A code mail has the
+    // code under its body, and never a link.
     const action =
-      notice || mail.template === 'seller-suspended'
-        ? []
-        : [
-            `${line(key(noApproval ? 'action.no-approval' : 'action'))}: ${(mail as { url: string }).url}`,
-          ];
+      mail.template === 'seller-sign-up-code'
+        ? [mail.code, line(key('details'))]
+        : notice || mail.template === 'seller-suspended'
+          ? []
+          : [
+              `${line(key(noApproval ? 'action.no-approval' : 'action'))}: ${(mail as { url: string }).url}`,
+            ];
     // E3 and the decision mails E4 to E7 answer no request of the reader, so "ignore this" does
     // not fit them (identity design 8.7; `ux.md` 3.4).
     const closing: MailKey[] = notice

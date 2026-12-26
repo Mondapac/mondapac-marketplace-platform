@@ -113,4 +113,22 @@ export class PrismaReportingChangesReader implements ReportingChangesReader {
       paid: row._max.confirmedAt !== null,
     }));
   }
+
+  async firstOrdersPaidBefore(
+    market: MarketContext,
+    accountIds: readonly Id<'Account'>[],
+    before: Temporal.Instant,
+  ): Promise<Id<'Account'>[]> {
+    // One row per buyer, by its primary key (market_id, tenant_id, account_id).
+    const rows = await this.prisma.tx(market).orderingBuyerFirstOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        accountId: { in: [...accountIds] },
+        firstOrderAt: { lt: toDate(before) },
+      },
+      select: { accountId: true },
+    });
+    return rows.map((row) => row.accountId as Id<'Account'>);
+  }
 }

@@ -3,6 +3,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   AdminKpiReader,
   DailyTotals,
+  SellerGoods,
   SellerTotals,
   CategoryTotals,
 } from '../application/ports/admin-kpi-reader';
@@ -190,6 +191,41 @@ export class PrismaAdminKpiReader implements AdminKpiReader {
       having: { ordersPaid: { _sum: { gt: 0 } } },
     });
     return groups.length;
+  }
+
+  async salesBySeller(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+  ): Promise<SellerGoods[]> {
+    const groups = await this.prisma.tx(market).reportingDailySellerSales.groupBy({
+      by: ['sellerId'],
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        marketDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+      },
+      _sum: { ordersPaid: true, goodsAmount: true },
+    });
+    return groups.map(({ sellerId, _sum }) => ({
+      sellerId,
+      ordersPaid: _sum.ordersPaid ?? 0,
+      goodsAmount: _sum.goodsAmount ?? 0n,
+    }));
+  }
+
+  async hasPaidOrder(market: MarketContext, currency: string): Promise<boolean> {
+    const row = await this.prisma.tx(market).reportingDailySellerSales.findFirst({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        ordersPaid: { gt: 0 },
+      },
+      select: { sellerId: true },
+    });
+    return row !== null;
   }
 
   async topSellers(

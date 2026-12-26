@@ -95,5 +95,9 @@
   "identity.mail.common.account-line.agent": "This email is about your Mondapac agent account.",
   "identity.mail.common.ignore": "If you didn't ask for this, you can ignore this email.",
   "identity.mail.common.not-you": "If this wasn't you, reset your password from the sign-in page straight away.",
+  "identity.mail.seller-sign-up-code.seller.subject": "Your Mondapac seller sign-up code",
+  "identity.mail.seller-sign-up-code.seller.heading": "Confirm your email",
+  "identity.mail.seller-sign-up-code.seller.body": "Enter this code on the Mondapac page where you are creating your seller account:",
+  "identity.mail.seller-sign-up-code.seller.details": "The code works for {duration} and only in the browser you started in. It was requested on {time}. Never share it: Mondapac will never ask you for it.",
   "identity.mail.common.footer": "This is an automatic message from Mondapac. Replies are not read."
 }

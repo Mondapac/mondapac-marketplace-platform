@@ -71,6 +71,9 @@ export interface NotificationsPolicy {
 
   /** The Market's automatic email settings; null when it configures none (no automatic email). */
   automaticMails(market: MarketContext): AutomaticMailSettings | null;
+
+  /** Whether an admin may put an edited text of an email in force; off unless the Market says so. */
+  isMailTextEditingOn(market: MarketContext): boolean;
 }
 
 /** The welcome, coupon-ending and win-back email settings of a Market (marketing plan PR 5.4). */

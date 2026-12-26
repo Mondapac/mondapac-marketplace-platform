@@ -1,5 +1,4 @@
-// The customer's order mails, cart reminders and review requests, as typed parts (email texts plan
-// PR 0.1): what the buyer receives is pinned byte by byte, in English and, right to left, in Persian.
+// The customer's mails with typed parts (email texts plan PRs 0.1 and 0.3): what the buyer receives is pinned byte by byte, in English and, right to left, in Persian.
 //
 // The snapshot holds the subject, the plain text, the parts the layout shows and the SHA-256 of the
 // HTML. It was made against the mails of main before the change: the English ones and every subject
@@ -8,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Money } from '@mondapac/shared-kernel';
+import { Temporal, type Id, type Money } from '@mondapac/shared-kernel';
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   itemUnavailableRefundMail,
@@ -20,19 +19,26 @@ import {
   orderRefundedMail,
   orderShippedMail,
 } from '../src/modules/notifications/application/customer-order-mail';
+import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
+import type { NoticeChange, NoticeReward } from '../src/modules/loyalty';
 import {
   messageOf,
   renderMail,
   type TypedMail,
 } from '../src/modules/notifications/application/typed-mail';
 import { renderTemplate } from '../src/modules/notifications/domain/message-templates';
+import { AUSPOST_TRACKING_URL } from '../src/modules/shipping/infrastructure/auspost-carrier';
+import { DOORDASH_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/doordash-drive-carrier';
+import { UBER_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/uber-direct-carrier';
+import { ZOOM2U_TRACKING_HOSTS } from '../src/modules/shipping/infrastructure/zoom2u-carrier';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import { readMailText } from '../src/platform/mail/layout/mail-document';
 import type { MailMessage, OutgoingMail } from '../src/platform/mail/mail-transport';
 import { MAIL_KEY_MOVES } from '../src/platform/mail/texts/body-carry-over';
-import { withFooterLines } from '../src/platform/mail/texts/compose-mail';
+import { type FollowedTexts, withFooterLines } from '../src/platform/mail/texts/compose-mail';
 import { NO_EDITED_TEXTS } from '../src/platform/mail/texts/mail-texts-in-force';
-import { TYPED_MAILS } from '../src/platform/mail/texts/mail-registry';
+import { TRANSLATED_MAILS } from '../src/platform/mail/texts/mail-registry';
+import { followingDefaults } from './support/followed-texts';
 
 const fixture = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'buyer-mail-bodies-fa.json'), 'utf8'),
@@ -57,7 +63,87 @@ const LINES = [
   { name: 'زعفران <b> & "x"', quantity: 2 },
 ];
 
-function mails(translated?: Record<string, string>): Readonly<Record<string, TypedMail>> {
+const reward = (benefit: NoticeReward['benefit'], over: Partial<NoticeReward> = {}) => ({
+  id: 'r' as Id<'LoyaltyReward'>,
+  on: true,
+  points: 500,
+  perMonth: null,
+  perYear: null,
+  benefit,
+  ...over,
+});
+const worse = (before: NoticeReward, after: Partial<NoticeReward>): NoticeChange => ({
+  kind: 'REWARD_WORSE',
+  before,
+  after: { ...before, ...after },
+});
+const COUPON = reward({ kind: 'COUPON', amountMinor: 500n, minSpendMinor: 4000n, days: 30 });
+const DELIVERY = reward({ kind: 'FREE_DELIVERY', minSpendMinor: 0n, days: 30 });
+const planOf = (planId: string, months: number, freeDeliveriesPerMonth: number | null) =>
+  ({
+    kind: 'PLAN',
+    planId: planId as Id<'MembershipPlan'>,
+    months,
+    freeDeliveriesPerMonth,
+  }) as const;
+const RATE = {
+  kind: 'RATE',
+  planId: 'gold',
+  otherPlanIds: [],
+  fromMinor: 0n,
+  belowMinor: null,
+  before: 200,
+  after: 175,
+} as const satisfies NoticeChange;
+
+/** Every row of the points mail: short and long labels, facts and sentences, beside each other. */
+const ALL_CHANGES: readonly NoticeChange[] = [
+  RATE,
+  { ...RATE, planId: 'retired', after: 100 },
+  { ...RATE, planId: null },
+  { ...RATE, planId: null, otherPlanIds: ['silver', 'retired'], belowMinor: 15000n },
+  { ...RATE, fromMinor: 15000n },
+  { ...RATE, fromMinor: 5000n, belowMinor: 15000n },
+  worse(COUPON, {
+    points: 600,
+    benefit: { kind: 'COUPON', amountMinor: 400n, minSpendMinor: 0n, days: 14 },
+  }),
+  worse(DELIVERY, { perMonth: 1, perYear: 6 }),
+  worse(DELIVERY, { benefit: { kind: 'FREE_DELIVERY', minSpendMinor: 3000n, days: 30 } }),
+  worse(reward(planOf('gold', 2, 3)), {
+    perMonth: 2,
+    perYear: 1,
+    benefit: planOf('gold', 2, 1),
+  }),
+  worse(reward(planOf('gold', 2, 3)), { benefit: planOf('silver', 1, null) }),
+  { kind: 'REWARD_REMOVED', reward: reward({ kind: 'STORE_CREDIT', amountMinor: 500n }) },
+  { kind: 'REWARD_REMOVED', reward: DELIVERY },
+  { kind: 'LIFE', before: 12, after: 9 },
+  { kind: 'LIFE', before: 12, after: 1 },
+];
+
+const pointsMail = (changes: readonly NoticeChange[], translated: FollowedTexts | undefined) =>
+  pointsChangeMail({
+    notice: {
+      version: 2,
+      startsAt: Temporal.Instant.from('2027-02-25T13:00:00Z'),
+      timeZone: 'Australia/Sydney',
+      currency: 'AUD',
+      pointsName: 'Mondapoint',
+      changes,
+      planNames: new Map([
+        ['silver', 'Silver'],
+        ['gold', 'Gold'],
+      ]),
+    },
+    pointsUrl: `${SITE}/account/rewards`,
+    locale: 'en-AU',
+    translated,
+    edited: NO_EDITED_TEXTS,
+  });
+
+function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMail>> {
+  const translated = texts === undefined ? undefined : followingDefaults(texts);
   const order = {
     reference: 'MP-24F7-K9Q2',
     orderUrl: `${SITE}/account/orders/1`,
@@ -78,6 +164,16 @@ function mails(translated?: Record<string, string>): Readonly<Record<string, Typ
     renderMail(
       `notifications.${id}`,
       { reviewsUrl: `${SITE}/account/reviews` },
+      translated,
+      NO_EDITED_TEXTS,
+    );
+  const shopUrl = `${SITE}/`;
+  const rewardsUrl = `${SITE}/account/rewards`;
+  const endsAt = 'Sunday 3 January 2027 at 11:59 pm AEST';
+  const offer = (limits: Record<string, string>) =>
+    renderMail(
+      'notifications.welcome-offer',
+      { shopUrl, discount: '10%', ...limits },
       translated,
       NO_EDITED_TEXTS,
     );
@@ -122,13 +218,33 @@ function mails(translated?: Record<string, string>): Readonly<Record<string, Typ
     'cart-reminder-second': reminder('cart-reminder-second'),
     'review-request-first': review('review-request-first'),
     'review-request-second': review('review-request-second'),
+    welcome: renderMail('notifications.welcome', { shopUrl }, translated, NO_EDITED_TEXTS),
+    'welcome-offer': offer({ minimum: '$30.00', cap: '$15.00' }),
+    'welcome-offer:minimum': offer({ minimum: '$30.00' }),
+    'welcome-offer:cap': offer({ cap: '$15.00' }),
+    'welcome-offer:no-limits': offer({}),
+    'coupon-ending': renderMail(
+      'notifications.coupon-ending',
+      { rewardsUrl, endsAt },
+      translated,
+      NO_EDITED_TEXTS,
+    ),
+    'coupons-ending': renderMail(
+      'notifications.coupons-ending',
+      { rewardsUrl, endsAt, count: '3' },
+      translated,
+      NO_EDITED_TEXTS,
+    ),
+    'win-back': renderMail('notifications.win-back', { shopUrl }, translated, NO_EDITED_TEXTS),
+    'points-change': pointsMail(ALL_CHANGES, translated),
+    'points-change:one-row': pointsMail([RATE], translated),
   };
 }
 
 function messageFor(mail: TypedMail, texts?: Record<string, string>): MailMessage {
   const own = messageOf(
     mail,
-    texts === undefined ? undefined : { language: 'fa', messages: texts },
+    texts === undefined ? undefined : { language: 'fa', ...followingDefaults(texts) },
   );
   const message = {
     ...own,
@@ -171,6 +287,7 @@ async function layOut(message: MailMessage): Promise<OutgoingMail> {
       supportEmail: 's@x.test',
       companyLine: 'C',
       linkOrigins: [SITE],
+      trackingHosts: ['t.example'],
     }),
   ).send(message);
   return sent[0]!;
@@ -190,9 +307,23 @@ const pinned = async (message: MailMessage) => {
   };
 };
 
-it('covers every mail of notifications with typed parts', () => {
+it("lets the shipped mail link to the tracking page of each of the Market's fleets", () => {
+  const { mailLayout } = JSON.parse(
+    readFileSync(join(__dirname, '../../../config/markets/AU.json'), 'utf8'),
+  ) as { mailLayout: { trackingHosts: string[] } };
+  expect(mailLayout.trackingHosts).toEqual(
+    expect.arrayContaining([
+      new URL(AUSPOST_TRACKING_URL('AP1')).hostname,
+      DOORDASH_TRACKING_HOSTS.exact,
+      UBER_TRACKING_HOSTS.exact,
+      ZOOM2U_TRACKING_HOSTS.exact,
+    ]),
+  );
+});
+
+it('covers every translated mail of notifications with typed parts', () => {
   expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(
-    new Set(Object.keys(TYPED_MAILS).filter((id) => id.startsWith('notifications.'))),
+    new Set(Object.keys(TRANSLATED_MAILS).filter((id) => id.startsWith('notifications.'))),
   );
 });
 
@@ -206,7 +337,16 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     expect(document).toBeDefined();
     const { family, subject, text } = message;
     expect(document!.body).toBe(readMailText(text, family, subject).body);
-    expect(await layOut({ ...message, document })).toEqual(await layOut(message));
+    const typed = await layOut({ ...message, document });
+    const read = await layOut(message);
+    expect(typed.text).toBe(read.text);
+    // Only a typed part may link to a delivery company; a text that is read never does.
+    if (document!.actions.some(({ tracking }) => tracking)) {
+      expect(typed.html).toContain('href="https://t.example/x"');
+      expect(read.html).not.toContain('href="https://t.example/x"');
+    } else {
+      expect(typed.html).toBe(read.html);
+    }
   });
 });
 

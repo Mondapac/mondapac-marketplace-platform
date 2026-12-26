@@ -21,10 +21,17 @@ import { PausePromotion } from '../../src/modules/promotions/application/use-cas
 import { ViewAutomaticDiscount } from '../../src/modules/promotions/application/use-cases/view-automatic-discount.use-case';
 import { saleUnitKeyOf } from '../../src/modules/promotions/contracts/promotions.facade';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
+import { ChangeOwnAmounts } from '../../src/modules/promotions/application/use-cases/change-own-amounts.use-case';
+import { MAX_BULK_AMOUNTS } from '../../src/modules/promotions/application/own-amount-list-flow';
+import { PROMOTIONS_AUDIT_ACTIONS } from '../../src/modules/promotions/domain/audit';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
+import { ExceljsSheetWriter } from '../../src/platform/list-export';
+import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { ListSellerCampaigns } from '../../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { SetCoFundingOptIn } from '../../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
-import { SetFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-free-shipping-threshold.use-case';
-import { SetSellerShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-seller-shipping-threshold.use-case';
+import { SetFreeDeliverySettings } from '../../src/modules/promotions/application/use-cases/set-free-delivery-settings.use-case';
 import { SetPromotionBudget } from '../../src/modules/promotions/application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewCampaignMembers } from '../../src/modules/promotions/application/use-cases/view-campaign-members.use-case';
@@ -152,7 +159,9 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
     }),
     'promo-db-seller-1',
   );
-  const run = Date.now().toString(36).toUpperCase();
+  // With the Market code: both Markets can get here in the same millisecond, and each looks for its
+  // own code in the other.
+  const run = `${Date.now().toString(36).toUpperCase()}${code}`;
 
   let db: Persistence;
   let sql: Client;
@@ -948,31 +957,144 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(joined.ok).toBe(true);
     });
 
-    it('stores a zone threshold and removes it again', async () => {
+    /** The free-delivery settings at the version stored now, with every zone and seller known. */
+    const freeDelivery = async (input: Record<string, unknown>) => {
+      const row = await rows(
+        `SELECT version FROM promotions.free_shipping_modes WHERE market_id = $1`,
+        [mk],
+      );
+      const zones = (input.zones ?? []) as { zoneCode: string }[];
+      return new SetFreeDeliverySettings(gate, {
+        ...deps,
+        freeDeliveryTargets: {
+          areasOf: () =>
+            Promise.resolve(
+              zones.map(({ zoneCode }) => ({
+                code: zoneCode,
+                names: {},
+                region: null,
+                deliveryEnabled: true,
+              })),
+            ),
+          areaDirectory: () => Promise.reject(new Error('not read here')),
+          approvedStoreNames: () => Promise.resolve(new Map()),
+          storeNames: () => Promise.resolve(new Map()),
+          unknownSellers: () => Promise.resolve([]),
+        },
+      }).execute(admin, {
+        expectedVersion: row[0]?.version ?? 0,
+        ...input,
+      });
+    };
+
+    it('stores a zone amount and the switch, and removes the amount again', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });
-      const zone = `t-${run}`.toLowerCase();
-      expect(
-        (
-          await make(SetFreeShippingThreshold).execute(admin, {
-            zoneCode: zone,
-            thresholdMinor: '12345',
-          })
-        ).ok,
-      ).toBe(true);
-      expect(
-        (
-          await rows(
-            `SELECT threshold_minor FROM promotions.free_shipping_thresholds WHERE zone_code = $1`,
-            [zone],
-          )
-        )[0]?.threshold_minor,
-      ).toBe('12345');
-      await make(SetFreeShippingThreshold).execute(admin, { zoneCode: zone, thresholdMinor: null });
-      expect(
-        await rows(`SELECT 1 FROM promotions.free_shipping_thresholds WHERE zone_code = $1`, [
-          zone,
-        ]),
-      ).toHaveLength(0);
+      const zoneCode = `t-${run}`.toLowerCase();
+      const stored = () =>
+        rows(
+          `SELECT threshold_minor FROM promotions.free_shipping_thresholds WHERE zone_code = $1`,
+          [zoneCode],
+        );
+      stepUp.fresh = true;
+      const on = await freeDelivery({
+        enabled: true,
+        defaultMinor: '9900',
+        zones: [{ zoneCode, thresholdMinor: '12345' }],
+      });
+      expect(on.ok && on.value.enabled && on.value.defaultMinor).toBe(9900n);
+      expect((await stored())[0]?.threshold_minor).toBe('12345');
+      stepUp.fresh = true;
+      const off = await freeDelivery({
+        enabled: false,
+        zones: [{ zoneCode, thresholdMinor: null }],
+      });
+      expect(off.ok && off.value.version).toBe((on.ok ? on.value.version : 0) + 1);
+      expect(await stored()).toHaveLength(0);
+    });
+
+    it('changes 1000 areas at once with the real audit writer, well inside the unit', async () => {
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const codes = Array.from({ length: MAX_BULK_AMOUNTS }, (_, n) => `bulk-${run}-${n}`);
+      const areas = codes.map((zone) => ({
+        code: zone,
+        names: {},
+        region: null,
+        deliveryEnabled: true,
+      }));
+      const catalogue = new AuditActionCatalogue();
+      catalogue.register('promotions', PROMOTIONS_AUDIT_ACTIONS);
+      catalogue.seal();
+      const audit = PersistenceModule.auditWriterFor('promotions').useFactory(
+        catalogue,
+        ids,
+        clock,
+        NO_PERMISSION_KEYS,
+      ) as AuditWriter;
+      const change = async (input: Record<string, unknown>) => {
+        const row = await rows(
+          `SELECT version FROM promotions.free_shipping_modes WHERE market_id = $1`,
+          [mk],
+        );
+        const useCase = new ChangeOwnAmounts(gate, {
+          ...deps,
+          audit,
+          sheetWriter: new ExceljsSheetWriter(),
+          freeDeliveryTargets: {
+            areasOf: () => Promise.resolve(areas),
+            areaDirectory: () => Promise.resolve({ areas, areaOfPostcode: () => null }),
+            approvedStoreNames: () => Promise.resolve(new Map()),
+            storeNames: () => Promise.resolve(new Map()),
+            unknownSellers: () => Promise.resolve([]),
+          },
+        });
+        const asked = {
+          kind: 'areas' as const,
+          expectedVersion: Number(row[0]?.version ?? 0),
+          matching: { view: 'all', q: `bulk-${run}` },
+          ...input,
+        };
+        const seen = await useCase.execute(admin, { ...asked, dryRun: true });
+        return useCase.execute(admin, {
+          ...asked,
+          expectedRows: seen.ok ? seen.value.rowsKey : undefined,
+        });
+      };
+      const stored = async () =>
+        rows(
+          `SELECT count(*)::int AS n, min(threshold_minor)::int AS low, max(threshold_minor)::int AS high
+               FROM promotions.free_shipping_thresholds WHERE market_id = $1 AND zone_code LIKE $2`,
+          [mk, `bulk-${run}-%`],
+        );
+      const started = performance.now();
+      expect(await change({ action: 'set', thresholdMinor: '99999998' })).toMatchObject({
+        ok: true,
+        value: { matched: MAX_BULK_AMOUNTS, changed: MAX_BULK_AMOUNTS },
+      });
+      // The unit may take 25 s; more than half of that here means it needs batch writes.
+      expect(performance.now() - started).toBeLessThan(12_500);
+      expect(await stored()).toEqual([{ n: MAX_BULK_AMOUNTS, low: 99999998, high: 99999998 }]);
+      // Rows that are there already are updated in place, and one batch id names the change.
+      expect((await change({ action: 'set', thresholdMinor: '99999999' })).ok).toBe(true);
+      expect(await stored()).toEqual([{ n: MAX_BULK_AMOUNTS, low: 99999999, high: 99999999 }]);
+      stepUp.fresh = true;
+      expect((await change({ action: 'default' })).ok).toBe(true);
+      expect(await stored()).toEqual([{ n: 0, low: null, high: null }]);
+    }, 60_000);
+
+    it('lets one of two changes of the same version through', async () => {
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const results = await Promise.all([
+        freeDelivery({ sellerDefaultMinor: '88888881' }),
+        freeDelivery({ sellerDefaultMinor: '88888882' }),
+      ]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.find((result) => !result.ok)).toMatchObject({
+        error: {
+          code: expect.stringMatching(
+            /^promotions\.(free-delivery-changed|invalid-state)$/,
+          ) as string,
+        },
+      });
     });
 
     it('keeps the free-delivery mode and the per-seller thresholds to their rules', async () => {
@@ -992,6 +1114,17 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(await mode(fake, 'PER_SELLER', 0)).toBe(CHECK);
       expect(await mode(fake, 'PER_SELLER', 5000)).toBe('allowed');
       expect(await mode(fake, 'WHOLE_CART', 5000)).toBe(UNIQUE);
+      // On only with a stored amount, and never an amount below 1 or a negative version.
+      const put = (set: string) =>
+        state(
+          owner.query(`UPDATE promotions.free_shipping_modes SET ${set} WHERE market_id = $1`, [
+            fake,
+          ]),
+        );
+      expect(await put('enabled = true')).toBe(CHECK);
+      expect(await put('default_threshold_minor = 0')).toBe(CHECK);
+      expect(await put('version = -1')).toBe(CHECK);
+      expect(await put('enabled = true, default_threshold_minor = 1')).toBe('allowed');
       // The mode is a setting: changed, never deleted or truncated, whoever asks.
       expect(
         await state(
@@ -1025,23 +1158,17 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       const repository = new PrismaFreeShippingModeRepository(db.service);
       const sellerId = ids.next<'Seller'>();
       const other = ids.next<'Seller'>();
-      expect(
-        await make(SetSellerShippingThreshold).execute(admin, {
-          sellerId,
-          // Far above any default: no two-step code is needed.
-          thresholdMinor: '99999999',
-        }),
-      ).toEqual({ ok: true, value: { sellerId, thresholdMinor: 99999999n } });
+      // Far above any default: no two-step code is needed.
+      expect((await freeDelivery({ sellers: [{ sellerId, thresholdMinor: '99999999' }] })).ok).toBe(
+        true,
+      );
       const read = await db.unitOfWork.run(market, async () =>
         ok(await repository.sellersOf(market, [sellerId, other])),
       );
       expect(read.ok && [...read.value]).toEqual([[sellerId, 99999999n]]);
       // Clearing a number above the default lowers what the seller needs: a fresh code.
       stepUp.fresh = true;
-      expect(
-        (await make(SetSellerShippingThreshold).execute(admin, { sellerId, thresholdMinor: null }))
-          .ok,
-      ).toBe(true);
+      expect((await freeDelivery({ sellers: [{ sellerId, thresholdMinor: null }] })).ok).toBe(true);
       expect(
         await rows(
           `SELECT 1 FROM promotions.seller_free_shipping_thresholds WHERE seller_id = $1`,

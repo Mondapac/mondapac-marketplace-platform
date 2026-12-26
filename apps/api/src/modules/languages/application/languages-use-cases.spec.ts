@@ -152,6 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
         read: { execute: () => Promise.resolve(ok(null)) } as unknown as ReadPageTexts,
         reviewed: { execute: () => Promise.resolve(ok(null)) } as unknown as ReadReviewedPageKeys,
       },
+      {} as ConstructorParameters<typeof LanguagesFacadeImplementation>[5],
     );
 
   it('starts with the default language alone, always Published, and the registry to add', async () => {

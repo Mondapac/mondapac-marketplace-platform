@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { listText } from '../shared/intl.ts';
 import { useServiceAreas } from '../shared/picker/service-area-picker-field.tsx';
 import { useSiteCategories } from '../shared/picker/site-category-picker-field.tsx';
 import type { GroupRule } from './group-rule.ts';
@@ -14,6 +15,7 @@ export function GroupRuleSummary({
   readonly canReadAreas: boolean;
 }) {
   const t = useTranslations('customers.groups.rule.summary');
+  const locale = useLocale();
   const areas = useServiceAreas(canReadAreas && rule.areas !== null);
   const categories = useSiteCategories();
   const names = (
@@ -24,7 +26,7 @@ export function GroupRuleSummary({
   ): string => {
     if (loading) return '…';
     const known = ids.map(nameOf).filter((name) => name !== null);
-    const list = known.join(', ');
+    const list = listText(known, locale);
     const more = ids.length - known.length;
     return known.length === 0
       ? t(`unnamed.${kind}`, { count: more })

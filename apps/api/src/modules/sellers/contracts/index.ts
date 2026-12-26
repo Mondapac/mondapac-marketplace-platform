@@ -17,6 +17,17 @@ export {
   // Consumed by search: the shop-level "may contain" changed, re-index the seller's Offers (DA2).
   HandledAllergensChangedEvent,
 } from '../domain/events';
+export {
+  MAP_STATUSES,
+  SELLER_MAP_PAGE_SIZE,
+  mapStatusOf,
+  type MapStanding,
+  type MapStatus,
+  type NamedSellerMapSeller,
+  type OpenedSellerMapPostcode,
+  type SellerMapSeller,
+  type SellerMapSellersAnswer,
+} from '../domain/seller-map';
 export type { AdminSellerName, ApprovedSellerZone, SellerSummary } from '../domain/seller-summary';
 export {
   SELLERS_BUSINESS_MATCH_FACADE,

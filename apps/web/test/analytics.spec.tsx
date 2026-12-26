@@ -142,6 +142,7 @@ describe('reported page path', () => {
     '/checkout',
     '/checkout/payment',
     '/email/unsubscribe',
+    '/sell',
   ])('drops it on %s', (path) => {
     expect(reportedPath(path, '?q=halal+lamb&email=a%40b.c')).toBe(path);
   });
@@ -149,6 +150,7 @@ describe('reported page path', () => {
   it('does not treat a lookalike path as sensitive', () => {
     expect(reportedPath('/searches', '?a=1')).toBe('/searches?a=1');
     expect(reportedPath('/cartoons', '?a=1')).toBe('/cartoons?a=1');
+    expect(reportedPath('/sellers', '?a=1')).toBe('/sellers?a=1');
   });
 });
 

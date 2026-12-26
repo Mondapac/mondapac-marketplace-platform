@@ -109,6 +109,9 @@ export async function marketingContactEmail(
   return read.ok ? read.value : null;
 }
 
+/** Not a token of any customer: the unsubscribe link of a sample or a test changes nothing. */
+export const SAMPLE_UNSUBSCRIBE_TOKEN = 'sample';
+
 interface MarketingFooterInput {
   readonly unsubscribeUrl: string;
   readonly contactEmail: string;
@@ -116,7 +119,7 @@ interface MarketingFooterInput {
 }
 
 /** The footer of a marketing mail: who sends it, how to unsubscribe, whom to ask. */
-function marketingFooter(
+export function marketingFooter(
   deps: Pick<MarketingDependencies, 'policy'>,
   { market }: CallContext,
   footer: MarketingFooterInput,
@@ -131,7 +134,7 @@ function marketingFooter(
   return lines;
 }
 
-const withFooter = (text: string, footer: string): string =>
+export const withFooter = (text: string, footer: string): string =>
   `${text.replace(/\s+$/, '')}\n${footer}\n`;
 
 /** The text of a marketing mail with its footer. */

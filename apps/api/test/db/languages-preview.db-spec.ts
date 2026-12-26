@@ -52,11 +52,12 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     return result.value;
   };
 
-  async function started(at = T0) {
+  async function started(at = T0, surface: PreviewSessionRecord['surface'] = 'site') {
     const link = secrets.mint('link');
     const record: PreviewSessionRecord = {
       id: ids.next<'LanguagePreview'>(),
       language: 'fa',
+      surface,
       adminAccountId: ids.next<'Account'>(),
       adminSessionId: ids.next<'Session'>(),
       createdAt: at,
@@ -81,13 +82,13 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     const second = secrets.mint('cookie');
     const at = T0.add({ minutes: 1 });
     const answers = await Promise.all([
-      inUnit(market, () => repo.redeem(market, link.hash, first.hash, at)),
-      inUnit(market, () => repo.redeem(market, link.hash, second.hash, at)),
+      inUnit(market, () => repo.redeem(market, 'site', link.hash, first.hash, at)),
+      inUnit(market, () => repo.redeem(market, 'site', link.hash, second.hash, at)),
     ]);
     const won = answers.map(value).filter((answer) => answer !== null);
     expect(won).toHaveLength(1);
     expect(
-      value(await inUnit(market, () => repo.redeem(market, link.hash, first.hash, at))),
+      value(await inUnit(market, () => repo.redeem(market, 'site', link.hash, first.hash, at))),
     ).toBeNull();
   });
 
@@ -95,29 +96,87 @@ describe.each(TEST_MARKETS)('staff preview store in market %s (database)', (code
     const { link } = await started();
     const cookie = secrets.mint('cookie');
     const at = T0.add({ minutes: 2 });
-    value(await inUnit(market, () => repo.redeem(market, link.hash, cookie.hash, at)));
-    expect(value(await inUnit(market, () => repo.findLive(market, cookie.hash, at)))).toMatchObject(
-      {
-        language: 'fa',
-      },
+    value(await inUnit(market, () => repo.redeem(market, 'site', link.hash, cookie.hash, at)));
+    expect(
+      value(await inUnit(market, () => repo.findLive(market, 'site', cookie.hash, at))),
+    ).toMatchObject({
+      language: 'fa',
+    });
+    expect(
+      value(await inUnit(other, () => repo.findLive(other, 'site', cookie.hash, at))),
+    ).toBeNull();
+    expect(value(await inUnit(other, () => repo.end(other, 'site', cookie.hash, at)))).toBe(false);
+    expect(value(await inUnit(market, () => repo.end(market, 'site', cookie.hash, at)))).toBe(true);
+    expect(value(await inUnit(market, () => repo.end(market, 'site', cookie.hash, at)))).toBe(
+      false,
     );
-    expect(value(await inUnit(other, () => repo.findLive(other, cookie.hash, at)))).toBeNull();
-    expect(value(await inUnit(other, () => repo.end(other, cookie.hash, at)))).toBe(false);
-    expect(value(await inUnit(market, () => repo.end(market, cookie.hash, at)))).toBe(true);
-    expect(value(await inUnit(market, () => repo.end(market, cookie.hash, at)))).toBe(false);
-    expect(value(await inUnit(market, () => repo.findLive(market, cookie.hash, at)))).toBeNull();
+    expect(
+      value(await inUnit(market, () => repo.findLive(market, 'site', cookie.hash, at))),
+    ).toBeNull();
   });
+
+  it.each([
+    ['seller-panel', 'admin-panel'],
+    ['admin-panel', 'seller-panel'],
+  ] as const)(
+    'keeps a preview of the %s to it, and refuses an unknown surface (CHECK)',
+    async (panel, other) => {
+      const { link, record } = await started(T0, panel);
+      const cookie = secrets.mint('cookie');
+      const at = T0.add({ minutes: 3 });
+      const on = (surface: PreviewSessionRecord['surface']) => ({
+        redeem: () =>
+          inUnit(market, () => repo.redeem(market, surface, link.hash, cookie.hash, at)),
+        find: () => inUnit(market, () => repo.findLive(market, surface, cookie.hash, at)),
+        end: () => inUnit(market, () => repo.end(market, surface, cookie.hash, at)),
+      });
+      expect(value(await on('site').redeem())).toBeNull();
+      expect(value(await on(other).redeem())).toBeNull();
+      expect(value(await on(panel).redeem())).toMatchObject({ surface: panel });
+      expect(value(await on(other).find())).toBeNull();
+      expect(value(await on(other).end())).toBe(false);
+      expect(value(await on('site').find())).toBeNull();
+      expect(value(await on('site').end())).toBe(false);
+      expect(value(await on(panel).find())).toMatchObject({ id: record.id });
+      expect(value(await on(panel).end())).toBe(true);
+      await expect(
+        sql.query("UPDATE languages.preview_sessions SET surface = 'site' WHERE id = $1", [
+          record.id,
+        ]),
+      ).rejects.toMatchObject({ code: DENIED });
+      await expect(
+        sql.query(
+          `INSERT INTO languages.preview_sessions (id, market_id, tenant_id, language, surface,
+           admin_account_id, admin_session_id, token_hash, created_at, expires_at)
+         VALUES ($1, $2, 'default', 'fa', 'shop', $3, $4, $5, $6, $7)`,
+          [
+            ids.next(),
+            market.marketId,
+            ids.next(),
+            ids.next(),
+            secrets.mint('link').hash,
+            T0.toString(),
+            at.toString(),
+          ],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+    },
+  );
 
   it('never redeems or finds a preview after its hour', async () => {
     const { link } = await started();
     const cookie = secrets.mint('cookie');
     const late = T0.add({ hours: 1 });
     expect(
-      value(await inUnit(market, () => repo.redeem(market, link.hash, cookie.hash, late))),
+      value(await inUnit(market, () => repo.redeem(market, 'site', link.hash, cookie.hash, late))),
     ).toBeNull();
     const fresh = await started();
-    value(await inUnit(market, () => repo.redeem(market, fresh.link.hash, cookie.hash, T0)));
-    expect(value(await inUnit(market, () => repo.findLive(market, cookie.hash, late)))).toBeNull();
+    value(
+      await inUnit(market, () => repo.redeem(market, 'site', fresh.link.hash, cookie.hash, T0)),
+    );
+    expect(
+      value(await inUnit(market, () => repo.findLive(market, 'site', cookie.hash, late))),
+    ).toBeNull();
   });
 
   it('refuses a lifetime over one hour, a cookie without a redeem, and a short hash (CHECKs)', async () => {

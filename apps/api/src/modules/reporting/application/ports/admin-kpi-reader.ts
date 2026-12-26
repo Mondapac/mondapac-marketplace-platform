@@ -49,6 +49,15 @@ export interface AdminKpiReader {
   ): Promise<SellerTotals[]>;
 
   /**
+   * The paid orders and goods sold (GMV, before refunds) of every seller with a row in `range`, in
+   * no order and without a limit, in `currency` only: one entry per seller (the seller map).
+   */
+  salesBySeller(market: MarketContext, currency: string, range: DayRange): Promise<SellerGoods[]>;
+
+  /** Whether the Market ever had a paid seller order, in `currency` only. */
+  hasPaidOrder(market: MarketContext, currency: string): Promise<boolean>;
+
+  /**
    * The categories with the most goods sold (`daily_category_sales`, every seller summed) in
    * `range`, biggest first (ties by category id), at most `limit`, in `currency` only.
    */
@@ -94,6 +103,9 @@ export interface SellerTotals {
   readonly ordersShippedOnTime: number;
   readonly refundGoodsAmount: bigint;
 }
+
+/** One seller's paid orders and goods sold over a range. */
+export type SellerGoods = Pick<SellerTotals, 'sellerId' | 'ordersPaid' | 'goodsAmount'>;
 
 /** One category's summed sales over a range. Refund amounts are NEGATIVE; `categoryId` may be the nil UUID (goods whose category could not be read). */
 export interface CategoryTotals {

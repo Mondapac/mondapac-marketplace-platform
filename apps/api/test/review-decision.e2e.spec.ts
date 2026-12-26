@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/application/ports/business-file-revision.repository';
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
+import { TAX_REGISTRATION_STORE } from '../src/modules/sellers/application/ports/tax-registration.store';
 import { ReviewRegisterRelookup } from '../src/modules/sellers/application/use-cases/review-register-relookup.use-case';
 import { REVISION_CONTENT_SEALER } from '../src/modules/sellers/application/ports/revision-content-sealer';
 import { SELLER_ACCESS_READER } from '../src/modules/sellers/application/ports/seller-access-reader';
@@ -31,12 +32,16 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
+import { CHANGE_NOTE_CIPHER } from '../src/modules/sellers/application/ports/change-note-cipher';
+import { CHANGES_REQUEST_REPOSITORY } from '../src/modules/sellers/application/ports/changes-request.repository';
 import { TAX_PROFILE_REPOSITORY } from '../src/modules/sellers/application/ports/tax-profile.repository';
 import { InMemoryRegisterChecks, InMemoryTaxProfiles } from './support/sellers-register-fakes';
 import {
   FakeAccess,
+  FakeChangeNoteCipher,
   FakeDecider,
   FakeSealer,
+  InMemoryChangesRequests,
   InMemoryClaims,
   InMemoryFiles,
   InMemoryFlags,
@@ -46,6 +51,7 @@ import {
 } from './support/sellers-submit-fakes';
 import { SERVICE_AREAS } from '../src/modules/sellers/application/ports/seller-market-formats';
 import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/service-area-set-lock';
+import { InMemoryTaxRegistrations } from './support/sellers-tax-registration-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { TEST_AGREEMENT } from './support/seller-agreement';
@@ -97,6 +103,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
   let access: FakeAccess;
   let decider: FakeDecider;
   let reviewChecks: InMemoryReviewChecks;
+  let changesRequests: InMemoryChangesRequests;
   const sealer = new FakeSealer();
   /** The review checklist items of 'activity-main' (business activities v2, phase 5). */
   let checklistItems: { id: string; text: string }[] = [];
@@ -127,6 +134,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .useValue(sealer)
           .overrideProvider(REGISTER_CHECK_REPOSITORY)
           .useValue(checks)
+          .overrideProvider(TAX_REGISTRATION_STORE)
+          .useValue(new InMemoryTaxRegistrations())
           .overrideProvider(SELLER_ACCESS_READER)
           .useValue(access)
           .overrideProvider(SELLER_ACCESS_DECIDER)
@@ -164,6 +173,10 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .useValue(new InMemoryClaims())
           .overrideProvider(ADMIN_FLAG_REPOSITORY)
           .useValue(new InMemoryFlags())
+          .overrideProvider(CHANGES_REQUEST_REPOSITORY)
+          .useValue(changesRequests)
+          .overrideProvider(CHANGE_NOTE_CIPHER)
+          .useValue(new FakeChangeNoteCipher())
           .overrideProvider(TAX_PROFILE_REPOSITORY)
           .useValue(new InMemoryTaxProfiles())
           .overrideProvider(SHOP_SLUG_REPOSITORY)
@@ -325,6 +338,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
     access = new FakeAccess();
     decider = new FakeDecider();
     reviewChecks = new InMemoryReviewChecks();
+    changesRequests = new InMemoryChangesRequests();
   });
   afterEach(async () => {
     await app.close();
@@ -342,7 +356,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
       components: { schemas: Record<string, unknown> };
     };
 
-    for (const path of ['approve', 'reject', 'manual-register-check']) {
+    for (const path of ['approve', 'reject', 'request-changes', 'manual-register-check']) {
       expect(document.paths[`/sellers/admin/{sellerId}/review/${path}`]).toBeDefined();
     }
     expect(document.paths['/sellers/admin/{sellerId}/register-check']).toHaveProperty('post');
@@ -480,6 +494,73 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
       expect(rejected.body).toEqual({ decision: 'rejected', revisionId: REVISION });
       expect(logLines.some((l) => l.msg === 'sellers.review-reject')).toBe(true);
       expect(JSON.stringify(logLines)).not.toContain('licence');
+    });
+
+    it('lets the Onboarding and Compliance role ask for changes; the text is never answered or logged', async () => {
+      await boot();
+      await seeded(code);
+      const headers = sessionHeaders(code, COMPLIANCE, 20);
+      const NOTE = 'Canary note about the name';
+      const body = {
+        revisionId: REVISION,
+        changes: [
+          { part: 'business-name', reason: 'other', note: NOTE },
+          { part: 'phone', reason: 'incorrect' },
+        ],
+      };
+
+      const asked = await send('post', code, 'request-changes', body, headers);
+
+      expect(asked.status).toBe(200);
+      expect(asked.headers['cache-control']).toBe('no-store');
+      expect(asked.body).toEqual({ decision: 'changes-requested', revisionId: REVISION });
+      expect(decider.calls).toEqual([]);
+      expect(changesRequests.rows.size).toBe(1);
+      expect((await send('post', code, 'request-changes', body, headers)).status).toBe(200);
+      const other = await send(
+        'post',
+        code,
+        'request-changes',
+        body,
+        sessionHeaders(code, ROOT, 21),
+      );
+      expect([other.status, other.body]).toEqual([
+        409,
+        { statusCode: 409, code: 'conflict.stale' },
+      ]);
+      expect(JSON.stringify(logLines)).not.toContain('Canary');
+    });
+
+    it('refuses a changes request without the permission or CSRF, and a bad body by path only', async () => {
+      await boot();
+      await seeded(code);
+      const good = { revisionId: REVISION, changes: [{ part: 'slug', reason: 'unclear' }] };
+      const statusOf = async (headers: Record<string, string> | null) =>
+        (await send('post', code, 'request-changes', good, headers)).status;
+
+      expect(await statusOf(null)).toBe(401);
+      expect(await statusOf(sessionHeaders(code, CUSTOMER, 22, 'customer'))).toBe(401);
+      expect(await statusOf(sessionHeaders(code, VIEWER, 23))).toBe(403);
+      expect(await statusOf(sessionHeaders(code, MODERATOR, 24))).toBe(403);
+      const { cookie } = sessionHeaders(code, ROOT, 25);
+      expect(await statusOf({ cookie })).toBe(403);
+
+      const headers = sessionHeaders(code, ROOT, 26);
+      for (const [bad, fields] of [
+        [{ ...good, reason: 'x' }, [{ path: 'reason', code: 'unknown-field' }]],
+        [
+          { ...good, changes: [{ part: 'Canary', reason: 'unclear' }] },
+          [{ path: 'changes.0.part', code: 'enum' }],
+        ],
+        [{ ...good, changes: [] }, [{ path: 'changes', code: 'length' }]],
+      ] as const) {
+        const refused = await send('post', code, 'request-changes', bad, headers);
+        expect(refused.status).toBe(400);
+        expect(refused.body).toMatchObject({ code: 'validation.failed' });
+        expect(JSON.stringify(refused.body)).toContain(JSON.stringify(fields[0]));
+        expect(JSON.stringify(refused.body)).not.toContain('Canary');
+      }
+      expect(changesRequests.rows.size).toBe(0);
     });
 
     it('answers 202 in-progress when identity does not answer in time', async () => {

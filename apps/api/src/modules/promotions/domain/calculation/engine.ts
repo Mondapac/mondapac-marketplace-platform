@@ -36,6 +36,7 @@ import type {
 //   the engine compares "all combinable promotions together" with "each non-combinable one alone"
 //   and takes whichever gives the buyer most (ties: the stack, then the smaller id).
 // - The first-order discount does not stack with a platform code: the larger of the two applies.
+// - A coupon for one free delivery pays for one delivery charge of the order, where it saves most.
 // - One promotion pays for a delivery, and the choice is the one that leaves the buyer the least to
 //   pay after every offer's cap and budget (see choosePayers).
 // - All discounts together take at most `lineDiscountCapBps` of a line's price, never more than
@@ -612,7 +613,16 @@ interface PayerChoice {
   readonly left: readonly bigint[];
   /** The promotion that pays each charge decided so far (null for none), in charge order. */
   readonly payers: readonly (CalculationPromotion | null)[];
+  readonly couponUsed: boolean;
 }
+
+/** At most {@link MAX_PAYER_CHOICES} of these, those that give most. */
+const mostGiving = (choices: readonly PayerChoice[]): readonly PayerChoice[] =>
+  choices.length <= MAX_PAYER_CHOICES
+    ? choices
+    : [...choices]
+        .sort((a, b) => (a.total === b.total ? 0 : a.total > b.total ? -1 : 1))
+        .slice(0, MAX_PAYER_CHOICES);
 
 /**
  * Picks the promotion that pays for each delivery, one each, so that all of them together give the
@@ -627,6 +637,10 @@ interface PayerChoice {
  * pays and the offer keeps its budget. The answer is exact up to {@link MAX_PAYER_CHOICES} partial
  * choices; past that the ones that give most are kept, which still never gives the buyer less than
  * the unlimited promotions alone.
+ *
+ * The coupon for one free delivery is one more payer that can be taken once. The choices with and
+ * without it are kept apart, so it never makes the buyer pay more, and it is used only where the
+ * buyer pays less than without it: on a tie the coupon is kept.
  */
 function choosePayers(
   charges: readonly ShippingCharge[],
@@ -636,13 +650,17 @@ function choosePayers(
 ): Map<string, Map<string, bigint>> {
   const unlimited: CalculationPromotion[] = [];
   const limited: { readonly promotion: CalculationPromotion; readonly limit: bigint }[] = [];
+  const coupon = promotions.find((promotion) => promotion.oneCharge === true);
   for (const promotion of [...promotions].sort(byFundingThenId)) {
+    if (promotion === coupon) continue;
     const limit = limits.get(promotion.id) ?? null;
     const wanted = charges.reduce((sum, charge) => sum + amountOf(promotion, charge), 0n);
     if (limit === null || wanted <= limit) unlimited.push(promotion);
     else limited.push({ promotion, limit });
   }
-  let choices: PayerChoice[] = [{ total: 0n, left: limited.map((l) => l.limit), payers: [] }];
+  let choices: PayerChoice[] = [
+    { total: 0n, left: limited.map((l) => l.limit), payers: [], couponUsed: false },
+  ];
   for (const charge of charges) {
     let best: { amount: bigint; promotion: CalculationPromotion } | null = null;
     for (const promotion of unlimited) {
@@ -661,13 +679,25 @@ function choosePayers(
     // Two choices that leave the limits the same differ only in what they gave: the better stays.
     const next = new Map<string, PayerChoice>();
     const keep = (choice: PayerChoice) => {
-      const key = choice.left.join('/');
+      const key = `${choice.couponUsed}|${choice.left.join('/')}`;
       const known = next.get(key);
       if (known === undefined || choice.total > known.total) next.set(key, choice);
     };
-    for (const { total, left, payers } of choices) {
+    const byCoupon =
+      coupon === undefined
+        ? 0n
+        : min(amountOf(coupon, charge), limits.get(coupon.id) ?? charge.amount);
+    for (const { total, left, payers, couponUsed } of choices) {
+      if (coupon !== undefined && !couponUsed && byCoupon > sure) {
+        keep({ total: total + byCoupon, left, payers: [...payers, coupon], couponUsed: true });
+      }
       if (best !== null || contenders.length === 0) {
-        keep({ total: total + sure, left, payers: [...payers, best?.promotion ?? null] });
+        keep({
+          total: total + sure,
+          left,
+          payers: [...payers, best?.promotion ?? null],
+          couponUsed,
+        });
       }
       for (const { promotion, index, amount } of contenders) {
         // Nothing more once the offer is spent. The delivery may still be the offer's: with no other
@@ -677,15 +707,16 @@ function choosePayers(
           total: total + given,
           left: left.map((value, i) => (i === index ? value - given : value)),
           payers: [...payers, promotion],
+          couponUsed,
         });
       }
     }
-    choices = [...next.values()];
-    if (choices.length > MAX_PAYER_CHOICES) {
-      choices.sort((a, b) => (a.total === b.total ? 0 : a.total > b.total ? -1 : 1));
-      choices = choices.slice(0, MAX_PAYER_CHOICES);
-    }
+    const kept = [...next.values()];
+    choices = [false, true].flatMap((used) =>
+      mostGiving(kept.filter((choice) => choice.couponUsed === used)),
+    );
   }
+  // Those without the coupon come first, so on a tie one of them wins.
   const won = choices.reduce((a, b) => (b.total > a.total ? b : a));
   const chosen = new Map<string, Map<string, bigint>>();
   charges.forEach((charge, index) => {
@@ -740,12 +771,10 @@ function applyShippingLayer(
         : promotion.reward.amount;
     return min(wanted, charge.amount);
   };
-  const chosen = choosePayers(
-    charges,
-    promotions,
-    amountOf,
-    new Map(promotions.map((promotion) => [promotion.id, limitOf(promotion, state, true)])),
+  const limits = new Map(
+    promotions.map((promotion) => [promotion.id, limitOf(promotion, state, true)]),
   );
+  const chosen = choosePayers(charges, promotions, amountOf, limits);
   for (const promotion of [...promotions].sort(byFundingThenId)) {
     const perCharge = chosen.get(promotion.id);
     if (perCharge === undefined) continue;
@@ -758,7 +787,8 @@ function applyShippingLayer(
  * Names why each discounted charge was discounted. One promotion pays for a charge, and a tie
  * between the free delivery amount and an offer is settled by the promotion id, so the payer alone
  * would name one of the two by chance. The kind that did not pay is named too when a promotion of
- * it, used alone and within its own limits, gives the charge at least the discount it got.
+ * it, used alone and within its own limits, gives the charge at least the discount it got. A coupon
+ * for one free delivery is named only where it paid: the others were not its to pay.
  */
 function recordShippingReasons(
   state: State,
@@ -768,7 +798,8 @@ function recordShippingReasons(
 ): void {
   const placed = state.placed.filter((item) => item.kind === 'shipping');
   if (placed.length === 0) return;
-  const alone = promotions.map((promotion) => ({
+  const shared = promotions.filter((promotion) => promotion.oneCharge !== true);
+  const alone = shared.map((promotion) => ({
     promotion,
     amounts: trim(
       new Map(charges.map((charge) => [charge.id, amountOf(promotion, charge)])),
@@ -791,6 +822,27 @@ function recordShippingReasons(
 }
 
 function runScenario(input: CalculationInput, promotions: readonly CalculationPromotion[]): State {
+  // The first-order discount does not stack with a platform code, also not with one for delivery: the
+  // larger of the two applies (a tie goes to the code), as on the platform's cart layer.
+  const isFirstOrder = (promotion: CalculationPromotion) => promotion.type === 'FIRST_ORDER';
+  const isDelivery = (promotion: CalculationPromotion) => promotion.oneCharge === true;
+  if (promotions.some(isFirstOrder) && promotions.some(isDelivery)) {
+    const withCode = runScenario(
+      input,
+      promotions.filter((promotion) => !isFirstOrder(promotion)),
+    );
+    const withFirstOrder = runScenario(
+      input,
+      promotions.filter((promotion) => !isDelivery(promotion)),
+    );
+    // Only a coupon that pays for a delivery takes the place of the other: one that gives nothing (its
+    // minimum is not met, the delivery is free already) leaves the order as it is without it.
+    const coupon = promotions.find(isDelivery)!.id;
+    const isUsed = withCode.placed.some(({ allocation }) => allocation.promotionId === coupon);
+    return isUsed && buyerDiscount(withCode) >= buyerDiscount(withFirstOrder)
+      ? withCode
+      : withFirstOrder;
+  }
   const lines = [...input.lines].sort((a, b) => compareText(a.id, b.id));
   let state: State = {
     remaining: new Map(lines.map((line) => [line.id, lineGross(line)])),
@@ -920,6 +972,7 @@ export function validatePhase2(promotion: CalculationPromotion): string | null {
       return 'promotions.gift';
     }
   }
+  if (promotion.oneCharge === true && promotion.layer !== 'SHIPPING') return 'promotions.oneCharge';
   const unitLimit = promotion.unitLimit ?? null;
   if (unitLimit !== null && (!Number.isInteger(unitLimit) || unitLimit < 0)) {
     return 'promotions.unitLimit';
@@ -945,6 +998,10 @@ function validate(input: CalculationInput): CalculationError | null {
     if (charge.id === '' || charges.has(charge.id)) return bad('shipping.id');
     charges.add(charge.id);
     if (charge.amount < 0n) return bad('shipping.amount');
+  }
+  // One code per order, so never two of them.
+  if (input.promotions.filter((promotion) => promotion.oneCharge === true).length > 1) {
+    return bad('promotions.oneCharge');
   }
   const promotions = new Set<string>();
   for (const promotion of input.promotions) {

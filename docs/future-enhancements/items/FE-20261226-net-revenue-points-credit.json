@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-net-revenue-points-credit",
+  "area": "admin",
+  "title": "Net revenue takes off store credit given for points",
+  "desc": "Net revenue takes off referral rewards and credits given by admins, but not the store credits that buyers take with points (wallet grants with the reason points-reward, given by loyalty). Once points are on, Net revenue is too high by that credit. Reporting has to record these credits in platform_credits when they are given, with the nightly check and the backfill, as it does for admin credits. The cost already shows in Marketing cost, row Points rewards.",
+  "src": "Marketing PR 6.3 D, 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "Before loyalty.enabled",
+  "prio": "بالا",
+  "status": "انجام‌شد"
+}

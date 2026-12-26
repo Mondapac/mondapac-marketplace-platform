@@ -197,7 +197,11 @@ export class CheckoutCreditView {
 }
 
 export class CouponRewardView {
-  @ApiProperty({ enum: ['percent', 'fixed'] }) kind!: 'percent' | 'fixed';
+  @ApiProperty({
+    enum: ['percent', 'fixed', 'free-delivery'],
+    description: 'free-delivery: one delivery charge of the order.',
+  })
+  kind!: 'percent' | 'fixed' | 'free-delivery';
   @ApiProperty({ type: Number, nullable: true, description: 'percent only: 1000 is 10%.' })
   bps!: number | null;
   @ApiProperty({ type: MoneyView, nullable: true, description: 'fixed only.' })

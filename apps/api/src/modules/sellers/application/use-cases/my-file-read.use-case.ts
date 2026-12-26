@@ -8,6 +8,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 import type { RevisionAuthorKind, WithdrawCause } from '../../domain/revision-kinds';
 import type { SellerRegisterResult } from '../../domain/register-check';
 import {
+  mayApplyAgainOf,
   onboardingStepsOf,
   sellerStatusOf,
   type OnboardingStep,
@@ -25,7 +26,10 @@ import {
   type SellersUnavailable,
 } from '../draft/draft-support';
 import { zoneOptionsOf, type FileNotFound } from '../draft/draft-view';
+import { openChangesRequest, type ChangesRequestedView } from '../review/changes-requested-view';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
+import type { ChangeNoteCipher } from '../ports/change-note-cipher';
+import type { ChangesRequestRepository } from '../ports/changes-request.repository';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
@@ -47,6 +51,8 @@ import type {
  * request). **Personal data**: the HTTP slice answers it with `Cache-Control: no-store` (8.3),
  * and no part of it may reach a log, an event or an audit row.
  */
+export type { ChangesRequestedView };
+
 export interface MyFileView {
   readonly version: number;
   readonly draftComplete: boolean;
@@ -87,6 +93,13 @@ export interface MyFileView {
   readonly zoneOptions: readonly string[];
   /** The one status of design 3.3 that slice 5b can tell. */
   readonly status: SellerStatus;
+  /** Whether a rejected seller may apply again; null for any other seller (ADR-0071 decision 1.8). */
+  readonly mayApplyAgain: boolean | null;
+  /**
+   * What the reviewer asked to change, while no newer submission waits or was decided; null
+   * otherwise. The texts are for the Seller Owner, who alone holds this read's key.
+   */
+  readonly changesRequested: ChangesRequestedView | null;
   /** The steps card of S1 (design 7.1 `onboardingSteps`). */
   readonly onboardingSteps: readonly OnboardingStep[];
   /** The pending submission, or null. */
@@ -105,7 +118,15 @@ export interface MyFileView {
   } | null;
 }
 
-type BaseView = Omit<MyFileView, 'status' | 'onboardingSteps' | 'submission' | 'latestWithdrawal'>;
+type BaseView = Omit<
+  MyFileView,
+  | 'status'
+  | 'mayApplyAgain'
+  | 'changesRequested'
+  | 'onboardingSteps'
+  | 'submission'
+  | 'latestWithdrawal'
+>;
 
 export type MyFileReadFailure = DraftAccessDenied | SellersUnavailable | FileNotFound;
 
@@ -113,6 +134,8 @@ export interface MyFileReadDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly files: SellerFileRepository;
   readonly revisions: BusinessFileRevisionRepository;
+  readonly changesRequests: ChangesRequestRepository;
+  readonly noteCipher: ChangeNoteCipher;
   readonly accessReader: SellerAccessReader;
   readonly policy: SellerMarketPolicy;
   readonly identifierSchemes: BusinessIdentifierSchemes;
@@ -195,7 +218,13 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
           found === null ? null : await this.deps.revisions.findPending(market, owner.sellerId);
         const latest =
           found === null ? null : await this.deps.revisions.findLatest(market, owner.sellerId);
-        return ok({ found, check, pending, latest });
+        // The marks stay until the next submission (ADR-0071 decision 1.5).
+        const open = found?.state.changesRevisionId ?? null;
+        const request =
+          open === null || pending !== null
+            ? null
+            : await this.deps.changesRequests.find(market, owner.sellerId, open);
+        return ok({ found, check, pending, latest, request });
       },
       { readOnly: true },
     );
@@ -224,7 +253,14 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         registerResult,
       );
       if (!viewed.ok) return viewed;
-      const { pending, latest } = read.value;
+      const { pending, latest, request } = read.value;
+      const changesRequested =
+        request === null
+          ? null
+          : await openChangesRequest(this.deps.noteCipher, market, owner.sellerId, request);
+      if (request !== null && changesRequested === null) {
+        return err({ code: 'sellers.unavailable' });
+      }
       const base = viewed.value;
       const statusInput = {
         access,
@@ -234,11 +270,14 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
         outsideServiceArea: base.outsideServiceArea,
         registerNegative: base.registerResult === 'not-matched',
         reapplyLimitReached,
+        changesRequested: file.state.changesRevisionId !== null,
       };
       const status = sellerStatusOf(statusInput);
       return ok({
         ...base,
         status,
+        mayApplyAgain: mayApplyAgainOf(statusInput),
+        changesRequested,
         onboardingSteps: onboardingStepsOf(statusInput, status),
         submission:
           pending === null

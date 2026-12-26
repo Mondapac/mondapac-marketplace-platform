@@ -9,6 +9,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { buildManifest, type Manifest } from '@mondapac/translation-kit';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeStepUp } from '../../../../test/support/step-up-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -80,7 +81,7 @@ const LEGAL = {
   cookies: 'The cookies we use',
   'seller-terms': 'What a seller agrees to',
 };
-const MAIL = new Map([['notifications.order.subject', 'Your order']]);
+const MAIL = new Map([['notifications.order-shipped.subject', 'Your order']]);
 // The gate is about the site: no count, sign-off or answer below may move because these exist.
 const PANELS = {
   admin: { nav: { home: 'Home' }, legal: { terms: 'Terms' } },
@@ -162,7 +163,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     new SignNativeReview(gate, deps).execute(context, { language: 'fa' });
   const translateAll = async () => {
     ok(await save('header.search', 'جستجو'));
-    ok(await save('notifications.order.subject', 'سفارش شما'));
+    ok(await save('notifications.order-shipped.subject', 'سفارش شما'));
   };
   beforeEach(async () => {
     clock = new FixedClock(T0);
@@ -189,6 +190,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       workbook: new ExceljsTranslationWorkbook(),
       fileParser: createXlsxParser(),
       translators: fullTranslatorAccess,
+      stepUp: new FakeStepUp(),
     };
     buyers = 12;
     deps = {

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-certificate-mails-badge-words",
+  "area": "content",
+  "title": "Refuse badge promises in the open sentences of the certificate emails",
+  "desc": "Five certificate emails keep one open sentence (next-step of changes-requested, declined, issuer-request.not-accepted, expiry.warning and catalog.certificate-expiry). The content rules know certification words, not 'Your offers now show the badge'. Make the rules refuse the word badge in these emails, or lock the sentences.",
+  "src": "Email texts PR 1.5, merge of 1.1 and 2.4 (Mohammad)",
+  "date": "2026-12-26",
+  "trig": "Before notifications.mailTexts.editing is switched on in any Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

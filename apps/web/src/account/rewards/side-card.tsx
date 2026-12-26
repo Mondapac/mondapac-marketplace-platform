@@ -6,6 +6,8 @@ import { formatMoney } from '../../format/money.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { useInviteWords } from '../../invite/use-invite-words.ts';
 import type { MyInvites } from '../invite/invite-api.ts';
+import type { MyPoints, PointsReward } from './points-api.ts';
+import { usePointsWords } from './use-points-words.ts';
 import type { NextStep } from './next-step.ts';
 import type { FirstOrder } from './rewards-api.ts';
 import { useChooseCoupon } from './use-coupon.ts';
@@ -24,9 +26,11 @@ export function NextStepCard({ step }: { readonly step: NextStep }) {
       <h2 id="rw-next-h" tabIndex={-1}>
         {step.kind === 'credit'
           ? t('use-credit', { amount: formatMoney(step.credit.amount, locale) })
-          : store === null
-            ? t('save', { value: valueOf(step.coupon) })
-            : t('save-at', { value: valueOf(step.coupon), store })}
+          : step.coupon.reward.kind === 'free-delivery'
+            ? t('use-free-delivery')
+            : store === null
+              ? t('save', { value: valueOf(step.coupon) })
+              : t('save-at', { value: valueOf(step.coupon), store })}
       </h2>
       <p>
         {t(step.kind === 'credit' ? 'credit-ends-soon' : 'ends-soon', { days })}
@@ -43,6 +47,35 @@ export function NextStepCard({ step }: { readonly step: NextStep }) {
           {store === null ? t('use-this') : t('shop-at', { store })}
         </button>
       )}
+    </section>
+  );
+}
+
+/** Nothing ends soon, and the points are enough for a reward. */
+export function PointsStepCard({
+  points,
+  reward,
+}: {
+  readonly points: MyPoints;
+  readonly reward: PointsReward;
+}) {
+  const { t } = useRewardWords();
+  const { t: words, inTextOf } = usePointsWords();
+  return (
+    <section className="rw-side" aria-labelledby="rw-next-h">
+      <p className="rw-kicker">{t('next')}</p>
+      <h2 id="rw-next-h" tabIndex={-1}>
+        {words('step-title', { reward: inTextOf(reward.benefit) })}
+      </h2>
+      <p>
+        {words('step-body', {
+          cost: words('count', { count: reward.points }),
+          have: words('count', { count: points.available }),
+        })}
+      </p>
+      <Link className="btn" href="#points">
+        {words('step-button')}
+      </Link>
     </section>
   );
 }

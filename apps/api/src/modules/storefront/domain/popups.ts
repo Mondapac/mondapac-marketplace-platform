@@ -49,9 +49,22 @@ export type PopupLayout = (typeof POPUP_LAYOUTS)[number];
 
 /**
  * The layouts the buyer site cannot show yet, like {@link UNSERVED_PAGE_SCOPES}: a draft may have
- * one, approving and resuming refuse it. The sign-up form leaves this list with guest sign-up PR 1.3.
+ * one, approving and resuming refuse it. None since guest sign-up PR 1.3; a new layout starts here
+ * until the site can draw it.
  */
-export const UNSERVED_LAYOUTS: readonly PopupLayout[] = ['sign-up'];
+export const UNSERVED_LAYOUTS: readonly PopupLayout[] = [];
+
+/**
+ * How a sign-up form looks (guest sign-up PR 1.4): `text`, a picture beside the text, or a designed
+ * picture that carries the message. The form itself always stands outside the picture, and every look
+ * has the headline, so the site can always fall back to `text`.
+ */
+export const SIGN_UP_LOOKS = ['text', 'picture-text', 'designed'] as const;
+export type SignUpLook = (typeof SIGN_UP_LOOKS)[number];
+/** The languages that may have pictures of their own, beside the main ones: the content is bounded. */
+export const MAX_ART_LANGUAGES = 8;
+/** The database's bound of a stored sign-up form (`popup_versions_content_check`), in bytes. */
+export const CONTENT_BYTES_MAX = 8192;
 
 /** The lines of a sign-up form that say what an account is good for. */
 export const MAX_BENEFITS = 3;
@@ -131,6 +144,21 @@ export interface PopupPicture {
   readonly linkPath: string | null;
 }
 
+/** The pictures of a sign-up form in one language, uploads of the slide image library. */
+export interface SignUpPictures {
+  /** The tall 4:5 one, beside the form on a wide window. */
+  readonly desktop: { readonly ref: string };
+  /** The wide 8:3 one, above the form on a phone; null: phones see the text look. */
+  readonly phone: { readonly ref: string } | null;
+  /** The words and message of the picture; null: decorative, with no words on it (`picture-text`). */
+  readonly description: string | null;
+}
+
+/** The main pictures are for the Market's default language (see {@link signUpPicturesFor}). */
+export interface SignUpArt extends SignUpPictures {
+  readonly byLanguage: Readonly<Record<string, SignUpPictures>>;
+}
+
 /**
  * With the `card` layout `headline`, `ctaLabel` and `ctaPath` are always there and `picture` is
  * null; with `picture` it is the other way round, and `eyebrow`, `body` and `image` are null too. A
@@ -143,6 +171,10 @@ export interface PopupContent {
   readonly eyebrow: string | null;
   readonly headline: string | null;
   readonly body: string | null;
+  /** Of a sign-up form, left out of stored content while it is `text`; null for every other popup. */
+  readonly look: SignUpLook | null;
+  /** The pictures of a sign-up form, always there but with the `text` look; null else. */
+  readonly art: SignUpArt | null;
   /** Of a sign-up form, at most {@link MAX_BENEFITS}; empty and left out of stored content else. */
   readonly benefits: readonly string[];
   readonly ctaLabel: string | null;
@@ -166,6 +198,9 @@ export type PopupOfferRef =
   | { readonly kind: 'first-order' }
   | { readonly kind: 'promotion'; readonly id: string }
   | { readonly kind: 'product-special'; readonly productId: string };
+
+/** A language code as the buyer site sends it. */
+const LANGUAGE = /^[a-z]{2,3}$/u;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -301,15 +336,47 @@ function parsePopupImage(problems: Problems, path: string, value: unknown): Popu
   return problems.length > before || parsed === null ? null : { ...parsed, phone };
 }
 
-/** A picture a content names, with its field; `shape`: it must be a library upload that has it. */
+/**
+ * A picture a content names, with its field; `shape`: it must be a library upload that has it
+ * (`wide`: one uploaded as a wide picture alone, because every other upload has a wide cut too).
+ */
 export interface NamedPicture {
   readonly path: string;
   readonly ref: string;
-  readonly shape: 'popup' | 'mobile' | null;
+  readonly shape: 'popup' | 'mobile' | 'wide' | null;
 }
 
-/** The pictures a content names: the main one and the one for phones, of either layout. */
-export function picturesOf({ image, picture }: PopupContent): readonly NamedPicture[] {
+/** The pictures of a sign-up form in every language, each with its place in the content. */
+const artPictures = (art: SignUpArt): readonly (readonly [string, SignUpPictures])[] => [
+  ['content.art', art],
+  ...Object.entries(art.byLanguage).map(
+    ([language, pictures]) => [`content.art.byLanguage.${language}`, pictures] as const,
+  ),
+];
+
+/** The descriptions of a sign-up form's pictures by their field, in every language. */
+export const artDescriptions = (art: SignUpArt): Readonly<Record<string, string | null>> =>
+  Object.fromEntries(
+    artPictures(art).map(([path, { description }]) => [`${path}.description`, description]),
+  );
+
+/**
+ * The pictures of a sign-up form a buyer of this language sees; null: the text look. `language` null:
+ * the default one. Words on a picture are not translated, so another language has its own pictures or
+ * none; only a decorative picture, which has no words, serves every language.
+ */
+export function signUpPicturesFor(
+  { look, art }: Pick<PopupContent, 'look' | 'art'>,
+  language: string | null,
+): SignUpPictures | null {
+  if (art === null || look === null || look === 'text') return null;
+  if (language === null) return art;
+  if (Object.hasOwn(art.byLanguage, language)) return art.byLanguage[language] ?? null;
+  return art.description === null ? art : null;
+}
+
+/** The pictures a content names, of any layout: the main ones, for phones and of each language. */
+export function picturesOf({ image, picture, art }: PopupContent): readonly NamedPicture[] {
   const named: NamedPicture[] = [];
   if (image !== null) {
     named.push({ path: 'content.image.ref', ref: image.ref, shape: null });
@@ -321,6 +388,14 @@ export function picturesOf({ image, picture }: PopupContent): readonly NamedPict
     named.push({ path: 'content.picture.desktop.ref', ref: picture.desktop.ref, shape: 'popup' });
     if (picture.phone !== null) {
       named.push({ path: 'content.picture.phone.ref', ref: picture.phone.ref, shape: 'mobile' });
+    }
+  }
+  if (art !== null) {
+    for (const [path, { desktop, phone }] of artPictures(art)) {
+      named.push({ path: `${path}.desktop.ref`, ref: desktop.ref, shape: 'mobile' });
+      if (phone !== null) {
+        named.push({ path: `${path}.phone.ref`, ref: phone.ref, shape: 'wide' });
+      }
     }
   }
   return named;
@@ -404,6 +479,92 @@ function parseBenefits(problems: Problems, path: string, value: unknown): string
   });
 }
 
+/** The pictures of one language; only a `picture-text` one may be decorative (description null). */
+function parseSignUpPictures(
+  problems: Problems,
+  path: string,
+  value: Record<string, unknown>,
+  look: SignUpLook,
+): SignUpPictures | null {
+  let desktop: SignUpPictures['desktop'] | null = null;
+  if (value.desktop === undefined || value.desktop === null) {
+    problem(problems, at(path, 'desktop'), 'required');
+  } else {
+    desktop = parseRef(problems, at(path, 'desktop'), value.desktop);
+  }
+  // Both must be named: "phones see the text" and "it has no words" are said, never forgotten.
+  if (value.phone === undefined) problem(problems, at(path, 'phone'), 'required');
+  const phone = value.phone == null ? null : parseRef(problems, at(path, 'phone'), value.phone);
+  const decorative = value.description === null && look === 'picture-text';
+  const description = decorative
+    ? null
+    : plain(
+        problems,
+        at(path, 'description'),
+        value.description ?? undefined,
+        DESCRIPTION_MAX,
+        false,
+      );
+  return desktop === null ? null : { desktop, phone, description };
+}
+
+const ART_FIELDS = ['desktop', 'phone', 'description'] as const;
+
+function parseArt(
+  problems: Problems,
+  path: string,
+  value: unknown,
+  look: SignUpLook,
+): SignUpArt | null {
+  if (value === undefined || value === null) {
+    if (look !== 'text') problem(problems, path, 'required');
+    return null;
+  }
+  if (look === 'text') {
+    problem(problems, path, 'not-allowed-here');
+    return null;
+  }
+  if (!closedObject(problems, path, value, [...ART_FIELDS, 'byLanguage'])) return null;
+  const main = parseSignUpPictures(problems, path, value, look);
+  const byLanguage: Record<string, SignUpPictures> = {};
+  const languages = value.byLanguage ?? {};
+  const languagesPath = at(path, 'byLanguage');
+  if (!isRecord(languages)) {
+    problem(problems, languagesPath, 'type');
+    return null;
+  }
+  const codes = Object.keys(languages);
+  if (codes.length > MAX_ART_LANGUAGES || !codes.every((code) => LANGUAGE.test(code))) {
+    problem(problems, languagesPath, codes.length > MAX_ART_LANGUAGES ? 'count' : 'format');
+    return null;
+  }
+  for (const code of codes.sort()) {
+    const entry = languages[code];
+    const entryPath = at(languagesPath, code);
+    if (!closedObject(problems, entryPath, entry, ART_FIELDS)) continue;
+    const pictures = parseSignUpPictures(problems, entryPath, entry, look);
+    if (pictures !== null) byLanguage[code] = pictures;
+  }
+  return main === null ? null : { ...main, byLanguage };
+}
+
+/** The bytes PostgreSQL counts for this value as `jsonb::text`: a space after each `:` and `,`. */
+export function jsonbBytes(value: unknown): number {
+  if (Array.isArray(value)) {
+    const inner = value.reduce<number>((sum, each) => sum + jsonbBytes(each), 0);
+    return 2 + inner + 2 * Math.max(0, value.length - 1);
+  }
+  if (isRecord(value)) {
+    const entries = Object.entries(value);
+    const inner = entries.reduce(
+      (sum, [key, each]) => sum + jsonbBytes(key) + 2 + jsonbBytes(each),
+      0,
+    );
+    return 2 + inner + 2 * Math.max(0, entries.length - 1);
+  }
+  return Buffer.byteLength(JSON.stringify(value), 'utf8');
+}
+
 function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
   const before = problems.length;
   if (
@@ -412,6 +573,8 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'eyebrow',
       'headline',
       'body',
+      'look',
+      'art',
       'benefits',
       'ctaLabel',
       'ctaPath',
@@ -439,9 +602,13 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     const body = plain(problems, at(path, 'body'), value.body, BODY_MAX, true);
     const benefits = parseBenefits(problems, at(path, 'benefits'), value.benefits);
     const label = plain(problems, at(path, 'dismissLabel'), value.dismissLabel, CTA_MAX, true);
+    const look = oneOf(problems, at(path, 'look'), value.look ?? 'text', SIGN_UP_LOOKS);
+    const art = look === null ? null : parseArt(problems, at(path, 'art'), value.art, look);
     if (problems.length > before || headline === null || benefits === null) return null;
     return {
       layout,
+      look,
+      art,
       eyebrow: null,
       headline,
       body,
@@ -454,6 +621,11 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       offer: null,
       alignment: 'center',
     };
+  }
+  for (const field of ['look', 'art'] as const) {
+    if (value[field] !== undefined && value[field] !== null) {
+      problem(problems, at(path, field), 'not-allowed-here');
+    }
   }
   // An empty list is what the read of every other popup answers, so it may come back.
   if (
@@ -483,6 +655,8 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       eyebrow: null,
       headline: null,
       body: null,
+      look: null,
+      art: null,
       benefits: [],
       ctaLabel: null,
       ctaPath: null,
@@ -519,6 +693,8 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
     eyebrow,
     headline,
     body,
+    look: null,
+    art: null,
     benefits: [],
     ctaLabel,
     ctaPath,
@@ -754,6 +930,8 @@ function signUpProblems(
   if (!signUp || !change) return;
   const named: readonly (readonly [string, string])[] = [
     ['content', 'benefits'],
+    ['content', 'look'],
+    ['content', 'art'],
     ['targeting', 'holdoutPercent'],
     ['timing', 'pageNumber'],
     ['timing', 'delaySeconds'],
@@ -763,6 +941,10 @@ function signUpProblems(
     if (isRecord(value) && value[field] === undefined) {
       problem(problems, `${part}.${field}`, 'required');
     }
+  }
+  const art = isRecord(body.content) ? body.content.art : null;
+  if (isRecord(art) && art.byLanguage === undefined) {
+    problem(problems, 'content.art.byLanguage', 'required');
   }
 }
 
@@ -827,6 +1009,14 @@ export function parseDraft(
         problem(problems, `content.picture.${field}`, 'required');
       }
     }
+  }
+  // Long descriptions in many languages: said here, not by the database.
+  if (
+    content !== null &&
+    content.art !== null &&
+    jsonbBytes(storedContent(content)) > CONTENT_BYTES_MAX
+  ) {
+    problem(problems, 'content.art', 'too-large');
   }
   if (format === 'top-bar' && content !== null && content.layout !== 'card') {
     problem(problems, 'content.layout', 'not-allowed-here');
@@ -893,6 +1083,19 @@ const storedPicture = ({ phone, linkPath, ...picture }: PopupPicture): Record<st
   ...(linkPath === null ? {} : { linkPath }),
 });
 
+const storedPictures = ({ desktop, phone, description }: SignUpPictures) => ({
+  desktop,
+  phone,
+  description,
+});
+
+const storedArt = ({ byLanguage, ...main }: SignUpArt): Record<string, unknown> => ({
+  ...storedPictures(main),
+  byLanguage: Object.fromEntries(
+    Object.entries(byLanguage).map(([language, pictures]) => [language, storedPictures(pictures)]),
+  ),
+});
+
 const storedImage = ({ phone, ...image }: PopupImage): Record<string, unknown> => ({
   ...image,
   ...(phone === null ? {} : { phone }),
@@ -908,11 +1111,15 @@ export const storedContent = ({
   alignment,
   image,
   picture,
+  look,
+  art,
   benefits,
   ...content
 }: PopupContent): Record<string, unknown> => ({
   ...Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null)),
   ...(layout === 'card' ? {} : { layout }),
+  ...(look === null || look === 'text' ? {} : { look }),
+  ...(art === null ? {} : { art: storedArt(art) }),
   ...(benefits.length === 0 ? {} : { benefits: [...benefits] }),
   ...(image === null ? {} : { image: storedImage(image) }),
   ...(picture === null ? {} : { picture: storedPicture(picture) }),
@@ -1057,11 +1264,21 @@ export function unservedTargets(targeting: PopupTargeting): Problems {
   return found;
 }
 
-/** All a version has that the buyer site cannot show: its layout, and {@link unservedTargets}. */
+/** The code of {@link unservedParts} for a sign-up form of a Market where they are turned off. */
+export const SIGN_UP_OFF = 'switched-off';
+
+/**
+ * All a version has that the buyer site cannot show: its layout, a sign-up form while the Market has
+ * them turned off (`signUpForms` false; code {@link SIGN_UP_OFF}), and {@link unservedTargets}.
+ */
 export const unservedParts = (
   content: PopupContent | null,
   targeting: PopupTargeting | null,
+  signUpForms: boolean,
 ): Problems => [
+  ...(content?.layout === 'sign-up' && !signUpForms
+    ? [{ path: 'content.layout', code: SIGN_UP_OFF }]
+    : []),
   ...(content !== null && UNSERVED_LAYOUTS.includes(content.layout)
     ? [{ path: 'content.layout', code: 'not-served' }]
     : []),
@@ -1096,9 +1313,6 @@ export interface PopupAsk {
   /** The language the buyer reads the site in; null: the default one. */
   readonly language: string | null;
 }
-
-/** A language code as the buyer site sends it. */
-const LANGUAGE = /^[a-z]{2,3}$/u;
 
 /** The `language` of a request: a code, or null when it names none. */
 export function languageOf(problems: Problems, value: unknown): string | null {

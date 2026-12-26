@@ -148,7 +148,9 @@ export function ReviewCards({
                   )}
                 </header>
                 {review.title === null ? null : (
-                  <h2 className="break-words text-base font-medium">{review.title}</h2>
+                  <h2 className="break-words text-base font-medium">
+                    <bdi>{review.title}</bdi>
+                  </h2>
                 )}
                 {review.body === null ? (
                   <p className="text-sm text-fg-muted">{t('no-text')}</p>

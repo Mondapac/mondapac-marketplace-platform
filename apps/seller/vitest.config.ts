@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { panelMessageAliases } from '@mondapac/ui/panel-messages';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -10,9 +11,15 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      // As in next.config.ts, for src/i18n/isolated-values.spec.ts.
+      ...panelMessageAliases(fileURLToPath(new URL('.', import.meta.url))),
       // The shared CSV rules, from source (the package builds to dist for the API only).
       '@mondapac/platform-import': fileURLToPath(
         new URL('../../packages/platform-import/src/index.ts', import.meta.url),
+      ),
+      // The rules of the panel texts, from source for the same reason.
+      '@mondapac/translation-kit': fileURLToPath(
+        new URL('../../packages/translation-kit/src/index.ts', import.meta.url),
       ),
       // The real package throws outside React Server Components; the marker means nothing in tests.
       'server-only': fileURLToPath(new URL('./test/server-only.ts', import.meta.url)),

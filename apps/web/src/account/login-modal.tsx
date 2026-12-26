@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isolate } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
+import { clearSignUpMarker } from '../popup/sign-up-marker.ts';
 import { useStore } from '../shell/store-context.tsx';
 import type { CheckoutCustomer } from '../storefront/types.ts';
 import { AuthForms } from './auth-forms.tsx';
@@ -43,15 +44,21 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
   // Leaving without signing in drops a follow that waited for the sign-in.
   const dismiss = () => {
     clearFollowIntent();
+    // The sign-up popup sent them here: a later log-in is not its doing.
+    if (reason?.for === 'popup') clearSignUpMarker();
     close();
   };
   useEffect(() => setMounted(true), []);
-  useDialog(open, dismiss, panel, (root) => root.querySelector('input'));
+  // An address that came along is filled in: the password is what is left to type.
+  const password = reason?.for === 'popup' && reason.way === 'login' && reason.email !== '';
+  useDialog(open, dismiss, panel, (root) =>
+    root.querySelector(password ? 'input[name=password]' : 'input'),
+  );
 
   if (!mounted) return null;
   const source = codeSourceOf(reason);
   const intro =
-    reason === null || reason.for === 'pay'
+    reason === null || reason.for === 'pay' || reason.for === 'popup'
       ? undefined
       : {
           title:
@@ -103,6 +110,9 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
                 </div>
               )}
               {...(intro === undefined ? {} : { intro })}
+              {...(reason?.for === 'popup'
+                ? { startWith: { mode: reason.way, email: reason.email } }
+                : {})}
               {...(source === undefined ? {} : { codeSource: source })}
               {...(live ? { signIn, finishCodeSignIn } : {})}
               onSignedIn={() => {

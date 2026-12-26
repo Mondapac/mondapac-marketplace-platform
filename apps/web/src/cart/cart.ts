@@ -169,6 +169,17 @@ export interface CreditSplit {
 export const sellerFreeOf = (view: CartView, sellerId: string): SellerFreeDelivery | undefined =>
   view.sellerFreeDelivery?.find((entry) => entry.sellerId === sellerId);
 
+/** The goods after every discount on them; one on delivery takes nothing off the goods. */
+export function goodsOf({ items, discount, discountLines }: CartView): Money {
+  const off =
+    discountLines.length === 0
+      ? discount.amount
+      : discountLines
+          .filter(({ kind }) => kind !== 'delivery')
+          .reduce((sum, { amount }) => sum + amount.amount, 0);
+  return { amount: Math.max(0, items.amount - off), currency: items.currency };
+}
+
 /**
  * The tax inside the items' prices. The server's figure holds only for the cart it was worked out
  * for (`pending` after a change, until the cart is read again) and before any discount. Sample

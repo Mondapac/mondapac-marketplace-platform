@@ -160,6 +160,13 @@ export interface SellerOrder {
   readonly shippingTaxRateBps: number | null;
   readonly shippingTax: bigint | null;
   readonly shippingTaxInclusive: boolean | null;
+  /**
+   * Whether the seller was registered for the Market's indirect tax when the order was placed, and the
+   * opaque id of the period that said so (`tax`'s answer; ADR-0073 decision 2). Null together:
+   * unknown, because the seller had no period or the order is older than the record. Never "no".
+   */
+  readonly sellerRegistered: boolean | null;
+  readonly registrationPeriodId: Id<'TaxRegistrationPeriod'> | null;
   readonly total: bigint;
   /** Its part of the order's store credit, frozen at placement; absent means none. */
   readonly credit?: bigint;

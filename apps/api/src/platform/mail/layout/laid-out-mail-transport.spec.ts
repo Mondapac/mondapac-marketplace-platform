@@ -1,7 +1,7 @@
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { MailSendError, type MailMessage, type OutgoingMail } from '../mail-transport';
 import { LaidOutMailTransport } from './laid-out-mail-transport';
-import { readMailText } from './mail-document';
+import { readMailText, type MailAction } from './mail-document';
 import {
   DEFAULT_FOOTER_LINE,
   escapeHtml,
@@ -19,6 +19,7 @@ const SETTINGS: MailLayoutSettings = {
   supportEmail: 'support@mondapac.com.au',
   companyLine: 'Mondapac Pty Ltd · ABN 00 000 000 000 · Brisbane QLD',
   linkOrigins: ['https://www.mondapac.com.au', 'https://x.test'],
+  trackingHosts: ['auspost.com.au', 'uber.com'],
 };
 
 const PART_REJECTED = [
@@ -287,6 +288,55 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
     expect(mail.listUnsubscribe).toBe('https://x.test/u?t=1');
   });
 
+  describe('the tracking button of the shipped mail', () => {
+    const TEXT = 'Shipped\n\nIt is on its way.\n\nView your order: https://x.test/o1';
+    const shipped = async (url: string, tracking: boolean) => {
+      const read = readMailText(TEXT, 'order', 'Shipped');
+      const button = { label: 'Track your delivery', url, ...(tracking ? { tracking } : {}) };
+      const document = { ...read, actions: [button as MailAction, ...read.actions] };
+      return (await layOut(message(TEXT, { family: 'order', document }))).html!;
+    };
+
+    it.each([
+      'https://auspost.com.au/mypost/track/#/details/AP1',
+      'https://track.uber.com/abc?x=1',
+      'https://www.mondapac.com.au/track/1',
+    ])('links to a listed delivery company, or to an own page: %s', async (url) => {
+      expect(await shipped(url, true)).toContain(`<a href="${escapeHtml(url)}"`);
+    });
+
+    it.each([
+      'https://evil.example/track',
+      'https://auspost.com.au.evil.example/x',
+      'https://evilauspost.com.au/x',
+      'https://auspost.com.au@evil.example/x',
+      'https://user:pass@auspost.com.au/x',
+      'https://auspost.com.au:8443/x',
+      'http://auspost.com.au/x',
+      'javascript:alert(1)//auspost.com.au',
+      'https://auspost.com.au\\@evil.example/x',
+      'https://www.mondapac.com.au\\@evil.example/x',
+      'https://auspost.\tcom.au/x',
+      ' https://auspost.com.au/x',
+      'not a url',
+    ])('leaves the button out for any other link: %s', async (url) => {
+      const html = await shipped(url, true);
+      expect(html).not.toContain('Track your delivery');
+      expect(html).not.toContain(escapeHtml(url));
+      // The order button is then the first, so the orange one.
+      expect(html).toMatch(/bgcolor="#FE7002"[^>]*>\s*<a href="https:\/\/x\.test\/o1"/u);
+    });
+
+    it('writes the address that was checked, not the string', async () => {
+      const html = await shipped('https://aus%70ost.com.au/x', true);
+      expect(html).toContain('<a href="https://auspost.com.au/x"');
+    });
+
+    it('gives no other button a link to a delivery company', async () => {
+      expect(await shipped('https://auspost.com.au/x', false)).not.toContain('auspost.com.au');
+    });
+  });
+
   it('refuses a document of another family, which could hide a marketing mail', async () => {
     const document = readMailText(PART_REJECTED, 'marketing', 'Subject');
     await expect(layOut(message(PART_REJECTED, { document }))).rejects.toThrow(MailSendError);
@@ -326,6 +376,17 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
       }),
     );
     expect(ok.html).toContain('href="https://x.test/c?a=1&amp;b=&quot;2&quot;"');
+  });
+
+  it('makes the footer lines links also after a full-width colon', () => {
+    const doc = readMailText('Hello\n\nText.', 'marketing');
+    const marketingFooter = [
+      '随时退订：点击：https://x.test/u?token=1',
+      '联系我们：support@mondapac.com.au',
+    ];
+    const html = renderHtml({ ...doc, marketingFooter }, 'S', SETTINGS);
+    expect(html).toMatch(/<a href="https:\/\/x\.test\/u\?token=1"[^>]*>随时退订：点击<\/a>/u);
+    expect(html).toContain('<a href="mailto:support@mondapac.com.au"');
   });
 
   it("makes a button only of a URL on the Market's own origins (Hassan, PR 1685)", async () => {

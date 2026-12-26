@@ -2298,9 +2298,13 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // One tax call for every quoted price (3 methods x 2 sellers), taxed as inclusive.
       expect(tax.calls).toHaveLength(1);
       expect(tax.calls[0]).toHaveLength(6);
-      expect(tax.calls[0]!.every((line) => line.taxInclusive && line.categoryCode === null)).toBe(
-        true,
-      );
+      // Mondapac books the fleet, so its delivery keeps the rate even for an unregistered seller.
+      expect(
+        tax.calls[0]!.every(
+          (line) =>
+            line.taxInclusive && line.categoryCode === null && line.supplier.kind === 'platform',
+        ),
+      ).toBe(true);
     });
 
     it('says no fleet for a seller no courier can carry, and has no price to tax for it', async () => {
@@ -6456,12 +6460,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(order.taxStrategyId).toBe(tax.strategyId);
       expect(order.total.amount).toBe(2000n + 750n + 99n + 500n);
       expect(gateway.cardPayments[0]!.amount).toBe(2099n + 500n + 750n);
-      // Two calls as the customer, each with the category of each line's product: the rates of the
-      // product lines first (the commission cap of the discount quote), then the whole cart.
+      // Two calls as the customer for the same lines and suppliers: before the discounts (the rates
+      // the commission cap needs), then on what the buyer pays. Nothing is discounted here.
       expect(tax.calls).toHaveLength(2);
-      expect(tax.calls[0]!.map((l) => [l.amount, l.categoryCode])).toEqual(
-        tax.calls[1]!.slice(0, order.lines.length).map((l) => [l.amount, l.categoryCode]),
-      );
+      expect(tax.calls[0]).toEqual(tax.calls[1]);
       const productCalls = tax.calls[1]!.slice(0, order.lines.length);
       expect(productCalls.every((l) => l.categoryCode === category && l.taxInclusive)).toBe(true);
       // The delivery fee of each seller follows, with no category (the strategy's default rate)
@@ -6483,6 +6485,99 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       tax.strategyId = null;
       expect(taxOf(orders.rows.get(order.id)!)[OFFER_1]).toEqual([1000, 182n]);
       expect(orders.rows.get(order.id)!.taxStrategyId).toBe(id<'TaxStrategy'>(0x7a));
+    });
+
+    describe("the seller's registration", () => {
+      const period = (n: number) => id<'TaxRegistrationPeriod'>(0xe0 + n);
+      const YES = { registered: true, periodId: period(1) };
+      const NO = { registered: false, periodId: period(2) };
+      const frozen = (order: Awaited<ReturnType<typeof placed>>) =>
+        order.sellerOrders.map((s) => [s.sellerId, s.sellerRegistered, s.registrationPeriodId]);
+
+      it('takes no tax from an unregistered seller, keeps the tax of the delivery, and freezes why', async () => {
+        tax.registered.set(SELLER_A, NO);
+        tax.registered.set(SELLER_B, YES);
+        const order = await placed();
+
+        expect(taxOf(order)).toEqual({
+          [OFFER_1]: [0, 0n],
+          [OFFER_2]: [1000, 68n],
+          [OFFER_3]: [0, 0n],
+        });
+        expect(frozen(order)).toEqual([
+          [SELLER_A, false, NO.periodId],
+          [SELLER_B, true, YES.periodId],
+        ]);
+        // The delivery is Mondapac's supply: 500 inclusive at 10% holds 45, whoever sells.
+        expect(order.sellerOrders.map((s) => [s.shippingTaxRateBps, s.shippingTax])).toEqual([
+          [1000, 45n],
+          [1000, 0n],
+        ]);
+        // The goods name their seller, the deliveries the platform, in both calls.
+        for (const call of tax.calls) {
+          expect(
+            call.map((l) => (l.supplier.kind === 'seller' ? l.supplier.sellerId : 'platform')),
+          ).toEqual([SELLER_A, SELLER_A, SELLER_B, 'platform', 'platform']);
+        }
+        // The commission cap is worked out on the whole price of goods without tax.
+        const halfUp = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
+        expect(promotions.quotes[0]!.request.orderCommission).toEqual(
+          money(
+            halfUp(2000n * 1500n, 10_000n) +
+              halfUp(99n * 1500n, 10_000n) +
+              halfUp(halfUp(750n * 10_000n, 11_000n) * 1500n, 10_000n),
+            currency,
+          ),
+        );
+
+        // A later change of the registration does not touch the placed order.
+        tax.registered.set(SELLER_A, YES);
+        expect(frozen(orders.rows.get(order.id)!)[0]).toEqual([SELLER_A, false, NO.periodId]);
+      });
+
+      it('charges an unregistered seller nothing on top of a price that excludes tax', async () => {
+        cart.lines = cart.lines.map((l) => ({ ...l, taxInclusive: false }));
+        tax.registered.set(SELLER_A, NO);
+        tax.registered.set(SELLER_B, YES);
+        const order = await placed();
+        expect(order.sellerOrders.map((s) => s.total)).toEqual([2099n + 500n, 750n + 75n]);
+      });
+
+      it('freezes unknown, not "no", for a seller without a period, and taxes it as before', async () => {
+        const order = await placed();
+        expect(frozen(order)).toEqual([
+          [SELLER_A, null, null],
+          [SELLER_B, null, null],
+        ]);
+        expect(taxOf(order)[OFFER_1]).toEqual([1000, 182n]);
+      });
+
+      it.each<[string, () => void]>([
+        ['a seller registers', () => tax.registered.set(SELLER_A, YES)],
+        // The same answer under another period: the order would freeze the wrong one.
+        [
+          'a new period says the same',
+          () => tax.registered.set(SELLER_A, { registered: false, periodId: period(3) }),
+        ],
+        ['a period disappears', () => tax.registered.delete(SELLER_A)],
+        ['the rate of the delivery moves', () => (tax.deliveryRateBps = 700)],
+        ['another strategy with the same rates starts', () => (tax.strategyId = id(0x7c))],
+      ])('opens no order when %s between the two tax calls', async (_what, change) => {
+        tax.registered.set(SELLER_A, NO);
+        tax.afterFirstCall = change;
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect(tax.calls).toHaveLength(2);
+        expect(orders.rows.size).toBe(0);
+        expect(inventory.reserved).toEqual([]);
+        expect(gateway.cardPayments).toEqual([]);
+      });
+
+      it('opens no order when the registration cannot be read', async () => {
+        tax.failure = { code: 'tax.seller-registration-unavailable' };
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect(orders.rows.size).toBe(0);
+        expect(gateway.cardPayments).toEqual([]);
+      });
     });
 
     it('reads the category of each product from the catalog and freezes it on the line', async () => {

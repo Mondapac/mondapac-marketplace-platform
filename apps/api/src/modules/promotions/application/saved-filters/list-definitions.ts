@@ -30,6 +30,13 @@ import {
   readReferralSelector,
 } from '../referral-list-flow';
 import {
+  OWN_AMOUNT_FILTER_KEYS,
+  OWN_AMOUNT_SORTS,
+  OWN_AMOUNT_VIEWS,
+  readOwnAmountSelector,
+  type OwnAmountKind,
+} from '../own-amount-list-flow';
+import {
   OWN_PROMOTION_FILTER_KEYS,
   OWN_PROMOTION_VIEWS,
   readOwnPromotionSelector,
@@ -153,6 +160,33 @@ const REFERRALS: ListDefinition = {
   }),
 };
 
+/** "Free delivery by area" and "Free delivery by seller": for who manages promotions. */
+const ownAmounts = (kind: OwnAmountKind): ListDefinition => ({
+  listKey: `admin.promotions.free-delivery-${kind}`,
+  population: 'admin',
+  viewKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  parsePayload: savedListPayloadParser({
+    views: OWN_AMOUNT_VIEWS[kind],
+    filterKeys: OWN_AMOUNT_FILTER_KEYS[kind],
+    sorts: OWN_AMOUNT_SORTS[kind],
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readOwnAmountSelector(kind, query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          region: selector.regions.length === 0 ? null : selector.regions.join(','),
+          delivers: selector.delivers,
+          amountFrom: selector.amountFrom?.toString() ?? null,
+          amountTo: selector.amountTo?.toString() ?? null,
+        }),
+      };
+    },
+  }),
+});
+
 // The seller's own list (marketing plan PR 0.6). One set of filters per store: a member who may
 // manage the store's promotions may share one with the store.
 const OWN_PROMOTIONS: ListDefinition = {
@@ -186,4 +220,6 @@ export const PROMOTIONS_LISTS: readonly ListDefinition[] = [
   COUPONS,
   REFERRALS,
   OWN_PROMOTIONS,
+  ownAmounts('areas'),
+  ownAmounts('sellers'),
 ];

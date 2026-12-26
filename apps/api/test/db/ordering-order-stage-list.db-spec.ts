@@ -1,7 +1,11 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
-import { ORDER_STAGES, type OrderStage } from '../../src/modules/ordering/domain/fulfilment-stage';
+import {
+  IN_PROGRESS_STAGES,
+  ORDER_STAGES,
+  type OrderStage,
+} from '../../src/modules/ordering/domain/fulfilment-stage';
 import type {
   OrderFilter,
   OrderSort,
@@ -9,6 +13,7 @@ import type {
 import type { OrderState } from '../../src/modules/ordering/domain/order';
 import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infrastructure/prisma-admin-shipment-list.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
+import { PrismaWorkQueueCountReader } from '../../src/modules/ordering/infrastructure/prisma-work-queue-count.reader';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { testReference } from '../support/ordering-fakes';
 import { TEST_MARKETS } from '../support/test-config';
@@ -121,6 +126,8 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
         shippingTaxRateBps: null,
         shippingTax: null,
         shippingTaxInclusive: null,
+        sellerRegistered: null,
+        registrationPeriodId: null,
         total: 1000n,
         fulfilment: 'to-ship',
         carrier: null,
@@ -484,6 +491,58 @@ describe.each(TEST_MARKETS)('admin order stages in market %s (database)', (code)
     expect(stages['needs-action']).toBeGreaterThanOrEqual(stages['awaiting-acceptance']);
     expect(stages['closed']).toBeGreaterThanOrEqual(stages.delivered);
     expect(stages.all).toBeGreaterThanOrEqual(stages['in-progress'] + stages.closed - stages.all);
+  });
+
+  it('gives the dashboard, per open stage, the very number on that chip', async () => {
+    const account = ids.next<'Account'>();
+    const s1 = ids.next<'Seller'>();
+    const s2 = ids.next<'Seller'>();
+    // Two parts at one stage are one order, two stages count the order at each, a ready pickup is at
+    // two chips; a cancelled, refunded, delivered or unpaid part is at none.
+    for (const parts of [
+      [{ seller: s1, state: 'awaiting' }],
+      [
+        { seller: s1, state: 'prepare' },
+        { seller: s2, state: 'prepare' },
+      ],
+      [
+        { seller: s1, state: 'ready', method: 'pickup' },
+        { seller: s2, state: 'shipped' },
+      ],
+      [{ seller: s1, state: 'ready' }],
+      [
+        { seller: s1, state: 'shipped' },
+        { seller: s2, state: 'shipped' },
+      ],
+      [
+        { seller: s1, state: 'cancelled' },
+        { seller: s2, state: 'refunded' },
+      ],
+      [{ seller: s1, state: 'delivered' }],
+    ] as const satisfies readonly (readonly PartSpec[])[]) {
+      await place(account, 'paid', parts);
+    }
+    await place(account, 'pending', [{ seller: s1, state: 'prepare' }]);
+    // One snapshot for both reads: other files write orders meanwhile.
+    const both = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok({
+          chips: await orders.countStages(market),
+          card: await new PrismaWorkQueueCountReader(db.service).ordersInProgress(
+            market,
+            new AbortController().signal,
+          ),
+        }),
+      { isolation: 'serializable' },
+    );
+    if (!both.ok) throw new Error('count failed');
+    const { chips, card } = both.value;
+    expect(card).toEqual(
+      Object.fromEntries(IN_PROGRESS_STAGES.map((stage) => [stage, chips[stage]])),
+    );
+    for (const stage of IN_PROGRESS_STAGES) expect(card[stage]).toBeGreaterThanOrEqual(1);
+    expect(card.ready).toBeGreaterThan(card['pickup-waiting']);
   });
 
   it('lists the paid parts of the orders a filter keeps (the parts export), and counts them', async () => {

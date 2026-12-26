@@ -33,6 +33,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { toCsv, toXlsx, type Cell } from '../assistant-insights/export-file.ts';
 import { shortInstantInZone } from '../shared/format.ts';
+import { numberFormat } from '../shared/intl.ts';
 import { useLevelText, useQueueDefinitions, useStatusText } from './labels.ts';
 import {
   DEFAULT_COLUMNS,
@@ -138,7 +139,7 @@ export function WorkQueueList({
     return 'minutes' in value && value.minutes !== null ? shortAge(value.minutes, locale) : null;
   };
   const statusOf = (row: WorkQueueRow): string => statusText(workQueueStatus(row, now), ageOf(row));
-  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const number = (value: number) => numberFormat(locale).format(value);
   const oldestOf = (row: WorkQueueRow): string | null =>
     row.state.kind === 'ok' ? row.state.oldestAt : null;
 

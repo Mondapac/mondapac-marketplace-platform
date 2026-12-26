@@ -23,6 +23,7 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_EMAIL_CODE_CAP,
@@ -46,6 +47,7 @@ import {
   type PLATFORM_IMPORT_OUTCOMES,
   type SELLER_FILE_KINDS,
 } from '../../domain/in-app-notice';
+import type { MailTextAction } from '../../domain/mail-text';
 import type { InAppNoticeDependencies } from '../in-app-notice-flow';
 
 /** What waits for review, as each event's payload says it (ids and enums only). */
@@ -120,6 +122,11 @@ export type AdminReviewItem =
       readonly kind: typeof ADMIN_CAMPAIGN_BUDGET_ALERT;
       readonly campaignId: string;
       readonly alert: (typeof CAMPAIGN_BUDGET_ALERT_CODES)[number];
+    }
+  | {
+      readonly kind: typeof ADMIN_MAIL_TEXT_CHANGED;
+      readonly textId: Id<'MailText'>;
+      readonly action: MailTextAction;
     }
   | {
       readonly kind: typeof ADMIN_WALLET_BOOKS_MISMATCH;
@@ -203,6 +210,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { sliderId: item.sliderId, alert: item.alert };
     case ADMIN_CAMPAIGN_BUDGET_ALERT:
       return { campaignId: item.campaignId, alert: item.alert };
+    case ADMIN_MAIL_TEXT_CHANGED:
+      return { textId: item.textId, action: item.action };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
     case ADMIN_EMAIL_CODE_CAP:

@@ -407,7 +407,7 @@ describe('Back to checklist', () => {
       '/account-setup',
     );
     expect(screen.getByText('Sign-in email')).toBeTruthy();
-    expect(screen.getByText('a@b.co', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('a@b.co', { selector: 'bdi' })).toBeTruthy();
   });
 });
 

@@ -69,6 +69,15 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
     return row && redemptionOf(row);
   }
 
+  async newest(market: MarketContext, accountId: Id<'Account'>, limit: number) {
+    const rows = await this.prisma.tx(market).loyaltyRedemption.findMany({
+      where: { marketId: market.marketId, accountId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map(redemptionOf);
+  }
+
   async takenSince(market: MarketContext, accountId: Id<'Account'>, since: Temporal.Instant) {
     const rows = await this.prisma.tx(market).loyaltyRedemption.findMany({
       where: { marketId: market.marketId, accountId, createdAt: { gte: toDate(since) } },

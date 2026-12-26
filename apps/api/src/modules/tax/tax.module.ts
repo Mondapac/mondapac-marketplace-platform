@@ -6,6 +6,8 @@ import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { SellersModule } from '../sellers';
+import { SELLER_REGISTRATIONS } from './application/ports/seller-registrations';
 import { STRATEGY_REPOSITORY } from './application/ports/strategy.repository';
 import { TAX_POLICY } from './application/ports/tax-policy';
 import type { TaxDependencies } from './application/tax-dependencies';
@@ -32,6 +34,7 @@ const PORTS: readonly [keyof TaxDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['strategies', STRATEGY_REPOSITORY],
   ['policy', TAX_POLICY],
+  ['registrations', SELLER_REGISTRATIONS],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -54,14 +57,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
 
 /**
  * Tax: how the tax of an order line is worked out. The Market has a built-in strategy (Market
- * config: a rate per tax category, AU GST 10 % and 0 on GST-free goods); an admin may define other strategies (a flat rate, or a rate per tax
- * category) and pick the one in force. `ordering` asks for the tax of a cart through `TAX_FACADE`
- * and freezes the answer on the order (`cart` shows a guest or a customer the tax its prices include
- * through `TAX_PREVIEW_FACADE`, one sum for display), and for the tax a refund reverses (from the frozen values,
- * built behind the Market switch `tax.refundCredit.enabled`, off). Nothing reaches real money until
- * the registered tax agent's written confirmation.
+ * config: a rate per tax category, AU GST 10 % and 0 on GST-free goods); an admin may define other
+ * strategies (a flat rate, or a rate per tax category) and pick the one in force. A seller's own
+ * goods follow the seller's registration, which this module reads through `sellers` (ADR-0073
+ * decision 2). `ordering` asks for the tax of a cart through `TAX_FACADE` and freezes the answer on
+ * the order (`cart` shows a guest or a customer the tax its prices include through
+ * `TAX_PREVIEW_FACADE`, one sum for display), and for the tax a refund reverses (from the frozen
+ * values, built behind the Market switch `tax.refundCredit.enabled`, off). Nothing reaches real
+ * money until the registered tax agent's written confirmation.
  */
 @Module({
+  imports: [SellersModule],
   controllers: [AdminTaxController],
   providers: [
     PersistenceModule.auditWriterFor('tax'),

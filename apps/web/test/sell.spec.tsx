@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
-import { resendSellerEmail, signUpSeller } from '../src/sell/actions.ts';
+import { signUpSeller } from '../src/sell/actions.ts';
 import { SellFaq } from '../src/sell/sell-faq.tsx';
 import { SellerSignUpCard } from '../src/sell/seller-sign-up-card.tsx';
 import { checkSignUp, minutesOf } from '../src/sell/sign-up-rules.ts';
@@ -15,29 +15,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const RULE = { min: 15, max: 128 };
 const GOOD = {
   name: 'Maryam Rahimi',
   email: 'maryam@example.com',
-  password: 'river stone apple tea',
 };
 const SIGN_IN = 'https://seller.example.test/sign-in';
+const NEXT = 'https://seller.example.test/sign-up/code#sr1_abc';
+const accepted = () => Promise.resolve<SellerSignUpAnswer>({ kind: 'accepted', next: NEXT });
 
 function renderCard(
-  submit: (input: typeof GOOD) => Promise<SellerSignUpAnswer> = () =>
-    Promise.resolve({ kind: 'accepted' }),
-  resend: (email: string) => Promise<SellerSignUpAnswer> = () =>
-    Promise.resolve({ kind: 'accepted' }),
+  submit: (input: typeof GOOD) => Promise<SellerSignUpAnswer> = accepted,
+  leave: (next: string) => void = vi.fn(),
 ) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-      <SellerSignUpCard
-        passwordMin={15}
-        passwordMax={128}
-        signInUrl={SIGN_IN}
-        submit={submit}
-        resend={resend}
-      />
+      <SellerSignUpCard signInUrl={SIGN_IN} submit={submit} leave={leave} />
     </NextIntlClientProvider>,
   );
 }
@@ -47,23 +39,21 @@ function fill(values: Partial<typeof GOOD> = GOOD) {
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: values.name } });
   if (values.email !== undefined)
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: values.email } });
-  if (values.password !== undefined)
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: values.password } });
 }
 
-const create = () => fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+const SUBMIT = 'Create my seller account';
+const create = () => fireEvent.click(screen.getByRole('button', { name: SUBMIT }));
 
 describe('seller sign-up rules', () => {
-  it('accepts a name, an email and a password of the Market length', () => {
-    expect(checkSignUp(GOOD, RULE)).toEqual({});
-    expect(checkSignUp({ ...GOOD, name: '  J. R. Smith ' }, RULE)).toEqual({});
+  it('accepts a name and an email', () => {
+    expect(checkSignUp(GOOD)).toEqual({});
+    expect(checkSignUp({ ...GOOD, name: '  J. R. Smith ' })).toEqual({});
   });
 
   it('refuses empty fields', () => {
-    expect(checkSignUp({ name: ' ', email: '', password: '' }, RULE)).toEqual({
+    expect(checkSignUp({ name: ' ', email: '' })).toEqual({
       name: 'required',
       email: 'required',
-      password: 'required',
     });
   });
 
@@ -77,23 +67,13 @@ describe('seller sign-up rules', () => {
       'Ali\u0007',
       'Ali⁦',
     ])
-      expect(checkSignUp({ ...GOOD, name }, RULE).name).toBe('name-characters');
-    expect(checkSignUp({ ...GOOD, name: 'a'.repeat(101) }, RULE).name).toBe('name-length');
+      expect(checkSignUp({ ...GOOD, name }).name).toBe('name-characters');
+    expect(checkSignUp({ ...GOOD, name: 'a'.repeat(101) }).name).toBe('name-length');
   });
 
-  it('checks the email shape and the password length in code points', () => {
-    expect(checkSignUp({ ...GOOD, email: 'maryam@' }, RULE).email).toBe('email-format');
-    expect(checkSignUp({ ...GOOD, password: 'a'.repeat(14) }, RULE).password).toBe(
-      'password-short',
-    );
-    expect(checkSignUp({ ...GOOD, password: '😀'.repeat(15) }, RULE)).toEqual({});
-    // U+FDFA becomes 18 characters under NFKC, as identity counts it.
-    expect(checkSignUp({ ...GOOD, password: '\ufdfa'.repeat(8) }, RULE).password).toBe(
-      'password-long',
-    );
-    expect(checkSignUp({ ...GOOD, password: 'a'.repeat(129) }, RULE).password).toBe(
-      'password-long',
-    );
+  it('checks the email shape', () => {
+    expect(checkSignUp({ ...GOOD, email: 'maryam@' }).email).toBe('email-format');
+    expect(checkSignUp({ ...GOOD, email: `${'a'.repeat(250)}@b.co` }).email).toBe('email-format');
   });
 
   it('rounds a wait up to whole minutes, at least one', () => {
@@ -107,36 +87,19 @@ describe('seller sign-up server actions', () => {
   it('checks the input again before any call; not connected to the API, a valid form fails', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     await expect(signUpSeller(GOOD)).resolves.toEqual({ kind: 'failed' });
-    await expect(signUpSeller({ ...GOOD, password: 'short' })).resolves.toEqual({
+    await expect(signUpSeller({ ...GOOD, email: 'nope' })).resolves.toEqual({
       kind: 'invalid',
-      fields: { password: 'password-short' },
+      fields: { email: 'email-format' },
     });
-    await expect(signUpSeller({ name: 1, email: 'a@b.co', password: 'x' })).resolves.toEqual({
+    await expect(signUpSeller({ name: 1, email: 'a@b.co' })).resolves.toEqual({
       kind: 'failed',
     });
     await expect(signUpSeller(null)).resolves.toEqual({ kind: 'failed' });
-    await expect(resendSellerEmail(GOOD.email)).resolves.toEqual({ kind: 'failed' });
-    // Nothing personal is logged: only the message and the route.
+    // Nothing personal is logged: only the message and the reason.
     expect(log.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toEqual([
-      { msg: 'storefront.seller-sign-up.off', route: 'sign-up', reason: 'not-connected' },
-      {
-        msg: 'storefront.seller-sign-up.off',
-        route: 'verification-email',
-        reason: 'not-connected',
-      },
+      { msg: 'storefront.seller-sign-up.off', reason: 'not-connected' },
     ]);
     log.mockRestore();
-    await expect(resendSellerEmail(42)).resolves.toEqual({ kind: 'failed' });
-    await expect(resendSellerEmail('not-an-address')).resolves.toEqual({ kind: 'failed' });
-    await expect(resendSellerEmail(`${'a'.repeat(250)}@b.co`)).resolves.toEqual({
-      kind: 'failed',
-    });
-  });
-
-  it('takes the password rule from the Market setup', async () => {
-    const setup = await loadSellerSignUp();
-    expect(setup.passwordMinLength).toBeGreaterThan(0);
-    expect(setup.passwordMaxLength).toBeGreaterThanOrEqual(setup.passwordMinLength);
   });
 });
 
@@ -150,11 +113,13 @@ describe('sell page copy', () => {
 });
 
 describe('seller sign-up card', () => {
-  it('has name, email and password only, with the password rule and the sign-in link', () => {
+  it('has name and email only, and the sign-in link', () => {
     const { container } = renderCard();
     const inputs = [...container.querySelectorAll('input')].map((input) => input.name);
-    expect(inputs).toEqual(['name', 'email', 'password']);
-    expect(screen.getByText('15 to 128 characters.')).toBeTruthy();
+    expect(inputs).toEqual(['name', 'email']);
+    // Sent before the script runs, nothing personal lands in the URL.
+    expect(container.querySelector('form')?.method).toBe('post');
+    expect(screen.getByText('We email you a 6-digit code to confirm it.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(SIGN_IN);
     expect(screen.getByRole('link', { name: 'privacy policy' }).getAttribute('href')).toBe(
       '/privacy',
@@ -172,7 +137,7 @@ describe('seller sign-up card', () => {
   it('says that the published Seller terms are agreed to later, not by creating an account', () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <SellerSignUpCard passwordMin={15} passwordMax={128} signInUrl={SIGN_IN} sellerTermsLive />
+        <SellerSignUpCard signInUrl={SIGN_IN} sellerTermsLive />
       </NextIntlClientProvider>,
     );
     const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
@@ -182,21 +147,10 @@ describe('seller sign-up card', () => {
     expect(href('Seller guidelines')).toBe('/sell/guidelines');
   });
 
-  it('shows the password with the eye button, whose name says what it does', () => {
-    renderCard();
-    const input = screen.getByLabelText('Password');
-    const eye = screen.getByRole('button', { name: 'Show password' });
-    expect(input.getAttribute('type')).toBe('password');
-    fireEvent.click(eye);
-    expect(input.getAttribute('type')).toBe('text');
-    expect(eye.getAttribute('aria-pressed')).toBe('true');
-    expect(eye.getAttribute('aria-label')).toBe('Hide password');
-  });
-
   it('marks each bad field and moves focus to the first one, without sending', () => {
-    const submit = vi.fn(() => Promise.resolve<SellerSignUpAnswer>({ kind: 'accepted' }));
+    const submit = vi.fn(accepted);
     renderCard(submit);
-    fill({ name: '', email: 'nope', password: 'short' });
+    fill({ name: '', email: 'nope' });
     create();
     expect(submit).not.toHaveBeenCalled();
     const name = screen.getByLabelText('Your name');
@@ -205,74 +159,43 @@ describe('seller sign-up card', () => {
     const help = document.getElementById(name.getAttribute('aria-describedby') ?? '');
     expect(help?.textContent).toBe('Enter your name.');
     expect(screen.getByText('Enter an email address like name@example.com.')).toBeTruthy();
-    expect(
-      screen.getByText('Use at least 15 characters. A few short words in a row work well.'),
-    ).toBeTruthy();
   });
 
-  it('turns into Check your email with the address, and never says whether it is known', async () => {
-    const submit = vi.fn(() => Promise.resolve<SellerSignUpAnswer>({ kind: 'accepted' }));
-    renderCard(submit);
+  it('goes to the code page once, and never says whether the address is known', async () => {
+    const submit = vi.fn(accepted);
+    const leave = vi.fn();
+    renderCard(submit, leave);
     fill();
     create();
-    const title = await screen.findByRole('heading', { name: 'Check your email' });
+    await waitFor(() => expect(leave).toHaveBeenCalledWith(NEXT));
     expect(submit).toHaveBeenCalledWith(GOOD);
-    await waitFor(() => expect(document.activeElement).toBe(title));
-    expect(screen.getByText('maryam@example.com').tagName).toBe('B');
-    expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe(
-      SIGN_IN,
-    );
-    expect(document.body.textContent).not.toMatch(/already/i);
+    expect(document.body.textContent).not.toContain(GOOD.email);
+    // While the browser leaves, a second press (button or Enter) starts no second sign-up.
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Sending your code…' });
+    expect(button.disabled).toBe(true);
+    fireEvent.submit(button.closest('form')!);
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 
-  it('sends it again with the same address and says so in the status line', async () => {
-    const resend = vi.fn(() => Promise.resolve<SellerSignUpAnswer>({ kind: 'accepted' }));
-    renderCard(undefined, resend);
+  it('works again when the browser comes back to the kept page', async () => {
+    const leave = vi.fn();
+    renderCard(accepted, leave);
     fill();
     create();
-    await screen.findByRole('heading', { name: 'Check your email' });
-    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('We sent it again.'));
-    expect(resend).toHaveBeenCalledWith('maryam@example.com');
-  });
-
-  it('keeps Send it again off while throttled', async () => {
-    renderCard(undefined, () => Promise.resolve({ kind: 'throttled', retryAfterSeconds: 120 }));
-    fill();
-    create();
-    await screen.findByRole('heading', { name: 'Check your email' });
-    fireEvent.click(screen.getByRole('button', { name: 'Send it again' }));
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
-        'Too many attempts. Please wait 2 minutes and try again.',
-      ),
-    );
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send it again' }).disabled).toBe(
-      true,
-    );
-  });
-
-  it('goes back to the form with the name and email kept when the address was wrong', async () => {
-    renderCard();
-    fill();
-    create();
-    await screen.findByRole('heading', { name: 'Check your email' });
-    fireEvent.click(screen.getByRole('button', { name: 'Wrong address? Sign up again' }));
-    const email = screen.getByLabelText<HTMLInputElement>('Email');
-    expect(email.value).toBe(GOOD.email);
-    expect(screen.getByLabelText<HTMLInputElement>('Your name').value).toBe(GOOD.name);
-    expect(screen.getByLabelText<HTMLInputElement>('Password').value).toBe('');
-    await waitFor(() => expect(document.activeElement).toBe(email));
+    await waitFor(() => expect(leave).toHaveBeenCalled());
+    const back = new Event('pageshow');
+    Object.defineProperty(back, 'persisted', { value: true });
+    act(() => void window.dispatchEvent(back));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: SUBMIT }).disabled).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(GOOD.email);
   });
 
   it('shows the field errors the server returns', async () => {
-    renderCard(() => Promise.resolve({ kind: 'invalid', fields: { password: 'password-common' } }));
+    renderCard(() => Promise.resolve({ kind: 'invalid', fields: { email: 'email-format' } }));
     fill();
     create();
-    expect(
-      await screen.findByText('That password is too easy to guess. Choose a different one.'),
-    ).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')));
+    expect(await screen.findByText('Enter an email address like name@example.com.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
   });
 
   it('when throttled, says how long to wait and keeps the button off until then', async () => {
@@ -282,7 +205,7 @@ describe('seller sign-up card', () => {
     create();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Too many attempts. Please wait 9 minutes and try again.');
-    const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Create account' });
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: SUBMIT });
     expect(button.disabled).toBe(true);
     await act(() => vi.advanceTimersByTimeAsync(9 * 60 * 1000));
     expect(button.disabled).toBe(false);
@@ -297,7 +220,7 @@ describe('seller sign-up card', () => {
       name: "We're not taking new sellers right now",
     });
     await waitFor(() => expect(document.activeElement).toBe(title));
-    expect(screen.queryByRole('button', { name: 'Create account' })).toBeNull();
+    expect(screen.queryByRole('button', { name: SUBMIT })).toBeNull();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(SIGN_IN);
   });
 
@@ -306,7 +229,7 @@ describe('seller sign-up card', () => {
     fill();
     create();
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'We could not create your account just now. Nothing was saved. Please try again.',
+      'We could not start your account just now. Nothing was saved. Please try again.',
     );
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(GOOD.email);
   });

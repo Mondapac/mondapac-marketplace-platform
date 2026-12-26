@@ -14,9 +14,11 @@ import {
 import {
   LaidOutMailTransport,
   mailLayoutSettings,
+  mailPreviewer,
   mailSenderIdentity,
+  type MailCompanySource,
 } from './layout/laid-out-mail-transport';
-import { MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
+import { MAIL_PREVIEWER, MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
 import { MailpitHttpTransport, UnconfiguredMailTransport } from './mailpit-http-transport';
 import {
   MAIL_TEXT_STORE,
@@ -37,6 +39,7 @@ const MAIL_TEXTS_TIMING: MailTextsTiming = {
 };
 
 const REMEMBERED_COMPANY_DETAILS = Symbol('REMEMBERED_COMPANY_DETAILS');
+const COMPANY_SOURCE = Symbol('MAIL_COMPANY_SOURCE');
 
 /** The local catcher is a stand-in; it is refused unless the environment says so explicitly. */
 export class MailCatcherNotAllowedError extends Error {
@@ -81,38 +84,48 @@ export class MailModule {
             rememberedFor(details, 60_000, () => clock.now().epochMilliseconds),
         },
         {
+          // The frame of a mail that is sent and of one that is only shown read the same details.
+          provide: COMPANY_SOURCE,
+          inject: [MarketContextFactory, REMEMBERED_COMPANY_DETAILS],
+          useFactory: (
+            contexts: MarketContextFactory,
+            details: MailCompanyDetailsSource,
+          ): MailCompanySource => ({
+            details,
+            marketOf: ({ marketId }) => {
+              const context = contexts.forMarket(marketId);
+              return context.ok ? context.value : null;
+            },
+          }),
+        },
+        {
           provide: MAIL_SENDER_IDENTITY,
           inject: [MarketRegistry, REMEMBERED_COMPANY_DETAILS],
           useFactory: mailSenderIdentity,
         },
         {
           provide: MAIL_TEXTS,
-          inject: [MAIL_TEXT_STORE, CLOCK],
-          useFactory: (store: MailTextStore, clock: Clock) =>
-            mailTextsReader(store, MAIL_TEXTS_TIMING, () => clock.now().epochMilliseconds),
+          inject: [MAIL_TEXT_STORE],
+          // A steady clock: a step of the wall clock must not keep an old text in force.
+          useFactory: (store: MailTextStore) =>
+            mailTextsReader(store, MAIL_TEXTS_TIMING, () => performance.now()),
         },
         {
           provide: MAIL_TRANSPORT,
-          inject: [APP_CONFIG, MarketRegistry, MarketContextFactory, REMEMBERED_COMPANY_DETAILS],
+          inject: [APP_CONFIG, MarketRegistry, COMPANY_SOURCE],
           // Every mail is laid out by the email standard before the adapter sends it.
-          useFactory: (
-            config: AppConfig,
-            markets: MarketRegistry,
-            contexts: MarketContextFactory,
-            remembered: MailCompanyDetailsSource,
-          ) =>
+          useFactory: (config: AppConfig, markets: MarketRegistry, company: MailCompanySource) =>
             new LaidOutMailTransport(mailTransportFor(config), (message) =>
-              mailLayoutSettings(markets, message, {
-                details: remembered,
-                marketOf: (sent) => {
-                  const context = contexts.forMarket(sent.marketId);
-                  return context.ok ? context.value : null;
-                },
-              }),
+              mailLayoutSettings(markets, message, company),
             ),
         },
+        {
+          provide: MAIL_PREVIEWER,
+          inject: [MarketRegistry, COMPANY_SOURCE],
+          useFactory: mailPreviewer,
+        },
       ],
-      exports: [MAIL_TRANSPORT, MAIL_SENDER_IDENTITY, MAIL_TEXTS],
+      exports: [MAIL_TRANSPORT, MAIL_PREVIEWER, MAIL_SENDER_IDENTITY, MAIL_TEXTS],
     };
   }
 }

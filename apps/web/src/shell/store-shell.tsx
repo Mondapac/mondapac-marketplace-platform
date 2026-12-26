@@ -4,6 +4,7 @@ import { AssistantGate } from '../assistant/assistant-gate.tsx';
 import type { AssistantBase } from '../assistant/assistant.ts';
 import { AccountDrawer } from '../account/account-drawer.tsx';
 import { LoginModal } from '../account/login-modal.tsx';
+import { SocialReturnNote } from '../account/social-return.tsx';
 import { CartDrawer } from '../cart/cart-drawer.tsx';
 import { ConsentBar } from '../consent/consent-bar.tsx';
 import { mustAsk, type Consent } from '../consent/consent.ts';
@@ -117,6 +118,7 @@ export function StoreShell({
               <Rail links={content.leftMenu} />
               <main className="main" id="main">
                 <OfflineBanner />
+                <SocialReturnNote />
                 <InviteJoiner />
                 <ReviewReminder />
                 {children}

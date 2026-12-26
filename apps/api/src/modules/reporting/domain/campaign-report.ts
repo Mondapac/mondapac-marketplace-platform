@@ -349,7 +349,7 @@ export function campaignMarginOf(
   const coverage = coverageOf(groups);
   const read = { finished: true, failedFacts: 0 };
   const gate = marketGateOf(
-    { orders: history.orders, referralCredits: read, adminCredits: read },
+    { orders: history.orders, referralCredits: read, adminCredits: read, pointsCredits: read },
     readiness,
   );
   if (gate !== null) return { coverage, status: 'withheld', reason: gate.reason };

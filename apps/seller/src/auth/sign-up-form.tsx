@@ -1,104 +1,102 @@
 'use client';
 
-import { Banner, Button, LinkButton, TextField } from '@mondapac/ui';
+import { Button, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useFocusFirstInvalid } from './use-focus-first-invalid.ts';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
-import { fieldErrorKeys, formErrorKey, passwordRuleKey } from './messages-for-errors.ts';
-import { rememberEmail } from './pending-email.ts';
+import { ProblemBanner } from '../setup/problem-banner.tsx';
+import { fieldErrorKeys, formErrorKey, type ErrorKey } from './messages-for-errors.ts';
+import { forgetSignUp, recallSignUp } from './pending-sign-up.ts';
+import { SignUpClosed } from './sign-up-closed.tsx';
+import { useFocusFirstInvalid } from './use-focus-first-invalid.ts';
+import { useThrottle } from './use-throttle.ts';
 
 /**
- * The sign-up form, or the closed message in its place while the Market takes no new sellers (seller
- * sign-up journey PR 0.4): `rules` null, or sign-up closed while the form was open.
+ * The panel's own sign-up form, name and email, as on the public page (`/sell`): the way back for
+ * "use another email" and "start again". The code page follows it (ADR-0071 decision 6). The closed
+ * message stands in its place while the Market takes no new sellers (seller sign-up journey PR 0.4).
  */
-export function SignUpForm({
-  rules,
-}: {
-  readonly rules: { readonly passwordMin: number; readonly passwordMax: number } | null;
-}) {
+export function SignUpForm({ open }: { readonly open: boolean }) {
   const t = useTranslations('identity');
   const formRef = useRef<HTMLFormElement>(null);
-  const closedRef = useRef<HTMLParagraphElement>(null);
   const router = useRouter();
+  const throttle = useThrottle();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // Stays on while the browser leaves for the code page, so a second press starts nothing.
   const [pending, setPending] = useState(false);
   const [justClosed, setJustClosed] = useState(false);
-  const [formError, setFormError] = useState<{
-    key: string;
-    values?: Record<string, string | number>;
-  } | null>(null);
+  const [formError, setFormError] = useState<ErrorKey>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
 
-  useFocusFirstInvalid(formRef, fieldErrors);
+  const invalid = useMemo<Readonly<Record<string, string>>>(
+    () => (formError ? { ...fieldErrors, '#form': formError.key } : fieldErrors),
+    [formError, fieldErrors],
+  );
+  useFocusFirstInvalid(formRef, invalid);
+
+  // Back from the code page to a page the browser kept: the form works again.
   useEffect(() => {
-    if (justClosed) closedRef.current?.focus();
-  }, [justClosed]);
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setPending(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending || throttle.blocked) return;
     setPending(true);
     setFormError(null);
     setFieldErrors({});
-    const result = await callApi('POST', 'identity/seller/sign-up', {
+    const address = email.trim();
+    const result = await callApi<{ reference: string }>('POST', 'identity/seller/sign-up/code', {
       displayName: name.trim(),
-      email: email.trim(),
-      password,
+      email: address,
     });
     if (result.ok) {
-      rememberEmail(email.trim());
-      router.push('/check-email');
+      // The same address again keeps the open sign-up: its first code may still be the one to use.
+      const open = recallSignUp();
+      if (open !== null && open.email.toLowerCase() !== address.toLowerCase()) forgetSignUp();
+      // A page load, not a router push: the reference must not stay in the router's own state.
+      window.location.assign(`/sign-up/code#${encodeURIComponent(result.body.reference)}`);
       return;
     }
     setPending(false);
     const { failure } = result;
     if (failure.code === 'validation.failed') {
-      setFieldErrors(fieldErrorKeys(failure, ['name', 'email', 'password']));
-      return;
-    }
-    if (failure.code === 'password.rejected') {
-      setFieldErrors({ password: passwordRuleKey(failure) });
+      const fields = fieldErrorKeys(failure, ['name', 'email']);
+      if (Object.keys(fields).length > 0) setFieldErrors(fields);
+      else setFormError({ key: 'unknown' });
       return;
     }
     if (failure.code === 'seller-sign-up.closed') {
-      setPassword('');
       setJustClosed(true);
       // The page reads the switch again, for its title.
       router.refresh();
       return;
     }
+    if (failure.code === 'request.throttled')
+      throttle.start(failure.details?.retryAfterSeconds ?? 60);
     setFormError(formErrorKey(failure));
   }
 
-  if (rules === null || justClosed)
-    return (
-      <div className="flex flex-col gap-5">
-        <p ref={closedRef} tabIndex={-1} className="text-sm text-fg-secondary outline-none">
-          {t('sign-up.closed.body')}
-        </p>
-        <p className="text-sm text-fg-secondary">{t('sign-up.closed.existing')}</p>
-        <LinkButton href="/sign-in" className="w-full">
-          {t('sign-up.closed.action')}
-        </LinkButton>
-      </div>
-    );
-  const { passwordMin, passwordMax } = rules;
+  if (!open || justClosed) return <SignUpClosed takeFocus={justClosed} />;
 
   return (
     <form
       ref={formRef}
+      // Sent before the page's script runs, the name and email must not land in the URL.
+      method="post"
       onSubmit={(event) => void submit(event)}
       noValidate
       className="flex flex-col gap-5"
     >
       <p className="text-sm text-fg-secondary">{t('sign-up.body')}</p>
-      {formError ? (
-        <Banner tone="critical">{t(`error.${formError.key}`, formError.values)}</Banner>
-      ) : null}
+      {formError ? <ProblemBanner message={t(`error.${formError.key}`, formError.values)} /> : null}
       <TextField
         label={t('common.label.name')}
         name="name"
@@ -111,31 +109,18 @@ export function SignUpForm({
         label={t('common.label.email')}
         type="email"
         name="email"
-        autoComplete="username"
+        autoComplete="email"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
         error={fieldErrors['email'] ? t(`error.${fieldErrors['email']}`) : undefined}
       />
-      <TextField
-        label={t('common.label.password')}
-        type="password"
-        name="new-password"
-        autoComplete="new-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        showLabel={t('common.action.show-password')}
-        hideLabel={t('common.action.hide-password')}
-        help={t('common.help.password', { min: passwordMin, max: passwordMax })}
-        error={
-          fieldErrors['password']
-            ? t(`error.${fieldErrors['password']}`, { min: passwordMin, max: passwordMax })
-            : undefined
-        }
-      />
-      <Button type="submit" block loading={pending}>
+      <Button type="submit" block loading={pending} disabled={throttle.blocked}>
         {t('sign-up.action.submit')}
       </Button>
-      <Link href="/sign-in" className="text-sm text-link hover:underline">
+      <Link
+        href="/sign-in"
+        className="inline-flex min-h-11 items-center self-start text-sm text-link hover:underline"
+      >
         {t('sign-up.action.sign-in')}
       </Link>
     </form>

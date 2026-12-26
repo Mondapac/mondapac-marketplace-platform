@@ -173,6 +173,7 @@ import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
 import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
+import { SellerOrdersPlacedIn } from './application/use-cases/seller-orders-placed-in.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
 import { RefundNoticeQuery } from './application/use-cases/refund-notice.use-case';
@@ -272,6 +273,7 @@ import { CountAwaitingAcceptance } from './application/use-cases/count-awaiting-
 import { CountPickupsUncollected } from './application/use-cases/count-pickups-uncollected.use-case';
 import { CountDeliveryProblems } from './application/use-cases/count-delivery-problems.use-case';
 import { CountCostOverCap } from './application/use-cases/count-cost-over-cap.use-case';
+import { CountOrdersInProgress } from './application/use-cases/count-orders-in-progress.use-case';
 import { DeliveriesMatchingQuery } from './application/use-cases/deliveries-matching.use-case';
 import { DeliveriesOverCostCapQuery } from './application/use-cases/deliveries-over-cost-cap.use-case';
 import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-labels.use-case';
@@ -311,6 +313,7 @@ import {
   ViewOwnSavings,
   type OwnSavingsDependencies,
 } from './application/use-cases/view-own-savings.use-case';
+import { FirstOrdersPaidBeforeQuery } from './application/use-cases/first-orders-paid-before.use-case';
 import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
 import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
@@ -798,6 +801,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminOpenObligationsOfQuery,
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
+      SellerOrdersPlacedIn,
       OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
@@ -1191,6 +1195,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OwnOpenOrdersBetween,
         CompareOrderContact,
         ComparablePaymentsQuery,
+        SellerOrdersPlacedIn,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1221,6 +1226,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         openBetween: OwnOpenOrdersBetween,
         contactComparison: CompareOrderContact,
         comparable: ComparablePaymentsQuery,
+        placedIn: SellerOrdersPlacedIn,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1251,6 +1257,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           openBetween,
           contactComparison,
           comparable,
+          placedIn,
         ),
     },
     {
@@ -1361,6 +1368,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountPickupsUncollected,
       CountDeliveryProblems,
       CountCostOverCap,
+      CountOrdersInProgress,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, WORK_QUEUE_COUNT_READER],
@@ -1455,6 +1463,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountPickupsUncollected,
         CountDeliveryProblems,
         CountCostOverCap,
+        CountOrdersInProgress,
       ],
       useFactory: (
         late: CountLateDeliveries,
@@ -1468,6 +1477,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         pickups: CountPickupsUncollected,
         problems: CountDeliveryProblems,
         overCap: CountCostOverCap,
+        inProgress: CountOrdersInProgress,
       ) =>
         new OrderingWorkQueueFacadeImplementation(
           late,
@@ -1481,6 +1491,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           pickups,
           problems,
           overCap,
+          inProgress,
         ),
     },
     // Marketing PR 6.1: what the points of a purchase read.
@@ -1524,7 +1535,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
-    ...[SellerOrdersChangedQuery, RefundsSucceededQuery, CheckoutsStartedQuery].map((type) => ({
+    ...[
+      SellerOrdersChangedQuery,
+      RefundsSucceededQuery,
+      CheckoutsStartedQuery,
+      FirstOrdersPaidBeforeQuery,
+    ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REPORTING_CHANGES_READER],
       useFactory: (
@@ -1628,6 +1644,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OrderNetRevenueFactsQuery,
         OrderDiscountFactsQuery,
         CountRepeatBuyers,
+        FirstOrdersPaidBeforeQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1643,6 +1660,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         netRevenue: OrderNetRevenueFactsQuery,
         discounts: OrderDiscountFactsQuery,
         repeatBuyers: CountRepeatBuyers,
+        firstOrders: FirstOrdersPaidBeforeQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1658,6 +1676,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           netRevenue,
           discounts,
           repeatBuyers,
+          firstOrders,
         ),
     },
     {

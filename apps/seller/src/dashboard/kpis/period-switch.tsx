@@ -14,12 +14,13 @@ import { useRouter } from 'next/navigation';
 import { useOptimistic, useState, useTransition, type ReactNode } from 'react';
 import { DAILY_EXPORT_PATH, dailyExportQuery, selectionHref, type Selection } from './range.ts';
 import { isPeriod, type ShownPeriod } from './types.ts';
+import { dateFormat } from '@mondapac/ui/format';
 
 /** "23 Nov 2026" for a Market day, read as that calendar day whatever the viewer's zone. */
 export function longDay(day: string, locale: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

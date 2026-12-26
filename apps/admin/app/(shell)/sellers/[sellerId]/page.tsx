@@ -101,6 +101,14 @@ import {
   TERMS_VIEW_PERMISSION,
   type PayoutTerms,
 } from '../../../../src/payouts/seller-types.ts';
+import { TaxRegistrationCard } from '../../../../src/sellers/tax-registration-card.tsx';
+import {
+  TAX_MANAGE_PERMISSION,
+  TAX_VIEW_PERMISSION,
+  taxRegistrationOf,
+  taxRegistrationPath,
+  type TaxRegistration,
+} from '../../../../src/sellers/tax-registration-types.ts';
 import { CulturesCard } from '../../../../src/sellers/cultures-card.tsx';
 import { culturesPath, type SellerCultures } from '../../../../src/sellers/cultures-types.ts';
 import { SellerActivitiesCard } from '../../../../src/sellers/seller-activities-card.tsx';
@@ -156,6 +164,13 @@ async function loadCultures(sellerId: string, canView: boolean): Promise<SellerC
 }
 
 /** The delivery methods the seller supports, or null when the role cannot see them or they cannot be read. */
+/** The GST card's answer; null when it cannot be read, which the card then says. */
+async function loadTaxRegistration(sellerId: string): Promise<TaxRegistration | null> {
+  const read = await serverGet<unknown>(taxRegistrationPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  return read.kind === 'ok' ? taxRegistrationOf(read.body) : null;
+}
+
 async function loadMethods(sellerId: string, canView: boolean): Promise<SellerMethods | null> {
   if (!canView) return null;
   const read = await serverGet<SellerMethods>(sellerMethodsPath(sellerId));
@@ -472,6 +487,8 @@ export default async function SellerReviewPage({
       // Cultures follow approval: a pending or rejected application has none to decide yet.
       const showCultures = result.body.access !== 'pending' && result.body.access !== 'rejected';
       const cultures = showCultures ? await loadCultures(sellerId, true) : null;
+      const showTax = permissionKeys.includes(TAX_VIEW_PERMISSION);
+      const tax = showTax ? await loadTaxRegistration(sellerId) : null;
       // Not approved and nothing waiting (withdrawn, rejected): the saved number can differ from
       // the one of the application shown, so its register state has a card of its own.
       const registerNow =
@@ -484,6 +501,7 @@ export default async function SellerReviewPage({
             review={result.body}
             zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             decide={decide}
+            canSettleTax={showTax && permissionKeys.includes(TAX_MANAGE_PERMISSION)}
             header={null}
             reveal={{
               showHref: `/sellers/${sellerId}?tab=business&reveal=1`,
@@ -498,6 +516,14 @@ export default async function SellerReviewPage({
               zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
             />
           )}
+          {showTax ? (
+            <TaxRegistrationCard
+              sellerId={sellerId}
+              view={tax}
+              canManage={permissionKeys.includes(TAX_MANAGE_PERMISSION)}
+              csrfToken={csrfToken}
+            />
+          ) : null}
           {showCultures ? (
             <CulturesCard
               sellerId={sellerId}

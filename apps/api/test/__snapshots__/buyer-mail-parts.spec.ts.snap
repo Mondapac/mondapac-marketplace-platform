@@ -240,6 +240,318 @@ C
 }
 `;
 
+exports[`coupon-ending in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "See your coupons",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You still have time to use it.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Ends",
+            "value": "Sunday 3 January 2027 at 11:59 pm AEST",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.",
+      },
+    ],
+    "body": "A coupon in your account ends soon
+
+You still have time to use it.
+
+Ends: Sunday 3 January 2027 at 11:59 pm AEST
+
+A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.
+
+See your coupons (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "A coupon in your account ends soon",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "You still have time to use it.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "a178f1b4844fda30e66d587d309b3da58987fa6ec0325112a84a8c0fffa5ccfb",
+  "subject": "A coupon in your account ends soon",
+  "text": "MONDAPAC
+--------------------------------------------
+
+A coupon in your account ends soon
+
+You still have time to use it.
+
+Ends: Sunday 3 January 2027 at 11:59 pm AEST
+
+A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.
+
+See your coupons (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`coupon-ending in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "دیدن کوپن‌ها",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "هنوز وقت دارید از آن استفاده کنید.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "پایان",
+            "value": "Sunday 3 January 2027 at 11:59 pm AEST",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "یک کوپن ممکن است حداقل خرید داشته باشد یا فقط برای بعضی فروشگاه‌ها یا محصولات باشد. جزئیات در حساب شماست.",
+      },
+    ],
+    "body": "یک کوپن در حساب شما به‌زودی تمام می‌شود
+
+هنوز وقت دارید از آن استفاده کنید.
+
+پایان: Sunday 3 January 2027 at 11:59 pm AEST
+
+یک کوپن ممکن است حداقل خرید داشته باشد یا فقط برای بعضی فروشگاه‌ها یا محصولات باشد. جزئیات در حساب شماست.
+
+دیدن کوپن‌ها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "یک کوپن در حساب شما به‌زودی تمام می‌شود",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "هنوز وقت دارید از آن استفاده کنید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "1d62ae0e5a5696dff18d267b450eee715acfc3c7639b04836ba9e499fbf7691e",
+  "subject": "یک کوپن در حساب شما به‌زودی تمام می‌شود",
+  "text": "MONDAPAC
+--------------------------------------------
+
+یک کوپن در حساب شما به‌زودی تمام می‌شود
+
+هنوز وقت دارید از آن استفاده کنید.
+
+پایان: Sunday 3 January 2027 at 11:59 pm AEST
+
+یک کوپن ممکن است حداقل خرید داشته باشد یا فقط برای بعضی فروشگاه‌ها یا محصولات باشد. جزئیات در حساب شماست.
+
+دیدن کوپن‌ها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`coupons-ending in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "See your coupons",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "You still have time to use them.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Coupons ending soon",
+            "value": "3",
+          },
+          {
+            "label": "First one ends",
+            "value": "Sunday 3 January 2027 at 11:59 pm AEST",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.",
+      },
+    ],
+    "body": "Coupons in your account end soon
+
+You still have time to use them.
+
+Coupons ending soon: 3
+First one ends: Sunday 3 January 2027 at 11:59 pm AEST
+
+A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.
+
+See your coupons (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Coupons in your account end soon",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "You still have time to use them.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "e1078eba60152ff2bed01f5d733027d5976fd0ae7ca18d1d8c82b3de9e6059ef",
+  "subject": "Coupons in your account end soon",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Coupons in your account end soon
+
+You still have time to use them.
+
+Coupons ending soon: 3
+First one ends: Sunday 3 January 2027 at 11:59 pm AEST
+
+A coupon can have a minimum spend, or be only for some shops or products. The details are in your account.
+
+See your coupons (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`coupons-ending in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "دیدن کوپن‌ها",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "هنوز وقت دارید از آن‌ها استفاده کنید.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "کوپن‌های رو به پایان",
+            "value": "3",
+          },
+          {
+            "label": "پایان نخستین کوپن",
+            "value": "Sunday 3 January 2027 at 11:59 pm AEST",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "یک کوپن ممکن است حداقل خرید داشته باشد یا فقط برای بعضی فروشگاه‌ها یا محصولات باشد. جزئیات در حساب شماست.",
+      },
+    ],
+    "body": "کوپن‌های حساب شما به‌زودی تمام می‌شوند
+
+هنوز وقت دارید از آن‌ها استفاده کنید.
+
+کوپن‌های رو به پایان: 3
+پایان نخستین کوپن: Sunday 3 January 2027 at 11:59 pm AEST
+
+یک کوپن ممکن است حداقل خرید داشته باشد یا فقط برای بعضی فروشگاه‌ها یا محصولات باشد. جزئیات در حساب شماست.
+
+دیدن کوپن‌ها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "کوپن‌های حساب شما به‌زودی تمام می‌شوند",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "هنوز وقت دارید از آن‌ها استفاده کنید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "3aeec08608c721e738d5377c4d9be8b1f14f267852e4bc5b97f422eae95615e7",
+  "subject": "کوپن‌های حساب شما به‌زودی تمام می‌شوند",
+  "text": "MONDAPAC
+--------------------------------------------
+
+کوپن‌های حساب شما به‌زودی تمام می‌شوند
+
+هنوز وقت دارید از آن‌ها استفاده کنید.
+
+کوپن‌های رو به پایان: 3
+پایان نخستین کوپن: Sunday 3 January 2027 at 11:59 pm AEST
+
+یک کوپن ممکن است حداقل خرید داشته باشد یا فقط برای بعضی فروشگاه‌ها یا محصولات باشد. جزئیات در حساب شماست.
+
+دیدن کوپن‌ها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
 exports[`item-unavailable-refund in English is what the buyer got before, byte by byte 1`] = `
 {
   "document": {
@@ -1832,6 +2144,7 @@ exports[`order-shipped:link in English is what the buyer got before, byte by byt
     "actions": [
       {
         "label": "Track your delivery",
+        "tracking": true,
         "url": "https://t.example/x",
       },
       {
@@ -1876,7 +2189,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "A seller has shipped part of your order.",
     "smallPrint": [],
   },
-  "htmlSha256": "1d4d981b84766eace04d48d49105d196130c877545da1f101c4e7b441e3c60fa",
+  "htmlSha256": "671ff96bc00b460fffbbd74ddd64abfbfbb016b7370dee86461d2d024284cb85",
   "subject": "Shipped",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1906,6 +2219,7 @@ exports[`order-shipped:link in Persian is pinned, right to left and wholly from 
     "actions": [
       {
         "label": "پیگیری مرسوله",
+        "tracking": true,
         "url": "https://t.example/x",
       },
       {
@@ -1950,7 +2264,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "26171a2c62b808ad25f07aeede9fc1d322fff2f29703e86e6b3679e89d30a432",
+  "htmlSha256": "593a8b9816a5f3bf9b5f4851dd5b9f676258fe46c0e805944151c8e1a8a29461",
   "subject": "ارسال شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2128,6 +2442,7 @@ exports[`order-shipped:number-and-link in English is what the buyer got before, 
     "actions": [
       {
         "label": "Track your delivery",
+        "tracking": true,
         "url": "https://t.example/x",
       },
       {
@@ -2177,7 +2492,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "A seller has shipped part of your order.",
     "smallPrint": [],
   },
-  "htmlSha256": "41bd433758337ab9bba6b862a0560d29c4f2fbb64a421f339aa67748f1c13c39",
+  "htmlSha256": "15ab967c0ddba2dfc9bdcf9dfbdbc6b4b82d14bf94977495d13a9aa7cd778ce1",
   "subject": "Shipped",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2208,6 +2523,7 @@ exports[`order-shipped:number-and-link in Persian is pinned, right to left and w
     "actions": [
       {
         "label": "پیگیری مرسوله",
+        "tracking": true,
         "url": "https://t.example/x",
       },
       {
@@ -2257,7 +2573,7 @@ https://www.mondapac.com.au/account/orders/1",
     "preheader": "یک فروشنده بخشی از سفارش شما را ارسال کرده است.",
     "smallPrint": [],
   },
-  "htmlSha256": "8c37b76c3779a5fb1eda114928b37c89811ada93712d14a54aee699e17db6314",
+  "htmlSha256": "1a5088f8be4bee409e1e618c77643816e8199eccd560855bc6acc2bbd8fa0105",
   "subject": "ارسال شد",
   "text": "MONDAPAC
 --------------------------------------------
@@ -2273,6 +2589,550 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-change in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "See your points",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Some rules of Mondapoint change on 26 February 2027. This is what changes for you:",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Gold",
+            "value": "1.75 points for every $1.00 instead of 2",
+          },
+          {
+            "label": "An older plan",
+            "value": "1 point for every $1.00 instead of 2",
+          },
+          {
+            "label": "All buyers",
+            "value": "1.75 points for every $1.00 instead of 2",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "All buyers except Silver, older plans, orders under $150.00: 1.75 points for every $1.00 instead of 2",
+      },
+      {
+        "kind": "paragraph",
+        "text": "Gold, orders of $150.00 or more: 1.75 points for every $1.00 instead of 2",
+      },
+      {
+        "kind": "paragraph",
+        "text": "Gold, orders of $50.00 or more and under $150.00: 1.75 points for every $1.00 instead of 2",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$4.00 off instead of $5.00 off over $40.00",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$4.00 off: 600 points instead of 500",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$4.00 off: use it within 14 days instead of 30",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Free delivery",
+            "value": "at most once a month",
+          },
+          {
+            "label": "Free delivery",
+            "value": "at most 6 times a year",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "Free delivery over $30.00 instead of Free delivery",
+      },
+      {
+        "kind": "paragraph",
+        "text": "2 months of Gold: at most 2 times a month",
+      },
+      {
+        "kind": "paragraph",
+        "text": "2 months of Gold: at most once a year",
+      },
+      {
+        "kind": "paragraph",
+        "text": "2 months of Gold: free deliveries a month: 1",
+      },
+      {
+        "kind": "paragraph",
+        "text": "1 month of Silver instead of 2 months of Gold",
+      },
+      {
+        "kind": "paragraph",
+        "text": "1 month of Silver: free deliveries as in the plan",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$5.00 of store credit: no longer offered",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Free delivery",
+            "value": "no longer offered",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "Points end after 9 months without a purchase instead of 12",
+      },
+      {
+        "kind": "paragraph",
+        "text": "Points end after 1 month without a purchase instead of 12",
+      },
+      {
+        "kind": "notice",
+        "text": "Until then nothing changes. You can use your points as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "Your Mondapoint points will change
+
+Some rules of Mondapoint change on 26 February 2027. This is what changes for you:
+
+Gold: 1.75 points for every $1.00 instead of 2
+An older plan: 1 point for every $1.00 instead of 2
+All buyers: 1.75 points for every $1.00 instead of 2
+All buyers except Silver, older plans, orders under $150.00: 1.75 points for every $1.00 instead of 2
+Gold, orders of $150.00 or more: 1.75 points for every $1.00 instead of 2
+Gold, orders of $50.00 or more and under $150.00: 1.75 points for every $1.00 instead of 2
+$4.00 off instead of $5.00 off over $40.00
+$4.00 off: 600 points instead of 500
+$4.00 off: use it within 14 days instead of 30
+Free delivery: at most once a month
+Free delivery: at most 6 times a year
+Free delivery over $30.00 instead of Free delivery
+2 months of Gold: at most 2 times a month
+2 months of Gold: at most once a year
+2 months of Gold: free deliveries a month: 1
+1 month of Silver instead of 2 months of Gold
+1 month of Silver: free deliveries as in the plan
+$5.00 of store credit: no longer offered
+Free delivery: no longer offered
+Points end after 9 months without a purchase instead of 12
+Points end after 1 month without a purchase instead of 12
+
+Until then nothing changes. You can use your points as before.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your Mondapoint points will change",
+    "marketingFooter": null,
+    "preheader": "Some rules of Mondapoint change on 26 February 2027.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "47947f6b410e783b2175a92541a6cd9e38b39c3a9181b9d8a9b0b5c969f8c369",
+  "subject": "Your Mondapoint points will change",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your Mondapoint points will change
+
+Some rules of Mondapoint change on 26 February 2027. This is what changes for you:
+
+Gold: 1.75 points for every $1.00 instead of 2
+An older plan: 1 point for every $1.00 instead of 2
+All buyers: 1.75 points for every $1.00 instead of 2
+All buyers except Silver, older plans, orders under $150.00: 1.75 points for every $1.00 instead of 2
+Gold, orders of $150.00 or more: 1.75 points for every $1.00 instead of 2
+Gold, orders of $50.00 or more and under $150.00: 1.75 points for every $1.00 instead of 2
+$4.00 off instead of $5.00 off over $40.00
+$4.00 off: 600 points instead of 500
+$4.00 off: use it within 14 days instead of 30
+Free delivery: at most once a month
+Free delivery: at most 6 times a year
+Free delivery over $30.00 instead of Free delivery
+2 months of Gold: at most 2 times a month
+2 months of Gold: at most once a year
+2 months of Gold: free deliveries a month: 1
+1 month of Silver instead of 2 months of Gold
+1 month of Silver: free deliveries as in the plan
+$5.00 of store credit: no longer offered
+Free delivery: no longer offered
+Points end after 9 months without a purchase instead of 12
+Points end after 1 month without a purchase instead of 12
+
+Until then nothing changes. You can use your points as before.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-change in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "دیدن امتیازها",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند. این‌ها برای شما تغییر می‌کند:",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Gold",
+            "value": "1.75 امتیاز برای هر $1.00 به‌جای 2",
+          },
+          {
+            "label": "یک طرح قدیمی",
+            "value": "۱ امتیاز برای هر $1.00 به‌جای 2",
+          },
+          {
+            "label": "همهٔ خریداران",
+            "value": "1.75 امتیاز برای هر $1.00 به‌جای 2",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "همهٔ خریداران به‌جز Silver, طرح‌های قدیمی، سفارش‌های زیر $150.00: 1.75 امتیاز برای هر $1.00 به‌جای 2",
+      },
+      {
+        "kind": "paragraph",
+        "text": "Gold، سفارش‌های $150.00 یا بیشتر: 1.75 امتیاز برای هر $1.00 به‌جای 2",
+      },
+      {
+        "kind": "paragraph",
+        "text": "Gold، سفارش‌های $50.00 یا بیشتر و زیر $150.00: 1.75 امتیاز برای هر $1.00 به‌جای 2",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$4.00 تخفیف به‌جای $5.00 تخفیف برای خرید بالای $40.00",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$4.00 تخفیف: 600 امتیاز به‌جای 500",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$4.00 تخفیف: ظرف 14 روز به‌جای 30 استفاده کنید",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "ارسال رایگان",
+            "value": "حداکثر یک بار در ماه",
+          },
+          {
+            "label": "ارسال رایگان",
+            "value": "حداکثر 6 بار در سال",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "ارسال رایگان بالای $30.00 به‌جای ارسال رایگان",
+      },
+      {
+        "kind": "paragraph",
+        "text": "2 ماه Gold: حداکثر 2 بار در ماه",
+      },
+      {
+        "kind": "paragraph",
+        "text": "2 ماه Gold: حداکثر یک بار در سال",
+      },
+      {
+        "kind": "paragraph",
+        "text": "2 ماه Gold: ارسال رایگان در ماه: 1",
+      },
+      {
+        "kind": "paragraph",
+        "text": "۱ ماه Silver به‌جای 2 ماه Gold",
+      },
+      {
+        "kind": "paragraph",
+        "text": "۱ ماه Silver: ارسال رایگان مثل طرح",
+      },
+      {
+        "kind": "paragraph",
+        "text": "$5.00 اعتبار فروشگاه: دیگر ارائه نمی‌شود",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "ارسال رایگان",
+            "value": "دیگر ارائه نمی‌شود",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "امتیازها پس از 9 ماه بدون خرید به‌جای 12 تمام می‌شوند",
+      },
+      {
+        "kind": "paragraph",
+        "text": "امتیازها پس از ۱ ماه بدون خرید به‌جای 12 تمام می‌شوند",
+      },
+      {
+        "kind": "notice",
+        "text": "تا آن زمان چیزی تغییر نمی‌کند. می‌توانید مثل قبل از امتیازهای خود استفاده کنید.",
+        "tone": "info",
+      },
+    ],
+    "body": "امتیازهای Mondapoint شما تغییر می‌کند
+
+بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند. این‌ها برای شما تغییر می‌کند:
+
+Gold: 1.75 امتیاز برای هر $1.00 به‌جای 2
+یک طرح قدیمی: ۱ امتیاز برای هر $1.00 به‌جای 2
+همهٔ خریداران: 1.75 امتیاز برای هر $1.00 به‌جای 2
+همهٔ خریداران به‌جز Silver, طرح‌های قدیمی، سفارش‌های زیر $150.00: 1.75 امتیاز برای هر $1.00 به‌جای 2
+Gold، سفارش‌های $150.00 یا بیشتر: 1.75 امتیاز برای هر $1.00 به‌جای 2
+Gold، سفارش‌های $50.00 یا بیشتر و زیر $150.00: 1.75 امتیاز برای هر $1.00 به‌جای 2
+$4.00 تخفیف به‌جای $5.00 تخفیف برای خرید بالای $40.00
+$4.00 تخفیف: 600 امتیاز به‌جای 500
+$4.00 تخفیف: ظرف 14 روز به‌جای 30 استفاده کنید
+ارسال رایگان: حداکثر یک بار در ماه
+ارسال رایگان: حداکثر 6 بار در سال
+ارسال رایگان بالای $30.00 به‌جای ارسال رایگان
+2 ماه Gold: حداکثر 2 بار در ماه
+2 ماه Gold: حداکثر یک بار در سال
+2 ماه Gold: ارسال رایگان در ماه: 1
+۱ ماه Silver به‌جای 2 ماه Gold
+۱ ماه Silver: ارسال رایگان مثل طرح
+$5.00 اعتبار فروشگاه: دیگر ارائه نمی‌شود
+ارسال رایگان: دیگر ارائه نمی‌شود
+امتیازها پس از 9 ماه بدون خرید به‌جای 12 تمام می‌شوند
+امتیازها پس از ۱ ماه بدون خرید به‌جای 12 تمام می‌شوند
+
+تا آن زمان چیزی تغییر نمی‌کند. می‌توانید مثل قبل از امتیازهای خود استفاده کنید.
+
+دیدن امتیازها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "امتیازهای Mondapoint شما تغییر می‌کند",
+    "marketingFooter": null,
+    "preheader": "بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "e67b398f8eac2638b59b12a76e4f56657f3e1d456875c6ccc96f4372949e7aa0",
+  "subject": "امتیازهای Mondapoint شما تغییر می‌کند",
+  "text": "MONDAPAC
+--------------------------------------------
+
+امتیازهای Mondapoint شما تغییر می‌کند
+
+بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند. این‌ها برای شما تغییر می‌کند:
+
+Gold: 1.75 امتیاز برای هر $1.00 به‌جای 2
+یک طرح قدیمی: ۱ امتیاز برای هر $1.00 به‌جای 2
+همهٔ خریداران: 1.75 امتیاز برای هر $1.00 به‌جای 2
+همهٔ خریداران به‌جز Silver, طرح‌های قدیمی، سفارش‌های زیر $150.00: 1.75 امتیاز برای هر $1.00 به‌جای 2
+Gold، سفارش‌های $150.00 یا بیشتر: 1.75 امتیاز برای هر $1.00 به‌جای 2
+Gold، سفارش‌های $50.00 یا بیشتر و زیر $150.00: 1.75 امتیاز برای هر $1.00 به‌جای 2
+$4.00 تخفیف به‌جای $5.00 تخفیف برای خرید بالای $40.00
+$4.00 تخفیف: 600 امتیاز به‌جای 500
+$4.00 تخفیف: ظرف 14 روز به‌جای 30 استفاده کنید
+ارسال رایگان: حداکثر یک بار در ماه
+ارسال رایگان: حداکثر 6 بار در سال
+ارسال رایگان بالای $30.00 به‌جای ارسال رایگان
+2 ماه Gold: حداکثر 2 بار در ماه
+2 ماه Gold: حداکثر یک بار در سال
+2 ماه Gold: ارسال رایگان در ماه: 1
+۱ ماه Silver به‌جای 2 ماه Gold
+۱ ماه Silver: ارسال رایگان مثل طرح
+$5.00 اعتبار فروشگاه: دیگر ارائه نمی‌شود
+ارسال رایگان: دیگر ارائه نمی‌شود
+امتیازها پس از 9 ماه بدون خرید به‌جای 12 تمام می‌شوند
+امتیازها پس از ۱ ماه بدون خرید به‌جای 12 تمام می‌شوند
+
+تا آن زمان چیزی تغییر نمی‌کند. می‌توانید مثل قبل از امتیازهای خود استفاده کنید.
+
+دیدن امتیازها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-change:one-row in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "See your points",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Some rules of Mondapoint change on 26 February 2027. This is what changes for you:",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Gold",
+            "value": "1.75 points for every $1.00 instead of 2",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "Until then nothing changes. You can use your points as before.",
+        "tone": "info",
+      },
+    ],
+    "body": "Your Mondapoint points will change
+
+Some rules of Mondapoint change on 26 February 2027. This is what changes for you:
+
+Gold: 1.75 points for every $1.00 instead of 2
+
+Until then nothing changes. You can use your points as before.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "Your Mondapoint points will change",
+    "marketingFooter": null,
+    "preheader": "Some rules of Mondapoint change on 26 February 2027.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "aedf0161d458365e38335210f19baeda1daaf4e8621be5d272c76509fb348a8b",
+  "subject": "Your Mondapoint points will change",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your Mondapoint points will change
+
+Some rules of Mondapoint change on 26 February 2027. This is what changes for you:
+
+Gold: 1.75 points for every $1.00 instead of 2
+
+Until then nothing changes. You can use your points as before.
+
+See your points (you will be asked to sign in):
+https://www.mondapac.com.au/account/rewards
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`points-change:one-row in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "دیدن امتیازها",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/rewards",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند. این‌ها برای شما تغییر می‌کند:",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Gold",
+            "value": "1.75 امتیاز برای هر $1.00 به‌جای 2",
+          },
+        ],
+      },
+      {
+        "kind": "notice",
+        "text": "تا آن زمان چیزی تغییر نمی‌کند. می‌توانید مثل قبل از امتیازهای خود استفاده کنید.",
+        "tone": "info",
+      },
+    ],
+    "body": "امتیازهای Mondapoint شما تغییر می‌کند
+
+بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند. این‌ها برای شما تغییر می‌کند:
+
+Gold: 1.75 امتیاز برای هر $1.00 به‌جای 2
+
+تا آن زمان چیزی تغییر نمی‌کند. می‌توانید مثل قبل از امتیازهای خود استفاده کنید.
+
+دیدن امتیازها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards",
+    "family": "account",
+    "footerLine": null,
+    "heading": "امتیازهای Mondapoint شما تغییر می‌کند",
+    "marketingFooter": null,
+    "preheader": "بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "775949b29a9326b32e06fc606b1b3df042d5ed84ead9b1dbe6658027738a7c72",
+  "subject": "امتیازهای Mondapoint شما تغییر می‌کند",
+  "text": "MONDAPAC
+--------------------------------------------
+
+امتیازهای Mondapoint شما تغییر می‌کند
+
+بعضی از قواعد Mondapoint در 26 February 2027 تغییر می‌کند. این‌ها برای شما تغییر می‌کند:
+
+Gold: 1.75 امتیاز برای هر $1.00 به‌جای 2
+
+تا آن زمان چیزی تغییر نمی‌کند. می‌توانید مثل قبل از امتیازهای خود استفاده کنید.
+
+دیدن امتیازها (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/rewards
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -3474,6 +4334,884 @@ https://www.mondapac.com.au/account/reviews",
 
 ثبت نظر دربارهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/reviews
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Start shopping",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you for choosing to hear from us. On Mondapac you can shop from different local sellers and pay for everything in one order.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "We will email you now and then about offers. You can stop at any time.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Thank you for choosing to hear from us. On Mondapac you can shop from different local sellers and pay for everything in one order.
+We will email you now and then about offers. You can stop at any time.
+
+Start shopping:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Thank you for choosing to hear from us.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "690e8e6a017fd9f895cb74d9713b55c6e7b9dc517541b5e7d6b78af3e27497c4",
+  "subject": "Welcome to Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Thank you for choosing to hear from us. On Mondapac you can shop from different local sellers and pay for everything in one order.
+We will email you now and then about offers. You can stop at any time.
+
+Start shopping:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "شروع خرید",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاس که خواستید از ما خبر بگیرید. در Mondapac می‌توانید از فروشندگان محلی گوناگون خرید کنید و همه را در یک سفارش بپردازید.",
+      },
+      {
+        "kind": "paragraph",
+        "text": "گاهی دربارهٔ پیشنهادها به شما ایمیل می‌زنیم. هر زمان بخواهید می‌توانید آن را متوقف کنید.",
+      },
+    ],
+    "body": "به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. در Mondapac می‌توانید از فروشندگان محلی گوناگون خرید کنید و همه را در یک سفارش بپردازید.
+گاهی دربارهٔ پیشنهادها به شما ایمیل می‌زنیم. هر زمان بخواهید می‌توانید آن را متوقف کنید.
+
+شروع خرید:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "به Mondapac خوش آمدید",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سپاس که خواستید از ما خبر بگیرید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "070b7f02a5ca4a15efaea3263757e670644fbcdd4a70509c87080e6fd14e0a89",
+  "subject": "به Mondapac خوش آمدید",
+  "text": "MONDAPAC
+--------------------------------------------
+
+به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. در Mondapac می‌توانید از فروشندگان محلی گوناگون خرید کنید و همه را در یک سفارش بپردازید.
+گاهی دربارهٔ پیشنهادها به شما ایمیل می‌زنیم. هر زمان بخواهید می‌توانید آن را متوقف کنید.
+
+شروع خرید:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Start shopping",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "First order discount",
+            "value": "10%",
+          },
+          {
+            "label": "Minimum spend",
+            "value": "$30.00",
+          },
+          {
+            "label": "Maximum discount",
+            "value": "$15.00",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "This offer can change or end at any time. Checkout shows the discount you get.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+Minimum spend: $30.00
+Maximum discount: $15.00
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Thank you for choosing to hear from us.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "9c1e38bd3e4ed89260c5fd52f4346b908092ff4370c9547257f5a80c5176fb2b",
+  "subject": "Welcome to Mondapac: a discount on your first order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+Minimum spend: $30.00
+Maximum discount: $15.00
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "شروع خرید",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "تخفیف نخستین سفارش",
+            "value": "10%",
+          },
+          {
+            "label": "حداقل خرید",
+            "value": "$30.00",
+          },
+          {
+            "label": "حداکثر تخفیف",
+            "value": "$15.00",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.",
+      },
+    ],
+    "body": "به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+حداقل خرید: $30.00
+حداکثر تخفیف: $15.00
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "به Mondapac خوش آمدید",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سپاس که خواستید از ما خبر بگیرید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "81eca0b17ef523feb303823a35430e58bf16a539afdd8d0199db6b2fba51f41f",
+  "subject": "به Mondapac خوش آمدید: تخفیف برای نخستین سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+حداقل خرید: $30.00
+حداکثر تخفیف: $15.00
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer:cap in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Start shopping",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "First order discount",
+            "value": "10%",
+          },
+          {
+            "label": "Maximum discount",
+            "value": "$15.00",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "This offer can change or end at any time. Checkout shows the discount you get.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+Maximum discount: $15.00
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Thank you for choosing to hear from us.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "5add5ec7644a0e69853c6c6196e842a695a77100e7f967a4283e2c1b509063c5",
+  "subject": "Welcome to Mondapac: a discount on your first order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+Maximum discount: $15.00
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer:cap in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "شروع خرید",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "تخفیف نخستین سفارش",
+            "value": "10%",
+          },
+          {
+            "label": "حداکثر تخفیف",
+            "value": "$15.00",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.",
+      },
+    ],
+    "body": "به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+حداکثر تخفیف: $15.00
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "به Mondapac خوش آمدید",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سپاس که خواستید از ما خبر بگیرید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "a31957ae73eaad18a66fcb18339d3ef5d738339165f261fcaf80b89d7bec5533",
+  "subject": "به Mondapac خوش آمدید: تخفیف برای نخستین سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+حداکثر تخفیف: $15.00
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer:minimum in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Start shopping",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "First order discount",
+            "value": "10%",
+          },
+          {
+            "label": "Minimum spend",
+            "value": "$30.00",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "This offer can change or end at any time. Checkout shows the discount you get.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+Minimum spend: $30.00
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Thank you for choosing to hear from us.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "f9ee5e711c12c74b42f02663281112b81e1d0f01907a72f48a8d3d3c2df862b5",
+  "subject": "Welcome to Mondapac: a discount on your first order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+Minimum spend: $30.00
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer:minimum in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "شروع خرید",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "تخفیف نخستین سفارش",
+            "value": "10%",
+          },
+          {
+            "label": "حداقل خرید",
+            "value": "$30.00",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.",
+      },
+    ],
+    "body": "به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+حداقل خرید: $30.00
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "به Mondapac خوش آمدید",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سپاس که خواستید از ما خبر بگیرید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "c25a2ec7f76045aeb7d5f974223df42533c9cf93eb652aa7084e02c74f68e849",
+  "subject": "به Mondapac خوش آمدید: تخفیف برای نخستین سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+حداقل خرید: $30.00
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer:no-limits in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Start shopping",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "First order discount",
+            "value": "10%",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "This offer can change or end at any time. Checkout shows the discount you get.",
+      },
+    ],
+    "body": "Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "Welcome to Mondapac",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "Thank you for choosing to hear from us.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "fe5abd8c1470359df2069b26696878bfaab9d974cb1667db7f8fc79de81dcdcc",
+  "subject": "Welcome to Mondapac: a discount on your first order",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Welcome to Mondapac
+
+Thank you for choosing to hear from us. You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.
+
+First order discount: 10%
+
+This offer can change or end at any time. Checkout shows the discount you get.
+
+Start shopping:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`welcome-offer:no-limits in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "شروع خرید",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "تخفیف نخستین سفارش",
+            "value": "10%",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.",
+      },
+    ],
+    "body": "به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "به Mondapac خوش آمدید",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "سپاس که خواستید از ما خبر بگیرید.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "99c6028857a8379049883b7ca8e6950beea3d5d3b5fb1d2f5c35e707c3d44eba",
+  "subject": "به Mondapac خوش آمدید: تخفیف برای نخستین سفارش",
+  "text": "MONDAPAC
+--------------------------------------------
+
+به Mondapac خوش آمدید
+
+سپاس که خواستید از ما خبر بگیرید. می‌توانید برای نخستین سفارش خود تخفیف بگیرید. نیازی به کد نیست: اگر سفارش شما شرایط را داشته باشد، تخفیف را هنگام پرداخت کم می‌کنیم.
+
+تخفیف نخستین سفارش: 10%
+
+این پیشنهاد هر زمان ممکن است تغییر کند یا پایان یابد. صفحهٔ پرداخت تخفیف شما را نشان می‌دهد.
+
+شروع خرید:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.
+هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1
+تماس با ما: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`win-back in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "Start shopping",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "It has been some time since your last order on Mondapac. Have a look at what our sellers offer now.",
+      },
+      {
+        "kind": "notice",
+        "text": "If something was not right last time, please tell us. Our contact address is at the end of this email.",
+        "tone": "info",
+      },
+    ],
+    "body": "It has been a while
+
+It has been some time since your last order on Mondapac. Have a look at what our sellers offer now.
+If something was not right last time, please tell us. Our contact address is at the end of this email.
+
+Start shopping:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "It has been a while",
+    "marketingFooter": [
+      "You receive this email because you agreed to marketing email from Mondapac.",
+      "Unsubscribe at any time: https://www.mondapac.com.au/u?t=1",
+      "Contact us: support@mondapac.com.au",
+    ],
+    "preheader": "It has been some time since your last order on Mondapac.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "85faa820d251cccc8f4d56d2f62b247ca8fc7c77a3612720d96cb2c3eb959966",
+  "subject": "It has been a while",
+  "text": "MONDAPAC
+--------------------------------------------
+
+It has been a while
+
+It has been some time since your last order on Mondapac. Have a look at what our sellers offer now.
+If something was not right last time, please tell us. Our contact address is at the end of this email.
+
+Start shopping:
+https://www.mondapac.com.au/
+
+--------------------------------------------
+You receive this email because you agreed to marketing email from Mondapac.
+Unsubscribe at any time: https://www.mondapac.com.au/u?t=1
+Contact us: support@mondapac.com.au
+C
+",
+}
+`;
+
+exports[`win-back in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "شروع خرید",
+        "url": "https://www.mondapac.com.au/",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "از آخرین سفارش شما در Mondapac مدتی گذشته است. ببینید فروشندگان ما اکنون چه پیشنهادهایی دارند.",
+      },
+      {
+        "kind": "notice",
+        "text": "اگر دفعهٔ پیش چیزی درست نبود، لطفاً به ما بگویید. نشانی تماس ما در پایان این ایمیل است.",
+        "tone": "info",
+      },
+    ],
+    "body": "مدتی گذشته است
+
+از آخرین سفارش شما در Mondapac مدتی گذشته است. ببینید فروشندگان ما اکنون چه پیشنهادهایی دارند.
+اگر دفعهٔ پیش چیزی درست نبود، لطفاً به ما بگویید. نشانی تماس ما در پایان این ایمیل است.
+
+شروع خرید:
+https://www.mondapac.com.au/",
+    "family": "marketing",
+    "footerLine": null,
+    "heading": "مدتی گذشته است",
+    "marketingFooter": [
+      "این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.",
+      "هر زمان بخواهید لغو اشتراک کنید: https://www.mondapac.com.au/u?t=1",
+      "تماس با ما: support@mondapac.com.au",
+    ],
+    "preheader": "از آخرین سفارش شما در Mondapac مدتی گذشته است.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "150ca9dcaf0fa987f8bbac86cc98cd3dc677b70eb7bf15199f8d69795ca85a3f",
+  "subject": "مدتی گذشته است",
+  "text": "MONDAPAC
+--------------------------------------------
+
+مدتی گذشته است
+
+از آخرین سفارش شما در Mondapac مدتی گذشته است. ببینید فروشندگان ما اکنون چه پیشنهادهایی دارند.
+اگر دفعهٔ پیش چیزی درست نبود، لطفاً به ما بگویید. نشانی تماس ما در پایان این ایمیل است.
+
+شروع خرید:
+https://www.mondapac.com.au/
 
 --------------------------------------------
 این ایمیل را دریافت می‌کنید چون با دریافت ایمیل‌های تبلیغاتی از Mondapac موافقت کرده‌اید.

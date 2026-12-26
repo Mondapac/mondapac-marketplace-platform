@@ -74,6 +74,27 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     expect(mail.text).not.toContain('Mondapac customer');
   });
 
+  it('writes the seller sign-up code with no link, and no code in the subject', async () => {
+    const mail = await composer.compose(testMarketContext('AU', 'default'), {
+      template: 'seller-sign-up-code',
+      population: 'seller',
+      code: '012345',
+      lifetimeMinutes: 5,
+      requestedAt: Temporal.Instant.from('2026-12-26T01:00:00Z'),
+    });
+
+    expect(mail.subject).toBe('Your Mondapac seller sign-up code');
+    expect(mail.text.split('\n\n').slice(0, 3)).toEqual([
+      'Confirm your email',
+      'Enter this code on the Mondapac page where you are creating your seller account:',
+      '012345',
+    ]);
+    expect(mail.text.split('\n\n')).toHaveLength(7);
+    expect(mail.text).toContain('5 minutes');
+    expect(mail.text).toContain('Mondapac will never ask you for it.');
+    expect(mail.text).not.toMatch(/https?:|\{[a-z]+\}/);
+  });
+
   describe('the store credit lock (marketing 3.1e)', () => {
     /** The Market with both switches as given; no Market may switch them on yet. */
     const composerWith = (spend: boolean, confirmation: boolean) => {
@@ -395,7 +416,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     const au = testMarketContext('AU', 'default');
     const id = 'identity.mail.existing-account.customer';
     const checked = checkEditedText(id, null, {
-      texts: { help: 'Lost your password? The sign-in page helps.' },
+      texts: { help: 'The sign-in page helps you to get back in.' },
       removed: [],
       added: [],
     });
@@ -426,7 +447,7 @@ describe('CatalogueMailComposer (identity design 9; ux.md E1, E12)', () => {
     const customer = await notice('customer');
     expect(inForce).toHaveBeenCalledWith(au);
     expect(customer.text).toContain(
-      'nothing was changed. Lost your password? The sign-in page helps.',
+      'nothing was changed. The sign-in page helps you to get back in.',
     );
     expect(customer.document?.blocks).toHaveLength(1);
     expect(customer).toMatchObject({ mail: id, family: 'account' });

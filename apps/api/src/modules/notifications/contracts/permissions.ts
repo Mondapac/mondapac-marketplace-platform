@@ -42,10 +42,34 @@ export const NOTIFICATIONS_AUTOMATIC_MAIL_MANAGE = definePermission('notificatio
   protected: true,
 });
 
+/** See the texts of the emails, their drafts and their history. */
+export const NOTIFICATIONS_MAIL_TEXT_VIEW = definePermission('notifications', {
+  key: 'notifications.mail-text.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Write the draft of an email's text. It changes nothing that is sent. */
+export const NOTIFICATIONS_MAIL_TEXT_EDIT = definePermission('notifications', {
+  key: 'notifications.mail-text.edit',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Put an email's text in force, or every email back on its default. Protected. */
+export const NOTIFICATIONS_MAIL_TEXT_PUBLISH = definePermission('notifications', {
+  key: 'notifications.mail-text.publish',
+  scope: 'platform',
+  protected: true,
+});
+
 export const NOTIFICATIONS_PERMISSIONS = declarePermissions('notifications', [
   NOTIFICATIONS_AUTOMATIC_MAIL_MANAGE,
   NOTIFICATIONS_AUTOMATIC_MAIL_VIEW,
   NOTIFICATIONS_CUSTOMER_CART_REMINDER_VIEW,
+  NOTIFICATIONS_MAIL_TEXT_EDIT,
+  NOTIFICATIONS_MAIL_TEXT_PUBLISH,
+  NOTIFICATIONS_MAIL_TEXT_VIEW,
   NOTIFICATIONS_SUPPORT_CONTACT_MANAGE,
   NOTIFICATIONS_SUPPORT_CONTACT_VIEW,
 ]);

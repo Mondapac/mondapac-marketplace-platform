@@ -6,8 +6,9 @@ import type { TaxDependencies } from '../tax-dependencies';
 
 /**
  * `tax.category-rates`: the rate of each tax category code under the Market's strategy in force,
- * for the signed-in customer or approved seller (own resources: it reads no one's records, only
- * the Market's rates). For `promotions`' seller payout preview; not exposed over HTTP.
+ * for the goods of the signed-in approved seller (own resources: the Market's rates and the
+ * seller's own registration). For the seller previews of `pricing` and `promotions`; not exposed
+ * over HTTP.
  */
 export class CategoryRates extends UseCase<
   { readonly codes: unknown },

@@ -1,11 +1,12 @@
 import { Badge, Banner, Card, PageHeader } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { CERTIFICATES_PATH } from '../certificates/types.ts';
 import { REVIEW_HREF, SETUP_STEPS, type SetupStepKey } from './steps.ts';
 import { RefreshOnFocus } from './refresh-on-focus.tsx';
 import { WithdrawSubmission } from './withdraw-submission.tsx';
 import type { MissingPart, MyFile } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 // Which missing parts belong to which step. Until the API sends `onboardingSteps` the hub derives
 // each step's state from `missing` (sellers ux 3.1 S1 and 3.3).
@@ -24,6 +25,7 @@ type HubState =
   | 'outside-area'
   | 'awaiting-review'
   | 'changes-needed'
+  | 'apply-again'
   | 'not-approved';
 
 const STATE_TEXT: Record<StepState, string> = {
@@ -44,6 +46,7 @@ const BADGE_TONE = {
   'outside-area': 'attention',
   'awaiting-review': 'info',
   'changes-needed': 'attention',
+  'apply-again': 'critical',
   'not-approved': 'critical',
 } as const;
 const BANNER_TONE = {
@@ -52,6 +55,7 @@ const BANNER_TONE = {
   'outside-area': 'attention',
   'awaiting-review': 'info',
   'changes-needed': 'attention',
+  'apply-again': 'attention',
   'not-approved': 'attention',
 } as const;
 
@@ -64,6 +68,13 @@ function withdrawnKey(withdrawal: NonNullable<MyFile['latestWithdrawal']>): stri
 
 /** The state the hub shows for the API's one status; anything else reads as details still needed. */
 function hubStateOf(file: MyFile, derived: HubState): HubState {
+  // A rejected seller who may apply again, whichever of the two statuses the API gives it.
+  if (
+    file.mayApplyAgain === true &&
+    (file.status === 'not-approved' || file.status === 'changes-needed')
+  ) {
+    return 'apply-again';
+  }
   switch (file.status) {
     case 'awaiting-review':
       return 'awaiting-review';
@@ -145,7 +156,7 @@ export function SetupHub({
 }) {
   const t = useTranslations('sellers');
   const tc = useTranslations('certification');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const zone = file.timezone?.operatingTimezone;
   const outside = file.outsideServiceArea === true;
   // While an application waits every step reads done (as in the API's `onboardingSteps`): it was sent
@@ -156,7 +167,9 @@ export function SetupHub({
   const allDone = SETUP_STEPS.every((step) => left(step.key) === 0);
   const derived: HubState = outside ? 'outside-area' : allDone ? 'ready' : 'details-incomplete';
   const state = hubStateOf(file, derived);
-  const canSubmit = state === 'ready' || (state === 'changes-needed' && allDone && !outside);
+  const canSubmit =
+    state === 'ready' ||
+    ((state === 'changes-needed' || state === 'apply-again') && allDone && !outside);
   const when = (iso: string, style: 'date' | 'dateTime') =>
     format.dateTime(new Date(iso), {
       dateStyle: 'medium',
@@ -176,7 +189,9 @@ export function SetupHub({
       </Banner>
       {!waiting && rejectionReason !== null ? (
         <Card title={t('account.rejection.title')}>
-          <p className="break-words whitespace-pre-wrap text-fg">{rejectionReason}</p>
+          <p className="break-words whitespace-pre-wrap text-fg">
+            <bdi>{rejectionReason}</bdi>
+          </p>
           <p className="text-sm text-fg-muted">{t('account.rejection.note')}</p>
         </Card>
       ) : null}

@@ -10,6 +10,7 @@ import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
+import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
 import { SellerStoreStatusModule } from './sellers/seller-store-status.module';
 import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
@@ -45,6 +46,7 @@ import { LoyaltyModule } from './loyalty';
 import { LoyaltyOrderEventsModule } from './loyalty/loyalty-order-events.module';
 import { LoyaltyProgramModule } from './loyalty/loyalty-program.module';
 import { LoyaltyRedemptionModule } from './loyalty/loyalty-redemption.module';
+import { LoyaltyCouponRewardModule } from './loyalty/loyalty-coupon-reward.module';
 import { LoyaltyCreditRewardModule } from './loyalty/loyalty-credit-reward.module';
 import { LoyaltyPlanRewardModule } from './loyalty/loyalty-plan-reward.module';
 import { MarketingModule } from './marketing';
@@ -122,6 +124,7 @@ export const CORE_MODULES = [
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
   SellerHealthModule,
+  SellerTaxRegistrationModule,
   SellerStoreStatusModule,
   CustomersAccountDeletionModule,
   CustomersReadModelsModule,
@@ -136,6 +139,7 @@ export const BINDING_MODULES = [
   LoyaltyProgramModule,
   LoyaltyRedemptionModule,
   LoyaltyCreditRewardModule,
+  LoyaltyCouponRewardModule,
   LoyaltyPlanRewardModule,
   SignInSwitchesBindingModule,
 ];

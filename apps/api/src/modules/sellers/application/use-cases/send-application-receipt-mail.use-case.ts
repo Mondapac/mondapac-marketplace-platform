@@ -4,17 +4,19 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { applicationReceiptMail } from '../../domain/application-receipt-mail';
 import type { RevisionAuthorKind, RevisionKind } from '../../domain/revision-kinds';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
+import { applicationReceiptMail } from '../seller-mails';
 
 export interface SendApplicationReceiptMailDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly revisions: BusinessFileRevisionRepository;
   readonly contacts: SellerOwnerContact;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailPolicy: SellerMailPolicy;
 }
 
@@ -127,18 +129,22 @@ export class SendApplicationReceiptMail extends UseCase<
 
     const to = await deps.contacts.emailOf(context, sellerId.value);
     if (to === null) return 'recipient.none';
-    const composed = applicationReceiptMail({
-      resubmission: input.resubmission,
-      submittedAt: deps.mailPolicy.dateTime(market, revision.createdAt, revision.operatingTimezone),
-      signInPage: deps.mailPolicy.signInPage(market),
-    });
+    const composed = applicationReceiptMail(
+      {
+        resubmission: input.resubmission,
+        submittedAt: deps.mailPolicy.dateTime(
+          market,
+          revision.createdAt,
+          revision.operatingTimezone,
+        ),
+        signInPage: deps.mailPolicy.signInPage(market),
+      },
+      await deps.mailTexts.inForce(market),
+    );
     await deps.transport.send({
-      mail: 'sellers.application-receipt',
+      ...composed,
       to,
       from: deps.mailPolicy.sender(market),
-      subject: composed.subject,
-      text: composed.text,
-      family: 'account',
       marketId: market.marketId,
     });
     return null;

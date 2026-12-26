@@ -93,6 +93,7 @@ model IdentityAccount {
   secondFactor            IdentitySecondFactor?
   signInChallenges        IdentitySignInChallenge[]
   externalIdentities      IdentityExternalIdentity[]
+  signUpSource            IdentitySignUpSource?
   emailChangeNotices      IdentityEmailChangeNotice[]
   emailMarks              IdentityEmailMark[]
   agentAccess             IdentityAgentAccess?
@@ -623,6 +624,45 @@ model IdentityEmailSignInCode {
   @@schema("identity")
 }
 
+/// A request to sign up as a seller (ADR-0071 decision 6): what a name and an email on the public page
+/// create in place of an account. One row per address and Market; a new request replaces the older
+/// one. It holds no account id: nothing that creates it reads whether the address has an account.
+/// Held first by a reference (URL fragment, one use), then by the browser that opened it; exactly one
+/// of the two hashes is set. Not versioned: it changes only by single guarded statements. Rows live
+/// about an hour and are purged hourly. The CHECKs and the grants are hand-written in the migration.
+model IdentitySellerSignUpRequest {
+  /// UUIDv7; the requestId of identity.seller-sign-up-code-requested.v1.
+  id               String    @id @db.Uuid
+  marketId         String    @map("market_id") @db.VarChar(8)
+  tenantId         String    @map("tenant_id")
+  /// As typed; personal data that lives about an hour.
+  emailTyped       String    @map("email_typed")
+  emailNormalized  String    @map("email_normalized")
+  /// The name for the account; personal data that lives about an hour.
+  displayName      String    @map("display_name")
+  /// SHA-256 of the reference (32 bytes); NULL once it was swapped for the cookie.
+  referenceHash    Bytes?    @map("reference_hash")
+  /// SHA-256 of the token in the opening browser's cookie (32 bytes); NULL until then.
+  browserTokenHash Bytes?    @map("browser_token_hash")
+  /// HMAC-SHA-256 of the code (32 bytes); NULL until the mail handler mints and mails it.
+  codeHash         Bytes?    @map("code_hash")
+  /// Reserved checks; the limit is policy (identity.challenges.maxAttempts).
+  attempts         Int       @db.SmallInt
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
+
+  /// One request per address: a new one replaces the older (a new code voids the old).
+  @@unique([marketId, emailNormalized])
+  /// The single use of the reference.
+  @@unique([marketId, referenceHash])
+  /// The lookup when the browser presents its cookie.
+  @@unique([marketId, browserTokenHash])
+  @@map("seller_sign_up_requests")
+  @@schema("identity")
+}
+
 /// A code that confirms a buyer's session before store credit is spent (marketing 3.1e): one per
 /// session, a new one replaces the older. It holds no address, lives minutes and goes with its
 /// session. The CHECKs and the grants are hand-written in the migration.
@@ -793,6 +833,30 @@ model IdentityExternalIdentity {
   /// At most one identity per account and provider.
   @@unique([marketId, accountId, provider])
   @@map("external_identities")
+  @@schema("identity")
+}
+
+/// Where on the buyer site a customer account was created, and the group of the sign-up popup's
+/// comparison test (guest sign-up PR 1.2). Personal and short-lived: written with the account only
+/// when the site sent it (never with Global Privacy Control), read once by the daily roll-up at 30
+/// days, deleted with it and at the latest on day 34. Goes with its account. Never an input to a
+/// reward, a price or targeting. The CHECKs and the grants are hand-written in the migration.
+model IdentitySignUpSource {
+  marketId   String          @map("market_id") @db.VarChar(8)
+  tenantId   String          @map("tenant_id")
+  accountId  String          @map("account_id") @db.Uuid
+  /// popup, cart, checkout, follow or other.
+  source     String          @db.VarChar(16)
+  /// A (shown the popup) or B (the comparison group); null when the browser is in no test.
+  arm        String?         @db.VarChar(1)
+  /// The UTC calendar day the account was created or claimed. No time of day is kept.
+  createdDay DateTime        @map("created_day") @db.Date
+  account    IdentityAccount @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, accountId])
+  /// The roll-up's pages of one day, and the purge.
+  @@index([marketId, createdDay, accountId])
+  @@map("sign_up_sources")
   @@schema("identity")
 }
 

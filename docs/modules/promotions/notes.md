@@ -110,7 +110,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   `promotions.invalid-state`.
 - **Quote shape.** The currency and size checks of a quote run before the switch is read, so a
   mixed or foreign currency is `validation.failed` with the switch on or off.
-- **Step-up.** A fresh code is also needed for a free-shipping threshold below the Market default
+- **Step-up.** (Free delivery: replaced on 2026-12-26, see "Free delivery settings".) A fresh code is
+  also needed for a free-shipping threshold below the Market default
   and for switching the first-order discount back on with a monthly budget above the step-up
   amount. The threshold CHECK is now `>= 1`.
 - **Per-seller maximum.** Market config `maxActivePromotionsPerSeller` (AU 50, ZZ 20) bounds the
@@ -577,7 +578,8 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   list, `CODE_REFUSAL_REASONS`. `not-usable` is the one answer for a code that does not exist, a group's code for
   somebody outside it, another person's code, any refused single-use code, and one that is paused, waiting for
   review, not started, in test mode or on platform money that is not allowed yet: it never says which. `ended`,
-  `own-limit-reached`, `minimum-spend` (with what is still to add) and `no-saving` are given only for a public code or
+  `own-limit-reached`, `minimum-spend` (with what is still to add), `no-saving` and `delivery-not-chosen` (a coupon for a
+  delivery, priced without a delivery charge) are given only for a public code or
   one the customer is entitled to. A new reason must keep that rule (`application/code-answer.ts`).
 - **Discounts by name**: `quote` also answers `discounts`, the buyer's view of what was taken off (`code`,
   `first-order`, `offer` with its seller, `delivery`), without promotion ids or who funds them.
@@ -713,14 +715,16 @@ Two more since marketing plan PR 1.6 (`application/coupon-figures-flow.ts`), bot
 themselves:
 
 - `codePromotions` (`promotions.list-code-promotions`): which of at most 5,000 promotion keys are used
-  with a code, `public` (`CART_CODE`) or `generated` (`BATCH_CODE`, personal coupons too). A key that is
-  not in the answer needs no code. `discountCost` tells the same split in `codes`.
+  with a code, `public` (`CART_CODE`), `generated` (`BATCH_CODE`, personal coupons too) or, since marketing PR
+  6.3 D, `points` (the one promotion behind the coupons made from points). A key that is not in the answer
+  needs no code. `discountCost` tells the same split in `codes` and `points`, one beside the other.
 - `couponFigures` (`promotions.view-coupon-figures`): `endedUnused`, the generated codes and personal
   coupons without one use whose own end or promotion's end, whichever came first, is in the window and
   has passed; cancelled and test-mode ones are not in it. `now`: those that can be used now, and those
   of them that end within 7 days in the Market's zone; null while promotions are off or the tax ruling
   is missing, as at checkout. `apologyUses`: order, promotion key and amount of the apology coupons in
   the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
+  Coupons made from points are in neither `endedUnused` nor `now`: they are no part of the Coupons card.
 
 Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
 run one after the other in part and read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
@@ -770,17 +774,72 @@ subscriber reads the credit again and never applies the event as a delta. Report
 - The quote still emits one free-shipping offer per zone (`free-shipping:<zone>`, so redemption
   keys and their CHECK are unchanged); `perSellerMinSpend` makes the engine compare each charge
   with its own seller's goods. A charge of the whole order (no seller) never gets it.
-- Platform money: a change of mode, a lower default, or a change that lowers a seller's effective
-  number (a number below the one in force, or clearing a number above the default) needs a fresh
-  `promotions.platform-funding.approve` code. The mode row is created with the config defaults
-  before it is locked, so two first changes queue on the lock. Both changes are audited.
+- How the settings are changed: next section.
 - Buyers: `promotions.view-free-shipping-threshold` (facade `freeShippingTerms`) answers the
   whole-cart amount or each asked seller's amount, behind the same gates (promotions on, tax ruling
   confirmed). `POST /orders/summary` answers `sellerFreeDelivery` per delivering seller in this mode
   and `freeDelivery` null.
-- Follow-ups (non-blocking review notes): the zone threshold endpoints still accept writes in
-  `PER_SELLER` mode (the admin page of PR 5 shows the active mode); a seller number is not checked
-  against the sellers module.
+
+## Free delivery settings (2026-12-26)
+
+- **One switch per Market** (`free_shipping_modes.enabled`, migration
+  `20261225186820_promotions_free_delivery_switch`), off until an admin turns it on. Off, or no row,
+  means no free delivery from the Market in any quote, test orders included. FREE_SHIPPING
+  promotions and coupons and membership delivery do not depend on it.
+- **The tax ruling still comes first**: while `promotions.gstRulingConfirmed` is false no buyer gets a
+  discount the platform pays for, whatever the switch says. The gate is Market config and no route
+  opens it; the views only name it (`waitingFor: 'tax-ruling'`, also on the first-order setting).
+  Free delivery that is switched on earlier starts when the gate opens.
+- **Default amount** (`default_threshold_minor`): editable, null until an admin saves (the config
+  amount applies: AU A$99.00). It is never null while the switch is on (CHECK), so a later change of
+  the Market file cannot lower a live amount. The seller default of a Market with a stored row stays
+  as it was stored; only a Market without a row takes the new config amount.
+- **One request**: `GET` and `PUT promotions/admin/free-delivery` replace the zone, mode and seller
+  routes. A PUT carries the version the admin saw and any of: switch, mode, both defaults, up to 200
+  zones and 200 sellers. All of it is saved or nothing; an old version answers
+  `promotions.free-delivery-changed` (409). The Market's row is the lock of all of it.
+- **A fresh code** (`promotions.free-delivery.change`, bound to the version) is needed when it is
+  turned on, when the mode changes, and when the default or the effective amount (own or default) of
+  any zone or seller goes down, also by clearing a higher one and also while free delivery is off. Turning promotions back on
+  while free delivery is on needs `promotions.platform-funding.approve`.
+- An amount is taken only for a zone that is a service area and a seller that exists. An older
+  unknown code stays readable (it is not in `areas`) and can be cleared.
+- Audit: the settings row with switch, mode, defaults and version; one row per zone and seller with
+  the own and the effective amount. A zone's code is free text, which the audit log does not take:
+  the row holds the area's id derived from its code (`areaTargetId`, the target of the Service areas
+  audit rows), so it names the area also after the amount is gone. Turning promotions on records the
+  code it took.
+- A PUT that changes nothing in a Market without a row still creates the row (off, with the config
+  amounts): it is the lock.
+- Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list.
+
+## Free delivery by area and by seller (2026-12-26)
+
+Settings › Marketing › Free delivery by area is a super list of every service area with the amount
+that applies; the same list for the sellers opens from the card of Promotion rules ("Manage
+sellers"). The card only counts. Service areas shows each area's amount with a link; that page reads
+promotions itself and merges by code, as `sellers` never imports `promotions`. All of it needs
+`promotions.promotion.manage`.
+
+- **Routes** (`areas` or `sellers`): `GET promotions/admin/free-delivery/<kind>` (list query contract,
+  plus the settings, their version and the regions), `/counts`, `/export` (CSV, XLSX), `POST /bulk`.
+- **No SQL join**: names belong to other modules, so the areas (or the approved sellers, at most 5000,
+  through `SellersFacade.approvedStoreNames`) are read once and searched, sorted and cut in one place
+  (`own-amount-list-flow.ts`) for the page, the counts, the file and "everything that matches".
+- **One bulk change** (`set`, `default`, `remove`): at most 1000 rows, all or none, one version, one
+  code when any effective amount goes down, one audit row each with a shared `batchId`. The server
+  works out what "matching" holds. A dry run counts it, so the dialog names the number also with
+  Previous and next, and answers `rowsKey` (a hash of the ids), sent back as `expectedRows`: another
+  version or other rows, also as many, answer 409 and change nothing. In the panel, rows ticked
+  before somebody else's change are cleared with a notice.
+- **Names** are the directory's. A name edited in Settings › Service areas (ADR-0041) does not show
+  or search here yet: FE-20261226-free-delivery-edited-area-names.
+- **Limits**: over 5000 approved sellers the seller list answers 503
+  (FE-20261226-free-delivery-seller-list-limit); a change of 1000 rows holds the settings row for
+  about 1.5 seconds, as audit rows are written one by one.
+- **Unknown area** (a saved amount whose code is no service area, also an archived one) has a tab of
+  its own and is not in All; it can only be removed. Clearing or removing asks first.
+- A seller that is not approved is listed only while it has an amount of its own.
 
 ## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
 
@@ -934,7 +993,7 @@ own. The panel pages came with 1.4.
   use rows and the dates, never stored. A failed payment and a whole refusal by the seller give the use
   back through the release every code has, once, and with the same end. A buyer's return does not.
 - **What the owner is told** (Hassan, review of 0.1). The owner gets the real reason (`minimum-spend`,
-  `ended`, `own-limit-reached`, `no-saving`), never `not-usable`, so the attempt limit does not count the
+  `ended`, `own-limit-reached`, `no-saving`, `delivery-not-chosen`), never `not-usable`, so the attempt limit does not count the
   try. Everybody else gets `not-usable`, the same as for an unknown text, and it counts.
 - **Routes.** `POST promotions/admin/promotions/:id/coupons` (one customer; `issueKey` makes a repeat
   answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
@@ -959,6 +1018,44 @@ own. The panel pages came with 1.4.
   promotion that gives the same customer several.
 - **Deploy and rollback.** An API node without this version answers a coupon as an unknown code; nothing
   is given twice. `down.sql` refuses while a coupon exists.
+
+## Coupons made from points (marketing PR 6.3 B, 2026-12-25)
+
+Migration `20261225186520_promotions_points_coupons`. `loyalty` asks through `PROMOTIONS_POINTS_FACADE`;
+there is no route, no permission and no AI tool. Nothing is made while promotions are off, while
+`gstRulingConfirmed` is false, or in a Market without `loyalty` (its `maxRewardMinor` is the most one
+coupon takes off).
+
+- **What it is.** A personal coupon with source `POINTS`, for one use. Its amount and its **own minimum
+  spend** are on the coupon (`min_spend_minor`), and it ends the promised days after the buyer asked.
+- **One free delivery** (`free_delivery`) takes one whole delivery charge of one order off, the one where
+  the buyer saves most beside the offers that apply anyway, and nothing off the goods. Where every delivery
+  is free already it is not used. In the calculation it is a code of the SHIPPING layer (`oneCharge`), so
+  it still takes the one code of the order, and it does not stack with the first-order discount (the
+  larger applies). The platform pays it; like every free delivery it is outside the commission cap.
+  A coupon that pays for nothing changes nothing. While no delivery is chosen (the cart) the answer is
+  `delivery-not-chosen`, or `minimum-spend` when the goods are below its minimum.
+  Buyers and admins read "Free delivery", never "100% off".
+- **The whole amount.** The buyer paid with points, so the amount is not cut to the order's commission
+  (`special_campaign` on the promotion; asked of the owner on 2026-12-25). The part of a line a discount may
+  take still holds, so a minimum spend close to the amount cuts it (FE-20261225-points-coupon-line-cap).
+- **The promotion behind them.** A coupon needs one, so the platform keeps one per Market, "Points
+  rewards" (`system_purpose = POINTS_REWARD`, made with the first coupon, no author and no budget: the
+  points and the limits of the loyalty program are the limit). An admin can pause and resume it and
+  change nothing else. **Pausing is the emergency stop:** no new coupon is made (the points go back), and
+  the ones buyers hold do not work until it is resumed; their end dates do not move. No person can give a
+  coupon of it or make codes for it, and no marketing campaign can hold it. Cancelling one coupon gives no
+  points back (FE-20261225-points-coupon-cancel-paused).
+- **Once per redemption.** The redemption id is the coupon's key and is looked up first, so a repeat
+  answers the coupon it made, whatever changed since. A refusal is given only when nothing was made;
+  everything unclear is an error, and loyalty asks again.
+- **Erased buyers.** After the commit the account is looked up; an erased one keeps no open coupon.
+- **Deploy.** Migration, then API and workers together, then site and admin panel, all before
+  `loyalty.enabled`. An older API node gives such a coupon 1 minor unit off the goods, without its
+  minimum, and **uses it up**; an older site leaves a free delivery out of the lists.
+- **Rollback of the code.** Press the stop of the points (`loyalty/admin/program/redemption`) and wait until
+  no redemption is HELD, pause "Points rewards", wait until no unpaid order holds such a coupon, then roll
+  back. `down.sql` refuses while such a coupon or the promotion exists.
 
 ## Coupons list and apology coupons (marketing phase 1, PR 1.4, 2026-12-25)
 
@@ -1651,3 +1748,9 @@ Before `shopCustomerGroups` goes on: `FE-20261225-last-order-counts-cancelled-pa
 **Deploy and roll back.** Switch on only when every API and worker node runs this version, API before
 panels and site: an older node skips the two segments but would sell a near-expiry sale without its
 date. To go back, switch both off or pause them, roll back the code only and keep the migration.
+
+## Promotions of the dashboard's Next 7 days (dashboard plan PR 3, 2026-12-25)
+
+`promotions.list-promotions-ahead` lists the platform's own promotions (co-funded ones too) that are `ACTIVE`, not in
+test mode, and start or end in a window; `CART_CODE` and `BATCH_CODE` are coupons. None while promotions are off. Never
+the code, and never a coupon given to one customer. See docs/modules/dashboard/notes.md.

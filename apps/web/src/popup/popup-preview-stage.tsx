@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
-import type { PopupSignUp, PopupView } from './popup-answer.ts';
+import type { RankedPopup } from './popup-answer.ts';
 import { PopupFrame } from './promo-popup.tsx';
 import { POPUP_PREVIEW_PATH } from './preview-path.ts';
 import type { PreviewOffer } from './preview-read.ts';
@@ -38,7 +38,7 @@ export function PopupPreviewStage({
   offer,
   pageMissing,
 }: {
-  readonly popup: PopupView | PopupSignUp;
+  readonly popup: RankedPopup;
   readonly offer: PreviewOffer;
   readonly pageMissing: boolean;
 }) {

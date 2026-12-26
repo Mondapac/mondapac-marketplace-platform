@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OtpColumn, OtpField, otpRowWidth } from './otp-field.tsx';
 import { TextField } from './text-field.tsx';
@@ -13,6 +13,21 @@ describe('OtpField', () => {
     render(<OtpField label="6-digit code" digitLabel={digitLabel} autoFocus />);
     expect(document.activeElement).toBe(screen.getByLabelText('Digit 1 of 6'));
   });
+
+  it.each(['12', '21'])(
+    'takes the new digit when a soft keyboard writes into a filled box (%s)',
+    (value) => {
+      const codes: string[] = [];
+      render(
+        <OtpField label="6-digit code" digitLabel={digitLabel} onChange={(c) => codes.push(c)} />,
+      );
+      const box = (n: number) => screen.getByLabelText<HTMLInputElement>(`Digit ${n} of 6`);
+      fireEvent.change(box(1), { target: { value: '1' } });
+      fireEvent.change(box(1), { target: { value } });
+      expect(codes).toEqual(['1', '2']);
+      expect(document.activeElement).toBe(box(2));
+    },
+  );
 
   it('leaves focus alone without autoFocus', () => {
     render(<OtpField label="6-digit code" digitLabel={digitLabel} />);

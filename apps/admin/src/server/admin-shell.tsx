@@ -26,6 +26,8 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { UserMenu } from '../auth/user-menu.tsx';
 import { AdminHelpButton, AdminHelpPanel, AdminHelpProvider } from '../help/admin-help.tsx';
+import { PanelKitWords } from '../i18n/kit-words.tsx';
+import { languageChoice, readPanelLanguage } from '../i18n/panel-language.ts';
 import { localZone } from '../shared/format.ts';
 import { PanelZoneProvider } from '../shared/panel-zone.tsx';
 import { adminNav } from '../nav.ts';
@@ -113,8 +115,12 @@ export async function AdminShell({
   const alerts = inForce?.kind === 'ok' ? adminAlertsInForceOf(inForce.body) : null;
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const zone = localZone(session.timezone, session.marketTimezone);
+  // A preview shows its own language whatever is chosen here, so there is nothing to choose.
+  const language = (await readPanelLanguage()).preview
+    ? null
+    : await languageChoice(session.locale);
   const entries = adminPaletteEntries(session.permissionKeys, (key) => t(key));
-  return (
+  const shell = (
     <PanelZoneProvider zone={zone}>
       <PanelTools
         panel="admin"
@@ -197,6 +203,7 @@ export async function AdminShell({
                           name={session.displayName}
                           email={session.email}
                           theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
+                          language={language}
                           csrfToken={session.csrfToken}
                           zone={zone}
                         />
@@ -219,4 +226,5 @@ export async function AdminShell({
       </PanelTools>
     </PanelZoneProvider>
   );
+  return <PanelKitWords>{shell}</PanelKitWords>;
 }
