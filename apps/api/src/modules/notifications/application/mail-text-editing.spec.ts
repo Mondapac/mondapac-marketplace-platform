@@ -41,6 +41,7 @@ import { ListMailTexts } from './use-cases/list-mail-texts.use-case';
 import { PublishMailText } from './use-cases/publish-mail-text.use-case';
 import { ReturnMailTexts } from './use-cases/return-mail-texts.use-case';
 import { SaveMailTextDraft } from './use-cases/save-mail-text-draft.use-case';
+import { FindMailText } from './use-cases/find-mail-text.use-case';
 import { ViewMailTextHistory } from './use-cases/view-mail-text-history.use-case';
 import { ViewMailText } from './use-cases/view-mail-text.use-case';
 
@@ -741,6 +742,23 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
     });
   });
 
+  it('says which email a stored text is of, in its own Market only', async () => {
+    const find = (textId: unknown, context = admin) =>
+      new FindMailText(gate, deps).execute(context, { textId });
+    const missing = 'notifications.mail-text-not-found';
+    expect(codeOf(await find(id(0x1000)))).toBe(missing);
+    await write('Words', 0);
+    const row = await texts.find(market, SHIPPED, null);
+    expect(await find(row!.id)).toEqual(ok({ mailId: SHIPPED, stateId: null }));
+    for (const unknown of [id(0x9999), 'x', null, 7]) {
+      expect(codeOf(await find(unknown))).toBe(missing);
+    }
+    expect(codeOf(await find(row!.id, by(0xad, 'admin', other)))).toBe(missing);
+    // An email the platform does not send any more.
+    jest.spyOn(texts, 'findById').mockResolvedValue({ ...row!, mailId: 'notifications.gone' });
+    expect(codeOf(await find(row!.id))).toBe(missing);
+  });
+
   it('refuses everybody without the key of the use case', async () => {
     const customer = by(0xad, 'customer');
     const named = { mailId: SHIPPED, stateId: null };
@@ -749,19 +767,20 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
         new ListMailTexts(gate, deps).execute(context, {}),
         new ViewMailText(gate, deps).execute(context, named),
         new ViewMailTextHistory(gate, deps).execute(context, { ...named, before: null }),
+        new FindMailText(gate, deps).execute(context, { textId: id(0x1000) }),
         save({ from: 'default' }, 0, SHIPPED, context),
         new DiscardMailTextDraft(gate, deps).execute(context, { ...named, expectedVersion: 0 }),
         publish(0, {}, context),
         returnAll(context),
       ]);
-    expect((await all(customer)).map((result) => result.ok)).toEqual(Array(7).fill(false));
+    expect((await all(customer)).map((result) => result.ok)).toEqual(Array(8).fill(false));
     const without = async (key: string) => {
       allowed = (keys) => !keys.includes(`"${key}"`);
       return (await all(admin)).map((result) => codeOf(result) === 'access.denied');
     };
     const [T, F] = [true, false];
-    expect(await without('notifications.mail-text.view')).toEqual([T, T, T, T, T, T, T]);
-    expect(await without('notifications.mail-text.edit')).toEqual([F, F, F, T, T, F, F]);
-    expect(await without('notifications.mail-text.publish')).toEqual([F, F, F, F, F, T, T]);
+    expect(await without('notifications.mail-text.view')).toEqual([T, T, T, T, T, T, T, T]);
+    expect(await without('notifications.mail-text.edit')).toEqual([F, F, F, F, T, T, F, F]);
+    expect(await without('notifications.mail-text.publish')).toEqual([F, F, F, F, F, F, T, T]);
   });
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, previewFrameSource, securityHeaders } from './security-headers.ts';
+import {
+  contentSecurityPolicy,
+  emailImageSource,
+  previewFrameSource,
+  securityHeaders,
+} from './security-headers.ts';
 
 describe('security headers', () => {
   it('uses the nonce and no unsafe-eval in production', () => {
@@ -62,5 +67,21 @@ describe('security headers', () => {
     ]) {
       expect(previewFrameSource('/content', bad)).toBeNull();
     }
+  });
+
+  it('shows pictures of the buyer site only on the Emails pages (preview of an email)', () => {
+    const origin = 'https://shop.example';
+    expect(contentSecurityPolicy('n', false)).toContain("img-src 'self' data:;");
+    const policy = (source: string | null) =>
+      securityHeaders('n', false, null, false, source)['content-security-policy']!;
+    expect(policy(origin)).toContain(`img-src 'self' data: ${origin};`);
+    // Nothing else of the page opens with it: no script, no frame, no connection.
+    expect(policy(origin).replace(` ${origin}`, '')).toBe(policy(null));
+    expect(emailImageSource('/settings/emails', origin)).toBe(origin);
+    expect(emailImageSource('/settings/emails/ordering.order.confirmation', origin)).toBe(origin);
+    expect(emailImageSource('/settings/emailsx', origin)).toBeNull();
+    expect(emailImageSource('/content', origin)).toBeNull();
+    expect(emailImageSource('/settings/emails', 'http://shop.example')).toBeNull();
+    expect(emailImageSource('/settings/emails', undefined)).toBeNull();
   });
 });

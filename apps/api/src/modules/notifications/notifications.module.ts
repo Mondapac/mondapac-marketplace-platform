@@ -57,6 +57,7 @@ import { DiscardMailTextDraft } from './application/use-cases/discard-mail-text-
 import { CountMailTexts } from './application/use-cases/count-mail-texts.use-case';
 import { ExportMailTexts } from './application/use-cases/export-mail-texts.use-case';
 import { NOTIFICATIONS_LISTS } from './application/saved-filters/list-definitions';
+import { FindMailText } from './application/use-cases/find-mail-text.use-case';
 import { ListMailTexts } from './application/use-cases/list-mail-texts.use-case';
 import { PublishMailText } from './application/use-cases/publish-mail-text.use-case';
 import { ReturnMailTexts } from './application/use-cases/return-mail-texts.use-case';
@@ -949,6 +950,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     mailTextProvider(ListMailTexts),
     mailTextProvider(CountMailTexts),
     mailTextExportProvider,
+    mailTextProvider(FindMailText),
     mailTextProvider(ViewMailText),
     mailTextProvider(ViewMailTextHistory),
     mailTextProvider(SaveMailTextDraft),

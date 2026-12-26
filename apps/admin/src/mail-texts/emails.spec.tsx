@@ -155,6 +155,12 @@ describe('EmailsView', () => {
     expect((await rowOf('Seller welcome')).textContent).toContain('Editing opens soon');
   });
 
+  it('opens an email from its row', async () => {
+    mount();
+    const link = within(await rowOf('Order shipped')).getByRole('link', { name: /Order shipped/ });
+    expect(link.getAttribute('href')).toBe('/settings/emails/ordering.edited');
+  });
+
   it('shows a value of the subject in words, not as the code writes it', async () => {
     list = page([{ ...PLAIN, subject: 'Your order {orderNumber} is on its way' }]);
     mount();

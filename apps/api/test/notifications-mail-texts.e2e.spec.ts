@@ -15,6 +15,7 @@ import { PublishMailText } from '../src/modules/notifications/application/use-ca
 import { ReturnMailTexts } from '../src/modules/notifications/application/use-cases/return-mail-texts.use-case';
 import { SaveMailTextDraft } from '../src/modules/notifications/application/use-cases/save-mail-text-draft.use-case';
 import { TestMailTexts } from '../src/modules/notifications/application/use-cases/test-mail-texts.use-case';
+import { FindMailText } from '../src/modules/notifications/application/use-cases/find-mail-text.use-case';
 import { ViewMailTextHistory } from '../src/modules/notifications/application/use-cases/view-mail-text-history.use-case';
 import { ViewMailText } from '../src/modules/notifications/application/use-cases/view-mail-text.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -57,6 +58,7 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     ['counts', CountMailTexts],
     ['export', ExportMailTexts],
     ['view', ViewMailText],
+    ['find', FindMailText],
     ['history', ViewMailTextHistory],
     ['save', SaveMailTextDraft],
     ['discard', DiscardMailTextDraft],
@@ -234,6 +236,11 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
     expect(calls.at(-1)!.input).toEqual({ mailId: SHIPPED, stateId: null, before: 7 });
     await call('get', `${one}/history?before=-1`);
     expect(calls.at(-1)!.input).toMatchObject({ before: 'invalid' });
+
+    next = ok({ mailId: SHIPPED, stateId: null });
+    const found = await call('get', `${TEXTS}/by-text/${ADMIN}`);
+    expect(found.body).toEqual({ mail: SHIPPED, state: null });
+    expect(calls.at(-1)).toMatchObject({ name: 'find', input: { textId: ADMIN } });
   });
 
   it('sends the list as a file, and a refusal as JSON', async () => {

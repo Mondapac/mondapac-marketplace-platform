@@ -1,0 +1,493 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings/emails/ordering.shipped',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../api/client.ts';
+import { TRANSLATION_EDIT_PERMISSION } from '../translations/types.ts';
+import { EmailTextPage } from './email-text-page.tsx';
+import {
+  defaultText,
+  differences,
+  frameDocument,
+  isSameText,
+  paragraphsOf,
+  slotFaults,
+  startingText,
+  type EmailDraft,
+  type EmailPart,
+  type EmailPreview,
+  type EmailText,
+} from './text-types.ts';
+import { EMAIL_TEXTS_EDIT, EMAIL_TEXTS_VIEW, emailOfTextHref, emailTextHref } from './types.ts';
+
+const call = vi.mocked(callApi);
+const PATH = 'notifications/admin/mail-texts/ordering.shipped';
+
+const part = (
+  id: string,
+  type: string,
+  name: string,
+  over: Partial<EmailPart> = {},
+): EmailPart => ({
+  id,
+  type,
+  name,
+  text: `Default ${id}`,
+  lock: null,
+  slotsAllowed: [],
+  slotsRequired: [],
+  value: null,
+  gap: null,
+  isRemovable: false,
+  takesParagraphAfter: false,
+  ...over,
+});
+const PARTS = [
+  part('subject', 'subject', 'Subject', {
+    text: 'Order {orderNumber} left',
+    slotsAllowed: ['orderNumber', 'storeName'],
+    slotsRequired: ['orderNumber'],
+  }),
+  part('heading', 'heading', 'Heading', { takesParagraphAfter: true }),
+  part('opening', 'paragraph', 'Opening text', { isRemovable: true, takesParagraphAfter: true }),
+  part('next', 'paragraph', 'Next step'),
+  part('promise', 'paragraph', 'Promise', { lock: 'condition', gap: 'space' }),
+  part('carrier', 'fact', 'Carrier', { lock: 'data', value: 'carrierName' }),
+];
+const EMAIL: EmailText = {
+  mail: 'ordering.shipped',
+  state: null,
+  name: 'Order shipped',
+  recipient: 'customer',
+  topic: 'order',
+  sentWhen: 'when a parcel leaves',
+  editability: 'editable',
+  version: 2,
+  isEditingOn: true,
+  parts: PARTS,
+  samples: { orderNumber: 'MP-1', storeName: 'Sample store' },
+  limits: { subject: 100, part: 600 },
+  published: null,
+  attention: null,
+  draft: null,
+  lastChanged: null,
+};
+const draftOf = (heading: string, over: Partial<EmailDraft> = {}): EmailDraft => {
+  const text = defaultText(PARTS);
+  return {
+    version: 3,
+    text: { ...text, texts: { ...text.texts, heading } },
+    isBaseChanged: false,
+    problems: [],
+    warnings: [],
+    ...over,
+  };
+};
+const PREVIEW: EmailPreview = {
+  from: 'written',
+  languages: ['en-AU'],
+  language: 'en-AU',
+  senderName: 'Sample shop',
+  subject: 'Order MP-1 left',
+  previewLine: 'The first line',
+  text: 'Plain words',
+  html: '<html><head></head><body>Rich words</body></html>',
+  problems: [],
+  warnings: [],
+};
+
+const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
+const refused = (status: number, code: string) => ({
+  ok: false as const,
+  failure: { status, code },
+});
+type Answer = ReturnType<typeof ok> | ReturnType<typeof refused>;
+
+let preview: () => Answer;
+let stored: EmailText;
+let change: () => Answer;
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+  preview = () => ok(PREVIEW);
+  stored = EMAIL;
+  change = () => ok({ version: 3 });
+  call.mockReset();
+  call.mockImplementation((method: string, path: string) =>
+    Promise.resolve(
+      path.endsWith('/preview') ? preview() : method === 'GET' ? ok(stored) : change(),
+    ),
+  );
+  // A page wide enough for the preview beside the fields.
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const mount = (
+  email: EmailText = EMAIL,
+  keys: readonly string[] = [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT],
+) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
+      <EmailTextPage
+        initial={email}
+        permissionKeys={keys}
+        csrfToken="tok"
+        address="admin@example.com"
+        zone="Australia/Brisbane"
+      />
+    </NextIntlClientProvider>,
+  );
+const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const sent = (method: string, end: string) =>
+  call.mock.calls.filter(([m, path]) => m === method && path.endsWith(end));
+
+describe('the rules of the form', () => {
+  it('fits a stored text to the parts of today', () => {
+    const text = startingText({
+      ...EMAIL,
+      draft: draftOf('Mine', {
+        text: {
+          texts: { heading: 'Mine', gone: 'x', promise: 'changed' },
+          removed: ['opening', 'next', 'gone'],
+          added: [],
+        },
+      }),
+    });
+    expect(text).toEqual({
+      texts: { subject: 'Order {orderNumber} left', heading: 'Mine', next: 'Default next' },
+      removed: ['opening'],
+      added: [],
+    });
+  });
+
+  it('sees no change in spaces and line breaks', () => {
+    const text = defaultText(PARTS);
+    const spaced = { ...text, texts: { ...text.texts, heading: ' Default\n heading ' } };
+    expect(isSameText(text, spaced)).toBe(true);
+  });
+
+  it('names what differs, a moved paragraph too', () => {
+    const one = { ...defaultText(PARTS), added: [{ id: 'added-1', after: 'heading', text: 'A' }] };
+    const two = {
+      ...one,
+      texts: { ...one.texts, next: 'New' },
+      added: [{ id: 'added-1', after: 'opening', text: 'A' }],
+    };
+    expect(differences(PARTS, one, two)).toEqual([
+      { id: 'next', name: 'Next step', first: 'Default next', second: 'New' },
+      { id: 'added-1', name: null, first: 'A', second: 'A' },
+    ]);
+  });
+
+  it('knows the details of a part and the parts of a paragraph', () => {
+    expect(slotFaults(PARTS[0]!, 'For {customer} and {customer}')).toEqual({
+      missing: ['orderNumber'],
+      unknown: ['customer'],
+    });
+    expect(paragraphsOf(PARTS).map((group) => group.length)).toEqual([1, 1, 1, 2, 1]);
+  });
+
+  it('gives an email the address of its page', () => {
+    expect(emailTextHref({ mail: 'a.b', state: null })).toBe('/settings/emails/a.b');
+    expect(emailTextHref({ mail: 'a.b', state: 'late' })).toBe('/settings/emails/a.b?state=late');
+    expect(emailOfTextHref(undefined)).toBe('/settings/emails');
+    expect(emailOfTextHref('../x')).toBe('/settings/emails');
+  });
+});
+
+describe('the editor of one email', () => {
+  it('saves the whole text as a draft at the version it read', async () => {
+    mount();
+    type('Heading', ' On its\n way ');
+    change = () => ok(draftOf('On its way'));
+    stored = { ...EMAIL, version: 3, draft: draftOf('On its way') };
+    fireEvent.click(button('Save draft'));
+    await screen.findByText('Draft');
+    expect(sent('PUT', '/draft')[0]!.slice(1, 4)).toEqual([
+      `${PATH}/draft`,
+      { state: null, expectedVersion: 2, text: draftOf('On its way').text },
+      'tok',
+    ]);
+    expect(field('Heading').value).toBe('On its way');
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
+  });
+
+  it('shows locked parts as words with the reason, and offers no field for them', () => {
+    mount();
+    expect(screen.queryByRole('textbox', { name: 'Promise' })).toBeNull();
+    expect(screen.getAllByText('Locked')).toHaveLength(2);
+    // Beside the open words of the same paragraph.
+    const group = screen.getByRole('group', {
+      name: 'These parts are one paragraph in the email',
+    });
+    expect(within(group).getByRole('textbox', { name: 'Next step' })).toBeTruthy();
+    expect(within(group).getByText('Default promise')).toBeTruthy();
+    expect(screen.getByText('[carrier name]')).toBeTruthy();
+  });
+
+  it('puts a detail into the words', async () => {
+    mount();
+    fireEvent.click(button('Insert a detail into Subject'));
+    fireEvent.click(screen.getByRole('menuitem', { name: /store name/ }));
+    await waitFor(() => expect(document.activeElement).toBe(field('Subject')));
+    expect(field('Subject').value).toBe('Order {orderNumber} left {storeName}');
+  });
+
+  it('takes a paragraph out only after a question, and puts it back with its words', async () => {
+    mount();
+    type('Opening text', 'My opening');
+    fireEvent.click(button('Remove Opening text'));
+    expect(field('Opening text')).toBeTruthy();
+    fireEvent.click(button('Remove'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Put back Opening text' }));
+    expect(field('Opening text').value).toBe('My opening');
+  });
+
+  it('adds up to three paragraphs, only where one may stand', () => {
+    mount();
+    for (let at = 1; at <= 3; at += 1) {
+      fireEvent.click(button('Add paragraph'));
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'After Heading',
+        'After Opening text',
+      ]);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'After Heading' }));
+      expect(field(`Added paragraph ${at}`)).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'Add paragraph' })).toBeNull();
+  });
+
+  it('says beside the field what the checks found, and above it what has no field', async () => {
+    preview = () =>
+      ok({
+        ...PREVIEW,
+        problems: [
+          { code: 'part.slots', part: 'subject' },
+          { code: 'content.new-rule', part: 'heading' },
+          { code: 'part.unknown', part: 'gone' },
+        ],
+        warnings: [{ code: 'content.emoji', part: 'opening' }],
+      });
+    mount({ ...EMAIL, draft: null });
+    type('Subject', 'No number');
+    expect(await screen.findByText('Put the detail {orderNumber} back.')).toBeTruthy();
+    expect(field('Subject').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('These words cannot be used here. Change them.')).toBeTruthy();
+    expect(screen.getByText('Some mail apps do not show emoji well.')).toBeTruthy();
+    expect(screen.getByText(/has a part that this email does not have any more/)).toBeTruthy();
+  });
+
+  it('has words for every code of the checks', () => {
+    // The codes of apps/api/src/platform/mail/texts/edited-text.ts and content-rules.ts.
+    const codes = [
+      ...['unknown', 'view-only'].map((code) => ['mail', code]),
+      ['text', 'unreadable'],
+      ...['unknown', 'locked', 'missing', 'not-removable', 'blank', 'too-long'].map((code) => [
+        'part',
+        code,
+      ]),
+      ...['hidden-characters', 'slots'].map((code) => ['part', code]),
+      ...['not-allowed', 'misplaced'].map((code) => ['paragraph', code]),
+      ...'letters address markup secret reply warning-undone brand claim advertising fixed-offer payment decision reason badge exclamation emoji promotional'
+        .split(' ')
+        .map((code) => ['content', code]),
+      ['subject', 'long'],
+    ];
+    const known = messages.emails.editor.problem as unknown as Record<
+      string,
+      Record<string, string>
+    >;
+    expect(codes.filter(([group, code]) => known[group!]?.[code!] === undefined)).toEqual([]);
+  });
+
+  it('keeps the words when somebody else saved first, and saves over them on request', async () => {
+    mount();
+    type('Heading', 'Mine');
+    change = () => refused(409, 'notifications.conflict');
+    stored = {
+      ...EMAIL,
+      version: 5,
+      draft: draftOf('Theirs', { version: 5 }),
+      lastChanged: {
+        at: '2026-12-26T00:00:00.000Z',
+        byDisplayName: 'Another Admin',
+        byKind: 'member',
+      },
+    };
+    fireEvent.click(button('Save draft'));
+    await screen.findByText('Another Admin saved this email first');
+    expect(field('Heading').value).toBe('Mine');
+    fireEvent.click(button('Compare'));
+    expect(screen.getByText('Theirs')).toBeTruthy();
+    change = () => ok(draftOf('Mine'));
+    fireEvent.click(button('Save draft'));
+    await waitFor(() => expect(sent('PUT', '/draft')).toHaveLength(2));
+    expect(sent('PUT', '/draft')[1]![2]).toMatchObject({ expectedVersion: 5 });
+  });
+
+  it('takes the other text only after a question', async () => {
+    mount();
+    type('Heading', 'Mine');
+    change = () => refused(409, 'notifications.conflict');
+    stored = { ...EMAIL, version: 5, draft: draftOf('Theirs', { version: 5 }) };
+    fireEvent.click(button('Save draft'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use their text' }));
+    expect(field('Heading').value).toBe('Mine');
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Use their text' }),
+    );
+    await waitFor(() => expect(field('Heading').value).toBe('Theirs'));
+    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
+  });
+
+  it('keeps the words when saving fails', async () => {
+    mount();
+    type('Heading', 'Mine');
+    change = () => refused(0, 'network');
+    fireEvent.click(button('Save draft'));
+    await screen.findByText(/That did not work. Your words are still here/);
+    expect(field('Heading').value).toBe('Mine');
+  });
+
+  it('saves the same words again when only the default changed', async () => {
+    mount({ ...EMAIL, version: 3, draft: draftOf('Mine', { isBaseChanged: true }) });
+    change = () => ok(draftOf('Mine', { version: 4 }));
+    stored = { ...EMAIL, version: 4, draft: draftOf('Mine', { version: 4 }) };
+    fireEvent.click(button('Keep my text'));
+    await waitFor(() => expect(screen.queryByText('The default text changed')).toBeNull());
+    expect(sent('PUT', '/draft')[0]![2]).toMatchObject({
+      expectedVersion: 3,
+      text: draftOf('Mine').text,
+    });
+  });
+
+  it('discards the draft after a question', async () => {
+    mount({ ...EMAIL, version: 3, draft: draftOf('Mine') });
+    fireEvent.click(button('More actions'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Discard draft…' }));
+    expect(sent('POST', '/draft/discard')).toEqual([]);
+    fireEvent.click(button('Discard draft'));
+    await waitFor(() => expect(field('Heading').value).toBe('Default heading'));
+    expect(sent('POST', '/draft/discard')[0]![2]).toEqual({ state: null, expectedVersion: 3 });
+  });
+
+  it('says that a test has the saved words', () => {
+    mount();
+    type('Heading', 'Mine');
+    fireEvent.click(button('Send me a test'));
+    expect(screen.getByText(/You have changes that are not saved/)).toBeTruthy();
+  });
+
+  it('offers no publish, history or reset yet, and says so while editing is off', () => {
+    mount({ ...EMAIL, isEditingOn: false });
+    expect(screen.getByText(/Edited texts cannot be published yet/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /publish|history|reset/i })).toBeNull();
+  });
+});
+
+describe('an email nobody changes here', () => {
+  it.each([
+    [{ recipient: 'admin', topic: 'security' }, /security email to admins/],
+    [{ recipient: 'seller', topic: 'certificates' }, /what a certificate counts for/],
+    [{ topic: 'security' }, /Every part of this email is fixed: it holds warnings/],
+  ] as const)('says why it is view only', async (over, reason) => {
+    mount({ ...EMAIL, ...over, editability: 'view-only' });
+    expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await screen.findByText('Order MP-1 left');
+    expect(sent('POST', '/preview')[0]![2]).toMatchObject({ source: 'in-force', text: null });
+  });
+
+  it('shows an admin without the permission the saved words', async () => {
+    mount({ ...EMAIL, draft: draftOf('Mine') }, [EMAIL_TEXTS_VIEW]);
+    expect(screen.getByText(/Your role can see the texts/)).toBeTruthy();
+    expect(screen.getByText('Mine')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /test|remove|add/i })).toBeNull();
+    await waitFor(() =>
+      expect(sent('POST', '/preview')[0]![2]).toMatchObject({ source: 'saved', text: null }),
+    );
+  });
+
+  it('has neither text nor preview while the email has no parts', () => {
+    mount({ ...EMAIL, editability: 'not-yet', parts: [] });
+    expect(screen.getByText('Editing opens soon')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('the preview', () => {
+  it('shows the email in a frame that may do nothing', async () => {
+    mount();
+    const frame = await screen.findByTitle('The email with made-up details');
+    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('srcdoc')).toContain('Rich words');
+    expect(frame.getAttribute('srcdoc')).toContain('<base target="_blank">');
+    expect(frameDocument('<HEAD>')).toContain('<base');
+    fireEvent.click(screen.getByRole('radio', { name: 'Plain text' }));
+    expect(screen.getByText('Plain words')).toBeTruthy();
+  });
+
+  it('asks again with the words on the screen once they rest', async () => {
+    mount();
+    await screen.findByText('Order MP-1 left');
+    type('Heading', 'One');
+    type('Heading', 'Two');
+    await waitFor(() => expect(sent('POST', '/preview')).toHaveLength(2), { timeout: 2000 });
+    expect(sent('POST', '/preview')[1]![2]).toMatchObject({
+      source: 'written',
+      text: { texts: { heading: 'Two' } },
+    });
+  });
+
+  it('keeps the form working when it cannot be loaded', async () => {
+    preview = () => refused(500, 'internal');
+    mount();
+    await screen.findByText(/The preview could not be loaded/);
+    preview = () => ok(PREVIEW);
+    type('Heading', 'Mine');
+    fireEvent.click(button('Try again'));
+    await screen.findByText('Order MP-1 left');
+    expect(field('Heading').value).toBe('Mine');
+  });
+
+  it('says when the words are not translated', async () => {
+    preview = () => ok({ ...PREVIEW, languages: ['en-AU', 'fa'] });
+    mount(EMAIL, [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT, TRANSLATION_EDIT_PERMISSION]);
+    fireEvent.change(await screen.findByLabelText('Language of the email'), {
+      target: { value: 'fa' },
+    });
+    await screen.findByText(/not fully translated into Persian/);
+    expect(sent('POST', '/preview').at(-1)![2]).toMatchObject({ language: 'fa' });
+    expect(screen.getByRole('link', { name: 'Open Translations' }).getAttribute('href')).toBe(
+      '/content/translations?language=fa',
+    );
+  });
+
+  it('opens in a window where there is no room beside the fields', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(375);
+    mount();
+    expect(screen.queryByRole('heading', { name: 'Preview' })).toBeNull();
+    fireEvent.click(button('Preview'));
+    expect(await screen.findByTitle('The email with made-up details')).toBeTruthy();
+  });
+});

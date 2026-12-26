@@ -319,6 +319,14 @@ export class MailTextHistoryBody {
   next!: number | null;
 }
 
+/** The email a stored text is of. */
+export class MailTextNameBody {
+  @ApiProperty({ description: 'The id of the email in the list.' })
+  mail!: string;
+  @ApiProperty(STATE)
+  state!: string | null;
+}
+
 /** What every change of a draft names: the state of the email and the version the screen read. */
 export class MailTextVersionRequest {
   @ApiProperty(STATE)

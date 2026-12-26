@@ -62,6 +62,16 @@ export interface EmailsAnswer extends PagedAnswer<EmailRow> {
   readonly editors: readonly { readonly id: string; readonly name: string }[];
 }
 
+/** The page of one email in one of its states. */
+export const emailTextHref = ({ mail, state }: Pick<EmailRow, 'mail' | 'state'>): string =>
+  `${EMAILS_HREF}/${mail}${state === null ? '' : `?state=${encodeURIComponent(state)}`}`;
+
+/** The page of an email by the id of its stored text: all that a notice and a System request know. */
+export const emailOfTextHref = (textId: string | undefined): string =>
+  textId !== undefined && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(textId)
+    ? `${EMAILS_HREF}/open/${textId}`
+    : EMAILS_HREF;
+
 /** The most emails one test request takes. */
 export const MAX_TESTS = 10;
 

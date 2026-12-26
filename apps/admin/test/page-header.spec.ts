@@ -27,6 +27,8 @@ const sources = [join(root, 'src'), join(root, 'app')].flatMap((dir) => files(di
 
 /** Pages that only redirect: they show nothing, so they have no Help text. */
 const REDIRECT_ONLY = new Set([
+  // The link of a notice and of a System request: it goes on to the email (email texts PR 1.7).
+  '/settings/emails/open/[textId]',
   // An unknown address: it only answers with the shell's not-found page.
   '/[...missing]',
   '/security',

@@ -15,6 +15,7 @@ import type {
   PagedSelection,
 } from '../shared/paged-list/types.ts';
 import { useDateFilter } from '../shared/paged-list/use-date-filter.ts';
+import { SlotText } from './slot-text.tsx';
 import {
   canReset,
   canTest,
@@ -23,6 +24,7 @@ import {
   EMAIL_VIEWS,
   EMAILS_PATH,
   EMAILS_SAVED_KEY,
+  emailTextHref,
   readSelection,
   type EmailRow,
   type EmailsAnswer,
@@ -50,23 +52,6 @@ function Lines({ first, second }: { readonly first: ReactNode; readonly second: 
       {first}
       <span className="text-sm text-fg-muted wrap-anywhere">{second}</span>
     </span>
-  );
-}
-
-/** The subject as it is written, with `{orderNumber}` as "order number" in square brackets. */
-function Subject({ text }: { readonly text: string }) {
-  return (
-    <bdi className="wrap-anywhere">
-      {text.split(/(\{\w+\})/u).map((piece, at) =>
-        at % 2 === 0 ? (
-          piece
-        ) : (
-          <span key={at} className="text-fg-muted">
-            [{piece.slice(1, -1).replace(/[A-Z]/gu, (letter) => ` ${letter.toLowerCase()}`)}]
-          </span>
-        ),
-      )}
-    </bdi>
   );
 }
 
@@ -178,7 +163,7 @@ export function EmailsList({
               row.subject === null ? (
                 <span className="text-fg-muted">—</span>
               ) : (
-                <Subject text={row.subject} />
+                <SlotText text={row.subject} />
               ),
           };
         case 'text':
@@ -312,6 +297,8 @@ export function EmailsList({
       columnDefs,
       rowActions,
       hideEmptyActions: true,
+      // A page load, not a move inside the panel: the preview needs the policy of its own page.
+      rowLink: { href: emailTextHref },
       bulk: canEdit ? [bulk('test'), bulk('reset')] : [],
       bulkInBar: true,
       icon: 'search',

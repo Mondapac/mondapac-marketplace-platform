@@ -75,5 +75,43 @@ for (const scheme of ['light', 'dark']) {
     }
   }
 }
+// The editor of one email, beside its preview and with the preview in a window.
+for (const scheme of ['light', 'dark']) {
+  for (const width of [1440, 375]) {
+    for (const step of ['edit', 'problem', 'conflict', 'preview', 'locked']) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.goto(
+        `http://127.0.0.1:${port}/?email=${step === 'locked' ? 'locked' : 'shipped'}`,
+      );
+      await page.evaluate(
+        (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
+        scheme,
+      );
+      if (step === 'problem') {
+        await page.getByRole('textbox', { name: 'Subject' }).fill('See www.example.com');
+        await page.waitForTimeout(900);
+      }
+      if (step === 'conflict') {
+        await page.getByRole('textbox', { name: 'Heading' }).fill('Your parcel is moving');
+        await page.getByRole('button', { name: 'Save draft' }).click();
+        await page.getByRole('button', { name: 'Compare' }).click();
+      }
+      if (step === 'preview' && width === 375) {
+        await page.getByRole('button', { name: 'Preview' }).click();
+      }
+      if (step === 'preview') await page.getByRole('radio', { name: 'Dark' }).click();
+      await page.waitForTimeout(400);
+      const over = await page.evaluate(
+        () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
+      );
+      console.log(step, width, scheme, 'horizontal overflow:', over);
+      await page.screenshot({
+        path: join(out, `email-${step}-${width}-${scheme}.png`),
+        fullPage: step !== 'preview',
+      });
+      await page.close();
+    }
+  }
+}
 await browser.close();
 server.close();

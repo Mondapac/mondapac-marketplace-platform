@@ -4,8 +4,10 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import './shots.css';
 import { AUTOMATIC_EMAILS_VIEW } from '../../src/marketing/automatic-emails-types.ts';
+import { EmailTextPage } from '../../src/mail-texts/email-text-page.tsx';
 import { EmailsView } from '../../src/mail-texts/emails-view.tsx';
 import { EMAIL_TEXTS_EDIT, EMAIL_TEXTS_VIEW, type EmailRow } from '../../src/mail-texts/types.ts';
+import { emails, previewOf } from './sample-email.ts';
 
 // Screenshots of the Emails super list with sample data (never committed output).
 
@@ -89,6 +91,23 @@ const rows: EmailRow[] = [
 ];
 
 const state = new URLSearchParams(location.search).get('state') ?? 'list';
+/** The email of the editor; absent: the list. */
+const one = new URLSearchParams(location.search).get('email') ?? '';
+const conflict = '{"code":"notifications.conflict"}';
+/** What somebody else saved first. */
+const theirs = {
+  version: 5,
+  draft: {
+    version: 5,
+    text: {
+      ...emails[one]?.draft?.text,
+      texts: { ...emails[one]?.draft?.text.texts, heading: 'Your parcel has left the store' },
+    },
+    isBaseChanged: false,
+    problems: [],
+    warnings: [],
+  },
+};
 const json = (body: unknown) =>
   Promise.resolve(
     new Response(JSON.stringify(body), {
@@ -96,8 +115,15 @@ const json = (body: unknown) =>
       headers: { 'content-type': 'application/json' },
     }),
   );
-window.fetch = (input: RequestInfo | URL) => {
+window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
+  if (url.endsWith('/preview')) {
+    if (state === 'failed') return Promise.resolve(new Response('{}', { status: 500 }));
+    return json(previewOf(one, JSON.parse(init?.body as string) as never));
+  }
+  if (init?.method === 'PUT') return Promise.resolve(new Response(conflict, { status: 409 }));
+  if (emails[one] !== undefined && url.includes(emails[one].mail))
+    return json({ ...emails[one], ...theirs });
   if (url.includes('/counts')) {
     return json({
       counts: {
@@ -126,19 +152,33 @@ window.fetch = (input: RequestInfo | URL) => {
   });
 };
 
+const permissionKeys = [EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT, AUTOMATIC_EMAILS_VIEW];
+const shown = emails[one];
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      <PageHeader title="Emails" className="mb-4" />
-      <EmailsView
-        permissionKeys={[EMAIL_TEXTS_VIEW, EMAIL_TEXTS_EDIT, AUTOMATIC_EMAILS_VIEW]}
-        csrfToken="tok"
-        address="admin@example.com"
-        paging="pages"
-        accountId="a1"
-        marketId="AU"
-        zone="Australia/Brisbane"
-      />
+      {shown === undefined ? (
+        <>
+          <PageHeader title="Emails" className="mb-4" />
+          <EmailsView
+            permissionKeys={permissionKeys}
+            csrfToken="tok"
+            address="admin@example.com"
+            paging="pages"
+            accountId="a1"
+            marketId="AU"
+            zone="Australia/Brisbane"
+          />
+        </>
+      ) : (
+        <EmailTextPage
+          initial={shown}
+          permissionKeys={permissionKeys}
+          csrfToken="tok"
+          address="admin@example.com"
+          zone="Australia/Brisbane"
+        />
+      )}
     </main>
   </NextIntlClientProvider>,
 );

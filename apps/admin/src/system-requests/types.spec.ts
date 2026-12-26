@@ -161,6 +161,8 @@ describe('display rules', () => {
     expect(humanKind('wallet.market-status')).toBe('Market status');
     expect(subjectHref('wallet.market-status', 'wallet-settings')).toBe('/settings/wallet');
     expect(subjectHref('notifications.mail-text', 'any')).toBe('/settings/emails');
+    const text = '0190a000-0000-7000-8000-000000000031';
+    expect(subjectHref('notifications.mail-text', text)).toBe(`/settings/emails/open/${text}`);
     expect(
       subjectHref('commission-payouts.commission-rate', '0190a000-0000-7000-8000-000000000001'),
     ).toBe('/sellers/0190a000-0000-7000-8000-000000000001');
