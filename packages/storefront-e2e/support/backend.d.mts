@@ -100,6 +100,7 @@ export function pickupCodeOf(session: ApiSession, orderId: string): Promise<Pick
 export function resetLinkToken(email: string, since: number): Promise<string>;
 export function confirmLinkToken(email: string, since: number): Promise<string>;
 export function signInCode(email: string, since: number): Promise<string>;
+export function sellerAccount(key: string): { readonly email: string };
 export function signInStatus(email: string, password: string): Promise<number>;
 export function adminAccount(): { readonly email: string; readonly password: string };
 export function adminCode(): Promise<string>;

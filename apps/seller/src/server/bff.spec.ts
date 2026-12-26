@@ -60,6 +60,36 @@ describe('relay second-factor paths', () => {
   });
 });
 
+describe('relay sign-up paths', () => {
+  const CODE = 'identity/seller/sign-up/code';
+  const PATHS = [CODE, ...['open', 'resend', 'verify', 'password'].map((s) => `${CODE}/${s}`)];
+  const send = (method: string, path: string, upstream: typeof fetch) =>
+    relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${path}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      path.split('/'),
+      upstream,
+    );
+
+  it.each(PATHS)('forwards POST %s and no other method', async (path) => {
+    const upstream = upstreamOk();
+    expect((await send('POST', path, upstream)).status).toBe(200);
+    for (const method of ['GET', 'PUT', 'DELETE'])
+      expect((await send(method, path, upstream)).status).toBe(404);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it('no longer forwards the sign-up that takes a password', async () => {
+    const upstream = upstreamOk();
+    expect((await send('POST', 'identity/seller/sign-up', upstream)).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
 describe('relay logging', () => {
   it('logs the status and the API correlation id for an error answer, and nothing secret', async () => {
     const log = vi.fn();

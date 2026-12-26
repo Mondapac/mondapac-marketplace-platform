@@ -38,6 +38,7 @@ import type { NormalisedIdentifier } from '../../src/modules/sellers/domain/busi
 import { PrismaSellerFileRepository } from '../../src/modules/sellers/infrastructure/prisma-seller-file.repository';
 import { PrismaShopSlugRepository } from '../../src/modules/sellers/infrastructure/prisma-shop-slug.repository';
 import { reservedWordsOf } from '../../src/modules/sellers/domain/reserved-words';
+import { SellerFile } from '../../src/modules/sellers/domain/seller-file';
 import { parseShopSlug } from '../../src/modules/sellers/domain/shop-slug';
 import { PrismaRateCounterRepository } from '../../src/modules/sellers/infrastructure/prisma-rate-counter.repository';
 import {
@@ -1136,7 +1137,8 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           `SELECT store_name, store_name_key, business_name_ciphertext, phone_ciphertext,
                   contact_email_ciphertext, address_ciphertext, registered_address_ciphertext,
                   service_area_code, operating_timezone, timezone_source, address_timezone,
-                  draft_complete, draft_slug, version
+                  draft_complete, draft_slug, version,
+                  step_business_completed_at, step_store_completed_at, step_address_completed_at
              FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
           [code, sellerId],
         )
@@ -1211,6 +1213,10 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         draft_complete: false,
         draft_slug: null,
         version: 3,
+        // Only the address step is done: the tax question and the store address are still open.
+        step_business_completed_at: null,
+        step_store_completed_at: null,
+        step_address_completed_at: expect.any(Date) as Date,
       });
       const clear = [
         GENERAL.businessName,
@@ -1239,6 +1245,12 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       });
       expect(read.ok && read.value.address).toEqual(FIXTURE.address);
       expect(read.ok && read.value.zoneOptions).toEqual(FIXTURE.zones);
+
+      // A later save reads the time of the finished step back and keeps it (sign-up 1.5).
+      expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
+      expect((await row(sellerId)).step_address_completed_at).toEqual(
+        stored.step_address_completed_at,
+      );
 
       // Bound to its label: a value copied into another column does not decrypt.
       await owner.query(
@@ -1449,6 +1461,36 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       expect(await save('admin')).toEqual({ ok: false, error: { code: 'slug.reserved' } });
       expect(await save('a--b')).toEqual({ ok: false, error: { code: 'slug.format' } });
       expect(await row(sellerId)).toMatchObject({ draft_slug: `noor-${suffix}`, version: 3 });
+    });
+
+    it('keeps the time of each setup step in a column of its own (sign-up 1.5)', async () => {
+      const { sellerId } = await draftSeller();
+      const market = marketOf(code);
+      const files = new PrismaSellerFileRepository(app.get(PrismaService));
+      const slug = parseShopSlug(`times-${randomUUID().slice(0, 8)}`, NO_WORDS);
+      if (!slug.ok) throw new Error('the test slug is well formed');
+      const at = (hour: string) => Temporal.Instant.from(`2026-12-26T${hour}:00:00Z`);
+      const setupStepTimes = { business: at('01'), store: at('02'), address: at('03') };
+
+      const read = await app
+        .get<UnitOfWork>(UNIT_OF_WORK)
+        .run<SellerFile | null, never>(market, async () => {
+          const file = await files.findById(market, sellerId);
+          const timed = SellerFile.restore({ ...file!.state, setupStepTimes });
+          timed.saveSlug(slug.value, clock.now(), {
+            identifierRequired: false,
+            identifierScheme: 'abn',
+          });
+          expect(await files.saveDraft(market, timed)).toBe(true);
+          return ok(await files.findById(market, sellerId));
+        });
+
+      expect(await row(sellerId)).toMatchObject({
+        step_business_completed_at: new Date('2026-12-26T01:00:00Z'),
+        step_store_completed_at: new Date('2026-12-26T02:00:00Z'),
+        step_address_completed_at: new Date('2026-12-26T03:00:00Z'),
+      });
+      expect(read.ok && read.value?.state.setupStepTimes).toEqual(setupStepTimes);
     });
 
     it('saves nothing when another unit bumped the version after the file was loaded (deterministic stale)', async () => {

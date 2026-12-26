@@ -7,6 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { LedgerDependencies } from '../../src/modules/loyalty/application/loyalty-dependencies';
 import { makeReward } from '../../src/modules/loyalty/application/make-reward';
 import {
   forgetBuyer,
@@ -24,6 +25,7 @@ import { LOYALTY_EVENTS } from '../../src/modules/loyalty/domain/events';
 import { rewardJson } from '../../src/modules/loyalty/domain/rewards';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { LateBoundRewardMakers } from '../../src/modules/loyalty/infrastructure/late-bound-reward-makers';
+import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
@@ -58,7 +60,7 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
   const ids = new UuidV7IdGenerator(clock);
   let db: Persistence;
   let sql: Client;
-  let deps: RedeemDependencies & MakeRewardDependencies;
+  let deps: RedeemDependencies & MakeRewardDependencies & LedgerDependencies;
   let refusal: MakeRefusal | null;
 
   const next = <K extends string>() => ids.next() as string as Id<K>;
@@ -90,6 +92,11 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       points: new PrismaPointsRepository(db.service, ids),
       programs: new PrismaProgramRepository(db.service),
       redemptions: new PrismaRedemptionRepository(db.service),
+      activities: new PrismaActivityRepository(db.service),
+      past: {
+        hasOrdered: () => Promise.resolve(false),
+        hasReturned: () => Promise.resolve(false),
+      },
       policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
       makers,
       plans: { planNow: () => Promise.resolve(null), named: () => Promise.resolve([]) },
@@ -147,7 +154,9 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       programVersion: 1,
       plan: null,
       rate: 100,
-      parts: [{ sellerOrderId, goods: points * 100n, points }],
+      month: '2027-03-01',
+      activities: null,
+      parts: [{ sellerId: next<'Seller'>(), sellerOrderId, goods: points * 100n, points }],
     });
     await settlePart(deps, market, sellerOrderId, {
       refundedGoods: 0n,

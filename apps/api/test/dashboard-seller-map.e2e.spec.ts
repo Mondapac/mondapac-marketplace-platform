@@ -4,10 +4,13 @@ import { err, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { ExportMapPostcodes } from '../src/modules/dashboard/application/use-cases/export-map-postcodes.use-case';
 import { ExportMapSellers } from '../src/modules/dashboard/application/use-cases/export-map-sellers.use-case';
+import { ListMapPostcodes } from '../src/modules/dashboard/application/use-cases/list-map-postcodes.use-case';
 import { ListMapSellers } from '../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
 import { OpenMapPostcode } from '../src/modules/dashboard/application/use-cases/open-seller-map-postcode.use-case';
 import { ViewMapFilters } from '../src/modules/dashboard/application/use-cases/view-map-filters.use-case';
+import { ViewSellerMapCoverage } from '../src/modules/dashboard/application/use-cases/view-seller-map-coverage.use-case';
 import { ViewSellerMapTotals } from '../src/modules/dashboard/application/use-cases/view-seller-map-totals.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -37,6 +40,9 @@ const TOTALS = '/dashboard/admin/seller-map/totals';
 const POSTCODE = '/dashboard/admin/seller-map/postcode';
 const LIST = '/dashboard/admin/seller-map/sellers/list';
 const EXPORT = '/dashboard/admin/seller-map/sellers/export';
+const COVERAGE = '/dashboard/admin/seller-map/coverage';
+const POSTCODES = '/dashboard/admin/seller-map/postcodes/list';
+const POSTCODES_FILE = '/dashboard/admin/seller-map/postcodes/export';
 const FILTERS = '/dashboard/admin/seller-map/filters';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
@@ -74,6 +80,12 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
           .overrideProvider(ListMapSellers)
           .useValue(stub)
           .overrideProvider(ExportMapSellers)
+          .useValue(stub)
+          .overrideProvider(ViewSellerMapCoverage)
+          .useValue(stub)
+          .overrideProvider(ListMapPostcodes)
+          .useValue(stub)
+          .overrideProvider(ExportMapPostcodes)
           .useValue(stub),
     }));
   });
@@ -163,10 +175,26 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
 
   it('takes a typed postcode with spaces and small letters, and the page', async () => {
     await post(POSTCODE, { postcode: ' zz1 9aa ', page: 3, period: '7d' }).expect(403);
-    expect(calls).toEqual([{ period: '7d', activityId: null, postcode: 'ZZ19AA', page: 3 }]);
+    expect(calls).toEqual([
+      { period: '7d', activityId: null, at: { postcode: 'ZZ19AA' }, page: 3 },
+    ]);
   });
 
-  const NO_FILTER = { status: null, region: null, area: null, selection: null, postcode: null };
+  it('takes a seller in place of a postcode', async () => {
+    await post(POSTCODE, { sellerId: ACTIVITY }).expect(403);
+    expect(calls).toEqual([
+      { period: '30d', activityId: null, at: { sellerId: ACTIVITY }, page: 1 },
+    ]);
+  });
+
+  const NO_FILTER = {
+    status: null,
+    reason: null,
+    region: null,
+    area: null,
+    selection: null,
+    postcode: null,
+  };
 
   it('splits the body of the Sellers list from the filters of the map', async () => {
     const list = { view: 'all', q: 'sho', activityId: ACTIVITY, sort: 'name', page: 2 };
@@ -175,12 +203,19 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     await post(LIST, { ...list, ...area, map }).expect(403);
     await post(EXPORT, { format: 'csv', map: { selection: 'not-on-map' } }).expect(403);
     await post(LIST, {
-      map: { status: 'not-selling', period: 'custom', from: '2026-12-01', to: '2026-12-10' },
+      map: {
+        status: 'not-selling',
+        reason: 'paused',
+        period: 'custom',
+        from: '2026-12-01',
+        to: '2026-12-10',
+      },
     }).expect(403);
     expect(calls).toEqual([
       {
         filter: {
           status: 'selling',
+          reason: null,
           region: 'QLD',
           area: 'greater-brisbane',
           selection: null,
@@ -191,7 +226,7 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
       },
       { filter: { ...NO_FILTER, selection: 'not-on-map' }, period: '30d', list: { format: 'csv' } },
       {
-        filter: { ...NO_FILTER, status: 'not-selling' },
+        filter: { ...NO_FILTER, status: 'not-selling', reason: 'paused' },
         period: { from: '2026-12-01', to: '2026-12-10' },
         list: {},
       },
@@ -213,6 +248,44 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     expect(logged()).not.toContain('4113');
   });
 
+  it('reads coverage by area and activity, without a period', async () => {
+    await post(COVERAGE, { region: 'QLD', area: 'greater-brisbane', activityId: ACTIVITY });
+    await post(COVERAGE, { area: 'zz-central' });
+    expect(calls).toEqual([
+      { scope: { region: 'QLD', area: 'greater-brisbane' }, activityId: ACTIVITY },
+      { scope: { region: null, area: 'zz-central' }, activityId: null },
+    ]);
+  });
+
+  it('reads the filter, the sort and the page of the postcodes, and the ticked ones of the file', async () => {
+    const area = { region: 'QLD', area: 'greater-brisbane' };
+    const asks = { ...area, view: 'far', q: ' 41 1', band: 'far', council: 'z-1', period: '7d' };
+    await post(POSTCODES, { ...asks, sort: 'distance', page: 2, paging: 'prev-next' }).expect(403);
+    await post(POSTCODES_FILE, { area: 'x', format: 'xlsx', ids: ['4113'] }).expect(403);
+    const sorted = { sort: 'distance', direction: 'desc' };
+    const filter = { view: 'far', q: '411', band: 'far', council: 'z-1', activityId: null };
+    expect(calls).toEqual([
+      {
+        scope: area,
+        period: '7d',
+        filter,
+        ...sorted,
+        query: { ...sorted, page: 2, pageSize: 25, paging: 'prev-next' },
+      },
+      {
+        scope: { region: null, area: 'x' },
+        period: '30d',
+        filter: { view: 'all', q: null, band: null, council: null, activityId: null },
+        sort: 'postcode',
+        direction: 'asc',
+        format: 'xlsx',
+        postcodes: ['4113'],
+      },
+    ]);
+    failure = 'batch.too-large';
+    await post(POSTCODES_FILE, { area: 'x' }).expect(413);
+  });
+
   it('answers the filters by GET, never cached', async () => {
     const answer = await http().get(FILTERS).set(headers).expect(403);
     expect(answer.headers['cache-control']).toBe('no-store');
@@ -229,6 +302,8 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     [POSTCODE, {}, 'postcode'],
     [POSTCODE, { postcode: 4113 }, 'postcode'],
     [POSTCODE, { postcode: 'Canary Street 4113' }, 'postcode'],
+    [POSTCODE, { postcode: '4113', sellerId: ACTIVITY }, 'sellerId'],
+    [POSTCODE, { sellerId: 'Canary' }, 'sellerId'],
     [POSTCODE, { postcode: '4113', page: 0 }, 'page'],
     [POSTCODE, { postcode: '4113', page: '2' }, 'page'],
     [POSTCODE, { postcode: '4113', region: 'QLD' }, 'body'],
@@ -236,11 +311,29 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     [LIST, { map: '4113' }, 'map'],
     [LIST, { map: { '4113': 'Canary' } }, 'map'],
     [LIST, { map: { status: 'closed' } }, 'status'],
+    [LIST, { map: { status: 'not-selling', reason: 'lazy' } }, 'reason'],
+    [LIST, { map: { status: 'selling', reason: 'paused' } }, 'reason'],
     [LIST, { map: { region: 'Queensland' } }, 'region'],
     [LIST, { map: { selection: 'here' } }, 'selection'],
     [LIST, { map: { postcode: 'Canary Street 4113' } }, 'postcode'],
     [LIST, { map: { period: 'year' } }, 'period'],
     [EXPORT, { map: {}, areaCode: '../x' }, 'areaCode'],
+    [COVERAGE, { period: '7d' }, 'body'],
+    [COVERAGE, { area: 'x', activityId: 'meat' }, 'activityId'],
+    [POSTCODES, { q: 'Canary Street 4113' }, 'q'],
+    [POSTCODES, { view: 'near' }, 'view'],
+    [POSTCODES, { band: 'Canary' }, 'band'],
+    [POSTCODES, { council: 'Canary 4113' }, 'council'],
+    [POSTCODES, { sort: 'name' }, 'sort'],
+    [POSTCODES, { page: 0 }, 'page'],
+    [POSTCODES, { period: 'year' }, 'period'],
+    [POSTCODES, { '4113': 1 }, 'body'],
+    [POSTCODES, { ids: ['4113'] }, 'body'],
+    [POSTCODES_FILE, { ids: '4113' }, 'ids'],
+    [POSTCODES_FILE, { ids: [] }, 'ids'],
+    [POSTCODES_FILE, { ids: ['Canary Street 4113'] }, 'ids'],
+    [POSTCODES_FILE, { ids: Array.from({ length: 201 }, () => '4113') }, 'ids'],
+    [POSTCODES_FILE, { format: 'pdf' }, 'format'],
   ])('refuses %s with %j by its field alone', async (path, body, field) => {
     const answer = await post(path, body).expect(400);
     expect(answer.body).toMatchObject({ code: 'validation.failed' });
@@ -265,19 +358,27 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
       [POSTCODE, { postcode: '4113' }],
       [LIST, { map: { postcode: '4113' } }],
       [EXPORT, { map: { postcode: '4113' } }],
+      [COVERAGE, { area: 'x' }],
+      [POSTCODES, { area: 'x', q: '4113' }],
+      [POSTCODES_FILE, { area: 'x', ids: ['4113'] }],
     ] as const) {
       const answer = await post(path, body).expect(status);
       expect(answer.body).toMatchObject({ code: error });
       expect(answer.headers['cache-control']).toBe('no-store');
     }
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(7);
     expect(logged()).not.toContain('4113');
   });
 
-  it.each([TOTALS, POSTCODE, LIST, EXPORT])(
+  it.each([TOTALS, POSTCODE, LIST, EXPORT, COVERAGE, POSTCODES, POSTCODES_FILE])(
     'is no GET, and asks %s for a session and the CSRF token',
     async (path) => {
-      const body = path === TOTALS ? {} : path === POSTCODE ? { postcode: '4113' } : { map: {} };
+      const body =
+        path === POSTCODE
+          ? { postcode: '4113' }
+          : path === LIST || path === EXPORT
+            ? { map: {} }
+            : {};
       await http().get(path).set(headers).expect(404);
       const noToken = await post(path, body, { 'x-csrf-token': '' }).expect(403);
       expect(noToken.body).toMatchObject({ code: 'request.csrf' });

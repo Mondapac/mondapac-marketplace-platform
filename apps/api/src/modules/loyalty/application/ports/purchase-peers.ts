@@ -18,6 +18,18 @@ export interface Purchase {
   readonly parts: readonly PurchasePart[];
 }
 
+interface BoughtOffers {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly offerIds: readonly Id<'Offer'>[];
+}
+
+export interface PurchaseHistory {
+  readonly parts: readonly BoughtOffers[];
+  /** Of the orders paid before it, the parts the buyer kept something of. */
+  readonly before: readonly BoughtOffers[];
+}
+
 /** How far the money of a seller order is. */
 export interface Release {
   /** When its refund window ends; null while it is not delivered. */
@@ -38,12 +50,27 @@ export interface Window {
 }
 
 /**
- * What the points of a purchase need from ordering, commission-payouts, identity and memberships.
+ * What the points of a purchase need from ordering, commission-payouts, identity,
+ * memberships, catalog and customers.
  * Every call throws when there is no answer: nothing is decided on a guess, and the caller is run
  * again later.
  */
 export interface PurchasePeers {
   purchase(context: CallContext, orderId: Id<'Order'>): Promise<Purchase>;
+  /** The shops and Offers of an order, and those of the buyer's orders before it. */
+  history(context: CallContext, orderId: Id<'Order'>): Promise<PurchaseHistory>;
+  /**
+   * The main category of each of these Offers now, also of one that is not sold any more; one that
+   * is in none is absent.
+   */
+  mainCategories(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<ReadonlyMap<Id<'Offer'>, Id<'Category'>>>;
+  /** The buyer has a proven email and a saved delivery address. */
+  accountComplete(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
+  /** The buyer had an account before that was erased. */
+  accountReturned(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
   release(context: CallContext, sellerOrderId: Id<'SellerOrder'>): Promise<Release>;
   accountExists(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
   /** Of these shops, the buyer's own. */

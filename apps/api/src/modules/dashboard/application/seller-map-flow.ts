@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type AccessDenied } from '../../../platform/authz';
+import { CATALOG_PRODUCT_VIEW, type CatalogSellerOffersFacade } from '../../catalog';
 import { COMMISSION_PAYOUTS_SETTLEMENT_VIEW } from '../../commission-payouts';
 import { SELLER_ACCESS_VIEW } from '../../identity';
 import { ORDERING_ORDER_VIEW } from '../../ordering';
@@ -32,12 +33,18 @@ export interface SellerMapDependencies {
   readonly source: SellerMapSource;
   readonly sellers: Pick<
     SellersFacade,
-    'sellerMapSellers' | 'openSellerMapPostcode' | 'mapSellerList' | 'mapSellerExport'
+    | 'sellerMapSellers'
+    | 'openSellerMapPostcode'
+    | 'mapSellerList'
+    | 'mapSellerExport'
+    | 'storeBreaksOf'
   >;
+  readonly catalog: Pick<CatalogSellerOffersFacade, 'activeOfferCounts'>;
   readonly reporting: Pick<
     ReportingKpiFacade,
     'resolvePeriod' | 'marketplaceSellerOrders' | 'marketplaceSellerSales'
   >;
+  readonly clock: Pick<Clock, 'now'>;
   readonly timeoutMs: number;
 }
 
@@ -57,6 +64,8 @@ export interface MapViewer {
   readonly money: boolean;
   /** Anything of one postcode: names, circles, its money. */
   readonly postcodes: boolean;
+  /** What a seller has on sale: "No product on sale" (`catalog` asks the key again). */
+  readonly products: boolean;
 }
 
 export interface MapRequest {
@@ -84,6 +93,7 @@ export async function openMap(
       orders: keys.has(ORDERING_ORDER_VIEW.key),
       money: keys.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key),
       postcodes: keys.has(SELLERS_BUSINESS_DETAILS_VIEW.key),
+      products: keys.has(CATALOG_PRODUCT_VIEW.key),
     },
     map,
     period: resolved.value,

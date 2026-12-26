@@ -32,6 +32,7 @@ const part = (sellerOrderId: string, given: bigint, goods = 8000n): OrderPoints 
   state: 'WAITING',
   checkAt: T0,
   placedAt: T0,
+  shop: null,
   settledAt: null,
 });
 const facts = (over: Partial<PartFacts> = {}): PartFacts => ({

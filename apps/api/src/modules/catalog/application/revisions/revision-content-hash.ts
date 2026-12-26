@@ -11,11 +11,12 @@ import type { RevisionContent, RevisionVariantContent } from '../../domain/revis
  */
 export function revisionContentHash(content: RevisionContent): ContentHash {
   // Topics join the hash only when there are some, so a revision stored before them keeps its hash.
-  // So do the shipping and safety fields (core group phase 1), only when set.
-  const { topicIds, storageTemperature, dangerousGoods, ...rest } = content;
+  // So do the tax reason and the shipping and safety fields (core group phase 1), only when set.
+  const { topicIds, taxReason, storageTemperature, dangerousGoods, ...rest } = content;
   const canonical = canonicalJson({
     ...rest,
     ...(topicIds.length === 0 ? {} : { topicIds }),
+    ...(taxReason === undefined || taxReason === null ? {} : { taxReason }),
     ...(storageTemperature === undefined || storageTemperature === null
       ? {}
       : { storageTemperature }),

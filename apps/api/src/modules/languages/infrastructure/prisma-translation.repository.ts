@@ -982,7 +982,13 @@ export class PrismaTranslationRepository implements TranslationRepository {
           ...KEY_COLUMNS,
           translations: {
             where: { marketId: market.marketId, language: query.language },
-            select: { text: true, status: true, authorKind: true, approvedByAccountId: true },
+            select: {
+              text: true,
+              status: true,
+              version: true,
+              authorKind: true,
+              approvedByAccountId: true,
+            },
           },
         },
         orderBy: { key: 'asc' },
@@ -1002,6 +1008,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
                 status: translation.status as TranslationStatus,
                 aiDraft:
                   translation.authorKind === 'ai' && translation.approvedByAccountId === null,
+                version: translation.version,
               },
       };
     });

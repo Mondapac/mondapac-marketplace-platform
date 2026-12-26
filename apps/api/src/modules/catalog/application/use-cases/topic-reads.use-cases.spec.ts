@@ -34,6 +34,7 @@ import { OwnProductRead } from './own-product-read.use-case';
 import { OwnTopicList } from './own-topic-list.use-case';
 import { PlatformProductRead } from './platform-product-read.use-case';
 import { ProductRevisionAdminRead } from './revision-review-read.use-case';
+import { emptyCategoryTree, fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // The reads of product tags T2 in memory, on both Market fixtures: the seller topic picker
 // (active topics of the request's Market only), the topic diff of the revision review, and the
@@ -258,7 +259,10 @@ describe.each(['AU', 'ZZ'] as const)('topic reads in market %s', (code) => {
         revisions,
         sellerNames: { storeNames: () => Promise.resolve(new Map()) },
         gtinRegistry: { duplicatesOf: () => Promise.resolve([]) },
-        ...(withNames ? { topicReader, policy } : {}),
+        policy,
+        treeReader: emptyCategoryTree,
+        taxRules: fixedTaxRules(),
+        ...(withNames ? { topicReader } : {}),
       });
     const read = (reader: ProductRevisionAdminRead) =>
       reader.execute(contextOf('admin'), { productId, revisionId: pendingId });
@@ -292,6 +296,9 @@ describe.each(['AU', 'ZZ'] as const)('topic reads in market %s', (code) => {
         revisions,
         sellerNames: { storeNames: () => Promise.resolve(new Map()) },
         gtinRegistry: { duplicatesOf: () => Promise.resolve([]) },
+        policy,
+        treeReader: emptyCategoryTree,
+        taxRules: fixedTaxRules(),
       });
       const result = await read(first);
       expect(result.ok && result.value.topicDiff).toEqual({ added: [T(1)], removed: [] });

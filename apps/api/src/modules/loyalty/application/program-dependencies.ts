@@ -3,6 +3,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { AccessDenied, StepUpProofConsumer } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { FieldIssue } from '../domain/rewards';
+import type { ActivityRepository } from './ports/activity.repository';
 import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { ProgramPeers } from './ports/program-peers';
 import type { ProgramRepository } from './ports/program.repository';
@@ -13,6 +14,7 @@ export interface ProgramDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly programs: ProgramRepository;
   readonly redemptions: RedemptionRepository;
+  readonly activities: Pick<ActivityRepository, 'givenIn'>;
   readonly peers: ProgramPeers;
   readonly policy: ProgramPolicy;
   readonly stepUp: StepUpProofConsumer;

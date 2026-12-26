@@ -1,6 +1,16 @@
 'use client';
 
-import { Banner, Button, CheckboxRow, Dialog, LinkButton, Select } from '@mondapac/ui';
+import {
+  Banner,
+  Button,
+  CheckboxRow,
+  Dialog,
+  LinkButton,
+  Select,
+  TaxReasonField,
+  taxReasonFits,
+  tidyTaxReason,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../../api/client.ts';
@@ -24,6 +34,8 @@ export function DecisionCard({
   canDecide,
   csrfToken,
   photosMissing = false,
+  taxDiffers = false,
+  taxDefaultSeen = null,
   nextHref,
 }: {
   readonly productId: string;
@@ -34,22 +46,29 @@ export function DecisionCard({
   readonly csrfToken: string;
   /** The photos of the version did not load: Approve waits, since a check is about them. */
   readonly photosMissing?: boolean;
+  /** The tax category is not the one the category gives: an approval needs the reviewer's reason. */
+  readonly taxDiffers?: boolean;
+  /** What the category gave on this page: the reason is about it. */
+  readonly taxDefaultSeen?: string | null;
   /** The next pending version of the queue, if any. */
   readonly nextHref: string | null;
 }) {
   const t = useTranslations('catalog.version.decision');
   const te = useTranslations('catalog.version.error');
+  const tf = useTranslations('catalog.productForm.tax-field');
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   // The decision that is running, so only its own button shows the spinner.
   const [running, setRunning] = useState<'approve' | 'request-changes' | null>(null);
   const pending = running !== null;
   const [problem, setProblem] = useState<DecisionProblem | null>(null);
   const [decided, setDecided] = useState<Decided | null>(null);
+  const [taxReason, setTaxReason] = useState('');
   const [sendBack, setSendBack] = useState<{ readonly reason: string } | null>(null);
   const busy = useRef(false);
   const base = `catalog/admin/products/${productId}/revisions/${revisionId}`;
   const allTicked = requiredChecks.every((code) => ticked.has(code));
-  const canApprove = allTicked && !photosMissing;
+  const reasonMissing = taxDiffers && !taxReasonFits(taxReason);
+  const canApprove = allTicked && !photosMissing && !reasonMissing;
   const noteId = `${revisionId}-approve-note`;
 
   async function send(action: 'approve' | 'request-changes', body: object): Promise<boolean> {
@@ -109,7 +128,7 @@ export function DecisionCard({
         <Banner tone={problem === 'retry' ? 'attention' : 'critical'}>
           <span className="flex flex-col items-start gap-2">
             <span>{te(problem)}</span>
-            {problem === 'stale' ? (
+            {problem === 'stale' || problem === 'tax-reason' ? (
               <Button variant="secondary" onClick={() => window.location.reload()}>
                 {t('reload')}
               </Button>
@@ -141,6 +160,23 @@ export function DecisionCard({
           ))}
         </fieldset>
       )}
+      {taxDiffers ? (
+        <TaxReasonField
+          name="taxReason"
+          labels={{
+            label: t('tax-reason'),
+            help: t('tax-reason-help'),
+            counter: (n, max) => tf('reason-counter', { n, max }),
+            short: tf('reason-short'),
+            long: tf('reason-long'),
+            optional: tf('reason-optional'),
+          }}
+          value={taxReason}
+          required
+          disabled={pending}
+          onChange={setTaxReason}
+        />
+      ) : null}
       <div className="flex flex-col gap-2 max-lg:sticky max-lg:bottom-0 max-lg:-mx-5 max-lg:-mb-5 max-lg:border-t max-lg:border-line max-lg:bg-surface max-lg:p-4">
         <div className="grid grid-cols-2 gap-3">
           <Button
@@ -151,19 +187,36 @@ export function DecisionCard({
             {t('send-back')}
           </Button>
           <Button
-            disabled={!canApprove || running === 'request-changes'}
+            disabled={running === 'request-changes'}
+            softDisabled={!canApprove}
             loading={running === 'approve'}
             aria-describedby={canApprove ? undefined : noteId}
-            onClick={() => void send('approve', { version, checksConfirmed: [...ticked] })}
+            onClick={() =>
+              void send('approve', {
+                version,
+                checksConfirmed: [...ticked],
+                ...(taxDiffers ? { taxReason: tidyTaxReason(taxReason), taxDefaultSeen } : {}),
+              })
+            }
           >
             {t('approve')}
           </Button>
         </div>
-        {canApprove ? null : (
-          <p id={noteId} className="text-sm text-fg-muted">
-            {t(photosMissing ? 'photos-missing' : 'tick-all')}
-          </p>
-        )}
+        <div aria-live="polite">
+          {canApprove ? null : (
+            <p id={noteId} className="text-sm text-fg-muted">
+              {t(
+                photosMissing
+                  ? 'photos-missing'
+                  : allTicked
+                    ? 'tax-reason-missing'
+                    : reasonMissing
+                      ? 'tick-all-and-tax'
+                      : 'tick-all',
+              )}
+            </p>
+          )}
+        </div>
       </div>
       <SendBackDialog
         open={sendBack !== null}

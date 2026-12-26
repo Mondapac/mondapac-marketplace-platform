@@ -77,7 +77,10 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
   if (filters['activityId'] !== undefined && isStateTab(tab)) {
     problems.push({ path: 'payload.filters.activityId', code: 'outside-view' });
   }
-  for (const key of ['mapStatus', 'region', 'selection', 'period']) {
+  if (filters['reason'] !== undefined && filters['mapStatus'] !== 'not-selling') {
+    problems.push({ path: 'payload.filters.reason', code: 'needs-status' });
+  }
+  for (const key of ['mapStatus', 'reason', 'region', 'selection', 'period']) {
     if (filters[key] !== undefined && tab !== 'all') {
       problems.push({ path: `payload.filters.${key}`, code: 'outside-view' });
     }
@@ -116,6 +119,8 @@ const SELLER_LIST: ListDefinition = {
       ['activityId', { kind: 'text', pattern: ACTIVITY_FILTER }],
       // The filters of the seller map (ADR-0074). Never its postcode: a document is not audited.
       ['mapStatus', { kind: 'word', values: ['any', ...MAP_STATUSES] }],
+      // Why a seller is not selling: `dashboard` works it out and checks its key when the list opens.
+      ['reason', { kind: 'word', values: ['no-product', 'no-order', 'paused', 'recent'] }],
       ['region', { kind: 'text', pattern: MAP_REGION }],
       ['selection', { kind: 'word', values: ['outside-areas', 'not-on-map'] }],
       ['period', { kind: 'text', pattern: MAP_PERIOD }],

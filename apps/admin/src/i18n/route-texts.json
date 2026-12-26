@@ -141,6 +141,8 @@
   "(shell)/analytics": [
     "analytics.marketing.coupons",
     "analytics.marketing.new-buyers",
+    "analytics.seller-map",
+    "analytics.seller-map-postcodes",
     "dashboard.kpis.compared",
     "dashboard.kpis.delta",
     "delivery-costs.fleet",
@@ -385,7 +387,7 @@
     "picker"
   ],
   "(shell)/payout-accounts": ["orders.reference", "payments"],
-  "(shell)/review/products": ["catalog.version"],
+  "(shell)/review/products": ["catalog.productForm.tax-field", "catalog.tax", "catalog.version"],
   "(shell)/security/alerts": ["orders.reference", "security-centre"],
   "(shell)/settings/admins": [
     "identity.common",

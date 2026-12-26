@@ -38,6 +38,7 @@ const TOP_KEYS = [
   'categoryIds',
   'topicIds',
   'taxCategoryCode',
+  'taxReason',
   'storageTemperature',
   'dangerousGoods',
   'attributeValues',
@@ -45,6 +46,8 @@ const TOP_KEYS = [
   'variantAxes',
   'imageIds',
 ];
+/** The longest tax reason a draft holds; the freeze asks for 10 to 500 characters. */
+const TAX_REASON_DRAFT_MAX = 1000;
 const TEXT_KEYS = ['name', 'shortDescription', 'description'] as const;
 /** The keys of one draft variant: its id, options and the per-variant fields (V4). */
 const VARIANT_DRAFT_KEYS = [
@@ -153,6 +156,16 @@ export function draftTextsOf(
   if (!idList(content['variantAxes'])) return invalid;
   const tax = content['taxCategoryCode'];
   if (tax !== undefined && (typeof tax !== 'string' || !isKey(tax))) return invalid;
+  // Why the tax category differs from the category's (tax section PR 1.4): the reviewer reads it, a
+  // customer never does, so it is no claim text. Half-typed text is kept; the freeze checks it.
+  const taxReason = content['taxReason'];
+  if (
+    taxReason !== undefined &&
+    taxReason !== null &&
+    (typeof taxReason !== 'string' || taxReason.length > TAX_REASON_DRAFT_MAX)
+  ) {
+    return invalid;
+  }
   // Shipping and safety (core group phase 1): a code or null; the freeze checks the list.
   for (const key of ['storageTemperature', 'dangerousGoods']) {
     const code = content[key];

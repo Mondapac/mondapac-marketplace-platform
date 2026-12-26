@@ -22,7 +22,7 @@ import {
   type RequestThrottled,
   type SellersUnavailable,
 } from '../draft/draft-support';
-import type { DraftValidationFailed, FileNotFound } from '../draft/draft-view';
+import { isStaleSave, type DraftValidationFailed, type FileNotFound } from '../draft/draft-view';
 import type { BusinessActivityDirectory } from '../ports/business-activity-directory';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
@@ -36,11 +36,17 @@ import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 // applies it, and the admin change (which has a reason and a step-up) applies another set.
 
 /** The body as it came: `{ mainActivityId, extraActivityIds }`. */
-export type MyActivitiesSaveInput = { readonly body?: unknown };
+export interface MyActivitiesSaveInput {
+  readonly body?: unknown;
+  /** The version of the file the page shows; absent for a caller that does not check it. */
+  readonly expectedVersion?: number;
+}
 
 export interface MyActivitiesSaved extends ActivityAssignment {
   /** False when the seller already asked for exactly this set: nothing was written. */
   readonly changed: boolean;
+  /** The version of the file after the save: only the first choice raises it. */
+  readonly version: number;
 }
 
 export type MyActivitiesSaveFailure =
@@ -51,7 +57,7 @@ export type MyActivitiesSaveFailure =
   | FileNotFound
   /** The first choice of a file whose application is being decided at this moment. */
   | DecisionLocked
-  /** Another save of the file committed first. */
+  /** Another save of the file committed first, or the page shows another version. */
   | { readonly code: 'conflict.stale' }
   | DraftValidationFailed;
 
@@ -152,9 +158,10 @@ export class MyFileActivitiesSave extends UseCase<
           held.mainActivityId === assignment.mainActivityId &&
           held.extraActivityIds.length === assignment.extraActivityIds.length &&
           held.extraActivityIds.every((id, index) => id === assignment.extraActivityIds[index]);
-        if (same) return ok({ ...assignment, changed: false });
         const file = await files.findById(market, owner.sellerId);
         if (file === null) return err({ code: 'file.not-found' });
+        if (isStaleSave(file, input.expectedVersion)) return err({ code: 'conflict.stale' });
+        if (same) return ok({ ...assignment, changed: false, version: file.state.version });
         const now = clock.now();
         const first = file.recordActivityRequest(now, requirements);
         if (!first.ok) return first;
@@ -166,7 +173,7 @@ export class MyFileActivitiesSave extends UseCase<
           by: owner.accountId,
           at: now,
         });
-        return ok({ ...assignment, changed: true });
+        return ok({ ...assignment, changed: true, version: file.state.version });
       });
     } catch {
       return err({ code: 'sellers.unavailable' });

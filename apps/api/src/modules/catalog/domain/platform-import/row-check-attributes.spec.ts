@@ -87,6 +87,7 @@ function envOf(locale: string): CheckEnvironment {
       ['cat_hides', otherSchema],
       ['cat_lost', null],
     ]),
+    taxDefaultOf: () => 'standard',
     taxCategoryCodes: ['standard'],
   };
 }

@@ -452,6 +452,9 @@ through the PK.
 | `family_revision_id` | `uuid` | no | Schema ref (3.5) |
 | `definition_revision_ids` | `uuid[]` | no | Schema ref |
 | `tax_category_code` | `text` | no | CA4 (Market list; ADR-0007 d5, D 2.3 M-6) |
+| `tax_reason` | `text` | yes | Tax PR 1.4 (ADR-0073 d8): the author's reason for a tax category other than the category's. CHECK 10 to 500 characters. Never copied to events, audit or logs |
+| `tax_default_choice` | `text` | yes | What the main category gave at submit. CHECK `tax-category`, `seller-chooses`; null = not recorded (rows before tax PR 1.4, never backfilled) |
+| `tax_default_code` | `text` | yes | CA4 pattern. CHECK present exactly when `tax_default_choice` is `tax-category` |
 | `attribute_values` | `jsonb` | no | Object; code → value or locale → value (CA6). Material-change detection compares two revisions in code (D 5.7); no index |
 | `field_provenance` | `jsonb` | yes | Per field `typed`, `ai-unchanged`, `ai-edited` (D 13.1), server-built; object; no text |
 | `sensitive` | `boolean` | no | Classification at submit (D 4.3) |
@@ -542,6 +545,7 @@ Position 1 is the primary image. Index `(market_id, image_id)` for "which revisi
 | `superseded_cause` | `text` | yes | CHECK `resubmitted`, `withdrawn`, `promoted`, `matched`; CHECK `(outcome = 'superseded') = (superseded_cause IS NOT NULL)` |
 | `reason_code` | `text` | yes | Market `reviewReasons` (CA4). CHECK `(outcome = 'changes-requested') = (reason_code IS NOT NULL)` |
 | `reason_text` | `text` | yes | The reviewer's optional words, clear (Hassan, D 19.2 item 11), ≤ 2,000, CA5. CHECK `reason_text IS NULL OR outcome = 'changes-requested'`. Never copied to events, audit or logs (VER-13) |
+| `tax_reason` | `text` | yes | Tax PR 1.4: why the reviewer accepted a tax category other than the category's. CHECK 10 to 500 characters; CHECK `tax_reason IS NULL OR outcome = 'published'`. Never copied to events, audit or logs |
 | `required_checks` | `text[]` | no | The checks the server derived for this revision (D 8.3a), CA4 codes each |
 | `confirmed_checks` | `text[]` | no | The checks the reviewer confirmed (`checksConfirmed`) |
 | `decided_by_kind` | `text` | no | CHECK `admin`, `seller` (a seller's resubmit or withdraw supersedes), `system` (auto-publish) |

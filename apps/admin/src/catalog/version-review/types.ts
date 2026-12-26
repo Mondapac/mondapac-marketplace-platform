@@ -94,6 +94,8 @@ export interface RevisionDecision {
   readonly publishKind: string | null;
   readonly supersededCause: string | null;
   readonly reasonCode: string | null;
+  /** Why the reviewer accepted a tax category other than the category's; absent in older answers. */
+  readonly taxReason?: string | null;
   readonly decidedByKind: string;
   readonly decidedAt: string;
 }
@@ -105,6 +107,17 @@ export interface RevisionHistoryEntry {
   readonly authorKind: string;
   readonly submittedAt: string;
   readonly decision: RevisionDecision | null;
+}
+
+/** The version's tax category against its main category's; a null code is "seller must choose". */
+export interface RevisionTax {
+  /** What the main category gives now. */
+  readonly categoryDefault: string | null;
+  /** What it gave when the seller submitted; null when that was not recorded. */
+  readonly atSubmit: { readonly taxCategoryCode: string | null } | null;
+  readonly sellerReason: string | null;
+  /** Differs from what the category gives now: approving needs a reason. */
+  readonly differs: boolean;
 }
 
 /** GET catalog/admin/products/:p/revisions/:r */
@@ -124,6 +137,8 @@ export interface RevisionRead {
   readonly requiredChecks: readonly string[];
   readonly warnings: readonly string[];
   readonly revision: RevisionContent;
+  /** Absent in the answer of an older API. */
+  readonly tax?: RevisionTax;
   /** The tags of the version and of the published one, each once. */
   readonly topicRefs: readonly RevisionTopicRef[];
   /** The published revision; null before the first publication. */

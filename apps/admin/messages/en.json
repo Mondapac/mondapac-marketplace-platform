@@ -192,6 +192,7 @@
       "orders": "Orders",
       "delivery-costs": "Delivery costs",
       "sellers": "Sellers",
+      "seller-map": "Seller map",
       "catalogue": "Catalogue",
       "customers": "Customers",
       "marketing": "Marketing",
@@ -202,6 +203,7 @@
       "orders": "Order analytics",
       "delivery-costs": "Delivery cost analytics",
       "sellers": "Seller analytics",
+      "seller-map": "Seller map analytics",
       "catalogue": "Catalogue analytics",
       "customers": "Customer analytics",
       "marketing": "Marketing analytics",
@@ -556,6 +558,320 @@
         },
         "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
       }
+    },
+    "seller-map": {
+      "status": {
+        "selling": "Selling",
+        "not-selling": "Not selling",
+        "approved": "Approved",
+        "waiting": "Waiting for approval",
+        "suspended": "Suspended"
+      },
+      "legend": "Sellers by status",
+      "map-label": "Map of {place}",
+      "outside": "Outside service areas",
+      "none-here": "No sellers yet",
+      "circle": {
+        "joined": "{count} places close together",
+        "label": "{place}: {sellers, plural, one {# seller} other {# sellers}}. {parts}",
+        "paint": "{place}: {text}"
+      },
+      "controls": {
+        "label": "Move the map",
+        "in": "Zoom in",
+        "out": "Zoom out",
+        "home": "Show all of {place}"
+      },
+      "street-map-failed": "The street map could not be loaded, so a plain map is shown. The figures are the same.",
+      "credit": "Circles that touch are joined; zoom in to split them. No circle is the address of a shop.",
+      "credit-boundaries": "Boundaries: {source}",
+      "trail": "Map level",
+      "level": "Showing {place}: {sellers, plural, one {# seller} other {# sellers}}",
+      "opened": "Opened {place}: {sellers, plural, one {# seller} other {# sellers}}",
+      "activity": "Business activity",
+      "activity-all": "All",
+      "loading": "Loading the seller map",
+      "retry": "Try again",
+      "now": "Now",
+      "kpi": {
+        "what": "What is {name}?",
+        "approved-of": "Of {approved, plural, one {# approved seller} other {# approved sellers}}",
+        "selling-means": "Approved sellers with a paid order in the period.",
+        "not-selling": "No paid order in the period",
+        "not-selling-means": "Approved sellers without a paid order in the period. The card on the right says why.",
+        "approved-means": "Sellers approved now.",
+        "waiting-means": "Sellers who sent their application and wait for a decision now.",
+        "suspended-means": "Sellers suspended now.",
+        "postcodes": "{label}s covered",
+        "postcodes-of": "Of {total} in {place}",
+        "postcodes-means": "How many places have at least one seller who is approved, waiting for approval or suspended."
+      },
+      "table": {
+        "by": "By {label}",
+        "by-area": "By service area",
+        "area": "Service area",
+        "place": "Place",
+        "waiting": "Waiting",
+        "orders-each": "Orders each",
+        "none": "None",
+        "outside-councils": "Outside every one",
+        "top": "The {shown} with the most sellers, of {total}. Find the others on the map or by search."
+      },
+      "why": {
+        "title": "Why {count, plural, one {# is} other {# are}} not selling",
+        "failed": "The reasons could not be loaded.",
+        "other": "Another reason",
+        "unknown": "Not known",
+        "no-product": "No product on sale",
+        "no-order": "On sale, no order yet",
+        "paused": "Paused by the store",
+        "recent": "Approved under 14 days ago"
+      },
+      "first-weeks": {
+        "title": "No orders yet",
+        "body": "Selling and Not selling appear after the first paid order."
+      },
+      "orders-failed": {
+        "title": "Orders could not be loaded",
+        "body": "So the map cannot say who is selling. Approved sellers are shown in one colour.",
+        "short": "The orders could not be loaded, so this cannot say who is selling."
+      },
+      "not-on-map": "{count, plural, one {# seller is} other {# sellers are}} not on the map.",
+      "not-on-map-link": "Show {count, plural, one {it} other {them}}",
+      "empty": {
+        "title": "No sellers yet",
+        "body": "A seller appears here after sending an application.",
+        "filtered": "No sellers match these filters",
+        "clear": "Show all activities"
+      },
+      "error": {
+        "unavailable": "The figures could not be loaded.",
+        "no-map": "There is no map for this market yet",
+        "no-map-body": "The map needs the postcodes of the market."
+      },
+      "sellers": "{count, plural, one {# seller} other {# sellers}}",
+      "gmv": "{amount} GMV in the period",
+      "postcode-title": "{label} {postcode}",
+      "close-postcode": "Close",
+      "postcode-empty": "No sellers here yet.",
+      "no-match": "No sellers match these filters",
+      "no-shape": "This {label} has no shape on the map.",
+      "open-in-sellers": "Open {count, plural, one {this seller} other {these #}} in Sellers",
+      "seller": {
+        "no-name": "Store without a name",
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "sent": "Sent on {day}",
+        "since": "Since {day}",
+        "paused-until": "Paused by the store until {day}"
+      },
+      "page": {
+        "previous": "Previous",
+        "next": "Next",
+        "of": "Page {page} of {pages}"
+      },
+      "find": {
+        "label": "Find a {label} or store",
+        "submit": "Find",
+        "too-short": "Type at least 2 characters.",
+        "postcode-not-found": "{label} not found",
+        "store-not-found": "No store with this name",
+        "store-not-on-map": "This store is not on the map: its address has no postcode the map knows.",
+        "open-store": "Open {name}",
+        "choose": "Choose a store",
+        "more": "More stores match. Type more of the name.",
+        "no-name": "Store without a name",
+        "too-broad": "Too many stores match. Type more of the name.",
+        "denied": "You do not have access to this.",
+        "failed": "The search did not work. Try again.",
+        "no-match": "No sellers match the chosen business activity there."
+      },
+      "two-fingers": "Use two fingers to move the map",
+      "zoomed": "Zoomed in: {count} places, {sellers, plural, one {# seller} other {# sellers}}",
+      "money-failed": "The sales could not be loaded.",
+      "credit-shapes": "A colour covers a whole postcode. It is never the address of a shop.",
+      "view": {
+        "label": "View",
+        "activity": "Activity",
+        "sales": "Sales",
+        "coverage": "Coverage"
+      },
+      "show-all": "Show all {count, number}",
+      "sales": {
+        "legend": "Sales by colour",
+        "none": "No sales",
+        "under": "Under {to}",
+        "between": "{from} to {to}",
+        "over": "{from} or more",
+        "too-few": "Too few sellers to show",
+        "merged": "In “Other places”",
+        "title": "Sales by place",
+        "highest": "Highest sales",
+        "total": "{place}: {amount}",
+        "gmv": "GMV",
+        "others": "Other places",
+        "nothing": "Nothing was sold here in the period.",
+        "note": "Sales count where the seller is, not the buyer: goods sold in the period, with tax, before refunds.",
+        "no-postcodes": "Sales by postcode need access to business details.",
+        "every-activity": "Sales always count every business activity.",
+        "too-few-alone": "Too few sellers to show alone",
+        "not-on-map": "Sellers not on the map: {amount}"
+      },
+      "coverage": {
+        "legend": "Distance by colour",
+        "as-of-now": "As of now",
+        "near": "{count, plural, one {Within {near}: # {label}} other {Within {near}: # {label}s}}",
+        "between": "{near} to {far}: {count, number}",
+        "far": "Over {far}: {count, number}",
+        "dot": "A {label} with a seller",
+        "dot-with-circles": "A {label} with a seller, with circles of {near} and {far}",
+        "note": "A straight line between the middles of two {label}s, not a delivery promise. Counted are approved sellers with a product on sale.",
+        "none-within": "No seller within {distance}",
+        "all-within": "Every {label} has one within {distance}.",
+        "nearest": "Nearest seller",
+        "nowhere": "None",
+        "away": "{distance} to the nearest seller",
+        "choose-area": "Coverage is measured inside one service area. Choose one on the map or in the table.",
+        "no-period": "Coverage is as of now, so the period does not apply.",
+        "failed": "The distances could not be loaded.",
+        "loading": "Loading the distances",
+        "none-within-activity": "{activity}: none within {distance}",
+        "nearest-activity": "Nearest seller ({activity})"
+      },
+      "worth": {
+        "title": "Worth a look",
+        "quiet": "{count, plural, one {# approved seller} other {# approved sellers}} in {place} had no order in the period",
+        "far": "{count, plural, one {# {label} has} other {# {label}s have}} no seller within {distance}",
+        "waiting": "{count, plural, one {# seller waits} other {# sellers wait}} for approval in {place}",
+        "show": "Show on map",
+        "open-coverage": "Open coverage",
+        "open-waiting": "Open the list",
+        "far-activity": "{activity}: {count, plural, one {# {label} has} other {# {label}s have}} none within {distance}"
+      },
+      "shapes-failed": "The map could not draw the colours. The counts in the legend are complete."
+    },
+    "seller-map-postcodes": {
+      "title": "Postcodes by distance and sales",
+      "back": "Back to the map",
+      "no-area": "Open this list from the Sales or Coverage view of a service area.",
+      "no-access": "You need access to business details to see figures by postcode.",
+      "tabs": "Postcode views",
+      "tab": {
+        "all": "All",
+        "far": "No seller nearby",
+        "sales": "With sales"
+      },
+      "search": {
+        "label": "Search postcodes",
+        "placeholder": "Search by the first characters",
+        "invalid": "Type letters and digits only."
+      },
+      "filter": {
+        "title": "Filter postcodes",
+        "activity": "Nearest seller’s activity",
+        "band": "Distance"
+      },
+      "band": {
+        "near": "Within {near}",
+        "between": "{near} to {far}",
+        "far": "Over {far}"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "postcode": "Postcode",
+          "council": "Council area",
+          "distance": "Nearest seller",
+          "gmv": "GMV"
+        },
+        "postcode": {
+          "first": "Lowest first",
+          "second": "Highest first"
+        },
+        "council": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "distance": {
+          "first": "Farthest first",
+          "second": "Closest first"
+        },
+        "gmv": {
+          "first": "Highest first",
+          "second": "Lowest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "postcode": "Postcode",
+        "council": "Council area",
+        "distance": "Nearest seller",
+        "selling": "Selling",
+        "gmv": "GMV"
+      },
+      "nowhere": "None",
+      "open-sellers": "Show its sellers",
+      "chip-search": "Search: {text}",
+      "loading": "Loading postcodes",
+      "match": "{count, plural, one {# postcode matches} other {# postcodes match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} postcodes match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Postcodes can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No postcodes in this view",
+        "body": "The map has no postcodes for this service area.",
+        "no-match": "No postcodes match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-far": "Every postcode has a seller nearby.",
+        "view-sales": "Nothing was sold here in the period."
+      },
+      "select": {
+        "page": "Select all postcodes on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# postcode selected} other {# postcodes selected}}",
+        "all": "{count, plural, one {The # matching postcode is selected} other {All # matching postcodes are selected}}",
+        "all-open": "All matching postcodes are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# postcode selected} other {# postcodes selected}}",
+        "all-open": "All matching postcodes selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export postcodes",
+        "body": "The file holds every postcode the current view, search and filters match: the postcode, its council area and the distance to the nearest seller. No sales and no store names.",
+        "body-selected": "{count, plural, one {The file holds the # postcode you ticked} other {The file holds the # postcodes you ticked}}: the postcode, its council area and the distance to the nearest seller.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} postcodes match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "retry": "Try again",
+      "trail": "Where this list is",
+      "map": "Seller map",
+      "note": "Distances are as of now. Sales are of the chosen period and of every business activity."
     }
   },
   "home": {
@@ -1886,7 +2202,8 @@
           "postcode": "Postcode",
           "selection": "Place on the map",
           "period": "Selling period",
-          "mapArea": "Service area by postcode"
+          "mapArea": "Service area by postcode",
+          "reason": "Why not selling"
         },
         "kind": {
           "onboarding": "New application",
@@ -1914,7 +2231,13 @@
           "outside-areas": "Outside every service area",
           "not-on-map": "Postcode not on the map"
         },
-        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for approval or suspended. A selling period goes with Selling or Approved, not selling; alone it lists who sold in it."
+        "map-help": "With a filter by map status, region, postcode or place on the map, only sellers on the seller map are listed: approved, waiting for approval or suspended. A selling period goes with Selling or Approved, not selling; alone it lists who sold in it. Why not selling goes with Approved, not selling.",
+        "reason": {
+          "no-product": "No product on sale",
+          "no-order": "On sale, no order yet",
+          "paused": "Paused by the store",
+          "recent": "Approved under 14 days ago"
+        }
       },
       "sort": {
         "by": "Sort by",
@@ -11548,6 +11871,7 @@
         "imageUrl": "Image URL",
         "imageFiles": "Image files",
         "taxCategory": "Tax category",
+        "taxReason": "Tax reason",
         "storageTemperature": "Storage temperature",
         "dangerousGoods": "Dangerous goods",
         "netQuantity": "Net quantity",
@@ -11563,7 +11887,8 @@
         "unitSize": "For example 500 g",
         "imageFiles": "Photo file names with | between them, up to 8, for example lamb-1.jpg | lamb-2.jpg",
         "imageUrl": "Not fetched: add the photo on the product",
-        "taxCategory": "A tax category code; the market default is used when empty",
+        "taxCategory": "A tax category code; when empty, the category's value is used. Required when the category has none",
+        "taxReason": "Required when the tax category differs from the category's; 10 to 500 characters",
         "storageTemperature": "Ambient, Chilled or Frozen; required",
         "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended",
         "netQuantity": "A number and a unit: g, kg, ml, L or each, for example 500 g"
@@ -11623,7 +11948,11 @@
         "image-files-name": "This is not a usable file name",
         "column-not-stored": "Checked, not stored: this catalog has no attribute for it",
         "tax-category-unknown": "No tax category with this code",
-        "tax-category-default-used": "No tax category given: the market default is used",
+        "tax-category-default-used": "No tax category given: the market default was used",
+        "tax-category-category-used": "No tax category given: the category's value is used",
+        "tax-category-required": "Required: this category has no tax value, so choose one",
+        "tax-reason-required": "Say why the tax category differs from the category's",
+        "tax-reason-invalid": "Write a reason of 10 to 500 characters",
         "duplicate-in-file": "Same title and brand as row {row}",
         "text-invalid-characters": "Contains a character that can’t be stored",
         "text-invisible-character": "Contains a character that can’t be stored",
@@ -11807,11 +12136,27 @@
         "name": "Title",
         "name-help": "In English. It is translated when a new buyer language is published.",
         "description": "Description",
-        "tax": "Tax category",
-        "tax-help": "Required. Separate from the product category: it decides GST on every seller's offer.",
-        "tax-placeholder": "Choose a tax category",
         "name-claim": "Product text can't include certification words like \"halal\". Badges come from seller offers.",
         "blocked-term": "This text has a word that is not allowed. Change the wording."
+      },
+      "tax-field": {
+        "label": "Tax category",
+        "placeholder": "Choose a tax category",
+        "help": "Required. It decides GST on every seller's offer. Choose the product category first: it gives the starting value.",
+        "from-category": "Required. {value} comes from the product category.",
+        "empty": "Required. The product category gives {value}.",
+        "differs": "Required. The product category gives {value}. Write below why this product is different.",
+        "differs-kept": "The product category gives {value}. This product keeps its own value.",
+        "must-choose": "Required. This product category has no set value, so choose the one that fits the product.",
+        "use-default": "Use {value}",
+        "reason": "Why is the tax category different?",
+        "reason-help": "10 to 500 characters. It is kept with this version of the product.",
+        "reason-help-required": "Required. 10 to 500 characters. It is kept with this version of the product.",
+        "reason-counter": "{n} / {max}",
+        "reason-short": "Add a reason of 10 to 500 characters.",
+        "reason-long": "The reason is longer than 500 characters.",
+        "reason-optional": "optional",
+        "changed": "The product category's tax value has changed. Reload, then write why this product is different."
       },
       "categories-field": {
         "legend": "Product categories",
@@ -11971,6 +12316,7 @@
         "title": "add a title",
         "category": "choose a category",
         "tax": "choose the tax category",
+        "taxReason": "write why the tax category is different",
         "temperature": "choose the storage temperature",
         "details": "fill in the required details",
         "save": "save the draft first"
@@ -12902,7 +13248,8 @@
             "offer": "Send back {count, plural, one {# offer} other {# offers}}"
           }
         },
-        "checks-missing": "{count, plural, one {# revision needs manual checks, so it was not approved.} other {# revisions need manual checks, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and tick the checks."
+        "checks-missing": "{count, plural, one {# revision needs manual checks, so it was not approved.} other {# revisions need manual checks, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and tick the checks.",
+        "tax-differs": "{count, plural, one {# revision has a tax category that differs from its product category, so it was not approved.} other {# revisions have a tax category that differs from their product category, so they were not approved.}} They are still in the queue. Open each one from its Actions menu and write why you accept it."
       }
     },
     "version": {
@@ -12953,6 +13300,16 @@
         "removed": "Removed",
         "changed": "Changed",
         "new": "New"
+      },
+      "tax": {
+        "differs": "Differs from the product category",
+        "seller-chooses": "Seller must choose",
+        "category-now": "Category's value now",
+        "category-at-submit": "Category's value when submitted",
+        "not-recorded": "Not recorded",
+        "seller-reason": "Seller's reason",
+        "no-reason": "None given",
+        "reviewer-reason": "Reviewer's reason"
       },
       "unchanged-locale": "{locale}: unchanged",
       "published": "Published",
@@ -13097,6 +13454,10 @@
         "approve": "Approve",
         "send-back": "Send back",
         "tick-all": "Tick every check to approve.",
+        "tax-reason": "Why do you accept this tax category?",
+        "tax-reason-help": "Required. The tax category differs from the product category. 10 to 500 characters, kept with this decision.",
+        "tick-all-and-tax": "Tick every check and write why you accept the tax category.",
+        "tax-reason-missing": "Write why you accept the tax category to approve.",
         "reload": "Reload",
         "done": {
           "approved": "Approved. The version is live.",
@@ -13127,6 +13488,7 @@
       "error": {
         "stale": "This version changed since you opened it. Reload to see the current one.",
         "checks-missing": "Some checks are missing. Tick every check and approve again.",
+        "tax-reason": "The tax category differs from the product category. Reload, then write why you accept it.",
         "claim-text": "A text makes a claim that is not allowed. Send it back with Description claim.",
         "send-back": "This version can't be approved. Send it back to the seller.",
         "gone": "This no longer exists. Go back to the queue.",
@@ -19564,7 +19926,7 @@
     },
     "tax": {
       "title": "Tax for products in this category",
-      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice. Product forms use it in a later release.",
+      "help": "The tax a new product in this category starts with. Subcategories follow it unless they have their own choice.",
       "legend": "New products start with",
       "loading": "Reading the tax choice…",
       "load-error": "The tax choice could not be read.",
@@ -29963,6 +30325,50 @@
           }
         ]
       },
+      "analytics-seller-map": {
+        "title": "Seller map",
+        "about": "Where your sellers are, what they sell, and which places have nobody close by.",
+        "good": [
+          "Click a circle or a name in a table to go one level down, and the Back button to go up. Zooming only splits or joins circles.",
+          "A circle stands on the middle of a postcode. It is never the address of a shop.",
+          "Selling means approved, with a paid order in the period. Waiting for approval and Suspended are of now, whatever the period.",
+          "A shared link keeps the place, the period and the business activity, but not an opened postcode.",
+          "Percentages show from 10 approved sellers. Store names and circles by postcode need access to business details.",
+          "Sales colours each place by what its sellers sold in the period. It is the place of the seller, not of the buyer.",
+          "Coverage shows, inside one service area, how far each postcode is from the nearest seller of a business activity. It is as of now and a straight line, not a delivery promise.",
+          "Worth a look lists at most three things, from fixed rules: a place where many sellers are quiet, postcodes with nobody close by, and sellers who wait for approval."
+        ],
+        "related": [
+          {
+            "label": "Seller analytics",
+            "href": "/analytics/sellers"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          }
+        ]
+      },
+      "analytics-seller-map-postcodes": {
+        "title": "Postcodes by distance and sales",
+        "about": "Every postcode of one service area, with the distance to its nearest seller and what its sellers sold.",
+        "good": [
+          "Open it with Show all in the Sales or Coverage view of the seller map.",
+          "Filter by business activity to measure to the nearest seller of that activity. Sales always count every activity.",
+          "The file you export holds postcodes, council areas and distances only: no sales and no store names.",
+          "A postcode you search for is never kept in the address or in a saved filter."
+        ],
+        "related": [
+          {
+            "label": "Seller map",
+            "href": "/analytics/seller-map"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          }
+        ]
+      },
       "analytics-catalogue": {
         "title": "Catalogue analytics",
         "about": "Whether there is enough to sell, whether its certificates are in order, and what shoppers searched for and did not find.",
@@ -32603,8 +33009,9 @@
         "good": [
           "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
           "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
-          "Rates, rewards and how long points last are published together as one version, with a two-step code.",
+          "Rates, rewards, other ways to earn and how long points last are published together as one version, with a two-step code.",
           "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts 60 days or more later, so buyers can use their points first.",
+          "Taking something from the other ways to earn starts on the first day of a month. Their monthly budget is the most points they give to all buyers.",
           "Only one change can wait at a time. You can cancel it until it starts.",
           "The cost check shows what the points give back of a purchase, before you publish."
         ],
@@ -35287,9 +35694,9 @@
           "unknown-key": "This text is not used any more, or the key was changed in the file.",
           "english-changed": "The English changed after the file was made. Download a new file for this text.",
           "duplicate-key": "This key is in the file more than once. The first row counts.",
-          "incomplete-row": "The key or the fingerprint is missing. Do not change those columns.",
+          "incomplete-row": "The key, the fingerprint or the version is missing. Do not change those columns.",
           "rejected": "The text did not pass the checks.",
-          "conflict": "Someone changed this text during the upload. Upload the file again.",
+          "conflict": "This translation or its status changed after the file was made. Download a new file for this text.",
           "human-only": "Only a person writes this text: legal, consent or certificate wording.",
           "ai-draft": "These are the words of an earlier AI draft. Approve or edit the text in the list.",
           "marks-invalid": "The Check, Model or Run cell is empty or not known. Do not change those columns."
@@ -35318,6 +35725,7 @@
         "many-columns": "The file has too many columns. Use the file you downloaded and add no columns.",
         "cell-row": "A cell in row {row} is too long."
       },
+      "without-versions": "This file has no Version column, so it cannot tell which translations changed after it was made. If somebody may have corrected a text since then, download a new file and use that one.",
       "new-claims": "{count, plural, one {# panel text has} other {# panel texts have}} a claim word that the English does not have. Check {count, plural, one {it} other {them}} in the list.",
       "kind": {
         "legend": "What is in the file?",
@@ -38753,7 +39161,7 @@
       "blocked-off": "Seller referral is off in this market, so this cannot be approved now. You can close it.",
       "blocked-old": "The last comparison is more than a day old, so this cannot be approved now. Come back after the next one.",
       "details": "Referral",
-      "shop": "New shop",
+      "shop": "New store",
       "referrer": "Invited by",
       "sales": "Sales that count",
       "sales-value": "{sales} of {goal}",
@@ -38844,7 +39252,7 @@
       },
       "sorted": "Sorted by {field}, {order}",
       "col": {
-        "shop": "New shop",
+        "shop": "New store",
         "invited-by": "Invited by",
         "status": "Status",
         "reasons": "Reason",
@@ -38940,7 +39348,7 @@
       },
       "sorted": "Sorted by {field}, {order}",
       "col": {
-        "shop": "New shop",
+        "shop": "New store",
         "invited-by": "Invited by",
         "status": "Status",
         "reasons": "Reason",
@@ -39020,11 +39428,11 @@
     "reload": "Load again",
     "review": "Review and publish",
     "first-summary": "Not published yet",
-    "applies": "A better change can start at once. One that takes something away from buyers starts 60 days or more later.",
-    "applies-better": "A better change can start at once. You cannot take anything away from buyers yet: the email that tells them is not ready.",
+    "applies": "A better change can start at once. Lower rates, dearer rewards and points that end sooner start 60 days or more later.",
+    "applies-better": "A better change can start at once. Rates and rewards cannot get worse yet: the email that tells buyers is not ready.",
     "off": "The program is off in this Market, so buyers earn nothing yet.",
     "tax": "We are waiting for a tax ruling, so buyers earn nothing yet.",
-    "may-publish": "You can already publish rates and rewards.",
+    "may-publish": "You can already publish rates, rewards and other ways to earn.",
     "status": {
       "title": "Program",
       "never": "Nothing is published yet.",
@@ -39066,6 +39474,34 @@
       "remove-yes": "Remove range",
       "remove-no": "Keep it"
     },
+    "activities": {
+      "title": "Other ways to earn",
+      "help": "Points on top of the points for purchases. They come with an order and go back when its goods are returned or refunded.",
+      "way": "Way to earn",
+      "points": "Points",
+      "rule": "Rule",
+      "on": "On",
+      "about": {
+        "FIRST_ORDER": "The first order of a buyer.",
+        "ACCOUNT_COMPLETE": "With the next order of a buyer who confirmed the email and saved an address.",
+        "SHOPS_IN_MONTH": "Orders from different stores in the same month. Once a month.",
+        "NEW_SHOP": "The first order from a store.",
+        "NEW_CATEGORY": "The first order from a main category."
+      },
+      "points-of": "Points: {way}",
+      "shops-of": "Stores: {way}",
+      "times-of": "Times a month: {way}",
+      "shops": "stores",
+      "times": "times a month",
+      "once": "Once",
+      "switch": "{way} is on",
+      "month-cap": "Most points for one buyer a month",
+      "not-saved": "These numbers are saved once at least one way is on.",
+      "month-cap-help": "For all these ways together.",
+      "month-budget": "Points budget for all buyers a month",
+      "month-budget-help": "{given} given this month. When the budget is used, these ways stop until the next month. Points for purchases go on.",
+      "starts": "Fewer points, fewer times, more stores, a lower limit for one buyer or a way that is switched off starts on the first day of a month. Other changes, also to the budget, can start at once."
+    },
     "try": {
       "title": "Try an order",
       "amount": "Goods ({currency})",
@@ -39091,7 +39527,8 @@
       "share-one": "The points give back {percent}% of a purchase at most.",
       "share": "The points give back {low}% to {high}% of a purchase at most, by plan and amount.",
       "month": "Goods for {sales} were paid in the last 30 days. Points for those would cost {low} to {high} at most.",
-      "note": "Counted with the reward that gives the most money for its points. Free deliveries and plan months have no fixed price and are not in it."
+      "note": "Counted with the reward that gives the most money for its points. Free deliveries and plan months have no fixed price and are not in it.",
+      "activities": "The other ways to earn cost {most} a month at most, when their whole budget is given."
     },
     "rewards": {
       "title": "What buyers get for points",
@@ -39175,10 +39612,18 @@
       "notice": "Buyers must be told 60 days before. Choose a later day.",
       "too-soon": "Choose a day after today.",
       "too-far": "Choose a day within 400 days.",
-      "format": "Enter a day."
+      "format": "Enter a day.",
+      "month-start": "Choose the first day of a month.",
+      "month-cap": "Enter a number from 1 to 10,000.",
+      "month-budget": "Enter a number from 1 to 1,000,000,000.",
+      "below-cap": "Enter at least the most points for one buyer.",
+      "above-cap": "This is more than one buyer can get a month.",
+      "way-points": "Enter a number from 1 to 10,000.",
+      "way-times": "Enter a number from 1 to 20.",
+      "way-shops": "Enter a number from 2 to 10."
     },
     "publish": {
-      "title": "Publish these rates and rewards?",
+      "title": "Publish this program?",
       "cancel": "Cancel",
       "publish": "Publish",
       "checking": "Checking the changes",
@@ -39195,10 +39640,13 @@
       "day": "Start day",
       "day-help": "Within 400 days.",
       "day-worse": "{day} or later.",
+      "day-first": "Choose the first day of a month.",
       "day-missing": "Choose a day.",
       "code": "You will be asked for a two-step code.",
-      "done": "The new rates and rewards are in force",
-      "done-later": "Published. It starts on {day}"
+      "done": "The new program is in force",
+      "done-later": "Published. It starts on {day}",
+      "monthly": "A month that has begun does not change, so this starts on the first day of a month. Buyers get no email about changes to the other ways to earn.",
+      "day-month": "{day}, or the first day of a later month."
     },
     "scheduled": {
       "title": "A change starts on {day}",
@@ -39250,8 +39698,12 @@
         "rate": "{plan}, {range}: {after} points instead of {before}",
         "life": "Points end after {after} months without a purchase instead of {before}",
         "removed": "{reward}: no longer offered",
+        "less": "{way}: {after, plural, one {# point} other {# points}} instead of {before}",
         "dearer": "{reward}: {after} points instead of {before}",
-        "worse": "{before} becomes {after}"
+        "worse": "{before} becomes {after}",
+        "month-cap": "One buyer gets at most {after, plural, one {# point} other {# points}} a month instead of {before}",
+        "way-times": "{way}: {after, plural, one {once} other {# times}} a month instead of {before}",
+        "way-shops": "{way}: {after} stores instead of {before}"
       },
       "none": "None",
       "rates": "Points for every {unit}, {range}",
@@ -39259,7 +39711,21 @@
       "rewards": "Rewards",
       "reward": "{reward}: {points, plural, one {# point} other {# points}}",
       "life": "Points end after",
-      "life-value": "{count, plural, one {# month without a purchase} other {# months without a purchase}}"
+      "life-value": "{count, plural, one {# month without a purchase} other {# months without a purchase}}",
+      "ways": "Other ways to earn",
+      "points": "{points, plural, one {# point} other {# points}}",
+      "way": {
+        "FIRST_ORDER": "First order",
+        "ACCOUNT_COMPLETE": "Complete account",
+        "SHOPS_IN_MONTH": "Different stores in one month",
+        "NEW_SHOP": "New store",
+        "NEW_CATEGORY": "New category"
+      },
+      "way-line": "{way}: {terms}",
+      "way-shops": "{shops} stores",
+      "way-once": "Once",
+      "way-monthly": "Once a month",
+      "ways-most": "At most {cap} points a month for one buyer, {budget} for all buyers"
     },
     "problem": {
       "network": "The connection failed. Check it and try again.",

@@ -14,6 +14,7 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 | `password-reset.e2e.ts` | Forgot password: the form asks the API for a link and answers the same for an address with no account; the mailed link opens /account/reset-password (fragment removed), the new password is saved, every session ends, the old password is refused, the new one logs in, and the link works once | Buyer sign-in redesign, phase 0 |
 | `sign-up-return.e2e.ts` | Create account with a password in the log-in dialog of a search page; the mailed link, opened in a new tab, confirms the email and takes the buyer back to that search, logged in | john, 23 Dec 2026 |
 | `checkout-guest.e2e.ts` | A guest with a cart creates an account in checkout's Account step: email, the mailed code after a reload (one mail only), Welcome, then the delivery address with the same cart | Guest sign-up PR 2.1 |
+| `seller-onboarding.e2e.ts` | Seller sign-up, computer and phone: name and email on `/sell`, the mailed code on the seller panel (a wrong one first; on the phone after a reload), a password once, then the application; an email that has an account sees the same pages until the right code | Seller sign-up PR 1.2 |
 | `pickup-code.e2e.ts` | Two Pickup orders of one buyer within a minute: the orders list shows each under its own reference; five wrong codes lock the first (423), "Get a new code" on its order page shows the new code and leaves the second order's code and tries as they were; the seller hands both over | R44, CI candidate 4 |
 | `courier.e2e.ts` | Scheduled courier orders with the test fleet (`fake_test`): booked when the store accepts, then ASSIGNED, ON_ROUTE (shipped) and DONE (delivered) with the courier on the admin order page and under Shipments > Delivered; LOST reaches Problems and the menu badge, and "Book another courier" asks the two-step code and answers that no other fleet could take it; CANCELLED reaches Problems; a booking the fleet did not answer is flagged and "Mark as checked" (two-step code) clears it; Fleet board and Delivery costs show the deliveries; courier and pickup order pages open without errors | E2E-4, BUG-F fulfilment test 4 Dec 2026 |
 
@@ -34,6 +35,9 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 - **Admin panel**: the stack also serves the admin panel on `admin.localhost:3002`; courier tests
   sign the loader's admin in with password and a two-step code (`support/admin.ts`). A code is
   accepted once, so the helpers wait for an unused 30-second step (`.local/e2e/totp-step`).
+- **Seller panel**: served on `seller.localhost:3001` for seller sign-up. It and the buyer site call the API
+  on the machine's own address and sign the client address (ADR-0037), as in production; everything on
+  `localhost` (loader, helpers, admin panel) stays unsigned.
 - **Test fleet**: `LOCAL_FAKE_TEST_FLEET=1` gives the local Market file the in-memory fleet
   `fake_test` (Greater Brisbane, every method; never registered when `NODE_ENV` is production).
   Its Market `settings` make the worker's booking non-idempotent and answer "unavailable" for

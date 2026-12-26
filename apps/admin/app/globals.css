@@ -15,3 +15,116 @@
     inset: 0;
   }
 }
+
+/* The seller map (Analytics > Seller map, design v3). Its status colours stay apart for a
+   colour-blind reader (blue and orange); the land and sea are muted so that the circles stand out. */
+:root {
+  --seller-map-selling: #1d4fd7;
+  --seller-map-not-selling: #c27a06;
+  --seller-map-waiting: #59637a;
+  --seller-map-suspended: #a8231a;
+  --seller-map-approved: #0f766e;
+  --seller-map-sea: #a9ddf7;
+  --seller-map-land: #f7f3e8;
+  --seller-map-far: #e4eadf;
+  --seller-map-line: #cdd3db;
+  --seller-map-label: #4a5365;
+  --seller-map-sales-1: #d3e0fb;
+  --seller-map-sales-2: #a3bdf5;
+  --seller-map-sales-3: #6c93ec;
+  --seller-map-sales-4: #2f5fd0;
+  --seller-map-near: #efeafa;
+  --seller-map-between: #c9b8ec;
+  --seller-map-far-off: #8f74cc;
+  --seller-map-hatch: #a8b2c1;
+  --seller-map-hatch-ground: #ffffff;
+}
+[data-theme='dark'] {
+  --seller-map-selling: #4a7dff;
+  --seller-map-not-selling: #d9921f;
+  --seller-map-waiting: #b9c1ce;
+  --seller-map-suspended: #e5484d;
+  --seller-map-approved: #2db3a6;
+  --seller-map-sea: #101d2b;
+  --seller-map-land: #252b35;
+  --seller-map-far: #1a1e25;
+  --seller-map-line: #3e4654;
+  --seller-map-label: #bcc4d0;
+  --seller-map-sales-1: #23365f;
+  --seller-map-sales-2: #30519a;
+  --seller-map-sales-3: #4a77d8;
+  --seller-map-sales-4: #8fb2ff;
+  --seller-map-near: #37325a;
+  --seller-map-between: #594a96;
+  --seller-map-far-off: #937bd8;
+  --seller-map-hatch: #566072;
+  --seller-map-hatch-ground: #1f242d;
+}
+.seller-map-land {
+  fill: var(--seller-map-land);
+  stroke: var(--seller-map-line);
+}
+.seller-map-other {
+  fill: var(--seller-map-far);
+  stroke: var(--seller-map-line);
+}
+.seller-map-border {
+  fill: none;
+  stroke: var(--seller-map-line);
+}
+.seller-map-paint {
+  stroke: var(--seller-map-line);
+  fill-opacity: 0.82;
+}
+.seller-map-paint:hover {
+  stroke: var(--mp-color-text-primary);
+  stroke-width: 1.5;
+}
+.seller-map-painted {
+  fill-opacity: 0.82;
+  stroke: var(--seller-map-hatch);
+  stroke-width: 1;
+}
+.seller-map-hatch-ground {
+  fill: var(--seller-map-hatch-ground);
+}
+.seller-map-hatch-line {
+  stroke: var(--seller-map-hatch);
+  stroke-width: 2;
+}
+.seller-map-hatch {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--seller-map-hatch-ground) 0 2px,
+    var(--seller-map-hatch) 2px 3px
+  );
+}
+.seller-map-dots-dot {
+  fill: var(--seller-map-waiting);
+}
+.seller-map-dots {
+  background: radial-gradient(var(--seller-map-waiting) 1px, var(--seller-map-hatch-ground) 1.4px) 0
+    0 / 4px 4px;
+}
+.seller-map-ring {
+  fill: none;
+  stroke: var(--mp-color-text-primary);
+  stroke-width: 1.4;
+}
+.seller-map-dot {
+  fill: var(--seller-map-selling);
+  stroke: var(--mp-color-bg-surface);
+  stroke-width: 2;
+}
+.seller-map-opened {
+  fill: none;
+  stroke: var(--mp-color-text-primary);
+  stroke-width: 2.5;
+}
+.seller-map-label {
+  color: var(--seller-map-label);
+  text-shadow:
+    0 0 3px var(--mp-color-bg-surface),
+    0 0 3px var(--mp-color-bg-surface),
+    0 0 2px var(--mp-color-bg-surface);
+}

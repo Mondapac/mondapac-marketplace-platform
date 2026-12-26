@@ -77,11 +77,28 @@ window.fetch = ((input: string, init?: RequestInit) => {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
+// `?tax`: a product whose tax category differs from its category's (tax PR 1.4).
+const differs = new URLSearchParams(location.search).has('tax');
+const shownRead = differs
+  ? {
+      ...read,
+      tax: {
+        categoryDefault: 'gst_free',
+        atSubmit: { taxCategoryCode: 'gst_free' },
+        sellerReason: 'This oil is sold as a cosmetic, not as food.',
+        differs: true,
+      },
+    }
+  : read;
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
     <main className="mx-auto max-w-[1200px] p-4">
       <VersionReview
-        read={{ ...read, revision: { ...read.revision, imageIds: images.map((i) => i.imageId) } }}
+        read={{
+          ...shownRead,
+          revision: { ...read.revision, imageIds: images.map((i) => i.imageId) },
+        }}
         images={images}
         categoryNames={{ [CATEGORY(1)]: 'Oils', [CATEGORY(2)]: 'Olive oils' }}
         canDecide

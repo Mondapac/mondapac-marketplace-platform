@@ -57,6 +57,9 @@ export function CostCard({
               })}
             </p>
           )}
+          {preview.cost.activitiesMinor === null ? null : (
+            <p>{t('activities', { most: words.money(preview.cost.activitiesMinor) })}</p>
+          )}
           <p className="text-sm text-fg-muted">{t('note')}</p>
         </div>
       )}

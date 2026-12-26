@@ -556,8 +556,6 @@ describe('the conditions of a plan', () => {
 describe('the seller sign-up page', () => {
   const CLOSED = {
     open: false,
-    passwordMinLength: 15,
-    passwordMaxLength: 128,
     serviceArea: 'North',
     businessIdentifier: null,
     sellerSignInUrl: 'https://seller.example.test',
@@ -604,8 +602,6 @@ describe('the seller sign-up page', () => {
           {await SellPage({
             setup: {
               open: true,
-              passwordMinLength: 15,
-              passwordMaxLength: 128,
               serviceArea: null,
               businessIdentifier: 'abn',
               sellerSignInUrl: 'https://seller.example.test',

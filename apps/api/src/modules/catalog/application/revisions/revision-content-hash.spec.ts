@@ -55,6 +55,7 @@ describe('revisionContentHash', () => {
     ['a locale', { texts: { ...content.texts, fr: content.texts.en! } }],
     ['the category order', { categoryIds: ['c2', 'c1'] }],
     ['the tax category', { taxCategoryCode: 'exempt' }],
+    ['the tax reason', { taxReason: 'Sold as a treat.' }],
     ['an attribute value', { attributeValues: { brand: 'Acme', weight: 501 } }],
     ['a variant', { variants: [] }],
     ['an image', { imageIds: ['i1'] }],

@@ -62,7 +62,7 @@ describe('seller nav: each main page opens', () => {
     for (const href of opened) {
       for (const source of pageSources(href)) {
         // The only way to setup is the not-approved guard.
-        const toSetup = source.match(/[^\n]*redirect\(SETUP_ROOT\)/g) ?? [];
+        const toSetup = source.match(/[^\n]*redirect\(SETUP_(?:ROOT|CONTINUE)\)/g) ?? [];
         for (const line of toSetup) expect(line, href).toMatch(/sellerAccessState !== 'approved'/);
       }
     }
@@ -78,7 +78,7 @@ describe('seller nav: each main page opens', () => {
   it('every page outside setup sends a seller who is not approved to setup', () => {
     for (const item of sellerNav.items.filter((entry) => entry.href !== SETUP_ROOT)) {
       const guarded = pageSources(item.href).some((source) =>
-        /sellerAccessState !== 'approved'\) redirect\(SETUP_ROOT\)/.test(source),
+        /sellerAccessState !== 'approved'\) redirect\(SETUP_(?:ROOT|CONTINUE)\)/.test(source),
       );
       expect(guarded, item.href).toBe(true);
     }

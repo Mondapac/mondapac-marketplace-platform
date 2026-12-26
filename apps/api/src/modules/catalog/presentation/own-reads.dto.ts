@@ -195,6 +195,14 @@ export class OwnFormCategory {
   @ApiProperty({ format: 'uuid' }) categoryId!: string;
   @ApiProperty({ format: 'uuid', nullable: true, type: String }) parentId!: string | null;
   @ApiProperty(LOCALE_MAP) names!: Record<string, string>;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The tax category a new product with this main category starts with; null: it must be ' +
+      'chosen. Another choice needs `taxReason` in the draft (10 to 500 characters).',
+  })
+  taxCategoryCode!: string | null;
 }
 
 export class OwnTaxCategory {

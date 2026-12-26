@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { config } from './proxy.ts';
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { config, proxy } from './proxy.ts';
 
 // The panel proxy sets the nonce and the security headers of PAGES. It must not run for the BFF
 // relay: for each request it matches, Next buffers the body up to 10 MB and cuts the rest, which
@@ -18,6 +19,8 @@ describe('proxy matcher', () => {
       '/catalog/products',
       '/catalog/products/import',
       '/settings/delivery',
+      '/analytics/seller-map',
+      '/vendor/mapbox-gl-csp-worker.js',
     ]) {
       expect(matches(path)).toBe(true);
     }
@@ -33,5 +36,23 @@ describe('proxy matcher', () => {
     ]) {
       expect(matches(path)).toBe(false);
     }
+  });
+});
+
+describe('the policy of the seller map', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const policy = (path: string): string =>
+    proxy(new NextRequest(`https://admin.example${path}`)).headers.get('content-security-policy') ??
+    '';
+
+  it('reaches Mapbox from the map and its worker alone, and only with a token', () => {
+    vi.stubEnv('PANEL_MAPBOX_TOKEN', `pk.${'a'.repeat(40)}`);
+    expect(policy('/analytics/seller-map?region=ZA')).toContain('https://api.mapbox.com');
+    expect(policy('/vendor/mapbox-gl-csp-worker.js')).toContain('https://api.mapbox.com');
+    for (const path of ['/', '/sellers', '/analytics/sellers', '/analytics/seller-map/x']) {
+      expect(policy(path)).not.toContain('mapbox');
+    }
+    vi.stubEnv('PANEL_MAPBOX_TOKEN', '');
+    expect(policy('/analytics/seller-map')).not.toContain('mapbox');
   });
 });

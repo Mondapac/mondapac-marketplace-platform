@@ -65,6 +65,8 @@ export interface UploadReport {
   readonly asDraft: boolean;
   /** The file holds AI drafts: each text waits for a person. */
   readonly aiDrafts: boolean;
+  /** A translator's file that does not say which version of each translation it was made from. */
+  readonly withoutVersions: boolean;
   readonly rowsRead: number;
   readonly reviewed: number;
   readonly needsApproval: number;

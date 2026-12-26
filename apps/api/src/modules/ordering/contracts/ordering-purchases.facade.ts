@@ -68,12 +68,35 @@ export interface MoneyOnItsWayBack {
   readonly orderIds: readonly Id<'Order'>[];
 }
 
+/** The Offers of one seller's part of a paid order. */
+export interface PurchasedOffers {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly offerIds: readonly Id<'Offer'>[];
+}
+
+/** A paid order beside what its buyer bought before it (marketing PR 6.5): ids only. */
+export interface PurchaseHistory {
+  readonly parts: readonly PurchasedOffers[];
+  /**
+   * The parts of the buyer's orders paid before this one, the newest orders first, at most
+   * {@link MAX_PURCHASE_IDS} orders. A part whose goods were refunded in full is left out: the buyer
+   * kept nothing of it.
+   */
+  readonly before: readonly PurchasedOffers[];
+}
+
 /** What the points program reads of paid orders. Every method is rule `system`; not over HTTP. */
 export interface OrderingPurchasesFacade {
   purchase(
     context: CallContext,
     request: { readonly orderId: string },
   ): Promise<Result<Purchase, PurchaseFailure>>;
+  /** What a paid order holds, and what its buyer had bought before it. */
+  purchaseHistory(
+    context: CallContext,
+    request: { readonly orderId: string },
+  ): Promise<Result<PurchaseHistory, PurchaseFailure>>;
   /** The paid orders placed in `[from, to)`, by id. */
   purchaseIds(
     context: CallContext,

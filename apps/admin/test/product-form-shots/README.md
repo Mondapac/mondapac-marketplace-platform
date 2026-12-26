@@ -7,3 +7,5 @@ Run from `apps/admin`:
 
     VITE_PATH=<vite package folder> PLAYWRIGHT_PATH=<playwright package folder> \
       node test/product-form-shots/run.mjs <out-dir>
+
+The `admin-tax-*` shots (`ONLY=admin-tax`) show the tax category against the category's value (tax PR 1.4).

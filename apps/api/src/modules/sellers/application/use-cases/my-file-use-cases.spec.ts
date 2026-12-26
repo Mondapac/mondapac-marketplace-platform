@@ -627,6 +627,37 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
       expect(t.files.stored.get(`${code}|${sellerId}`)!.draft.phone).toBeNull();
     });
 
+    it('refuses every save of a page that shows another version, and writes nothing (sign-up 1.5)', async () => {
+      const t = setUp();
+      const { sellerId, context } = seller(t, code);
+      const saves = {
+        general: (expectedVersion: number) =>
+          t.saveGeneral.execute(context, { ...GENERAL, expectedVersion }),
+        address: (expectedVersion: number) =>
+          t.saveAddress.execute(context, { address: fixture.address, expectedVersion }),
+        identifier: (expectedVersion: number) =>
+          t.saveIdentifier.execute(context, {
+            identifier: IDENTIFIERS[code].typed,
+            expectedVersion,
+          }),
+        slug: (expectedVersion: number) =>
+          t.saveSlug.execute(context, { slug: 'al-noor', expectedVersion }),
+      };
+      const stored = () => t.files.stored.get(`${code}|${sellerId}`)!;
+      for (const save of Object.values(saves)) {
+        const before = stored();
+        for (const other of [before.version - 1, before.version + 1]) {
+          expect(await save(other)).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+        }
+        expect(stored()).toEqual(before);
+        // The version of its own answer is what the page sends next.
+        expect(await save(before.version)).toMatchObject({
+          ok: true,
+          value: { version: before.version + 1 },
+        });
+      }
+    });
+
     it('answers a destroyed key as sellers.unavailable, never as empty values', async () => {
       const t = setUp();
       const { sellerId, context } = seller(t, code);
@@ -1392,6 +1423,15 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
         required: REQUIREMENTS[code].identifierRequired,
         maxLength: 64,
       });
+    });
+
+    it("gives the Market's own claim words, for the hint on the store name", async () => {
+      const t = setUp();
+      const { context } = seller(t, code);
+      const descriptors = await t.descriptors.execute(context, {});
+      const words = markets.get(market(code).marketId).sellers!.reservedWords.claimWords;
+      expect(words.length).toBeGreaterThan(0);
+      expect(descriptors.ok && descriptors.value.claimWords).toEqual(words);
     });
   });
 

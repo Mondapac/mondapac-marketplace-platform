@@ -352,6 +352,7 @@ export function SellersList({
     if (field === 'region') {
       return map?.regions.find((region) => region.code === value)?.name ?? value;
     }
+    if (field === 'reason') return words.reason(value);
     if (field === 'selection') return words.selection(value);
     if (field === 'postcode') return value;
     if (field === 'activityId') {

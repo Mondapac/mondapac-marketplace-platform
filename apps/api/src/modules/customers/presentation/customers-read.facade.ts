@@ -1,5 +1,6 @@
 import { err } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import type { CheckDeliveryAddressSaved } from '../application/use-cases/check-delivery-address-saved.use-case';
 import type { ReadCustomerLastOrder } from '../application/use-cases/read-customer-last-order.use-case';
 import type { ReadCustomerGroupMembership } from '../application/use-cases/read-customer-group-membership.use-case';
 import type { ReadOwnCustomerGroupMembership } from '../application/use-cases/read-own-customer-group-membership.use-case';
@@ -23,6 +24,7 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
     private readonly ownFood?: ReadOwnFoodPreferences,
     private readonly sellerLastOrders?: ReadCustomerSellerLastOrders,
     private readonly ownSellerLastOrders?: ReadOwnSellerLastOrders,
+    private readonly addressSaved?: CheckDeliveryAddressSaved,
   ) {}
 
   async ownFoodPreferences(context: CallContext) {
@@ -60,6 +62,11 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
   async ownLastOrdersWithSellers(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
     if (this.ownSellerLastOrders === undefined) return err({ code: 'access.unavailable' } as const);
     return this.ownSellerLastOrders.execute(context, { sellerIds });
+  }
+
+  async hasDeliveryAddress(context: CallContext, accountId: Id<'Account'>) {
+    if (this.addressSaved === undefined) return err({ code: 'access.unavailable' } as const);
+    return this.addressSaved.execute(context, { accountId });
   }
 
   isGroupMember(context: CallContext, groupId: string, accountId: Id<'Account'>) {

@@ -252,6 +252,105 @@ describe('the points on the Rewards page', () => {
     );
   });
 
+  describe('with more ways to earn', () => {
+    const way = (kind: string, over: Record<string, unknown> = {}) => ({
+      kind,
+      points: 30,
+      perMonth: null,
+      shops: null,
+      done: 0,
+      standing: 'OPEN',
+      ...over,
+    });
+    const stores = (over: Record<string, unknown> = {}) =>
+      way('SHOPS_IN_MONTH', { points: 100, shops: 3, done: 1, ...over });
+    const newStore = (over: Record<string, unknown> = {}) =>
+      way('NEW_SHOP', { perMonth: 3, done: 1, ...over });
+    const show = async (ways: readonly unknown[], left = 200) => {
+      answers[POINTS] = mine({ rewards: [], activities: { month: '2027-03-01', left, ways } });
+      await draw();
+      return within(await section());
+    };
+    const rows = (points: Awaited<ReturnType<typeof show>>) =>
+      points.queryAllByRole('listitem').map((row) => row.textContent);
+
+    it('shows what each gives and how far the buyer is', async () => {
+      const points = await show([
+        way('FIRST_ORDER', { standing: 'DONE' }),
+        way('ACCOUNT_COMPLETE', { points: 50 }),
+        stores(),
+        newStore(),
+        way('NEW_CATEGORY', { points: 20, perMonth: 2 }),
+        way('OF_A_NEWER_API'),
+      ]);
+      expect(points.getByRole('heading', { name: 'Earn more this month' })).toBeTruthy();
+      const [account, mission, store, category, ...rest] = rows(points);
+      expect(account).toMatch(/^Complete your account.*with your next order\.\+50 points$/u);
+      expect(mission).toMatch(/^Buy from 3 stores.*\+100 points1 of 3 done$/u);
+      expect(store).toMatch(/^Try a new store.*\+30 points each1 of 3 done$/u);
+      expect(category).toMatch(/^Try a new category.*\+20 points eachUp to 2 times$/u);
+      // Not the first order of a buyer who ordered before the program.
+      expect(rest).toEqual([]);
+      expect(screen.queryByRole('region', { name: 'Buy from one more store' })).toBeNull();
+    });
+
+    it('promises no more than the month still gives', async () => {
+      const points = await show([newStore({ perMonth: 5, points: 30 })], 40);
+      expect(
+        points.getByText(/^You can still get up to 40 of these points this month\./u),
+      ).toBeTruthy();
+      expect(rows(points)[0]).toMatch(/\+30 points1 of 5 done$/u);
+    });
+
+    it.each([
+      ['LIMIT', /^You have all the extra points/u],
+      ['PAUSED', /^The extra points of this month have run out/u],
+    ])('says why they stop: %s', async (standing, why) => {
+      const points = await show(
+        [stores({ done: 3, standing: 'DONE' }), newStore({ standing })],
+        standing === 'LIMIT' ? 0 : 100,
+      );
+      expect(points.getByText(why)).toBeTruthy();
+      expect(points.queryByText(/^\+/u)).toBeNull();
+      expect(rows(points)).toEqual([
+        expect.stringMatching(/Done for this month$/u),
+        expect.stringMatching(/Again next month$/u),
+      ]);
+    });
+
+    it('says only of the ways it holds for that they stop', async () => {
+      const stop = { standing: 'PAUSED' };
+      const points = await show([
+        way('FIRST_ORDER', { points: 100, ...stop }),
+        way('ACCOUNT_COMPLETE', { points: 50, ...stop }),
+        stores({ done: 3 }),
+        newStore(),
+      ]);
+      expect(points.getByText(/^You get these points with your orders/u)).toBeTruthy();
+      const [account, mission, ...rest] = rows(points);
+      // A first order without its points is not made up for: nothing is said of it.
+      expect(account).toBe('Complete your accountNot available this month');
+      expect(mission).toMatch(/You get the points with your next order$/u);
+      expect(rest).toHaveLength(1);
+    });
+
+    it('is the next step when one more store finishes the mission, before a ready reward', async () => {
+      answers[POINTS] = mine({
+        activities: { month: '2027-03-01', left: 200, ways: [stores({ done: 2 })] },
+      });
+      await draw();
+      const card = await screen.findByRole('region', { name: 'Buy from one more store' });
+      expect(card.textContent).toContain('get 100 more points');
+      expect(screen.queryByRole('link', { name: 'Use your points' })).toBeNull();
+    });
+
+    it('has no trace without any, also with an API that does not know them', async () => {
+      const points = await show([way('FIRST_ORDER', { standing: 'DONE' })]);
+      expect(points.queryByText('Earn more this month')).toBeNull();
+      expect(pointsOf(mine().body as Record<string, unknown>)).toMatchObject({ activities: null });
+    });
+  });
+
   it('has no trace while the program is off', async () => {
     answers[POINTS] = off;
     await draw();

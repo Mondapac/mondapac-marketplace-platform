@@ -17,6 +17,7 @@ import {
 } from '../draft/draft-support';
 import {
   draftSaved,
+  isStaleSave,
   type DraftConflict,
   type DraftSaved,
   type FileNotFound,
@@ -33,6 +34,8 @@ import type { ShopSlugRepository } from '../ports/shop-slug.repository';
 /** The slug as the seller sends it (UX F13 step 5). The request has no seller id or Market. */
 export interface MyFileSaveSlugInput {
   readonly slug?: unknown;
+  /** The version of the file the page shows; absent for a caller that does not check it. */
+  readonly expectedVersion?: number;
 }
 
 export type MyFileSaveSlugFailure =
@@ -137,6 +140,7 @@ export class MyFileSaveSlug extends UseCase<
       const file = await files.findById(market, owner.sellerId);
       if (file === null) return err({ code: 'file.not-found' });
       if (!file.draftEditable) return err({ code: 'file.change-request-required' });
+      if (isStaleSave(file, input.expectedVersion)) return err({ code: 'conflict.stale' });
       const holder = await slugs.findBySlug(market, slug.value);
       const mine =
         holder === null || (holder.state === 'held' && holder.sellerId === owner.sellerId);

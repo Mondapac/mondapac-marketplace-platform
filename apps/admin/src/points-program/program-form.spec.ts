@@ -7,7 +7,7 @@ import {
   tryOrder,
   type RewardForm,
 } from './program-form.ts';
-import type { PlanColumn, ProgramVersion, Reward } from './types.ts';
+import type { ActivityWay, PlanColumn, ProgramVersion, Reward } from './types.ts';
 
 const GOLD: PlanColumn = { id: 'gold', name: 'Gold', programName: 'Club', published: true };
 const COUPON: Reward = {
@@ -21,6 +21,13 @@ const COUPON: Reward = {
   minSpendMinor: '4000',
   days: 30,
 };
+const WAYS: readonly ActivityWay[] = [
+  { kind: 'FIRST_ORDER', on: true, points: 100, perMonth: null, shops: null },
+  { kind: 'ACCOUNT_COMPLETE', on: false, points: 50, perMonth: null, shops: null },
+  { kind: 'SHOPS_IN_MONTH', on: true, points: 100, perMonth: null, shops: 3 },
+  { kind: 'NEW_SHOP', on: true, points: 30, perMonth: 3, shops: null },
+  { kind: 'NEW_CATEGORY', on: false, points: 20, perMonth: 2, shops: null },
+];
 const VERSION: ProgramVersion = {
   version: 1,
   currency: 'AUD',
@@ -34,16 +41,17 @@ const VERSION: ProgramVersion = {
   ],
   rewards: [COUPON],
   expiryMonths: 12,
+  activities: { ways: WAYS, monthCap: 200, monthBudget: 500_000 },
 };
 const PROGRAM = { plans: [GOLD], currency: 'AUD' };
 const LIMITS = { maxRewardMinor: '2000', minDeliveryPoints: 300, minPlanMonthPoints: 200 };
 
 describe('the draft of the points program', () => {
   it('reads back what is in force, with the rates of a plan that was retired', () => {
-    const { rates, rewards, expiryMonths } = VERSION;
+    const { rates, rewards, expiryMonths, activities } = VERSION;
     expect(readPointsForm(pointsFormOf(PROGRAM, VERSION), 'AUD')).toEqual({
       ok: true,
-      draft: { rates, rewards, expiryMonths },
+      draft: { rates, rewards, expiryMonths, activities },
     });
   });
 
@@ -73,6 +81,58 @@ describe('the draft of the points program', () => {
         expiryMonths: 'life',
       },
     });
+  });
+
+  it('says nothing of the other ways to earn until one is on, and then asks for the budget', () => {
+    const form = pointsFormOf(PROGRAM, { ...VERSION, activities: null });
+    const { activities } = form;
+    const on = {
+      ...activities,
+      ways: activities.ways.map((way) => (way.kind === 'NEW_SHOP' ? { ...way, on: true } : way)),
+    };
+    expect(readPointsForm(form, 'AUD')).toMatchObject({ draft: { activities: null } });
+    expect(readPointsForm({ ...form, activities: on }, 'AUD')).toEqual({
+      ok: false,
+      problems: { 'activities.monthBudget': 'month-budget' },
+    });
+    const budget = { ...on, monthBudget: '1,000,000,000' };
+    expect(readPointsForm({ ...form, activities: budget }, 'AUD')).toMatchObject({
+      draft: { activities: { monthCap: 200, monthBudget: 1_000_000_000 } },
+    });
+    // Published and then all switched off: that is said.
+    const off = pointsFormOf(PROGRAM, VERSION).activities;
+    const none = { ...off, ways: off.ways.map((way) => ({ ...way, on: false })) };
+    expect(readPointsForm({ ...form, activities: none }, 'AUD')).toMatchObject({
+      draft: { activities: { monthBudget: 500_000 } },
+    });
+  });
+
+  it('names what is wrong with a way to earn', () => {
+    const form = pointsFormOf(PROGRAM, VERSION);
+    const [first, account, shops, shop, category] = form.activities.ways;
+    const problems = (patch: Partial<typeof form.activities>) => {
+      const read = readPointsForm({ ...form, activities: { ...form.activities, ...patch } }, 'AUD');
+      return read.ok ? {} : read.problems;
+    };
+    expect(
+      problems({
+        ways: [
+          { ...first!, points: '201' },
+          { ...account!, points: '' },
+          { ...shops!, shops: '1' },
+          { ...shop!, perMonth: '21' },
+          category!,
+        ],
+        monthBudget: '199',
+      }),
+    ).toEqual({
+      'activities.ways.0.points': 'above-cap',
+      'activities.ways.1.points': 'way-points',
+      'activities.ways.2.shops': 'way-shops',
+      'activities.ways.3.perMonth': 'way-times',
+      'activities.monthBudget': 'below-cap',
+    });
+    expect(problems({ monthCap: '10001' })).toEqual({ 'activities.monthCap': 'month-cap' });
   });
 
   it('works in a currency without cents', () => {

@@ -3,7 +3,9 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { FieldIssue } from '../domain/rewards';
 import type { LoyaltyDependencies } from './loyalty-dependencies';
+import type { ActivityRepository } from './ports/activity.repository';
 import type { BuyerChecks } from './ports/buyer-checks';
+import type { BuyerPast } from './ports/buyer-past';
 import type { BuyerPlans } from './ports/buyer-plans';
 import type { ProgramPolicy } from './ports/loyalty-policy';
 import type { ProgramRepository } from './ports/program.repository';
@@ -12,6 +14,8 @@ import type { RewardMakers } from './ports/reward-makers';
 
 /** What the buyer's side of turning points into rewards needs (marketing PR 6.3). */
 export interface RedeemDependencies extends LoyaltyDependencies {
+  readonly activities: Pick<ActivityRepository, 'live' | 'givenIn'>;
+  readonly past: BuyerPast;
   readonly redemptions: RedemptionRepository;
   readonly programs: ProgramRepository;
   readonly policy: ProgramPolicy;

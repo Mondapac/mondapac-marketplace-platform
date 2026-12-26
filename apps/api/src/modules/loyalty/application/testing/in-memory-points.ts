@@ -8,6 +8,9 @@ import type { DuePart, OrderDecision, PointsRepository } from '../ports/points.r
 const byDue = (a: DuePart, b: DuePart) =>
   Temporal.Instant.compare(a.checkAt, b.checkAt) || (a.sellerOrderId < b.sellerOrderId ? -1 : 1);
 
+const takenBack = (part: OrderPoints | undefined) =>
+  part !== undefined && part.reversed >= part.given;
+
 /** {@link PointsRepository} of one Market in memory, for the use-case tests. */
 export class InMemoryPoints implements PointsRepository {
   programs: ProgramTerms[] = [];
@@ -68,6 +71,24 @@ export class InMemoryPoints implements PointsRepository {
       .filter((accountId) => after === null || accountId > after)
       .sort();
     return Promise.resolve(ids.slice(0, limit));
+  }
+
+  endedAmong(_market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    return Promise.resolve(sellerOrderIds.filter((one) => takenBack(this.parts.get(one))));
+  }
+
+  partsOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    { orderId, month }: { readonly orderId: Id<'Order'> | null; readonly month: string | null },
+  ) {
+    return Promise.resolve(
+      [...this.parts.values()].filter(
+        (part) =>
+          part.accountId === accountId &&
+          (part.orderId === orderId || (month !== null && part.shop?.month === month)),
+      ),
+    );
   }
 
   findPart(_market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {

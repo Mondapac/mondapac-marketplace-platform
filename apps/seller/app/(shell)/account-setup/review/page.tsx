@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
   const t = await getTranslations('sellers');
-  return { title: `${t('submit.title')} – ${t('page.title-suffix')}` };
+  return { title: `${t('steps.review')} – ${t('page.title-suffix')}` };
 }
 
 export default async function ReviewPage() {

@@ -63,6 +63,76 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('VersionReview tax against the category', () => {
+  const tax = {
+    categoryDefault: 'food-basic',
+    atSubmit: { taxCategoryCode: null },
+    sellerReason: 'Sold as a treat.',
+    differs: true,
+  };
+  const REASON = 'Why do you accept this tax category?';
+  const fact = (label: string) => screen.getByText(label).parentElement?.textContent;
+  const approve = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' });
+  const tick = () => {
+    fireEvent.click(screen.getByLabelText('The photos show no certification mark'));
+    fireEvent.click(screen.getByLabelText('The tax category fits the product'));
+  };
+
+  it("shows the category's value now and at submit, and the seller's reason", () => {
+    mount({ tax });
+    expect(screen.getByText('Differs from the product category')).toBeTruthy();
+    expect(fact("Category's value now")).toContain('Food basic');
+    expect(fact("Category's value when submitted")).toContain('Seller must choose');
+    expect(fact("Seller's reason")).toContain('Sold as a treat.');
+  });
+
+  it('says what was not recorded, and asks nothing for a version that follows its category', () => {
+    mount({ tax: { ...tax, atSubmit: null, sellerReason: null, differs: false } });
+    expect(fact("Category's value when submitted")).toContain('Not recorded');
+    expect(screen.queryByText("Seller's reason")).toBeNull();
+    expect(screen.queryByLabelText(REASON)).toBeNull();
+  });
+
+  it('approves a difference only with a reason, and sends it', async () => {
+    mount({ tax });
+    expect(
+      screen.getByText('Tick every check and write why you accept the tax category.'),
+    ).toBeTruthy();
+    tick();
+    expect(approve().getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('Write why you accept the tax category to approve.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: ' Checked with  the label. ' },
+    });
+    ok();
+    fireEvent.click(approve());
+    await waitFor(() => expect(call).toHaveBeenCalled());
+    expect(call.mock.calls[0]?.[2]).toEqual({
+      version: 7,
+      checksConfirmed: ['photos-no-certification-mark', 'tax-category-fits'],
+      taxReason: 'Checked with the label.',
+      taxDefaultSeen: 'food-basic',
+    });
+  });
+
+  it('names a tax category as the form does, whatever separates the words of its code', () => {
+    mount({ tax: { ...tax, categoryDefault: 'gst_free' } });
+    expect(fact("Category's value now")).toContain('GST-free');
+  });
+
+  it('offers Reload when the category changed while the page was open', async () => {
+    mount({ tax: { ...tax, differs: false } });
+    tick();
+    fail(409, 'review.tax-reason-required');
+    fireEvent.click(approve());
+    expect(
+      await screen.findByText(/The tax category differs from the product category/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(reload).toHaveBeenCalled();
+  });
+});
+
 describe('VersionReview content', () => {
   it('shows the summary, the duplicate warning and what changed in words and signs', () => {
     mount();
@@ -81,7 +151,7 @@ describe('VersionReview content', () => {
     // Categories by name, with the change in words.
     expect(screen.getByText('Olive oils')).toBeTruthy();
     expect(screen.getByText('Oils').closest('.line-through')).toBeTruthy();
-    expect(screen.getByText('food-standard')).toBeTruthy();
+    expect(screen.getByText('Food standard')).toBeTruthy();
     // Variants and the changed attribute.
     expect(screen.getByText('3 litre')).toBeTruthy();
     expect(screen.getByText('organic')).toBeTruthy();
@@ -124,7 +194,9 @@ describe('VersionReview edge cases', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText('This version has no photos.')).toBeNull();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     expect(screen.getByText('Load the photos before you approve.')).toBeTruthy();
   });
 
@@ -187,12 +259,12 @@ describe('VersionReview decision', () => {
   it('approves only once every check is ticked, with the version and the checks', async () => {
     mount();
     const approve = screen.getByRole('button', { name: 'Approve' });
-    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    expect(approve.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText('Tick every check to approve.')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('The photos show no certification mark'));
-    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    expect(approve.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByLabelText('The tax category fits the product'));
-    expect((approve as HTMLButtonElement).disabled).toBe(false);
+    expect(approve.getAttribute('aria-disabled')).toBeNull();
     ok();
     fireEvent.click(approve);
     await waitFor(() => expect(screen.getByText('Approved. The version is live.')).toBeTruthy());

@@ -35,6 +35,11 @@ const PATH = '/loyalty/admin/program';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
+const ACTIVITIES = {
+  ways: [{ kind: 'SHOPS_IN_MONTH' as const, on: true, points: 100, perMonth: null, shops: 3 }],
+  monthCap: 200,
+  monthBudget: 5000,
+};
 const VERSION: ProgramVersion = {
   version: 2,
   currency: 'AUD',
@@ -51,6 +56,7 @@ const VERSION: ProgramVersion = {
     },
   ],
   expiryMonths: 12,
+  activities: ACTIVITIES,
   worse: false,
   publishedAt: START,
   publishedBy: ADMIN,
@@ -72,6 +78,7 @@ const DRAFT = {
     },
   ],
   expiryMonths: 12,
+  activities: ACTIVITIES,
 };
 const PUBLISHED = {
   ...DRAFT,
@@ -193,6 +200,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         minDeliveryPoints: 300,
         minPlanMonthPoints: 200,
       },
+      activitiesGiven: 40,
       earliestWorseStart: Temporal.PlainDate.from('2027-05-02'),
     });
     const shown = await call('get', '');
@@ -214,6 +222,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
           minDeliveryPoints: 300,
           minPlanMonthPoints: 200,
         },
+        activitiesGiven: 40,
         earliestWorseStart: '2027-05-02',
         enabled: false,
         taxConfirmed: false,
@@ -235,12 +244,14 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
     next = ok({
       fields: [{ path: 'rates', code: 'return-too-high' }],
       losses: LOSSES,
+      activityLosses: [{ kind: 'SHOPS_IN_MONTH', change: 'HARDER' }],
       unchanged: false,
       earliestStart: Temporal.PlainDate.from('2027-05-02'),
       cost: {
         rows: [{ fromMinor: 0n, baseMinor: 100n, plans: new Map([[GOLD, 200n]]) }],
         lowBps: 100,
         highBps: 200,
+        activitiesMinor: 50n,
       },
       month: { salesMinor: 10n, lowMinor: 1n, highMinor: 2n },
     });
@@ -250,12 +261,14 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
       {
         fields: [{ path: 'rates', code: 'return-too-high' }],
         losses: LOSSES_SENT,
+        activityLosses: [{ kind: 'SHOPS_IN_MONTH', change: 'HARDER' }],
         unchanged: false,
         earliestStart: '2027-05-02',
         cost: {
           rows: [{ fromMinor: '0', baseMinor: '100', plans: { [GOLD]: '200' } }],
           lowBps: 100,
           highBps: 200,
+          activitiesMinor: '50',
         },
         month: { salesMinor: '10', lowMinor: '1', highMinor: '2' },
       },

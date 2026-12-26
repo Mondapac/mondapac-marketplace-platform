@@ -50,6 +50,12 @@ export interface RevisionContent {
   readonly topicIds: readonly string[];
   readonly taxCategoryCode: string;
   /**
+   * Why the author chose another tax category than the main category gives (tax section PR 1.4):
+   * read by the reviewer and the author, never by a customer. Absent or null when none was asked
+   * for. It joins the content hash only when set, so an older revision keeps its hash.
+   */
+  readonly taxReason?: string | null;
+  /**
    * Shipping and safety (core group plan, phase 1): the temperature the product is stored and
    * carried at, from the kernel's list that `shipping` matches fleets by. Absent or null on a
    * revision frozen before the field existed; a new submit requires it. It joins the content hash

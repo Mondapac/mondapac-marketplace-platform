@@ -26,6 +26,14 @@ const KNOWN = [
   'too-soon',
   'too-far',
   'format',
+  'month-start',
+  'month-cap',
+  'month-budget',
+  'below-cap',
+  'above-cap',
+  'way-points',
+  'way-times',
+  'way-shops',
 ] as const;
 
 /** A problem in words, by the last part of its path and its code. */

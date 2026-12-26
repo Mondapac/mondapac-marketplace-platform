@@ -45,6 +45,12 @@ export interface FormDescriptors {
     readonly required: boolean;
     readonly maxLength: number;
   };
+  /**
+   * The Market's claim words (design 3.5), for the form's hint while the seller types a store name
+   * and for a suggested shop address without them. Not a decision: the slug save is the authority
+   * for the address, and a store name with one is a reviewer's flag, never a refusal.
+   */
+  readonly claimWords: readonly string[];
 }
 
 export interface FormDescriptorsReadDependencies {
@@ -112,6 +118,8 @@ export class FormDescriptorsRead extends UseCase<
           required: identifier.required,
           maxLength: IDENTIFIER_INPUT_MAX_LENGTH,
         },
+        // Without the Market's list the form only loses its hint.
+        claimWords: [...(this.deps.policy.reservedWords(market)?.claimWords ?? [])],
       }),
     );
   }

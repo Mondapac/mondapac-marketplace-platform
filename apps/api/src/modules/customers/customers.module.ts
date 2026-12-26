@@ -68,6 +68,7 @@ import { FoodPreferencesController } from './presentation/food-preferences.contr
 import { SetAccountDeletionSettings } from './application/use-cases/set-account-deletion-settings.use-case';
 import { ViewAccountDeletionAvailability } from './application/use-cases/view-account-deletion-availability.use-case';
 import { ViewAccountDeletionSettings } from './application/use-cases/view-account-deletion-settings.use-case';
+import { CheckDeliveryAddressSaved } from './application/use-cases/check-delivery-address-saved.use-case';
 import { CreateAddress } from './application/use-cases/create-address.use-case';
 import { DeleteAddress } from './application/use-cases/delete-address.use-case';
 import { ListAddresses } from './application/use-cases/list-addresses.use-case';
@@ -727,6 +728,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       DeleteAddress,
       SetDefaultAddress,
       ReadDeliveryAddress,
+      CheckDeliveryAddressSaved,
       ViewAccountDeletionSettings,
       SetAccountDeletionSettings,
       ViewAccountDeletionAvailability,
@@ -1018,6 +1020,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOwnFoodPreferences,
         ReadCustomerSellerLastOrders,
         ReadOwnSellerLastOrders,
+        CheckDeliveryAddressSaved,
       ],
       useFactory: (
         read: ReadCustomerLastOrder,
@@ -1029,6 +1032,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ownFood: ReadOwnFoodPreferences,
         sellerLastOrders: ReadCustomerSellerLastOrders,
         ownSellerLastOrders: ReadOwnSellerLastOrders,
+        addressSaved: CheckDeliveryAddressSaved,
       ) =>
         new CustomersReadFacadeImplementation(
           read,
@@ -1040,6 +1044,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ownFood,
           sellerLastOrders,
           ownSellerLastOrders,
+          addressSaved,
         ),
     },
     {

@@ -22,13 +22,14 @@ const pagesOf = (...keys: string[]) =>
   visibleNavItems({ items: analyticsNavItems(all) }, new Set(keys)).map((item) => item.id);
 
 describe('the Analytics pages', () => {
-  it('lists the eight pages in menu order, each with a name for the menu and for the palette', () => {
+  it('lists the nine pages in menu order, each with a name for the menu and for the palette', () => {
     const items = analyticsNavItems(all);
     expect(items.map((item) => label(item.labelKey))).toEqual([
       'Sales',
       'Orders',
       'Delivery costs',
       'Sellers',
+      'Seller map',
       'Catalogue',
       'Customers',
       'Marketing',
@@ -36,7 +37,7 @@ describe('the Analytics pages', () => {
     ]);
     const names = items.map((item) => label(item.paletteLabelKey ?? ''));
     expect(names[0]).toBe('Sales analytics');
-    expect(new Set(names).size).toBe(8);
+    expect(new Set(names).size).toBe(9);
     expect(names.every((name) => name.endsWith(' analytics'))).toBe(true);
   });
 
@@ -79,6 +80,11 @@ describe('the Analytics pages', () => {
     expect(pagesOf('commission-payouts.dispute.view')).toEqual([]);
     expect(pagesOf('settings.monthly-revenue-target.view')).toEqual([]);
     expect(pagesOf('identity.seller-access.view')).toEqual([]);
+    expect(pagesOf('sellers.seller.view')).not.toContain('analytics-seller-map');
+    expect(pagesOf('sellers.seller.view', 'identity.seller-access.view')).toEqual([
+      'analytics-sellers',
+      'analytics-seller-map',
+    ]);
     expect(pagesOf(MONEY, 'promotions.promotion.manage')).toContain('analytics-marketing');
     expect(pagesOf(ORDERS, 'commission-payouts.dispute.view')).toContain('analytics-finance');
   });
@@ -136,7 +142,11 @@ describe('the pages of the dashboard highlights', () => {
   });
 
   it('names a card the page has', () => {
-    for (const page of ANALYTICS_PAGES) expect(page.cards).toHaveProperty(page.highlight);
+    const highlighted = ANALYTICS_PAGES.filter((page) => page.highlight !== undefined);
+    for (const page of highlighted) expect(page.cards).toHaveProperty(page.highlight!);
+    expect(
+      ANALYTICS_PAGES.filter((page) => !highlighted.includes(page)).map(({ id }) => id),
+    ).toEqual(['seller-map']);
   });
 });
 

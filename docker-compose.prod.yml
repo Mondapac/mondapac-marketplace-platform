@@ -164,6 +164,7 @@ services:
       PANEL_LOCALE: ${PANEL_LOCALE:?set in .env.production}
       PANEL_SUPPORT_EMAIL: ${PANEL_SUPPORT_EMAIL:?set in .env.production}
       PANEL_STOREFRONT_ORIGIN: ${WEB_ORIGIN:-}
+      PANEL_MAPBOX_TOKEN: ${ADMIN_MAPBOX_TOKEN:-}
     healthcheck:
       test:
         [
