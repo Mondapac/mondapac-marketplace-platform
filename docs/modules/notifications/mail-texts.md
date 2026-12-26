@@ -53,7 +53,8 @@ mails without parts and for campaign emails.
 - One key per part: `<mail id>.<part id>` instead of `<mail id>.body`. The subject key did not change.
 - A mail is sent in the customer's language only when **every** part has a live text (also an optional part that
   this mail does not show) and every phrase, and for a marketing mail the shared marketing footer with its sender,
-  link and contact. Otherwise the whole mail is English. Only a translated mail names its `language`, which
+  link and contact. The link and the contact must each end a line of their own after a label and a colon (`:` or `：`), or
+  the layout cannot make them links. Otherwise the whole mail is English. Only a translated mail names its `language`, which
   sets `lang` and `dir` of the HTML.
 - **One-time carry-over** (`body-carry-over.ts`, `languages/application/key-moves-flow.ts`). The first key sync of
   this release cuts an existing translation of a `.body` key into the new keys, in the same unit that makes the old key
@@ -67,9 +68,11 @@ mails without parts and for campaign emails.
   key sync, translate and approve these before a language goes live.
 - New keys without a carried translation (prefix `notifications.`): `part-cancelled-by-customer`, `part-expired`,
   `part-not-collected`, `part-not-ready` and `part-rejected` with `.refund-note` and `.other-sellers`;
-  `order-ready-pickup.how-to-collect` and `.safety`; `order-shipped.tracking-number` and `.tracking-link`.
-- `scripts/ops-data/translations/draft-fa-ar.json` has the new keys. It has no text where the English changed since the
-  draft, so eleven mails still need words: the refund note of the eight refund and cancellation mails, two parts of
+  `order-ready-pickup.how-to-collect` and `.safety`; `order-shipped.tracking-number` and `.tracking-link`;
+  `welcome-offer.opening` and `.how-it-works`.
+- `scripts/ops-data/translations/draft-fa-ar.json` has the keys of the first 19 mails, not of the five automatic
+  mails and `points-change`: translate those too. It has no text where the English changed since the
+  draft, so eleven of the 19 still need words: the refund note of the eight refund and cancellation mails, two parts of
   `order-ready-pickup`, and both review requests.
 
 ## For the next PRs of the plan
@@ -79,6 +82,8 @@ mails without parts and for campaign emails.
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
 - A translated safety line or a web address in a part is not held for a second person yet (1.3).
+- Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. The check
+  before publishing (1.1) must cover both. `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
 
 ## Add or change a mail

@@ -105,7 +105,8 @@ describe('a translated marketing mail', () => {
     TYPED_MAILS[ID].parts.map((part) => [`${ID}.${part.id}`, `متن ${part.id}`]),
   );
   const footer = {
-    'notifications.marketing-footer.body': '-- {senderName} {unsubscribeUrl} {contactEmail}',
+    'notifications.marketing-footer.body':
+      '--\n{senderName}\nلغو: {unsubscribeUrl}\nتماس: {contactEmail}',
   };
 
   it('needs its footer in the language too', () => {

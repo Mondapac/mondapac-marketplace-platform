@@ -98,14 +98,12 @@ export const MAIL_PARTS = {
     parts: [
       subject('Welcome to Mondapac: a discount on your first order'),
       heading('Welcome to Mondapac'),
-      opening(
-        'Thank you for choosing to hear from us. You can get a discount on your first order.',
-      ),
+      opening('Thank you for choosing to hear from us.'),
       {
         id: 'how-it-works',
         type: 'paragraph',
         name: 'How the discount works',
-        text: 'There is no code to enter: if your order qualifies, we take it off at checkout.',
+        text: 'You can get a discount on your first order. There is no code to enter: if your order qualifies, we take it off at checkout.',
         lock: 'condition',
         gap: 'space',
       },

@@ -328,6 +328,17 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
     expect(ok.html).toContain('href="https://x.test/c?a=1&amp;b=&quot;2&quot;"');
   });
 
+  it('makes the footer lines links also after a full-width colon', () => {
+    const doc = readMailText('Hello\n\nText.', 'marketing');
+    const marketingFooter = [
+      '随时退订：https://x.test/u?token=1',
+      '联系我们：support@mondapac.com.au',
+    ];
+    const html = renderHtml({ ...doc, marketingFooter }, 'S', SETTINGS);
+    expect(html).toMatch(/<a href="https:\/\/x\.test\/u\?token=1"[^>]*>随时退订<\/a>/u);
+    expect(html).toContain('<a href="mailto:support@mondapac.com.au"');
+  });
+
   it("makes a button only of a URL on the Market's own origins (Hassan, PR 1685)", async () => {
     const mail = await layOut(
       message('Confirm your email\n\nOpen it.\n\nConfirm email: https://evil.example/login', {

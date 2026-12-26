@@ -30,7 +30,7 @@ describe('translated texts (language module phase 9)', () => {
   const ID = 'marketing-footer';
   const KEY = 'notifications.marketing-footer.body';
   const values = { senderName: 'S', unsubscribeUrl: 'https://s.test/u', contactEmail: 'c@s.test' };
-  const FA = '-- {senderName} {unsubscribeUrl} {contactEmail}';
+  const FA = '--\n{senderName}\nلغو: {unsubscribeUrl}\nتماس: {contactEmail}';
   const english = renderTemplate(ID, 'en-AU', values);
 
   it('uses the translated text, filling the slots once', () => {
@@ -42,7 +42,7 @@ describe('translated texts (language module phase 9)', () => {
         [KEY]: FA,
       },
     );
-    expect(out.text).toBe('-- {contactEmail} https://s.test/u c@s.test');
+    expect(out.text).toBe('--\n{contactEmail}\nلغو: https://s.test/u\nتماس: c@s.test');
     expect(out.family).toBe('marketing');
     expect(isTranslated(ID, { [KEY]: FA })).toBe(true);
   });
@@ -52,6 +52,9 @@ describe('translated texts (language module phase 9)', () => {
     ['no entry for the template', { 'notifications.welcome.heading': 'x' }],
     ['a blank body', { [KEY]: '  ' }],
     ['no unsubscribe link', { [KEY]: FA.replace('{unsubscribeUrl}', '') }],
+    ['a full stop after the link', { [KEY]: FA.replace('{unsubscribeUrl}', '{unsubscribeUrl}.') }],
+    ['the link without a label', { [KEY]: FA.replace('لغو: ', '') }],
+    ['the link in a sentence', { [KEY]: FA.replace('\nتماس: ', ' ') }],
     ['no contact address', { [KEY]: FA.replace('{contactEmail}', '') }],
   ])('falls back to English with %s', (_name, translated) => {
     expect(renderTemplate(ID, 'en-AU', values, translated)).toEqual(english);

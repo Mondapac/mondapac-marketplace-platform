@@ -116,7 +116,7 @@ const itemOf = (line: string): { readonly name: string; readonly quantity?: stri
 };
 
 /** A row that opens with a short label: a capital, or a letter of a script that has no capitals. */
-const FACT_ROW = /^((?:[A-Z]|\p{Lo})[^:：.!?]{0,40})(?::\s+|：\s*)(.*[^.!?])$/u;
+const FACT_ROW = /^([\p{Lu}\p{Lo}][^:：.!?]{0,40})(?::\s+|：\s*)(.*[^.!?])$/u;
 
 /** Adds a fact to the facts just before it, or starts new ones. */
 function pushFact(blocks: MailBlock[], label: string, value: string): void {

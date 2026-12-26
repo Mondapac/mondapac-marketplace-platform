@@ -228,13 +228,28 @@ export type TranslatedTexts = Readonly<Record<string, string>>;
 const keepsSlots = (english: string, text: string): boolean =>
   (english.match(/\{\w+\}/gu) ?? []).every((slot) => text.includes(slot));
 
+/** The slots that the layout turns into a link, only as "Label: value" on a line of their own. */
+const LINK_SLOTS: Partial<Readonly<Record<TemplateId, readonly string[]>>> = {
+  'marketing-footer': ['unsubscribeUrl', 'contactEmail'],
+};
+
+/** Whether each link stands as `footerLineHtml` (render-mail.ts) reads it. */
+const keepsLinks = (id: TemplateId, text: string): boolean =>
+  (LINK_SLOTS[id] ?? []).every((slot) =>
+    text
+      .split(/\r?\n/u)
+      .some((line) =>
+        new RegExp(`^[^{}]*[^{}\\s](?::\\s+|：\\s*)\\{${slot}\\}$`, 'u').test(line.trim()),
+      ),
+  );
+
 /** Whether a template is written in the buyer's language when it gets these texts. */
 export const isTranslated = (id: TemplateId, translated: TranslatedTexts | undefined): boolean =>
   translatedFor(id, translated) !== null;
 
 /**
  * The translated text of a template, or null: a text is used only when its body is there with every
- * slot and, for a template that has a subject, its subject too, so one mail never mixes two languages.
+ * slot (a link on a line the layout can read) and, for a template that has a subject, its subject too, so one mail never mixes two languages.
  */
 function translatedFor(
   id: TemplateId,
@@ -247,7 +262,7 @@ function translatedFor(
       : undefined;
   const body = own('body');
   if (body === undefined || !keepsSlots(TEMPLATES[id].en.body, body)) return null;
-  if (body.trim() === '') return null;
+  if (body.trim() === '' || !keepsLinks(id, body)) return null;
   if (TEMPLATES[id].en.subject === undefined) return { body };
   const subject = own('subject');
   // A subject is one line whatever a translator typed: no line break can reach the mail header.

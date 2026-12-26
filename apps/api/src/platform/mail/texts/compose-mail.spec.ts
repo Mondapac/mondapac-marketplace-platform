@@ -266,6 +266,14 @@ describe('a mail made of typed parts', () => {
       ]);
     });
 
+    it.each(['Покупатели', 'Όλοι οι αγοραστές', '所有买家', 'همه'])(
+      'reads the label of a row in any script: %s',
+      (label) => {
+        const { document } = composeMail(ID, listed, { rows: `${label}: 2` });
+        expect(document.blocks.at(-1)).toEqual({ kind: 'facts', rows: [{ label, value: '2' }] });
+      },
+    );
+
     it('gives the phrases in the language of the mail', () => {
       const mail = composeMail(ID, listed, rows, keyed(own));
       expect(mail.translated).toBe(true);
@@ -290,6 +298,32 @@ describe('a mail made of typed parts', () => {
 
 const slotsOf = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/gu)].map(([, name]) => name!);
+
+/** What an admin may never change in the mails of PR 0.3; a promise or a limit left open is a mistake. */
+it.each([
+  ['welcome', { 'what-to-expect': 'condition' }],
+  [
+    'welcome-offer',
+    {
+      'how-it-works': 'condition',
+      discount: 'data',
+      minimum: 'data',
+      cap: 'data',
+      'can-change': 'condition',
+    },
+  ],
+  ['coupon-ending', { ends: 'data', conditions: 'condition', 'button-note': 'shared' }],
+  [
+    'coupons-ending',
+    { coupons: 'data', ends: 'data', conditions: 'condition', 'button-note': 'shared' },
+  ],
+  ['win-back', {}],
+  ['points-change', { 'until-then': 'condition', 'button-note': 'shared' }],
+])('locks the conditions, data and shared lines of %s', (id, locks) => {
+  const { parts }: MailTexts = TYPED_MAILS[`notifications.${id}` as keyof typeof TYPED_MAILS];
+  const locked = parts.filter(({ lock }) => lock !== null);
+  expect(Object.fromEntries(locked.map((entry) => [entry.id, entry.lock]))).toEqual(locks);
+});
 
 describe.each(Object.entries(TYPED_MAILS))('the parts of %s', (_id, texts) => {
   it('have one subject, at most one heading, and ids of their own', () => {
