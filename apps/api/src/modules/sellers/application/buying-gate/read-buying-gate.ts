@@ -1,10 +1,12 @@
 import { ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
   buyingClosedReason,
-  buyingClosesAt,
+  registerDifferenceOf,
   type BuyingClosedReason,
+  type BuyingGateRules,
+  type RegisterDifference,
 } from '../../domain/buying-gate';
 import type {
   BuyingGatePolicy,
@@ -20,25 +22,38 @@ export interface BuyingGateDependencies {
   readonly clock: Clock;
 }
 
+/** What the rules need from outside: the adviser's topic and the Market's rule. Asked outside a unit. */
+export async function buyingGateRulesOf(
+  deps: Pick<BuyingGateDependencies, 'buyingGatePolicy' | 'unregisteredTopic'>,
+  context: CallContext,
+): Promise<BuyingGateRules> {
+  return {
+    unregisteredMaySell: await deps.unregisteredTopic.isOpen(context),
+    differenceCloses: await deps.buyingGatePolicy.differenceCloses(context),
+  };
+}
+
 export interface BuyingGateAnswer {
   readonly reason: BuyingClosedReason | null;
-  /** When the seller closes if a difference stays; null when no deadline runs. */
-  readonly closesAt: Temporal.Instant | null;
+  /** What the seller is warned about while it is open. */
+  readonly difference: RegisterDifference | null;
+  /** Whether `difference` closes the seller at its deadline where the gate is enforced. */
+  readonly differenceCloses: boolean;
 }
 
 /**
  * What the gate says of each seller, whether or not the Market enforces it: the caller asks the
- * policy. One read-only unit and one reading of the clock; the adviser's topic is asked before it,
+ * policy for that. One read-only unit and one reading of the clock; the adviser's topic is asked before it,
  * because units do not nest. A seller the read does not name has no period. A fault throws.
  */
 export async function readBuyingGate(
-  deps: Omit<BuyingGateDependencies, 'buyingGatePolicy'>,
+  deps: BuyingGateDependencies,
   context: CallContext,
   sellerIds: readonly Id<'Seller'>[],
 ): Promise<ReadonlyMap<Id<'Seller'>, BuyingGateAnswer>> {
   if (sellerIds.length === 0) return new Map();
   const { market } = context;
-  const unregisteredMaySell = await deps.unregisteredTopic.isOpen(context);
+  const rules = await buyingGateRulesOf(deps, context);
   const now = deps.clock.now();
   const read = await deps.unitOfWork.run(
     market,
@@ -52,8 +67,9 @@ export async function readBuyingGate(
       return [
         sellerId,
         {
-          reason: buyingClosedReason(facts, now, unregisteredMaySell),
-          closesAt: buyingClosesAt(facts),
+          reason: buyingClosedReason(facts, now, rules),
+          difference: registerDifferenceOf(facts, now),
+          differenceCloses: rules.differenceCloses,
         },
       ] as const;
     }),

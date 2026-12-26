@@ -1457,9 +1457,12 @@ const sellersSchema = z
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
-     * Tax settings counts them).
+     * Tax settings counts them). `difference` says what a later difference with the register does to
+     * a settled seller after its deadline (decision 3.8): `warn`, also when left out, or `close`.
      */
-    taxRegistrationGate: z.strictObject({ enforced: z.boolean() }).optional(),
+    taxRegistrationGate: z
+      .strictObject({ enforced: z.boolean(), difference: z.enum(['warn', 'close']).optional() })
+      .optional(),
     /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */

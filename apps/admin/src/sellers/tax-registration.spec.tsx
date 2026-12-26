@@ -283,7 +283,7 @@ describe('GST card', () => {
   });
 
   it('says that buyers cannot buy and why, or only what the rule would do while it is off', () => {
-    const closed = { enforced: true, reason: 'not-registered', closesAt: null } as const;
+    const closed = { enforced: true, reason: 'not-registered' } as const;
     mount(view({ buying: closed }));
     const banner = screen.getByRole('alert');
     expect(banner.textContent).toMatch(/^Buyers can't buy from this seller/);
@@ -295,23 +295,36 @@ describe('GST card', () => {
     expect(screen.getByText(/is off in this market. If it were on/)).toBeTruthy();
   });
 
-  it('says until when buyers can buy, and nothing for a seller the rule leaves open', () => {
-    const open = { enforced: true, reason: null, closesAt: '2027-01-08T03:00:00Z' } as const;
+  it('says that a difference only warns, before and after its date and with the rule off', () => {
+    const open = { enforced: true, reason: null } as const;
+    const off = { enforced: false, reason: 'not-settled' } as const;
+    const late = answer({ deadline: '2026-01-08T03:00:00Z' });
+    for (const over of [{ buying: open }, { buying: off }, { buying: open, answer: late }]) {
+      mount(view(over));
+      expect(screen.getByText(/^This difference does not stop buyers\./)).toBeTruthy();
+      cleanup();
+    }
     mount(view({ buying: open }));
     expect(screen.getByText(/confirm it with evidence by 8 Jan 2027/)).toBeTruthy();
+    cleanup();
+    // The Market's rule may close the shop at the date instead.
+    mount(view({ buying: { ...open, differenceCloses: true } }));
     expect(screen.getByText("After that, buyers can't buy from this seller.")).toBeTruthy();
-    for (const buying of [{ ...open, closesAt: null }, { ...open, enforced: false }, null]) {
+    expect(screen.queryByText(/does not stop buyers/)).toBeNull();
+    cleanup();
+    // An application is not open for buying, and a seller without a difference gets no warning.
+    const settled = answer({ state: 'settled', settledBy: 'register', deadline: null });
+    for (const over of [{ buying: null }, { buying: open, answer: settled }]) {
+      mount(view(over));
+      expect(screen.queryByText(/does not stop buyers/)).toBeNull();
       cleanup();
-      mount(view({ buying }));
-      expect(screen.queryByText(/buy from this seller/)).toBeNull();
     }
   });
 
   it('gives a closed seller no date: no time is left', () => {
-    const closesAt = '2027-01-08T03:00:00Z';
-    mount(view({ buying: { enforced: true, reason: 'difference-overdue', closesAt } }));
+    mount(view({ buying: { enforced: true, reason: 'not-settled' } }));
     expect(screen.getByText("Fix the seller's answer or confirm it with evidence.")).toBeTruthy();
-    expect(screen.queryByText(/by 8 Jan 2027|After that/)).toBeNull();
+    expect(screen.queryByText(/by 8 Jan 2027|does not stop buyers/)).toBeNull();
   });
 
   it('asks the register once and reads the page again', async () => {
