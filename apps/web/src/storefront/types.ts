@@ -1,3 +1,4 @@
+import type { GeoPoint, Place } from '@mondapac/panel-server/mapbox';
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
@@ -1307,23 +1308,7 @@ export type DeliveryAreaAnswer =
   | { readonly kind: 'in' | 'out'; readonly region: string | null }
   | { readonly kind: 'failed' };
 
-/** A point on the map (WGS 84 degrees). */
-export interface GeoPoint {
-  readonly lat: number;
-  readonly lng: number;
-}
-
-/** An address or a suburb the address lookup knows. */
-export interface Place {
-  readonly id: string;
-  /** The street part ("12 Example Street"); empty for a suburb. */
-  readonly street: string;
-  readonly suburb: string;
-  /** The state or region as written in an address ("QLD"). */
-  readonly region: string;
-  readonly postcode: string;
-  readonly point: GeoPoint;
-}
+export type { GeoPoint, Place };
 
 /** The map's extent: the stubbed map draws this box. */
 export interface MapBounds {

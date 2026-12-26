@@ -1,27 +1,20 @@
 'use client';
 
-import { Banner, Card, CheckboxRow, Select, TextField } from '@mondapac/ui';
+import { Banner, Card, CheckboxRow, Select } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
+import { AddressFields, type AddressValues } from './address-fields.tsx';
 import { StepActions } from './step-actions.tsx';
 import { browserZone, expectedZone, placeOfZone } from './store-time.ts';
 import type { AddressSaved, FormDescriptors, MyFile, ZoneState } from './types.ts';
 import { sameAddress } from './kept.ts';
 import { ProblemBanner } from './problem-banner.tsx';
+import { useAreaAnswer } from './use-area-answer.ts';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
 
-type AddressValues = Record<string, string>;
 type Fields = FormDescriptors['address']['fields'];
-
-const AUTOCOMPLETE: Readonly<Record<string, string>> = {
-  line1: 'address-line1',
-  line2: 'address-line2',
-  suburb: 'address-level2',
-  state: 'address-level1',
-  postcode: 'postal-code',
-};
 
 const isInput = (path: string) =>
   path === 'timezone' || path.startsWith('address') || path.startsWith('registeredAddress');
@@ -42,14 +35,17 @@ export function AddressForm({
   file,
   descriptors,
   csrfToken,
+  searchOn = false,
 }: {
   readonly file: MyFile;
   readonly descriptors: FormDescriptors;
   readonly csrfToken: string;
+  /** Whether this panel has an address search (a Mapbox token for the Market). */
+  readonly searchOn?: boolean;
 }) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
-  const { fields, regionField, regions } = descriptors.address;
+  const { fields, regionField, postcodeField, postcodePattern } = descriptors.address;
   const [address, setAddress] = useState(() => blankAddress(fields, file.address));
   const [differs, setDiffers] = useState(file.registeredAddress !== null);
   const [registered, setRegistered] = useState(() => blankAddress(fields, file.registeredAddress));
@@ -81,6 +77,13 @@ export function AddressForm({
     inputs: isInput,
     unsaved: current === savedAs ? 0 : 1,
   });
+  const [tried, setTried] = useState(false);
+  // The addresses picked in a search that are not in the fields yet: a save waits for them.
+  const [filling, setFilling] = useState<ReadonlySet<string>>(new Set());
+  const waiting = pending || filling.size > 0;
+  const postcode = (address[postcodeField] ?? '').trim();
+  const whole = postcode !== '' && new RegExp(postcodePattern, 'u').test(postcode);
+  const areaAnswer = useAreaAnswer(current !== savedAs && whole ? postcode : null);
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
   useFocusFirstInvalid(formRef, focusKeys);
   // The list takes the place of the button that opened it, so it takes its focus too.
@@ -97,64 +100,46 @@ export function AddressForm({
   const zoneError = problem?.fields['timezone'];
   const unresolved = result !== null && !result.outside && result.timezone === null;
 
-  function label(key: string, fallback: string): string {
-    // The Market configuration names the text.
-    // messages: sellers.address
-    return t.has(key) ? t(key) : fallback;
-  }
-
-  function fieldError(prefix: string, key: string): string | undefined {
-    const message = problem?.fields[`${prefix}.${key}`];
-    return message === undefined ? undefined : t(message);
-  }
-
-  function renderFields(
+  function renderAddress(
+    prefix: 'address' | 'registeredAddress',
     values: AddressValues,
     update: (next: AddressValues) => void,
-    prefix: string,
+    searchLabel: string,
   ) {
-    const change = (key: string, value: string) => {
-      update({ ...values, [key]: value });
-      clear(`${prefix}.${key}`);
-    };
-    return fields.map((field) => {
-      const common = {
-        name: `${prefix}.${field.key}`,
-        label: label(field.labelKey, field.key),
-        error: fieldError(prefix, field.key),
-        value: values[field.key] ?? '',
-        maxLength: field.maxLength,
-        autoComplete: AUTOCOMPLETE[field.key] ?? 'off',
-      };
-      if (field.key === regionField) {
-        return (
-          <Select
-            key={field.key}
-            name={common.name}
-            label={common.label}
-            error={common.error}
-            value={common.value}
-            placeholder={t('sellers.address.choose-region')}
-            options={regions.map((value) => ({ value, label: value }))}
-            autoComplete={common.autoComplete}
-            onChange={(event) => change(field.key, event.target.value)}
-          />
-        );
-      }
-      return (
-        <TextField
-          key={field.key}
-          {...common}
-          optionalLabel={field.required ? undefined : t('sellers.optional')}
-          onChange={(event) => change(field.key, event.target.value)}
-        />
-      );
+    return (
+      <AddressFields
+        format={descriptors.address}
+        prefix={prefix}
+        values={values}
+        onChange={(next, keys) => {
+          update(next);
+          clear(...keys.map((key) => `${prefix}.${key}`));
+        }}
+        errorOf={(key) => {
+          const message = problem?.fields[`${prefix}.${key}`];
+          return message === undefined ? undefined : t(message);
+        }}
+        searchLabel={searchOn ? searchLabel : null}
+        tried={tried}
+        onBusy={(busy) => markFilling(prefix, busy)}
+      />
+    );
+  }
+
+  function markFilling(prefix: string, busy: boolean) {
+    setFilling((before) => {
+      if (before.has(prefix) === busy) return before;
+      const next = new Set(before);
+      if (busy) next.add(prefix);
+      else next.delete(prefix);
+      return next;
     });
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (waiting) return;
+    setTried(true);
     void guard.run(current !== savedAs, persist);
   }
 
@@ -200,7 +185,7 @@ export function AddressForm({
       {leaveDialog}
       {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
       <Card title={t('sellers.address.title')}>
-        {renderFields(address, setAddress, 'address')}
+        {renderAddress('address', address, setAddress, t('sellers.address.search.label'))}
         {hint === undefined || storeZone === null ? null : choosingZone || zoneError ? (
           <Select
             name="timezone"
@@ -237,12 +222,18 @@ export function AddressForm({
         checked={differs}
         onChange={(event) => {
           setDiffers(event.target.checked);
+          markFilling('registeredAddress', false);
           clear(...fields.map((field) => `registeredAddress.${field.key}`));
         }}
       />
       {differs ? (
         <Card title={t('sellers.address.registered-title')}>
-          {renderFields(registered, setRegistered, 'registeredAddress')}
+          {renderAddress(
+            'registeredAddress',
+            registered,
+            setRegistered,
+            t('sellers.address.search.registered-label'),
+          )}
         </Card>
       ) : null}
       {result?.outside && current === savedAs ? (
@@ -258,7 +249,15 @@ export function AddressForm({
       {result && !result.outside && result.timezone && current === savedAs ? (
         <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
       ) : null}
-      <StepActions step="address" pending={pending} />
+      {areaAnswer === 'open' ? (
+        <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
+      ) : null}
+      {areaAnswer === 'not-yet' ? (
+        <Banner tone="attention" title={t('sellers.address.outside-title')}>
+          {t('sellers.address.outside-before-save')}
+        </Banner>
+      ) : null}
+      <StepActions step="address" pending={waiting} />
     </form>
   );
 }

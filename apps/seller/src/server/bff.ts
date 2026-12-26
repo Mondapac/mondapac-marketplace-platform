@@ -31,6 +31,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // which part changed, from the audit log.
     'sellers/store-profile/history',
     'sellers/my-file/form-descriptors',
+    // Whether the Market takes new stores at a postcode (query: `postcode`): a public read, said
+    // while the address is filled in; the save decides.
+    'sellers/onboarding-area',
     // The stock locations, read again after a stale write (the list and its version).
     'inventory/seller/sources',
     // The store's settings (delivery terms; the minimum order is in the same answer).
@@ -532,6 +535,7 @@ const OWN_DISCOUNT_SELECTOR: Readonly<Record<string, RegExp | null>> = {
 };
 
 const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
+  'sellers/onboarding-area': { postcode: /^[A-Za-z0-9 -]{1,16}$/ },
   // "View history" of the store profile: the older pages ("Show older changes"). The cursor is
   // the last change's id.
   'sellers/store-profile/history': { after: UUID, limit: /^([1-9]|[1-4][0-9]|50)$/ },
@@ -986,6 +990,9 @@ function bodyLimitFor(method: string, path: readonly string[]): number {
 const PUBLIC_IMAGE_PREFIX = ['catalog', 'public-images'] as const;
 const isPublicImage = (path: readonly string[]): boolean =>
   path[0] === PUBLIC_IMAGE_PREFIX[0] && path[1] === PUBLIC_IMAGE_PREFIX[1];
+/** Public reads: the API reads no session there, so the seller's cookie stays here. */
+const isPublicRead = (path: readonly string[]): boolean =>
+  isPublicImage(path) || path.join('/') === 'sellers/onboarding-area';
 const PUBLIC_IMAGE_CACHE = 'private, max-age=300';
 /** What the API sends with a photo (a sandboxing policy); kept on an image answer only. */
 const IMAGE_ANSWER_CSP = 'content-security-policy';
@@ -1040,7 +1047,7 @@ export function panelHostFor(config: PanelConfig, rawHost: string | null): Panel
   return host === null ? undefined : config.hosts.find((entry) => entry.host === host);
 }
 
-const jsonError = (status: number, code: string): Response =>
+export const jsonError = (status: number, code: string): Response =>
   new Response(JSON.stringify({ statusCode: status, code }), {
     status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
@@ -1082,7 +1089,7 @@ export function upstreamHeaders(
 }
 
 /** The request body as text, or null once more than `limit` bytes have arrived. */
-async function readCapped(request: Request, limit: number): Promise<string | null> {
+export async function readCapped(request: Request, limit: number): Promise<string | null> {
   if (request.body === null) return '';
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -1147,7 +1154,7 @@ export async function relay(
   let outgoing: Headers;
   try {
     outgoing = upstreamHeaders(request, host, config);
-    if (isPublicImage(path)) {
+    if (isPublicRead(path)) {
       outgoing.delete('cookie');
       outgoing.delete('x-csrf-token');
     }
