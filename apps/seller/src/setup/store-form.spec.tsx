@@ -134,7 +134,8 @@ describe('Your store: one button', () => {
     expect(await screen.findByText(TAKEN)).toBeTruthy();
     expect(screen.getByText('Choose what you mainly sell.')).toBeTruthy();
     expect(input(NAME).value).toBe('Noor Grocers');
-    expect(document.activeElement).toBe(input(SLUG));
+    // The focus moves in an effect after the render that shows the message.
+    await waitFor(() => expect(document.activeElement).toBe(input(SLUG)));
     expect(router.push).not.toHaveBeenCalled();
 
     call.mockClear();
@@ -153,6 +154,8 @@ describe('Your store: one button', () => {
     render(form({ claimWords: ['halal'], initialActivities: { main: null, extras: [] } }));
     press();
     await waitFor(() => expect(problems()).toHaveLength(3));
+    // The page moves the focus first; only then does the seller go elsewhere.
+    await waitFor(() => expect(document.activeElement).toBe(input(NAME)));
     input(SLUG).focus();
     type(SLUG, 'noor');
     expect(problems()).toHaveLength(2);
