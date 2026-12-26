@@ -23,7 +23,10 @@ export function orderEvents(order: AdminOrder): readonly OrderEvent[] {
     if (part.readyAt !== null) {
       events.push({ kind: pickup ? 'ready-pickup' : 'ready', at: part.readyAt, ...who });
     }
-    if (part.shippedAt !== null) events.push({ kind: 'shipped', at: part.shippedAt, ...who });
+    // The handover of a pickup part stamps `shippedAt` too, but no courier took it.
+    if (part.shippedAt !== null && !pickup) {
+      events.push({ kind: 'shipped', at: part.shippedAt, ...who });
+    }
     if (part.deliveredAt !== null) {
       events.push({ kind: pickup ? 'collected' : 'delivered', at: part.deliveredAt, ...who });
     }

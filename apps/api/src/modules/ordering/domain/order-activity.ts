@@ -103,7 +103,9 @@ function sellerOrderSteps(sellerOrder: SellerOrder): OrderActivityEvent[] {
   if (sellerOrder.readyAt !== null) {
     steps.push(event('seller-order-ready', sellerOrder.readyAt, { ...of, by: 'seller' }));
   }
-  if (sellerOrder.shippedAt !== null) {
+  // The handover of a pickup order stamps `shippedAt` too (the goods left the shop, which inventory
+  // reads), but no carrier took it: the customer's collection below is the one step to show.
+  if (sellerOrder.shippedAt !== null && sellerOrder.deliveryMethod !== 'pickup') {
     steps.push(event('seller-order-shipped', sellerOrder.shippedAt, of));
   }
   if (sellerOrder.deliveredAt !== null) {

@@ -360,6 +360,34 @@ jobs:
         if: matrix.part == 2
         run: pnpm exec prettier --check .
 
+  # The documentation (apps/docs) changes with the code it describes: names the pages whose code this
+  # pull request changes while the page stays as it was. The other checks of the documentation run
+  # in Package tests (every screen has a page) and in the Verify build (every link works).
+  documentation:
+    name: Documentation is current
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # The pull request merged into its base, and that base as its first parent.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install the documentation's dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter @mondapac/docs
+
+      - name: Pages this change touches
+        run: node apps/docs/scripts/touched.mjs --base HEAD^1
+
   # The API's unit and e2e tests (`pnpm test:api`, the API part of `pnpm test`), split by spec
   # file into five parts that run in parallel (Jest --shard). Every spec file runs in exactly one
   # part. Same service, roles and environment as the verify job, where these tests ran before.

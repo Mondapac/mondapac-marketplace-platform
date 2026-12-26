@@ -174,6 +174,7 @@ export function TwoStepPanel({
   ) : null;
   const form = (onSubmit: (event: FormEvent) => Promise<void>, children: ReactNode) => (
     <form
+      method="post"
       onSubmit={(event) => void onSubmit(event)}
       noValidate
       className="flex max-w-(--mp-size-form-max) flex-col gap-4"

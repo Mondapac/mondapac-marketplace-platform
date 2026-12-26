@@ -128,6 +128,7 @@ export function AcceptInvitationForm({
   }
   return (
     <form
+      method="post"
       ref={formRef}
       onSubmit={(event) => void submit(event)}
       noValidate

@@ -159,6 +159,7 @@ export function EmailCodeSignIn({
       <div ref={box} className="ac-dc">
         {heading(t('welcome.title'))}
         <form
+          method="post"
           className="ac-f"
           onSubmit={(event) => {
             event.preventDefault();
@@ -230,6 +231,7 @@ export function EmailCodeSignIn({
       <div ref={box} className="ac-dc">
         {heading(t('title'), changeEmail)}
         <form
+          method="post"
           className="ac-f"
           onSubmit={(event) => {
             event.preventDefault();
@@ -298,6 +300,7 @@ export function EmailCodeSignIn({
       {inline ? null : heading(intro?.title ?? t('start-title'))}
       {intro?.note}
       <form
+        method="post"
         className="ac-f"
         noValidate
         onSubmit={(event) => {

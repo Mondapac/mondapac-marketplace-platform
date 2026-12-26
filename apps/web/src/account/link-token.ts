@@ -21,7 +21,12 @@ export function useLinkToken(): LinkToken {
     if (captured.current === null) {
       captured.current = window.location.hash.slice(1);
       if (captured.current !== '') {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        const clean = () => window.location.pathname + window.location.search;
+        // Next.js keeps its own copy of the address, and replaces replaceState only after this
+        // effect. So: remove the fragment at once with the entry's state kept (Back needs it), then
+        // tell the router, or its next refresh writes the token back.
+        window.history.replaceState(window.history.state, '', clean());
+        setTimeout(() => window.history.replaceState(null, '', clean()), 0);
       }
     }
     const token = captured.current;

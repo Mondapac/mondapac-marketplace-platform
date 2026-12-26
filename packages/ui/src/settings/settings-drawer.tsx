@@ -96,6 +96,7 @@ export function SettingsDrawer({
       >
         {open ? (
           <form
+            method="post"
             onSubmit={submit}
             noValidate
             className="flex h-full flex-col border-line bg-surface shadow-(--mp-shadow-elevation-floating) sm:border-s"

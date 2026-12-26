@@ -135,6 +135,7 @@ function PasswordForm({
 
   return (
     <form
+      method="post"
       ref={formRef}
       onSubmit={(event) => void submit(event)}
       noValidate
@@ -283,6 +284,7 @@ function CodeStep({
 
   return (
     <form
+      method="post"
       ref={formRef}
       onSubmit={(event) => void submit(event)}
       noValidate

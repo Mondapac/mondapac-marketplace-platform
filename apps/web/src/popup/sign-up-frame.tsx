@@ -342,7 +342,7 @@ export function SignUpFrame({
                   </ul>
                 )}
               </div>
-              <form className="ac-f" noValidate>
+              <form method="post" className="ac-f" noValidate>
                 <AcField
                   label={tcode('email')}
                   name="email"
@@ -412,7 +412,7 @@ export function SignUpFrame({
                   })}
                 </p>
               </div>
-              <form className="ac-f">
+              <form method="post" className="ac-f">
                 <div className={codeIsWrong(problem) ? 'ac-fld ac-code bad' : 'ac-fld ac-code'}>
                   <CodeBoxes
                     groupId={`${id}-code`}
@@ -476,7 +476,7 @@ export function SignUpFrame({
           ) : (
             <>
               <div className="pu-text">{heading(tcode('welcome.title'))}</div>
-              <form className="ac-f">
+              <form method="post" className="ac-f">
                 <AcField
                   label={tcode('welcome.first-name')}
                   name="firstName"

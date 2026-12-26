@@ -131,6 +131,8 @@ describe.each([
         sellerOrder(SO_B, SELLER_B, {
           deliveryMethod: 'pickup',
           readyAt: at(10),
+          // The handover stamps both instants; no courier ever took this order.
+          shippedAt: at(50),
           deliveredAt: at(50),
           fulfilment: 'delivered',
         }),

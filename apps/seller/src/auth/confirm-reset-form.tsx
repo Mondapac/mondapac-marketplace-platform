@@ -73,7 +73,12 @@ export function ConfirmResetForm() {
     );
   }
   return (
-    <form onSubmit={(event) => void confirm(event)} noValidate className="flex flex-col gap-5">
+    <form
+      method="post"
+      onSubmit={(event) => void confirm(event)}
+      noValidate
+      className="flex flex-col gap-5"
+    >
       <p className="text-fg-secondary">{t('confirm-reset.body')}</p>
       <Banner tone="attention">{t('confirm-reset.warning')}</Banner>
       {error ? <Banner tone="critical">{t(`error.${error.key}`, error.values)}</Banner> : null}

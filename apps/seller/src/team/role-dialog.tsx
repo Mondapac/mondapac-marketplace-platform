@@ -110,7 +110,12 @@ export function ChangeRoleDialog({
         </>
       }
     >
-      <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+      <form
+        method="post"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         <p>{t('dialog.change-role.body')}</p>
         <p className="text-sm text-fg-muted">
           {t('dialog.change-role.current', { role: roleLabel(root, current, roles) })}
@@ -234,7 +239,12 @@ export function InviteMemberDialog({
         </>
       }
     >
-      <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+      <form
+        method="post"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+        className="flex flex-col gap-4"
+      >
         <TextField
           label={root('identity.common.label.email')}
           type="email"

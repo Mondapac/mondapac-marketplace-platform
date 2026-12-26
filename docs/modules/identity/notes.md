@@ -641,7 +641,7 @@ the API: the test data loaders use them, and links in mails already sent must wo
   address and asks whether to go on, as it may be somebody else's. Otherwise "Let's start again". An address that has an account is told so only after the right code.
 - A reload after the last try shows the boxes again; the API then answers with the same message.
 - `useLinkToken` removes the fragment twice: at once, and again when the Next.js router listens, or the router's
-  next refresh would write the token back.
+  next refresh would write the token back. The admin panel and the buyer site have the same hook.
 - The page never says that a mail was held back, only the rule: a few codes an hour to one address.
 - Accepted for now (Hassan, low; FE-20261225-seller-code-cookie-swap): one browser has one sign-up cookie. A
   link with somebody else's fresh reference ends the sign-up of the tab beside it, and of two tabs that both
@@ -651,3 +651,16 @@ the API: the test data loaders use them, and links in mails already sent must wo
   seller panel, and signs the client address of the buyer site and the seller panel.
 - Deploy: every API node with PR 1.1 first, then the seller panel, then the buyer site. A `/sell` page opened
   before the deploy fails its send once ("Please try again") and works after a reload.
+
+## Forms with credentials
+
+- Every form in a file with a password, one-time code or email field says `method="post"`, or hands a server
+  action to `action`, which React posts: in the panels, the
+  agent portal, the buyer site and `packages/ui`. Without it, a form sent before the page's script runs is a GET:
+  the password lands in the address, the browser history and the access logs.
+- Such an early send does not sign in: the server answers with the same page, and the person sends it again.
+  Browser test: `packages/storefront-e2e/sign-in-before-script.e2e.ts`. The buyer site draws its password and code
+  forms with the script, so there the rule is a second line of defence.
+- When the session has ended meanwhile, the page's redirect repeats the POST, so `/session-ended` answers POST too.
+- `scripts/check-credential-forms.mjs` (part of `pnpm boundaries`) enforces it. It reads each file by itself, so a
+  field drawn by another file still needs a reviewer's eye.

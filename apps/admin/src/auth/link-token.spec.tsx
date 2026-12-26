@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLinkToken } from './link-token.ts';
 
 function Probe() {
@@ -31,6 +31,17 @@ describe('useLinkToken', () => {
       </StrictMode>,
     );
     expect(screen.getByTestId('state').textContent).toBe('token:abc123');
+  });
+
+  it('keeps the history entry of the router, then tells the router the clean address', async () => {
+    window.history.replaceState({ __NA: true }, '', '/reset-password#abc123');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    render(<Probe />);
+    expect(replace.mock.calls).toEqual([[{ __NA: true }, '', '/reset-password']]);
+    await vi.waitFor(() =>
+      expect(replace.mock.calls.at(-1)).toEqual([null, '', '/reset-password']),
+    );
+    replace.mockRestore();
   });
 
   it('reports a missing token when there is no fragment', () => {

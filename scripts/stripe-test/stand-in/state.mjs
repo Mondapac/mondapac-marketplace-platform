@@ -10,6 +10,14 @@ export const CARDS = {
   bankCheck: { brand: 'visa', last4: '3155', does: 'bank-check' },
   declined: { brand: 'visa', last4: '0002', does: 'declined' },
 };
+/** The payment methods Stripe has for tests without a browser (scripts/ops-data pays with them). */
+const TEST_METHODS = {
+  pm_card_visa: 'visa',
+  pm_card_mastercard: 'mastercard',
+  pm_card_amex: 'amex',
+  pm_card_authenticationRequired: 'bankCheck',
+  pm_card_chargeDeclined: 'declined',
+};
 /** Events kept for the forwarder, which reads the last day. */
 const EVENTS_KEPT = 5000;
 
@@ -58,6 +66,15 @@ export function makeToken(state, card) {
   const id = newId('ctoken_');
   state.tokens[id] = card;
   return fine({ id });
+}
+
+/** The token Stripe's test helper makes for a `pm_card_*` payment method, without a browser. */
+function makeTestToken(state, form) {
+  const given = form.get('payment_method');
+  if (given === null || !Object.hasOwn(TEST_METHODS, given))
+    return invalid('Unknown test payment method');
+  const { body } = makeToken(state, TEST_METHODS[given]);
+  return fine({ id: body.id, object: 'confirmation_token', livemode: false });
 }
 
 function authorise(state, intent) {
@@ -275,7 +292,7 @@ function createTransfer(state, form) {
 }
 
 function listEvents(state, query, account) {
-  const types = query.getAll('types[]');
+  const types = [...query.getAll('types[]'), ...query.getAll('type')];
   const since = Number(query.get('created[gte]') ?? 0);
   const limit = Number(query.get('limit') ?? 10);
   let found = state.events
@@ -293,6 +310,7 @@ function answer(state, method, path, query, body, account) {
   const route = `${method} ${path}`;
   if (route === 'GET /v1/balance') return fine({ object: 'balance', livemode: false });
   if (route === 'GET /v1/events') return listEvents(state, query, account);
+  if (route === 'POST /v1/test_helpers/confirmation_tokens') return makeTestToken(state, form);
   if (route === 'POST /v1/payment_intents') return createIntent(state, form);
   if (route === 'POST /v1/refunds') return refund(state, form);
   if (route === 'POST /v2/core/accounts') return createAccount(state, JSON.parse(body));

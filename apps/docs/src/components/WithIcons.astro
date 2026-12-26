@@ -1,0 +1,11 @@
+---
+// Puts the icon of each group before its name in Starlight's menu, which has no field for it.
+import { iconOfGroup } from '../guides.mjs';
+const html = await Astro.slots.render('default');
+const menu = html.replace(/(<span class="large[^>]*>)([^<]+)(?=<\/span>)/g, (all, open, label) => {
+  const icon = iconOfGroup(Astro.url.pathname, label);
+  return icon ? `${open}<i class="i-${icon}"></i>${label}` : all;
+});
+---
+
+<Fragment set:html={menu} />

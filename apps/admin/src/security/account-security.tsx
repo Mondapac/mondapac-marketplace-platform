@@ -213,6 +213,7 @@ export function AccountSecurity({
     flow = (
       <div ref={formRef}>
         <form
+          method="post"
           onSubmit={(event) => void verify(event)}
           noValidate
           aria-labelledby="replace-verify-title"
@@ -241,6 +242,7 @@ export function AccountSecurity({
     flow = (
       <div ref={formRef}>
         <form
+          method="post"
           onSubmit={(event) => void confirm(event)}
           noValidate
           aria-labelledby="replace-secret-title"

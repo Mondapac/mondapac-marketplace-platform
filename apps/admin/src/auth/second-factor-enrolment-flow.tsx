@@ -181,7 +181,12 @@ export function SecondFactorEnrolmentFlow() {
 
   if (step === 'password') {
     return (
-      <form onSubmit={(event) => void start(event)} noValidate className="flex flex-col gap-5">
+      <form
+        method="post"
+        onSubmit={(event) => void start(event)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
         <p className="text-sm text-fg-muted">{stepLabel}</p>
         <FocusHeading takeFocus={false}>{t('enrol.password.title')}</FocusHeading>
         <p className="text-fg-secondary">{t('enrol.password.body')}</p>
@@ -206,7 +211,12 @@ export function SecondFactorEnrolmentFlow() {
 
   if (step === 'secret' && enrolment !== null) {
     return (
-      <form onSubmit={(event) => void confirm(event)} noValidate className="flex flex-col gap-5">
+      <form
+        method="post"
+        onSubmit={(event) => void confirm(event)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
         <p className="text-sm text-fg-muted">{stepLabel}</p>
         <FocusHeading>{t('enrol.secret.title')}</FocusHeading>
         <p className="text-fg-secondary">{t('accept.secret.body')}</p>

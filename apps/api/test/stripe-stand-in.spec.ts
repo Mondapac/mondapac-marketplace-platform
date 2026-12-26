@@ -81,6 +81,21 @@ describe('the local stand-in for Stripe', () => {
     ]);
   });
 
+  it('makes a token from a test payment method, as the operational data loader pays', () => {
+    const answers = run(`
+      const token = (method) =>
+        call('POST', '/v1/test_helpers/confirmation_tokens', { payment_method: method });
+      const made = await token('pm_card_visa');
+      const paid = await call('POST', '/v1/payment_intents',
+        { amount: 980, currency: 'aud', capture_method: 'manual', confirmation_token: made.body.id });
+      await pay('declined');
+      const events = await call('GET', '/v1/events?type=payment_intent.amount_capturable_updated&limit=100');
+      const unknown = await token('pm_card_unknown');
+      say([made.body.object, made.body.livemode, paid.body.status, events.body.data.length, unknown.status]);
+    `);
+    expect(answers).toEqual(['confirmation_token', false, 'requires_capture', 1, 400]);
+  });
+
   it('opens a payout account and reports it on the account it belongs to', () => {
     const answers = run(`
       const made = await fetch(base + '/v2/core/accounts', { method: 'POST',

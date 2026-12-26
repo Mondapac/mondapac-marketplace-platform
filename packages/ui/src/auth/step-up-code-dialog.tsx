@@ -184,6 +184,7 @@ export function StepUpCodeDialog({
       }
     >
       <form
+        method="post"
         ref={formRef}
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
