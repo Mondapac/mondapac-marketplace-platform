@@ -18844,6 +18844,7 @@
     "state": {
       "pending": "Planned",
       "awaiting-approval": "Awaiting approval",
+      "queued": "In line",
       "approved": "Approved",
       "instructing": "Sending",
       "instructed": "Sent",
@@ -18857,7 +18858,8 @@
     "why": {
       "auto": "Automatic",
       "first-payout": "First payout",
-      "terms": "Seller's terms"
+      "terms": "Seller's terms",
+      "above-limit": "Above the limit per transfer"
     },
     "approve-action": "Approve {amount}",
     "approved-notice": "Approved {amount} for {seller}. The transfer is sent shortly.",
@@ -18875,6 +18877,7 @@
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
+      "part": "Part",
       "approval": "Approval",
       "slot": "Planned for",
       "created": "Created",
@@ -18890,6 +18893,9 @@
       "voided-access": "Cancelled because the seller can no longer be paid.",
       "voided-account-not-ready": "Cancelled because the payout account was not ready.",
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
+      "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
+      "voided-account-changed": "Cancelled because the payout account changed after the approval.",
+      "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
     "account": {
@@ -18899,7 +18905,8 @@
       "not-ready": "Not ready",
       "unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
-      "bank-changed-none": "Not on record yet",
+      "bank-changed-none": "No change on record",
+      "bank-changed-unknown": "Not known right now, or you may not see payout accounts",
       "per-transfer": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level"
@@ -18910,7 +18917,9 @@
       "none": "This payout did not need an approval, or it was not approved.",
       "by": "Approved by",
       "at": "Approved",
-      "amount": "Amount approved"
+      "amount": "Amount approved",
+      "queued": "It is approved together with part 1.",
+      "above-limit-reason": "Checked before going above the limit"
     },
     "items": {
       "title": "Seller orders in this payout",
@@ -18925,6 +18934,7 @@
     "approve": {
       "title": "Approve payout",
       "intro": "Check what is sent. Your approval is for exactly this amount; if it changes first, the approval is refused.",
+      "intro-parts": "Check what is sent. Your approval is for all parts together, for exactly this total; if it changes first, a new approval is needed.",
       "loading": "Loading the payout",
       "load-failed": "The payout could not be loaded. Try again.",
       "retry": "Try again",
@@ -18938,15 +18948,28 @@
       "account-not-ready": "Not ready",
       "account-unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
-      "bank-changed-none": "Not on record yet",
+      "bank-changed-none": "No change on record",
+      "bank-changed-unknown": "Not known right now, or you may not see payout accounts",
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
+      "total": "Total to approve",
+      "total-value": "{total} in {count, plural, one {# transfer} other {# transfers}}",
       "limit": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level",
       "not-ready": "The seller's payout account is not ready, so this payout cannot be sent. It cannot be approved now.",
-      "above-limit": "This transfer is above the limit of {limit} per transfer, so it would not be sent. It cannot be approved.",
+      "above-limit": "This transfer is above the limit of {limit} per transfer. It is planned again in parts within minutes, then you can approve it.",
+      "above-limit-parts": "{count, plural, one {One seller order is worth more than the limit of {limit} per transfer. An order is never split, so its part goes in one transfer above the limit.} other {# seller orders are each worth more than the limit of {limit} per transfer. An order is never split, so each of these parts goes in one transfer above the limit.}} Check it before you approve.",
+      "reason": {
+        "label": "What did you check?",
+        "placeholder": "Choose what you checked",
+        "help": "Kept with the approval. It allows these transfers once.",
+        "order-checked": "I checked the order, its items and its delivery",
+        "buyer-confirmed": "The buyer confirmed the order",
+        "seller-confirmed": "The seller confirmed the order and the amount"
+      },
+      "queued": "This part is approved together with part 1. Open part 1 to approve the payout.",
       "over-level": "Today's total is above the daily alert level. You can still approve; the platform will be alerted.",
       "action": "Approve {amount}",
       "cancel": "Cancel",
@@ -18957,6 +18980,9 @@
         "amount-changed": "The amount changed. Close and review again.",
         "not-awaiting": "This payout is no longer waiting for approval. Close and review again.",
         "not-found": "This payout no longer exists.",
+        "reason-required": "A part is above the limit. Close and review again.",
+        "above-limit-denied": "You may not send a transfer above the limit. Ask an admin who has that permission.",
+        "account-not-ready": "The seller's payout account is not ready, so this payout cannot be approved now.",
         "denied": "You cannot approve payouts. Your account may lack permission, or you may be acting as a seller.",
         "session": "Your session expired. Reload the page and try again.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -18966,7 +18992,8 @@
       "type-to-confirm": "Type {id} to confirm",
       "step-up-note": "Approving sends money to the seller. Next, you will be asked for your two-step code.",
       "title-named": "Approve payout {id} for {store}?",
-      "title-blocked": "Payout {id} for {store}"
+      "title-blocked": "Payout {id} for {store}",
+      "why-above-limit": "It is above the limit per transfer"
     },
     "seller": {
       "terms": {
@@ -19263,9 +19290,11 @@
         "state-changed": "Last changed",
         "outcome": "Outcome",
         "seller-id": "Seller ID",
+        "part": "Part",
         "actions": "Actions"
       },
       "no-outcome": "None",
+      "one-transfer": "One transfer",
       "row-name": "payout {id} of {store}",
       "search": {
         "label": "Search",
@@ -19380,7 +19409,21 @@
     },
     "tab": {},
     "empty": {},
-    "col": {}
+    "col": {},
+    "parts": {
+      "title": "Parts of this payout",
+      "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",
+      "part": "Part {no} of {count}",
+      "of-total": "Part {no} of {count}, {total} in all",
+      "current": "This payout",
+      "above-limit": "Above the limit",
+      "col": {
+        "part": "Part",
+        "state": "State",
+        "orders": "Orders",
+        "transfer": "Transfer"
+      }
+    }
   },
   "security": {
     "title": "Account security",
@@ -31810,6 +31853,7 @@
         "about": "The money sent to sellers.",
         "good": [
           "A seller's first payout waits here for an admin when the Market requires it.",
+          "A payout above the limit per transfer goes in parts, one after the other. You approve the total once, on part 1.",
           "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
           "Dispute and refund holds end by themselves. Holds an admin placed, and a suspended seller's hold, are released only by an admin.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
@@ -31830,6 +31874,7 @@
         "about": "One payout: the orders in it, what was kept back, and its Stripe status.",
         "good": [
           "A seller's first payout waits here for an admin when the Market requires it.",
+          "A payout above the limit per transfer goes in parts, one after the other. You approve the total once, on part 1.",
           "Amounts are what is transferred to the seller, after any amount kept against what the seller owes.",
           "Dispute and refund holds end by themselves. Holds an admin placed, and a suspended seller's hold, are released only by an admin.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."

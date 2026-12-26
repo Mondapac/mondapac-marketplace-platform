@@ -10,6 +10,7 @@ import type { ApprovalMode } from './payout-terms';
 export const PAYOUT_STATES = [
   'pending',
   'awaiting-approval',
+  'queued',
   'approved',
   'instructing',
   'instructed',
@@ -21,7 +22,10 @@ export const PAYOUT_STATES = [
 ] as const;
 export type PayoutState = (typeof PAYOUT_STATES)[number];
 
-/** A seller has at most one payout in these states (the partial unique index). */
+/**
+ * A seller has at most one payout in these states (the partial unique index). A `queued` part of a
+ * split is not live, but it keeps every other payout of the seller out until its split has ended.
+ */
 export const LIVE_STATES: readonly PayoutState[] = [
   'pending',
   'awaiting-approval',
@@ -43,6 +47,8 @@ export const FREEING_STATES: readonly PayoutState[] = ['voided', 'not-sent', 'fa
 const TRANSITIONS: Readonly<Record<PayoutState, readonly PayoutState[]>> = {
   pending: ['instructing', 'voided'],
   'awaiting-approval': ['approved', 'voided'],
+  // A later part of a split: it starts when the part before it is paid.
+  queued: ['approved', 'voided'],
   approved: ['instructing', 'voided'],
   instructing: ['instructed', 'not-sent'],
   instructed: ['paid', 'failed'],
@@ -60,8 +66,23 @@ export const isLive = (state: PayoutState): boolean => LIVE_STATES.includes(stat
 
 export const isFinal = (state: PayoutState): boolean => TRANSITIONS[state].length === 0;
 
-/** Why a MANUAL payout waits for an admin: the seller's first payout, or the terms say so. */
-export type ApprovalReason = 'first-payout' | 'terms';
+/**
+ * Why a MANUAL payout waits for an admin: the seller's first payout, the terms say so, or it is more
+ * than one transfer may carry (also what is left of such a payout that did not finish).
+ */
+export const APPROVAL_REASONS = ['first-payout', 'terms', 'above-limit'] as const;
+export type ApprovalReason = (typeof APPROVAL_REASONS)[number];
+
+/** What the admin says they checked before one transfer goes above the limit. */
+export const ABOVE_LIMIT_REASONS = [
+  'order-checked',
+  'buyer-confirmed',
+  'seller-confirmed',
+] as const;
+export type AboveLimitReason = (typeof ABOVE_LIMIT_REASONS)[number];
+
+export const isAboveLimitReason = (value: unknown): value is AboveLimitReason =>
+  typeof value === 'string' && (ABOVE_LIMIT_REASONS as readonly string[]).includes(value);
 
 /** Our own outcome codes; payments' refusal codes are stored as given. */
 export const OUTCOME_CODES = [
@@ -76,6 +97,12 @@ export const OUTCOME_CODES = [
   'voided.access',
   'voided.account-not-ready',
   'voided.second-factor',
+  /** The Market's limit per transfer is not the one the split (or the approval) was made for. */
+  'voided.limit-changed',
+  /** The seller's payout account changed after the approval of a split. */
+  'voided.account-changed',
+  /** An earlier part of the split did not pay, so the later ones never start. */
+  'voided.split-stopped',
 ] as const;
 export type OutcomeCode = (typeof OUTCOME_CODES)[number];
 
@@ -90,6 +117,20 @@ export interface PayoutApproval {
   readonly approvedAt: Temporal.Instant;
   /** The amount the admin saw and echoed: always the transfer. */
   readonly approvedTransfer: bigint;
+}
+
+/**
+ * The part a payout is of a split: the seller is owed more than one transfer may carry, so the money
+ * goes in several payouts, one after the other, under one approval of the total.
+ */
+export interface PayoutSplit {
+  readonly id: Id<'PayoutSplit'>;
+  readonly partNo: number;
+  readonly partCount: number;
+  /** What all parts transfer together: the amount the admin approves. */
+  readonly total: bigint;
+  /** The limit per transfer the split was made for. */
+  readonly limit: bigint;
 }
 
 export interface Payout {
@@ -113,6 +154,10 @@ export interface Payout {
   readonly createdAt: Temporal.Instant;
   readonly stateChangedAt: Temporal.Instant;
   readonly version: number;
+  /** Null for a payout of one transfer within the limit. */
+  readonly split: PayoutSplit | null;
+  /** Why the admin let this one transfer go above the limit; null for every other payout. */
+  readonly aboveLimitReason: AboveLimitReason | null;
 }
 
 export interface NewPayout {
@@ -123,6 +168,8 @@ export interface NewPayout {
   readonly netted: bigint;
   readonly approvalMode: ApprovalMode;
   readonly firstPayout: boolean;
+  /** An admin decides whatever the terms say: what is left of a split that did not finish. */
+  readonly afterStoppedSplit?: boolean;
   readonly minimum: bigint;
   readonly slotAt: Temporal.Instant;
   readonly now: Temporal.Instant;
@@ -140,7 +187,8 @@ export function openPayout(input: NewPayout): Payout {
     throw new RangeError('openPayout: the amounts do not add up');
   }
   const settled = transfer === 0n;
-  const manual = !settled && (input.firstPayout || input.approvalMode === 'MANUAL');
+  const reason = approvalReasonOf(input);
+  const manual = !settled && reason !== null;
   const state: PayoutState = settled
     ? 'settled-by-netting'
     : manual
@@ -154,7 +202,7 @@ export function openPayout(input: NewPayout): Payout {
     netted: input.netted,
     transfer,
     approvalMode: manual ? 'MANUAL' : 'AUTO',
-    approvalReason: manual ? (input.firstPayout ? 'first-payout' : 'terms') : null,
+    approvalReason: manual ? reason : null,
     minimum: input.minimum,
     slotAt: input.slotAt,
     state,
@@ -166,8 +214,94 @@ export function openPayout(input: NewPayout): Payout {
     createdAt: input.now,
     stateChangedAt: input.now,
     version: 1,
+    split: null,
+    aboveLimitReason: null,
   };
 }
+
+const approvalReasonOf = (
+  input: Pick<NewPayout, 'firstPayout' | 'approvalMode' | 'afterStoppedSplit'>,
+): ApprovalReason | null =>
+  input.firstPayout
+    ? 'first-payout'
+    : input.approvalMode === 'MANUAL'
+      ? 'terms'
+      : input.afterStoppedSplit === true
+        ? 'above-limit'
+        : null;
+
+// ---------------------------------------------------------------------------------------------
+// More money than one transfer may carry
+
+export interface SplitPart {
+  readonly items: readonly PayoutItem[];
+  readonly netted: bigint;
+}
+
+/**
+ * The parts of a payout above the limit, from its items in the order they are paid (oldest first).
+ * What the seller owes is taken from the first part. A part takes the next seller order while its
+ * transfer stays within the limit; a seller order is never cut, so one worth more than the limit is
+ * a part of its own, above it.
+ */
+export function splitItems(
+  items: readonly PayoutItem[],
+  netted: bigint,
+  limit: bigint,
+): readonly SplitPart[] {
+  const parts: SplitPart[] = [];
+  let current: PayoutItem[] = [];
+  let owed = netted;
+  let transfer = -netted;
+  for (const item of items) {
+    // A part that transfers nothing yet takes the next one whatever it is worth.
+    if (transfer > 0n && transfer + item.amount > limit) {
+      parts.push({ items: current, netted: owed });
+      current = [];
+      owed = 0n;
+      transfer = 0n;
+    }
+    current.push(item);
+    transfer += item.amount;
+  }
+  if (transfer < 1n) throw new RangeError('splitItems: there is nothing to transfer');
+  parts.push({ items: current, netted: owed });
+  return parts;
+}
+
+export interface NewSplit extends Omit<NewPayout, 'id'> {
+  readonly splitId: Id<'PayoutSplit'>;
+  /** The Market's limit per transfer; what is transferred together is above it. */
+  readonly limit: bigint;
+  readonly nextId: () => Id<'Payout'>;
+}
+
+/**
+ * A payout above the limit, as its parts: the first waits for an admin, the others wait their turn.
+ * It is one part when a single seller order is worth more than the limit.
+ */
+export function openSplit(
+  input: NewSplit,
+): readonly { readonly payout: Payout; readonly items: readonly PayoutItem[] }[] {
+  const { splitId, limit, nextId, ...plan } = input;
+  const total = plan.items.reduce((sum, item) => sum + item.amount, 0n) - plan.netted;
+  if (total <= limit) throw new RangeError('openSplit: the transfer is within the limit');
+  const parts = splitItems(plan.items, plan.netted, limit);
+  const approvalReason = approvalReasonOf(plan) ?? 'above-limit';
+  return parts.map((part, index) => ({
+    items: part.items,
+    payout: {
+      ...openPayout({ ...plan, ...part, id: nextId(), approvalMode: 'MANUAL' }),
+      state: index === 0 ? 'awaiting-approval' : 'queued',
+      approvalReason,
+      split: { id: splitId, partNo: index + 1, partCount: parts.length, total, limit },
+    },
+  }));
+}
+
+/** Whether this payout is a part whose one transfer is above the limit. */
+export const isAboveLimit = (payout: Payout): boolean =>
+  payout.split !== null && payout.transfer > payout.split.limit;
 
 export type ApproveRefusal =
   | { readonly code: 'commission-payouts.payout.not-awaiting-approval' }
@@ -194,6 +328,48 @@ export function approve(
     stateChangedAt: now,
     version: payout.version + 1,
   });
+}
+
+export type ApproveSplitRefusal =
+  ApproveRefusal | { readonly code: 'commission-payouts.payout.above-limit-reason-required' };
+
+/**
+ * An admin approves a split with the total they saw. The one approval is written on every part, so
+ * each later part starts by itself. When a part is above the limit the admin says why; the reason is
+ * written on those parts only.
+ */
+export function approveSplit(
+  parts: readonly Payout[],
+  echoed: bigint,
+  reason: AboveLimitReason | null,
+  admin: Id<'Account'>,
+  now: Temporal.Instant,
+): Result<readonly Payout[], ApproveSplitRefusal> {
+  const [first, ...later] = parts;
+  if (
+    first?.split?.partNo !== 1 ||
+    first.state !== 'awaiting-approval' ||
+    parts.length !== first.split.partCount ||
+    later.some((part) => part.state !== 'queued' || part.approval !== null)
+  ) {
+    return err({ code: 'commission-payouts.payout.not-awaiting-approval' });
+  }
+  const total = parts.reduce((sum, part) => sum + part.transfer, 0n);
+  if (total !== first.split.total || echoed !== total) {
+    return err({ code: 'commission-payouts.payout.amount-changed' });
+  }
+  if (reason === null && parts.some(isAboveLimit)) {
+    return err({ code: 'commission-payouts.payout.above-limit-reason-required' });
+  }
+  return ok(
+    parts.map((part) => ({
+      ...part,
+      ...(part === first ? { state: 'approved' as const, stateChangedAt: now } : {}),
+      approval: { approvedBy: admin, approvedAt: now, approvedTransfer: part.transfer },
+      aboveLimitReason: isAboveLimit(part) ? reason : null,
+      version: part.version + 1,
+    })),
+  );
 }
 
 /** The payout in `to`, with `patch` applied; throws on a transition the machine does not have. */
@@ -230,9 +406,9 @@ export const isBlockReason = (value: unknown): value is BlockReason =>
   typeof value === 'string' && (BLOCK_REASONS as readonly string[]).includes(value);
 
 /**
- * What a seller is shown for a definite refusal of payments (the codes as given, Ali PC). Only the
- * two the seller can act on are specific; every other refusal is the platform's to sort out and
- * reads as a pause.
+ * What a seller is shown for a definite refusal of payments (the codes as given, Ali PC). Two the
+ * seller can act on are specific; an amount above the limit waits for an admin; every other refusal
+ * is the platform's to sort out and reads as a pause.
  */
 export function blockReasonOfRefusal(code: string): BlockReason {
   switch (code) {
@@ -240,6 +416,8 @@ export function blockReasonOfRefusal(code: string): BlockReason {
       return 'account-not-ready';
     case 'payments.transfer.cooling-off':
       return 'cooling-off';
+    case 'payments.transfer.amount-out-of-range':
+      return 'awaiting-approval';
     default:
       return 'payouts-paused';
   }

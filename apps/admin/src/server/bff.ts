@@ -5083,7 +5083,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'commission-payouts/admin/payouts': {
     view: /^(all|awaiting-approval|sending|paid|failed|not-sent)$/,
     status:
-      /^(pending|awaiting-approval|approved|instructing|instructed|paid|failed|not-sent|voided|settled-by-netting)$/,
+      /^(pending|awaiting-approval|queued|approved|instructing|instructed|paid|failed|not-sent|voided|settled-by-netting)$/,
     q: UUID,
     sellerId: UUID,
     approvalMode: /^(AUTO|MANUAL)$/,
@@ -5104,12 +5104,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'commission-payouts/admin/payouts/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(gross|netted|approval-mode|approval-reason|slot|state-changed|outcome|seller-id)(,(gross|netted|approval-mode|approval-reason|slot|state-changed|outcome|seller-id)){0,7}$/,
+      /^(gross|netted|approval-mode|approval-reason|slot|state-changed|outcome|seller-id|part)(,(gross|netted|approval-mode|approval-reason|slot|state-changed|outcome|seller-id|part)){0,8}$/,
     // At most 200 payout ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(all|awaiting-approval|sending|paid|failed|not-sent)$/,
     status:
-      /^(pending|awaiting-approval|approved|instructing|instructed|paid|failed|not-sent|voided|settled-by-netting)$/,
+      /^(pending|awaiting-approval|queued|approved|instructing|instructed|paid|failed|not-sent|voided|settled-by-netting)$/,
     q: UUID,
     sellerId: UUID,
     approvalMode: /^(AUTO|MANUAL)$/,

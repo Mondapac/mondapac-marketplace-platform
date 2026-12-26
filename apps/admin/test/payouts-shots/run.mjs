@@ -37,11 +37,13 @@ const ALL = [
   'approve',
   'approve-typed',
   'approve-blocked',
+  'approve-parts',
+  'detail',
   'filters-open',
   'chips',
 ];
 // ONLY=filters-open,chips retakes just those states; WIDTHS=1280,375 just those widths.
-const only = process.env.ONLY ? process.env.ONLY.split(',') : ALL.slice(0, 5);
+const only = process.env.ONLY ? process.env.ONLY.split(',') : ALL.slice(0, 7);
 const widths = process.env.WIDTHS ? process.env.WIDTHS.split(',').map(Number) : [1280, 768, 375];
 /** Sets one condition in the open filter panel, adding a row after the ones already there. */
 async function setCondition(dialog, field, value, first) {
@@ -58,22 +60,23 @@ for (const scheme of ['light', 'dark']) {
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(`http://127.0.0.1:${port}/${name === 'detail' ? '?detail' : ''}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('table').waitFor();
+      await page.getByRole('table').first().waitFor();
       if (name === 'hold') {
         await page.getByRole('button', { name: /^Actions for payout 00000100/ }).click();
         await page.getByRole('menuitem', { name: 'Hold payouts…' }).click();
         await page.getByRole('dialog').waitFor();
       }
       if (name.startsWith('approve')) {
-        const ref = name === 'approve-blocked' ? '00000101' : '00000100';
+        const ref =
+          { 'approve-blocked': '00000101', 'approve-parts': '00000106' }[name] ?? '00000100';
         await page.getByRole('button', { name: new RegExp(`^Actions for payout ${ref}`) }).click();
         await page.getByRole('menuitem', { name: 'Approve…' }).click();
-        await page.getByRole('dialog').getByText('Transfer', { exact: true }).waitFor();
+        await page.getByRole('dialog').getByText('Payout account', { exact: true }).waitFor();
         if (name === 'approve-typed') {
           await page.getByLabel(`Type ${ref} to confirm`).fill(ref);
         }

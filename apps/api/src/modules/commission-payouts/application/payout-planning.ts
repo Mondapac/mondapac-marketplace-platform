@@ -14,7 +14,7 @@ export const HOLDS_READ_LIMIT = 1000;
 /** The part of a seller's position the planner needs, read through the caller's open unit. */
 export interface SellerPlan {
   readonly plan: PlannerResult;
-  /** The seller orders counted in `plan.eligible`, with what each is worth. */
+  /** The seller orders counted in `plan.eligible`, with what each is worth; the oldest first. */
   readonly items: readonly PayoutItem[];
   /** Whether the seller has ever been paid (a PAID payout). */
   readonly hasPaid: boolean;
@@ -74,6 +74,12 @@ export async function planSeller(
     plan,
     items: candidates
       .filter(({ sellerOrderId }) => counted.has(sellerOrderId))
+      .sort(
+        (a, b) =>
+          eligibleAt.get(a.sellerOrderId)!.epochMilliseconds -
+            eligibleAt.get(b.sellerOrderId)!.epochMilliseconds ||
+          (a.sellerOrderId < b.sellerOrderId ? -1 : 1),
+      )
       .map(({ sellerOrderId, net }) => ({ sellerOrderId, amount: net })),
     hasPaid: position.hasPaid,
     receivable,

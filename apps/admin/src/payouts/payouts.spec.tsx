@@ -10,7 +10,7 @@ import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { ApproveDialog } from './approve-dialog.tsx';
 import { PayoutDetailView } from './payout-detail.tsx';
-import { type PayoutDetail, type PayoutRow } from './types.ts';
+import { type PayoutDetail, type PayoutPart, type PayoutRow } from './types.ts';
 
 const call = vi.mocked(callApi);
 const ZONE = 'Australia/Brisbane';
@@ -38,6 +38,7 @@ const row = (over: Partial<PayoutRow> = {}): PayoutRow => ({
   outcomeCode: null,
   createdAt: '2026-10-28T23:00:00.000Z',
   stateChangedAt: '2026-10-28T23:00:00.000Z',
+  split: null,
   ...over,
 });
 const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
@@ -49,6 +50,8 @@ const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   ],
   accountReadiness: 'ready',
   lastBankChangeAt: '2026-09-01T02:00:00.000Z',
+  bankChangeKnown: true,
+  parts: [],
   limits: {
     perTransfer: aud('500000'),
     todayTotal: aud('1500000'),
@@ -58,6 +61,38 @@ const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   },
   ...over,
 });
+const PART_2 = '0190a000-0000-7000-8000-0000000000a2';
+const part = (over: Partial<PayoutPart> = {}): PayoutPart => ({
+  payoutId: PAYOUT,
+  partNo: 1,
+  state: 'awaiting-approval',
+  transfer: aud('480000'),
+  orderCount: 3,
+  aboveLimit: false,
+  aboveLimitReason: null,
+  ...over,
+});
+/** The first part of A$12,000 in two transfers; the second is one order, above the limit if asked. */
+const splitDetail = (aboveLimit: boolean, over: Partial<PayoutDetail> = {}) =>
+  detail({
+    approvalReason: 'above-limit',
+    gross: aud('480000'),
+    netted: aud('0'),
+    transfer: aud('480000'),
+    split: { partNo: 1, partCount: 2, total: aud('1200000') },
+    parts: [
+      part(),
+      part({
+        payoutId: PART_2,
+        partNo: 2,
+        state: 'queued',
+        transfer: aud('720000'),
+        orderCount: 1,
+        aboveLimit,
+      }),
+    ],
+    ...over,
+  });
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
 const refuse = (status: number, code: string, details?: object) => ({
   ok: false as const,
@@ -241,7 +276,81 @@ describe('approve dialog', () => {
     expect(within(dialog).getByRole('button', { name: 'Approve $310.00' })).toBeTruthy();
   });
 
-  it('has no approve button when the account is not ready, or the transfer is above the limit', async () => {
+  it('approves all parts together for their total', async () => {
+    const dialog = await open(splitDetail(false));
+    expect(within(dialog).getByText('It is above the limit per transfer')).toBeTruthy();
+    expect(within(dialog).getByText('$12,000.00 in 2 transfers')).toBeTruthy();
+    const parts = within(dialog).getByRole('table', { name: 'Parts of this payout' });
+    expect(within(parts).getByText('Part 2 of 2')).toBeTruthy();
+    expect(within(parts).getByText('$7,200.00')).toBeTruthy();
+    // No link: a click must not leave an approval half way.
+    expect(within(parts).queryByRole('link')).toBeNull();
+    expect(within(dialog).queryByLabelText('What did you check?')).toBeNull();
+    call.mockResolvedValueOnce(refuse(409, 'commission-payouts.payout.amount-changed'));
+    confirmRef(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve $12,000.00' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenLastCalledWith(
+        'POST',
+        `commission-payouts/admin/payouts/${PAYOUT}/approve`,
+        { amountMinor: '1200000' },
+        'csrf-1',
+      ),
+    );
+  });
+
+  it('needs a reason when one order is above the limit, and says when it is not permitted', async () => {
+    const dialog = await open(splitDetail(true));
+    expect(within(dialog).getByText(/^One seller order is worth more than the limit/)).toBeTruthy();
+    const approve = within(dialog).getByRole('button', { name: 'Approve $12,000.00' });
+    confirmRef(dialog);
+    expect(approve.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText('What did you check?'), {
+      target: { value: 'buyer-confirmed' },
+    });
+    expect(approve.hasAttribute('disabled')).toBe(false);
+    call.mockResolvedValueOnce(refuse(403, 'commission-payouts.payout.above-limit-not-allowed'));
+    fireEvent.click(approve);
+    await waitFor(() =>
+      expect(call).toHaveBeenLastCalledWith(
+        'POST',
+        `commission-payouts/admin/payouts/${PAYOUT}/approve`,
+        { amountMinor: '1200000', aboveLimitReason: 'buyer-confirmed' },
+        'csrf-1',
+      ),
+    );
+    expect(await within(dialog).findByText(/may not send a transfer above the limit/)).toBeTruthy();
+  });
+
+  it('gives the two-step code for the payout, amount and reason the refusal names', async () => {
+    const dialog = await open(splitDetail(false));
+    const subject = `${PAYOUT}:1200000:none`;
+    call.mockResolvedValueOnce(
+      refuse(403, 'second-factor.required', {
+        actionKey: 'commission-payouts.payout.approve',
+        subject,
+      }),
+    );
+    confirmRef(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve $12,000.00' }));
+    await screen.findByText(/approve a payout/);
+    const stepUp = screen.getAllByRole('dialog').find((d) => d !== dialog)!;
+    call
+      .mockResolvedValueOnce(ok({}))
+      .mockResolvedValueOnce(refuse(409, 'commission-payouts.payout.amount-changed'));
+    const digit = within(stepUp).getByRole('textbox', { name: 'Digit 1 of 6' });
+    fireEvent.paste(digit, { clipboardData: { getData: () => '123456' } });
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'identity/admin/step-up/verify',
+        { actionKey: 'commission-payouts.payout.approve', code: '123456', subject },
+        'csrf-1',
+      ),
+    );
+  });
+
+  it('has no approve button when the account is not ready, or a single transfer is above the limit', async () => {
     const dialog = await open(detail({ accountReadiness: 'not-ready' }));
     expect(within(dialog).getByText(/payout account is not ready/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /^Approve/ })).toBeNull();
@@ -277,7 +386,7 @@ describe('approve dialog', () => {
     expect(await screen.findByText('The payout could not be loaded. Try again.')).toBeTruthy();
     call.mockResolvedValueOnce(ok(detail({ lastBankChangeAt: null })));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('Not on record yet')).toBeTruthy();
+    expect(await screen.findByText('No change on record')).toBeTruthy();
   });
 });
 
@@ -321,6 +430,58 @@ describe('payout detail', () => {
     );
     expect(screen.getByText('You')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+  });
+
+  it('shows the parts of a payout, with a link to every other one', () => {
+    mount(splitDetail(true));
+    expect(screen.getByText('Part 1 of 2, $12,000.00 in all')).toBeTruthy();
+    const parts = screen.getByRole('table', { name: 'Parts of this payout' });
+    expect(within(parts).getByText('This payout')).toBeTruthy();
+    expect(within(parts).getByText('Above the limit')).toBeTruthy();
+    expect(within(parts).getAllByRole('link')).toHaveLength(1);
+    expect(within(parts).getByRole('link', { name: 'Part 2 of 2' }).getAttribute('href')).toBe(
+      `/payouts/${PART_2}`,
+    );
+    expect(screen.getByRole('button', { name: 'Approve $12,000.00' })).toBeTruthy();
+  });
+
+  it('sends the admin of a later part to part 1, and names what was checked once approved', () => {
+    const second = {
+      payoutId: PART_2,
+      transfer: aud('720000'),
+      split: { partNo: 2, partCount: 2, total: aud('1200000') },
+    };
+    mount(splitDetail(true, { ...second, state: 'queued' }));
+    expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
+    expect(screen.getByText('It is approved together with part 1.')).toBeTruthy();
+    cleanup();
+    mount(
+      splitDetail(true, {
+        ...second,
+        state: 'queued',
+        approval: {
+          approvedBy: ME,
+          approvedAt: '2026-10-29T00:01:00.000Z',
+          approvedTransfer: aud('720000'),
+        },
+        parts: [
+          part({ state: 'instructing' }),
+          part({
+            payoutId: PART_2,
+            partNo: 2,
+            state: 'queued',
+            aboveLimit: true,
+            aboveLimitReason: 'order-checked',
+          }),
+        ],
+      }),
+    );
+    expect(screen.getByText('I checked the order, its items and its delivery')).toBeTruthy();
+  });
+
+  it('does not say "no change" when the last bank change is not known', () => {
+    mount(detail({ lastBankChangeAt: null, bankChangeKnown: false }));
+    expect(screen.getByText(/^Not known right now/)).toBeTruthy();
   });
 
   it('has no approve button without the permission', () => {

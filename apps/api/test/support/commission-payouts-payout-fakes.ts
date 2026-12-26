@@ -1,4 +1,5 @@
-import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { LedgerRepository } from '../../src/modules/commission-payouts/application/ports/ledger.repository';
 import type {
   AbandonAnswer,
@@ -6,6 +7,7 @@ import type {
   PaymentsPayouts,
   PayoutPolicy,
   PayoutPrerequisites,
+  PermitAnswer,
   SellerPayoutAccess,
   SellerZone,
   TransferLookup,
@@ -20,9 +22,12 @@ import {
   canTransition,
   COUNTED_STATES,
   FREEING_STATES,
+  isAboveLimit,
   LIVE_STATES,
+  type AboveLimitReason,
   type Payout,
   type PayoutItem,
+  type PayoutSplit,
   type PayoutState,
 } from '../../src/modules/commission-payouts/domain/payout';
 
@@ -73,12 +78,56 @@ export class MemoryPayouts implements PayoutRepository {
       )?.[1] ?? null,
     );
   }
+  private of(market: MarketContext, sellerId: Id<'Seller'>): Payout[] {
+    return [...this.rows.entries()]
+      .filter(([k, row]) => inMarket(market, k) && row.sellerId === sellerId)
+      .map(([, row]) => row);
+  }
   findLive(market: MarketContext, sellerId: Id<'Seller'>) {
+    const rows = this.of(market, sellerId);
+    const queued = rows
+      .filter((row) => row.state === 'queued')
+      .sort((a, b) => a.split!.partNo - b.split!.partNo);
     return Promise.resolve(
-      [...this.rows.entries()].find(
-        ([k, row]) =>
-          inMarket(market, k) && row.sellerId === sellerId && LIVE_STATES.includes(row.state),
-      )?.[1] ?? null,
+      rows.find((row) => LIVE_STATES.includes(row.state)) ?? queued[0] ?? null,
+    );
+  }
+  findSplit(market: MarketContext, splitId: PayoutSplit['id']) {
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(([k, row]) => inMarket(market, k) && row.split?.id === splitId)
+        .sort(([, a], [, b]) => a.split!.partNo - b.split!.partNo)
+        .map(([k, payout]) => ({ payout, items: this.itemRows.get(k) ?? [] })),
+    );
+  }
+  hasStoppedSplit(market: MarketContext, sellerId: Id<'Seller'>) {
+    const rows = this.of(market, sellerId);
+    const createdAt = (row: Payout) => row.createdAt.epochMilliseconds;
+    const latest = rows
+      .filter((row) => row.split !== null)
+      .sort((a, b) => createdAt(b) - createdAt(a))[0];
+    if (latest === undefined) return Promise.resolve(false);
+    const parts = rows.filter((row) => row.split?.id === latest.split!.id);
+    return Promise.resolve(
+      parts.some((row) => row.state !== 'paid') &&
+        !rows.some(
+          (row) =>
+            row.state === 'paid' && row.approval !== null && createdAt(row) > createdAt(latest),
+        ),
+    );
+  }
+  listVoidedAboveLimit(market: MarketContext, since: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(
+          ([k, row]) =>
+            inMarket(market, k) &&
+            row.state === 'voided' &&
+            isAboveLimit(row) &&
+            row.createdAt.epochMilliseconds >= since.epochMilliseconds,
+        )
+        .map(([, row]) => row.id)
+        .slice(0, limit),
     );
   }
   change(market: MarketContext, before: Payout, after: Payout) {
@@ -247,11 +296,23 @@ export interface InstructCall {
   readonly currency: string;
 }
 
+export interface PermitCall extends InstructCall {
+  readonly reason: AboveLimitReason;
+  readonly proofSubject: string;
+}
+
 /** payments as the payout code sees it: ready accounts, a scripted answer to each call, a log. */
 export class ScriptedPayments implements PaymentsPayouts {
   readonly ready = new Set<string>();
   readonly instructed: InstructCall[] = [];
   readonly abandoned: string[] = [];
+  readonly permitted: PermitCall[] = [];
+  permitAnswer: PermitAnswer | 'unavailable' = { kind: 'granted' };
+  /** Runs in each permit call: a test moves the world between the permit and the approval. */
+  onPermit: (() => void) | null = null;
+  /** When each seller's payout account last changed. */
+  readonly accountChanges = new Map<string, Temporal.Instant>();
+  accountChangeUnavailable = false;
   readonly transfers = new Map<string, TransferLookup>();
   unavailable = false;
   instructAnswer: InstructAnswer | 'unavailable' = { kind: 'accepted', transferExecutionId: '' };
@@ -273,6 +334,20 @@ export class ScriptedPayments implements PaymentsPayouts {
       currency: request.currency,
     });
     return Promise.resolve(this.instructAnswer);
+  }
+  permitAboveLimit(_context: CallContext, request: PermitCall) {
+    this.permitted.push({ ...request });
+    this.onPermit?.();
+    return Promise.resolve(this.permitAnswer);
+  }
+  accountChangedSince(_context: CallContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    if (this.accountChangeUnavailable) return Promise.resolve('unavailable' as const);
+    const at = this.accountChanges.get(sellerId);
+    return Promise.resolve(at !== undefined && Temporal.Instant.compare(at, since) > 0);
+  }
+  lastAccountChange(_context: CallContext, sellerId: Id<'Seller'>) {
+    if (this.accountChangeUnavailable) return Promise.resolve('unavailable' as const);
+    return Promise.resolve(this.accountChanges.get(sellerId) ?? null);
   }
   lookup(_context: CallContext, instructionKeys: readonly string[]) {
     if (this.lookupUnavailable) return Promise.resolve('unavailable' as const);
@@ -299,11 +374,13 @@ export class FixedPayoutPolicy implements PayoutPolicy {
   constructor(
     private readonly zones: Readonly<Record<string, string>>,
     private readonly currencies: Readonly<Record<string, string>>,
-    readonly maxTransferMinor = 500_000n,
+    /** Null: the Market's payments config cannot be read. */
+    public maxTransferMinor: bigint | null = 500_000n,
     readonly dailyAlertMinor = 2_000_000n,
     readonly sendLeaseSeconds = 60,
   ) {}
   limits(market: MarketContext) {
+    if (this.maxTransferMinor === null) return null;
     return {
       maxTransferMinor: this.maxTransferMinor,
       dailyAlertMinor: this.dailyAlertMinor,

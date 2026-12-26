@@ -17,19 +17,15 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
+import { outcomeKeyOf } from './outcome.ts';
+import { PayoutParts } from './payout-parts.tsx';
 import { StateBadge } from './state-badge.tsx';
-import { type PayoutDetail, type PayoutMoney } from './types.ts';
-
-const OUTCOMES = [
-  'payout-unwound',
-  'transfer-failed',
-  'transfer-refused',
-  'voided.hold',
-  'voided.amount-changed',
-  'voided.access',
-  'voided.account-not-ready',
-  'voided.second-factor',
-] as const;
+import {
+  ABOVE_LIMIT_REASONS,
+  approvalAmountOf,
+  type PayoutDetail,
+  type PayoutMoney,
+} from './types.ts';
 
 /**
  * One payout for an admin: the summary, the account and the limits an approver needs, the
@@ -84,13 +80,18 @@ export function PayoutDetailView({
     void refresh().then((ok) => setNotice(ok ? 'approved' : 'stale'));
   }
 
+  const outcomeKey = detail.outcomeCode === null ? null : outcomeKeyOf(detail.outcomeCode);
   const outcome =
     detail.outcomeCode === null
       ? null
-      : (OUTCOMES as readonly string[]).includes(detail.outcomeCode)
-        ? // Keys cannot hold a dot: `voided.hold` is `voided-hold`.
-          t(`outcome.${detail.outcomeCode.replace('.', '-')}` as 'outcome.payout-unwound')
-        : t('outcome.refused', { code: detail.outcomeCode });
+      : outcomeKey === null
+        ? t('outcome.refused', { code: detail.outcomeCode })
+        : t(`outcome.${outcomeKey}`);
+  const { split } = detail;
+  const aboveLimitReason = ABOVE_LIMIT_REASONS.find(
+    (code) =>
+      code === detail.parts.find((part) => part.payoutId === detail.payoutId)?.aboveLimitReason,
+  );
 
   const summary: DataListRow[] = [
     {
@@ -105,6 +106,18 @@ export function PayoutDetailView({
     { label: t('summary.gross'), value: money(detail.gross) },
     { label: t('summary.netted'), value: money(detail.netted) },
     { label: t('summary.transfer'), value: money(detail.transfer) },
+    ...(split === null
+      ? []
+      : [
+          {
+            label: t('summary.part'),
+            value: t('parts.of-total', {
+              no: split.partNo,
+              count: split.partCount,
+              total: money(split.total),
+            }),
+          },
+        ]),
     {
       label: t('summary.approval'),
       value:
@@ -124,9 +137,11 @@ export function PayoutDetailView({
     {
       label: t('account.bank-changed'),
       value:
-        detail.lastBankChangeAt === null
-          ? t('account.bank-changed-none')
-          : when(detail.lastBankChangeAt),
+        detail.lastBankChangeAt !== null
+          ? when(detail.lastBankChangeAt)
+          : t(
+              detail.bankChangeKnown ? 'account.bank-changed-none' : 'account.bank-changed-unknown',
+            ),
     },
     ...(limits === null
       ? []
@@ -170,7 +185,7 @@ export function PayoutDetailView({
                 setOpen(true);
               }}
             >
-              {t('approve-action', { amount: money(detail.transfer) })}
+              {t('approve-action', { amount: money(approvalAmountOf(detail)) })}
             </Button>
           </div>
         ) : null}
@@ -181,7 +196,15 @@ export function PayoutDetailView({
         </Card>
         <Card title={t('approval.title')}>
           {approval === null ? (
-            <p className="text-fg-muted">{t(waiting ? 'approval.waiting' : 'approval.none')}</p>
+            <p className="text-fg-muted">
+              {t(
+                waiting
+                  ? 'approval.waiting'
+                  : detail.state === 'queued'
+                    ? 'approval.queued'
+                    : 'approval.none',
+              )}
+            </p>
           ) : (
             <DataList
               missing="-"
@@ -195,11 +218,25 @@ export function PayoutDetailView({
                 },
                 { label: t('approval.at'), value: when(approval.approvedAt) },
                 { label: t('approval.amount'), value: money(approval.approvedTransfer) },
+                ...(aboveLimitReason === undefined
+                  ? []
+                  : [
+                      {
+                        label: t('approval.above-limit-reason'),
+                        value: t(`approve.reason.${aboveLimitReason}`),
+                      },
+                    ]),
               ]}
             />
           )}
         </Card>
       </div>
+      {detail.parts.length === 0 ? null : (
+        <Card title={t('parts.title')}>
+          <p className="text-sm text-fg-muted">{t('parts.note')}</p>
+          <PayoutParts parts={detail.parts} currentId={detail.payoutId} />
+        </Card>
+      )}
       <Card title={t('items.title')}>
         <p className="text-sm text-fg-muted">{t('items.note')}</p>
         {detail.items.length === 0 ? (

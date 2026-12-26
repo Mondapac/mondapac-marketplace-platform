@@ -874,6 +874,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'abandoned_at',
+        'above_limit_reason',
         'approved_at',
         'approved_by',
         'approved_transfer_minor',
@@ -2837,6 +2838,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // Accounting 0.4: an admin's permit for one transfer above the limit; insert-only (a trigger too).
+    'payments.transfer_permits': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.stripe_events': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_attempt_at', 'outcome', 'processed_at'],

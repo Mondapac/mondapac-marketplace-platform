@@ -29,7 +29,16 @@ export type StepUpRefusal =
  * same proof in the application layer.
  */
 export interface StepUpCheck {
-  check(context: CallContext, actionKey: string): Promise<Result<void, StepUpRefusal>>;
+  /**
+   * `subject` is for a use case that asks about an action declared `subjectBound`: only a proof
+   * given for that same subject counts. The proof is not spent ({@link StepUpProofConsumer} does).
+   * Without it such an action answers `access.unavailable`, as does a subject for any other one.
+   */
+  check(
+    context: CallContext,
+    actionKey: string,
+    subject?: string,
+  ): Promise<Result<void, StepUpRefusal>>;
 }
 
 /** What a consumed proof was: the session it belonged to and when its code was verified. */

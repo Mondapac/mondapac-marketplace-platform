@@ -2,6 +2,7 @@ import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { TERMS_CHANGE_REASONS } from './payout-terms';
 import { HOLD_REASONS, RELEASE_REASONS } from './payout-hold';
 import type { RewardCloseReason, RewardSourcePart } from './commission-reward';
+import { ABOVE_LIMIT_REASONS, APPROVAL_REASONS } from './payout';
 import { DECISION_BEARERS, DECISION_REASON_CODES } from './dispute';
 
 // The audited actions of commission-payouts (Phase 5 package 5), registered at boot with
@@ -170,6 +171,9 @@ export const DisputeDecided = defineAuditAction({
 /** The audit target type of a payout. */
 export const PAYOUT_TARGET = 'commission-payouts.payout';
 
+/** How many parts of a split one audit row lists (its size limit); `partCount` is always the number. */
+export const MAX_AUDITED_PARTS = 24;
+
 /**
  * An admin approved a payout that waited for it (package 6d), with the transfer amount they saw:
  * the approval binds that amount. Nothing is transferred in the admin's request; the worker
@@ -183,8 +187,45 @@ export const PayoutApproved = defineAuditAction({
   after: {
     sellerId: auditField.id(),
     state: auditField.enumOf(['approved'] as const),
+    /** What the admin approved: the transfer, or the total of all parts of a split. */
     transfer: auditField.money(),
-    approvalReason: auditField.enumOf(['first-payout', 'terms'] as const),
+    approvalReason: auditField.enumOf(APPROVAL_REASONS),
+    /** When the two-step code of this approval was verified. */
+    stepUpVerifiedAt: auditField.instant(),
+    splitId: auditField.optional(auditField.id()),
+    limit: auditField.optional(auditField.money()),
+    aboveLimitReason: auditField.optional(auditField.enumOf(ABOVE_LIMIT_REASONS)),
+    /** How many parts the approval covers, and of the first ones each payout. */
+    partCount: auditField.optional(auditField.integer()),
+    partIds: auditField.listOf(auditField.id(), MAX_AUDITED_PARTS),
+    partAmounts: auditField.listOf(auditField.money(), MAX_AUDITED_PARTS),
+  },
+});
+
+/** The part before was paid, so the next part of an approved split starts (accounting 0.4). */
+export const PayoutPartReleased = defineAuditAction({
+  action: 'commission-payouts.payout-part.released',
+  targetType: PAYOUT_TARGET,
+  actors: ['system'],
+  after: {
+    sellerId: auditField.id(),
+    splitId: auditField.id(),
+    partNo: auditField.integer(),
+    afterPayoutId: auditField.id(),
+  },
+});
+
+/** A part of a split ended without paying: the parts after it never start. */
+export const PayoutSplitStopped = defineAuditAction({
+  action: 'commission-payouts.payout-split.stopped',
+  targetType: PAYOUT_TARGET,
+  actors: ['system'],
+  after: {
+    sellerId: auditField.id(),
+    splitId: auditField.id(),
+    partNo: auditField.integer(),
+    state: auditField.enumOf(['voided', 'not-sent', 'failed'] as const),
+    partsVoided: auditField.integer(),
   },
 });
 
@@ -253,6 +294,8 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   PayoutHoldReleased,
   DisputeDecided,
   PayoutApproved,
+  PayoutPartReleased,
+  PayoutSplitStopped,
   CommissionRewardGranted,
   CommissionRewardsClosed,
 ] as const;

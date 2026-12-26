@@ -9,6 +9,9 @@ describe('approveProblemOf', () => {
     [409, 'commission-payouts.payout.amount-changed', 'amount-changed'],
     [409, 'commission-payouts.payout.not-awaiting-approval', 'not-awaiting'],
     [404, 'commission-payouts.payout-not-found', 'not-found'],
+    [409, 'commission-payouts.payout.above-limit-reason-required', 'reason-required'],
+    [403, 'commission-payouts.payout.above-limit-not-allowed', 'above-limit-denied'],
+    [409, 'commission-payouts.payout.account-not-ready', 'account-not-ready'],
     [403, 'access.denied', 'denied'],
     [403, 'request.csrf', 'session'],
     [429, 'request.throttled', 'throttled'],
@@ -24,6 +27,11 @@ describe('approveProblemOf', () => {
   });
 
   it('marks only the problems that leave the screen out of date as stale', () => {
-    expect(STALE_PROBLEMS).toEqual(['amount-changed', 'not-awaiting', 'not-found']);
+    expect(STALE_PROBLEMS).toEqual([
+      'amount-changed',
+      'not-awaiting',
+      'not-found',
+      'reason-required',
+    ]);
   });
 });

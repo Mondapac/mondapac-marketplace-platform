@@ -1,10 +1,15 @@
 import { money } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
-import type { PaymentsFacade } from '../../payments';
+import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import type {
+  PaymentsAccountMatchFacade,
+  PaymentsFacade,
+  PaymentsTransferPermitFacade,
+} from '../../payments';
 import type {
   AbandonAnswer,
   InstructAnswer,
   PaymentsPayouts,
+  PermitAnswer,
   TransferLookup,
 } from '../application/ports/payout-gateways';
 
@@ -13,7 +18,46 @@ import type {
  * and any refusal of the call itself are `unavailable`: an unknown outcome, never "not sent".
  */
 export class PaymentsFacadePayouts implements PaymentsPayouts {
-  constructor(private readonly payments: PaymentsFacade) {}
+  constructor(
+    private readonly payments: PaymentsFacade,
+    private readonly permits: PaymentsTransferPermitFacade,
+    private readonly accounts: Pick<PaymentsAccountMatchFacade, 'payoutAccountChange'>,
+  ) {}
+
+  async permitAboveLimit(
+    context: CallContext,
+    request: Parameters<PaymentsPayouts['permitAboveLimit']>[1],
+  ): Promise<PermitAnswer | 'unavailable'> {
+    const result = await this.permits.permitAboveLimit(context, {
+      instructionKey: request.instructionKey,
+      sellerId: request.sellerId,
+      amount: money(request.amountMinor, request.currency),
+      reason: request.reason,
+      proofSubject: request.proofSubject,
+    });
+    if (result.ok) return { kind: 'granted' };
+    switch (result.error.code) {
+      case 'second-factor.required':
+      case 'second-factor.enrolment-required':
+        return { kind: 'step-up', code: result.error.code };
+      case 'payments.transfer.account-not-ready':
+        return { kind: 'account-not-ready' };
+      case 'access.denied':
+        return { kind: 'not-allowed' };
+      default:
+        return 'unavailable';
+    }
+  }
+
+  async accountChangedSince(context: CallContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    const result = await this.accounts.payoutAccountChange(context, sellerId, since);
+    return result.ok ? result.value.changed : ('unavailable' as const);
+  }
+
+  async lastAccountChange(context: CallContext, sellerId: Id<'Seller'>) {
+    const result = await this.permits.lastPayoutAccountChange(context, sellerId);
+    return result.ok ? result.value : ('unavailable' as const);
+  }
 
   async readiness(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
     const result = await this.payments.payoutReadiness(context, sellerIds);

@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { Payout, PayoutItem, PayoutState } from '../../domain/payout';
+import type { Payout, PayoutItem, PayoutSplit, PayoutState } from '../../domain/payout';
 
 /** A payout with the seller orders it takes. */
 export interface PayoutWithItems {
@@ -44,12 +44,31 @@ export interface PayoutRepository {
     transferExecutionId: string,
   ): Promise<Payout | null>;
 
-  /** The seller's live payout (pending, awaiting approval, approved or instructing), if any. */
+  /**
+   * The payout that keeps a new one out: the seller's live one (pending, awaiting approval, approved
+   * or instructing), else the next queued part of a split, else null.
+   */
   findLive(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
+
+  /** Every part of a split with its seller orders, by part number. */
+  findSplit(market: MarketContext, splitId: PayoutSplit['id']): Promise<readonly PayoutWithItems[]>;
+
+  /**
+   * Whether the seller's latest split did not end with every part paid, and no payout an admin
+   * approved has been paid since: what is left of it is never paid without an admin.
+   */
+  hasStoppedSplit(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
+
+  /** Voided parts above the limit since `since`, newest first: payments must never send them. */
+  listVoidedAboveLimit(
+    market: MarketContext,
+    since: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly Id<'Payout'>[]>;
 
   /**
    * Writes the change from `before` to `after` if the stored row is still `before` (state and
-   * version): the state, the approval, the transfer id, the outcome and the clocks. False when it
+   * version): the state, the approval with its reason, the transfer id, the outcome and the clocks. False when it
    * moved meanwhile. The database refuses a transition the state machine does not have.
    */
   change(market: MarketContext, before: Payout, after: Payout): Promise<boolean>;

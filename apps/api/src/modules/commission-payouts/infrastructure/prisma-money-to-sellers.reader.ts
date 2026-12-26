@@ -1,8 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { MoneyToSellersReader, PayoutSum } from '../application/ports/money-to-sellers.reader';
 import { PAYOUT_VIEW_STATES } from '../domain/admin-payout-list';
+import { inListedStates } from './prisma-admin-payout-list.reader';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -19,7 +21,7 @@ export class PrismaMoneyToSellersReader implements MoneyToSellersReader {
   constructor(private readonly prisma: PrismaService) {}
 
   onItsWay(market: MarketContext, currency: string): Promise<PayoutSum> {
-    return this.sum(market, { currency, state: { in: [...PAYOUT_VIEW_STATES.sending] } });
+    return this.sum(market, { currency, ...inListedStates(PAYOUT_VIEW_STATES.sending) });
   }
 
   paidSince(market: MarketContext, currency: string, since: Temporal.Instant): Promise<PayoutSum> {
@@ -69,11 +71,7 @@ export class PrismaMoneyToSellersReader implements MoneyToSellersReader {
 
   private async sum(
     market: MarketContext,
-    where: {
-      readonly currency: string;
-      readonly state: { readonly in: string[] };
-      readonly stateChangedAt?: { readonly gte: Date };
-    },
+    where: Prisma.CommissionPayoutsPayoutWhereInput & { readonly currency: string },
   ): Promise<PayoutSum> {
     const found = await this.prisma.tx(market).commissionPayoutsPayout.aggregate({
       where: { marketId: market.marketId, ...where },

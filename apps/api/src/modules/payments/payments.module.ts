@@ -22,6 +22,7 @@ import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   registerPermissions,
   registerStepUpActions,
+  STEP_UP_CHECK,
   STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type UseCaseGate,
@@ -79,6 +80,16 @@ import { OpenPayoutAccountLink } from './application/use-cases/open-payout-accou
 import { OrderDisputeFactsQuery } from './application/use-cases/order-dispute-facts.use-case';
 import { OrderFeeFactsQuery } from './application/use-cases/order-fee-facts.use-case';
 import { PayoutReadinessQuery } from './application/use-cases/payout-readiness.use-case';
+import { LastPayoutAccountChange } from './application/use-cases/last-payout-account-change.use-case';
+import {
+  PermitTransferAboveLimit,
+  type PermitTransferDependencies,
+} from './application/use-cases/permit-transfer-above-limit.use-case';
+import { TRANSFER_PERMIT_STORE } from './application/ports/transfer-permit-store';
+import {
+  PAYMENTS_TRANSFER_PERMIT_FACADE,
+  type PaymentsTransferPermitFacade,
+} from './contracts/payments-transfer-permit.facade';
 import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
@@ -127,6 +138,7 @@ const PORTS: readonly [keyof PaymentsDependencies, InjectionToken][] = [
   ['accounts', CONNECTED_ACCOUNT_STORE],
   ['connect', CONNECT_GATEWAY],
   ['transfers', TRANSFER_STORE],
+  ['permits', TRANSFER_PERMIT_STORE],
   ['transferGateway', STRIPE_TRANSFER_GATEWAY],
   ['keyring', EXTERNAL_ACCOUNT_KEYRING],
   ['policy', PAYMENTS_POLICY],
@@ -277,6 +289,53 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(BackfillFees),
     useCaseProvider(OrderFeeFactsQuery),
     useCaseProvider(OrderDisputeFactsQuery),
+    useCaseProvider(LastPayoutAccountChange),
+    {
+      provide: PermitTransferAboveLimit,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CONNECTED_ACCOUNT_STORE,
+        TRANSFER_PERMIT_STORE,
+        PAYMENTS_POLICY,
+        STEP_UP_CHECK,
+        AUDIT_WRITER,
+        ID_GENERATOR,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: PermitTransferDependencies['unitOfWork'],
+        accounts: PermitTransferDependencies['accounts'],
+        permits: PermitTransferDependencies['permits'],
+        policy: PermitTransferDependencies['policy'],
+        stepUp: PermitTransferDependencies['stepUp'],
+        audit: PermitTransferDependencies['audit'],
+        ids: PermitTransferDependencies['ids'],
+        clock: PermitTransferDependencies['clock'],
+      ) =>
+        new PermitTransferAboveLimit(gate, {
+          unitOfWork,
+          accounts,
+          permits,
+          policy,
+          stepUp,
+          audit,
+          ids,
+          clock,
+        }),
+    },
+    {
+      provide: PAYMENTS_TRANSFER_PERMIT_FACADE,
+      inject: [PermitTransferAboveLimit, LastPayoutAccountChange],
+      useFactory: (
+        permit: PermitTransferAboveLimit,
+        lastChange: LastPayoutAccountChange,
+      ): PaymentsTransferPermitFacade => ({
+        permitAboveLimit: (context, request) => permit.execute(context, request),
+        lastPayoutAccountChange: (context, sellerId) => lastChange.execute(context, { sellerId }),
+      }),
+    },
     listUseCaseProvider(AdminListConnectedAccounts),
     listUseCaseProvider(AdminExportConnectedAccounts),
     viewUseCaseProvider(AdminViewConnectedAccount),
@@ -404,6 +463,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
   exports: [
     PAYMENTS_FACADE,
     PAYMENTS_ACCOUNT_MATCH_FACADE,
+    // For commission-payouts only (test/payments-transfer-permit-importers.spec.ts).
+    PAYMENTS_TRANSFER_PERMIT_FACADE,
     PAYMENTS_WORK_QUEUE_FACADE,
     PAYMENTS_REPORTING_FACADE,
   ],

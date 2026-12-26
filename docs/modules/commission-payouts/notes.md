@@ -117,11 +117,12 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 
 1. No facade for the owner's second factor or the business-id re-check; the adapter answers ok in
    test mode (closed against the live provider). Hard gate before live money.
-2. `lastBankChangeAt` is null (payments' cooling-off covers the money path).
+2. (closed, accounting 0.4) `lastBankChangeAt` comes from payments; `bankChangeKnown` is false when
+   payments does not answer or the admin may not see payout accounts.
 3. Readiness shown to the seller comes from the cursor's last evaluation.
 4. No payable / in-transit journal accounts, so no daily reconciliation yet. Before live money.
 5. No approval expiry.
-6. A transfer above `maxTransferAmount` becomes NOT_SENT with an alert; it is not split.
+6. (closed, accounting 0.4) A payout above `maxTransferAmount` goes in parts: see below.
 7. (closed) Dispute decisions and holds now take the cursor lock.
 8. (closed) A net increase after approval now voids the approved payout; after an item was taken
    (not approved) it is still ignored: the seller is paid less, never more.
@@ -137,6 +138,26 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 14. `payout_state_history` is not built: a payout's transitions are kept only as its current state,
     `state_changed_at` and the timing columns.
 15. The events `payout-instructed.v1` and `payout-status-changed.v1` (design 6.3) are not published.
+
+## Payouts above the limit per transfer (accounting 0.4, 2026-12-26)
+
+Design: `docs/design/domain/commission-payouts.md` 4.13. Code: `application/split-flow.ts` and the
+split rules of `domain/payout.ts`. Migrations `20261225188200` and `20261225188210` (validation).
+
+- A split is several payouts with one `split_id`; `payouts_split`, a deferred trigger, checks at COMMIT
+  that the parts add up, carry one approval and go one after the other. `down.sql` refuses while a
+  split payout or a permit exists.
+- Lists show a queued part as `queued`; for the views and the seller's status an approved one counts as
+  `queued-approved` (`domain/admin-payout-list.ts`): Sending for the admin, Planned for the seller. A
+  queued part that is not approved shows under All only: its approval is on part 1.
+- The approval is step-up bound to `<payoutId>:<total>:<reason|none>`; the use case checks it, not
+  the route guard, because only the use case knows the total.
+- Give `payments.transfer.permit-above-limit` to a role before the first order above the limit is
+  approved: no role is seeded with it, and without it the approval answers 403
+  `commission-payouts.payout.above-limit-not-allowed`.
+- Deploy every API node and worker before the admin panel: the panel reads `split` and `parts`.
+- Not in it: the expiry of an approval (accounting 1.6), the check of the platform's balance before a
+  run (1.1), and `FE-20261226-voided-permit-lookup`.
 
 ## Review in System requests (Admin Inbox, area money)
 

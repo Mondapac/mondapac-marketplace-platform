@@ -2886,8 +2886,11 @@ function useCaseProvider<D, U>(
       provide: STEP_UP_SOURCE,
       inject: [RequireStepUp],
       useFactory: (requireStepUp: RequireStepUp): StepUpCheck => ({
-        async check(context, actionKey) {
-          const result = await requireStepUp.execute(context, { actionKey });
+        async check(context, actionKey, subject) {
+          const result = await requireStepUp.execute(context, {
+            actionKey,
+            ...(subject === undefined ? {} : { subject }),
+          });
           return result.ok ? ok(undefined) : err(result.error);
         },
       }),

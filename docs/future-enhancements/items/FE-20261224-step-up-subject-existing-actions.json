@@ -2,7 +2,7 @@
   "id": "FE-20261224-step-up-subject-existing-actions",
   "area": "users",
   "title": "بستن کد دومرحله‌ای به یک مورد مشخص، در کنش‌های امروز",
-  "desc": "از PR 0.0 گواهی‌نامه‌ها، کد دومرحله‌ای می‌تواند فقط یک مورد و یک نسخهٔ مشخص را باز کند (subjectBound در StepUpActionDeclaration). کنش‌های امروز هنوز به خود کنش بسته‌اند: کدی که ادمین برای یک مورد زده، تا پنج دقیقه و یک بار، همان کنش را روی مورد دیگری هم باز می‌کند. برای کنش‌هایی که هر بار روی یک رکورد کار می‌کنند، مثل wallet.credit.approve، commission-payouts.payout.approve، identity.admin-team.change-role و customers.customer-email.change، همین قابلیت روشن شود. دیالوگ مشترک کد در پنل ادمین (apps/admin/src/step-up/step-up.tsx) هم باید subject را همراه کد بفرستد.",
+  "desc": "از PR 0.0 گواهی‌نامه‌ها، کد دومرحله‌ای می‌تواند فقط یک مورد و یک نسخهٔ مشخص را باز کند (subjectBound در StepUpActionDeclaration). کنش‌های امروز هنوز به خود کنش بسته‌اند: کدی که ادمین برای یک مورد زده، تا پنج دقیقه و یک بار، همان کنش را روی مورد دیگری هم باز می‌کند. برای کنش‌هایی که هر بار روی یک رکورد کار می‌کنند، مثل wallet.credit.approve، identity.admin-team.change-role و customers.customer-email.change، همین قابلیت روشن شود. commission-payouts.payout.approve از حسابداری PR 0.4 به پرداخت، مبلغ و دلیل بسته است. دیالوگ مشترک کد در پنل ادمین (apps/admin/src/step-up/step-up.tsx) هم باید subject را همراه کد بفرستد.",
   "src": "docs/modules/identity/notes.md، بخش A proof for one subject؛ گواهی‌نامه‌ها PR 0.0",
   "date": "2026-12-24",
   "trig": "پس از استفادهٔ موفق در فعال‌سازی نوع گواهی (PR 0.1 و 0.2)، یا با اضافه شدن ادمین دوم",

@@ -40,6 +40,10 @@ import {
   STRIPE_TRANSFER_GATEWAY,
   type StripeTransferGateway,
 } from '../application/ports/transfer-gateway';
+import {
+  TRANSFER_PERMIT_STORE,
+  type TransferPermitStore,
+} from '../application/ports/transfer-permit-store';
 import { TRANSFER_STORE, type TransferStore } from '../application/ports/transfer-store';
 import {
   CONNECTED_ACCOUNT_LIST_READER,
@@ -56,6 +60,7 @@ import { HmacExternalAccountKeyring } from './hmac-external-account-keyring';
 import { PrismaDisputeStore } from './prisma-dispute-store';
 import { PrismaFeeStore } from './prisma-fee-store';
 import { PrismaStripeEventInbox } from './prisma-stripe-event-inbox';
+import { PrismaTransferPermitStore } from './prisma-transfer-permit-store';
 import { PrismaTransferStore } from './prisma-transfer-store';
 import { StripeConnectGateway } from './stripe-connect-gateway';
 import { StripeDisputeApiReader } from './stripe-dispute-reader';
@@ -145,6 +150,12 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     provide: TRANSFER_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TransferStore => new PrismaTransferStore(prisma),
+  },
+  {
+    provide: TRANSFER_PERMIT_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TransferPermitStore =>
+      new PrismaTransferPermitStore(prisma),
   },
   {
     provide: STRIPE_TRANSFER_GATEWAY,

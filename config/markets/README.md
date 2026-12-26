@@ -28,7 +28,8 @@ while the assistant is off.
   a bank change; the code clamps it to 24 h to 14 d), `payoutSchedule` (`daily`), and, for the
   transfers payments sends to sellers, all required with no core default:
   `maxTransferAmount` (`{ "amountMinor", "currency" }`; AU 500000 AUD, the most one transfer may be;
-  a larger one is refused), `dailyTransferAlertThreshold` (the same shape; AU 2000000 AUD, the day's
+  a seller owed more is paid in several transfers after one admin approval, and a larger transfer is
+  refused unless an admin permitted that one), `dailyTransferAlertThreshold` (the same shape; AU 2000000 AUD, the day's
   executed total above which payments raises an alert) and `transferSendLeaseSeconds` (30 to 900; AU
   120, how long a send is in flight before a lookup may decide it was not made). Both amounts must be
   in the Market's `defaultCurrency`: loading fails for another currency.

@@ -1,6 +1,15 @@
 'use client';
 
-import { Banner, Button, DataList, Dialog, LoadError, SkeletonRows, TextField } from '@mondapac/ui';
+import {
+  Banner,
+  Button,
+  DataList,
+  Dialog,
+  LoadError,
+  Select,
+  SkeletonRows,
+  TextField,
+} from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -9,7 +18,13 @@ import { shortId } from '../shared/short-id.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { formatMinor } from '../wallet/money.ts';
 import { approveProblemOf, STALE_PROBLEMS } from './errors.ts';
-import { type Approved, type PayoutDetail } from './types.ts';
+import { PayoutParts } from './payout-parts.tsx';
+import {
+  ABOVE_LIMIT_REASONS,
+  approvalAmountOf,
+  type Approved,
+  type PayoutDetail,
+} from './types.ts';
 
 type Load = { readonly kind: 'loading' } | { readonly kind: 'failed' } | { readonly kind: 'ok' };
 
@@ -20,7 +35,11 @@ type Load = { readonly kind: 'loading' } | { readonly kind: 'failed' } | { reado
  * of level 3: the admin types the payout's reference before the red button works. No code is
  * asked for here: the guarded call opens the shared step-up dialog, and a cancelled code leaves
  * this one as it was. Focus starts on Cancel. When the payout cannot be approved (account not ready,
- * above the limit, no longer waiting) the reason is shown and there is no approve button.
+ * no longer waiting) the reason is shown and there is no approve button.
+ *
+ * A payout above the limit per transfer is sent in parts: the dialog lists them, and the one
+ * approval, on part 1, is for their total. A part that is one seller order above the limit goes
+ * only with a reason, which is sent with the approval.
  */
 export function ApproveDialog({
   payoutId,
@@ -46,6 +65,7 @@ export function ApproveDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [typed, setTyped] = useState('');
+  const [reason, setReason] = useState('');
   const busy = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const ticket = useRef(0);
@@ -77,6 +97,7 @@ export function ApproveDialog({
     setProblem(null);
     setPending(false);
     setTyped('');
+    setReason('');
     void read(payoutId);
   }, [payoutId, read]);
 
@@ -86,11 +107,16 @@ export function ApproveDialog({
 
   const waiting = detail !== null && detail.state === 'awaiting-approval';
   const notReady = detail?.accountReadiness === 'not-ready';
-  const aboveLimit = detail?.limits?.transferAboveLimit === true;
+  const parts = detail?.parts ?? [];
+  // A split is within the limit it was planned with; a single transfer above it is planned again.
+  const aboveLimit = detail?.split === null && detail.limits?.transferAboveLimit === true;
+  const partsAbove = parts.filter((part) => part.aboveLimit);
+  const needsReason = partsAbove.length > 0;
   const stopped = problem !== null && STALE_PROBLEMS.includes(problem);
   const canApprove = detail !== null && waiting && !notReady && !aboveLimit && !stopped;
   const reference = detail === null ? '' : shortId(detail.payoutId);
-  const confirmed = reference !== '' && typed.trim() === reference;
+  const confirmed =
+    reference !== '' && typed.trim() === reference && (!needsReason || reason !== '');
 
   async function approve() {
     if (detail === null || busy.current || !canApprove || !confirmed) return;
@@ -100,7 +126,10 @@ export function ApproveDialog({
     const result = await guarded<Approved>(
       'POST',
       `commission-payouts/admin/payouts/${encodeURIComponent(detail.payoutId)}/approve`,
-      { amountMinor: detail.transfer.amountMinor },
+      {
+        amountMinor: approvalAmountOf(detail).amountMinor,
+        ...(needsReason ? { aboveLimitReason: reason } : {}),
+      },
       csrfToken,
     );
     busy.current = false;
@@ -136,13 +165,25 @@ export function ApproveDialog({
           {
             label: t('bank-changed'),
             value:
-              detail.lastBankChangeAt === null
-                ? t('bank-changed-none')
-                : when(detail.lastBankChangeAt),
+              detail.lastBankChangeAt !== null
+                ? when(detail.lastBankChangeAt)
+                : t(detail.bankChangeKnown ? 'bank-changed-none' : 'bank-changed-unknown'),
           },
-          { label: t('gross'), value: money(detail.gross) },
-          { label: t('netted'), value: money(detail.netted) },
-          { label: t('transfer'), value: money(detail.transfer) },
+          ...(detail.split === null
+            ? [
+                { label: t('gross'), value: money(detail.gross) },
+                { label: t('netted'), value: money(detail.netted) },
+                { label: t('transfer'), value: money(detail.transfer) },
+              ]
+            : [
+                {
+                  label: t('total'),
+                  value: t('total-value', {
+                    total: money(detail.split.total),
+                    count: detail.split.partCount,
+                  }),
+                },
+              ]),
           ...(detail.limits === null
             ? []
             : [
@@ -184,7 +225,7 @@ export function ApproveDialog({
               disabled={!confirmed && !pending}
               onClick={() => void approve()}
             >
-              {t('action', { amount: money(detail.transfer) })}
+              {t('action', { amount: money(approvalAmountOf(detail)) })}
             </Button>
           ) : null}
         </>
@@ -201,10 +242,12 @@ export function ApproveDialog({
       ) : null}
       {load.kind === 'ok' && detail !== null ? (
         <div className="flex flex-col gap-4">
-          <p>{t('intro')}</p>
+          <p>{t(detail.split === null ? 'intro' : 'intro-parts')}</p>
           {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
           {!waiting && problem === null ? (
-            <Banner tone="attention">{t('error.not-awaiting')}</Banner>
+            <Banner tone="attention">
+              {t(detail.state === 'queued' ? 'queued' : 'error.not-awaiting')}
+            </Banner>
           ) : null}
           {waiting && notReady ? <Banner tone="attention">{t('not-ready')}</Banner> : null}
           {waiting && aboveLimit && detail.limits !== null ? (
@@ -216,6 +259,32 @@ export function ApproveDialog({
             <Banner tone="attention">{t('over-level')}</Banner>
           ) : null}
           <DataList missing="-" rows={rows} />
+          {parts.length === 0 ? null : <PayoutParts parts={parts} />}
+          {canApprove && needsReason && detail.limits !== null ? (
+            <Banner tone="attention">
+              {t('above-limit-parts', {
+                count: partsAbove.length,
+                limit: money(detail.limits.perTransfer),
+              })}
+            </Banner>
+          ) : null}
+          {canApprove && needsReason ? (
+            <Select
+              label={t('reason.label')}
+              name="aboveLimitReason"
+              value={reason}
+              disabled={pending}
+              help={t('reason.help')}
+              options={[
+                { value: '', label: t('reason.placeholder'), disabled: true },
+                ...ABOVE_LIMIT_REASONS.map((code) => ({
+                  value: code,
+                  label: t(`reason.${code}`),
+                })),
+              ]}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          ) : null}
           {canApprove ? (
             <>
               <p className="text-sm text-fg-muted">{t('step-up-note')}</p>

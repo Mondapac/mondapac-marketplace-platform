@@ -11,9 +11,11 @@ import type { ApprovalMode } from '../domain/payout-terms';
 import {
   COUNTED_STATES,
   LIVE_STATES,
+  type AboveLimitReason,
   type ApprovalReason,
   type Payout,
   type PayoutItem,
+  type PayoutSplit,
   type PayoutState,
 } from '../domain/payout';
 
@@ -45,7 +47,29 @@ export interface PayoutRow {
   readonly createdAt: Date;
   readonly stateChangedAt: Date;
   readonly version: number;
+  readonly splitId: string | null;
+  readonly partNo: number | null;
+  readonly partCount: number | null;
+  readonly splitTotalMinor: bigint | null;
+  readonly limitMinor: bigint | null;
+  readonly aboveLimitReason: string | null;
 }
+
+/** The split columns are all set or all empty (CHECK). */
+const splitOf = (row: PayoutRow): PayoutSplit | null =>
+  row.splitId === null ||
+  row.partNo === null ||
+  row.partCount === null ||
+  row.splitTotalMinor === null ||
+  row.limitMinor === null
+    ? null
+    : {
+        id: row.splitId as PayoutSplit['id'],
+        partNo: row.partNo,
+        partCount: row.partCount,
+        total: row.splitTotalMinor,
+        limit: row.limitMinor,
+      };
 
 /** A stored payout row as the domain reads it (also used by the admin list reader). */
 export const toPayout = (row: PayoutRow): Payout => ({
@@ -75,6 +99,13 @@ export const toPayout = (row: PayoutRow): Payout => ({
   createdAt: toInstant(row.createdAt),
   stateChangedAt: toInstant(row.stateChangedAt),
   version: row.version,
+  split: splitOf(row),
+  aboveLimitReason: row.aboveLimitReason as AboveLimitReason | null,
+});
+
+const toItem = (item: { sellerOrderId: string; amountMinor: bigint }): PayoutItem => ({
+  sellerOrderId: item.sellerOrderId as Id<'SellerOrder'>,
+  amount: item.amountMinor,
 });
 
 /** Rows created before the cursor, newest first: `(created_at, id) < (cursor)`. */
@@ -87,6 +118,9 @@ const afterCursor = (page: PayoutPage) =>
           { createdAt: toDate(page.after.createdAt), id: { lt: page.after.id } },
         ],
       };
+
+/** Voided parts looked through for those above the limit; the caller asks about days, not years. */
+const VOIDED_READ = 1_000;
 
 const NEWEST_FIRST = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
 
@@ -119,6 +153,11 @@ export class PrismaPayoutRepository implements PayoutRepository {
         createdAt: toDate(payout.createdAt),
         stateChangedAt: toDate(payout.stateChangedAt),
         version: payout.version,
+        splitId: payout.split?.id ?? null,
+        partNo: payout.split?.partNo ?? null,
+        partCount: payout.split?.partCount ?? null,
+        splitTotalMinor: payout.split?.total ?? null,
+        limitMinor: payout.split?.limit ?? null,
       },
     });
     await tx.commissionPayoutsPayoutItem.createMany({
@@ -149,10 +188,7 @@ export class PrismaPayoutRepository implements PayoutRepository {
     if (row === null) return null;
     return {
       payout: toPayout(row),
-      items: row.items.map((item) => ({
-        sellerOrderId: item.sellerOrderId as Id<'SellerOrder'>,
-        amount: item.amountMinor,
-      })),
+      items: row.items.map(toItem),
     };
   }
 
@@ -164,10 +200,67 @@ export class PrismaPayoutRepository implements PayoutRepository {
   }
 
   async findLive(market: MarketContext, sellerId: Id<'Seller'>) {
-    const row = await this.prisma.tx(market).commissionPayoutsPayout.findFirst({
-      where: { marketId: market.marketId, sellerId, state: { in: [...LIVE_STATES] } },
-    });
+    const tx = this.prisma.tx(market);
+    const row =
+      (await tx.commissionPayoutsPayout.findFirst({
+        where: { marketId: market.marketId, sellerId, state: { in: [...LIVE_STATES] } },
+      })) ??
+      (await tx.commissionPayoutsPayout.findFirst({
+        where: { marketId: market.marketId, sellerId, state: 'queued' },
+        orderBy: { partNo: 'asc' },
+      }));
     return row === null ? null : toPayout(row);
+  }
+
+  async findSplit(market: MarketContext, splitId: PayoutSplit['id']) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, splitId },
+      include: { items: { orderBy: [{ sellerOrderId: 'asc' }] } },
+      orderBy: { partNo: 'asc' },
+    });
+    return rows.map((row) => ({ payout: toPayout(row), items: row.items.map(toItem) }));
+  }
+
+  async hasStoppedSplit(market: MarketContext, sellerId: Id<'Seller'>) {
+    const payouts = this.prisma.tx(market).commissionPayoutsPayout;
+    const latest = await payouts.findFirst({
+      where: { marketId: market.marketId, sellerId, splitId: { not: null } },
+      orderBy: NEWEST_FIRST,
+      select: { splitId: true, createdAt: true },
+    });
+    if (latest === null) return false;
+    const unpaid = await payouts.count({
+      where: { marketId: market.marketId, splitId: latest.splitId, state: { not: 'paid' } },
+    });
+    if (unpaid === 0) return false;
+    const approvedSince = await payouts.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        state: 'paid',
+        approvedBy: { not: null },
+        createdAt: { gt: latest.createdAt },
+      },
+    });
+    return approvedSince === 0;
+  }
+
+  async listVoidedAboveLimit(market: MarketContext, since: Temporal.Instant, limit: number) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: {
+        marketId: market.marketId,
+        state: 'voided',
+        createdAt: { gte: toDate(since) },
+        splitId: { not: null },
+      },
+      orderBy: NEWEST_FIRST,
+      take: VOIDED_READ,
+      select: { id: true, transferMinor: true, limitMinor: true },
+    });
+    return rows
+      .filter((row) => row.limitMinor !== null && row.transferMinor > row.limitMinor)
+      .slice(0, limit)
+      .map((row) => row.id as Id<'Payout'>);
   }
 
   async change(market: MarketContext, before: Payout, after: Payout) {
@@ -183,6 +276,7 @@ export class PrismaPayoutRepository implements PayoutRepository {
         approvedBy: after.approval?.approvedBy ?? null,
         approvedAt: after.approval === null ? null : toDate(after.approval.approvedAt),
         approvedTransferMinor: after.approval?.approvedTransfer ?? null,
+        aboveLimitReason: after.aboveLimitReason,
         transferExecutionId: after.transferExecutionId,
         outcomeCode: after.outcomeCode,
         instructingAt: after.instructingAt === null ? null : toDate(after.instructingAt),

@@ -130,6 +130,9 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.payout-not-found': 404,
     'commission-payouts.payout.not-awaiting-approval': 409,
     'commission-payouts.payout.amount-changed': 409,
+    'commission-payouts.payout.above-limit-reason-required': 409,
+    'commission-payouts.payout.above-limit-not-allowed': 403,
+    'commission-payouts.payout.account-not-ready': 409,
     'commission-payouts.search-unavailable': 503,
     'batch.too-large': 413,
     'second-factor.required': 403,
@@ -200,6 +203,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       defaultRequired: true,
       locked: true,
       audience: 'admin',
+      // The code is given for one payout, one amount and one reason.
+      subjectBound: true,
     },
   ]);
 });
@@ -429,6 +434,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
     outcomeCode: null,
     createdAt: START,
     stateChangedAt: START,
+    split: null,
   };
   const approved = {
     payoutId: PAYOUT,
@@ -947,17 +953,13 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       ['commission-payouts.payout.approve', 'post', () => APPROVE, { amountMinor: '12500' }],
     ];
 
-    it.each(GUARDED)(
+    // An approval's code is checked in the use case, which alone knows what the code is given for.
+    const BY_THE_GUARD = GUARDED.filter(([key]) => key !== 'commission-payouts.payout.approve');
+    it.each(BY_THE_GUARD)(
       'answers second-factor.required to %s (%s) without a fresh proof, and a proof of another action does not do',
       async (action, method, path, body) => {
         await boot();
-        next = action.includes('rate')
-          ? ok(rate)
-          : action.includes('terms')
-            ? ok(terms)
-            : action.includes('payout.approve')
-              ? ok(approved)
-              : ok(hold);
+        next = action.includes('rate') ? ok(rate) : action.includes('terms') ? ok(terms) : ok(hold);
         const session = admin();
         const refused = await call(method, 'admin', path(), session, body);
         expect(refused.status).toBe(403);
@@ -1059,6 +1061,19 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         items: [{ sellerOrderId: id<'SellerOrder'>(0xc020), amount: money(12500n) }],
         accountReadiness: 'ready',
         lastBankChangeAt: null,
+        bankChangeKnown: false,
+        split: { partNo: 1, partCount: 2, total: money(900000n) },
+        parts: [
+          {
+            payoutId: PAYOUT,
+            partNo: 1,
+            state: 'awaiting-approval',
+            transfer: money(12500n),
+            orderCount: 1,
+            aboveLimit: false,
+            aboveLimitReason: null,
+          },
+        ],
         limits: {
           perTransfer: money(500000n),
           todayTotal: money(0n),
@@ -1075,6 +1090,16 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         items: [{ amount: { amountMinor: '12500' } }],
         accountReadiness: 'ready',
         lastBankChangeAt: null,
+        bankChangeKnown: false,
+        split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
+        parts: [
+          {
+            partNo: 1,
+            transfer: { amountMinor: '12500', currency },
+            orderCount: 1,
+            aboveLimit: false,
+          },
+        ],
         limits: { perTransfer: { amountMinor: '500000', currency } },
       });
       expect(calls.map((c) => c.name)).toEqual(['list-payouts', 'view-payout']);
@@ -1169,6 +1194,23 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       expect(calls).toEqual([
         { name: 'approve-payout', input: { payoutId: PAYOUT, amountMinor: '12500' } },
       ]);
+    });
+
+    it('passes the reason of a transfer above the limit, and names what the code is asked for', async () => {
+      await boot();
+      const session = admin();
+      const body = { amountMinor: '900000', aboveLimitReason: 'order-checked' };
+      const actionKey = 'commission-payouts.payout.approve';
+      const subject = `${PAYOUT}:900000:order-checked`;
+      next = err({ code: 'second-factor.required', actionKey, subject });
+      const refused = await call('post', 'admin', APPROVE, session, body);
+      expect(refused.status).toBe(403);
+      expect(refused.body).toEqual({
+        statusCode: 403,
+        code: 'second-factor.required',
+        details: { actionKey, subject },
+      });
+      expect(calls).toEqual([{ name: 'approve-payout', input: { payoutId: PAYOUT, ...body } }]);
     });
 
     it('refuses an approval without CSRF, with a stray field or as text', async () => {

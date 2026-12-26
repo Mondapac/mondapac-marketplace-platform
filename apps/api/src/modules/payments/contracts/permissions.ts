@@ -47,10 +47,21 @@ export const PAYMENTS_SAVED_FILTER_SHARE = definePermission('payments', {
   protected: false,
 });
 
+/**
+ * Permit one transfer to a seller above the Market's limit per transfer, with a reason and a fresh
+ * two-step code, while approving the payout (accounting 0.4). It opens that one transfer only.
+ */
+export const PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT = definePermission('payments', {
+  key: 'payments.transfer.permit-above-limit',
+  scope: 'platform',
+  protected: true,
+});
+
 export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
   PAYMENTS_CUSTOMER_PAYMENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_SAVED_FILTER_SHARE,
+  PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT,
 ]);

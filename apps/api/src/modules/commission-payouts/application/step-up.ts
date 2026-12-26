@@ -9,8 +9,12 @@ import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../.
 
 /** What a refused step-up looks like to the caller: the codes identity gives, as given. */
 export type StepUpFailure =
-  | { readonly code: 'second-factor.required'; readonly actionKey: string }
-  | { readonly code: 'second-factor.enrolment-required'; readonly actionKey: string }
+  | {
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+      readonly actionKey: string;
+      /** The one thing the code must be given for, for an action that binds a subject. */
+      readonly subject?: string;
+    }
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'access.denied' };
 
@@ -27,12 +31,16 @@ export function isActingAs(context: CallContext): boolean {
   return marker !== null && marker !== undefined;
 }
 
-function failureOf(refusal: StepUpRefusal): StepUpFailure {
+function failureOf(refusal: StepUpRefusal, subject?: string): StepUpFailure {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'
   ) {
-    return { code: refusal.code, actionKey: refusal.actionKey };
+    return {
+      code: refusal.code,
+      actionKey: refusal.actionKey,
+      ...(subject === undefined ? {} : { subject }),
+    };
   }
   return { code: refusal.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied' };
 }
@@ -40,14 +48,15 @@ function failureOf(refusal: StepUpRefusal): StepUpFailure {
 /**
  * Spends the caller's proof for `actionKey`. Call it inside the open read-write unit, after the
  * checks that can refuse for another reason and right before the write; on `err` return it so the
- * unit commits nothing.
+ * unit commits nothing. An action that binds a subject needs it, built from what the unit has read.
  */
 export async function spendStepUp(
   deps: StepUpDependencies,
   context: CallContext,
   actionKey: string,
+  subject?: string,
 ): Promise<Result<ConsumedStepUp, StepUpFailure>> {
   if (isActingAs(context)) return err({ code: 'access.denied' });
-  const spent = await deps.stepUp.consume(context, actionKey);
-  return spent.ok ? ok(spent.value) : err(failureOf(spent.error));
+  const spent = await deps.stepUp.consume(context, actionKey, subject);
+  return spent.ok ? ok(spent.value) : err(failureOf(spent.error, subject));
 }

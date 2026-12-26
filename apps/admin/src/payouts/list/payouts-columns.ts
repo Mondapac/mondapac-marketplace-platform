@@ -14,6 +14,7 @@ export const OPTIONAL_COLUMNS = [
   'state-changed',
   'outcome',
   'seller-id',
+  'part',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 

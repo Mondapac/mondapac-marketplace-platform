@@ -27,6 +27,8 @@ sources:
 
 Mondapac sets the holding period, the payout day and the smallest payout. The page shows the dates that apply to you.
 
+A large payout can come in several transfers, one after the other, with your oldest orders first. Our team checks it once before the first transfer. Each transfer has its own line under **Payout history**.
+
 ## What is on the page
 
 - <i class="i-calendar"></i> **Next payout:** the estimated amount and its day. It can change before that day if an order is refunded or disputed.
@@ -77,7 +79,7 @@ Your own commission is on the page of each offer. If tax is added to the commiss
 | ------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | "Your balance is under the minimum payout"                          | The amount is too small to send                      | Nothing. It moves to the next payout                                               |
 | "Your payout account is not ready"                                  | Stripe needs something from you                      | Open [Payout account](/seller/accounting/payout-account/)                          |
-| "Your first payout is waiting for a check by Mondapac."             | We check the first payout of every store             | Wait. We contact you if we need something                                          |
+| "Your payout is waiting for a check by Mondapac."                   | We check the first payout of every store, and large payouts | Wait. We contact you if we need something                                   |
 | "You changed your bank account recently."                           | Payouts wait for a time after a change, to protect you | Wait until the day shown. If you did not change it, contact Mondapac at once     |
 | "The store owner needs two-step sign-in on before payouts can be sent." | The owner's account is not protected yet         | The owner turns it on under [Security](/seller/settings/profile-and-security/)     |
 | A payout with the status **Failed**                                 | The bank did not accept it                           | We contact you. Check your bank account on Stripe                                  |
