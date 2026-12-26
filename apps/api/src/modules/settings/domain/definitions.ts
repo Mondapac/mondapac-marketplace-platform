@@ -1418,6 +1418,7 @@ export const ADMIN_ALERT_KINDS = [
   'page-schedule-alert',
   'push-delivery-failing',
   'wallet-books-mismatch',
+  'wallet-limit-changed',
   'cancels-held',
   'order-credit-stuck',
   'email-code-cap',

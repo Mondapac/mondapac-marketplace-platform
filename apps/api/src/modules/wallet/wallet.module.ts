@@ -39,7 +39,21 @@ import {
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
 import { WALLET_LIMITS_READER, WALLET_POLICY } from './application/ports/wallet-policy';
+import { WALLET_ADMINS, type WalletAdmins } from './application/ports/wallet-admins';
+import {
+  WALLET_LIMIT_REPOSITORY,
+  type WalletLimitRepository,
+} from './application/ports/wallet-limit.repository';
+import { walletLimitDependencies } from './application/wallet-limits-flow';
+import { AdminWalletLimitsController } from './presentation/wallet-limits.controller';
+import { announceWalletLimitsJob } from './presentation/jobs/announce-wallet-limits.job';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
+import { AnnounceWalletLimits } from './application/use-cases/announce-wallet-limits.use-case';
+import { ApproveWalletLimit } from './application/use-cases/approve-wallet-limit.use-case';
+import { CancelWalletLimit } from './application/use-cases/cancel-wallet-limit.use-case';
+import { ChangeWalletLimit } from './application/use-cases/change-wallet-limit.use-case';
+import { ViewWalletLimitHistory } from './application/use-cases/view-wallet-limit-history.use-case';
+import { ViewWalletLimits } from './application/use-cases/view-wallet-limits.use-case';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
 import { AdminCreditsByIdQuery } from './application/use-cases/admin-credits-by-id.use-case';
 import { PointsCreditsByIdQuery } from './application/use-cases/points-credits-by-id.use-case';
@@ -187,7 +201,12 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
  */
 @Module({
   imports: [IdentityModule, ListsModule],
-  controllers: [AdminWalletController, AdminWalletCreditController, CustomerWalletController],
+  controllers: [
+    AdminWalletController,
+    AdminWalletCreditController,
+    AdminWalletLimitsController,
+    CustomerWalletController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('wallet'),
     PersistenceModule.auditTrailReaderFor('wallet'),
@@ -242,6 +261,43 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     ...[ListAdminCreditRequests, ExportAdminCreditRequests].map((type) =>
       creditListUseCaseProvider(type as CreditListUseCaseClass<unknown>),
     ),
+    // The wallet's numbers as admin settings (commission, payouts and money settings, PR 6).
+    ...[
+      ViewWalletLimits,
+      ViewWalletLimitHistory,
+      ChangeWalletLimit,
+      ApproveWalletLimit,
+      CancelWalletLimit,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        WALLET_LIMIT_REPOSITORY,
+        WALLET_ADMINS,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        repository: WalletLimitRepository,
+        admins: WalletAdmins,
+        ...values: unknown[]
+      ) =>
+        new type(
+          gate,
+          walletLimitDependencies({
+            ...dependenciesOf(values),
+            repository,
+            namesOf: (context, ids) => admins.namesOf(context, ids),
+            settledAdmins: (context) => admins.settled(context),
+          }),
+        ),
+    })),
+    {
+      provide: AnnounceWalletLimits,
+      inject: [USE_CASE_GATE, WALLET_LIMIT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, repository: WalletLimitRepository, ...values: unknown[]) =>
+        new AnnounceWalletLimits(gate, { ...dependenciesOf(values), repository }),
+    },
     {
       provide: CreditApproveProbe,
       inject: [USE_CASE_GATE],
@@ -363,15 +419,17 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     registerJobsFrom(
       'wallet',
-      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet],
+      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet, AnnounceWalletLimits],
       (
         expire: ExpireWalletCredit,
         expireRequests: ExpireAdminCreditRequests,
         reconcile: ReconcileWallet,
+        announce: AnnounceWalletLimits,
       ) => [
         expireWalletCreditJob(expire),
         expireAdminCreditRequestsJob(expireRequests),
         reconcileWalletJob(reconcile),
+        announceWalletLimitsJob(announce),
       ],
     ),
     {

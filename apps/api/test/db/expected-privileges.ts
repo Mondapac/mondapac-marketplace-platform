@@ -927,6 +927,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.limit_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'announced_at',
         'approved_at',
         'approved_by',
         'cancel_reason',

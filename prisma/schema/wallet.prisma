@@ -243,42 +243,44 @@ model WalletMarketSetting {
   @@schema("wallet")
 }
 
-/// The versions of the wallet's numbers an admin sets (commission and money settings, PR 6). No row of a
-/// setting means the Market file value. A version is written once; afterwards it is only approved by a
-/// second admin or cancelled before its start (guard trigger), and never deleted.
+/// One row is one dated change of one of the wallet's numbers (commission, payouts and money settings,
+/// PR 6); no row means the value of the Market file. Written once; afterwards only approved, cancelled
+/// before its start or announced (guard trigger), and never deleted.
 model WalletLimitVersion {
-  id           String    @id @db.Uuid
-  marketId     String    @map("market_id") @db.VarChar(8)
-  tenantId     String    @map("tenant_id")
-  /// One of the seven settings (CHECK, with the hard bounds of each).
-  setting      String    @db.VarChar(32)
+  id            String    @id @db.Uuid
+  marketId      String    @map("market_id") @db.VarChar(8)
+  tenantId      String    @map("tenant_id")
+  /// One of the seven numbers (CHECK, with the hard limits of each).
+  setting       String
   /// Minor units of the Market currency, days or months, by setting.
-  amount       BigInt
-  /// The version in force when this one was asked for; null for the first. Unique among the uncancelled
-  /// rows, so a setting has one change waiting at a time (partial index in the migration).
-  supersedesId String?   @map("supersedes_id") @db.Uuid
-  requestedAt  DateTime  @map("requested_at") @db.Timestamptz(6)
-  requestedBy  String    @map("requested_by") @db.Uuid
-  reason       String
-  /// Set when a second admin approved a raise that needs one; never the admin who asked (CHECK).
-  approvedAt   DateTime? @map("approved_at") @db.Timestamptz(6)
-  approvedBy   String?   @map("approved_by") @db.Uuid
-  /// Null while the change waits for its second admin.
-  startsAt     DateTime? @map("starts_at") @db.Timestamptz(6)
-  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(6)
-  cancelledBy  String?   @map("cancelled_by") @db.Uuid
-  cancelReason String?   @map("cancel_reason")
+  amount        BigInt
+  /// The change in force when this one was asked for. The ones not cancelled are one chain, so one
+  /// change waits at most (partial index in the migration).
+  supersedesId  String?   @map("supersedes_id") @db.Uuid
+  reason        String
+  requestedAt   DateTime  @map("requested_at") @db.Timestamptz(6)
+  requestedBy   String    @map("requested_by") @db.Uuid
+  needsApproval Boolean   @map("needs_approval")
+  approvedAt    DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy    String?   @map("approved_by") @db.Uuid
+  /// Null until a second admin approved the change.
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy   String?   @map("cancelled_by") @db.Uuid
+  cancelReason  String?   @map("cancel_reason")
+  /// When the worker told the admins that a change which had waited is in force.
+  announcedAt   DateTime? @map("announced_at") @db.Timestamptz(6)
 
-  supersedes   WalletLimitVersion?  @relation("supersedes", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], onDelete: Restrict, onUpdate: Restrict)
-  supersededBy WalletLimitVersion[] @relation("supersedes")
+  supersedes WalletLimitVersion?  @relation("WalletLimitChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], onDelete: Restrict, onUpdate: Restrict)
+  followedBy WalletLimitVersion[] @relation("WalletLimitChain")
 
   @@unique([marketId, setting, id])
-  @@index([marketId, setting, startsAt(sort: Desc)])
+  @@index([marketId, requestedAt(sort: Desc), id(sort: Desc)])
   @@map("limit_versions")
   @@schema("wallet")
 }
 
-/// The row every change of a wallet number locks first, so that two first changes queue too.
+/// One row per Market: the writers of its numbers queue on it.
 model WalletLimitLock {
   marketId  String   @id @map("market_id") @db.VarChar(8)
   tenantId  String   @map("tenant_id")

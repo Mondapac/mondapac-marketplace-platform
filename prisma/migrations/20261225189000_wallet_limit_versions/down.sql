@@ -19,5 +19,6 @@ END; $$;
 DROP TABLE "wallet"."limit_locks";
 DROP TABLE "wallet"."limit_versions";
 DROP FUNCTION "wallet"."guard_limit_version"();
+DROP FUNCTION "wallet"."reject_limit_truncate"();
 
 COMMIT;

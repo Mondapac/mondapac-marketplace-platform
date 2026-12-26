@@ -35,6 +35,14 @@ import {
   type WalletPolicy,
 } from '../application/ports/wallet-policy';
 import { WALLET_REPOSITORY, type WalletRepository } from '../application/ports/wallet.repository';
+import {
+  WALLET_LIMIT_REPOSITORY,
+  type WalletLimitRepository,
+} from '../application/ports/wallet-limit.repository';
+import { WALLET_ADMINS, type WalletAdmins } from '../application/ports/wallet-admins';
+import { storedWalletLimits } from '../application/wallet-limits-flow';
+import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
+import { IdentityWalletAdmins } from './identity-wallet-admins';
 import { ConfigWalletPolicy } from './config-wallet-policy';
 import { PrismaAdminCreditListReader } from './prisma-admin-credit-list.reader';
 import { PrismaAdminCreditReportReader } from './prisma-admin-credit-report.reader';
@@ -42,7 +50,7 @@ import { PrismaPointsCreditReader } from './prisma-points-credit.reader';
 import { PrismaAdminCreditRepository } from './prisma-admin-credit.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOwnCreditReader } from './prisma-own-credit.reader';
-import { PrismaWalletLimitsReader } from './prisma-wallet-limits.reader';
+import { PrismaWalletLimitRepository } from './prisma-wallet-limit.repository';
 import { PrismaWalletRepository } from './prisma-wallet.repository';
 
 /** Binds the ports of wallet. Only this layer may reach `PrismaService`. */
@@ -105,8 +113,19 @@ export const walletProviders: readonly FactoryProvider[] = [
   },
   {
     provide: WALLET_LIMITS_READER,
-    inject: [PrismaService, WALLET_POLICY],
-    useFactory: (prisma: PrismaService, policy: WalletPolicy): WalletLimitsReader =>
-      new PrismaWalletLimitsReader(prisma, policy),
+    inject: [WALLET_LIMIT_REPOSITORY, WALLET_POLICY],
+    useFactory: (repository: WalletLimitRepository, policy: WalletPolicy): WalletLimitsReader =>
+      storedWalletLimits(repository, policy),
+  },
+  {
+    provide: WALLET_LIMIT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): WalletLimitRepository =>
+      new PrismaWalletLimitRepository(prisma),
+  },
+  {
+    provide: WALLET_ADMINS,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): WalletAdmins => new IdentityWalletAdmins(identity),
   },
 ];
