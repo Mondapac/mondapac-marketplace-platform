@@ -32,12 +32,28 @@ export function useWindowEntry(
   readonly follow: (event: MouseEvent, close: () => void) => boolean;
 } {
   const holds = useRef(false);
+  /** How the browser restores the scroll position, while this window has changed it. */
+  const scroll = useRef<ScrollRestoration | null>(null);
+  const settle = () => {
+    const kept = scroll.current;
+    if (kept === null) return;
+    scroll.current = null;
+    // The browser scrolls after `popstate`.
+    setTimeout(() => {
+      window.history.scrollRestoration = kept;
+    }, 100);
+  };
   const closeNow = useRef(close);
   useEffect(() => {
     closeNow.current = close;
   });
   useEffect(() => {
     if (!open) return;
+    // Going back to an address with a part of the page in it (#food) scrolls to that part.
+    if (window.location.hash !== '' && scroll.current === null) {
+      scroll.current = window.history.scrollRestoration;
+      window.history.scrollRestoration = 'manual';
+    }
     // Next.js adds its own state to the entry, so going back to the page never loads it again. A page
     // loaded again while the window was open is already on such an entry.
     if (!marked()) window.history.pushState({ [MARK]: true }, '', window.location.href);
@@ -45,6 +61,7 @@ export function useWindowEntry(
     const back = () => {
       if (!holds.current || marked()) return;
       holds.current = false;
+      settle();
       closeNow.current();
     };
     window.addEventListener('popstate', back);
@@ -58,6 +75,7 @@ export function useWindowEntry(
       holds.current = false;
       // Without a look at the mark: a refresh of the page while the window is open writes the
       // entry's state again without it, and the entry is still there.
+      window.addEventListener('popstate', settle, { once: true });
       window.history.back();
     },
     follow: (event, closeWindow) => {
@@ -71,6 +89,7 @@ export function useWindowEntry(
       window.location.replace(hash);
       // The browser gives the new entry no state, and Next.js draws nothing on Back to such an entry.
       window.history.replaceState(state, '', window.location.href);
+      settle();
       document.getElementById(hash.slice(1))?.querySelector('summary')?.focus();
       return true;
     },

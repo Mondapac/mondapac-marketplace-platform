@@ -109,6 +109,10 @@ export function PhotoZoom({
   const count = photos.length;
   const at = Math.min(index, Math.max(0, count - 1));
   const photo = photos[at];
+  // Every photo failed, here or on the page behind: nothing left to show.
+  useEffect(() => {
+    if (open && count === 0 && dialog.current?.open === true) dialog.current.close();
+  }, [open, count]);
   // The current thumbnail stays in view in a row that scrolls.
   useEffect(() => {
     if (!open) return;
@@ -224,11 +228,7 @@ export function PhotoZoom({
               sizes={sizes}
               alt={count > 1 ? t('photo-alt', { name, index: at + 1 }) : name}
               width={zoom?.width}
-              onFail={(src) => {
-                // Nothing left to show: the view closes as from its Close button.
-                if (count === 1) dialog.current?.close();
-                onFail?.(src);
-              }}
+              onFail={onFail}
               onPress={(x, y) => (zoom === null ? zoomIn(x, y) : setZoom(null))}
             />
           )}

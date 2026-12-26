@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Gallery } from '../src/product/gallery.tsx';
@@ -200,6 +200,25 @@ describe('the lightbox', () => {
     await gone;
     expect(container.querySelector('dialog')).toBeNull();
     expect(document.documentElement.style.overflow).toBe('');
+  });
+
+  it('closes when every photo of the page behind it fails', async () => {
+    const { container, dialog } = opened();
+    const gone = popped();
+    for (const image of container.querySelectorAll('.gslide img')) fireEvent.error(image);
+    await gone;
+    expect(dialog.isConnected).toBe(false);
+  });
+
+  it('holds the browser from scrolling to the part of the page in the address, until closed', async () => {
+    window.history.replaceState(null, '', '/p/lamb#food');
+    window.history.scrollRestoration = 'auto';
+    const { getByRole } = opened();
+    expect(window.history.scrollRestoration).toBe('manual');
+    const gone = popped();
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    await gone;
+    await waitFor(() => expect(window.history.scrollRestoration).toBe('auto'));
   });
 
   it('zooms in and out, and closes with Close back on the button that opened it', async () => {
