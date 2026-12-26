@@ -442,7 +442,8 @@ model CommissionPayoutsPayout {
   transferMinor         BigInt    @map("transfer_minor")
   /// AUTO or MANUAL, from the terms at run time (CHECK).
   approvalMode          String    @map("approval_mode")
-  /// Why a MANUAL payout waits for an admin: the seller's first payout, or the terms (CHECK).
+  /// Why a MANUAL payout waits for an admin: the seller's first payout, the terms, or more money than
+  /// one transfer may carry (CHECK).
   approvalReason        String?   @map("approval_reason")
   /// The terms' minimum when the payout was planned.
   minimumMinor          BigInt    @map("minimum_minor")
@@ -464,6 +465,19 @@ model CommissionPayoutsPayout {
   createdAt             DateTime  @map("created_at") @db.Timestamptz(6)
   stateChangedAt        DateTime  @map("state_changed_at") @db.Timestamptz(6)
   version               Int
+  /// The payouts one approval covers, when the seller is owed more than one transfer may carry
+  /// (accounting 0.4): the parts share this id and are paid one after the other. The five split
+  /// columns are all set or all empty and never change (CHECK, guard trigger).
+  splitId               String?   @map("split_id") @db.Uuid
+  partNo                Int?      @map("part_no") @db.SmallInt
+  partCount             Int?      @map("part_count") @db.SmallInt
+  /// What all the parts transfer together: the amount an admin approves.
+  splitTotalMinor       BigInt?   @map("split_total_minor")
+  /// The Market's limit per transfer the split was made for.
+  limitMinor            BigInt?   @map("limit_minor")
+  /// Why the admin let this one transfer go above the limit (a closed code, CHECK); written once,
+  /// with the approval, on a part that holds a single seller order worth more than the limit.
+  aboveLimitReason      String?   @map("above_limit_reason")
 
   items CommissionPayoutsPayoutItem[]
 

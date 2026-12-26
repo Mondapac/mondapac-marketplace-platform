@@ -1,12 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
 import { moveTo, type Payout } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
 import { sendWithRecheck } from './payout-run-flow';
+import { followSplit, type Stale } from './split-flow';
 import type { TransferLookup } from './ports/payout-gateways';
+import type { VoidedPart } from './ports/payout.repository';
 
 // Settling the payouts payments has been asked to pay (package 6d; G2 3.6, 11). The money left
 // the platform when payments created the transfer; what is left to learn is whether it was ever
@@ -23,6 +25,12 @@ const BATCH_SIZE = 100;
 export const TRANSFER_ABANDON_QUARANTINE = Temporal.Duration.from({ minutes: 15 });
 /** `transferSendTimeout` is at least twice payments' send lease (HP-4 fix 3). */
 const SEND_TIMEOUT_LEASES = 2;
+/** The cadence of the job; an alert is raised in the pass whose window contains its instant. */
+export const RECONCILE_INTERVAL = Temporal.Duration.from({ minutes: 5 });
+/** A part sent this long ago and not reported paid keeps the parts after it: an alert every day. */
+export const PART_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
+/** For how long after it was voided the key of a part above the limit is looked at. */
+const FENCE_LOOK_BACK = Temporal.Duration.from({ hours: 7 * 24 });
 
 export interface ReconcileSummary {
   readonly asked: number;
@@ -33,8 +41,6 @@ export interface ReconcileSummary {
   readonly fenced: number;
   readonly waiting: number;
 }
-
-type Stale = { readonly code: 'stale' };
 
 class Counts {
   asked = 0;
@@ -59,11 +65,12 @@ type Settlement =
  */
 async function settleInUnit(
   deps: PayoutDependencies,
-  market: MarketContext,
+  context: CallContext,
   payoutId: Id<'Payout'>,
   settlement: Settlement,
   now: Temporal.Instant,
 ): Promise<Result<Payout['state'], Stale>> {
+  const { market } = context;
   const first = await deps.payouts.find(market, payoutId);
   if (first === null) return err({ code: 'stale' } as const);
   const locked = await deps.cursors.lock(market, first.sellerId);
@@ -74,7 +81,7 @@ async function settleInUnit(
   const step = async (next: Payout): Promise<boolean> => {
     if (!(await deps.payouts.change(market, payout, next))) return false;
     payout = next;
-    return true;
+    return (await followSplit(deps, context, next, now)).ok;
   };
   switch (settlement.kind) {
     case 'executed':
@@ -126,7 +133,7 @@ async function settle(
 ): Promise<Payout['state'] | null> {
   const now = deps.clock.now();
   const done = await deps.unitOfWork.run(context.market, () =>
-    settleInUnit(deps, context.market, payout.id, settlement, now),
+    settleInUnit(deps, context, payout.id, settlement, now),
   );
   return done.ok ? done.value : null;
 }
@@ -144,6 +151,8 @@ export async function reconcileInstructions(
     seconds: SEND_TIMEOUT_LEASES * limits.sendLeaseSeconds,
   });
 
+  await fenceVoidedPermits(deps, context);
+
   const open = await deps.unitOfWork.run(
     market,
     async () =>
@@ -151,6 +160,8 @@ export async function reconcileInstructions(
     { readOnly: true },
   );
   if (!open.ok || open.value.length === 0) return ok(summaryOf(counts));
+  // Before payments is asked: a part also waits while payments does not answer.
+  for (const payout of open.value) await alertWaitingPart(deps, context, payout);
   const lookups = await deps.payments.lookup(
     context,
     open.value.map((payout) => payout.id),
@@ -180,6 +191,57 @@ export async function reconcileInstructions(
     });
   }
   return ok(summary);
+}
+
+/**
+ * A part above the limit may hold an admin's permit at payments. When it is voided its key is given
+ * up there, so no transfer can ever be made with that permit. Asked again in each pass until
+ * payments has answered.
+ */
+async function fenceVoidedPermits(deps: PayoutDependencies, context: CallContext): Promise<void> {
+  const market = context.market;
+  const since = deps.clock.now().subtract(FENCE_LOOK_BACK);
+  const read = (after: VoidedPart | null) =>
+    deps.unitOfWork.run<readonly VoidedPart[], never>(
+      market,
+      async () => ok(await deps.payouts.listVoidedParts(market, since, after, BATCH_SIZE)),
+      { readOnly: true },
+    );
+  let page = await read(null);
+  for (;;) {
+    if (!page.ok) return;
+    const keys = page.value.filter((part) => part.aboveLimit).map((part) => part.payoutId);
+    const lookups = keys.length === 0 ? [] : await deps.payments.lookup(context, keys);
+    if (lookups === 'unavailable') return;
+    for (const lookup of lookups) {
+      if (lookup.state === 'none') await deps.payments.abandon(context, lookup.instructionKey);
+    }
+    if (page.value.length < BATCH_SIZE) return;
+    page = await read(page.value.at(-1)!);
+  }
+}
+
+/**
+ * Later parts wait until this one is reported paid. After a day a person looks, and each day after
+ * it again, so an alert that a missed pass did not raise comes a day later.
+ */
+async function alertWaitingPart(
+  deps: PayoutDependencies,
+  context: CallContext,
+  payout: Payout,
+): Promise<void> {
+  if (payout.state !== 'instructed' || payout.split === null) return;
+  if (payout.split.partNo === payout.split.partCount) return;
+  const waited = deps.clock.now().epochMilliseconds - payout.stateChangedAt.epochMilliseconds;
+  const period = PART_ALERT_AFTER.total('milliseconds');
+  if (waited < period || waited % period >= RECONCILE_INTERVAL.total('milliseconds')) return;
+  await deps.unitOfWork.run<true, never>(context.market, async () => {
+    await deps.securityEvents.record(
+      context,
+      PayoutAlert.event({ payload: { sellerId: payout.sellerId, reason: 'part-waiting' } }),
+    );
+    return ok(true as const);
+  });
 }
 
 const summaryOf = (counts: Counts): ReconcileSummary => ({ ...counts });
@@ -378,7 +440,7 @@ export async function applyTransferChange(
     input.delivery,
     async () => {
       if (settlement === null) return ok('unchanged' as const);
-      const settled = await settleInUnit(deps, market, payout.id, settlement, now);
+      const settled = await settleInUnit(deps, context, payout.id, settlement, now);
       if (!settled.ok) return err({ code: 'commission-payouts.try-again' } as const);
       return ok(
         settled.value === 'paid'

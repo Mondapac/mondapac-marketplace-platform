@@ -20,7 +20,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting)",
         "sellerId": "id"
       }
     },
@@ -155,7 +155,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "kind": "enumOf(amount-out-of-range|insufficient-platform-balance|daily-total-over-threshold|fence-breached|partial-match|hmac-key-missing|transfer-unmatched)"
+        "kind": "enumOf(amount-out-of-range|insufficient-platform-balance|daily-total-over-threshold|fence-breached|partial-match|hmac-key-missing|transfer-unmatched|above-limit-executed)"
       }
     },
     {
@@ -304,6 +304,10 @@
     },
     {
       "action": "payments.payout-schedule.resumed",
+      "severity": "s2"
+    },
+    {
+      "action": "payments.transfer-permit.granted",
       "severity": "s2"
     },
     {

@@ -313,6 +313,33 @@ second. The down refuses while a row of either kind exists. `standard_rate_bps`,
 `reward_amount` are always null on both kinds (the existing CHECKs). The database ties neither the amount to
 the rate nor the row to its commission: the writer (PR 3.4) must.
 
+### 3.14 Payouts above the limit per transfer (accounting 0.4; migrations 20261225188310, 20261225188320)
+
+Domain: D 4.13. New columns of `payouts`, all null on a payout of one transfer: `split_id`, `part_no`,
+`part_count`, `split_total_minor`, `limit_minor` (written once, at INSERT) and `above_limit_reason`
+(written once, with the approval; the only new column the application role may UPDATE).
+
+| Object | Rule |
+|---|---|
+| `payouts_state_check`, `payouts_approval_reason_check`, `payouts_approval_check` | the state `queued` and the reason `above-limit`; a queued part may have its approval already |
+| `payouts_minimum_check` | the minimum holds for the total of a split, not for each part |
+| `payouts_split_check` | the five columns come together; always MANUAL; netting on part 1 only; only a later part is `queued` |
+| `payouts_above_limit_reason_check` | a reason exactly when an approved part is above its limit |
+| `payouts_market_id_split_id_part_no_key` | one row per part (partial, `split_id IS NOT NULL`) |
+| `payouts_market_id_seller_id_queued_tail_key` | one split in progress per seller, also between two parts |
+| `payouts_market_id_voided_parts_idx` | `(market_id, state_changed_at, id)` of voided parts: the keys the reconcile job gives up at payments |
+| `payouts_guard_update`, `payouts_guard_insert` | `queued -> approved` only after its approval and a `paid` part before it; no other payout while parts wait |
+| `payouts_split` (deferred, at COMMIT) | the parts are complete, add up to the total, share one plan and one approval, at most one is open, and none is once a part was voided, not sent or failed |
+
+The checks are added `NOT VALID` and validated in the second migration. `payouts_market_id_seller_id_live_key`
+(one live payout per seller) is unchanged: `queued` is not in it. The down refuses while a split
+payout or a permit exists.
+
+`payments.transfer_permits` (PK `(market_id, id)`, index on `(market_id, instruction_key, granted_at DESC, id
+DESC)`): one row per permit an admin gave; append-only for every role, the newest of a key counts. A key can
+have more than one when the bank account or the limit changed before the approval, so the key is not the
+primary key. It holds the keyed hash of the bank account, never its number.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |

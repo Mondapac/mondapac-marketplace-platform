@@ -180,6 +180,10 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'commission-payouts.dispute.decide.before.capAmount',
   // Seller payout run package 6d: an approval records the transfer amount the admin saw and bound.
   'commission-payouts.payout.approve.after.transfer',
+  // Accounting 0.4: the transfer limit the approval was given under, and the amount of each part
+  // of a payout made in parts. They add up to the total the admin approved; never Cost.
+  'commission-payouts.payout.approve.after.limit',
+  'commission-payouts.payout.approve.after.partAmounts',
   // Order detail decision 1: an admin's cancellation records the sum of the refunds it wrote.
   'ordering.order.cancel-requested.after.amount',
   // Seller refund caps (owner decision 2026-11-11): an admin's cap on the amount a seller may
@@ -191,6 +195,8 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   // Marketing 3.1b: the part of that amount that goes back as store credit.
   'ordering.refund.requested.after.credit',
   'ordering.refund.requested.after.tax',
+  // Accounting 0.4: the one transfer above the limit that an admin permitted, by its amount.
+  'payments.transfer-permit.granted.after.amount',
   'pricing.price-hold.approved.after.amount',
   'pricing.price-hold.approved.after.anchorAmount',
   // R4 (ADR-0051): the median a first price was measured against; regular prices only, never Cost.

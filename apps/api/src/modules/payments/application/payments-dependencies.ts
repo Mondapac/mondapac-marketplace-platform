@@ -16,6 +16,7 @@ import type { StripeEventInbox } from './ports/stripe-event-inbox';
 import type { StripeIntentReader } from './ports/stripe-intent-reader';
 import type { StripeSignature } from './ports/stripe-signature';
 import type { StripeTransferGateway } from './ports/transfer-gateway';
+import type { TransferPermitStore } from './ports/transfer-permit-store';
 import type { TransferStore } from './ports/transfer-store';
 
 /** What every payments use case is built from. */
@@ -35,6 +36,8 @@ export interface PaymentsDependencies {
   readonly connect: ConnectGateway;
   /** Package 6c: the transfers to sellers, Stripe's transfers API and the keys of the account hash. */
   readonly transfers: TransferStore;
+  /** The one-time permits of transfers above the Market's limit (accounting 0.4). */
+  readonly permits: TransferPermitStore;
   readonly transferGateway: StripeTransferGateway;
   readonly keyring: ExternalAccountKeyring;
   readonly policy: PaymentsPolicy;
