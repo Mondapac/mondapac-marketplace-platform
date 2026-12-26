@@ -11,6 +11,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { MailMessage } from '../../../../platform/mail/mail-transport';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { NO_EDITED_TEXTS } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { MAX_NOTICE_ATTEMPTS } from '../../domain/certificate-expiry-notice';
 import { ConfigOfferOwnerMailSettings } from '../../infrastructure/offer-owner-notices';
 import type {
@@ -133,6 +134,7 @@ describe.each(['AU', 'ZZ'] as const)('send offer owner notices, Market %s', (cod
           );
         },
       },
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       mailTransport: {
         send: (message: MailMessage) => {
           if (options.failSendTo?.has(message.to)) return Promise.reject(new Error('smtp'));

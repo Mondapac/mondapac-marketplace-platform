@@ -43,6 +43,8 @@ export interface PromotionsSettings {
   readonly apologyLimits: ApologyLimits | null;
   /** Null: no gift coupon can be given in the Market. */
   readonly giftLimits: GiftLimits | null;
+  /** The most one coupon made from points takes off; null: the Market makes none. */
+  readonly pointsRewardMaxMinor: bigint | null;
   /** The first-order discount until an admin edits it; null when the Market configures none. */
   readonly firstOrderDefaults: FirstOrderSettings | null;
   /** The Market's IANA zone: the first-order budget is per calendar month in it. */

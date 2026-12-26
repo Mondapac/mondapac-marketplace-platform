@@ -419,10 +419,9 @@ there: the picker and the guest's cookie follow the published list. See
   own (use case and CHECK). Routes: `languages/admin/translator-scopes`; the page is Settings › Languages › Translators.
 - **The site gate counts in the database** (`coverage`) and reads no translation, no longer a
   whole language.
-- **Publish no panel language before** FE-20261225-panel-language-draft-preview is built (with 1.3 and 1.4): someone
-  has to see the pages first, and a panel shows only published languages. It is a separate read for staff with
-  `languages.language.view`, never a flag on the routes above, and needs Hassan's review. No session carries the
-  acting-as marker yet, so the seller panel needs its own way in.
+- **Someone has to see a panel in a language before it is published**: both panels have a staff preview since plans 1.3 and
+  1.4 (below), because a panel shows only published languages. It is a separate read for staff with
+  `languages.language.view`, never a flag on the routes above.
 - **A Market whose default language is not English** cannot offer that language in its panels yet: the default has no
   row in `market_languages` and is not translated (FE-20261225-panel-language-of-market-default).
 - **Before an outside translator gets an account**: this release on every node, a scope on the account, and
@@ -639,10 +638,9 @@ there: the picker and the guest's cookie follow the published list. See
   surfaces cannot be read, the page says so and the list still works.
 - **One language, one tab per surface**: `/settings/languages/[language]?surface=seller-panel` or `admin-panel`; any
   other value opens the site's tab. English has no panel tabs, because it is always published there.
-- **Publish and "I saw the pages" stay off** on a panel tab, with the reason above the checks, and the list says "Waiting for preview" when every check is done, until the draft preview
-  (FE-20261225-panel-language-draft-preview) exists: `PANEL_PREVIEW_READY` in `apps/admin/src/languages/types.ts`,
-  one value per panel. Plans 1.3 and 1.4 set theirs to `true` with the preview. This is only the page: the API
-  would still publish. Turn off always works.
+- **Publish and "I saw the pages" stay off** for a panel that cannot show a draft: `PANEL_PREVIEW_READY` in
+  `apps/admin/src/languages/types.ts`, one value per panel; both are on since plan 1.4. Such a panel says "Waiting for preview"
+  in the list. This is only the page: the API would still publish. Turn off always works.
 - **Translators**: Add, Change and Remove limit. The person comes from the team list, so the card needs
   `identity.admin-account.view` to add someone and to show names. Your own row has no actions. The confirmation of a removal says
   what follows for a translator (no access) and for a person who manages languages (no limit).
@@ -716,3 +714,96 @@ there: the picker and the guest's cookie follow the published list. See
 - **Rollback:** the older image runs on the new column and rows. An image from before 0.7 does not take the note
   back: before the newer image runs again, `UPDATE languages.translation_release SET claims_release = NULL`. `down.sql` refuses once a text was taken back,
   because the history is never deleted.
+
+## Texts cut into several keys (email texts plan PR 0.1, 25 December 2026)
+
+- `TranslationManifestSource.moves()` names old keys whose text now stands under several keys. The key sync
+  takes those keys first, in one batch, and `application/key-moves-flow.ts` writes the cut translations with the status,
+  author, approver, AI mark and times of the old row, plus the history they earned (saved, then approved). The
+  report and the log line have `carried`. Each text that is cut is a unit of its own. The history rows of a copied text
+  are copies with the old row's time; the audit row `languages.translation.carried-over` says when the system copied
+  it and from which row.
+- Today the only moves are the 25 mail bodies (PRs 0.1 and 0.3): docs/modules/notifications/mail-texts.md.
+- `draft-fa-ar.json` has the part keys of the first 19 mails (PR 0.1). Pieces whose English changed since the draft (the refund note, how to
+  collect a pickup order and its button) were left out: they were refused at every import already.
+
+## The seller panel in its languages (translation plan 1.3)
+
+- **Which language**: a staff preview, else the language of the account, else the browser's choice from the sign-in
+  page (cookie `mp-language`), else English; only a language the panel has published counts. Code:
+  `apps/seller/src/i18n/panel-language.ts` on `PanelLanguageSource` of `@mondapac/panel-server/languages` (1.4 reuses both).
+- **Reads**: the public list and the sign-in texts are kept 5 s in the panel server and shared by everybody. The
+  panel's own texts are private: every page asks the API with the user's session and the known ETag, and a
+  304 answers with the kept texts. They are never sent without that session, and never put in the site's
+  catalogue. The calls carry the proved address of the visitor (ADR-0037), so the 120 a minute count per visitor.
+- **A failed read** shows the last good public answer (languages, sign-in texts, preview) for 5 minutes at most, then
+  English, with the log line `panel.languages.read-failed`; the API is asked again after 2 s. A 404 ends what is
+  kept at once, and an answer to one visitor over their limit (429) is never given to another. The signed-in
+  texts are English at once. A text without a live translation is English too; never a key.
+- **Preview of an unpublished language**: `POST languages/admin/preview {language, surface: 'seller-panel'}` answers an
+  address on `allowedOrigins.seller`. The rules are those of the site's preview above, with the surface in the row: a link
+  or a cookie of one surface is unknown to the other. The panel's side is
+  `languages/seller/preview` (`redeem`, read, end), called by the panel server only, `/language-preview` and
+  `/language-preview/exit`, and the bar on every page. It shows words only: the person signs in there with a
+  seller account as always. In Settings, Languages: a language, Seller panel, Preview.
+- **Saving preferences with "Default" failed before** (400): the body check refused `null`, which the panel sends for the
+  default time zone or language. Fixed here with a test.
+- **Stays in English or in the language of the data**: names of countries, the name of the installed app and the browser
+  tab, the bare 404 page, the licence and details statements a seller ticks when submitting (legal words of the
+  API, recorded by version) and the Seller terms themselves, which the submit page says in another language (FE-20261225-seller-panel-english-leftovers); what staff and sellers typed; names in the
+  catalogue and certificate types without a translation of their own. Errors go by their code; no page prints the
+  English sentence of the API.
+- **Deploy**: migration `20261225186515` (one column with a constant default), all API nodes, then the panels. Infrastructure
+  logs in front of the seller panel must drop the query of `/language-preview` (a one-time token, valid until used,
+  one hour at most). The Market needs `allowedOrigins.seller`, or Preview says that it is not set up.
+- **Rollback**: turn the seller panel's languages off, then the panel, then the API. An older API takes any preview row for
+  the site's, so end the running previews first (they last an hour); `down.sql` drops the column.
+
+## The translations of an edited mail (email texts plan PR 1.3, 26 December 2026)
+
+What a mail says and when its translations are kept: [mail-texts.md](../notifications/mail-texts.md), "Translations". Here:
+
+- `translation_keys.english` and `fingerprint` hold the **English in force**. While an admin's text of a mail is in force the key is
+  `edited`, and `code_english` and `code_fingerprint` hold the code's own words (null for a paragraph the admin added). A release writes only those two, so
+  it moves no translation. A key that leaves the code becomes Obsolete, which ends its edit.
+- `mail_text_syncs` has the last revision of each mail that the keys follow, and whether its text was in force. It is what makes late and
+  repeated deliveries harmless.
+- `syncMailText` (facade, rule `system`) takes the same Market lock as the release sync. A worker of an older release than the
+  recorded one answers `older-release` and changes nothing: the event is tried again and the hourly job repairs it. `notifications` calls it; this module never imports `notifications`.
+- `application/judge.ts` is the one entry to the checks of a text. It adds what the list of mails knows (`platform/mail/texts/translation-rules.ts`)
+  to the pure rules in `domain/`. The first release with these rules judges the stored translations of the mails again: a
+  protected one that only one person stood behind waits for approval, and one that breaks a rule is taken back.
+- `POST languages/admin/translations/approve` takes `keys` instead of `key` and `expectedVersion` (up to 100, all or none, the same
+  English and the same translation), and answers `rows` beside `row`.
+- The public catalogue answers no fingerprints: `follows` is only for the mails.
+- A key sync that has not finished answers `catalogue-behind`, in the same way.
+- An AI draft of a mail that one person approved **before** this release stays live, also where a code is asked for now: no list says which
+  approvals had one. Before a language is published for the first time after this release, look through the Reviewed AI texts of the kind `email`.
+- **Rollback**: the image of the release before may be started again without a down. A newer release without this code may not while a mail is
+  edited: its key sync would write over the admin's words and fail on an added paragraph. Return every email to its default first and wait until
+  no key is `edited`. `down.sql` refuses while an edit is in force or a `follow` revision exists.
+
+## The admin panel in its languages, part 1 (translation plan 1.4)
+
+- **As the seller panel** (1.3, above): the same choice of language, reads, fall-back to English and preview, on the shared
+  code of `@mondapac/panel-server`. The admin's own files are `apps/admin/src/i18n/*`, `app/language-preview/*` and
+  `src/auth/sign-in-language.tsx`. An admin picks the language in the account menu, in Profile or on the sign-in page;
+  nothing is offered until a language is published for the admin panel.
+- **Preview**: surface `admin-panel`, routes `languages/admin/preview` (read, `redeem`, `end`) beside the start route, called by the
+  panel server only. The link opens in the panel the admin is using, so the preview covers every tab of that browser until
+  Exit in the bar, which is always English. Words only: it gives no session and no permission. Signed in, only the admin
+  who started it sees it (`startedBy` in the read): a link sent to a colleague must not put drafts nobody approved on the
+  buttons that colleague decides by. The sign-in page shows it to whoever has the cookie. The seller panel cannot compare
+  the two accounts (FE-20261226-seller-panel-preview-starter).
+- **What reads in the language now**: the shell, sign-in, account, dashboard, Analytics, orders, shipments, invoices, refunds,
+  delivery costs, customers, disputes, payouts, wallet, commission, tax strategies, price holds,
+  work queue and notifications. Part 2
+  (1.5: catalogue, certificates, sellers) and part 3 (1.6: content, marketing, settings, promotions, memberships) follow; their
+  texts are already read from the messages, but dates, lists and names there are not checked yet. Publish no language of the
+  admin panel before 1.6.
+- **Zone names**: `zoneLabel` in `apps/admin/src/shared/format.ts`; `When` builds the day and the time apart, never by splitting a text.
+- **Stays in English**: names of countries, codes a courier sends (`DELIVERY_FAILED`), what people typed, and the bare 404
+  (FE-20261226-admin-panel-english-leftovers).
+- **Deploy**: no migration. All API nodes first, then the panels. Logs in front of the admin panel must drop the query of
+  `/language-preview`. The Market needs `allowedOrigins.admin`, or Preview says that it is not set up.
+- **Rollback**: turn the admin panel's languages off, then the panel, then the API.

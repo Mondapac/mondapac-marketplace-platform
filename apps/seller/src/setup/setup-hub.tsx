@@ -1,21 +1,14 @@
-import { Badge, Banner, Card, PageHeader } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { Badge, Banner, Card } from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { CERTIFICATES_PATH } from '../certificates/types.ts';
-import { REVIEW_HREF, SETUP_STEPS, type SetupStepKey } from './steps.ts';
+import { ButtonLink } from './button-link.tsx';
+import { SetupHeading } from './heading-focus.tsx';
+import { currentStep, leftIn, SETUP_STEPS, stepHref, stepNumber } from './steps.ts';
 import { RefreshOnFocus } from './refresh-on-focus.tsx';
 import { WithdrawSubmission } from './withdraw-submission.tsx';
-import type { MissingPart, MyFile } from './types.ts';
-
-// Which missing parts belong to which step. Until the API sends `onboardingSteps` the hub derives
-// each step's state from `missing` (sellers ux 3.1 S1 and 3.3).
-const PARTS: Readonly<Record<SetupStepKey, readonly MissingPart[]>> = {
-  business: ['storeName', 'businessName', 'phone', 'taxRegistration'],
-  activity: ['activity'],
-  address: ['address', 'timezone'],
-  number: ['identifier'],
-  slug: ['slug'],
-};
+import type { MyFile } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 type StepState = 'done' | 'todo' | 'needs' | 'waiting';
 type HubState =
@@ -24,6 +17,7 @@ type HubState =
   | 'outside-area'
   | 'awaiting-review'
   | 'changes-needed'
+  | 'apply-again'
   | 'not-approved';
 
 const STATE_TEXT: Record<StepState, string> = {
@@ -44,6 +38,7 @@ const BADGE_TONE = {
   'outside-area': 'attention',
   'awaiting-review': 'info',
   'changes-needed': 'attention',
+  'apply-again': 'critical',
   'not-approved': 'critical',
 } as const;
 const BANNER_TONE = {
@@ -52,6 +47,7 @@ const BANNER_TONE = {
   'outside-area': 'attention',
   'awaiting-review': 'info',
   'changes-needed': 'attention',
+  'apply-again': 'attention',
   'not-approved': 'attention',
 } as const;
 
@@ -64,6 +60,13 @@ function withdrawnKey(withdrawal: NonNullable<MyFile['latestWithdrawal']>): stri
 
 /** The state the hub shows for the API's one status; anything else reads as details still needed. */
 function hubStateOf(file: MyFile, derived: HubState): HubState {
+  // A rejected seller who may apply again, whichever of the two statuses the API gives it.
+  if (
+    file.mayApplyAgain === true &&
+    (file.status === 'not-approved' || file.status === 'changes-needed')
+  ) {
+    return 'apply-again';
+  }
   switch (file.status) {
     case 'awaiting-review':
       return 'awaiting-review';
@@ -74,7 +77,8 @@ function hubStateOf(file: MyFile, derived: HubState): HubState {
     case 'outside-service-area':
       return 'outside-area';
     case 'ready-to-submit':
-      return 'ready';
+      // Not while the register does not know the number: it cannot be sent then.
+      return file.registerResult === 'not-matched' ? derived : 'ready';
     case 'details-incomplete':
       return derived;
     default:
@@ -145,18 +149,24 @@ export function SetupHub({
 }) {
   const t = useTranslations('sellers');
   const tc = useTranslations('certification');
-  const format = useFormatter();
+  const format = usePanelFormat();
   const zone = file.timezone?.operatingTimezone;
   const outside = file.outsideServiceArea === true;
   // While an application waits every step reads done (as in the API's `onboardingSteps`): it was sent
   // under the rules of its day, and nothing is asked of the seller.
   const waiting = file.status === 'awaiting-review';
-  const left = (key: SetupStepKey) =>
-    waiting ? 0 : PARTS[key].filter((part) => file.missing.includes(part)).length;
-  const allDone = SETUP_STEPS.every((step) => left(step.key) === 0);
+  const missing = waiting ? [] : file.missing;
+  // A number the register does not know holds the application back like a missing detail.
+  const allDone = missing.length === 0 && (waiting || file.registerResult !== 'not-matched');
   const derived: HubState = outside ? 'outside-area' : allDone ? 'ready' : 'details-incomplete';
   const state = hubStateOf(file, derived);
-  const canSubmit = state === 'ready' || (state === 'changes-needed' && allDone && !outside);
+  const canSubmit =
+    state === 'ready' ||
+    ((state === 'changes-needed' || state === 'apply-again') && allDone && !outside);
+  // The one thing to do next: the first unfinished step, or sending once every detail is there.
+  const current = currentStep(missing, waiting ? null : file.registerResult);
+  const goOn = !waiting && state !== 'not-approved' && (canSubmit || !allDone);
+  const progress = { current: stepNumber(current), total: SETUP_STEPS.length };
   const when = (iso: string, style: 'date' | 'dateTime') =>
     format.dateTime(new Date(iso), {
       dateStyle: 'medium',
@@ -168,15 +178,25 @@ export function SetupHub({
     <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
       <RefreshOnFocus />
       <div className="flex flex-wrap items-center gap-3">
-        <PageHeader title={t('account.title')} />
+        <SetupHeading title={t('account.title')} />
         <Badge tone={BADGE_TONE[state]}>{t(`account.badge.${state}`)}</Badge>
       </div>
       <Banner tone={BANNER_TONE[state]} title={t(`account.banner.${state}.title`)}>
         {t(`account.banner.${state}.body`)}
       </Banner>
+      {goOn ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ButtonLink href={stepHref(current)} variant="primary">
+            {t('account.continue', progress)}
+          </ButtonLink>
+          <p className="text-sm text-fg-muted">{t(`steps.${current}`)}</p>
+        </div>
+      ) : null}
       {!waiting && rejectionReason !== null ? (
         <Card title={t('account.rejection.title')}>
-          <p className="break-words whitespace-pre-wrap text-fg">{rejectionReason}</p>
+          <p className="break-words whitespace-pre-wrap text-fg">
+            <bdi>{rejectionReason}</bdi>
+          </p>
           <p className="text-sm text-fg-muted">{t('account.rejection.note')}</p>
         </Card>
       ) : null}
@@ -195,34 +215,43 @@ export function SetupHub({
           <Row title={t('account.account-created')} state="done" />
           <Row title={t('account.email-confirmed')} state="done" />
           {SETUP_STEPS.map((step) => {
-            const count = left(step.key);
-            const needs = outside && !waiting && step.key === 'address';
-            const stepState: StepState = needs ? 'needs' : count === 0 ? 'done' : 'todo';
-            const detail = needs
-              ? t('account.detail-not-in-area')
-              : count === 0
-                ? undefined
-                : step.key === 'activity'
-                  ? t('account.detail-activity')
-                  : t('account.detail-fields-left', { count });
+            if (step.key === 'review') {
+              return (
+                <Row
+                  key={step.key}
+                  title={t('steps.review')}
+                  state={waiting ? 'done' : canSubmit ? 'todo' : 'waiting'}
+                  detail={
+                    waiting
+                      ? t('account.submit-done')
+                      : canSubmit
+                        ? undefined
+                        : t('account.submit-later')
+                  }
+                  href={canSubmit ? step.href : undefined}
+                />
+              );
+            }
+            const count = leftIn(step.key, missing);
+            const detail = waiting
+              ? undefined
+              : step.key === 'address' && outside
+                ? t('account.detail-not-in-area')
+                : step.key === 'business' && file.registerResult === 'not-matched'
+                  ? t('account.detail-number')
+                  : undefined;
             return (
               <Row
                 key={step.key}
                 title={t(`steps.${step.key}`)}
-                state={stepState}
-                detail={detail}
+                state={detail !== undefined ? 'needs' : count === 0 ? 'done' : 'todo'}
+                detail={
+                  detail ?? (count === 0 ? undefined : t('account.detail-fields-left', { count }))
+                }
                 href={step.href}
               />
             );
           })}
-          <Row
-            title={t('steps.submit')}
-            state={waiting ? 'done' : canSubmit ? 'todo' : 'waiting'}
-            detail={
-              waiting ? t('account.submit-done') : canSubmit ? undefined : t('account.submit-later')
-            }
-            href={canSubmit ? REVIEW_HREF : undefined}
-          />
           <Row title={t('account.review')} state={waiting ? 'waiting' : 'todo'} />
         </ol>
       </Card>

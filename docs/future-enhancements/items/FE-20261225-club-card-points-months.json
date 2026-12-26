@@ -5,7 +5,7 @@
   "desc": "GET memberships/me/club answers source points. The buyer's card shows the level and its last day, but not that it was taken with points, nor which earned level comes back at the end, what keeps that level (progress.keep is null) or that the months end soon (endsSoon is false). The list of rewards also says only NOT_AVAILABLE to a buyer who has the level or a higher one: say why, and say before the press that Gold runs over any months of Silver that are left.",
   "src": "docs/modules/memberships/notes.md (Months of a level taken with points), marketing PR 6.3 C",
   "date": "2026-12-25",
-  "trig": "Marketing PR 6.4 (points on the buyer site)",
+  "trig": "Before a plan of the club is offered as a reward for points (not part of marketing PR 6.4)",
   "prio": "متوسط",
   "status": "موکول"
 }

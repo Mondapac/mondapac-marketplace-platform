@@ -85,3 +85,19 @@ export type OrderStageCounts = Readonly<Record<OrderStage | 'all', number>>;
 export const NO_ORDER_STAGE_COUNTS: OrderStageCounts = Object.fromEntries(
   [...ORDER_STAGES, 'all'].map((stage) => [stage, 0]),
 ) as OrderStageCounts;
+
+/** The open stages the admin dashboard counts, in the order an order goes through them. */
+export const IN_PROGRESS_STAGES = [
+  'awaiting-acceptance',
+  'to-prepare',
+  'ready',
+  'pickup-waiting',
+  'shipped',
+] as const satisfies readonly OrderStageChip[];
+export type InProgressStage = (typeof IN_PROGRESS_STAGES)[number];
+
+/**
+ * Orders per open stage. As on the chips, an order with parts at several stages is counted at each,
+ * and a ready pickup is at `ready` and at `pickup-waiting`: the numbers do not add up to a total.
+ */
+export type OrdersInProgress = Readonly<Record<InProgressStage, number>>;

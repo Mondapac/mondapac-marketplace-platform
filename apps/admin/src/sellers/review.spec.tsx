@@ -228,6 +228,22 @@ describe('admin seller review page', () => {
     expect(screen.queryByText('Differs from the register')).toBeNull();
   });
 
+  it('says that a GST difference holds the approval, with a way to the card for who may settle it', async () => {
+    const held = review();
+    const shown = (canSettleTax: boolean) =>
+      ReviewView({
+        review: { ...held, register: { ...held.register, blocksApproval: false, taxHold: true } },
+        canSettleTax,
+      });
+    render(await shown(true));
+    expect(screen.getByText(/Blocked until the GST answer is settled/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open GST' }).getAttribute('href')).toBe('#gst');
+    cleanup();
+    render(await shown(false));
+    expect(screen.getByText(/Blocked until the GST answer is settled/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open GST' })).toBeNull();
+  });
+
   it('explains a market with no register lookup', async () => {
     render(
       await ReviewView({

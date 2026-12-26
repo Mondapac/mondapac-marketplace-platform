@@ -10,13 +10,14 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { SetupHeading } from './heading-focus.tsx';
 import { ReviewSubmit } from './review-submit.tsx';
 import { SetupHub } from './setup-hub.tsx';
 import type { FormDescriptors, MyFile, SubmitDocuments } from './types.ts';
 
 const call = vi.mocked(callApi);
-const wrap = (node: ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
+const wrap = (node: ReactNode, locale = 'en-AU') => (
+  <NextIntlClientProvider locale={locale} messages={messages}>
     {node}
   </NextIntlClientProvider>
 );
@@ -103,8 +104,11 @@ describe('review and submit (S6)', () => {
     review(file);
     expect(screen.getByText('1 Queen St, Brisbane, 4000')).toBeTruthy();
     expect(screen.getByText('Registered since 1 July 2024')).toBeTruthy();
+    expect(screen.getByText('Brisbane time')).toBeTruthy();
+    expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+    expect(screen.queryByText('Contact email')).toBeNull();
     tickAll();
-    const button = screen.getByRole('button', { name: 'Submit for review' });
+    const button = screen.getByRole('button', { name: 'Send for review' });
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/account-setup'));
@@ -115,6 +119,11 @@ describe('review and submit (S6)', () => {
       { sellerTerms: 4, licenceStatement: 1, detailsStatement: 2 },
       'csrf-1',
     );
+
+    // The account page takes its place: its heading has the focus, not the empty body.
+    cleanup();
+    render(wrap(<SetupHeading title="Your seller account" />));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it('starts with three empty boxes and sends nothing until all are ticked', () => {
@@ -123,14 +132,16 @@ describe('review and submit (S6)', () => {
     expect(screen.getByLabelText('I agree to the Seller terms')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('I agree to the Seller terms'));
     fireEvent.click(screen.getByLabelText('These details are true.'));
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
 
     expect(call).not.toHaveBeenCalled();
     const left = screen.getByLabelText('I have the licences my business needs.');
     expect(document.activeElement).toBe(left);
     expect(left.getAttribute('aria-invalid')).toBe('true');
     // A new text, so the status is read out, and the empty box says why it is wrong.
-    const reason = screen.getByText("You haven't ticked every box. Tick all three to submit.");
+    const reason = screen.getByText(
+      "You haven't ticked every box. Tick all three to send your application.",
+    );
     expect(reason.getAttribute('role')).toBe('status');
     expect(left.getAttribute('aria-describedby')).toBe(reason.id);
   });
@@ -150,11 +161,28 @@ describe('review and submit (S6)', () => {
     expect(boxes()[0]!.checked).toBe(false);
   });
 
+  it('says in another language than English that the texts are in English only', () => {
+    const page = (
+      <ReviewSubmit file={file} descriptors={descriptors} csrfToken="t" documents={documents} />
+    );
+    const { unmount } = render(wrap(page));
+    expect(screen.queryByText(/in English only/)).toBeNull();
+    unmount();
+    render(wrap(page, 'fa-AU'));
+    expect(
+      screen.getByText('The Seller terms and the statements below are available in English only.'),
+    ).toBeTruthy();
+    // The API's English statement is one island on a right-to-left page.
+    expect(screen.getByText(`\u2068${documents.licenceStatement.text}\u2069`)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the Seller terms' }));
+    expect(screen.getByText(/The Seller terms are available in English only\./)).toBeTruthy();
+  });
+
   it('shows the new version with empty boxes when the terms changed meanwhile', async () => {
     call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'terms.outdated' } });
     const view = review(file);
     tickAll();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
     expect(await screen.findByText(/We updated the terms/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
     expect(boxes().map((box) => box.checked)).toEqual([false, false, false]);
@@ -165,7 +193,7 @@ describe('review and submit (S6)', () => {
     expect(screen.getByText(/We updated the terms/)).toBeTruthy();
     call.mockResolvedValue({ ok: true, status: 200, body: {} });
     tickAll();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call.mock.calls[1]![2]).toEqual({
       sellerTerms: 5,
@@ -186,7 +214,7 @@ describe('review and submit (S6)', () => {
   it('has no button to submit while the terms cannot be shown, and says why', () => {
     review(file, null);
     expect(screen.getByText(/the Seller terms aren't available/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
@@ -195,7 +223,7 @@ describe('review and submit (S6)', () => {
     expect(screen.getByText('Missing')).toBeTruthy();
     expect(screen.getByText('Finish 1 item first.')).toBeTruthy();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send for review' }).disabled,
     ).toBe(true);
   });
 
@@ -208,7 +236,7 @@ describe('review and submit (S6)', () => {
     });
     expect(screen.getByText('Missing')).toBeTruthy();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send for review' }).disabled,
     ).toBe(true);
     cleanup();
     review({ ...file, taxRegistration: { registered: false, effectiveFrom: null } });
@@ -219,26 +247,54 @@ describe('review and submit (S6)', () => {
     review({ ...file, outsideServiceArea: true, registerResult: 'not-matched' });
     expect(screen.getAllByText('Blocked')).toHaveLength(2);
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send for review' }).disabled,
     ).toBe(true);
   });
 
-  it('says "Submit again" after changes were needed, and has no button while waiting', () => {
+  it('says "Send again" after changes were needed, and has no button while waiting', () => {
     review({ ...file, status: 'changes-needed' });
-    expect(screen.getByRole('button', { name: 'Submit again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy();
     cleanup();
     review({ ...file, status: 'awaiting-review' });
-    expect(screen.queryByRole('button', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
   });
 
   it('has no submit button once no re-application is left, and the account page says so', () => {
     review({ ...file, status: 'not-approved' });
-    expect(screen.queryByRole('button', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
     cleanup();
     render(wrap(<SetupHub file={{ ...file, status: 'not-approved' }} csrfToken="csrf-1" />));
     expect(screen.getByText('Not approved')).toBeTruthy();
     expect(screen.getByText('Your application was not approved')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Check and send|Continue/ })).toBeNull();
+  });
+
+  it('lets a rejected seller apply again whichever of the two statuses it reads', () => {
+    for (const status of ['changes-needed', 'not-approved'] as const) {
+      const rejected = { ...file, status, mayApplyAgain: true };
+      review(rejected);
+      expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy();
+      cleanup();
+      render(wrap(<SetupHub file={rejected} csrfToken="csrf-1" />));
+      expect(screen.getByText('Not approved')).toBeTruthy();
+      expect(screen.getByText('Your application was not approved')).toBeTruthy();
+      expect(screen.getByText('Update your details and send them again.')).toBeTruthy();
+      expect(screen.queryByText(/used all your new applications/)).toBeNull();
+      cleanup();
+    }
+    review({ ...file, status: 'not-approved', mayApplyAgain: false });
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+  });
+
+  it('asks a seller whose reviewer wants changes to submit again, not as a refusal', () => {
+    const asked = { ...file, status: 'changes-needed' as const, mayApplyAgain: null };
+    review(asked);
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy();
+    cleanup();
+    render(wrap(<SetupHub file={asked} csrfToken="csrf-1" />));
+    expect(screen.getByText('Changes needed')).toBeTruthy();
+    expect(screen.getByText('Your application needs changes')).toBeTruthy();
+    expect(screen.queryByText('Not approved')).toBeNull();
   });
 
   it('tells a rejected seller at the limit that it cannot apply again', async () => {
@@ -248,7 +304,7 @@ describe('review and submit (S6)', () => {
     });
     review({ ...file, status: 'changes-needed' });
     tickAll();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
     expect(await screen.findByText(/reached the limit for new applications/)).toBeTruthy();
   });
 
@@ -256,7 +312,7 @@ describe('review and submit (S6)', () => {
     call.mockResolvedValue({ ok: false, failure: { status: 422, code: 'file.incomplete' } });
     review(file);
     tickAll();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
     expect(await screen.findByText(/Some required details are missing/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
   });
@@ -278,9 +334,9 @@ describe('S1 while waiting and after a withdrawal', () => {
       ),
     );
     expect(screen.getByText("We're reviewing your application")).toBeTruthy();
-    expect(screen.getByText(/Submitted on 9 Oct 2026/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw submission' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Withdraw submission' })[1]!);
+    expect(screen.getByText(/Sent on 9 Oct 2026/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw application' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Withdraw application' })[1]!);
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('POST', 'sellers/my-file/withdraw', {}, 'csrf-1'),
     );
@@ -300,7 +356,7 @@ describe('S1 while waiting and after a withdrawal', () => {
       ),
     );
     expect(screen.getByText(/withdrawn on 9 Oct 2026 because Mondapac edited/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Review and submit/ }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: /Check and send/ }).getAttribute('href')).toBe(
       '/account-setup/review',
     );
   });
@@ -311,7 +367,7 @@ describe('refusals', () => {
     call.mockResolvedValue({ ok: false, failure });
     review(file);
     tickAll();
-    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
     await waitFor(() => expect(call).toHaveBeenCalled());
   };
 
@@ -319,7 +375,7 @@ describe('refusals', () => {
     ['address.outside-service-area', /We're not in your area yet\. We've saved/],
     ['identifier.not-matched', /couldn't match this number/],
     ['lookup.limit', /changed this number too many times/],
-    ['slug.taken', /taken before you submitted/],
+    ['slug.taken', /taken before you sent your application/],
     ['request.throttled', /Too many tries/],
   ])('says why for %s', async (code, text) => {
     await refuse({ status: 409, code });
@@ -343,7 +399,7 @@ describe('refusals', () => {
 
   it('shows no submit button for a status without words yet', () => {
     review({ ...file, status: 'suspended' });
-    expect(screen.queryByRole('button', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
   });
 
   it('keeps the withdraw dialog open and says why when it fails', async () => {
@@ -360,8 +416,8 @@ describe('refusals', () => {
         />,
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw submission' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Withdraw submission' })[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw application' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Withdraw application' })[1]!);
     expect(await screen.findByText(/Too many tries/)).toBeTruthy();
     expect(router.refresh).not.toHaveBeenCalled();
   });
@@ -378,7 +434,7 @@ describe('refusals', () => {
         />,
       ),
     );
-    expect(screen.getByText(/You withdrew your submission on 9 Oct 2026/)).toBeTruthy();
+    expect(screen.getByText(/You withdrew your application on 9 Oct 2026/)).toBeTruthy();
     cleanup();
     render(
       wrap(
@@ -398,7 +454,7 @@ describe('refusals', () => {
     expect(screen.getByText(/withdrawn on 9 Oct 2026\. Contact us/)).toBeTruthy();
   });
 
-  it('shows the chosen activities with an Edit link (BUG-038)', () => {
+  it('shows the chosen activities with a Change link (BUG-038)', () => {
     render(
       wrap(
         <ReviewSubmit
@@ -409,18 +465,16 @@ describe('refusals', () => {
         />,
       ),
     );
-    expect(screen.getAllByText('Main business activity').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('What you mainly sell').length).toBeGreaterThan(0);
     expect(screen.getByText('Grocery')).toBeTruthy();
     expect(screen.getByText('Butcher, Bakery')).toBeTruthy();
-    const edit = screen.getAllByRole('link', { name: /Edit.*business activit/ });
-    expect(edit.every((a) => a.getAttribute('href') === '/account-setup/business-activity')).toBe(
-      true,
-    );
+    const edit = screen.getAllByRole('link', { name: /Change.*you (mainly )?sell/ });
+    expect(edit.every((a) => a.getAttribute('href') === '/account-setup/store')).toBe(true);
   });
 
   it('shows no activity rows when they could not be loaded', () => {
     review(file);
-    expect(screen.queryAllByText('Main business activity')).toHaveLength(0);
+    expect(screen.queryAllByText('What you mainly sell')).toHaveLength(0);
   });
 
   it.each([null, { main: null, extras: [] }])(
@@ -439,10 +493,10 @@ describe('refusals', () => {
       );
       expect(screen.getByText('Missing')).toBeTruthy();
       expect(screen.getByRole('link', { name: 'Finish 1 item first.' }).getAttribute('href')).toBe(
-        '/account-setup/business-activity',
+        '/account-setup/store',
       );
       expect(
-        screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Send for review' }).disabled,
       ).toBe(true);
     },
   );

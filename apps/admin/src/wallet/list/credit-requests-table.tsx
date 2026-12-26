@@ -87,7 +87,9 @@ export function CreditRequestsTable({
         return row.note === null ? (
           none
         ) : (
-          <span className="whitespace-pre-line wrap-anywhere">{row.note}</span>
+          <span className="whitespace-pre-line wrap-anywhere">
+            <bdi>{row.note}</bdi>
+          </span>
         );
       case 'journal':
         return row.journalId === null ? (

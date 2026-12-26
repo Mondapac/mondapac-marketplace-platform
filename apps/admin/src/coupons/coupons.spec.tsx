@@ -741,6 +741,19 @@ describe('the Coupons card of a customer', () => {
     grantedAt: '2026-12-24T00:00:00Z',
   };
 
+  it('says of a free delivery made from points what it gives', async () => {
+    reply.coupons = [
+      {
+        ...coupon,
+        promotionName: 'Points rewards',
+        source: 'POINTS',
+        reward: { kind: 'FREE_DELIVERY', bps: null, amountMinor: null },
+      },
+    ];
+    card([], true);
+    expect(await screen.findByText('Free delivery')).toBeTruthy();
+  });
+
   it('shows the newest coupons, and links to all of them when there are more', async () => {
     const used = ['f2', 'f3', 'f4', 'f5', 'f6'].map((n) => ({
       ...coupon,

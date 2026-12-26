@@ -45,13 +45,14 @@ export const ASKED_BY = {
     'apps/admin/src/customers/group-members-dialog.tsx',
   'apps/admin/src/customers/customers-saved.tsx': 'packages/ui/src/list/saved-filter-dialogs.tsx',
   'apps/admin/src/customers/group-chips.tsx': 'apps/admin/src/customers/group-members-dialog.tsx',
+  'apps/admin/src/free-delivery-list/own-amounts-list.tsx':
+    'apps/admin/src/free-delivery-list/amount-dialogs.tsx',
   'apps/admin/src/marketing/campaign-commands.ts': 'apps/admin/src/marketing/campaign-dialogs.tsx',
   'apps/admin/src/marketing/campaign-links.tsx':
     'apps/admin/src/marketing/campaign-link-dialogs.tsx',
   'apps/admin/src/orders/orders-saved-views.tsx':
     'packages/ui/src/list-views/saved-view-dialogs.tsx',
   'apps/admin/src/sales/sales-saved-views.tsx': 'packages/ui/src/list-views/saved-view-dialogs.tsx',
-  'apps/admin/src/tax/tax-panel.tsx': 'apps/admin/src/tax/confirm-dialog.tsx',
   'apps/seller/src/catalog/offers-saved-views.tsx':
     'packages/ui/src/list-views/saved-view-dialogs.tsx',
   'apps/seller/src/catalog/products-saved.tsx': 'packages/ui/src/list/saved-filter-dialogs.tsx',

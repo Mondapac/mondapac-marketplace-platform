@@ -44,7 +44,8 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
  * The Nest modules that bind their own audit writer and register their actions. A module joins
  * this list only with the audited actions its approved design names (certification: the admin review of seller certificates, slice 7; pricing: design 8; shipping: the flat-fee change, Phase 5 package 4; commission-payouts: a seller's commission rate
  * set or removed, Phase 5 package 5; storefront: page and navigation content changes, publishing
- * and archiving; tax: the admin-defined tax strategies; payments: the payout-account
+ * and archiving; tax: the rate versions of a Market (and the
+ * strategies before them); payments: the payout-account
  * change and pause rows, Phase 5 package 3 leftovers; assistant: the buyer assistant settings
  * change, plan section 11; wallet: the Market wallet switch, customer wallet package 1; reviews: the Market
  * reviews switch, reviews package 1; promotions: the Market switch, the promotion changes, reviews and
@@ -231,6 +232,7 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.apology-coupon.requested.after.amount',
   'promotions.coupon.granted.after.amount',
   'promotions.coupon.granted.after.cap',
+  'promotions.coupon.granted.after.minSpend',
   'promotions.first-order-settings.changed.after.amount',
   'promotions.first-order-settings.changed.after.cap',
   'promotions.first-order-settings.changed.after.minSpend',
@@ -239,9 +241,13 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.first-order-settings.changed.before.cap',
   'promotions.first-order-settings.changed.before.minSpend',
   'promotions.first-order-settings.changed.before.monthlyBudget',
+  'promotions.free-shipping-mode.changed.after.default',
   'promotions.free-shipping-mode.changed.after.sellerDefault',
+  'promotions.free-shipping-mode.changed.before.default',
   'promotions.free-shipping-mode.changed.before.sellerDefault',
+  'promotions.free-shipping-threshold.changed.after.effective',
   'promotions.free-shipping-threshold.changed.after.threshold',
+  'promotions.free-shipping-threshold.changed.before.effective',
   'promotions.free-shipping-threshold.changed.before.threshold',
   'promotions.gift-coupon.approved.after.value',
   'promotions.gift-coupon.declined.after.value',
@@ -266,7 +272,9 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.referral-program.published.after.referrerCoupon',
   'promotions.referral-program.published.after.referrerCredit',
   'promotions.referral.released.after.total',
+  'promotions.seller-free-shipping-threshold.changed.after.effective',
   'promotions.seller-free-shipping-threshold.changed.after.threshold',
+  'promotions.seller-free-shipping-threshold.changed.before.effective',
   'promotions.seller-free-shipping-threshold.changed.before.threshold',
   'sellers.minimum-order.changed.after.minimumOrder',
   'sellers.minimum-order.changed.before.minimumOrder',

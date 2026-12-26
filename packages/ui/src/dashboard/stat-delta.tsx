@@ -1,3 +1,7 @@
+'use client';
+
+import { useKitWords } from '../words/kit-words.tsx';
+
 export interface StatDeltaProps {
   /** The change, already formatted and signed ("+12.4%", "-3 pts"). "n/a" when the base is zero or tiny. */
   readonly value: string;
@@ -21,7 +25,6 @@ const COLOUR = {
   neutral: 'text-fg-muted',
 } as const;
 const ARROW = { up: '▲', down: '▼', flat: '–' } as const;
-const WORD = { good: 'better', bad: 'worse', neutral: 'no judgement' } as const;
 
 /**
  * The change line of a stat card. Never colour alone: the arrow and the signed value say the
@@ -35,6 +38,7 @@ export function StatDelta({
   hint,
   plain,
 }: StatDeltaProps) {
+  const words = useKitWords();
   return (
     <span
       {...(hint === undefined ? {} : { title: hint })}
@@ -43,11 +47,11 @@ export function StatDelta({
       {plain === true || value === 'n/a' ? null : (
         <span aria-hidden="true">{ARROW[direction]}</span>
       )}
-      <bdi>{value}</bdi>
+      <bdi>{value === 'n/a' ? words.noFigure : value}</bdi>
       <span className="sr-only">
         {value === 'n/a' || plain === true
           ? `${hint === undefined ? '' : `${hint} `}${comparedWith}`
-          : `${WORD[sentiment]}, ${comparedWith}`}
+          : `${words.change[sentiment]}, ${comparedWith}`}
       </span>
       <span aria-hidden="true" className="font-normal text-fg-muted">
         {comparedWith}

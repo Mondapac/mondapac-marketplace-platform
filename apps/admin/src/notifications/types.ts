@@ -24,6 +24,7 @@ export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
+export const MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
 export const CANCELS_HELD = 'admin.cancels-held';
 export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
@@ -177,6 +178,9 @@ export interface AdminNoticeParams {
   readonly campaignId?: string;
   /** admin.wallet-books-mismatch: how many places disagree (at most 100). */
   readonly mismatches?: number;
+  /** admin.mail-text-changed: the row of the email's text, and what happened to it. */
+  readonly textId?: string;
+  readonly action?: 'published' | 'reset' | 'all-reset';
   /** admin.email-code-cap: the whole hourly number of codes or the popup's share, and how full. */
   readonly share?: 'market' | 'popup';
   readonly level?: 'half' | 'most' | 'reached';

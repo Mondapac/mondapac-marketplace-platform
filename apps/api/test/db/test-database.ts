@@ -113,6 +113,8 @@ function exported(
     | 'TEST_ABANDONED_CARTS_DATABASE_URL'
     | 'TEST_ABANDONED_CARTS_OWNER_DATABASE_URL'
     | 'TEST_FEATURE_SET_CREATE_DATABASE_URL'
+    | 'TEST_CUSTOMER_RULE_GROUPS_DATABASE_URL'
+    | 'TEST_ACCOUNT_DELETION_DATABASE_URL'
     | 'TEST_NET_REVENUE_SYNC_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL'
@@ -696,4 +698,20 @@ export function referralProgramOwnerTestDatabaseUrl(): string {
  */
 export function checkoutCreditTestDatabaseUrl(): string {
   return exported('TEST_CHECKOUT_CREDIT_DATABASE_URL');
+}
+
+/**
+ * The copy that customers-rule-groups.db-spec.ts lists and then counts the customers of whole
+ * Markets on (global-setup.ts), as the application login: no other file adds one between the two.
+ */
+export function customerRuleGroupsTestDatabaseUrl(): string {
+  return exported('TEST_CUSTOMER_RULE_GROUPS_DATABASE_URL');
+}
+
+/**
+ * The copy that customers-account-deletion.db-spec.ts lists and counts the deletion requests of
+ * whole Markets on (global-setup.ts), as the application login, for the same reason.
+ */
+export function accountDeletionTestDatabaseUrl(): string {
+  return exported('TEST_ACCOUNT_DELETION_DATABASE_URL');
 }

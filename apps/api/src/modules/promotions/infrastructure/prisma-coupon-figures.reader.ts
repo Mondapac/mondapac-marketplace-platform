@@ -13,6 +13,7 @@ import type {
   PromotionCodeKind,
 } from '../contracts/promotions-reporting.facade';
 import { codeKindOf } from '../domain/discount-cost';
+import type { SystemPurpose } from '../domain/promotion';
 import { couponUsesOf } from './coupon-uses';
 
 type Where = Prisma.PromotionsBatchCodeWhereInput;
@@ -38,11 +39,11 @@ export class PrismaCouponFiguresReader implements CouponFiguresReader {
         id: { in: [...promotionIds] },
         type: { in: ['CART_CODE', 'BATCH_CODE'] },
       },
-      select: { id: true, type: true },
+      select: { id: true, type: true, systemPurpose: true },
     });
     return new Map(
       rows.flatMap((row) => {
-        const kind = codeKindOf(row.type);
+        const kind = codeKindOf(row.type, row.systemPurpose as SystemPurpose | null);
         return kind === null ? [] : [[row.id, kind] as const];
       }),
     );

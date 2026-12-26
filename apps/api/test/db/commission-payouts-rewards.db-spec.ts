@@ -30,6 +30,7 @@ import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/i
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { retryPauseMs } from '../../src/platform/persistence/prisma-unit-of-work';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -71,6 +72,8 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
   );
   let now = T0;
   let rewardsAllowed = true;
+  /** Units tried again after a deadlock or a serialization failure. */
+  let retries = 0;
   let audited: { action: string; targetId: string }[];
   let db: Persistence;
   let rewards: PrismaCommissionRewardRepository;
@@ -79,7 +82,12 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
   let sql: Client;
 
   beforeAll(async () => {
-    db = createPersistence();
+    db = createPersistence({
+      pause: (attempt) => {
+        retries += 1;
+        return new Promise((resolve) => setTimeout(resolve, retryPauseMs(attempt)));
+      },
+    });
     rewards = new PrismaCommissionRewardRepository(db.service);
     ledger = new PrismaLedgerRepository(db.service);
     const policy = new ConfigCommissionPolicy(markets);
@@ -111,6 +119,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
   beforeEach(() => {
     now = T0;
     rewardsAllowed = true;
+    retries = 0;
     audited = [];
   });
   afterEach(async () => {
@@ -295,6 +304,55 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       '2026-11-14T10:00:00Z',
       '2026-12-14T10:00:00Z',
     ]);
+  });
+
+  const expectOneAfterTheOther = async (
+    sources: readonly ReturnType<typeof sourceOf>[],
+    sellerId: Id<'Seller'>,
+    count: number,
+  ) => {
+    const given = (await Promise.all(sources.map(rewardsOf)))
+      .flat()
+      .filter((one) => one.sellerId === sellerId)
+      .sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
+    expect(given).toHaveLength(count);
+    expect(String(given[0]!.startsAt)).toBe('2026-10-14T10:00:00Z');
+    expect(given.slice(1).map((one) => String(one.startsAt))).toEqual(
+      given.slice(0, -1).map((one) => String(one.endsAt)),
+    );
+  };
+
+  it('gives one shop the lower rates of many sources at once, with no overlap and no gap', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const sources = Array.from({ length: 8 }, sourceOf);
+    const answers = await Promise.all(
+      sources.map((source) => grant(source, rateFor(sellerId, null))),
+    );
+    expect(answers).toEqual(Array(8).fill(ok('granted')));
+    expect(retries).toBe(0);
+    await expectOneAfterTheOther(sources, sellerId, 8);
+  });
+
+  it('gives two shops their lower rates when several sources name them in either order', async () => {
+    const [one, two] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const sources = Array.from({ length: 4 }, sourceOf);
+    const both = (n: number, referrer: Id<'Seller'>, shop: Id<'Seller'>) =>
+      grant(
+        sources[n]!,
+        { part: 'REFERRER_RATE', sellerId: referrer, rateBps: 500, months: 1, capMinor: null },
+        rateFor(shop, null),
+      );
+    expect(
+      await Promise.all([
+        both(0, one, two),
+        both(1, two, one),
+        both(2, one, two),
+        both(3, two, one),
+      ]),
+    ).toEqual(Array(4).fill(ok('granted')));
+    expect(retries).toBe(0);
+    await expectOneAfterTheOther(sources, one, 4);
+    await expectOneAfterTheOther(sources, two, 4);
   });
 
   it('gives nothing while the tax answer is open, and says so; a finished grant stays given', async () => {

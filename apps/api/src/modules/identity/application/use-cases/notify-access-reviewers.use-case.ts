@@ -183,6 +183,7 @@ export class NotifyAccessReviewers extends UseCase<
     const counts = await this.fanOut(
       budget,
       recipients.map((recipient) => ({
+        mail: composed.mail,
         to: recipient.email,
         from,
         subject: composed.subject,

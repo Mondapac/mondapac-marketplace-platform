@@ -369,6 +369,11 @@ export class Account {
     return this.#state.emailVerifiedAt !== null;
   }
 
+  /** An active sign-up nobody confirmed: whoever proves its mailbox may claim it. */
+  get canBeClaimed(): boolean {
+    return this.#state.status === 'active' && !this.isEmailVerified;
+  }
+
   /**
    * Whether the credential differs from the one read from the store, so the repository writes
    * `password_credentials` only then (Mojtaba N-b). Always true for a new account.
@@ -481,6 +486,36 @@ export class Account {
         displayName,
         signedUpAt: now,
         credential: Object.freeze({ passwordHash, changedAt: now, isSet: false }),
+      },
+      now,
+      'unverified-replaced',
+    );
+    this.verifyEmail(now);
+    return true;
+  }
+
+  /**
+   * The mailbox owner proved the address with a seller sign-up code on a seller account whose email
+   * was never verified (ADR-0071 decision 6): the password and the name become the ones given now,
+   * and only then is the email verified. Records the same two events as {@link claimWithEmailCode}.
+   * The caller removes every other way in (factor, links, challenges, sessions) in the same unit.
+   * An account that {@link canBeClaimed} refuses does not change; the answer says whether this call
+   * claimed it.
+   */
+  claimSeller(input: {
+    readonly passwordHash: string;
+    readonly displayName: string;
+    readonly now: Temporal.Instant;
+  }): boolean {
+    const { passwordHash, displayName, now } = input;
+    if (this.#state.population !== 'seller') throw new Error('claimSeller: a seller account only');
+    if (displayName.trim() === '') throw new AccountInvariantError('display-name-required');
+    if (!this.canBeClaimed) return false;
+    this.change(
+      {
+        displayName,
+        signedUpAt: now,
+        credential: Object.freeze({ passwordHash, changedAt: now }),
       },
       now,
       'unverified-replaced',

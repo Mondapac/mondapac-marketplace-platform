@@ -23,7 +23,7 @@ import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { ACCOUNT_SOURCE_REGISTRY, CustomersModule, type AccountSourceRegistry } from '../customers';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { IdentityModule } from '../identity';
@@ -45,10 +45,11 @@ import { CAMPAIGN_CONTENT } from './application/ports/campaign-content';
 import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
 import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
 import { DELIVERY_ZONES } from './application/ports/delivery-zones';
-import { MARKETING_POLICY } from './application/ports/marketing-policy';
+import { MARKETING_POLICY, type MarketingPolicy } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
 import { EARLIER_SOURCES } from './application/ports/earlier-sources';
 import { SOURCE_REPOSITORY } from './application/ports/source.repository';
+import { OCCASION_REPOSITORY } from './application/ports/occasion.repository';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
 import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
 import { ApproveCampaignEmail } from './application/use-cases/approve-campaign-email.use-case';
@@ -66,6 +67,10 @@ import { AddCampaignPartner } from './application/use-cases/add-campaign-partner
 import { CheckCampaignBudgets } from './application/use-cases/check-campaign-budgets.use-case';
 import { ClaimOwnAccountSource } from './application/use-cases/claim-own-account-source.use-case';
 import { ClaimOwnSellerSource } from './application/use-cases/claim-own-seller-source.use-case';
+import { AddOccasion } from './application/use-cases/add-occasion.use-case';
+import { EditOccasion } from './application/use-cases/edit-occasion.use-case';
+import { RemoveOccasion } from './application/use-cases/remove-occasion.use-case';
+import { ViewOccasions } from './application/use-cases/view-occasions.use-case';
 import { ConfirmOccasionDates } from './application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from './application/use-cases/count-campaigns.use-case';
 import { CreateCampaignLink } from './application/use-cases/create-campaign-link.use-case';
@@ -108,6 +113,11 @@ import { DecideSellerReferral } from './application/use-cases/decide-seller-refe
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
 import { OpenReferralCode } from './application/use-cases/open-referral-code.use-case';
+import {
+  CAMPAIGNS_AHEAD_READER,
+  type CampaignsAheadReader,
+} from './application/ports/campaigns-ahead.reader';
+import { ListCampaignsAhead } from './application/use-cases/list-campaigns-ahead.use-case';
 import { CountShopReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountShopReferrals } from './application/use-cases/count-shop-referrals.use-case';
 import { ExportShopReferrals } from './application/use-cases/export-shop-referrals.use-case';
@@ -155,6 +165,7 @@ import { AdminCampaignLinksController } from './presentation/admin-campaign-link
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
 import { AdminContentCampaignsController } from './presentation/admin-content-campaigns.controller';
+import { AdminOccasionsController } from './presentation/admin-occasions.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
 import { CampaignLinksController } from './presentation/campaign-links.controller';
 import { sendCampaignEmailsJob } from './presentation/jobs/send-campaign-emails.job';
@@ -175,6 +186,7 @@ const PORTS: readonly [keyof CampaignEmailDependencies, InjectionToken][] = [
   ['push', CAMPAIGN_PUSH_REGISTRY],
   ['languages', TEXT_LANGUAGES],
   ['sampleLimit', EMAIL_SAMPLE_LIMIT],
+  ['occasions', OCCASION_REPOSITORY],
   ['occasionDates', OCCASION_DATES_REPOSITORY],
   ['offers', CAMPAIGN_OFFERS],
   ['content', CAMPAIGN_CONTENT],
@@ -291,6 +303,7 @@ function sourceUseCaseProvider<U>(
     AdminCampaignsController,
     AdminContentCampaignsController,
     AdminMarketingCalendarController,
+    AdminOccasionsController,
     AdminCampaignLinksController,
     AdminCampaignEmailsController,
     CampaignLinksController,
@@ -319,6 +332,10 @@ function sourceUseCaseProvider<U>(
       ViewCampaignFormOptions,
       ViewMarketingCalendar,
       ConfirmOccasionDates,
+      ViewOccasions,
+      AddOccasion,
+      EditOccasion,
+      RemoveOccasion,
       CreateCampaign,
       EditCampaign,
       ScheduleCampaign,
@@ -378,20 +395,38 @@ function sourceUseCaseProvider<U>(
         new MarketingOrderSourceFacadeImplementation(record),
     },
     {
+      provide: ListCampaignsAhead,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAMPAIGNS_AHEAD_READER, MARKETING_POLICY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: CampaignsAheadReader,
+        policy: MarketingPolicy,
+      ) => new ListCampaignsAhead(gate, { unitOfWork, counts, policy }),
+    },
+    {
       provide: MARKETING_REPORT_FACADE,
       inject: [
         ViewCampaignForReport,
         ViewOrderSourcesForReport,
         CountShopReferralsToReview,
         ViewShopReferralFigures,
+        ListCampaignsAhead,
       ],
       useFactory: (
         view: ViewCampaignForReport,
         orderSources: ViewOrderSourcesForReport,
         heldReferrals: CountShopReferralsToReview,
         shopReferrals: ViewShopReferralFigures,
+        ahead: ListCampaignsAhead,
       ) =>
-        new MarketingReportFacadeImplementation(view, orderSources, heldReferrals, shopReferrals),
+        new MarketingReportFacadeImplementation(
+          view,
+          orderSources,
+          heldReferrals,
+          shopReferrals,
+          ahead,
+        ),
     },
     {
       provide: CheckCampaignBudgets,

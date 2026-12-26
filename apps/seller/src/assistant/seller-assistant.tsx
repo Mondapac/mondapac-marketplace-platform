@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Icon, TopbarIconButton, useHelpOptional } from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -42,6 +42,7 @@ import {
   type BulkEditConfirmBody,
   type ChatLine,
 } from './assistant-logic.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 // The seller assistant panel (seller assistant design 4 and 8, phase 0 PR 2): a round icon-only
 // "Assistant" button beside Help on the Products, Offers, Add offer and Offer pages, and a side
@@ -640,7 +641,7 @@ function StateBody({
   readonly sending: boolean;
 }) {
   const t = useTranslations('assistant');
-  const format = useFormatter();
+  const format = usePanelFormat();
   // The reset day is a calendar date: shown as written, never moved by a time zone.
   const resetsOn =
     status.usage === null

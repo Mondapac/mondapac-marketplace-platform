@@ -7,11 +7,13 @@ import type { IdentifierIndexKey, NormalisedIdentifier } from '../../domain/busi
 import {
   draftChangedSince,
   isFresh,
+  NO_REGISTER_TAX_ANSWER,
   registerStateOf,
   sellerRegisterResultOf,
   type RegisterCheck,
   type RegisterChecker,
   type RegisterMismatch,
+  type RegisterTaxAnswer,
   type SellerRegisterResult,
 } from '../../domain/register-check';
 import { compareWithRegister, type DraftValues } from '../../domain/register-comparison';
@@ -31,6 +33,7 @@ import type {
   BusinessRegisterLookup,
   BusinessRegisterLookups,
   RegisterAnswer,
+  RegisterFacts,
 } from '../ports/business-register-lookup';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
@@ -338,9 +341,11 @@ async function draftValuesOf(
       postcode = null;
     }
   }
-  // The seller's answer; a file older than the question is compared by its tax period, if any.
-  let registeredForIndirectTax: boolean | null = draft.taxRegistration?.registered ?? null;
-  if (registeredForIndirectTax === null) {
+  // The seller's answer. For an approved seller it is the tax period in force (an admin may have
+  // corrected it since the draft); a file older than the question has only that, if any.
+  const answered = draft.taxRegistration?.registered ?? null;
+  let registeredForIndirectTax = answered;
+  if (answered === null || file.state.hasApprovedRevision) {
     try {
       const now = deps.clock.now();
       const read = await deps.unitOfWork.run(
@@ -349,7 +354,7 @@ async function draftValuesOf(
         { readOnly: true },
       );
       if (read.ok && read.value !== null) {
-        registeredForIndirectTax = read.value.asOf(now)?.registeredForIndirectTax ?? null;
+        registeredForIndirectTax = read.value.asOf(now)?.registeredForIndirectTax ?? answered;
       }
     } catch {
       registeredForIndirectTax = null;
@@ -398,10 +403,28 @@ async function askRegister(
   }
 }
 
-/** One answer of the register and how it differs from the draft; no register value. */
+/**
+ * One answer of the register and how it differs from the draft. Of the register's values only the
+ * indirect-tax registration is kept (ADR-0073 decision 3.1).
+ */
 export interface ComparedAnswer {
   readonly outcome: RegisterAnswer['outcome'];
   readonly mismatches: readonly RegisterMismatch[];
+  readonly tax: RegisterTaxAnswer;
+}
+
+/** The registration part of an active answer. A date the register wrote badly is left out. */
+function taxAnswerOf(values: RegisterFacts): RegisterTaxAnswer {
+  const registered = values.registeredForIndirectTax;
+  let registeredFrom: Temporal.PlainDate | null = null;
+  if (registered === true && values.indirectTaxRegisteredFrom !== null) {
+    try {
+      registeredFrom = Temporal.PlainDate.from(values.indirectTaxRegisteredFrom);
+    } catch {
+      registeredFrom = null;
+    }
+  }
+  return { registered, registeredFrom };
 }
 
 /** Asks the register (outside any unit) and compares an `active` answer with the draft. */
@@ -412,11 +435,14 @@ export async function askAndCompare(
   run: LookupRun,
 ): Promise<ComparedAnswer> {
   const answer = await askRegister(plan, context, run);
-  if (answer.outcome !== 'active') return { outcome: answer.outcome, mismatches: [] };
+  if (answer.outcome !== 'active') {
+    return { outcome: answer.outcome, mismatches: [], tax: NO_REGISTER_TAX_ANSWER };
+  }
   const draft = await draftValuesOf(deps, context, run.sellerId, run.file);
   return {
     outcome: 'active',
     mismatches: compareWithRegister(answer.values, draft, plan.settings.legalSuffixes),
+    tax: taxAnswerOf(answer.values),
   };
 }
 
@@ -433,7 +459,7 @@ export async function runLookup(
   run: LookupRun,
 ): Promise<RegisterCheck | null> {
   const answer = await askAndCompare(deps, context, plan, run);
-  return recordResult(deps, context, run, answer.outcome, answer.mismatches);
+  return recordResult(deps, context, run, answer);
 }
 
 /**
@@ -461,14 +487,33 @@ export async function writeResult(
       if (Temporal.Instant.compare(checkedAt, run.snapshotAt) > 0) checkedAt = run.snapshotAt;
     }
   }
+  await logAnswer(deps, market, run, answer, now);
   return deps.registerChecks.record(market, run.sellerId, run.index, {
     outcome: answer.outcome,
     mismatches: answer.mismatches,
+    tax: answer.tax,
     checkedAt,
     checkedBy: run.by,
     // The version the comparison read, never the latest one: a result is current only for
     // the draft it was compared against (Hassan M1 residual).
     comparedFileVersion: run.file.state.version,
+  });
+}
+
+/** Keeps one answer in the log, in the open unit: also one that does not replace the stored result. */
+export function logAnswer(
+  deps: Pick<RegisterLookupDependencies, 'registerChecks'>,
+  market: MarketContext,
+  run: Pick<LookupRun, 'sellerId' | 'index' | 'by'>,
+  answer: Pick<ComparedAnswer, 'outcome' | 'tax'>,
+  now: Temporal.Instant,
+): Promise<void> {
+  return deps.registerChecks.log(market, run.sellerId, {
+    index: run.index,
+    outcome: answer.outcome,
+    tax: answer.tax,
+    checkedAt: now,
+    checkedBy: run.by,
   });
 }
 
@@ -480,14 +525,14 @@ export async function recordResult(
   deps: RegisterLookupDependencies,
   context: CallContext,
   run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
-  outcome: RegisterAnswer['outcome'],
-  mismatches: readonly RegisterMismatch[],
+  answer: ComparedAnswer,
 ): Promise<RegisterCheck | null> {
   const { market } = context;
+  const { outcome, mismatches } = answer;
   try {
     const now = deps.clock.now();
     const stored = await deps.unitOfWork.run(market, async () =>
-      ok(await writeResult(deps, market, run, { outcome, mismatches }, now)),
+      ok(await writeResult(deps, market, run, answer, now)),
     );
     if (!stored.ok) return null;
     logger.log({

@@ -38,6 +38,8 @@ import {
 } from '../assistant/seller-assistant.tsx';
 import { UserMenu } from '../auth/user-menu.tsx';
 import { SellerHelpButton, SellerHelpPanel, SellerHelpProvider } from '../help/seller-help.tsx';
+import { PanelKitWords } from '../i18n/kit-words.tsx';
+import { languageChoice, readPanelLanguage } from '../i18n/panel-language.ts';
 import { sellerNav, sellerNavItems } from '../nav.ts';
 import { sellerGoShortcuts, sellerPaletteEntries } from '../palette.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
@@ -120,11 +122,15 @@ export async function SellerShell({
     ASSISTANT_MENU_IDS.includes(activeId) &&
     (await assistantShown());
   const status = await storeStatusShown(session);
+  // A preview shows its own language whatever is chosen here, so there is nothing to choose.
+  const language = (await readPanelLanguage()).preview
+    ? null
+    : await languageChoice(session.locale);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(session.sellerAccessState, session.permissionKeys, (key) =>
     t(key),
   );
-  return (
+  const shell = (
     <PanelTools
       panel="seller"
       market={marketId}
@@ -202,6 +208,7 @@ export async function SellerShell({
                         name={session.displayName}
                         email={session.email}
                         theme={themeChoice(jar.get(THEME_COOKIE)?.value)}
+                        language={language}
                         security={session.sellerAccessState !== 'rejected'}
                         csrfToken={session.csrfToken}
                       />
@@ -224,6 +231,7 @@ export async function SellerShell({
       </NavBadgeProvider>
     </PanelTools>
   );
+  return <PanelKitWords>{shell}</PanelKitWords>;
 }
 
 async function assistantShown(): Promise<boolean> {

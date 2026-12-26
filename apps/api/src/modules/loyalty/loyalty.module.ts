@@ -15,6 +15,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
+import { BUYER_PLANS } from './application/ports/buyer-plans';
 import { PROGRAM_POLICY } from './application/ports/loyalty-policy';
 import { POINTS_REPOSITORY, type PointsRepository } from './application/ports/points.repository';
 import { PROGRAM_PEERS } from './application/ports/program-peers';
@@ -38,6 +39,7 @@ import { PublishProgram } from './application/use-cases/publish-program.use-case
 import { RedeemPoints } from './application/use-cases/redeem-points.use-case';
 import { RenameProgram } from './application/use-cases/rename-program.use-case';
 import { SwitchRedemption } from './application/use-cases/switch-redemption.use-case';
+import { ViewMyEarning } from './application/use-cases/view-my-earning.use-case';
 import { ViewMyPoints } from './application/use-cases/view-my-points.use-case';
 import { ViewMyRedemption } from './application/use-cases/view-my-redemption.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
@@ -83,6 +85,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
   ['programs', PROGRAM_REPOSITORY],
   ['policy', PROGRAM_POLICY],
   ['makers', REWARD_MAKERS],
+  ['plans', BUYER_PLANS],
   ['outbox', OUTBOX_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -125,17 +128,19 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
           ) as unknown as ProgramDependencies,
         ),
     })),
-    ...[ViewMyPoints, RedeemPoints, ViewMyRedemption].map((type): FactoryProvider => ({
-      provide: type,
-      inject: [USE_CASE_GATE, ...REDEEM_PORTS.map(([, token]) => token)],
-      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-        new type(
-          gate,
-          Object.fromEntries(
-            REDEEM_PORTS.map(([name], index) => [name, values[index]]),
-          ) as unknown as RedeemDependencies,
-        ),
-    })),
+    ...[ViewMyPoints, ViewMyEarning, RedeemPoints, ViewMyRedemption].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [USE_CASE_GATE, ...REDEEM_PORTS.map(([, token]) => token)],
+        useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+          new type(
+            gate,
+            Object.fromEntries(
+              REDEEM_PORTS.map(([name], index) => [name, values[index]]),
+            ) as unknown as RedeemDependencies,
+          ),
+      }),
+    ),
     ...[ReadChangeNotice, CheckChangePending, ListBuyersWithPoints].map(
       (type): FactoryProvider => ({
         provide: type,
@@ -182,6 +187,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     },
   ],
   exports: [
+    BUYER_PLANS,
     LOYALTY_NOTICE_FACADE,
     LOYALTY_PRIVACY_FACADE,
     POINTS_REPOSITORY,

@@ -11,6 +11,7 @@ import type { CountAwaitingAcceptance } from '../application/use-cases/count-awa
 import type { CountPickupsUncollected } from '../application/use-cases/count-pickups-uncollected.use-case';
 import type { CountDeliveryProblems } from '../application/use-cases/count-delivery-problems.use-case';
 import type { CountCostOverCap } from '../application/use-cases/count-cost-over-cap.use-case';
+import type { CountOrdersInProgress } from '../application/use-cases/count-orders-in-progress.use-case';
 import type { OrderingWorkQueueFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -27,6 +28,7 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
     private readonly pickups: CountPickupsUncollected,
     private readonly problems: CountDeliveryProblems,
     private readonly overCap: CountCostOverCap,
+    private readonly inProgress: CountOrdersInProgress,
   ) {}
 
   lateDeliveries(context: CallContext, query: WorkQueueCountQuery) {
@@ -55,6 +57,10 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
 
   costOverCap(context: CallContext, query: WorkQueueCountQuery) {
     return this.overCap.execute(context, query);
+  }
+
+  ordersInProgress(context: CallContext, query: Pick<WorkQueueCountQuery, 'signal'>) {
+    return this.inProgress.execute(context, query);
   }
 
   sellerLateOrders(context: CallContext, query: WorkQueueCountQuery) {

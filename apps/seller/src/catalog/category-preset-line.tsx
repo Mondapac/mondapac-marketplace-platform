@@ -1,9 +1,10 @@
 'use client';
 
 import { Banner, Button, FOOD_FIELDS, type FoodChange } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { pickLabel } from './draft-content.ts';
 import type { FormField } from './types.ts';
 
 /** What `GET catalog/seller/food-facts/category-presets` answers for one asked category. */
@@ -66,6 +67,7 @@ export function CategoryPresetLine({
   readonly onApply: (changes: readonly FoodChange[]) => void;
 }) {
   const t = useTranslations('catalog.edit.food-preset');
+  const locale = useLocale();
   const [presets, setPresets] = useState<readonly CategoryPreset[]>([]);
   const [applied, setApplied] = useState<string | null>(null);
   const key = categoryIds.join(',');
@@ -95,9 +97,12 @@ export function CategoryPresetLine({
   if (rows.length === 0) return null;
   const hasCurrent = current.contains.length + current.mayContain.length > 0;
   const nameOfCode = (code: string) =>
-    foodFields.flatMap((field) => field.options).find((option) => option.code === code)?.labels[
-      'en-AU'
-    ] ?? code;
+    pickLabel(
+      foodFields.flatMap((field) => field.options).find((option) => option.code === code)?.labels ??
+        {},
+      locale,
+      code,
+    );
   const words = (codes: readonly string[]) => codes.map(nameOfCode).join(', ');
   // An empty list is left out, never written as "none": a preset says what to start from only.
   const lineOf = (name: string, shown: { contains: string[]; mayContain: string[] }) =>

@@ -10,9 +10,16 @@ import {
   type WithdrawCause,
 } from './revision-kinds';
 import type { DecisionIntent } from './decision-intent';
-import { BusinessFileSubmitted, BusinessFileWithdrawn, SellerFileCreated } from './events';
+import {
+  BusinessFileChangesRequested,
+  BusinessFileSubmitted,
+  BusinessFileWithdrawn,
+  SellerFileCreated,
+} from './events';
 import type { Sealed } from './sealed';
 import type { ShopSlug } from './shop-slug';
+import { DRAFT_PARTS, type DraftPart } from './draft-parts';
+import { NO_STEP_COMPLETED, stampCompletedSteps, type SetupStepTimes } from './setup-steps';
 import type { StoreName } from './store-name';
 import { checkTaxAnswer, sameTaxAnswer, type TaxAnswer, type TaxAnswerRefused } from './tax-answer';
 import { zoneAfterAddressSave, type RegionZones, type ZoneChoice, type ZoneState } from './zone';
@@ -88,10 +95,18 @@ export interface SellerFileState {
    */
   readonly hasApprovedRevision: boolean;
   /**
+   * The open changes request (ADR-0071 decision 1.8): the revision that ended `changes-requested`
+   * and is the newest one that was not withdrawn, or null. A later submission leaves it (it counts
+   * again if that one is withdrawn); the decision on a later revision ends it.
+   */
+  readonly changesRevisionId: Id<'BusinessFileRevision'> | null;
+  /**
    * The decision in flight around a call into `identity` (design 3.2; slice 7a-decide), or null.
    * While it is set the draft does not change and the pending revision cannot be withdrawn.
    */
   readonly decisionIntent: DecisionIntent | null;
+  /** When each setup step was first complete (sign-up 1.5); no rule reads it. */
+  readonly setupStepTimes: SetupStepTimes;
   readonly draft: SellerFileDraft;
 }
 
@@ -148,22 +163,7 @@ export type DraftFrozen = { readonly code: 'file.change-request-required' } | De
 export type DraftRefused =
   DraftFrozen | { readonly code: 'phone.required' } | { readonly code: 'timezone.not-selectable' };
 
-/**
- * The parts of a complete draft (brief AC 5), in the order of the form: details with the tax
- * question, activities, address, number, slug. The identifier is a part only when the Market requires it (design 3.1, Q3).
- */
-export const DRAFT_PARTS = [
-  'storeName',
-  'businessName',
-  'phone',
-  'taxRegistration',
-  'activity',
-  'address',
-  'timezone',
-  'identifier',
-  'slug',
-] as const;
-export type DraftPart = (typeof DRAFT_PARTS)[number];
+export { DRAFT_PARTS, type DraftPart } from './draft-parts';
 
 /**
  * What the Market's current configuration asks of a draft (design 3.1, 4.1). Every save and
@@ -237,7 +237,9 @@ export class SellerFile {
         version: 1,
         createdAt: input.now,
         hasApprovedRevision: false,
+        changesRevisionId: null,
         decisionIntent: null,
+        setupStepTimes: NO_STEP_COMPLETED,
         draft: EMPTY_DRAFT,
       },
       1,
@@ -514,6 +516,26 @@ export class SellerFile {
   }
 
   /**
+   * Records that a reviewer asked for changes on this revision (ADR-0071 decision 1): it is now the
+   * open request, in place of an earlier one. The draft stays as it is.
+   */
+  recordChangesRequest(revisionId: Id<'BusinessFileRevision'>, now: Temporal.Instant): void {
+    if (this.#state.hasApprovedRevision) {
+      throw new TypeError('recordChangesRequest: the file has an approved revision');
+    }
+    this.touch(now);
+    this.#state = Object.freeze({ ...this.#state, changesRevisionId: revisionId });
+    this.#events.push(
+      BusinessFileChangesRequested.record({
+        aggregateId: this.#state.sellerId,
+        aggregateVersion: this.#state.version,
+        occurredAt: now,
+        payload: { sellerId: this.#state.sellerId, revisionId },
+      }),
+    );
+  }
+
+  /**
    * Sets the decision intent (design 3.2; unit 1 of 7.3): from here the revision it names is
    * locked. Refused while another intent is set, or when the file already has an approved
    * revision and the intent is about onboarding (only one onboarding approval per file).
@@ -551,8 +573,21 @@ export class SellerFile {
   ): Result<void, { readonly code: 'file.change-request-required' }> {
     if (this.#state.hasApprovedRevision) return err({ code: 'file.change-request-required' });
     this.closeDecision(revisionId, now);
-    this.#state = Object.freeze({ ...this.#state, hasApprovedRevision: true });
+    this.#state = Object.freeze({
+      ...this.#state,
+      hasApprovedRevision: true,
+      changesRevisionId: null,
+    });
     return ok(undefined);
+  }
+
+  /**
+   * Records that the onboarding revision was rejected (design 3.1, 7.3): an intent naming it ends,
+   * and so does an open changes request, because the rejection is now the newest answer.
+   */
+  recordRejection(revisionId: Id<'BusinessFileRevision'>, now: Temporal.Instant): void {
+    this.closeDecision(revisionId, now);
+    this.#state = Object.freeze({ ...this.#state, changesRevisionId: null });
   }
 
   /**
@@ -573,10 +608,17 @@ export class SellerFile {
     now: Temporal.Instant,
     requirements: DraftRequirements,
   ): void {
+    const missing = missingParts(draft, requirements);
     this.#state = Object.freeze({
       ...this.#state,
       draft: Object.freeze(draft),
-      draftComplete: missingParts(draft, requirements).length === 0,
+      draftComplete: missing.length === 0,
+      setupStepTimes: stampCompletedSteps(
+        this.#state.setupStepTimes,
+        missingParts(this.#state.draft, requirements),
+        missing,
+        now,
+      ),
       lastChangedAt: now,
       version: this.#state.version + 1,
     });

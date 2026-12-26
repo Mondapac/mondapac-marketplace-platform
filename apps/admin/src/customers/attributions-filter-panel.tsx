@@ -98,7 +98,7 @@ export function AttributionsFilterPanel({
         />
       ) : sellerLabel === null ? null : (
         <p className="text-sm text-fg-secondary">
-          {t('name.sellerId')}: {sellerLabel}
+          {t('name.sellerId')}: <bdi>{sellerLabel}</bdi>
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">

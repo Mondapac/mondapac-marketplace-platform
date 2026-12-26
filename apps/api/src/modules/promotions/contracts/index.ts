@@ -96,6 +96,7 @@ export {
   MAX_RANKED_DISCOUNTS,
   MAX_RUNNING_DISCOUNTS,
   COUPON_ENDS_SOON_DAYS,
+  PROMOTION_AHEAD_KINDS,
   PROMOTIONS_REPORTING_FACADE,
   REPORTED_CREDIT_KINDS,
   RUNNING_FIRST_ORDER,
@@ -113,12 +114,14 @@ export {
   type DiscountCostCodes,
   type DiscountCostFailure,
   type DiscountCostKind,
+  type DiscountCostPoints,
   type DiscountCostRequest,
   type DiscountCostTotals,
   type DiscountedOrdersPage,
   type DiscountUseSeller,
   type OrderDiscountUse,
   type PromotionCodeKind,
+  type PromotionAhead,
   type PromotionsReportingFacade,
   type ReferralFigures,
   type ReportedCreditKind,
@@ -126,6 +129,13 @@ export {
   type RunningDiscount,
   type RunningDiscounts,
 } from './promotions-reporting.facade';
+export {
+  PROMOTIONS_POINTS_FACADE,
+  type MakePointsCouponAnswer,
+  type MakePointsCouponInput,
+  type PointsCouponGift,
+  type PromotionsPointsFacade,
+} from './promotions-points.facade';
 export {
   PROMOTIONS_PRIVACY_FACADE,
   type PromotionsPrivacyFacade,

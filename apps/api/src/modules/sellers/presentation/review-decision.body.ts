@@ -48,6 +48,24 @@ export function parseRejectBody(
   return problems.length > 0 ? problems : { revisionId: revisionId!, reason: reason! };
 }
 
+/**
+ * The body of `POST …/review/request-changes`: revision N and the marks, an array that the use case
+ * reads (a closed shape).
+ */
+export function parseRequestChangesBody(
+  body: unknown,
+): { readonly revisionId: string; readonly changes: readonly unknown[] } | readonly FieldProblem[] {
+  if (!isRecord(body)) return [{ path: '', code: 'type' }];
+  const problems = unknownFields(body, ['revisionId', 'changes']);
+  const revisionId = requiredString(body, 'revisionId', problems);
+  const changes = Object.hasOwn(body, 'changes') ? body['changes'] : undefined;
+  if (changes === undefined) problems.push({ path: 'changes', code: 'required' });
+  else if (!Array.isArray(changes)) problems.push({ path: 'changes', code: 'type' });
+  return problems.length > 0
+    ? problems
+    : { revisionId: revisionId!, changes: changes as readonly unknown[] };
+}
+
 /** The body of `PUT …/review/manual-register-check`: revision N and what the register showed. */
 export function parseManualCheckBody(
   body: unknown,

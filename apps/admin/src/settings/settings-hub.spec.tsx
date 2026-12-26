@@ -43,6 +43,7 @@ describe('SettingsHub', () => {
       'identity.platform-role.create',
       'promotions.settings.view',
       'promotions.settings.manage',
+      'promotions.promotion.manage',
       'customers.account-deletion-settings.view',
       'customers.account-deletion-settings.manage',
     ]);
@@ -62,6 +63,7 @@ describe('SettingsHub', () => {
       ['Delivery fleets', '/settings/fleets'],
       ['Customer wallet', '/settings/wallet'],
       ['Promotion rules', '/settings/promotions'],
+      ['Free delivery by area', '/settings/free-delivery/areas'],
       ['Shopping assistant', '/settings/assistant'],
       ['Seller assistant', '/settings/seller-assistant'],
       ['Account deletion', '/settings/account-deletion'],
@@ -106,8 +108,8 @@ describe('SettingsHub', () => {
     ).toBeTruthy();
     expect(
       screen.getByRole('link', {
-        name: 'Tax',
-        description: 'How the tax of an order line is worked out',
+        name: 'Tax rates',
+        description: 'The tax rates in force, and the ones that start later',
       }),
     ).toBeTruthy();
   });

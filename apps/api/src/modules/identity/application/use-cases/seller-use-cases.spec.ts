@@ -3,6 +3,7 @@ import { SendEmailChangedMail } from './send-email-changed-mail.use-case';
 import { SendEmailSignInCodeMail } from './send-email-sign-in-code-mail.use-case';
 import { SendCreditConfirmationMail } from './send-credit-confirmation-mail.use-case';
 import { HmacCreditConfirmationCodes } from '../../infrastructure/credit-confirmation/hmac-credit-confirmation-codes';
+import { HmacSellerSignUpSecrets } from '../../infrastructure/seller-sign-up/hmac-seller-sign-up-secrets';
 import { HmacEmailCodes } from '../../infrastructure/email-code/hmac-email-codes';
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
@@ -67,6 +68,7 @@ import { SendExistingAccountMail } from './send-existing-account-mail.use-case';
 import { SendLinkMail } from './send-link-mail.use-case';
 import { SendOtherSessionsSignedOutMail } from './send-other-sessions-signed-out-mail.use-case';
 import { SendPasswordChangedMail } from './send-password-changed-mail.use-case';
+import { SendSellerSignUpCodeMail } from './send-seller-sign-up-code-mail.use-case';
 import { SendWelcomeMail } from './send-welcome-mail.use-case';
 import { SendInvitationMail } from './send-invitation-mail.use-case';
 import { SendSecondFactorMail } from './send-second-factor-mail.use-case';
@@ -202,6 +204,12 @@ function setUp(signUpOpen = true) {
         ...mailDeps,
         creditConfirmations: fakes.creditConfirmationRepository,
         creditCodes: new HmacCreditConfirmationCodes(new Uint8Array(32)),
+        clock,
+      }),
+      new SendSellerSignUpCodeMail(gate, {
+        ...mailDeps,
+        sellerSignUps: fakes.sellerSignUpRepository,
+        sellerSignUpSecrets: new HmacSellerSignUpSecrets(new Uint8Array(32)),
         clock,
       }),
     ),
@@ -359,7 +367,9 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // (delivery cost report, phase 3; the owner's decision of 2026-12-24).
     // `legal.seller-acceptance.view` is left out until the admin screen that shows the record exists
     // (seller sign-up journey PR 0.5a).
+    // `notifications.mail-text.view` is left out for the 40-key cap too (FE-20261226-viewer-role-email-texts).
     const DECRYPTING_VIEW_KEYS = [
+      'notifications.mail-text.view',
       'legal.seller-acceptance.view',
       'shipping.courier-invoice.view',
       'storefront.appearance.view',
@@ -1447,6 +1457,8 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         ['identity.credit-confirmation-mail', 'identity.credit-confirmation-requested.v1'],
         // Buyer sign-in phase 1: the sign-in code mail, to the address that asked for it.
         ['identity.email-sign-in-code-mail', 'identity.email-sign-in-code-requested.v1'],
+        // ADR-0071 decision 6: the seller sign-up code mail, to the address that asked for it.
+        ['identity.seller-sign-up-code-mail', 'identity.seller-sign-up-code-requested.v1'],
         // Slice 9: the result mails of the decisions go to the Seller Owner, not to reviewers.
         ['identity.seller-approved-mail', 'identity.seller-access-approved.v1'],
         ['identity.seller-rejected-mail', 'identity.seller-access-rejected.v1'],

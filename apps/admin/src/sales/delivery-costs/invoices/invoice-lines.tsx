@@ -17,6 +17,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../../api/client.ts';
 import { longDay } from '../../../dashboard/kpi-format.ts';
 import type { AdminOrderPage } from '../../../orders/types.ts';
+import { midSentence } from '../../../shared/intl.ts';
 import { PagedSuperList } from '../../../shared/paged-list/paged-super-list.tsx';
 import type {
   ListPagingMode,
@@ -231,7 +232,7 @@ export function InvoiceLines({
                 ? t(`result.${line.result}`)
                 : t('result-kind', {
                     result: t(`result.${line.result}`),
-                    kind: kindName(line.kind).toLowerCase(),
+                    kind: midSentence(kindName(line.kind), locale),
                   }),
           };
         case 'estimate':

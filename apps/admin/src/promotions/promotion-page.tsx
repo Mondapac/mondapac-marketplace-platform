@@ -39,6 +39,7 @@ import {
   isReferralReward,
   duplicatePromotionHref,
   editPromotionHref,
+  isPointsReward,
   promotionPath,
   type PromotionDetail,
 } from './types.ts';
@@ -48,10 +49,14 @@ export type PromotionTab = 'overview' | 'codes' | 'credits' | 'sellers' | 'activ
 const PANEL_ID = 'promotion-tab-panel';
 
 /** The tabs of a type: codes, credits and sellers only where the type has them. */
-export function promotionTabs(promotion: Pick<PromotionDetail, 'type'>): readonly PromotionTab[] {
+export function promotionTabs(
+  promotion: Pick<PromotionDetail, 'type' | 'budgetMinor'>,
+): readonly PromotionTab[] {
   return [
     'overview',
-    ...(promotion.type === 'BATCH_CODE' ? (['codes'] as const) : []),
+    ...(promotion.type === 'BATCH_CODE' && !isPointsReward(promotion.type, promotion.budgetMinor)
+      ? (['codes'] as const)
+      : []),
     ...(promotion.type === 'REFERRAL' || promotion.type === 'CASHBACK'
       ? (['credits'] as const)
       : []),
@@ -110,6 +115,7 @@ export function PromotionPage({
     rejection,
   } = promotion;
   const reward = isReferralReward(promotion.type, budgetMinor);
+  const pointsReward = isPointsReward(promotion.type, budgetMinor);
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
@@ -199,7 +205,7 @@ export function PromotionPage({
               use={budgetUse}
             />
           )}
-          {canChangeBudget(displayStatus, seller) && !reward ? (
+          {canChangeBudget(displayStatus, seller) && !reward && !pointsReward ? (
             <div>
               <Button variant="secondary" onClick={() => setDialog('budget')}>
                 {td('change-budget')}
@@ -251,12 +257,12 @@ export function PromotionPage({
                 {td('open-seller')}
               </LinkButton>
             ) : null}
-            {canDuplicate(promotion) ? (
+            {canDuplicate(promotion) && !pointsReward ? (
               <LinkButton variant="secondary" href={duplicatePromotionHref(promotion.id)}>
                 {td('duplicate')}
               </LinkButton>
             ) : null}
-            {canEdit({ ...promotion, status: displayStatus }) ? (
+            {canEdit({ ...promotion, status: displayStatus }) && !pointsReward ? (
               <LinkButton variant="secondary" href={editPromotionHref(promotion.id)}>
                 {td('edit')}
               </LinkButton>
@@ -292,6 +298,7 @@ export function PromotionPage({
           </div>
         </Banner>
       ) : null}
+      {pointsReward ? <Banner tone="info">{td('points-reward')}</Banner> : null}
       {stale ? <Banner tone="attention">{td('stale')}</Banner> : null}
       {rejection === null ? null : (
         <Banner

@@ -1,13 +1,29 @@
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
-import type { CategoryRatesAnswer, TaxAnswer, TaxFailure } from '../contracts/tax.facade';
-import { computeLineTax, rateFor, type TaxStrategyParams } from '../domain/strategy';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type {
+  CategoryRatesAnswer,
+  TaxAnswer,
+  TaxFailure,
+  TaxSupplier,
+} from '../contracts/tax.facade';
+import { computeLineTax, supplyRateFor } from '../domain/line-tax';
 import { isActingAsSession } from './acting-as';
+import { ratesInForce } from './rates-in-force';
 import type { TaxDependencies } from './tax-dependencies';
 
-// The tax of order lines under the Market's strategy in force (the active one, else the built-in
-// strategy of the Market file). Only checkout calls this, as the signed-in customer; the caller
-// freezes the answer on the order, so a later strategy change never touches a placed order.
+// The tax of order lines under the Market's rates in force (the version that has started, else the
+// built-in rates of the Market file). Only checkout calls this, as the signed-in customer; the caller
+// freezes the answer on the order, so a later version or registration never touches a
+// placed order. Who is registered is read here, through `sellers`, outside the unit (ADR-0073 2.8).
+
+/** The supplier a caller named, or null when it is not one. */
+function parseSupplier(raw: unknown): TaxSupplier | null {
+  const supplier = raw as { kind?: unknown; sellerId?: unknown } | null | undefined;
+  if (supplier?.kind === 'platform') return { kind: 'platform' };
+  if (supplier?.kind !== 'seller' || typeof supplier.sellerId !== 'string') return null;
+  const sellerId = parseId<'Seller'>(supplier.sellerId);
+  return sellerId.ok ? { kind: 'seller', sellerId: sellerId.value } : null;
+}
 
 const MAX_LINES = 200;
 /** Keeps every amount a plain money value (and gross, at most 1.5 times it, inside a BIGINT). */
@@ -42,7 +58,10 @@ export async function calculateTax(
     if (code !== null && !(typeof code === 'string' && settings.categoryCodes.includes(code))) {
       fields.push({ path: `lines.${index}.categoryCode`, code: 'unknown-category' });
     }
+    const supplier = parseSupplier(line?.supplier);
+    if (supplier === null) fields.push({ path: `lines.${index}.supplier`, code: 'type' });
     return {
+      supplier: supplier!,
       amount: amount as bigint,
       taxInclusive: line?.taxInclusive as boolean,
       categoryCode: code as string | null,
@@ -50,34 +69,47 @@ export async function calculateTax(
   });
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
 
-  return deps.unitOfWork.run<TaxAnswer, TaxFailure>(
-    context.market,
-    async () => {
-      let active;
-      try {
-        active = await deps.strategies.findActive(context.market);
-      } catch {
-        // A damaged stored strategy: tax must not be guessed, so the caller fails closed.
-        return err({ code: 'tax.unavailable' } as const);
-      }
-      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
-      return ok({
-        strategyId: active?.id ?? null,
-        lines: lines.map((line) => computeLineTax(line, params)),
-      });
-    },
-    { readOnly: true },
-  );
+  const sellerIds = new Set<Id<'Seller'>>();
+  for (const { supplier } of lines) {
+    if (supplier.kind === 'seller') sellerIds.add(supplier.sellerId);
+  }
+  const now = deps.clock.now();
+  const registrations = await deps.registrations.at(context, [...sellerIds], now);
+  if (registrations === null) return err({ code: 'tax.seller-registration-unavailable' });
+
+  const inForce = await ratesInForce(deps, context.market, settings, now);
+  if (!inForce.ok) return inForce;
+  const { versionId, rates } = inForce.value;
+  return ok({
+    strategyId: versionId,
+    lines: lines.map(({ supplier, categoryCode, ...line }) =>
+      computeLineTax(
+        line,
+        supplyRateFor(
+          rates,
+          supplier.kind === 'platform'
+            ? { kind: 'platform-delivery' }
+            : {
+                kind: 'goods',
+                categoryCode,
+                sellerRegistered: registrations.get(supplier.sellerId)!.registered,
+              },
+        ),
+      ),
+    ),
+    registrations,
+  });
 }
 
 const MAX_CODES = 200;
 
 /**
- * The rate of each tax category code (null = a line in no category) under the Market's strategy in
- * force now. Rates only: no amount is taken or worked out. For a seller's preview of what a sale
- * would leave it (promotions, through commission-payouts) and a customer's; the codes come from the
- * catalog on the server, never from a request body. An unknown code is refused, as `calculateTax`
- * refuses it, so a preview fails closed rather than guessing a rate.
+ * The rate of each tax category code (null = a line in no category) under the Market's rates in
+ * force now, for goods the signed-in seller sells: 0 for every code when that seller is not
+ * registered. Rates only: no amount is taken or worked out. For a seller's preview of what a sale
+ * would leave it (pricing and promotions, with commission-payouts); the codes come from the catalog
+ * on the server and the seller from the session, never from a request. An unknown code is refused,
+ * as `calculateTax` refuses it, so a preview fails closed rather than guessing a rate.
  */
 export async function categoryRates(
   deps: TaxDependencies,
@@ -85,11 +117,12 @@ export async function categoryRates(
   input: { readonly codes: unknown },
 ): Promise<Result<CategoryRatesAnswer, TaxFailure>> {
   const caller = context.actor;
-  // Customer access stays for a storefront estimate of the same rule; an acting-as session (an
-  // admin signed in as a seller) is refused, as commission-payouts' own preview refuses it.
+  // A rate belongs to a seller's goods, so only a seller asks. An acting-as session (an admin
+  // signed in as a seller) is refused, as commission-payouts' own preview refuses it.
   if (
     caller.kind !== 'authenticated' ||
-    (caller.population !== 'customer' && caller.population !== 'seller') ||
+    caller.population !== 'seller' ||
+    caller.sellerId === null ||
     isActingAsSession(caller)
   ) {
     return err({ code: 'access.denied' });
@@ -109,20 +142,18 @@ export async function categoryRates(
   });
   if (fields.length > 0) return err({ code: 'validation.failed', fields });
 
-  return deps.unitOfWork.run<CategoryRatesAnswer, TaxFailure>(
-    context.market,
-    async () => {
-      let active;
-      try {
-        active = await deps.strategies.findActive(context.market);
-      } catch {
-        return err({ code: 'tax.unavailable' } as const);
-      }
-      const params: TaxStrategyParams = active?.params ?? settings.builtIn;
-      return ok({
-        ratesBps: codes.map((code) => rateFor(params, code)),
-      });
-    },
-    { readOnly: true },
-  );
+  const { sellerId } = caller;
+  const now = deps.clock.now();
+  const registrations = await deps.registrations.at(context, [sellerId], now);
+  if (registrations === null) return err({ code: 'tax.seller-registration-unavailable' });
+  const { registered } = registrations.get(sellerId)!;
+
+  const inForce = await ratesInForce(deps, context.market, settings, now);
+  if (!inForce.ok) return inForce;
+  const { rates } = inForce.value;
+  return ok({
+    ratesBps: codes.map((categoryCode) =>
+      supplyRateFor(rates, { kind: 'goods', categoryCode, sellerRegistered: registered }),
+    ),
+  });
 }

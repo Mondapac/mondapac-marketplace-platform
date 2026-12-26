@@ -472,6 +472,33 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   ship only after every API and worker node runs this version: an older node would still list the
   seller, fail on its approval and could store a new invitation for it (Mojtaba M2).
 
+## Where an account was created (guest sign-up PR 1.2, 2026-12-25)
+
+- The three requests that create a customer account take an optional `source` (`popup`, `cart`, `checkout`, `follow`,
+  `other`) and, with it, an optional `arm` (`A`, `B`): `POST identity/customer/sign-up` and
+  `POST identity/customer/email-code/sign-up` in the body, `GET identity/customer/social/:provider/start` in the query.
+  An unknown value, or an `arm` without a `source`, is a 400. They are separate from the `source` of a code request,
+  which is still not stored.
+- For Google and Facebook the values cross in the API's own flow cookie, after the secret: `-<source>` or
+  `-<source>-<arm>`. A part that is not in the lists is ignored. Connecting a provider to an account carries nothing.
+- `Sec-GPC: 1` drops both (at the start and again at the callback). A malformed value is refused either way.
+- Stored in `identity.sign_up_sources`, one row per account, only when the request creates the account, in the same
+  unit. An unconfirmed account that is signed up again, or claimed by its owner, gets what the last sign-up said, or
+  loses its row. No event, log line or facade of `contracts/index.ts` carries it. The answer never tells whether it was kept.
+- The row lives at most 35 days: reporting's roll-up counts the UTC day 30 days later and has it deleted
+  (`contracts/sign-up-sources.facade.ts`); `identity.purge-expired` deletes every row 34 days after its day whatever
+  the roll-up did; erasing the account deletes it by the cascade.
+- That contract is for reporting's roll-up only. dependency-cruiser and
+  `test/contracts/guest-sign-up-handoff.contract.spec.ts` refuse another reader: a place or a group must never feed
+  a reward, a price or targeting. It is not `marketing.account_sources`, which decides rewards.
+- For PR 1.3: the provider start is a GET, so `source` and `arm` are in its address. The site leaves both out under
+  `Sec-GPC`, the relay's `socialQuery` drops them then too and passes only the listed values, and access logs in front
+  of the site and the API must not keep the query.
+- Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
+  flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
+- Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page
+  names the group.
+
 ## Safer sending of emailed codes (guest sign-up PR 0.1, 2026-12-25)
 
 - `POST identity/customer/email-code` takes an optional `source`: `popup`, `cart`, `checkout`, `follow`
@@ -513,8 +540,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - It lives as long as the code, ten minutes at most, and is removed when the code is accepted (also on Welcome), at sign-in, sign-out, "Change email" and
   when the API says the request ended (expired, tries used up, locked, account disabled). Only `inline` forms
   read it. When another form asks for a code or gives its request up, the step in the page starts again
-  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. PR 1.3: closing the popup must not remove it, or checkout cannot go on with the popup's code; the
-  popup keeps its own "open again after a reload" state.
+  (`onOtherFormsCode`); a dialog that is only opened and closed leaves it alone. Closing the sign-up popup
+  leaves it too; the popup keeps its own "open again after a reload" note.
 - Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
 
@@ -531,3 +558,70 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   old note under it. A request without a session cookie has it from the first paint, so Checkout does not move;
   with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
   the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.
+
+## Access states of all sellers (seller map PR 2, 2026-12-25)
+
+- `SellerAccessContract.sellerAccessStates`: id, state and since when, of every registered seller of the Market that is
+  not rejected. Key `identity.seller-access.view`, checked again in the read. No name or address. For `sellers` only.
+
+## Signing up in the popup, and where an account came from (guest sign-up PR 1.3, 2026-12-26)
+
+- The code steps are one hook, `apps/web/src/account/use-email-code.ts`; the log-in form and the sign-up popup
+  draw it (`docs/modules/storefront/storefront.md`, "Guest sign-up PR 1.3").
+- `source` and `arm` of a new account (`account/sign-up-origin.ts`) go with every way to make one: code,
+  password, Google and Facebook. The site sends them **only from a browser in a comparison group**, so nothing
+  is sent before a sign-up popup runs and the privacy policy says so, with Global Privacy Control, or where
+  somebody logged in before. The relay passes only listed values on a provider's start, and none with `Sec-GPC`.
+  The `source` of a code request is separate and as before.
+- `mp-been-here` (localStorage): a yes that somebody logged in on this browser, written by a log-in (code, password,
+  Google, Facebook), 90 days,
+  deleted at log-out and when the account's deletion is asked for. It only changes the popup's title and leaves
+  the browser out of the comparison; it is never sent.
+- A log-in at Google or Facebook that was cancelled, came too late or failed takes a guest back to the page they
+  pressed the button on (checkout too), with a line that says so (`account/social-return.tsx`).
+
+## Seller sign-up with an emailed code (ADR-0071 decision 6; seller sign-up PR 1.1, 2026-12-25)
+
+API only. The public page, the panel's code page and the end of the password on the public page are PR 1.2;
+until then `POST identity/seller/sign-up` with a password and its `ml1_` links work as before.
+
+| Route under `identity/seller/sign-up/code` | Body | Answer |
+|---|---|---|
+| `POST` (also from the storefront, HF14) | `displayName`, `email` | 202 `seller-sign-up.code-sent` with `reference`, `expiresInSeconds`, `resendAfterSeconds` |
+| `POST open` | `reference` | 200 `seller-sign-up.opened` with the email and the times; sets `__Host-sign-up-seller-<MARKET>` |
+| `POST resend` | `{}` | 202; the same browser keeps the request |
+| `POST verify` | `code` | 200 `password-required` (`email`, `windowSeconds`) or `account-exists` |
+| `POST password` | `password` | 200 `signed-in` with the session cookie; `account-exists` (409) |
+
+- The first step creates a request, not an account, and reads no account. The answer, the mail and the work
+  are the same for every address. Who already has a confirmed account is told only after the right code.
+- The reference (`sr1_`) and the browser token (`sc1_`) are 32 random bytes; only hashes are stored. The code
+  is minted while the mail is written, and only its keyed hash is kept, under an HMAC domain of its own, so no
+  buyer code or cookie fits here.
+- The table is separate from the buyers' (`docs/design/data/identity.md` 3.14). The build brief asked for a
+  population column; the reasons for the difference are there.
+- Limits (`identity.sellerSignUpCode`): the seller population's own counters for mails and wrong codes, and an
+  hourly number of its own (AU 100, our figure). When it is reached no code goes out and an error with
+  `alarm: 'abuse'` is logged; an admin bell is FE-20261225-seller-code-cap-bell.
+- A request held by a limit (a second press within 45 seconds) gets the same answer with a reference that
+  opens nothing, and the first request still works. **For PR 1.2:** stop a double press on the public page, and
+  answer `reference.rejected` with "start again".
+- After the right code nobody else can end the request by asking for a code for the same address: until the
+  password is set or its window ends, such a request is held. **For PR 1.2:** someone who loses that browser
+  waits up to 30 minutes; say so. Disable double submit of the code: of two at once, one gets `code.expired`.
+- Accepted (Hassan, low): a reference that opens nothing tells a stranger who tries it that somebody asked for
+  a code for this address a moment ago, or is choosing a password now. A used up mail limit looks the same.
+- Before seller sign-up opens in Australia (Hassan): a stranger can lock an address for 24 hours with ten
+  wrong codes, or use its three mails an hour (FE-20261225-seller-code-address-lockout), and the hourly number
+  is cheap to use up (the bell above).
+- A verified request compares the code again on a second press or a reload; any other six digits are refused.
+- The password step claims a sign-up nobody confirmed: password, name, second factor, links, challenges,
+  sign-in counters and sessions of whoever made it are gone, and its seller stays the same one. A confirmed
+  account is never changed, also when it was confirmed after the code was entered.
+- The sign-up switch is asked at the first step, at a new code and at the password step. Closed: 403
+  `seller-sign-up.closed`.
+- **For PR 1.2:** the reference goes in the URL fragment; the panel posts it once and removes it from the
+  address bar. The page keeps its state for a reload in sessionStorage, as checkout does; there is no status
+  route. The panel's relay must pass the new cookie both ways.
+- Deploy: the migration first, then every API and worker node, before any page calls the routes: an old worker
+  does not know the event of the mail.

@@ -325,6 +325,11 @@ describe('the seller draft over HTTP (integration)', () => {
           status: 'awaiting-review',
           submission: { revisionNo: 2, submittedAt: at },
           latestWithdrawal: { cause: 'edited', byKind: 'seller', at },
+          mayApplyAgain: null,
+          changesRequested: {
+            requestedAt: at,
+            changes: [{ part: 'phone', reason: 'incorrect', note: 'Add the area code' }],
+          },
         },
       };
 
@@ -341,6 +346,11 @@ describe('the seller draft over HTTP (integration)', () => {
         status: 'awaiting-review',
         submission: { revisionNo: 2, submittedAt: '2026-10-08T10:00:00Z' },
         latestWithdrawal: { cause: 'edited', byKind: 'seller', at: '2026-10-08T10:00:00Z' },
+        mayApplyAgain: null,
+        changesRequested: {
+          requestedAt: '2026-10-08T10:00:00Z',
+          changes: [{ part: 'phone', reason: 'incorrect', note: 'Add the area code' }],
+        },
       });
       const [call] = stubs.read.calls;
       expect(call!.input).toEqual({});
@@ -561,6 +571,13 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(saved.body).toEqual({ ...SAVED, missing: ['address'] });
       expect(stubs.saveSlug.calls[0]!.input).toEqual({ slug: 'A-Shop' });
       expect(stubs.saveSlug.calls[0]!.context.market.marketId).toBe(code);
+
+      // The version the page read goes to the use case.
+      await http()
+        .put('/sellers/my-file/slug')
+        .set(session.headers)
+        .send({ slug: 'a-shop', expectedVersion: 3 });
+      expect(stubs.saveSlug.calls.at(-1)!.input).toEqual({ slug: 'a-shop', expectedVersion: 3 });
 
       // Extra fields (a seller or a Market from the client) are refused before the use case.
       const calls = stubs.saveSlug.calls.length;

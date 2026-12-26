@@ -23,10 +23,20 @@ export const settingsRedirects = [
   // Same as INVITE_CUSTOMERS_HREF and EXCLUSIVE_PERKS_HREF in src/customers/types.ts.
   { source: '/settings/invite-customers', destination: '/invite-customers' },
   { source: '/settings/exclusive-perks', destination: '/exclusive-perks' },
+  // Five setup steps became three with fields and one to send (seller sign-up 1.5). Same as SETUP_STEPS
+  // in src/setup/steps.ts.
+  { source: '/account-setup/business-number', destination: '/account-setup/business-details' },
+  { source: '/account-setup/business-activity', destination: '/account-setup/store' },
+  { source: '/account-setup/web-address', destination: '/account-setup/store' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
 const config: NextConfig = {
-  transpilePackages: ['@mondapac/ui', '@mondapac/panel-server', '@mondapac/platform-import'],
+  transpilePackages: [
+    '@mondapac/ui',
+    '@mondapac/panel-server',
+    '@mondapac/platform-import',
+    '@mondapac/translation-kit',
+  ],
   poweredByHeader: false,
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
@@ -36,4 +46,4 @@ const config: NextConfig = {
   redirects: () => Promise.resolve(settingsRedirects),
 };
 
-export default withNextIntl(withPanelMessages(config));
+export default withNextIntl(withPanelMessages(config, process.cwd(), { isolateValues: true }));

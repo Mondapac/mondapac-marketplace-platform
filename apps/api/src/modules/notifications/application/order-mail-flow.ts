@@ -3,27 +3,27 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CatalogFacade } from '../../catalog';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import { SELLER_UNAVAILABLE_REASON } from '../../ordering';
 import type { OrderingFacade, OrderNotice } from '../../ordering';
+import { sellerNewOrderMail, sellerOrderDisputedMail, type MailLine } from '../domain/order-mail';
+import { buyerLanguage } from './buyer-texts';
 import {
   itemUnavailableRefundMail,
-  orderCancelledMail,
   orderAcceptedMail,
+  orderCancelledMail,
   orderConfirmationMail,
   orderReadyMail,
   orderReadyPickupMail,
   orderRefundedMail,
   orderShippedMail,
-  sellerNewOrderMail,
-  sellerOrderDisputedMail,
-  type MailLine,
-} from '../domain/order-mail';
-import { buyerTexts } from './buyer-texts';
+} from './customer-order-mail';
 import type { NotificationsPolicy } from './ports/notifications-policy';
+import { messageOf } from './typed-mail';
 
 export interface OrderMailDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -32,6 +32,7 @@ export interface OrderMailDependencies {
   readonly identity: IdentityFacade;
   readonly languages: LanguagesFacade;
   readonly transport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly policy: NotificationsPolicy;
 }
 
@@ -187,22 +188,21 @@ export async function sendOrderConfirmation(
       : atPayment === 0
         ? ('awaiting' as const)
         : undefined;
-  const translated = await buyerTexts(deps, context, order.value.accountId);
+  const chosen = await buyerLanguage(deps, context, order.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderConfirmationMail({
     reference: order.value.reference,
-    translated,
+    translated: chosen,
+    edited,
     lines,
     orderUrl: url,
-    locale: deps.policy.formatLocale(context.market),
     ...(acceptance === undefined ? {} : { acceptance }),
   });
   // A send failure throws: the delivery is retried by the outbox, the order is already paid.
   await deps.transport.send({
     to,
     from: deps.policy.mailSender(context.market),
-    subject: composed.subject,
-    text: composed.text,
-    family: composed.family,
+    ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
@@ -245,6 +245,7 @@ export async function sendSellerNewOrders(
         locale: deps.policy.formatLocale(context.market),
       });
       await deps.transport.send({
+        mail: 'notifications.seller-new-order',
         to,
         from: deps.policy.mailSender(context.market),
         subject: composed.subject,
@@ -295,6 +296,7 @@ export async function sendSellerOrderDisputed(
   });
   // A send failure throws: the outbox retries the delivery; the hold is already placed.
   await deps.transport.send({
+    mail: 'notifications.seller-order-disputed',
     to,
     from: deps.policy.mailSender(context.market),
     subject: composed.subject,
@@ -330,23 +332,22 @@ export async function sendOrderShipped(
     accountId: notice.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
-  const translated = await buyerTexts(deps, context, notice.value.accountId);
+  const chosen = await buyerLanguage(deps, context, notice.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderShippedMail({
     reference: notice.value.reference,
-    translated,
+    translated: chosen,
+    edited,
     carrier: notice.value.carrier,
     trackingRef: notice.value.trackingRef,
     trackingUrl: notice.value.trackingUrl,
     orderUrl: url,
-    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the shipment is already recorded.
   await deps.transport.send({
     to,
     from: deps.policy.mailSender(context.market),
-    subject: composed.subject,
-    text: composed.text,
-    family: composed.family,
+    ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
@@ -388,7 +389,8 @@ export async function sendItemUnavailableRefund(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const locale = deps.policy.formatLocale(context.market);
-  const translated = await buyerTexts(deps, context, notice.value.accountId);
+  const chosen = await buyerLanguage(deps, context, notice.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed =
     notice.value.reason === SELLER_UNAVAILABLE_REASON
       ? itemUnavailableRefundMail({
@@ -397,7 +399,8 @@ export async function sendItemUnavailableRefund(
           amount: notice.value.amount,
           orderUrl: url,
           locale,
-          translated,
+          translated: chosen,
+          edited,
         })
       : cancelled
         ? orderCancelledMail({
@@ -405,7 +408,8 @@ export async function sendItemUnavailableRefund(
             amount: notice.value.refundedTotal,
             orderUrl: url,
             locale,
-            translated,
+            translated: chosen,
+            edited,
           })
         : orderRefundedMail({
             reference: notice.value.reference,
@@ -413,15 +417,14 @@ export async function sendItemUnavailableRefund(
             amount: notice.value.amount,
             orderUrl: url,
             locale,
-            translated,
+            translated: chosen,
+            edited,
           });
   // A send failure throws: the outbox retries the delivery; the refund is already made.
   await deps.transport.send({
     to,
     from: deps.policy.mailSender(context.market),
-    subject: composed.subject,
-    text: composed.text,
-    family: composed.family,
+    ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
@@ -453,20 +456,19 @@ export async function sendOrderAccepted(
     accountId: order.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
-  const translated = await buyerTexts(deps, context, order.value.accountId);
+  const chosen = await buyerLanguage(deps, context, order.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = orderAcceptedMail({
     reference: order.value.reference,
-    translated,
+    translated: chosen,
+    edited,
     orderUrl: url,
-    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the acceptance is already recorded.
   await deps.transport.send({
     to,
     from: deps.policy.mailSender(context.market),
-    subject: composed.subject,
-    text: composed.text,
-    family: composed.family,
+    ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });
@@ -497,20 +499,19 @@ export async function sendOrderReadyForPickup(
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
   const mail = sellerOrder.deliveryMethod === 'pickup' ? orderReadyPickupMail : orderReadyMail;
-  const translated = await buyerTexts(deps, context, order.value.accountId);
+  const chosen = await buyerLanguage(deps, context, order.value.accountId);
+  const edited = await deps.mailTexts.inForce(context.market);
   const composed = mail({
     reference: order.value.reference,
-    translated,
+    translated: chosen,
+    edited,
     orderUrl: url,
-    locale: deps.policy.formatLocale(context.market),
   });
   // A send failure throws: the outbox retries the delivery; the order is already ready.
   await deps.transport.send({
     to,
     from: deps.policy.mailSender(context.market),
-    subject: composed.subject,
-    text: composed.text,
-    family: composed.family,
+    ...messageOf(composed, chosen),
     marketId: context.market.marketId,
   });
   return finish(deps, context, input, name, { sent: 1 });

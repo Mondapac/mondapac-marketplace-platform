@@ -40,4 +40,24 @@ export class PrismaAdminFlagRepository implements AdminFlagRepository {
     });
     return count === 1 ? 'raised' : 'already-open';
   }
+
+  async clear(
+    market: MarketContext,
+    flag: {
+      readonly sellerId: Id<'Seller'>;
+      readonly code: AdminFlagCode;
+      readonly accountId: Id<'Account'>;
+      readonly now: Temporal.Instant;
+    },
+  ): Promise<void> {
+    await this.prisma.tx(market).sellersAdminFlag.updateMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: flag.sellerId,
+        code: flag.code,
+        clearedAt: null,
+      },
+      data: { clearedAt: toDate(flag.now), clearedByAccountId: flag.accountId },
+    });
+  }
 }

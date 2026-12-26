@@ -19,6 +19,7 @@ import {
   type MailMessage,
   type MailSendFailure,
 } from '../../../platform/mail/mail-transport';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { IdentityFacade } from '../../identity';
@@ -228,6 +229,7 @@ describe.each([['AU'], ['ZZ']] as const)('the automatic emails in market %s', (c
         },
         firstOrderOffer: () => Promise.resolve(ok(offer as Offer | null)),
       } satisfies PromotionsMessagesFacade,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (message: MailMessage) => {
           if (failure !== null) return Promise.reject(new MailSendError(failure));

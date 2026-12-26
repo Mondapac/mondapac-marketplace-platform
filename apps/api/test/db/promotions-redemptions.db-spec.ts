@@ -183,7 +183,10 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     const promotions = new PrismaPromotionRepository(db.service);
     const listLive = promotions.listLive.bind(promotions);
     promotions.listLive = async (...args) =>
-      (await listLive(...args)).filter((record) => authors.includes(record.createdByAccountId));
+      (await listLive(...args)).filter(
+        (record) =>
+          record.createdByAccountId !== null && authors.includes(record.createdByAccountId),
+      );
     deps = {
       unitOfWork,
       promotions,

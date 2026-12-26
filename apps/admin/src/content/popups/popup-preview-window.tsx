@@ -35,7 +35,7 @@ export const FRAME_PATIENCE_MS = 20_000;
 const DEFAULT_LANGUAGE = 'en';
 
 /** The English name of a language code, or the code itself. */
-function languageName(code: string): string {
+export function languageName(code: string): string {
   try {
     return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
   } catch {

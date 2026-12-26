@@ -1,3 +1,4 @@
+import { NOTIFICATIONS_MAIL_TEXT_PUBLISH } from '../contracts/permissions';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
@@ -64,6 +65,7 @@ import {
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
+  ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_EMAIL_CODE_CAP,
@@ -313,6 +315,10 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     rule: { kind: 'permissions', allOf: [STOREFRONT_SLIDE_EDIT.key] },
   },
   // The admins who see campaigns and their budgets see that one is near its budget or stopped.
+  [ADMIN_MAIL_TEXT_CHANGED]: {
+    name: 'notifications.see-admin-mail-text-notices',
+    rule: { kind: 'permissions', allOf: [NOTIFICATIONS_MAIL_TEXT_PUBLISH.key] },
+  },
   [ADMIN_CAMPAIGN_BUDGET_ALERT]: {
     name: 'notifications.see-admin-campaign-budget-notices',
     rule: { kind: 'permissions', allOf: [MARKETING_CAMPAIGN_VIEW.key] },

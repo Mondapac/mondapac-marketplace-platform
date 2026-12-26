@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-work-queue-cost-over-cap-limit",
+  "area": "admin",
+  "title": "Work queue: no time limit on the cost over cap row",
+  "desc": "The full Work queue list shows the 48 hour limit and On time on ordering.cost-over-cap, which has no clock (no oldest date). Show no limit there.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-26",
+  "trig": "The Work queue list is next changed",
+  "prio": "پایین",
+  "status": "موکول"
+}

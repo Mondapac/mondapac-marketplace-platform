@@ -24,6 +24,7 @@ import {
 import {
   draftSaved,
   isBlank,
+  isStaleSave,
   type DraftConflict,
   type DraftSaved,
   type FileNotFound,
@@ -61,6 +62,8 @@ export interface MyFileSaveIdentifierInput {
    * be read: a save that would call the register then fails closed (`access.unavailable`).
    */
   readonly origin?: string | null;
+  /** The version of the file the page shows; absent for a caller that does not check it. */
+  readonly expectedVersion?: number;
 }
 
 /**
@@ -247,6 +250,9 @@ export class MyFileSaveIdentifier extends UseCase<
       }
     }
 
+    // A stale page is told so before a register call is spent; the write unit checks again.
+    if (isStaleSave(current, input.expectedVersion)) return err({ code: 'conflict.stale' });
+
     // A dry run on the copy just read: a file the aggregate refuses (approved) spends no quota.
     const dryRun = current.saveIdentifier(identifier, clock.now(), requirements);
     if (!dryRun.ok) return dryRun;
@@ -287,6 +293,7 @@ export class MyFileSaveIdentifier extends UseCase<
       async () => {
         const file = await files.findById(market, owner.sellerId);
         if (file === null) return err({ code: 'file.not-found' });
+        if (isStaleSave(file, input.expectedVersion)) return err({ code: 'conflict.stale' });
         const applied = file.saveIdentifier(identifier, clock.now(), requirements);
         if (!applied.ok) return applied;
         changedAt = file.state.lastChangedAt;

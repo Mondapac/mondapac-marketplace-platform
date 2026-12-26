@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-preview-bar-fixed-english",
+  "area": "content",
+  "title": "Preview bar of the buyer site in fixed English",
+  "desc": "The bar of a staff preview on the buyer site (apps/web/src/i18n/preview-bar.tsx) takes its words from the texts being previewed, so a draft can change what the bar says. Take them from the English messages, as the seller panel does.",
+  "src": "PR translation 1.3 (Hassan)",
+  "date": "2026-12-25",
+  "trig": "Next change of the buyer site's preview",
+  "prio": "پایین",
+  "status": "موکول"
+}

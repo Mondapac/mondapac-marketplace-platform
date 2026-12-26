@@ -44,6 +44,11 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { CAMPAIGN_DISPLAY } from '../application/ports/campaign-display';
+import {
+  GUEST_SIGN_UP_FORMS,
+  type GuestSignUpForms,
+} from '../application/ports/guest-sign-up-forms';
+import { ConfigGuestSignUpForms } from './config-guest-sign-up-forms';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
 import {
   BRAND_REFERENCE_STORE,
@@ -327,6 +332,11 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: POPUP_TERMS,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): PopupTerms => new IntlPopupTerms(markets),
+  },
+  {
+    provide: GUEST_SIGN_UP_FORMS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): GuestSignUpForms => new ConfigGuestSignUpForms(markets),
   },
   {
     provide: MARKET_ZONES,

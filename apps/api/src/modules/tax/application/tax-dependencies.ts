@@ -1,14 +1,20 @@
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { StepUpProofConsumer } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import type { StrategyRepository } from './ports/strategy.repository';
+import type { AdminNames } from './ports/admin-names';
+import type { RateVersionRepository } from './ports/rate-version.repository';
+import type { SellerRegistrations } from './ports/seller-registrations';
 import type { TaxPolicy } from './ports/tax-policy';
 
 /** What every tax use case may need; one object built from the same ports. */
 export interface TaxDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly strategies: StrategyRepository;
+  readonly versions: RateVersionRepository;
   readonly policy: TaxPolicy;
+  readonly registrations: SellerRegistrations;
+  readonly adminNames: AdminNames;
+  readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;

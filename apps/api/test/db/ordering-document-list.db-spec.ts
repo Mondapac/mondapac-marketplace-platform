@@ -230,6 +230,8 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
           shippingTaxRateBps: old ? null : inclusive ? 1000 : 1500,
           shippingTax: old ? null : shippingTax,
           shippingTaxInclusive: old ? null : inclusive,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total: orderTotal,
           fulfilment: 'to-ship',
           carrier: null,

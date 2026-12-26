@@ -355,6 +355,14 @@ describe.each(TEST_MARKETS)('the seller minimum order in market %s', (code) => {
     expect(await find('0% h')).toEqual([percent]);
     expect(await find('l_m')).toEqual([percent]);
     expect(await find('a', 1)).toHaveLength(1);
+
+    // The whole list: the same names, no draft and no other Market.
+    const names = await inUnit(() => profiles.listApprovedStoreNames(market, 5000));
+    expect(names.get(butcher)).toBe(`Corner Butcher ${code}-mine`);
+    expect(names.get(percent)).toBe('100% Halal_Meat');
+    expect(names.has(draft)).toBe(false);
+    expect(names.has(foreign)).toBe(false);
+    expect((await inUnit(() => profiles.listApprovedStoreNames(market, 1))).size).toBe(1);
   });
 
   it('sellerSummaries carries minimumOrder: null, Money, or no key; a stored currency of another Market has no key', async () => {

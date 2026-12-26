@@ -2,6 +2,7 @@ import { ORDER_ALERT_TONES, ORDER_ALERT_VOLUMES } from '../order-alerts';
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
+import { CHANGE_PARTS, CHANGE_REASONS } from '../changes-request';
 import { REGISTER_OUTCOMES, REGISTER_STATES } from '../register-check';
 import { OBSERVED_REGISTER_OUTCOMES } from '../review-check';
 import { PAUSE_REASONS, STORE_STATUS_KINDS } from '../store-status';
@@ -51,6 +52,21 @@ export const ManualRegisterCheckRecorded = defineAuditAction({
   after: {
     revisionId: auditField.id(),
     observedOutcome: auditField.enumOf(OBSERVED_REGISTER_OUTCOMES),
+  },
+});
+
+/**
+ * A reviewer asked a seller to change parts of the application (ADR-0071 decision 1): the revision,
+ * the part codes and, in the same order, the reason codes. Never a text the reviewer wrote.
+ */
+export const ChangesRequested = defineAuditAction({
+  action: 'sellers.seller-file.changes-requested',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    revisionId: auditField.id(),
+    parts: auditField.listOf(auditField.enumOf(CHANGE_PARTS), CHANGE_PARTS.length),
+    reasons: auditField.listOf(auditField.enumOf(CHANGE_REASONS), CHANGE_PARTS.length),
   },
 });
 
@@ -542,10 +558,88 @@ export const ActivityChangeRequestsExported = defineAuditAction({
   },
 });
 
+/**
+ * An admin opened a postcode on the seller map and got the names of its shops (ADR-0074 decision
+ * 7.3): the postcode and how many names, one row per answer. The one named exception to "no
+ * personal data in the audit log" (platform.md 3.3): so it holds no seller id and no store name, and
+ * its target is a fixed code.
+ */
+export const SellerMapPostcodeOpened = defineAuditAction({
+  action: 'sellers.seller-map.postcode-opened',
+  targetType: 'sellers.seller-map',
+  targetId: auditField.enumOf(['seller-map'] as const),
+  actors: ['authenticated'],
+  after: { postcode: auditField.postcode(), sellerCount: auditField.integer() },
+});
+
+/**
+ * An admin recorded, changed, corrected or confirmed a seller's tax registration (ADR-0073 decisions
+ * 2.6, 2.7 and 10.3). Before: the period corrected, closed or confirmed; absent for a first one.
+ * After: the period now in its place. The reason is text, so only `reasonGiven` says it exists; it is
+ * kept, encrypted, with the change of the same id. Never the business number or a file name.
+ */
+export const TaxRegistrationChanged = defineAuditAction({
+  action: 'sellers.tax-registration.changed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: {
+    periodId: auditField.optional(auditField.id()),
+    registered: auditField.optional(auditField.boolean()),
+    validFrom: auditField.optional(auditField.instant()),
+    profileVersion: auditField.integer(),
+  },
+  after: {
+    kind: auditField.enumOf(['first', 'change', 'correct', 'confirm']),
+    changeId: auditField.id(),
+    periodId: auditField.id(),
+    registered: auditField.boolean(),
+    /** Absent for an answer confirmed before the approval: its period does not exist yet. */
+    validFrom: auditField.optional(auditField.instant()),
+    profileVersion: auditField.integer(),
+    ordersAffected: auditField.integer(),
+    evidenceFiles: auditField.integer(),
+    reasonGiven: auditField.boolean(),
+    decisionMode: auditField.enumOf(['single']),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+const TAX_EVIDENCE_SNAPSHOT = {
+  evidenceId: auditField.id(),
+  fileType: auditField.enumOf(['pdf', 'jpeg']),
+  byteSize: auditField.integer(),
+};
+
+/** An admin uploaded an evidence file for a tax registration change (ADR-0073 decision 10.4). */
+export const TaxEvidenceUploaded = defineAuditAction({
+  action: 'sellers.tax-evidence.uploaded',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: TAX_EVIDENCE_SNAPSHOT,
+});
+
+/** An admin removed an evidence file no change had used yet. */
+export const TaxEvidenceRemoved = defineAuditAction({
+  action: 'sellers.tax-evidence.removed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: TAX_EVIDENCE_SNAPSHOT,
+});
+
+/** An admin downloaded an evidence file; without this row nothing is sent. */
+export const TaxEvidenceDownloaded = defineAuditAction({
+  action: 'sellers.tax-evidence.downloaded',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { ...TAX_EVIDENCE_SNAPSHOT, changeId: auditField.optional(auditField.id()) },
+});
+
 /** Every audited action of sellers, for its module's registration. */
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
+  ChangesRequested,
   RegisterRelookupRequested,
   MinimumOrderChanged,
   HandledAllergensChanged,
@@ -564,10 +658,15 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   OfferReviewTrustChanged,
   OfferReviewFullReviewChanged,
   OfferReviewStopChanged,
+  TaxRegistrationChanged,
+  TaxEvidenceUploaded,
+  TaxEvidenceRemoved,
+  TaxEvidenceDownloaded,
   BusinessActivitiesChanged,
   ActivityChangeRequested,
   ActivityChangeRequestClosed,
   ActivityChangeRequestsExported,
+  SellerMapPostcodeOpened,
   CulturesAttachedAtSignup,
   ServiceAreaNamesChanged,
   ServiceAreaSeeded,

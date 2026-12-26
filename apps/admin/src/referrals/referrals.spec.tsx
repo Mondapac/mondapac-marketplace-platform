@@ -398,12 +398,17 @@ describe('the referrals', () => {
 });
 
 describe('one referral', () => {
-  const open = async (tab: ReferralTab = 'review', gates: Partial<ReferralGates> = {}) => {
+  /** Where nothing can be decided, so no button says that the referral was read. */
+  const look = async (tab: ReferralTab = 'review', gates: Partial<ReferralGates> = {}) => {
     page(tab, gates);
     fireEvent.click(await screen.findByRole('button', { name: /^Open referral/ }));
     // It is read again before anything can be decided.
     await waitFor(() => expect(lists().at(-1)).toContain('pageSize=1&'));
     await new Promise((resolve) => setTimeout(resolve));
+  };
+  const open = async () => {
+    await look();
+    await waitFor(() => expect(button('Refuse…').disabled).toBe(false));
   };
 
   it('approves with the check that was on the screen, and names the doubts', async () => {
@@ -516,11 +521,11 @@ describe('one referral', () => {
   });
 
   it('gives no commands to a viewer, nor while an approved referral is being paid', async () => {
-    await open('review', { decider: false });
+    await look('review', { decider: false });
     expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull();
     cleanup();
     reply.rows = [row('a1', { releaseRequestedAt: new Date().toISOString() })];
-    await open();
+    await look();
     expect(screen.getAllByText('Approved, being paid').length).toBeGreaterThan(0);
     expect(button('Approve…').disabled).toBe(true);
     expect(button('Refuse…').disabled).toBe(true);

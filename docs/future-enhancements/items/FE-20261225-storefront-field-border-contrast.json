@@ -2,10 +2,10 @@
   "id": "FE-20261225-storefront-field-border-contrast",
   "area": "storefront",
   "title": "Stronger border for text fields on the buyer site",
-  "desc": "The border of .ac-fld fields (sign-in, account, checkout and the sign-up form in a popup) has a contrast of about 1.3:1 with the page; WCAG 1.4.11 asks 3:1. Change the shared colour in one small PR and look at every page with fields.",
+  "desc": "The border of .ac-fld fields (sign-in, account, checkout and the sign-up form in a popup) has a contrast of about 1.3:1 with the page; WCAG 1.4.11 asks 3:1. Change the shared colour in one small PR and look at every page with fields. Done in guest sign-up PR 1.3: the shared border uses --sf-field-line (at least 3.1:1 on white in every palette).",
   "src": "docs/modules/storefront/storefront.md, guest sign-up PR 1.1 (UI/UX review)",
   "date": "2026-12-25",
   "trig": "Before guest sign-up PR 1.3 shows the form to buyers",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

@@ -8,7 +8,8 @@ import { AuthForms } from '../src/account/auth-forms.tsx';
 import { EmailCodeSignIn } from '../src/account/email-code-sign-in.tsx';
 import { SocialSignIn } from '../src/account/social-sign-in.tsx';
 import { CheckoutPage } from '../src/checkout/checkout-page.tsx';
-import { SignUpFrame, type SignUpStep } from '../src/popup/sign-up-frame.tsx';
+import type { CodeStep } from '../src/account/use-email-code.ts';
+import { SignUpFrame } from '../src/popup/sign-up-frame.tsx';
 import { SellerSignUpCard } from '../src/sell/seller-sign-up-card.tsx';
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { SAMPLE_CART_SOURCE, SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
@@ -78,19 +79,21 @@ const seller = (live: boolean) => (
   <SellerSignUpCard passwordMin={15} passwordMax={128} signInUrl="/x" sellerTermsLive={live} />
 );
 
-const popup = (step: SignUpStep) => (
+const popup = (step: CodeStep) => (
   <SignUpFrame
     view={{ headline: 'Join', benefits: [], position: 'center' } as never}
     step={step}
     email="a@b.example"
     problem={null}
-    resendIn={0}
+    resend={{ wait: 0, state: 'idle', ready: false }}
     onClose={nothing}
     onEmail={nothing}
     onCode={nothing}
     onEdit={nothing}
     onChangeEmail={nothing}
+    onResend={nothing}
     onUsePassword={nothing}
+    onResetPassword={nothing}
     onCreate={nothing}
   />
 );

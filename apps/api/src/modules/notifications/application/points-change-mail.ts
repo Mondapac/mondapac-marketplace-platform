@@ -1,17 +1,14 @@
 import { minorUnitExponent, numberLocale, type Temporal } from '@mondapac/shared-kernel';
 import type { NoticeChange, NoticeReward, ProgramNotice } from '../../loyalty';
-import {
-  fill,
-  POINTS_CHANGE_ROWS,
-  renderTemplate,
-  type PointsChangeRow,
-  type RenderedMessage,
-  type TranslatedTexts,
-} from '../domain/message-templates';
+import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
+import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
+import type { PointsChangeRow } from '../../../platform/mail/texts/parts/points-mails';
+import { fill } from '../domain/message-templates';
 import { mailAmount, plainLine } from '../domain/order-mail';
+import { renderMail, type TypedMail } from './typed-mail';
 
 // The mail that tells a buyer with points what gets worse, before it starts (marketing plan R20). It
-// names every loss and nothing else; the texts are in `../domain/message-templates.ts`.
+// names every loss and nothing else; the texts are in platform/mail/texts/parts/points-mails.ts.
 
 type Values = Readonly<Record<string, string>>;
 type Row = (id: PointsChangeRow, values?: Values) => string;
@@ -19,26 +16,6 @@ type Row = (id: PointsChangeRow, values?: Values) => string;
 /** The day the change starts, as a buyer reads it: "26 February 2027". */
 const mailDay = (at: Temporal.Instant, locale: string, timeZone: string): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone }).format(at.epochMilliseconds);
-
-/** The row's texts in the buyer's language, or null when one is missing: a mail never mixes two. */
-function rowsIn(translated: TranslatedTexts): Readonly<Record<string, string>> | null {
-  const own = Object.keys(POINTS_CHANGE_ROWS).map((id): [string, string | undefined] => {
-    const key = `notifications.points-change.${id}`;
-    // One line each, whatever a translator typed.
-    const text = Object.hasOwn(translated, key) ? translated[key] : undefined;
-    return [id, text?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim()];
-  });
-  return own.every((pair): pair is [string, string] => (pair[1] ?? '') !== '')
-    ? Object.fromEntries(own)
-    : null;
-}
-
-/** The subject and the text of the mail are both there in the buyer's language. */
-const hasFrame = (translated: TranslatedTexts): boolean =>
-  ['subject', 'body'].every((part) => {
-    const key = `notifications.points-change.${part}`;
-    return Object.hasOwn(translated, key) && translated[key]?.trim() !== '';
-  });
 
 /** Whether a limit got tighter; null is no limit. */
 const tighter = (before: number | null, after: number | null): after is number =>
@@ -181,25 +158,23 @@ export function pointsChangeMail(input: {
   readonly pointsUrl: string;
   readonly locale: string;
   /** The buyer's language, when Published: the Reviewed texts; absent = English. */
-  readonly translated?: TranslatedTexts | undefined;
-}): RenderedMessage {
-  const { notice, pointsUrl, locale } = input;
-  // The rows and the frame come from one language: both are there, or the mail is English.
-  const { translated } = input;
-  const own = translated === undefined || !hasFrame(translated) ? null : rowsIn(translated);
-  const compose = (texts: Readonly<Record<string, string>>, frame?: TranslatedTexts) =>
-    renderTemplate(
-      'points-change',
-      locale,
-      {
-        name: plainLine(notice.pointsName),
-        day: mailDay(notice.startsAt, locale, notice.timeZone),
-        rows: changeRows(notice, locale, (id, values = {}) => fill(texts[id] ?? '', values)).join(
-          '\n',
-        ),
-        pointsUrl,
-      },
-      frame,
-    );
-  return own === null ? compose(POINTS_CHANGE_ROWS) : compose(own, translated);
+  readonly translated?: FollowedTexts | undefined;
+  /** The texts an admin put in force (`MAIL_TEXTS`). */
+  readonly edited: EditedMailTexts;
+}): TypedMail {
+  const { notice, pointsUrl, locale, translated } = input;
+  // The rows get their texts in the language of the whole mail, so both are in one language.
+  return renderMail(
+    'notifications.points-change',
+    (texts) => ({
+      name: plainLine(notice.pointsName),
+      day: mailDay(notice.startsAt, locale, notice.timeZone),
+      rows: changeRows(notice, locale, (id, values = {}) => fill(texts[id] ?? '', values)).join(
+        '\n',
+      ),
+      pointsUrl,
+    }),
+    translated,
+    input.edited,
+  );
 }

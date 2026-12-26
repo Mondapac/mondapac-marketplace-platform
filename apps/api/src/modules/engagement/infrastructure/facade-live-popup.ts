@@ -13,4 +13,9 @@ export class FacadeLivePopup implements LivePopupVersion {
     const answer = await this.storefront.livePopup(context, popupId);
     return answer.ok ? (answer.value?.versionNo ?? null) : null;
   }
+
+  async ofSignUpForm(context: CallContext, popupId: string): Promise<number | null> {
+    const answer = await this.storefront.livePopup(context, popupId);
+    return answer.ok && answer.value?.signUpForm === true ? answer.value.versionNo : null;
+  }
 }

@@ -13,7 +13,7 @@ import {
   PageHeader,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { PagedSuperList } from '../shared/paged-super-list.tsx';
 import { DATE_PRESETS, isDatePreset, presetRange } from '../orders/date-presets.ts';
 import { pickLabel } from './draft-content.ts';
@@ -32,7 +32,6 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 
 interface Context {
   readonly t: Translate;
-  readonly defaultLocale: string;
   readonly locale: string;
   readonly timeZone: string | null;
 }
@@ -83,12 +82,12 @@ const VALUE_KIND: Kind<OwnSuggestion> = {
   counterKey: 'waiting',
   fullButton: 'hide',
   fullTone: 'info',
-  cell: (id, item, { t, defaultLocale, locale, timeZone }) => {
+  cell: (id, item, { t, locale, timeZone }) => {
     switch (id) {
       case 'field':
         return item.attribute === null
           ? t('field-gone')
-          : pickLabel(item.attribute.names, defaultLocale, item.attribute.code);
+          : pickLabel(item.attribute.names, locale, item.attribute.code);
       case 'product':
         return <ProductLink product={item.product} gone={t('product-gone')} />;
       case 'status':
@@ -96,7 +95,7 @@ const VALUE_KIND: Kind<OwnSuggestion> = {
       case 'outcome': {
         const status = known(item.status, SUGGESTION_STATUSES);
         const value =
-          item.value === null ? null : pickLabel(item.value.labels, defaultLocale, item.value.code);
+          item.value === null ? null : pickLabel(item.value.labels, locale, item.value.code);
         if (status === 'approved' && value !== null) return t('outcome.approved', { value });
         if (status === 'mapped' && value !== null) return t('outcome.mapped', { value });
         if (status === 'rejected') {
@@ -121,7 +120,7 @@ const TAG_KIND: Kind<OwnTopicSuggestion> = {
   counterKey: 'used',
   fullButton: 'disable',
   fullTone: 'attention',
-  cell: (id, item, { t, defaultLocale, locale, timeZone }) => {
+  cell: (id, item, { t, locale, timeZone }) => {
     switch (id) {
       case 'product':
         return <ProductLink product={item.product} gone={t('product-gone')} />;
@@ -130,7 +129,7 @@ const TAG_KIND: Kind<OwnTopicSuggestion> = {
       case 'outcome': {
         const status = known(item.status, SUGGESTION_STATUSES);
         const name =
-          item.topic === null ? null : pickLabel(item.topic.names, defaultLocale, item.topic.slug);
+          item.topic === null ? null : pickLabel(item.topic.names, locale, item.topic.slug);
         const decided = (status === 'approved' || status === 'mapped') && name !== null;
         const text = decided
           ? t(status === 'approved' ? 'outcome.approved' : 'outcome.mapped', { name })
@@ -196,8 +195,6 @@ function OwnSuggestionsList<Row extends { readonly id: string; readonly label: s
   const tp = useTranslations('sales-lists.date-preset');
   const [counts, setCounts] = useState<{ open: number; max: number } | null>(null);
   const [seen, setSeen] = useState(false);
-  // The default locale rides in a ref: a state would change the config and read the list again.
-  const defaultLocale = useRef('en');
 
   const columnDefs = useCallback(
     (id: string, header: string): SuperColumn<Row> => {
@@ -214,9 +211,7 @@ function OwnSuggestionsList<Row extends { readonly id: string; readonly label: s
         header,
         ...(id === 'sent' ? { skeleton: 'date' as const } : {}),
         cell: (row) => (
-          <span className="wrap-anywhere">
-            {kind.cell(id, row, { t, defaultLocale: defaultLocale.current, locale, timeZone })}
-          </span>
+          <span className="wrap-anywhere">{kind.cell(id, row, { t, locale, timeZone })}</span>
         ),
       };
     },
@@ -285,9 +280,7 @@ function OwnSuggestionsList<Row extends { readonly id: string; readonly label: s
     const whole = answer as unknown as {
       readonly openCount: number;
       readonly maxOpen: number;
-      readonly locales: { readonly default: string };
     };
-    defaultLocale.current = whole.locales.default;
     setCounts({ open: whole.openCount, max: whole.maxOpen });
     if (answer.items.length > 0) setSeen(true);
   }, []);

@@ -112,10 +112,10 @@ export class AdminSlideImageController {
     description:
       'Needs storefront.slide.read. At most 24 pictures of the Market in one answer; `before` (the ' +
       '`nextBefore` of an answer) reads the older ones; `shape` keeps those a picture-only popup may ' +
-      'show (`popup`) or that have a tall phone picture (`mobile`). An unknown key is refused.',
+      'show (`popup`), that have a tall phone picture (`mobile`) or that were uploaded wide alone (`wide`). An unknown key is refused.',
   })
   @ApiQuery({ name: 'before', required: false })
-  @ApiQuery({ name: 'shape', required: false, enum: ['popup', 'mobile'] })
+  @ApiQuery({ name: 'shape', required: false, enum: ['popup', 'mobile', 'wide'] })
   @ApiOkResponse({ type: SlideImageListBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

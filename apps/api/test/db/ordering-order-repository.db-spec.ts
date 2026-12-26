@@ -112,6 +112,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,
+          sellerRegistered: null,
+          registrationPeriodId: null,
           total: 2500n,
           fulfilment: 'to-ship',
           carrier: null,
@@ -300,6 +302,44 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         order.sellerOrders[0]!.id,
       ]),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it("keeps the seller's frozen registration: yes, no or unknown, and never changes it", async () => {
+    const place = async (sellerRegistered: boolean | null) => {
+      const base = newOrder();
+      const order = {
+        ...base,
+        sellerOrders: base.sellerOrders.map((seller) => ({
+          ...seller,
+          sellerRegistered,
+          registrationPeriodId:
+            sellerRegistered === null ? null : ids.next<'TaxRegistrationPeriod'>(),
+        })),
+      };
+      await value(market, () => repository.insert(market, order));
+      expect(await value(market, () => repository.findById(market, order.id))).toEqual(order);
+      return order;
+    };
+    await place(true);
+    await place(null);
+    const order = await place(false);
+    const sellerOrderId = order.sellerOrders[0]!.id;
+    // Both or neither, even for the table owner; the application role cannot change either.
+    for (const column of ['seller_registered', 'registration_period_id']) {
+      await expect(
+        owner.query(`UPDATE ordering.seller_orders SET ${column} = NULL WHERE id = $1`, [
+          sellerOrderId,
+        ]),
+      ).rejects.toMatchObject({
+        code: CHECK,
+        constraint: 'seller_orders_registration_check',
+      });
+      await expect(
+        sql.query(`UPDATE ordering.seller_orders SET ${column} = NULL WHERE id = $1`, [
+          sellerOrderId,
+        ]),
+      ).rejects.toMatchObject({ code: '42501' });
+    }
   });
 
   describe('the charged delivery quote', () => {

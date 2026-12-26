@@ -560,10 +560,12 @@ export function TopSellers({
                       className="font-medium text-link underline"
                       href={`/sellers/${encodeURIComponent(row.sellerId)}`}
                     >
-                      {name}
+                      <bdi>{name}</bdi>
                     </a>
                   ) : (
-                    <span className="font-medium">{name}</span>
+                    <span className="font-medium">
+                      <bdi>{name}</bdi>
+                    </span>
                   )}
                   <span
                     aria-hidden="true"

@@ -8,6 +8,9 @@ import { CountPendingOffers } from './application/use-cases/count-pending-offers
 import { CountPendingRevisions } from './application/use-cases/count-pending-revisions.use-case';
 import { CountBrandMerges } from './application/use-cases/count-brand-merges.use-case';
 import { CountCategoryProposals } from './application/use-cases/count-category-proposals.use-case';
+import { CountOfferChanges } from './application/use-cases/count-offer-changes.use-case';
+import { CountOfferPostReviews } from './application/use-cases/count-offer-post-reviews.use-case';
+import { CountDietReviews } from './application/use-cases/count-diet-reviews.use-case';
 import { CountPhotosNeedAttention } from './application/use-cases/count-photos-need-attention.use-case';
 import {
   CATALOG_WORK_QUEUE_COUNT_READER,
@@ -499,6 +502,7 @@ import {
   type IdentityFacade,
 } from '../identity';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
+import { MAIL_TEXTS } from '../../platform/mail/texts/mail-texts-in-force';
 import { MissingDetailsEmailSellers } from './application/use-cases/missing-details-email-sellers.use-case';
 import { SendMissingDetailsEmails } from './application/use-cases/send-missing-details-emails.use-case';
 import { sendMissingDetailsEmailsJob } from './presentation/jobs/send-missing-details-emails.job';
@@ -1085,6 +1089,7 @@ const PORT = {
   publishedImagesReader: PUBLISHED_IMAGES_READER,
   ownerContacts: OFFER_OWNER_CONTACT,
   mailTransport: MAIL_TRANSPORT,
+  mailTexts: MAIL_TEXTS,
   mailSettings: OFFER_OWNER_MAIL_SETTINGS,
   notices: OFFER_OWNER_NOTICES,
   audit: AUDIT_WRITER,
@@ -1605,6 +1610,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       CountCategoryProposals,
       ReadOfferReviewQueue,
       CountPhotosNeedAttention,
+      CountOfferChanges,
+      CountOfferPostReviews,
+      CountDietReviews,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, CATALOG_WORK_QUEUE_COUNT_READER],
@@ -1624,6 +1632,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         CountCategoryProposals,
         ReadOfferReviewQueue,
         CountPhotosNeedAttention,
+        CountOfferChanges,
+        CountOfferPostReviews,
+        CountDietReviews,
       ],
       useFactory: (
         claimsWithoutCertificate: CountClaimsWithoutCertificate,
@@ -1633,6 +1644,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         categoryProposals: CountCategoryProposals,
         offerReviewQueue: ReadOfferReviewQueue,
         photosNeedAttention: CountPhotosNeedAttention,
+        offerChanges: CountOfferChanges,
+        offerPostReviews: CountOfferPostReviews,
+        dietReviews: CountDietReviews,
       ) =>
         new CatalogWorkQueueFacadeImplementation(
           claimsWithoutCertificate,
@@ -1642,6 +1656,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           categoryProposals,
           offerReviewQueue,
           photosNeedAttention,
+          offerChanges,
+          offerPostReviews,
+          dietReviews,
         ),
     },
     PersistenceModule.outboxWriterFor('catalog'),
@@ -2452,6 +2469,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brands: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
     }),
     useCaseProvider(SendAttributeSuggestionNotices, {
@@ -2460,6 +2478,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2541,6 +2560,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -2590,6 +2610,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       topicReader: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       policy: true,
       clock: true,
@@ -3907,6 +3928,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ownerContacts: true,
       mailSettings: true,
       mailTransport: true,
+      mailTexts: true,
       sellerCategories: true,
     }),
     useCaseProvider(PlatformImportRowSave, { saveDraft: true }),
@@ -4810,6 +4832,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       emailStore: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       missingDetailsMailSettings: true,
       clock: true,
     }),
@@ -4826,6 +4849,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       notices: true,
       ownerContacts: true,
       mailTransport: true,
+      mailTexts: true,
       mailSettings: true,
       clock: true,
     }),

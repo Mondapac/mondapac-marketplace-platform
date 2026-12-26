@@ -404,7 +404,9 @@ export function CustomerPage({
           <div className="flex min-w-0 flex-col gap-2">
             <PageHeader title={title} />
             <div className="flex min-w-0 items-center gap-1">
-              <span className="text-fg-muted wrap-anywhere">{customer.email}</span>
+              <span className="text-fg-muted wrap-anywhere">
+                <bdi>{customer.email}</bdi>
+              </span>
               <IconButton
                 icon="clipboard"
                 label={tl('row.copy-email')}
@@ -590,7 +592,11 @@ export function CustomerPage({
                 rows={[
                   {
                     label: t('overview.email'),
-                    value: <span className="wrap-anywhere">{customer.email}</span>,
+                    value: (
+                      <span className="wrap-anywhere">
+                        <bdi>{customer.email}</bdi>
+                      </span>
+                    ),
                   },
                   { label: t('overview.name'), value: customer.displayName },
                   { label: t('overview.status'), value: tc(`status.${customer.status}`) },

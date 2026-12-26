@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { EarnPoints } from '../account/rewards/earn-points.tsx';
 import { sealArt } from '../certification/certification-seal.tsx';
 import { formatDate } from '../format/date.ts';
 import { formatMoney } from '../format/money.ts';
@@ -352,6 +353,7 @@ function BuyBoxOf({
       <div className="bctl">
         <BuyControl offer={offer} variant="wide" />
       </div>
+      <EarnPoints goods={offer.price} place="product" />
       {offer.minimumOrder === undefined ? null : (
         <ul className="bfacts">
           {offer.minimumOrder === undefined ? null : (

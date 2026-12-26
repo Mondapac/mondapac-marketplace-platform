@@ -310,6 +310,36 @@ const shots = [
       await p.getByText('Some fields need attention').waitFor();
     },
   ],
+  [
+    'sign-up-art-fields',
+    '#sign-up-art',
+    (p) => p.getByText('Pictures in other languages').waitFor(),
+  ],
+  [
+    'sign-up-art-errors',
+    '#sign-up',
+    async (p) => {
+      await p.getByRole('radio', { name: 'Designed picture' }).check();
+      await p.getByText('What to tell the designer').click();
+      await p.getByRole('button', { name: 'Add language' }).click();
+      await p.getByRole('button', { name: 'Save to draft' }).click();
+      await p.getByText('Some fields need attention').waitFor();
+    },
+  ],
+  // The languages, and the end of the window with the ticks it asks for.
+  ...[
+    ['', (p) => p.getByRole('heading', { name: 'Persian' })],
+    ['-plain', (p) => p.getByText('Tick both boxes')],
+  ].map(([kind, target]) => [
+    `sign-up-art${kind}-review`,
+    `#sign-up-art${kind}-review`,
+    async (p) => {
+      await p.getByRole('dialog').waitFor();
+      await p.waitForLoadState('networkidle');
+      if (kind !== '') await p.getByRole('button', { name: 'Approve', exact: true }).click();
+      await target(p).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    },
+  ]),
   ['sign-up-review', '#sign-up-review', (p) => p.getByRole('dialog').waitFor()],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
 ];

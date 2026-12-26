@@ -1,9 +1,9 @@
 {
   "id": "FE-20261225-tax-registration-missing-flag",
   "area": "admin",
-  "title": "Show sellers approved without a GST answer, and let an admin record it",
-  "desc": "A seller whose application was sent before the GST question existed is approved without a tax period and gets the flag tax-registration-missing. No admin page shows the flag, and no one can record the registration after the approval yet. Show it on the seller's page and in the Sellers list as a filter, add a way to record the registration (admin or seller), and clear the flag when it is recorded.",
-  "src": "Seller sign-up PR 0.3, ADR-0071 decision 4",
+  "title": "Filter the Sellers list by a missing or unsettled GST answer",
+  "desc": "The GST card of the seller page (tax section PR 0.5) shows a missing answer and lets an admin record it, which clears the flag tax-registration-missing. The Sellers list cannot filter by it yet: add a filter and a view for sellers without an answer, with an answer that differs from the register, and with one that was never checked.",
+  "src": "Seller sign-up PR 0.3 and tax section PR 0.5, ADR-0073 decision 3",
   "date": "2026-12-25",
   "trig": "Before tax invoices are switched on, or when the first flagged seller appears",
   "prio": "متوسط",

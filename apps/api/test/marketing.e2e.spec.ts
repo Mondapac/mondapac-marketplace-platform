@@ -15,6 +15,10 @@ import { RemoveCampaignLink } from '../src/modules/marketing/application/use-cas
 import { RemoveCampaignPartner } from '../src/modules/marketing/application/use-cases/remove-campaign-partner.use-case';
 import { RenameCampaignPartner } from '../src/modules/marketing/application/use-cases/rename-campaign-partner.use-case';
 import { ViewCampaignLinks } from '../src/modules/marketing/application/use-cases/view-campaign-links.use-case';
+import { AddOccasion } from '../src/modules/marketing/application/use-cases/add-occasion.use-case';
+import { EditOccasion } from '../src/modules/marketing/application/use-cases/edit-occasion.use-case';
+import { RemoveOccasion } from '../src/modules/marketing/application/use-cases/remove-occasion.use-case';
+import { ViewOccasions } from '../src/modules/marketing/application/use-cases/view-occasions.use-case';
 import { ConfirmOccasionDates } from '../src/modules/marketing/application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from '../src/modules/marketing/application/use-cases/count-campaigns.use-case';
 import { CreateCampaign } from '../src/modules/marketing/application/use-cases/create-campaign.use-case';
@@ -115,6 +119,10 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     ['options', ViewCampaignFormOptions],
     ['calendar', ViewMarketingCalendar],
     ['confirm', ConfirmOccasionDates],
+    ['occasions', ViewOccasions],
+    ['occasion-add', AddOccasion],
+    ['occasion-edit', EditOccasion],
+    ['occasion-remove', RemoveOccasion],
     ['create', CreateCampaign],
     ['edit', EditCampaign],
     ['schedule', ScheduleCampaign],
@@ -287,6 +295,8 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       ['put', `${ONE}/promotions`],
       ['put', `${ONE}/content`],
       ['put', `${BASE}/occasions/ramadan/2027`],
+      ['post', `${BASE}/occasions`],
+      ['patch', `${BASE}/occasions/ramadan`],
       ['post', `${ONE}/links`],
       ['patch', `${BASE}/campaign-links/${CAMPAIGN}`],
       ['post', `${ONE}/partners`],
@@ -456,6 +466,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       code: null,
       funding: 'PLATFORM',
       platformOwned: true,
+      platformKept: false,
       status: 'PAUSED',
       startsAt: START,
       endsAt: null,
@@ -618,12 +629,19 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       leadWeeks: 6,
       suggestedText: 'Dates and bread.',
     };
-    next = ok({ currency: 'AUD', timeZone: 'UTC', budgetStepUpMinor: 5n, occasions: [occasion] });
+    next = ok({
+      currency: 'AUD',
+      timeZone: 'UTC',
+      budgetStepUpMinor: 5n,
+      occasions: [occasion],
+      earlierOccasions: [],
+    });
     expect((await call('get', `${BASE}/campaigns/form-options`)).body).toEqual({
       currency: 'AUD',
       timeZone: 'UTC',
       budgetStepUpMinor: '5',
       occasions: [occasion],
+      earlierOccasions: [],
     });
     const day = (text: string) => Temporal.PlainDate.from(text);
     const dates = {
@@ -669,6 +687,57 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       name: 'confirm',
       input: { key: 'ramadan', year: 2027, ...body },
     });
+  });
+
+  it('reads, adds, changes and removes the occasions of the Market', async () => {
+    const terms = {
+      name: 'Mother’s Day',
+      when: 'Second Sunday of May',
+      categories: ['Gifts'],
+      leadWeeks: 3,
+      suggestedText: '',
+      shown: true,
+    };
+    const key = 'mother-s-day';
+    const occasion = { key, ...terms, overBy: '05-20', removed: false, version: 2 };
+    const body = { key, ...terms, version: 2 };
+    const day = Temporal.PlainDate.from('2027-05-09');
+    next = ok({
+      year: 2027,
+      occasions: [
+        { occasion, campaigns: 1, dates: { startsOn: day, endsOn: day } },
+        { occasion, campaigns: 0, dates: null },
+      ],
+    });
+    const page = await call('get', `${BASE}/occasions?year=2027`);
+    expect(page.headers['cache-control']).toBe('no-store');
+    expect(page.body).toEqual({
+      year: 2027,
+      occasions: [
+        { ...body, campaigns: 1, startsOn: '2027-05-09', endsOn: '2027-05-09' },
+        { ...body, campaigns: 0, startsOn: null, endsOn: null },
+      ],
+    });
+    expect((await call('get', `${BASE}/occasions?month=5`)).status).toBe(400);
+
+    next = ok(occasion);
+    const dates = { year: 2027, startsOn: '2027-05-09', endsOn: '2027-05-09' };
+    const added = await call('post', `${BASE}/occasions`, { ...terms, dates });
+    expect([added.status, added.body]).toEqual([201, body]);
+    const one = `${BASE}/occasions/${key}`;
+    const edited = await call('patch', one, { ...terms, expectedVersion: 0 });
+    expect([edited.status, edited.body]).toEqual([200, body]);
+    expect((await call('delete', `${one}?expectedVersion=0`)).status).toBe(204);
+    expect((await call('delete', `${one}?version=0`)).status).toBe(400);
+    const { cookie } = session;
+    const bare = await call('delete', `${one}?expectedVersion=0`, undefined, { cookie: cookie! });
+    expect(bare.status).toBe(403);
+    expect(calls.map(({ name, input }) => [name, input])).toEqual([
+      ['occasions', { year: 2027 }],
+      ['occasion-add', { terms, dates }],
+      ['occasion-edit', { key, expectedVersion: 0, terms, dates: undefined }],
+      ['occasion-remove', { key, expectedVersion: 0 }],
+    ]);
   });
 
   it('reaches the use case as anonymous without an admin session', async () => {

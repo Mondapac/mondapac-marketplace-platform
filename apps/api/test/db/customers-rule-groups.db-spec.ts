@@ -20,7 +20,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { customerRuleGroupsTestDatabaseUrl } from './test-database';
 
 // Groups with conditions (marketing plan PR 5.2) as the application role, in both Market fixtures:
 // each condition at its edges, the same answer from the count, the membership read and the
@@ -63,11 +63,11 @@ describe.each(TEST_MARKETS)('rule-based customer groups in market %s (database)'
   let sql: Client;
 
   beforeAll(async () => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: customerRuleGroupsTestDatabaseUrl() });
     models = new PrismaCustomerReadModelRepository(db.service);
     reader = new PrismaCustomerListReader(db.service);
     groups = new PrismaCustomerGroupRepository(db.service);
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    sql = new Client({ connectionString: customerRuleGroupsTestDatabaseUrl() });
     await sql.connect();
   });
   afterAll(async () => {

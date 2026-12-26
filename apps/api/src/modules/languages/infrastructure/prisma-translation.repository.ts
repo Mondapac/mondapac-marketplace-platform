@@ -15,6 +15,7 @@ import type {
   KeySyncState,
   RecordedRelease,
   ReviewedPageQuery,
+  ReviewedText,
   StatusCounts,
   StoredText,
   TranslationChange,
@@ -34,8 +35,10 @@ import {
   TRANSLATION_LIST_STATUSES,
   type KeyFacts,
   type KeyKind,
+  type FollowedMailText,
   type KeySyncPlan,
   type KeyState,
+  type SyncKey,
   type TranslationListStatus,
   type TranslationStatus,
 } from '../domain/translation';
@@ -72,6 +75,9 @@ const KEY_COLUMNS = {
   english: true,
   fingerprint: true,
   state: true,
+  edited: true,
+  codeEnglish: true,
+  codeFingerprint: true,
 } as const;
 
 const keyOf = (row: {
@@ -80,12 +86,32 @@ const keyOf = (row: {
   readonly english: string;
   readonly fingerprint: string;
   readonly state: string;
+  readonly edited: boolean;
+  readonly codeEnglish: string | null;
+  readonly codeFingerprint: string | null;
 }): TranslationKeyRecord => ({
   key: row.key,
   kind: row.kind as KeyKind,
   english: row.english,
   fingerprint: row.fingerprint,
   state: row.state as KeyState,
+  ...(row.edited
+    ? {
+        edit: {
+          code:
+            row.codeEnglish === null || row.codeFingerprint === null
+              ? null
+              : { english: row.codeEnglish, fingerprint: row.codeFingerprint },
+        },
+      }
+    : {}),
+});
+
+/** The columns that say whether a key is edited, and what the code says meanwhile. */
+const editData = ({ edit }: SyncKey) => ({
+  edited: edit !== undefined,
+  codeEnglish: edit?.code?.english ?? null,
+  codeFingerprint: edit?.code?.fingerprint ?? null,
 });
 
 /** The longest key (its column and CHECK). */
@@ -438,6 +464,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
           lastRelease: release,
           updatedAt: when,
           ...keyFacts(entry.key, entry.english),
+          ...editData(entry),
         })),
       });
     }
@@ -455,6 +482,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
             lastRelease: release,
             updatedAt: when,
             ...keyFacts(entry.key, entry.english),
+            ...editData(entry),
           },
         });
       }
@@ -493,6 +521,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
             lastRelease: release,
             updatedAt: when,
             ...keyFacts(entry.key, entry.english),
+            ...editData(entry),
           },
         });
       }
@@ -508,7 +537,14 @@ export class PrismaTranslationRepository implements TranslationRepository {
       // The key first: a save under way holds it, and its text is then read below.
       await db.languagesTranslationKey.updateMany({
         where: { marketId: market.marketId, key: { in: part } },
-        data: { state: 'obsolete', lastRelease: release, updatedAt: when },
+        data: {
+          state: 'obsolete',
+          lastRelease: release,
+          updatedAt: when,
+          edited: false,
+          codeEnglish: null,
+          codeFingerprint: null,
+        },
       });
       const losing = await db.languagesTranslation.findMany({
         where: { marketId: market.marketId, key: { in: part }, status: 'reviewed' },
@@ -526,7 +562,77 @@ export class PrismaTranslationRepository implements TranslationRepository {
       });
     }
 
+    for (const { key, english, fingerprint } of plan.codeMoved) {
+      await db.languagesTranslationKey.updateMany({
+        where: { marketId: market.marketId, key, edited: true },
+        data: {
+          codeEnglish: english,
+          codeFingerprint: fingerprint,
+          lastRelease: release,
+          updatedAt: when,
+        },
+      });
+    }
+
     return [...taken.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, change]) => change);
+  }
+
+  async followedMailText(market: MarketContext, mail: string): Promise<FollowedMailText | null> {
+    return this.prisma.tx(market).languagesMailTextSync.findFirst({
+      where: { marketId: market.marketId, mail },
+      select: { revision: true, inForce: true },
+    });
+  }
+
+  async recordMailText(
+    market: MarketContext,
+    mail: string,
+    { revision, inForce }: FollowedMailText,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    const { marketId, tenantId } = market;
+    const db = this.prisma.tx(market).languagesMailTextSync;
+    const data = { revision, inForce, syncedAt: toDate(at) };
+    // The caller holds the Market's sync lock: nobody inserts the row between the two statements.
+    const noted = await db.updateMany({ where: { marketId, mail }, data });
+    if (noted.count === 0) await db.create({ data: { marketId, tenantId, mail, ...data } });
+  }
+
+  async textsOfKeys(
+    market: MarketContext,
+    keys: readonly string[],
+    languages: readonly string[],
+  ): Promise<readonly TranslationRecord[]> {
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId: market.marketId,
+        // The index starts with the language: without it the whole Market is read.
+        language: { in: [...languages] },
+        key: { in: [...keys] },
+        status: { not: 'obsolete' },
+      },
+      orderBy: [{ key: 'asc' }, { language: 'asc' }],
+    });
+    return rows.map(recordOf);
+  }
+
+  async languagesWithTexts(
+    market: MarketContext,
+    prefix: string,
+    languages: readonly string[],
+  ): Promise<number> {
+    if (languages.length === 0) return 0;
+    const rows = await this.prisma.tx(market).languagesTranslation.groupBy({
+      by: ['language'],
+      where: {
+        marketId: market.marketId,
+        language: { in: [...languages] },
+        key: { startsWith: prefix },
+        status: { not: 'obsolete' },
+        translationKey: { state: 'active' },
+      },
+    });
+    return rows.length;
   }
 
   /**
@@ -995,7 +1101,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async reviewedTexts(
     market: MarketContext,
     language: string,
-  ): Promise<ReadonlyMap<string, string>> {
+  ): Promise<ReadonlyMap<string, ReviewedText>> {
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
       // Page texts are served with their page, and panel texts are private: neither is in the
       // site's catalogue.
@@ -1005,10 +1111,20 @@ export class PrismaTranslationRepository implements TranslationRepository {
         status: 'reviewed',
         translationKey: { kind: { in: [...CATALOGUE_KINDS] } },
       },
-      select: { key: true, text: true },
+      select: {
+        key: true,
+        text: true,
+        englishFingerprint: true,
+        translationKey: { select: { kind: true } },
+      },
       orderBy: { key: 'asc' },
     });
-    return new Map(rows.map((row) => [row.key, row.text]));
+    return new Map(
+      rows.map(({ key, text, englishFingerprint, translationKey }) => [
+        key,
+        { kind: translationKey.kind as KeyKind, text, englishFingerprint },
+      ]),
+    );
   }
 
   async panelTexts(
@@ -1046,13 +1162,14 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async previewTexts(
     market: MarketContext,
     language: string,
+    kinds: readonly KeyKind[],
   ): Promise<ReadonlyMap<string, string>> {
     const rows = await this.prisma.tx(market).languagesTranslation.findMany({
       where: {
         marketId: market.marketId,
         language,
         status: { not: 'obsolete' },
-        translationKey: { kind: { in: [...CATALOGUE_KINDS] } },
+        translationKey: { kind: { in: [...kinds] } },
       },
       select: { key: true, text: true },
       orderBy: { key: 'asc' },
@@ -1214,7 +1331,11 @@ export class PrismaTranslationRepository implements TranslationRepository {
         englishFingerprint: revision.englishFingerprint,
         changedAt: toDate(revision.changedAt),
         changedByKind:
-          revision.action === 'rejudge' ? 'system' : revision.ai === null ? 'person' : 'ai',
+          revision.action === 'rejudge' || revision.action === 'follow'
+            ? 'system'
+            : revision.ai === null
+              ? 'person'
+              : 'ai',
         changedByAccountId: revision.changedBy,
         aiModel: revision.ai?.model ?? null,
         aiRun: revision.ai?.run ?? null,

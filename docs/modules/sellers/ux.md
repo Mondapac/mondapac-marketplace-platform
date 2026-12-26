@@ -105,6 +105,9 @@ time.
 ## 2. Flows
 
 ### F13. Complete details and submit (Seller Owner; brief 4-A; DD 3.1)
+
+**The steps and their pages changed with seller sign-up PR 1.5: see 3.1b.** The refusals and rules below still hold.
+
 | # | Step | Failure or branch: code and what the user sees |
 |---|---|---|
 | 1 | Sign-in lands on S1 (ID-UX F5). The steps card lists the `sellers` steps from `onboardingSteps`; each opens its own page and returns to S1 | Staff cannot reach these pages (no Staff exist before approval); an approved seller who opens S2 to S6 is sent to S7 |
@@ -148,7 +151,7 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 ### F15. Rejection and submitting again (brief 4-B step 4; AC 11)
 | # | Step | Branch |
 |---|---|---|
-| 1 | After a reject, the next sign-in lands on S1 "Changes needed" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
+| 1 | After a reject, the next sign-in lands on S1 "Not approved" with the reason from `identity` (`ReasonQuote`, Seller Owner only) and the date | Not the Seller Owner: no reason; "Ask your shop owner" (ID-UX) |
 | 2 | The seller opens the step pages, corrects, and on S6 presses **"Submit again"** (same button, new label). Fields that changed since the last submission are not marked for the seller | `seller-access.reapply-limit`: S1 changes to "Not approved" (final); S6 shows no submit button, only the contact route (ID-UX 3.2 S1; the way out is an admin action, "Allow one more application" on P2, F18 step 6, with E23; the seller has no control) |
 | 3 | After submit again: S1 "Awaiting review". The previous reason stays readable on S1 until the new decision | |
 
@@ -255,6 +258,36 @@ never touches another Market. View-only roles see the row locked with the reason
 | **S6 Review and submit** | H1; `InfoBanner` Info "MondaPac reviews these details before you can sell. You'll get an email when there's a decision."; card of `DataRow`s (Layout=Single): every saved value with an "Edit" link to its step; a **Missing** state (Attention, text "Missing") for each empty required value; a **Blocked** state for outside-area, time zone, or a definite register negative; at the bottom, once nothing is missing or blocked, the card "Before you submit": three boxes ("I agree to the Seller terms", the licence statement, "These details are true."), "Read the Seller terms" (a dialog with the whole source text, its version and date) and "Submit for review" ("Submit again" after changes were needed) | Submit disabled with the reason beside it ("Finish {n} items first", linking to the first). Boxes start empty on every visit; submitting without all three moves focus to the first empty one and says "Tick all three boxes to submit." When a text changed meanwhile, the new one shows and the boxes are empty again. Without published Seller terms: a message and "Try again", no boxes, no submit. One submit; the button shows Loading | Default; submitting; `file.incomplete`; blocked by area, zone or register; throttled; `file.decision-in-progress`; success moves to S1; `awaiting-review`: no button, "Withdraw submission" instead | Register result values; internal checks |
 | **S7 Store profile** (PNL-02). Approved sellers edit what customers will read | Page title "Store profile". Cards: **General** (Store name, Business name, Business number, shown as read-only `DataRow`s with "Request a change"; Phone; Contact email; sign-in email read-only with "To change it, contact us."; when the API says AI is on for this shop, the read-only line "AI is on for your shop." with no control, Jafar 11); **Address** (read-only `DataRow`s for the operating and, when given, the registered address, both part of business identity, so changed only with "Request a change"; time zone read-only); **Description**; **Policies**; **SEO** (the brief's name; SEL-24 calls it "Meta"; title, keywords and description for search); **Social** (links); **Tax registration** (the Market's question, "from" date, "Record a change"); **Settings** (D 18, slice 20; spec in 3.1a): "Minimum order", one optional amount in the Market's currency, shown in the Market's price convention, default "No minimum"; editable with `sellers.store-settings.edit`, otherwise read-only; locale `Tab`s above the text cards only when the Market has more than one locale. `FormActionBar` per card group | Text areas with counters from the API. Social links: `https` only, hosts from an allow-list (facebook.com, instagram.com, youtube.com with `www.` and `m.`, DD 14.3; the helper names them); each URL at most 512 characters; links render with `rel="nofollow noopener noreferrer ugc"`; `link.host-not-allowed`. Phone and contact email apply at once. Staff with edit: same page; the identity cards show "Only the shop owner can change these details." | Default; dirty; saving; saved Toast "Saved."; field errors; **Pending**: the identity card shows `DataRow` (Layout=Compare, kind Change) with Current and Requested values, a "Waiting for review" Badge and "Cancel request" (D3); **Not accepted**: the same row with "Not accepted" and the prepared-reason text, shown until the owner starts a new request (no dismissal); **acting-as**: identity cards and tax card read-only with the acting-as banner (F13 notes); view-only (read-only fields, banner "You can view this page but not change it."); no view: B5; locked while a decision is recorded | The pending value on any public surface; the register's values; a version list; a control for the AI switch |
 
+**3.1b The four setup steps (seller sign-up PR 1.5, 2026-12-26).** They replace the pages S2, S2b, S3, S4, S5
+and S6. Where the
+rows above and the texts of section 5 differ, this and `apps/seller/messages/en.json` win ("send", not "submit").
+
+| Step | Page | Asks for |
+|---|---|---|
+| 1 Your business | `/account-setup/business-details` | Business number, GST question and date, business name, phone; a contact email only if one was saved before |
+| 2 Your store | `/account-setup/store` | Store name, store address, what the seller mainly sells and what else |
+| 3 Where you work | `/account-setup/address` | Pickup address, registered address if different, the store time with "Change" where the region has more than one zone |
+| 4 Check and send | `/account-setup/review` | Every value with "Change", the three boxes, one button |
+
+- **One button.** "Save and continue" sends only what changed and opens the next step. Every problem of the step
+  shows at once, under its field, and goes away when that field changes. What was saved is not sent again.
+- **Two answers keep the page** because the seller has to read them: the business number did not match the
+  register, and the address is outside the areas we take. The next press goes on; Check and send stays blocked.
+- **A page that is out of date.** Another tab or an admin changed the file: nothing is saved, the page says so and
+  keeps what was typed. The message takes the focus; empty fields are not marked beside it.
+- **Leaving** with something typed and not saved asks "Leave without saving?" first, also for Back.
+- **Coming back.** The home page of a seller who is not approved, and `/account-setup/continue`, open the first
+  unfinished step, or Check and send once every detail is there; a number the register does not know opens step 1. A
+  seller who waits, or was refused, gets the account page. The account page has "Continue: step 2 of 4".
+  Step 2 opens step 1 while there is no phone, because the API keeps the store name with the phone.
+- **Old addresses** `business-number`, `business-activity` and `web-address` lead to the step that has the field now.
+- **Claim words.** While a store name with one of the Market's claim words is typed, a line under it says that it needs
+  our approval. It never blocks the save. The suggested store address leaves the word out; an address with one is
+  refused with the word named. A short suggestion is no error until the save.
+- **Focus** moves to the title of a step that opens without a page load, and to the title after the "getting your
+  account ready" page, only when the focus was on that page or nowhere.
+- **Phone.** The fixed part of the store address has a line of its own, so the address has the full width.
+
 **3.1a S7 Settings card: minimum order (D 18, slice 20; Reza).** Built from existing `Card`, `Field`, `Input`
 (with the `Prefix` of row 2 in section 4), `Button` and `FormActionBar`; no new component.
 - **Layout.** Card title "Settings". One `Field` "Minimum order (optional)"; the default stays "No minimum". The `Input` has a fixed prefix showing the
@@ -346,8 +379,9 @@ wording (L).
 | `ready-to-submit` | Ready to submit | (part of اطلاعات ناقص) | Info, `send` | "Your details are ready"; "Submit them for review when you're ready." |
 | `outside-service-area` | Not in your area yet | بیرون از محدودهٔ فعال | Attention, `map-pin` | "We're not in your area yet"; "Your details are saved. You can submit once we open there." |
 | `awaiting-review` | Awaiting review | ارسال‌شده، در انتظار بازبینی | Info, `clock` | "We're reviewing your application"; "We'll email you when there's a decision. Until then you can't sell. Changing your details withdraws your submission." |
-| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Read the reason, update your details and submit again." |
-| `not-approved` | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application wasn't approved"; "You've reached the limit for new applications. Contact us if you have questions." |
+| `changes-needed` | Changes needed | نیاز به اصلاح | Attention, `alert-circle` | "Your application needs changes"; "Update your details and submit again." (a reviewer asked for changes; the marks come with PR 2.5) |
+| `not-approved`, may apply again | Not approved | رد شده، ارسال دوباره ممکن است | Critical, `x` | "Your application was not approved"; "Update your details and submit again." With the reason |
+| `not-approved`, no application left | Not approved | سقف ارسال دوباره پر شده | Critical, `x` | "Your application was not approved"; "You've used all your new applications, so you can't submit again. Contact us if you have questions." |
 | `approved` | Approved | تأییدشده | Success, `check` | Not shown on S1 (Home) |
 | `suspended` | Suspended | معلق | Critical, `ban` | No session; ID-UX A10 |
 
@@ -356,11 +390,10 @@ Seller states use `StatusBadge` (icon, tone and word as in the table); `Badge` s
 It is **never** shown as, or beside, a certificate status without the separate `CertChip` and a different
 word; where both appear, the seller badge reads "Seller approved". `not-approved` and `suspended` share
 the Critical tone and differ by icon and word (ID-UX 6). "Rejected" is never shown to a seller. The
-admin sees the same words; the P1 tabs use "Changes needed" and "Not approved" for the two cases.
+admin sees the same words; "Changes needed" and "Not approved" are two tabs.
 No review time is promised (Open 1). *ADR-0071, 2026-12-25: an answer within two business days is promised
-(decision 5). `changes-needed` will mean only that the reviewer asked for changes, and every rejected
-seller reads `not-approved`, with a separate field for whether they may apply again (decision 1.8). The
-table above and its texts change with the pull requests that build this.*
+(decision 5). `changes-needed` means only that a reviewer asked for changes, and every rejected seller
+reads `not-approved`; `mayApplyAgain` says whether they may apply again (decision 1.8, built in PR 2.3).*
 
 **Proposed S1 states, missing from the table above (finding 7b; pending Jafar/owner approval).** The 1.9.0
 frames show a time zone that cannot be resolved (S3, S6 Blocked) and a negative register result (S4, S6
@@ -408,7 +441,7 @@ Cancel; sheet layout below 480 px; focus trap and return; no outside-click close
 |---|---|---|---|---|
 | S1 steps | n/a | 4 skeleton cards | "We couldn't load your account. Try again." | Steps after a blocked one show Waiting |
 | S2 to S5 | A new file shows empty fields | Skeleton fields | Load error with "Try again"; save error keeps the text | `file.decision-in-progress`, view-only |
-| S6 | "Nothing saved yet. Start with your business details." with a link | Skeleton rows | As above | No submit button in `awaiting-review` and `not-approved` |
+| S6 | "Nothing saved yet. Start with your business details." with a link | Skeleton rows | As above | No submit button in `awaiting-review`, nor in `not-approved` when `mayApplyAgain` is false |
 | S7 | Description and similar: "Nothing here yet." in the text area helper | Skeleton cards | Section-level "Try again" | Staff or no edit; identity cards for non-owners |
 | P1 | Awaiting review: "No sellers are waiting. You're up to date." Incomplete: "No incomplete applications." Changes needed, Not approved, Suspended, Invited: "No sellers here." Outside-area filter: "No sellers are outside the service area." | 8 skeleton rows | Card-level error with "Try again" | View-only: disabled actions with reasons |
 | P3 | Other sellers: "None found." History: "No earlier submissions." | Skeleton cards | "We couldn't load this submission." | Withdrawn, decided, or decision under way: read-only |

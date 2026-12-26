@@ -111,6 +111,7 @@ export class SendCreditConfirmationMail extends UseCase<
       requestedAt: request.createdAt,
     });
     await this.deps.transport.send({
+      mail: composed.mail,
       to,
       from: this.deps.policy.mailSender(market),
       subject: composed.subject,
