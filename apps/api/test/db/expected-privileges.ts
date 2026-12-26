@@ -560,6 +560,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // changes are insert-only; a draft is written once and deleted; a standing moves with each check;
     // an evidence file gets its change and, after its retention period, the instant it was removed.
     'sellers.register_check_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The sweep of the buying gate (tax section PR 0.6) writes one row per seller and moves it.
+    'sellers.buying_gate_states': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'closed_reason', 'version'],
+    },
     'sellers.tax_registration_standings': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -2981,6 +2986,33 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.product_tax_acceptances': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['end_kind', 'ended_at', 'ended_by'],
+    },
+    // Tax section 1.6: what a correction says is written once; only its progress moves.
+    // DELETE reaches drafts only: triggers refuse the rest.
+    'catalog.product_tax_corrections': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'confirmed_at',
+        'finished_at',
+        'lease_expires_at',
+        'lease_holder',
+        'state',
+        'version',
+      ],
+    },
+    'catalog.product_tax_correction_items': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'handled_at',
+        'notice_attempts',
+        'notice_failed_at',
+        'notice_next_attempt_at',
+        'revision_id',
+        'seller_notified_at',
+        'skip_code',
+        'state',
+      ],
     },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {

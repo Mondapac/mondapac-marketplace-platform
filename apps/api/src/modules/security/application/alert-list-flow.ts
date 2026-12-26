@@ -268,7 +268,7 @@ export async function listAlertRows(
   if (!read.ok) throw new Error('security.query-security-alerts: the read failed');
 
   const listed = listPage(read.value.rows, query.value, read.value.total);
-  // Page numbers stop at 10,000 rows, so Previous/Next must not offer a page that is refused.
+  // Page numbers stop at 1,000,000 rows, so Previous/Next must not offer a page that is refused.
   const page =
     offset + query.value.pageSize >= MAX_PAGED_ROWS ? { ...listed, hasNext: false } : listed;
   const granted =

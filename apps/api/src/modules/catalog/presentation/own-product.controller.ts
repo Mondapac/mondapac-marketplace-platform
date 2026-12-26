@@ -233,7 +233,7 @@ export class OwnProductController {
       'of the product code. Filters: status, categoryId, paused (true or false), typeCode. ' +
       '`sort` is name, updated or created (default updated), `direction` asc or desc (default ' +
       'asc for name, desc otherwise). `pageSize` is 25, 50 or 100 (default 25); page numbers stop ' +
-      'at row 10,000 (a later page is validation.failed on page). `counts` holds the five tab ' +
+      'at row 1,000,000 (a later page is validation.failed on page). `counts` holds the five tab ' +
       'counts for the same search and filters. Sorting by name over more than 500 matches is ' +
       'refused with validation.failed (sort, too-broad). Do not mix afterId or limit with the ' +
       'list parameters. No price and no stock.',

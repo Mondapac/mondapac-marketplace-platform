@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-buying-gate-no-number",
+  "area": "seller",
+  "title": "Settle the tax registration of a seller without a business number",
+  "desc": "A standing belongs to a business number. In a Market where the number is optional, a seller without one can never be settled, so the buying gate would keep it closed for good. Decide what evidence settles such a seller.",
+  "src": "Tax section PR 0.6",
+  "date": "2026-12-26",
+  "trig": "Before sellers.taxRegistrationGate is switched on in a Market where the business number is optional",
+  "prio": "پایین",
+  "status": "موکول"
+}

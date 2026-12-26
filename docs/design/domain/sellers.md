@@ -530,7 +530,7 @@ other caller.
 ### 7.2 The may-sell contract: `sellingEligibility`
 | # | Decision |
 |---|---|
-| 1 | Name: `sellingEligibility(ctx, sellerIds): Map<sellerId, { eligible: boolean }>`. One call per request for a set of ids (ADR-0022 decision 6) |
+| 1 | Name: `sellingEligibility(ctx, sellerIds): Map<sellerId, { eligible: boolean, approved: boolean }>`. `approved` is the answer without the tax registration conditions and has two readers only (ADR-0073 decision 3.2; docs/modules/sellers/notes.md). One call per request for a set of ids (ADR-0022 decision 6) |
 | 2 | Yes only if all hold: `identity.sellerAccessOf` says `approved`; a `SellerFile` exists in the Market; it has an approved revision (complete by construction: a revision is only created from a complete draft); when the Market's **current** configuration requires an identifier, the approved revision has one (its clear index, no decryption; brief s5 states the rule live, 14.3 Q-M18); an IANA `operatingTimezone`; its address was in an onboarding-enabled ServiceArea when it was approved (16.1 item 1) |
 | 3 | Order: `sellers` reads its own rows in one read-only unit, then calls `identity` outside any unit (PP 3.1 row 5). Committed state in the request, never a copy from events (brief s5) |
 | 4 | Fails closed: an unknown id, a missing record, an error or a timeout in either module is `eligible: false` for the ids it concerns; nothing is cached (ADR-0022 consequences) |

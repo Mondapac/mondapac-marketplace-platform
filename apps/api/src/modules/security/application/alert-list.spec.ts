@@ -189,15 +189,18 @@ describe.each([['AU'], ['ZZ']] as const)('security alert list in market %s', (co
     expect(none.total).toBe(0);
   });
 
-  it('stops at 10,000 rows: no Next on the last window and no page past it', async () => {
-    for (let i = 0; i < 10_001; i += 1) addAlert();
-    const last = await ok({ paging: 'prev-next', page: 400, pageSize: 25 });
+  it('stops at 1,000,000 rows: no Next on the last window and no page past it', async () => {
+    // Every window is full, as in a list that is longer than the cap.
+    const alert = addAlert();
+    alerts.queryList = (_market, _filter, _sort, _offset, limit) =>
+      Promise.resolve(Array.from({ length: limit }, () => alert));
+    const last = await ok({ paging: 'prev-next', page: 40_000, pageSize: 25 });
     expect(last.items).toHaveLength(25);
     expect(last.hasNext).toBe(false);
-    expect((await ok({ paging: 'prev-next', page: 399, pageSize: 25 })).hasNext).toBe(true);
+    expect((await ok({ paging: 'prev-next', page: 39_999, pageSize: 25 })).hasNext).toBe(true);
     for (const input of [
-      { page: 401, pageSize: 25 },
-      { page: 101, pageSize: 100 },
+      { page: 40_001, pageSize: 25 },
+      { page: 10_001, pageSize: 100 },
     ]) {
       expect((await query(input)).ok).toBe(false);
     }
@@ -245,7 +248,7 @@ describe.each([['AU'], ['ZZ']] as const)('security alert list in market %s', (co
       { minEvents: '0' },
       { minEvents: 'x' },
       { sort: 'rule' },
-      { page: 101, pageSize: 100 },
+      { page: 10_001, pageSize: 100 },
     ]) {
       const result = await query(input);
       expect(result.ok).toBe(false);

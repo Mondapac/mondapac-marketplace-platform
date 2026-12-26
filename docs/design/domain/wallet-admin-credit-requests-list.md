@@ -22,7 +22,7 @@ again. No bulk money action exists; the only bulk action is the export. Both rou
   ends included).
 - **Sort:** requested (default, newest first), amount, expires, decided; a request without an
   expiry (granted at once) or not decided yet sorts last either way; the request id breaks ties.
-- **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 10,000) or
+- **Paging:** page numbers with a total (default 25, `pageSize` 1 to 100, up to row 1,000,000) or
   Previous/Next with `cursor` and `limit`, newest first only. A total of a filter that is only a
   view (and one status) comes from the counts, without a second count.
 - **Rows:** as before plus `actions`: `open`, and `approve` and `reject` on a pending request that

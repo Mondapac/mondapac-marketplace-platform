@@ -1,6 +1,7 @@
 // The storefront BFF's call that starts a seller sign-up: `POST identity/seller/sign-up/code`
 // (ADR-0071 decision 6). The API takes it from the storefront only when the request is same-origin from the Market's storefront origin and its
-// client address is proved under a storefront key (ADR-0037), so this side sends exactly that.
+// client address is proved under a storefront key (ADR-0037), so this side sends exactly that
+// (a local run without a key: see `localPanelOrigin`).
 // Answers are mapped to invalid, throttled, closed or failed only; no API text reaches the page, and
 // nothing personal is logged (Hassan, PR #442).
 import 'server-only';
@@ -15,9 +16,15 @@ import type { SellerSignUpAnswer, SellerSignUpField, SellerSignUpFieldError } fr
 
 export interface SellerSignUpCall {
   readonly apiBaseUrl: string;
-  /** Required here: the API takes this route from the storefront only with a proved address. */
-  readonly clientAddressKey: ClientAddressKey;
+  /** Null only on a `*.localhost` host, where every app runs without keys (README.md). */
+  readonly clientAddressKey: ClientAddressKey | null;
   readonly host: StorefrontHost;
+  /**
+   * Without a key only: the local seller panel's origin, sent in place of the storefront's. The
+   * API takes a seller sign-up from the storefront only under a storefront key, but from the
+   * panel's own form without one, so locally this server sends what that form sends.
+   */
+  readonly localPanelOrigin?: string;
   /** The incoming request's headers; only `x-mp-client-address` (set by server.mjs) is read. */
   readonly incoming: { get(name: string): string | null };
   readonly fetch?: typeof fetch;
@@ -32,22 +39,34 @@ const RETRY_MAX_SECONDS = 3600;
 const stdoutLog = (line: Record<string, string | number>): void =>
   console.log(JSON.stringify(line));
 
-/** The headers the API's storefront allowance checks, plus the Market and the signed address. */
+/**
+ * The headers the API's storefront allowance checks, plus the Market and the signed address. A
+ * local run without a key sends no address, as every other read and relay of this site.
+ */
 export function signUpHeaders(call: SellerSignUpCall): Headers {
   const now = call.now ?? Date.now;
-  return new Headers({
+  const headers = new Headers({
     accept: 'application/json',
     'content-type': 'application/json',
-    origin: call.host.origin,
+    origin:
+      call.clientAddressKey === null
+        ? (call.localPanelOrigin ?? call.host.origin)
+        : call.host.origin,
     'sec-fetch-site': 'same-origin',
     'x-market-id': call.host.marketId,
-    [CLIENT_ADDRESS_HEADER]: signForRequest({
-      key: call.clientAddressKey,
-      marketId: call.host.marketId,
-      headers: call.incoming,
-      nowSeconds: Math.floor(now() / 1000),
-    }),
   });
+  if (call.clientAddressKey !== null) {
+    headers.set(
+      CLIENT_ADDRESS_HEADER,
+      signForRequest({
+        key: call.clientAddressKey,
+        marketId: call.host.marketId,
+        headers: call.incoming,
+        nowSeconds: Math.floor(now() / 1000),
+      }),
+    );
+  }
+  return headers;
 }
 
 /** The Market's sign-up switch and business number (`GET identity/seller/sign-up`). */
@@ -173,7 +192,7 @@ export async function callSellerSignUp(
   } catch (error) {
     log({
       msg: 'storefront.seller-sign-up.unreachable',
-      // A missing address means the request did not come through server.mjs; never sent unsigned.
+      // A missing address means the request did not come through server.mjs; with a key, never sent unsigned.
       reason:
         error instanceof MissingClientAddressError
           ? 'client-address-missing'

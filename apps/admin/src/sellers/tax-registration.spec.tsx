@@ -282,6 +282,38 @@ describe('GST card', () => {
     expect(button('Record status')).toBeTruthy();
   });
 
+  it('says that buyers cannot buy and why, or only what the rule would do while it is off', () => {
+    const closed = { enforced: true, reason: 'not-registered', closesAt: null } as const;
+    mount(view({ buying: closed }));
+    const banner = screen.getByRole('alert');
+    expect(banner.textContent).toMatch(/^Buyers can't buy from this seller/);
+    expect(banner.textContent).toMatch(/tax adviser has not confirmed/);
+    expect(banner.textContent).toMatch(/get paid/);
+    cleanup();
+    mount(view({ answer: null, periods: [], buying: { ...closed, enforced: false } }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/is off in this market. If it were on/)).toBeTruthy();
+  });
+
+  it('says until when buyers can buy, and nothing for a seller the rule leaves open', () => {
+    const open = { enforced: true, reason: null, closesAt: '2027-01-08T03:00:00Z' } as const;
+    mount(view({ buying: open }));
+    expect(screen.getByText(/confirm it with evidence by 8 Jan 2027/)).toBeTruthy();
+    expect(screen.getByText("After that, buyers can't buy from this seller.")).toBeTruthy();
+    for (const buying of [{ ...open, closesAt: null }, { ...open, enforced: false }, null]) {
+      cleanup();
+      mount(view({ buying }));
+      expect(screen.queryByText(/buy from this seller/)).toBeNull();
+    }
+  });
+
+  it('gives a closed seller no date: no time is left', () => {
+    const closesAt = '2027-01-08T03:00:00Z';
+    mount(view({ buying: { enforced: true, reason: 'difference-overdue', closesAt } }));
+    expect(screen.getByText("Fix the seller's answer or confirm it with evidence.")).toBeTruthy();
+    expect(screen.queryByText(/by 8 Jan 2027|After that/)).toBeNull();
+  });
+
   it('asks the register once and reads the page again', async () => {
     call.mockResolvedValue(ok({ answer: 'active', state: 'settled' }));
     mount(view());

@@ -186,6 +186,18 @@ export const HandledAllergensChangedEvent = defineEvent({
 });
 
 /**
+ * An approved seller was closed for buying by the state of its tax registration, or opened again
+ * (ADR-0073 decision 3.6; tax section PR 0.6). The seller id only, never the reason: a consumer asks
+ * the may-sell contract. Its own aggregate id at version 1, because the outbox key has no aggregate
+ * type. Consumer: search, to sync the seller's Offers.
+ */
+export const SellerBuyingGateChanged = defineEvent({
+  type: 'sellers.buying-gate-changed.v1',
+  aggregateType: 'seller-buying-gate',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * Every event sellers publishes, declared with `defineEvent` and registered with the event
  * catalogue by `SellersModule`. Each new type changes the catalogue snapshot
  * (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -204,4 +216,5 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   SellerCategoryProposalsRevoked,
   SellerCultureStatusChanged,
   HandledAllergensChangedEvent,
+  SellerBuyingGateChanged,
 ];

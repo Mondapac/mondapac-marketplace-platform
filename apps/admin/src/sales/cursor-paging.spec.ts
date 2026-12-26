@@ -10,13 +10,14 @@ import {
 } from './cursor-paging.ts';
 
 describe('page numbers', () => {
-  it('counts the pages of a total and stops at the API depth limit (row 10,000)', () => {
+  it('counts the pages of a total and stops at the API depth limit (row 1,000,000)', () => {
     expect(pageCountOf(0)).toBe(1);
     expect(pageCountOf(25)).toBe(1);
     expect(pageCountOf(26)).toBe(2);
     expect(pageCountOf(10_000)).toBe(400);
-    expect(pageCountOf(1_000_000)).toBe(MAX_PAGE);
-    expect(MAX_PAGE * PAGE_SIZE).toBe(10_000);
+    expect(pageCountOf(27_306)).toBe(1093);
+    expect(pageCountOf(2_000_000)).toBe(MAX_PAGE);
+    expect(MAX_PAGE * PAGE_SIZE).toBe(1_000_000);
   });
 });
 

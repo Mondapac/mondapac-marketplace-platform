@@ -462,7 +462,7 @@ export function AccountsList({
               page,
               pageSize,
               pageSizes: PAGE_SIZES,
-              // Page numbers stop at row 10,000; Previous and next tells the footer one row past
+              // Page numbers stop at row 1,000,000; Previous and next tells the footer one row past
               // this page while another follows, so Next knows where the end is.
               total:
                 mode === 'pages'

@@ -35,7 +35,7 @@ You can do the steps in more than one sitting. **Save and continue** keeps your 
 ![The step Your business. Fields for the ABN, the GST question, the business name and the phone number](../../../../assets/seller/setup-business.webp)
 
 1. Type your **ABN**. We check it with the Australian Business Register before we approve your store.
-2. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you.
+2. Answer **Are you registered for GST?** If you are, type the date the registration started. If you are not sure, ask your accountant. Mondapac does not decide this for you. See [Your GST status and buying](/seller/accounting/gst-status/).
 3. Type the **Business name**: the legal name, as on the register.
 4. Type the **Phone** number on which we can reach you. Couriers may also call it about a pickup.
 
@@ -71,7 +71,11 @@ If we are not in your area yet, your details are saved. You can send your applic
 
 ## Prepare your first products
 
-While you wait for an answer, you can already [add products](/seller/catalogue/add-a-product/) as drafts. Customers cannot see them. You send them for review after we approve your store.
+After you send your application, you can [get ready while you wait](/seller/get-started/submit/#get-ready-while-you-wait).
+
+:::note[Off by default]
+Adding products as drafts before we approve your store is built but switched off. When it is on, customers cannot see the drafts, and you send them for review after we approve your store.
+:::
 
 ## Example: a honey maker
 

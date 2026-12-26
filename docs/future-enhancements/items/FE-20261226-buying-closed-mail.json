@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-buying-closed-mail",
+  "area": "seller",
+  "title": "Mail and bell notice to a seller who closes for buying",
+  "desc": "The seller panel's Home says that buyers cannot buy, why, and what to do. A seller who does not open the panel does not learn it, nor that a deadline of a GST difference is near. Send a mail and a bell notice when a deadline starts, shortly before it passes, when the store closes and when it opens. Texts need the owner's approval.",
+  "src": "Tax section PR 0.6",
+  "date": "2026-12-26",
+  "trig": "Before sellers.taxRegistrationGate is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

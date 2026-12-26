@@ -3,6 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  MAX_LIST_PAGE,
   heldKeys,
   listPage,
   pageWindow,
@@ -19,7 +20,6 @@ import {
   foldUnlinkedRows,
   sortUnlinked,
   UNLINKED_FILTER_KEYS,
-  UNLINKED_MAX_PAGE,
   UNLINKED_PAGE_DEFAULT,
   UNLINKED_PAGE_MAX,
   UNLINKED_ROWS_MAX,
@@ -197,7 +197,7 @@ export class UnlinkedBrandNamesList extends UseCase<
       defaultDirection: (sort) => (sort === 'name' ? 'asc' : 'desc'),
       pageDefault: UNLINKED_PAGE_DEFAULT,
       pageMax: UNLINKED_PAGE_MAX,
-      maxPage: UNLINKED_MAX_PAGE,
+      maxPage: MAX_LIST_PAGE,
       cursorIdOf: () => null,
     });
     if (!read.ok) return read;

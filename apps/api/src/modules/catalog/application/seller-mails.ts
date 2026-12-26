@@ -5,6 +5,7 @@ import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in
 import type { SuggestionStatus as AttributeSuggestionStatus } from '../domain/attribute-value-suggestion';
 import type { BrandProposalOutcome } from '../domain/events';
 import { missingDetailsLink } from '../domain/missing-details-email';
+import { taxCodeWords } from '../domain/product-tax-correction';
 import type { SuggestionStatus as TopicSuggestionStatus } from '../domain/topic-suggestion';
 import type { VariantRequestStatus } from '../domain/variant-request';
 
@@ -140,6 +141,43 @@ export const categoryMoveMail = (
     },
     edited,
   );
+
+/** The most products one mail lists; the rest is "and N more". */
+export const MAX_TAX_CORRECTION_LINES = 50;
+
+/**
+ * An admin corrected the tax category of products of the seller (tax section PR 1.6): one mail per
+ * seller and batch. The reason and the admin stay out: the reason is in the product's history.
+ */
+export function taxCorrectionMail(
+  facts: {
+    readonly products: readonly {
+      readonly productCode: string;
+      readonly name: string | null;
+      readonly fromTaxCode: string;
+      readonly toTaxCode: string;
+    }[];
+  },
+  edited: EditedMailTexts,
+): SellerMail {
+  const { products } = facts;
+  const shown = products.slice(0, MAX_TAX_CORRECTION_LINES).map((product) => {
+    const code = line(product.productCode);
+    const name = line(product.name ?? '');
+    const title = name === '' ? code : `${name} (${code})`;
+    return `- ${title}: from ${taxCodeWords(product.fromTaxCode)} to ${taxCodeWords(product.toTaxCode)}`;
+  });
+  const rest = products.length - shown.length;
+  return sellerMail(
+    'catalog.tax-correction',
+    {
+      yourProducts:
+        products.length === 1 ? 'one of your products' : `${products.length} of your products`,
+      products: (rest > 0 ? [...shown, `- and ${rest} more`] : shown).join('\n'),
+    },
+    edited,
+  );
+}
 
 /**
  * The warning to the owner of Offers whose badge rests on a manufacturer certificate that is about to

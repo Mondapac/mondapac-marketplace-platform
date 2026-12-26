@@ -5,8 +5,8 @@ import type { RevisionKind } from '../../domain/stored-revision';
  * One revision of a product as its History list reads it (revision history phase 4): who sent it,
  * when, what kind of change it was (the sensitive-change codes the submit derived) and what became
  * of it. Account ids stay on the server: the use case turns them into names under identity's
- * change-actors rule and never returns them. The reviewer's words (`reason_text`, VER-13) are not
- * read.
+ * change-actors rule and never returns them. A reviewer's words (`reason_text`, VER-13, and the
+ * `tax_reason` of an approval) are not read.
  */
 export interface ProductRevisionHistoryRecord {
   readonly revisionId: Id<'ProductRevision'>;
@@ -19,6 +19,13 @@ export interface ProductRevisionHistoryRecord {
   readonly submittedAt: Temporal.Instant;
   /** The sensitive-change codes of the revision (SENSITIVE_REASONS), in stored order. */
   readonly sensitiveReasons: readonly string[];
+  /** What an admin's tax correction (`tax-override`) did and why; null for any other revision. */
+  readonly taxCorrection: {
+    readonly fromTaxCode: string | null;
+    readonly toTaxCode: string;
+    /** The admin's words, written for the seller to read. */
+    readonly reason: string | null;
+  } | null;
   /** null while nothing decided the revision (it is pending, or never needed a decision). */
   readonly decision: {
     readonly outcome: 'published' | 'changes-requested' | 'superseded';

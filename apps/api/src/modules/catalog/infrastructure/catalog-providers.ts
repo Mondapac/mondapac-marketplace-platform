@@ -173,7 +173,12 @@ import {
 import { PrismaOfferReviewChecklistStore } from './prisma-offer-review-checklist.store';
 import { PrismaOfferRepository } from './prisma-offer.repository';
 import { PrismaOwnCatalogReader } from './prisma-own-catalog.reader';
+import { PrismaProductTaxCorrectionStore } from './prisma-product-tax-correction.store';
 import { PrismaProductTaxAcceptanceStore } from './prisma-product-tax-acceptance.store';
+import {
+  PRODUCT_TAX_CORRECTION_STORE,
+  type ProductTaxCorrectionStore,
+} from '../application/ports/product-tax-correction.store';
 import {
   PRODUCT_TAX_ACCEPTANCE_STORE,
   type ProductTaxAcceptanceStore,
@@ -1081,6 +1086,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryTaxRuleStore =>
       new PrismaCategoryTaxRuleStore(prisma),
+  },
+  {
+    provide: PRODUCT_TAX_CORRECTION_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductTaxCorrectionStore =>
+      new PrismaProductTaxCorrectionStore(prisma),
   },
   {
     provide: PRODUCT_TAX_ACCEPTANCE_STORE,

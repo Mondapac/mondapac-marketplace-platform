@@ -676,7 +676,7 @@ describe('value suggestions over HTTP (integration)', () => {
       await read('?limit=2&page=2', 400);
       await read(`?afterId=${third}&sort=label`, 400);
       await read('?sort=price', 400);
-      await read('?page=101', 400);
+      await read('?page=40001', 400);
       await read('?pageSize=51', 400);
       await read('?q=a%00b', 400);
       await read('?q=x&search=y', 400);

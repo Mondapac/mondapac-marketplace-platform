@@ -4104,6 +4104,18 @@
         "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
         "none": "No application is waiting for a review, so there is no GST answer to check."
       },
+      "buying": {
+        "closed": "Buyers can't buy from this seller",
+        "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
+        "closes": "After that, buyers can't buy from this seller.",
+        "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
+        "reason": {
+          "no-answer": "There is no GST answer yet.",
+          "not-settled": "The GST answer was never matched with the register or confirmed with evidence.",
+          "difference-overdue": "The register gives a different answer, and the time to settle it has passed.",
+          "not-registered": "The seller is not registered for GST, and the tax adviser has not confirmed yet how such sellers may sell."
+        }
+      },
       "no-lookup": "This market has no register lookup, so the answer is not checked.",
       "now": "Now",
       "periods": "GST status over time",
@@ -12301,6 +12313,58 @@
           "unavailable": "That didn’t work. Reload the page to see what was saved, then try again."
         }
       },
+      "correct-tax": {
+        "title": "Correct the tax category of {count, plural, one {# product} other {# products}}",
+        "title-one": "Correct the tax category of {name}",
+        "target": "New tax category",
+        "by-category": "Same as the product’s category",
+        "by-category-help": "Each product gets the tax category its own category gives.",
+        "by-category-help-one": "The product gets the tax category its category gives.",
+        "reason": "Reason",
+        "reason-help": "Required. 10 to 500 characters. The seller reads it in the product’s history, so leave out personal details.",
+        "loading": "Loading tax categories",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "continue": "Continue",
+        "back": "Back",
+        "close": "Close",
+        "confirm-title": "Correct {count, plural, one {# product} other {# products}}?",
+        "confirm-title-one": "Correct the tax category of {name}?",
+        "confirm": "Correct tax",
+        "group": "{count, plural, one {# product} other {# products}}: from {from} to {to}.",
+        "left-out": "{count, plural, one {# product is left out} other {# products are left out}}: {reasons}.",
+        "none": "{count, plural, one {This product cannot be corrected.} other {None of these products can be corrected.}}",
+        "effect-orders": "The new tax category counts for orders placed from now on. Orders already placed do not change.",
+        "effect-sellers": "{count, plural, one {The seller gets one email.} other {# sellers get one email each.}}",
+        "effect-differ": "{count, plural, one {# product will differ from its category. This is recorded as an accepted difference, with your reason.} other {# products will differ from their categories. This is recorded as accepted differences, with your reason.}}",
+        "effect-pending": "{count, plural, one {# product has a change waiting for review. Its seller must submit it again.} other {# products have changes waiting for review. Their sellers must submit them again.}}",
+        "code-note": "You will be asked for a two-step code next.",
+        "progress-title": "Correcting {count, plural, one {# product} other {# products}}",
+        "progress": "{n, number} of {count, plural, one {# product} other {# products}} handled.",
+        "progress-note": "You can close this window. The correction continues in the background.",
+        "goes-on": "The tax correction goes on in the background. Reload the list later to see it.",
+        "done": "{count, plural, one {# product corrected.} other {# products corrected.}}",
+        "skipped": "{count, number} skipped: {reasons}.",
+        "failed": "{count, plural, one {# product could not be corrected.} other {# products could not be corrected.}} Select the same products and try again. The ones already corrected are left out.",
+        "skip": {
+          "platform": "owned by Mondapac",
+          "not-published": "not published",
+          "unchanged": "already in this tax category",
+          "no-category-value": "in a product category that has no tax category set",
+          "changed": "changed since you confirmed",
+          "not-offered": "with a tax category that is no longer offered",
+          "other": "not corrected"
+        },
+        "error": {
+          "load": "Tax categories could not be loaded.",
+          "denied": "You don’t have access to correct tax.",
+          "second-admin": "Tax changes need a second admin in this market, and that step is not available yet.",
+          "expired": "The summary is out of date. Select Continue to make a new one.",
+          "conflict": "Another admin was changing the same products. Try again.",
+          "invalid": "Some of these products can’t be found. Close this and reload the page.",
+          "unavailable": "That didn’t work. Try again."
+        }
+      },
       "seller-platform": "Platform",
       "seller-unknown": "Unnamed seller",
       "unnamed": "Unnamed product",
@@ -12344,6 +12408,8 @@
         "menu": {
           "resume": "Activate",
           "pause": "Deactivate",
+          "tax-correct": "Correct tax…",
+          "tax-correct-help": "Give the products another tax category",
           "tax-accept": "Accept tax difference…",
           "tax-accept-help": "The products keep their own tax category",
           "tax-reopen": "End accepted tax difference…",
@@ -12474,7 +12540,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow": "Narrow the list to see more.",
-        "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other products."
+        "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other products."
       },
       "actions": {
         "header": "Actions",
@@ -12484,6 +12550,7 @@
         "menu": {
           "open": "Open",
           "edit": "Edit",
+          "tax-correct": "Correct tax…",
           "pause": "Deactivate…",
           "resume": "Activate",
           "delete": "Delete…"
@@ -14285,8 +14352,11 @@
         },
         "fact": {
           "decision": "Decision",
-          "reason": "Reason"
+          "reason": "Reason",
+          "tax-category": "Tax category",
+          "tax-reason": "Why"
         },
+        "tax-change": "{from} to {to}",
         "who": {
           "seller": "The seller",
           "system": "Platform",
@@ -15606,7 +15676,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow-title": "Narrow the list to see more",
-        "narrow-body": "Page numbers stop at 10,000 customers. Search or filter to reach the rest."
+        "narrow-body": "Page numbers stop at 1,000,000 customers. Search or filter to reach the rest."
       },
       "group-subtitle": "{count, plural, one {# member} other {# members}} of {group}",
       "level-in-program": "{program}: {level}",
@@ -17008,7 +17078,7 @@
           "pages": "Pages",
           "page": "Page {page}",
           "narrow-title": "Narrow the list to see more",
-          "narrow-body": "Page numbers stop at 10,000 customers. Search or filter to reach the rest."
+          "narrow-body": "Page numbers stop at 1,000,000 customers. Search or filter to reach the rest."
         },
         "col": {
           "code": "Code",
@@ -17147,7 +17217,7 @@
         "pages": "Pages",
         "page": "Page {page}",
         "narrow-title": "Narrow the list to see more",
-        "narrow-body": "Page numbers stop at 10,000 attributions. Search or filter to reach the rest."
+        "narrow-body": "Page numbers stop at 1,000,000 attributions. Search or filter to reach the rest."
       },
       "error": {
         "denied": "You don’t have access to customers.",
@@ -18200,6 +18270,9 @@
         },
         "category-tax": {
           "change": "change the tax for new products in a category"
+        },
+        "tax-category": {
+          "override": "correct the tax category of these products"
         }
       },
       "storefront": {
@@ -26587,6 +26660,14 @@
       "no-access": "Your role cannot see this count. It needs: {permission}.",
       "read-again": "Try again",
       "read-again-for": "Try again: {name}",
+      "buying": {
+        "name": "Sellers closed for buying",
+        "open": "{count, plural, one {{open} of {total} approved seller. Open the seller to see why.} other {{open} of {total} approved sellers. Open a seller to see why.}}",
+        "off": "{count, plural, =0 {The rule that closes a store for buying is off. There are no approved sellers yet.} other {The rule that closes a store for buying is off. If it were on, buyers couldn't buy from {open} of {total} approved sellers.}}",
+        "done": "{count, plural, =0 {There are no approved sellers yet.} one {Buyers can buy from the only approved seller.} other {Buyers can buy from all {total} approved sellers.}}",
+        "link": "Open sellers",
+        "permission": "Sellers' GST details: view"
+      },
       "categories": {
         "name": "Categories without a tax rule",
         "open": "{count, plural, one {{open} of {total} category.} other {{open} of {total} categories.}}",
@@ -27847,7 +27928,7 @@
     "saved": "Saved.",
     "paging": {
       "label": "List paging",
-      "help": "Page numbers show the total and let people jump to a page, up to the first 10,000 rows. Previous and next works for any length and is used when this setting cannot be read.",
+      "help": "Page numbers show the total and let people jump to a page, up to the first 1,000,000 rows. Previous and next works for any length and is used when this setting cannot be read.",
       "option": {
         "pages": "Page numbers",
         "prev-next": "Previous and next"
@@ -28586,7 +28667,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow-title": "Narrow the list to see more",
-      "narrow-body": "Only the first 10,000 requests can be paged through. Add a filter to see the rest."
+      "narrow-body": "Only the first 1,000,000 requests can be paged through. Add a filter to see the rest."
     },
     "bulk": {
       "region": "Bulk actions",
@@ -29319,7 +29400,7 @@
       "pages": "Pages",
       "page": "Page {page}",
       "narrow": "Narrow the list to see more.",
-      "narrow-help": "Lists stop at row 10,000. Add a search or a filter to see other rows."
+      "narrow-help": "Lists stop at row 1,000,000. Add a search or a filter to see other rows."
     },
     "saved": {
       "manage-link": "Manage filters",
@@ -32909,7 +32990,7 @@
         "title": "List paging",
         "about": "How lists move between pages, in the admin and seller panels.",
         "good": [
-          "Page numbers work up to the first 10,000 rows; Previous and next works for any length."
+          "Page numbers work up to the first 1,000,000 rows; Previous and next works for any length."
         ],
         "related": []
       },
@@ -36619,21 +36700,29 @@
       },
       "rows": "{count, plural, one {# row read} other {# rows read}}",
       "result": {
-        "ready": "Every row passed the checks. {count, plural, one {# text is} other {# texts are}} ready to save. Nothing is saved yet.",
-        "some": "{count, plural, one {# text is} other {# texts are}} ready to save. {refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
-        "nothing": "This file has nothing to save.",
-        "saved": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}}",
-        "saved-some": "{count, plural, =0 {No texts were saved.} one {# text saved.} other {# texts saved.}} {refused, plural, one {# row was} other {# rows were}} refused and not saved."
+        "ready": "{count, plural, one {# text} other {# texts}} ready to save",
+        "all": "Every row passed the checks. Nothing is saved yet.",
+        "some": "{refused, plural, one {# row is} other {# rows are}} refused and will be left out. Nothing is saved yet.",
+        "nothing": "This file has nothing to save",
+        "nothing-new": "It has no new or changed translation.",
+        "nothing-kept": "A person wrote or approved the texts that are there, so the drafts are left out.",
+        "nothing-refused": "{refused, plural, one {# row is} other {# rows are}} refused. The reasons are below.",
+        "saved": "{count, plural, =0 {No texts were saved} one {# text saved} other {# texts saved}}",
+        "saved-some": "{refused, plural, one {# row was} other {# rows were}} refused and not saved.",
+        "saved-drafts": "English is shown for the drafts until someone finishes them in the list.",
+        "saved-ai": "The drafts wait in Needs approval. English is shown until a person approves them."
       },
       "tile": {
-        "done": "Done",
+        "done": "Finished",
         "approval": "Need second approval",
         "approval-note": "Claims, legal and other sensitive texts",
         "drafts": "Drafts",
         "same": "No change",
         "same-note": "{count, plural, one {# row has no translation} other {# rows have no translation}}",
         "refused": "Refused",
-        "ai-drafts": "AI drafts"
+        "ai-drafts": "AI drafts",
+        "doubtful": "With a doubt",
+        "doubtful-note": "Part of the AI drafts. After saving, Translations shows each reason."
       },
       "replaces": "{count, plural, one {# text takes} other {# texts take}} the place of a translation that is saved now.",
       "replaced": "{count, plural, one {# text took} other {# texts took}} the place of an earlier translation.",
@@ -36663,7 +36752,8 @@
         "key": "Key",
         "no-key": "No key",
         "reason": "Reason",
-        "showing": "{shown, number} of {count, plural, one {# refused row} other {# refused rows}}",
+        "showing": "{count, plural, one {# row is} other {# rows are}} left out",
+        "shown-saved": "{count, plural, one {# row was} other {# rows were}} left out",
         "download": "Download refused rows",
         "code": {
           "unknown-key": "This text is not used any more, or the key was changed in the file.",
@@ -36689,6 +36779,7 @@
         "cell": "A cell of the file is too long.",
         "rows": "The file has more than 5,000 rows. Split it and upload the parts one by one.",
         "columns": "These columns are missing or are there twice: {columns}. Use the file you downloaded and keep its header row.",
+        "not-ai": "This is not a file of AI drafts. If a person filled it in, choose “A translator’s work”, then choose the file again.",
         "unreadable": "The file could not be read. Open it, save it again as XLSX and try again.",
         "language": "{language} is no longer in this Market.",
         "busy": "Other files are being checked right now.",
@@ -36709,7 +36800,7 @@
         "ai": "AI drafts",
         "ai-help": "The file of the draft tools. No text is used until a person approves it."
       },
-      "doubtful": "{count, plural, one {# draft has} other {# drafts have}} a doubt. The list shows the reason.",
+      "recognised": "This file holds AI drafts, so it was checked as AI drafts and not as a translator’s work.",
       "kept": "{count, plural, one {# draft is} other {# drafts are}} left out, because a person wrote or approved the text that is there."
     },
     "doubt": {

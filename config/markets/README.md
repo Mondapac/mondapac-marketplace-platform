@@ -177,6 +177,9 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 - `taxEvidenceRetentionDays` (optional; ADR-0073 decision 10.4): how long the evidence files of a
   seller's tax registration are kept after the period they prove has ended, 365 to 7305 days (AU 1827,
   five years). Left out, they are kept for good.
+- `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
+  closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
+  docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".
 - `storeHours` (required; ADR-0064 decision 10): the limits of a store's opening hours and status:
   `periodsPerDayMax` periods a day, `specialDaysMax` special days up to `daysAheadMax` days ahead, the
   longest busy time or pause `pauseMaxMinutes` (AU 4320, three days), the extra minutes a busy store

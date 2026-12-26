@@ -154,6 +154,16 @@ import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
 import { LATER_ORDER_METHODS } from '../application/ports/later-order-methods';
 import { MALWARE_SCANNER, type MalwareScanner } from '../../../platform/malware/malware-scanner';
 import { OBJECT_STORE, type ObjectStore } from '../../../platform/storage/object-store';
+import {
+  BUYING_GATE_POLICY,
+  BUYING_GATE_READER,
+  BUYING_GATE_STATES,
+  UNREGISTERED_SELLERS_TOPIC,
+  type BuyingGatePolicy,
+  type BuyingGateReader,
+  type BuyingGateStateRepository,
+  type UnregisteredSellersTopic,
+} from '../application/ports/buying-gate';
 import { SELLER_PLACED_ORDERS } from '../application/ports/seller-placed-orders';
 import {
   TAX_EVIDENCE_INTAKE,
@@ -171,6 +181,10 @@ import {
   type TaxReasonCipher,
   type TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
+import { ClosedUnregisteredSellersTopic } from './closed-unregistered-sellers-topic';
+import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
+import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
+import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
 import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
@@ -502,6 +516,27 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: TAX_REASON_CIPHER,
     inject: [SUBJECT_KEY_SERVICE],
     useFactory: (keys: SubjectKeyService): TaxReasonCipher => new SubjectKeyTaxReasonCipher(keys),
+  },
+  {
+    provide: BUYING_GATE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BuyingGateReader => new PrismaBuyingGateReader(prisma),
+  },
+  {
+    provide: BUYING_GATE_STATES,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BuyingGateStateRepository =>
+      new PrismaBuyingGateStateRepository(prisma),
+  },
+  {
+    provide: BUYING_GATE_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): BuyingGatePolicy =>
+      new MarketConfigBuyingGatePolicy(markets),
+  },
+  {
+    provide: UNREGISTERED_SELLERS_TOPIC,
+    useFactory: (): UnregisteredSellersTopic => new ClosedUnregisteredSellersTopic(),
   },
   // Bound to ordering at start by SellerTaxRegistrationModule.
   { provide: SELLER_PLACED_ORDERS, useFactory: () => new LateBoundSellerPlacedOrders() },

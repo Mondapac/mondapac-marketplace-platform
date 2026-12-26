@@ -13,7 +13,7 @@ own route, key (`payout-hold.release`) and step-up. The older cards' queries kee
   exact, matching either), `from`/`to` on the recorded time (`to` excluded), `minAmount`/`maxAmount`
   in minor units.
 - **Sort:** recorded (default, newest first), occurred, amount; the id breaks ties.
-- **Paging:** page numbers with a total (`pageSize` 1 to 100, default 25, up to row 10,000) or
+- **Paging:** page numbers with a total (`pageSize` 1 to 100, default 25, up to row 1,000,000) or
   Previous/Next with `cursor` and `limit` (default 50), newest recorded first only. The older card
   sends `limit` and `cursor`, so it gets Previous/Next as before.
 - **Row action:** `open-order`.

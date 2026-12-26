@@ -12,18 +12,17 @@ import type { SheetWriter } from '../../../../platform/list-export/sheet-writer'
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import {
-  REVIEW_QUEUE_MAX_PAGE,
   REVIEW_QUEUE_PAGE_MAX,
   type ReviewQueueList,
   type ReviewQueueListFailure,
   type ReviewQueueListOutput,
   type ReviewQueueRow,
 } from './review-queue-list.use-case';
-import { ReviewQueueExport } from './review-queue-export.use-case';
+import { REVIEW_QUEUE_EXPORT_MAX_ROWS, ReviewQueueExport } from './review-queue-export.use-case';
 
 // The review queue export in memory, on both Market fixtures: it reads the queue's own use case
 // page by page (so the filters and the order are the list's), writes CSV and XLSX, and refuses a
-// queue longer than the pages the list reaches instead of cutting it.
+// queue longer than the export's cap instead of cutting it.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const SENT = Temporal.Instant.from('2026-11-10T01:02:03Z');
@@ -233,13 +232,11 @@ describe.each(['AU', 'ZZ'] as const)('review queue export in market %s', (code) 
     expect(lines).toHaveLength(2 + REVIEW_QUEUE_PAGE_MAX + 1);
   });
 
-  it('refuses the whole file when the queue is longer than the pages the list reaches', async () => {
-    queue = Array.from({ length: REVIEW_QUEUE_PAGE_MAX * REVIEW_QUEUE_MAX_PAGE + 1 }, (_, n) =>
-      revision(n + 1),
-    );
+  it('refuses the whole file when the queue is longer than one file holds', async () => {
+    queue = Array.from({ length: REVIEW_QUEUE_EXPORT_MAX_ROWS + 1 }, (_, n) => revision(n + 1));
     expect(await useCase().execute(context(), {})).toEqual({
       ok: false,
-      error: { code: 'batch.too-large', max: REVIEW_QUEUE_PAGE_MAX * REVIEW_QUEUE_MAX_PAGE },
+      error: { code: 'batch.too-large', max: REVIEW_QUEUE_EXPORT_MAX_ROWS },
     });
     // A queue of exactly the cap is still exported.
     queue.pop();

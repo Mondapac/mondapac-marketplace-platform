@@ -52,6 +52,16 @@ Prices and stock are not part of the product. You change them on the [offer](/se
 
 Open a product and go to **History**. Each version shows when it was submitted, by whom, and what was decided. If a version was sent back, the reason is there.
 
+### When Mondapac corrects the tax category
+
+Our team can correct the tax category of your product when it is wrong. You get one email that names the products, with the old and the new tax category.
+
+- <i class="i-check"></i> **What changes:** the tax category of the product, from the next order on.
+- <i class="i-package"></i> **What stays the same:** orders already placed, your prices, and what you have on sale.
+- <i class="i-clock"></i> **Why:** open the product and go to **History**. The newest version shows the change and the reason under **Why**.
+
+If a change of yours was waiting for our review on that product, submit it again. If you think the correction is wrong, reply to the email.
+
 ## Find a product
 
 - <i class="i-search"></i> **By name or code:** type it in the search box.

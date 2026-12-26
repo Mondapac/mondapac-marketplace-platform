@@ -355,6 +355,7 @@ An admin's change of a registration (tax section PR 0.5) adds five tables, all u
 | `tax_registration_drafts` | The change a two-step code covers, with the profile version, the standing's version and the time of the last register check the admin saw: 30 minutes, one use, then deleted | `SELECT, INSERT, DELETE` |
 | `tax_registration_changes` | What was done: kind, periods, orders in the changed time, the reason sealed under the seller's key, the account. Never updated or deleted, for any role | `SELECT, INSERT` |
 | `tax_evidence_files` | One row per file: object key, sealed data key, hash, type, size. A row a change names is never deleted; only `purged_at` is set once, when its retention ends | `SELECT, INSERT, DELETE`, `UPDATE (change_id, purged_at)` |
+| `buying_gate_states` (PR 0.6) | Per approved seller the reason the last sweep saw, or none, to know when to tell `search`. No direct identifier, but `not-registered` with a seller id says something of a sole trader: an erasure must clear `closed_reason` or drop the row | `SELECT, INSERT`, `UPDATE` of the state columns |
 
 - Half-open ranges: a period that ends at the instant the next one starts is accepted; an overlap
   is refused (measured, 12). The equality on `market_id` and `seller_id` inside a GiST index needs
@@ -1716,7 +1717,7 @@ refuses, the seller `reviewer-notice` reservation is released (the Market one st
   revisions (no index in that order; the pending set is
   small); `name` = `(store_name_key, seller_id)` on `seller_files_market_id_store_name_key_idx`
   (NULLS LAST ascending, first descending, so the index can be read either way; the `seller_id`
-  tie needs an incremental sort). OFFSET is bounded to 10,000 rows. Revisit trigger: the p95 of
+  tie needs an incremental sort). OFFSET is bounded to 1,000,000 rows (a last page at 400,000 rows costs about as much as the count beside it). Revisit trigger: the p95 of
   `sellers.seller-list-query` above 200 ms, or a Market above 50,000 sellers; then a keyset per
   sort, or an index `(market_id, store_name_key, seller_id)`. Awaiting review sorted by `name` joins
   `seller_files` (same schema) and sorts the pending set: no index. The export reads 100-row OFFSET
