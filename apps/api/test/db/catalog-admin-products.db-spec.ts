@@ -1476,7 +1476,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       expect(await counted()).toEqual({ open: 3, pairs: 1, total: 6 });
     });
 
-    it('opens the acceptances in one order, so two admins never wait for each other', async () => {
+    it('opens the acceptances in one order, so two admins never deadlock', async () => {
       const made = await Promise.all([make({ tax: own }), make({ tax: own })]);
       const [low, high] = [...made].sort((a, b) => (a.productId < b.productId ? -1 : 1)) as [
         Made,
