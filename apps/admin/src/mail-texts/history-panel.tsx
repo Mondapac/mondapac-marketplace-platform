@@ -40,8 +40,13 @@ export function EmailHistoryPanel({
   const [next, setNext] = useState<number | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
 
+  const list = useRef<HTMLDivElement>(null);
+  const failure = useRef<HTMLDivElement>(null);
+  /** The place in the list that the focus goes to once an answer is on the screen. */
+  const goTo = useRef<number | null>(null);
+
   const load = useCallback(
-    async (before: number | null) => {
+    async (before: number | null, from: number | null = null) => {
       setState('loading');
       const query = new URLSearchParams();
       if (mailState !== null) query.set('state', mailState);
@@ -50,6 +55,8 @@ export function EmailHistoryPanel({
         'GET',
         `${EMAILS_PATH}/${mail}/history${query.size === 0 ? '' : `?${query.toString()}`}`,
       );
+      // Not before the answer: an effect of the earlier state may still be waiting to run.
+      goTo.current = from;
       if (read.ok) {
         setVersions((now) => (before === null ? read.body.items : [...now, ...read.body.items]));
         setNext(read.body.next);
@@ -63,13 +70,7 @@ export function EmailHistoryPanel({
 
   // The button that was selected may be gone afterwards: the focus goes to the first version it brought, or
   // to what went wrong.
-  const list = useRef<HTMLDivElement>(null);
-  const failure = useRef<HTMLDivElement>(null);
-  const goTo = useRef<number | null>(null);
-  const more = (before: number | null) => {
-    goTo.current = versions.length;
-    void load(before);
-  };
+  const more = (before: number | null) => void load(before, versions.length);
   useEffect(() => {
     if (goTo.current === null || state === 'loading') return;
     const first = list.current?.querySelectorAll('li')[goTo.current]?.querySelector('button');

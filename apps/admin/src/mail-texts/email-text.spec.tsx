@@ -128,7 +128,7 @@ const refused = (status: number, code: string, details?: { readonly retryAt?: st
 type Answer = ReturnType<typeof ok> | ReturnType<typeof refused>;
 
 let preview: () => Answer;
-let stored: EmailText;
+let stored: EmailText | null;
 let change: () => Answer;
 let history: (path: string) => Answer;
 
@@ -151,7 +151,9 @@ beforeEach(() => {
         : path.includes('/history')
           ? history(path)
           : method === 'GET'
-            ? ok(stored)
+            ? stored === null
+              ? refused(0, 'network')
+              : ok(stored)
             : change(),
     ),
   );
@@ -631,6 +633,73 @@ describe('publishing', () => {
     publish();
     await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining('already')));
     expect(screen.queryByText(/It was not published/)).toBeNull();
+  });
+
+  it('says so too when somebody saved a new draft after it', async () => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    open();
+    change = () => refused(409, 'notifications.conflict');
+    stored = { ...PUBLISHED, version: 6, draft: draftOf('Theirs', { version: 6 }) };
+    publish();
+    await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining('newer draft')));
+    expect(field('Heading').value).toBe('Theirs');
+    expect(screen.queryByText(/It was not published/)).toBeNull();
+  });
+
+  it('shows the words that somebody else published first', async () => {
+    open();
+    change = () => refused(409, 'notifications.conflict');
+    stored = { ...PUBLISHED, version: 6, published: draftOf('Theirs').text };
+    publish();
+    await screen.findByText(/It was not published, because this email changed/);
+    expect(field('Heading').value).toBe('Mine');
+  });
+
+  it('does not say that it was not published when it is, and publishing is off now', async () => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    open();
+    change = () => refused(409, 'notifications.mail-text-editing-off');
+    stored = { ...PUBLISHED, isEditingOn: false };
+    publish();
+    await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining('already')));
+    expect(screen.queryByText(/It was not published/)).toBeNull();
+  });
+
+  it.each([
+    ['their text is kept', 'default-changed', 'Mine'],
+    ['the default replaces a text that does not fit', 'misfit', 'Default heading'],
+  ] as const)('never calls a refused publish done where %s', async (_, reason, heading) => {
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => '');
+    const waiting: EmailText = {
+      ...READY,
+      revision: 1,
+      published: draftOf('Mine').text,
+      draft: draftOf(heading),
+      attention: { reason, problems: [] },
+    };
+    open(waiting);
+    change = () => refused(409, 'notifications.mail-text-editing-off');
+    stored = { ...waiting, isEditingOn: false };
+    publish();
+    await screen.findByText(/because publishing was switched off/);
+    cleanup();
+
+    open(waiting);
+    change = () => refused(409, 'notifications.conflict');
+    stored = { ...waiting, version: 9, draft: draftOf('Theirs', { version: 9 }) };
+    publish();
+    await screen.findByText(/It was not published, because this email changed/);
+    expect(said).not.toHaveBeenCalled();
+  });
+
+  it('says that it cannot tell when the email cannot be read after a conflict', async () => {
+    open();
+    change = () => {
+      stored = null;
+      return refused(409, 'notifications.conflict');
+    };
+    publish();
+    await screen.findByText(/We could not tell whether it was published/);
   });
 
   it('says so when publishing was switched off meanwhile', async () => {

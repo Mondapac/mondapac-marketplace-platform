@@ -107,7 +107,7 @@ export function EmailTextPage({
   const [text, setText] = useState(saved);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<
-    ReturnType<typeof messageOf> | 'changed' | 'not-published' | 'switched-off' | null
+    ReturnType<typeof messageOf> | 'changed' | 'not-published' | 'switched-off' | 'unknown' | null
   >(null);
   /** What somebody else saved while these words were written. */
   const [theirs, setTheirs] = useState<EmailText | null>(null);
@@ -184,19 +184,26 @@ export function EmailTextPage({
   }
 
   /**
+   * A refused publish of words that are in force all the same: the answer to an earlier try was lost, or
+   * somebody else published these very words.
+   */
+  function isInForceAlready(now: EmailText) {
+    // Without a newer revision nothing was published: the words were sent before this try already.
+    if (now.revision <= email.revision || !isSameText(sentText(now), saved)) return false;
+    goToText();
+    show(now);
+    toast.success(t(now.draft === null ? 'in-force' : 'in-force-new-draft'));
+    return true;
+  }
+
+  /**
    * Somebody else changed the email first: their version is read, and words of this screen that are not in it
    * stay beside it.
    */
   async function lost(said: 'changed' | 'not-published' = 'changed') {
     const now = await read();
-    if (now === null) return setError('failed');
-    if (said === 'not-published' && now.draft === null && isSameText(sentText(now), saved)) {
-      // The answer to an earlier try was lost, or somebody else published these very words.
-      goToText();
-      show(now);
-      toast.success(t('in-force'));
-      return;
-    }
+    if (now === null) return setError(said === 'not-published' ? 'unknown' : 'failed');
+    if (said === 'not-published' && isInForceAlready(now)) return;
     if (!canEdit || isSameText(startingText(now), text)) {
       show(now);
       return setError(said);
@@ -284,15 +291,17 @@ export function EmailTextPage({
     else {
       const now = await read();
       if (now === null) return window.location.reload();
-      goToText();
-      show(now);
-      setError(
-        failure === undefined
-          ? null
-          : failure === 'notifications.mail-text-editing-off'
-            ? 'switched-off'
-            : 'not-published',
-      );
+      if (failure === undefined || !isInForceAlready(now)) {
+        goToText();
+        show(now);
+        setError(
+          failure === undefined
+            ? null
+            : failure === 'notifications.mail-text-editing-off'
+              ? 'switched-off'
+              : 'not-published',
+        );
+      }
     }
     setOpen(null);
   }

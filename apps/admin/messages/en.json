@@ -560,6 +560,7 @@
       "save-note": "Saving keeps a draft. What people get does not change.",
       "saved": "Draft saved. What people get has not changed.",
       "in-force": "This text is published already. Emails use it now.",
+      "in-force-new-draft": "Your text is published already. Emails use it now. This page shows a newer draft.",
       "discarded": "Draft discarded.",
       "test-unsaved": "You have changes that are not saved. The test has the last saved words: save first to test what you see.",
       "publishing-off": "Edited texts cannot be published yet. You can write a draft, see it in the preview and send yourself a test.",
@@ -655,7 +656,8 @@
         "failed": "That did not work. Your words are still here. Check your connection and try again.",
         "changed": "This email changed in the meantime, so that did not happen. This is how it stands now.",
         "not-published": "It was not published, because this email changed in the meantime.",
-        "switched-off": "It was not published, because publishing was switched off in the meantime. The draft stays."
+        "switched-off": "It was not published, because publishing was switched off in the meantime. The draft stays.",
+        "unknown": "We could not tell whether it was published. Check your connection, then reload the page before you try again."
       },
       "problem": {
         "other": "These words cannot be used here. Change them.",
