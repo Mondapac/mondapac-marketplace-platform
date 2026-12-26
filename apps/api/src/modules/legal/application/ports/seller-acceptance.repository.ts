@@ -17,7 +17,7 @@ export interface SellerAcceptanceRecord {
 }
 
 /**
- * `legal.seller_acceptances`, insert-only: one row per seller, document and version. Every read
+ * `legal.seller_acceptances`, never changed: one row per seller, document and version. Every read
  * and write is scoped by the Market and the seller; runs inside the caller's unit of work.
  */
 export interface SellerAcceptanceRepository {
@@ -38,6 +38,12 @@ export interface SellerAcceptanceRepository {
     sellerId: Id<'Seller'>,
     ids: readonly Id<'SellerAcceptance'>[],
   ): Promise<readonly SellerAcceptanceRecord[]>;
+
+  /**
+   * Marks the seller as purged, which alone lets the database delete, and deletes every acceptance of
+   * it. Answers how many. Safe to repeat.
+   */
+  deleteOf(market: MarketContext, sellerId: Id<'Seller'>, at: Temporal.Instant): Promise<number>;
 }
 
 export const SELLER_ACCEPTANCE_REPOSITORY = Symbol('SELLER_ACCEPTANCE_REPOSITORY');

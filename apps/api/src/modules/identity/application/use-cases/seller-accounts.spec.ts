@@ -46,6 +46,7 @@ import { ResendSellerInvitation } from './resend-seller-invitation.use-case';
 import { RevokeSellerInvitation } from './revoke-seller-invitation.use-case';
 import { SellerAccountSummaries } from './seller-account-summaries.use-case';
 import { SellerAccessStates } from './seller-access-states.use-case';
+import { SellerLastActivity } from './seller-last-activity.use-case';
 import { SellerIdsByState } from './seller-ids-by-state.use-case';
 import { SuspendSellerAccess } from './suspend-seller-access.use-case';
 
@@ -208,6 +209,7 @@ describe.each(TEST_MARKETS)(
         stateCounts: counted('stateCounts'),
         rejectedAtLimit: counted('rejectedAtLimit'),
         statesNotRejected: counted('statesNotRejected'),
+        lastActivityOf: counted('lastActivityOf'),
         sellersOfAddress: counted('sellersOfAddress'),
         openOwnerInvitations: counted('openOwnerInvitations'),
         ownerlessSellers: counted('ownerlessSellers'),
@@ -264,6 +266,7 @@ describe.each(TEST_MARKETS)(
         summaries,
         contract: new SellerAccessContractImplementation({
           eraseSellerAccess: notUsed(),
+          sellerLastActivity: new SellerLastActivity(gate, readDeps),
           sellerAccessOf: notUsed(),
           sellerAccessOfSystem: notUsed(),
           sellerAccountSummaries: summaries,

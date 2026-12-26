@@ -2039,6 +2039,22 @@ describe('loadMarketConfigs', () => {
         /taxEvidenceRetentionDays/,
       ],
       [
+        'an application kept for less than a month',
+        (c: typeof SELLERS) =>
+          void ((c as { applicationRetention?: unknown }).applicationRetention = {
+            unfinishedDays: 29,
+          }),
+        /unfinishedDays/,
+      ],
+      [
+        'a retention kind nobody knows',
+        (c: typeof SELLERS) =>
+          void ((c as { applicationRetention?: unknown }).applicationRetention = {
+            approvedDays: 365,
+          }),
+        /applicationRetention/,
+      ],
+      [
         'a zero minimum-order maximum',
         (c: typeof SELLERS) => void ((c as { minimumOrderMax: number }).minimumOrderMax = 0),
         /minimumOrderMax/,

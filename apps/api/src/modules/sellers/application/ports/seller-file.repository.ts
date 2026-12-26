@@ -9,7 +9,8 @@ export interface SellerFileRepository {
   /**
    * Inserts the file and, with it, the admin settings (from the defaults of the domain), the tax
    * profile and the store profile under the same id. Answers false and writes nothing when a file
-   * of this id already exists in the Market, so a repeated or concurrent creation converges.
+   * of this id already exists in the Market, so a repeated or concurrent creation converges, and
+   * when the seller's application was purged: a late event or the backfill never brings it back.
    */
   addWithRoots(market: MarketContext, file: SellerFile): Promise<boolean>;
 

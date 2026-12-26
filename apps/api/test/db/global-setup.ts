@@ -106,6 +106,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'NET_REVENUE_SYNC');
   await createCopy(name, 'CUSTOMER_RULE_GROUPS');
   await createCopy(name, 'ACCOUNT_DELETION');
+  await createCopy(name, 'SELLER_PURGE');
 }
 
 /**
@@ -257,6 +258,8 @@ async function commitWithoutDiskWait(admin: Client, name: string): Promise<void>
  * - `account_deletion`: customers-account-deletion.db-spec.ts compares the export ids and the status
  *   counts of every deletion request of a Market, read one after the other, while
  *   customers-read-models.db-spec.ts inserts requests in the same Market, so none of its live there.
+ * - `seller_purge`: sellers-purge-abandoned.db-spec.ts purges every abandoned application of a Market
+ *   half a year ahead and delivers the events of it, so no other file's sellers live there.
  * Copied before any test connects, since a template must have no other session.
  */
 async function createCopy(
@@ -317,7 +320,8 @@ async function createCopy(
     | 'REFERRAL_PROGRAM'
     | 'NET_REVENUE_SYNC'
     | 'CUSTOMER_RULE_GROUPS'
-    | 'ACCOUNT_DELETION',
+    | 'ACCOUNT_DELETION'
+    | 'SELLER_PURGE',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;
   const admin = new Client({ connectionString: migrationDatabaseUrl() });
