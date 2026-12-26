@@ -23,11 +23,8 @@ import type { MapStanding, SellerMapSeller } from '../../sellers';
 import { MarketSellerMapSource } from '../infrastructure/market-seller-map-source';
 import { sellerMapPostcodeBody, sellerMapTotalsBody } from '../presentation/seller-map.dto';
 import type { SellerMapDependencies } from './seller-map-flow';
-import {
-  ExportMapSellers,
-  ListMapSellers,
-  type MapSellerFilter,
-} from './use-cases/list-map-sellers.use-case';
+import { ExportMapSellers } from './use-cases/export-map-sellers.use-case';
+import { ListMapSellers, type MapSellerFilter } from './use-cases/list-map-sellers.use-case';
 import { OpenMapPostcode } from './use-cases/open-seller-map-postcode.use-case';
 import { ViewMapFilters } from './use-cases/view-map-filters.use-case';
 import { ViewSellerMapTotals } from './use-cases/view-seller-map-totals.use-case';

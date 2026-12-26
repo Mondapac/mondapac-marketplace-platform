@@ -44,8 +44,8 @@ import type { SellingEligibility } from '../application/use-cases/selling-eligib
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
 import type { OpenedSellerMapPostcode, SellerMapSellersAnswer } from '../domain/seller-map';
 import type { OpenSellerMapPostcode } from '../application/use-cases/open-seller-map-postcode.use-case';
+import type { MapSellerExport } from '../application/use-cases/map-seller-export.use-case';
 import type {
-  MapSellerExport,
   MapSellerList,
   MapSellerListInput,
   SellerSuperListFailure,

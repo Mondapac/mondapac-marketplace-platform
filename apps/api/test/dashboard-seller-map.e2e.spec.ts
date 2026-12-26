@@ -4,10 +4,8 @@ import { err, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
-import {
-  ExportMapSellers,
-  ListMapSellers,
-} from '../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
+import { ExportMapSellers } from '../src/modules/dashboard/application/use-cases/export-map-sellers.use-case';
+import { ListMapSellers } from '../src/modules/dashboard/application/use-cases/list-map-sellers.use-case';
 import { OpenMapPostcode } from '../src/modules/dashboard/application/use-cases/open-seller-map-postcode.use-case';
 import { ViewMapFilters } from '../src/modules/dashboard/application/use-cases/view-map-filters.use-case';
 import { ViewSellerMapTotals } from '../src/modules/dashboard/application/use-cases/view-seller-map-totals.use-case';
@@ -127,7 +125,11 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     };
   });
   afterEach(() => logs.forEach((spy) => spy.mockRestore()));
-  const logged = () => JSON.stringify(logs.flatMap((spy) => spy.mock.calls as unknown[]));
+  /** Without the random request ids: one can hold the four digits of a postcode by chance. */
+  const withoutIds = (text: string) =>
+    text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu, 'id');
+  const logged = () =>
+    withoutIds(JSON.stringify(logs.flatMap((spy) => spy.mock.calls as unknown[])));
   const post = (path: string, body: object, over: Record<string, string> = {}) =>
     http()
       .post(path)
@@ -273,7 +275,7 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     expect(fields.map((one) => one.path)).toEqual([field]);
     expect(answer.headers['cache-control']).toBe('no-store');
     expect(calls).toEqual([]);
-    for (const text of [answer.text, logged()]) {
+    for (const text of [withoutIds(answer.text), logged()]) {
       expect(text).not.toContain('4113');
       expect(text).not.toContain('Canary');
     }
