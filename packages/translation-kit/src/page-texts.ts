@@ -11,8 +11,9 @@ export const PAGE_FILE_COLUMNS = ['Type', 'Key', 'English', 'Fingerprint'] as co
 /**
  * The pages with the platform's own fixed words, by their system key: a model may see only these
  * (ADR-0068 decision 5). In every other page text an admin's words may name a seller or a product: the home
- * page (banners, tiles), menus, the footer, landing pages, popups, sliders, mega menus and showcases. So a
- * new kind of page is left to people until it is added here.
+ * page (banners, tiles), the plan pages (club, sell-plans: an admin fills in answers), menus, the footer,
+ * landing pages, popups, sliders, mega menus and showcases. So a new kind of page is left to people until it
+ * is added here.
  */
 export const PLATFORM_PAGES = [
   'help',
@@ -22,8 +23,6 @@ export const PLATFORM_PAGES = [
   'help-certificates',
   'about',
   'seller-guidelines',
-  'club',
-  'sell-plans',
 ] as const;
 
 const isPlatformPage = (key: string): boolean =>

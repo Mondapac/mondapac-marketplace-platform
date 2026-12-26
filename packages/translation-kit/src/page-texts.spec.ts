@@ -17,7 +17,7 @@ const row = (key: string, english: string, type = 'page', fingerprint = fingerpr
 describe('pageTextsOf', () => {
   it('takes the pages of the platform and leaves the words of campaigns to people', () => {
     const help = `page.help-returns.${ID}.b0`;
-    const plans = `page.sell-plans.${ID}.b0`;
+    const about = `page.about.${ID}.b0`;
     const campaign = [
       `page.l-${ID}.${ID}.title`,
       `page.p-${ID}.heading`,
@@ -25,6 +25,8 @@ describe('pageTextsOf', () => {
       `page.m-${ID}.label`,
       `showcase.${ID}.title`,
       `page.home.${ID}.title`,
+      `page.club.${ID}.b0`,
+      `page.sell-plans.${ID}.b0`,
       `page.footer.${ID}.label`,
       `page.sm-left.${ID}.label`,
       `page.sm-browse.${ID}.label`,
@@ -34,18 +36,14 @@ describe('pageTextsOf', () => {
       pageTextsOf([
         HEADER,
         row(help, 'Your refund'),
-        row(plans, 'Plans for sellers'),
+        row(about, 'About us'),
         ...campaign.map((key) => row(key, 'Lamb from Kedron Butchers')),
         row('cart.title', 'Cart', 'site'),
       ]),
     ).toEqual({
       texts: [
         { key: help, english: 'Your refund', fingerprint: fingerprintOf('Your refund') },
-        {
-          key: plans,
-          english: 'Plans for sellers',
-          fingerprint: fingerprintOf('Plans for sellers'),
-        },
+        { key: about, english: 'About us', fingerprint: fingerprintOf('About us') },
       ],
       leftOut: campaign,
     });
