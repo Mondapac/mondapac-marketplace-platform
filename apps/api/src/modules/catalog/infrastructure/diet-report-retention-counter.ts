@@ -11,7 +11,11 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 export const dietReportRetentionCounterProvider: FactoryProvider = {
   provide: Symbol('catalog:diet-report-retention-counter'),
   inject: [PrismaService, UNIT_OF_WORK, RetentionCounters],
-  useFactory: (prisma: PrismaService, unitOfWork: UnitOfWork, counters: RetentionCounters): true => {
+  useFactory: (
+    prisma: PrismaService,
+    unitOfWork: UnitOfWork,
+    counters: RetentionCounters,
+  ): true => {
     counters.register('diet-reports', async ({ market }, change, take) => {
       const { from, to } = newlyDeleted(change, ({ years }, at) => dietReportPurgeEdge(at, years));
       const reportedAt = { lt: toDate(to), ...(from === null ? {} : { gte: toDate(from) }) };
