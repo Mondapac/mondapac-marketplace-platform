@@ -652,6 +652,26 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
       expect(t.taxEvidence.rows.size).toBe(1);
     });
 
+    it('leaves no object without a row when the store fails after it kept the object', async () => {
+      const t = setUp(code);
+      const { sellerId } = await t.seller(true);
+      const keep = t.store.put.bind(t.store);
+      const lateFailure = async (...args: Parameters<typeof keep>) => {
+        await keep(...args);
+        throw new Error('timeout');
+      };
+      const upload = new TaxEvidenceUpload(t.gate, t.deps);
+      const refused = err({ code: 'sellers.unavailable' });
+      jest.spyOn(t.store, 'put').mockImplementationOnce(lateFailure);
+      expect(await upload.execute(t.admin, { sellerId, bytes: PDF })).toEqual(refused);
+      expect([t.store.objects.size, t.taxEvidence.rows.size]).toEqual([0, 0]);
+      // The store does not answer the removal either: the row stays, so the purge job finds it.
+      jest.spyOn(t.store, 'put').mockImplementationOnce(lateFailure);
+      jest.spyOn(t.store, 'delete').mockRejectedValueOnce(new Error('storage down'));
+      expect(await upload.execute(t.admin, { sellerId, bytes: PDF })).toEqual(refused);
+      expect([t.store.objects.size, t.taxEvidence.rows.size]).toEqual([1, 1]);
+    });
+
     it('audits a download before the bytes, and hides a colleague`s unused file', async () => {
       const t = setUp(code);
       const { sellerId } = await t.seller(true);
