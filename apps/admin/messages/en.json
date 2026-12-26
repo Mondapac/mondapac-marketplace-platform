@@ -15032,6 +15032,7 @@
   },
   "load": {
     "retry": "Try again",
+    "not-updated": "The list could not be updated. These rows may be out of date or may not match your search and filters. Try again in a moment.",
     "slow": "Still loading…"
   },
   "payments": {
