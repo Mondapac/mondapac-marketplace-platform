@@ -24,7 +24,7 @@ The **Orders** page shows every paid order of your store. Use it to answer new o
 | <i class="i-package"></i> **Preparing**                          | You accepted it                         | Pack it, then mark it ready                             |
 | <i class="i-check"></i> **Ready**                                | It is packed                            | Wait for the courier, or for the customer to collect it |
 | <i class="i-map-pin"></i> **Shipped**                            | The courier has it                      | Nothing                                                 |
-| <i class="i-home"></i> **Delivered**                             | The customer has it                     | Nothing                                                 |
+| <i class="i-user"></i> **Delivered**                             | The customer has it                     | Nothing                                                 |
 | <i class="i-ban"></i> **Rejected**, **Expired** or **Cancelled** | The customer was refunded               | Nothing. The items are added back to your stock         |
 
 If your store's orders are accepted automatically, an order starts at **Preparing** and you skip the first step.

@@ -238,6 +238,26 @@ i[class^='i-'] {
   margin-inline-end: 0.35em;
   color: var(--sl-color-text-accent);
 }
+/* In a narrow cell the words wrap beside the icon, not under it. */
+.sl-markdown-content td:has(> i[class^='i-']:first-child) {
+  position: relative;
+  padding-inline-start: 1.7em;
+}
+.sl-markdown-content td > i[class^='i-']:first-child {
+  position: absolute;
+  inset-inline-start: 0;
+  margin: 0.25em 0 0;
+}
+/* Windows high contrast replaces backgrounds, and the background is the icon. */
+@media (forced-colors: active) {
+  i[class^='i-'] {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  a i[class^='i-'] {
+    background: LinkText;
+  }
+}
 /* An icon takes the place of the bullet. */
 .sl-markdown-content ul > li:has(> i[class^='i-']:first-child) {
   list-style: none;

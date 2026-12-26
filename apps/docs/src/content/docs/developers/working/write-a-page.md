@@ -90,7 +90,7 @@ Select <i class="i-sliders"></i> **Filter**.
 ```
 
 - **Before a button that has an icon** in the panel. Take the icon the button has.
-- **At the start of a list item or a table row,** when each item has an icon of its own. In a list the icon takes the place of the bullet.
+- **At the start of a list item or a table row,** when each item has an icon of its own. In a list the icon takes the place of the bullet. It may only illustrate the word, but do not take the icon of another place in the menu, such as `home`.
 - **Not** in a heading, not in numbered steps before the text, and never without the word beside it: a screen reader does not read an icon.
 
 The names are in `packages/ui/src/icon/icon.tsx`. A name that is not there fails the check. The icon beside the title of a page comes from its group in `apps/docs/src/nav/`.
