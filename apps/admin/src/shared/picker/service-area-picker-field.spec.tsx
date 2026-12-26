@@ -25,9 +25,9 @@ const AREAS: AreaNames = {
   areas: [area('greater-brisbane', 'Greater Brisbane'), area('gold-coast', 'Gold Coast', false)],
 };
 const change = vi.fn();
-const mount = (ids: readonly string[]) =>
+const mount = (ids: readonly string[], locale = 'en-AU') =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={messages}>
       <ServiceAreaPickerField
         label="Delivery areas"
         ids={ids}
@@ -61,6 +61,16 @@ it('names the picks by area code, and marks an area with no delivery and one tha
     ['greater-brisbane', 'old-town', 'gold-coast'],
     expect.any(Function),
   );
+});
+
+it("names an area in the page's language, and in English when it has no name there", async () => {
+  const [brisbane, coast] = AREAS.areas as [AreaRow, AreaRow];
+  const german = { name: 'Großraum Brisbane', configuredName: null, edited: true };
+  const areas = [{ ...brisbane, names: { ...brisbane.names, de: german } }, coast];
+  call.mockResolvedValue({ ok: true, status: 200, body: { ...AREAS, areas } } as never);
+  mount(['greater-brisbane', 'gold-coast'], 'de-AU');
+  expect(await screen.findByText('Großraum Brisbane')).toBeTruthy();
+  expect(screen.getByText('Gold Coast')).toBeTruthy();
 });
 
 it('says so in place when the areas cannot be read, and reads them again', async () => {

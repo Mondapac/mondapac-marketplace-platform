@@ -101,7 +101,10 @@ function arrowKeys(
   const target = ids[(next + ids.length) % ids.length];
   if (target === undefined) return;
   select(target);
-  document.getElementById(domId(target))?.focus();
+  const button = document.getElementById(domId(target));
+  button?.focus();
+  // Whole, also in a row that scrolls.
+  button?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
 }
 
 function GroupedViewsBar({
@@ -180,7 +183,7 @@ function GroupedViewsBar({
                 aria-selected={active}
                 tabIndex={active || (open === null && group === groups.groups[0]) ? 0 : -1}
                 onClick={() => groups.onSelect(group.id)}
-                className={`flex min-h-12 min-w-11 flex-col items-center justify-center whitespace-nowrap border-b-2 px-0.5 text-sm sm:flex-row sm:gap-1.5 sm:px-1 sm:text-base ${FOCUS} ${
+                className={`flex min-h-12 min-w-11 flex-col items-center justify-center whitespace-nowrap border-b-2 px-0.5 text-sm sm:flex-row sm:gap-1.5 sm:px-1 sm:text-base ${FOCUS} max-sm:-outline-offset-2! ${
                   active
                     ? 'border-accent font-medium text-fg'
                     : 'border-transparent text-fg-muted hover:text-fg'
