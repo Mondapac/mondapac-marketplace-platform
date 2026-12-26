@@ -352,6 +352,7 @@ export type FieldCode =
   | 'gone'
   | 'shape'
   | 'too-large'
+  | 'no-cap'
   | 'invalid';
 
 export type FieldErrors = { readonly [K in FormField]?: FieldCode };
@@ -556,7 +557,8 @@ function contentOf(form: PopupFormState): Record<string, unknown> {
       look: form.look,
       art: artOf(form),
       dismissLabel,
-      offer: null,
+      // The server writes its amount and terms into the form at the save.
+      offer: form.offer,
     };
   }
   return {
@@ -683,6 +685,7 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   'not-found': 'gone',
   // It is there, but was not uploaded in the shape this place needs.
   shape: 'shape',
+  'no-cap': 'no-cap',
   'too-large': 'too-large',
 };
 

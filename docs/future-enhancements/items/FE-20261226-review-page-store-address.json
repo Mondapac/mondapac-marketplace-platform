@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-review-page-store-address",
+  "area": "seller",
+  "title": "نمایش نشانی فروشگاه در صفحهٔ بررسی درخواست فروشنده",
+  "desc": "فرم Ask for changes بخش Store web address را دارد، ولی صفحهٔ بررسی خود نشانی انتخاب‌شده را نشان نمی‌دهد. لازم است review.read نشانی را برگرداند و یک ردیف در کارت Under review اضافه شود.",
+  "src": "docs/modules/sellers/notes.md؛ بازبینی رضا از PR 2.4b",
+  "date": "2026-12-26",
+  "trig": "کار بعدی روی صفحهٔ بررسی فروشنده",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -1241,6 +1241,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/:id/tax-registration/drafts',
     'sellers/admin/:id/tax-registration/changes',
     'sellers/admin/:id/review/approve',
+    // Ask the seller to change named parts instead of deciding (sellers, seller sign-up PR 2.4b).
+    'sellers/admin/:id/review/request-changes',
     'sellers/admin/:id/review/reject',
     // Approve or reject a seller's culture request (sellers, seller page v2 phase 8).
     'sellers/admin/:id/cultures/:id/decision',

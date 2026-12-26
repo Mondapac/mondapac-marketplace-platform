@@ -934,7 +934,7 @@ describe('a slide that follows an offer (PR 1.5)', () => {
     );
     await ready();
     expect(within(row(HEADLINE)).getByText('Offer on hold')).toBeTruthy();
-    expect(within(row(HEADLINE)).getByText(/While the first order discount runs/)).toBeTruthy();
+    expect(within(row(HEADLINE)).getByText(/While the first-order discount runs/)).toBeTruthy();
     press(HEADLINE);
     expect(dialog().getByText(/wait for the tax ruling in this Market/)).toBeTruthy();
     expect(

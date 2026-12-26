@@ -23,7 +23,7 @@ export function ForgetPopupPreviewToken() {
   return null;
 }
 
-/** The offer states buyers do not see the popup in; each has its own line. */
+/** The offer states buyers do not see the popup in, or a sign-up form only without its discount. */
 const OFFER_NOTES = ['hidden', 'missing', 'unavailable'] as const;
 
 /**
@@ -84,7 +84,7 @@ export function PopupPreviewStage({
         {note === undefined ? null : (
           <p className="ac-note ac-warn">
             <Icon name="info" />
-            <span>{t(`offer.${note}`)}</span>
+            <span>{t('signUp' in popup ? `sign-up.offer.${note}` : `offer.${note}`)}</span>
           </p>
         )}
         {open ? null : (

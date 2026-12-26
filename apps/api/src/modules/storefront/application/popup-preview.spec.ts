@@ -390,6 +390,45 @@ describe.each([
     expect((await shown()).offer).toBe('unavailable');
   });
 
+  it('shows a sign-up form with the discount it was saved with, and says whether it runs', async () => {
+    const wanted = draft(
+      {},
+      {
+        content: { layout: 'sign-up', headline: 'Join', offer: { kind: 'first-order' } },
+        targeting: { audience: 'guests', pages: [{ scope: 'home' }] },
+        timing: { trigger: 'page-number' },
+      },
+    );
+    const first = facts();
+    const saved = (standing: object) =>
+      (deps = {
+        ...deps,
+        siteOffers: {
+          describeMany: () => Promise.resolve(new Map([['first-order', standing]])),
+        },
+      } as never);
+    saved({ status: 'found', offer: { line: { ...first, kind: 'reward' } } });
+    offer = first;
+    const shown = async () => {
+      const read = await redeem(tokenOf(await form(editor, { draft: wanted })));
+      if (!read.ok) throw new Error('refused');
+      return read.value;
+    };
+    const live = await shown();
+    expect(live.offer).toBe('live');
+    expect(live.popup.offerText).not.toBeNull();
+    offer = { ...first, live: false };
+    expect(await shown()).toMatchObject({
+      offer: 'hidden',
+      popup: { offerText: live.popup.offerText },
+    });
+    saved({ status: 'unavailable' });
+    expect(await form(editor, { draft: wanted })).toMatchObject({
+      ok: false,
+      error: { fields: [{ path: 'content.offer', code: 'unverifiable' }] },
+    });
+  });
+
   it('carries the page behind the popup in the address, checked', async () => {
     const at = async (page: unknown) => {
       const result = await form(editor, { draft: draft(), page });

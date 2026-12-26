@@ -2377,10 +2377,12 @@
         "area": "Service area",
         "activity": "Business activity",
         "submitted": "Submitted",
+        "due": "Answer due",
         "changed": "Last change",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
+      "late": "Late",
       "health": {
         "band": {
           "healthy": "Healthy",
@@ -2598,6 +2600,30 @@
       "approved-revision": "Approved details",
       "changed": "Changed",
       "revision-line": "{kind}, version {no}, submitted {when}",
+      "due": "Answer promised by {day}, store time ({zone})",
+      "late": "Late",
+      "closed-area": "{area} takes no new sellers now. The seller applied before it closed, so you can still approve.",
+      "asked": {
+        "waiting-title": "Waiting for the seller",
+        "waiting": "Changes were requested on {when}. The application comes back for review when the seller sends it again.",
+        "no-decision": "Changes were requested. You can decide when the seller sends the application again.",
+        "before-title": "Changes requested earlier",
+        "before": "Requested on {when}. Check them in the application below.",
+        "note": "Note:"
+      },
+      "agreement": {
+        "title": "What the seller agreed to",
+        "terms": "Seller terms",
+        "licence": "Licence statement",
+        "details": "Statement that the details are true",
+        "accepted": "Version {no}, accepted {when}",
+        "version": "Version {no}",
+        "none": "This application was sent before sellers were asked to agree.",
+        "hidden": "You don't have access to this record.",
+        "unavailable": "This record couldn't be loaded. Reload the page to try again.",
+        "missing": "The record of what the seller agreed to is missing. Tell a Platform Administrator.",
+        "missing-pending": "Don't approve the application until this is solved."
+      },
       "kind": {
         "onboarding": "New application",
         "identity-change": "Change request",
@@ -2705,11 +2731,55 @@
       "cancel": "Cancel",
       "blocked": "Approval is blocked until the register shows the business as active. Ask the register again, or record a manual check.",
       "blocked-no-lookup": "Approval is blocked until a manual register check is recorded.",
-      "blocked-negative": "Approval is blocked because the register shows this business as not found or cancelled. A manual check can't change that. Ask the register again, or reject the application.",
+      "blocked-negative": "Approval is blocked because the register shows this business as not found or cancelled. A manual check can't change that. Ask the register again, ask the seller for changes, or reject the application.",
       "blocked-manual": "Approval is blocked because the recorded manual check is out of date or didn't show the business as active. Look the business up again and record a new manual check.",
       "approve": "Approve",
       "approve-confirm": "Approve this application? The seller can start selling once it is approved.",
       "approve-yes": "Yes, approve",
+      "changes": {
+        "button": "Ask for changes",
+        "title": "Ask the seller for changes",
+        "help": "Tick only what has to change and choose why. The seller gets an email that changes are needed, sees this list after signing in, and can send the application again.",
+        "warning": "The seller reads every reason and note. Never write what the business register shows, and never say that another seller has the business number.",
+        "parts": "What has to change",
+        "part": {
+          "store-name": "Store name",
+          "business-name": "Business name",
+          "phone": "Phone",
+          "contact-email": "Contact email",
+          "tax-registration": "GST registration",
+          "activity": "Business activities",
+          "address": "Operating address",
+          "registered-address": "Registered address",
+          "timezone": "Time zone",
+          "identifier": "Business number",
+          "slug": "Store web address",
+          "unknown": "Another detail"
+        },
+        "timezone-help": "The time zone follows the operating address. If the address is wrong, tick that instead.",
+        "reason-label": "Reason for {part}",
+        "reason": {
+          "incomplete": "Something is missing.",
+          "incorrect": "This doesn't look right.",
+          "unclear": "We couldn't read or understand this.",
+          "not-confirmed": "We couldn't confirm this.",
+          "not-allowed": "We can't accept this.",
+          "other": "Another reason (write a note)",
+          "unknown": "Another reason"
+        },
+        "reason-identifier": "We couldn't confirm that this number belongs to your business. Check it, and change it if it's wrong.",
+        "identifier-line": "The seller reads: “{text}”",
+        "note": "Note about {part}",
+        "optional": "optional",
+        "count": "{count} / {max}",
+        "send": "Send to seller",
+        "error": {
+          "none": "Tick at least one thing to change.",
+          "reason": "Choose a reason.",
+          "note": "Write a note so the seller knows what to change.",
+          "note-invalid": "Use plain text of up to {max} characters."
+        }
+      },
       "reject": "Reject",
       "reject-yes": "Reject application",
       "reason": "Reason",
@@ -2730,15 +2800,17 @@
       },
       "notice": {
         "approved": "Application approved.",
+        "changes-requested": "Changes requested. The seller gets an email.",
         "rejected": "Application rejected.",
         "settling": "Your decision is recorded and is being settled. Read the page again in a minute.",
         "checked": "Manual check recorded."
       },
       "error": {
         "not-current": "The seller changed the application after this page was opened.",
+        "stale": "This application changed after this page was opened. Read it again before you decide.",
         "identifier-claimed": "Another seller already holds this business identifier.",
         "activity-required": "No business activity can be set with this approval. Set the main activity in the Business activities card, then approve.",
-        "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Reject it so the seller can change the address.",
+        "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Ask the seller to change the address.",
         "register-negative": "The register shows this business as not found or cancelled, so it can't be approved.",
         "check-required": "Record a manual register check before approving.",
         "owner-unverified": "The seller owner has not verified their email yet.",
@@ -2771,8 +2843,8 @@
         "main": "{name} (main)",
         "open": "Open Business activities"
       },
-      "blocked-tax": "The business register gives a different GST answer. Confirm the seller's answer with evidence in the GST card before you approve.",
-      "blocked-tax-other": "The business register gives a different GST answer. A Platform Administrator has to confirm the seller's answer with evidence before you can approve."
+      "blocked-tax": "The business register gives a different GST answer. Confirm the seller's answer with evidence in the GST card before you approve, or ask the seller for changes.",
+      "blocked-tax-other": "The business register gives a different GST answer. Ask the seller for changes, or have a Platform Administrator confirm the seller's answer with evidence before you approve."
     },
     "access": {
       "title": "Seller access",
@@ -3699,7 +3771,7 @@
       "none": {
         "approved": "This seller has no GST answer yet. Record it with evidence from the seller.",
         "application": "This application has no GST answer. After the approval, record it here with evidence from the seller.",
-        "none": "The seller has not sent in a GST answer."
+        "none": "No application is waiting for a review, so there is no GST answer to check."
       },
       "no-lookup": "This market has no register lookup, so the answer is not checked.",
       "now": "Now",
@@ -6350,7 +6422,7 @@
         "follows": {
           "product-special": "While its product is on special",
           "promotion": "While its platform offer runs",
-          "first-order": "While the first order discount runs"
+          "first-order": "While the first-order discount runs"
         },
         "weekly": "Every week",
         "days": "Days",
@@ -6578,7 +6650,7 @@
         "promotions-off": "Promotions are off in this Market.",
         "promotions-failed": "The offers could not be read. Try again later.",
         "promotions-more": "Only the latest 100 offers are listed.",
-        "first-order-help": "The slide shows while the first order discount is on.",
+        "first-order-help": "The slide shows while the first-order discount is on.",
         "pick": "Choose the offer.",
         "not-fallback": "A slide that follows an offer cannot be the fallback.",
         "show-line": "Show the offer line on the slide",
@@ -6596,8 +6668,10 @@
           "paused": "The offer is paused: the slide waits.",
           "pending-approval": "The offer waits for approval: the slide waits.",
           "promotions-off": "Promotions are off in this Market: the slide waits.",
-          "first-order-off": "The first order discount is off: the slide waits.",
+          "first-order-off": "The first-order discount is off: the slide waits.",
           "tax-ruling": "Platform-paid offers wait for the tax ruling in this Market: the slide stays hidden until then.",
+          "budget-too-small": "The monthly budget of the first-order discount is less than one discount: the slide waits.",
+          "budget-used-up": "The month’s budget of the first-order discount is used up: the slide waits for the next month.",
           "outside-hours": "The offer runs only on certain days or hours: the slide waits for them."
         },
         "line": {
@@ -7640,6 +7714,7 @@
         "offer-ended-on": "Offer ended {date}",
         "offer-held": "Offer on hold",
         "offer-waiting": "No special price now",
+        "sign-up-without-offer": "Shown without its discount",
         "offer-starts-on": "Offer starts {date}",
         "not-seen": "Not seen for 7 days",
         "ends-soon": "Ends soon: {date}",
@@ -7852,6 +7927,7 @@
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
           "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, that the buyer site shows those pages, and that a linked offer still exists and has not ended. If something is wrong, nothing is approved and it says what.",
+          "checks-sign-up": "A linked first-order discount must also be the one the form was saved with, and be running or only waiting for next month’s budget. The system does not read the texts: check that the headline, the text and the benefits name no amount or discount, because they stay when the discount stops.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
           "preview": "Preview",
@@ -7860,6 +7936,8 @@
           "picture-both": "On desktops, and smaller on phones",
           "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "art-words": "Check in every language that the words on the pictures match the descriptions, and that no picture promises a discount or an amount: this form has no offer.",
+          "art-words-offer": "Check in every language that the words on the pictures match the descriptions, and that every discount, amount and condition on them is exactly this one: {offer} The system cannot read a picture.",
+          "art-words-offer-unknown": "The discount could not be read now, so the pictures cannot be checked against it. Try again before you approve.",
           "art-wordless": "No words on it, so screen readers skip it.",
           "art-no-phone": "Phones show the text only.",
           "art-desktop-only": "This form is not shown on phones.",
@@ -7896,6 +7974,10 @@
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute.",
+          "offer-changed": "The first-order discount was changed after this form was saved, so nothing was approved. Check the texts and pictures against the new discount, save the form and send it again.",
+          "offer-held": "The first-order discount is not running, so nothing was approved. Turn it on in Settings › Promotions, or choose None in the form and send it again.",
+          "offer-tax-ruling": "Discounts paid by the platform wait for the GST ruling, so nothing was approved. Approve this form after the ruling, or choose None in it and send it again.",
+          "offer-budget-small": "The monthly budget of the first-order discount is less than one discount, so nothing was approved. Raise it in Settings › Promotions, or choose None in the form and send it again.",
           "sign-up-off": "Sign-up forms are turned off in this Market, so nothing was changed.",
           "sign-up-not-served": "The buyer site does not show sign-up forms yet, so nothing was changed. This one can be approved after the next update of the site."
         }
@@ -8021,8 +8103,8 @@
         "loading": "Loading the preview…",
         "only": "Preview only. Nothing here changes what buyers see.",
         "offer": {
-          "hidden": "The offer isn’t available to buyers right now, so the site hides this popup.",
-          "missing": "The offer no longer exists, so the site hides this popup.",
+          "hidden": "The offer isn’t available to buyers right now. The site hides a popup with it, and shows a sign-up form as text only.",
+          "missing": "The offer no longer exists. The site hides a popup with it, and shows a sign-up form as text only.",
           "unavailable": "The offer could not be checked."
         },
         "show-again": "Show again",
@@ -8182,6 +8264,9 @@
           "benefit-duplicate": "Another benefit already says this.",
           "offer": "Choose the offer, or choose None.",
           "offer-product": "Choose the product, or choose None.",
+          "sign-up-offer": "The first-order discount could not be read now. Save again in a minute, or choose None.",
+          "no-cap": "A percentage needs a cap before a form can promise it. Set one in Settings › Promotions, or choose None.",
+          "sign-up-offer-gone": "There is no first-order discount to link. Set it up in Settings › Promotions, or choose None.",
           "preview": "Some fields need attention before the popup can be previewed.",
           "trigger": "This popup cannot open this way. Choose another one, or change the devices.",
           "category-required": "Choose the category, or tick “Every category page”.",
@@ -8253,6 +8338,11 @@
         },
         "ends-offer": "The offer’s end. It is fixed when the popup is approved.",
         "ends-offer-capped": "The offer runs longer; a popup ends at most {days} days after its start. Fixed when the popup is approved.",
+        "without-offer-title": "Guests see this form without its discount",
+        "without-offer-body": "The first-order discount is not running, or it was changed after approval. Guests see only the text. When the approved discount runs again, it comes back by itself.",
+        "offer-changed-title": "The first-order discount was changed after this form was saved",
+        "offer-changed-body": "Check the texts and pictures against the new discount. Then save the form with it and send it for approval.",
+        "offer-changed-action": "Save with the new discount",
         "offer-extended-title": "The offer was extended, and this popup still ends on the old date",
         "offer-extended-body": "Create a draft with the offer’s new end, then send it for approval. Until it is approved the popup keeps its old end.",
         "offer-extended-draft": "The draft takes the offer’s new end when it is approved.",
@@ -8401,7 +8491,6 @@
         "keep-browsing": "“Keep browsing” text",
         "keep-browsing-help": "Small words under the form that close it. Leave empty for the site’s own wording.",
         "sign-up-own": "The email field, the code, the welcome step and the small print are the site’s own. Preview shows every step.",
-        "sign-up-no-offer": "A sign-up form has no offer.",
         "look": "Look",
         "look-option": {
           "text": "Text only",
@@ -8420,7 +8509,9 @@
           "edges": "Keep a tenth of the picture free of words along every edge.",
           "phone": "On the phone picture keep both top corners empty, 340 × 340 px each: the ✕ stands there, on the right or, in Persian and Arabic, on the left.",
           "file": "JPEG, PNG or WebP, up to 4 MB.",
-          "never": "Leave out buttons, email fields, small print, countdowns, amounts or discounts, and claims such as Halal or Organic. The site’s own form follows the picture."
+          "never": "Leave out buttons, email fields, small print, countdowns, and claims such as Halal or Organic. The site’s own form follows the picture.",
+          "amounts": "Leave out amounts and discounts: this form has no offer.",
+          "amounts-offer": "A discount on the picture must be exactly the one under Offer, with the same amount. When it changes or stops, the picture is not shown."
         },
         "art-decorative": "There are no words on this picture",
         "art-decorative-help": "Screen readers skip it. The person who approves the form confirms this.",
@@ -8435,7 +8526,9 @@
         "art-language-add": "Add language",
         "art-language-remove": "Remove {language} pictures",
         "art-of-language": "the {language} pictures",
-        "numbers-warning-no-offer": "Amounts, percentages and dates typed here are not checked. A sign-up form has no offer, so do not promise one.",
+        "numbers-warning-sign-up": "Amounts, percentages and dates typed here are not checked. To promise a discount, link it under Offer and let it write the amount.",
+        "numbers-warning-sign-up-offer": "Leave the discount’s amount out of this text. The site writes it from the offer, and this text stays when the discount stops.",
+        "numbers-warning-picture-offer": "Amounts typed here are not checked. Write exactly what is on the picture, and only the discount under Offer.",
         "audience-guests": "Only guests see it: people who are not logged in.",
         "holdout": "Comparison group, in percent",
         "holdout-help": "0 to {max}. This share of guests never sees the form, so its effect can be measured.",
@@ -8491,9 +8584,27 @@
           "promotions-off": "Hidden on the site: promotions are off in this Market.",
           "first-order-off": "Hidden on the site: the first-order discount is off (Settings › Promotions).",
           "tax-ruling": "Hidden on the site: platform-funded offers wait for the GST ruling (Settings › Promotions). You can send the popup for approval; it shows by itself afterwards.",
+          "budget-too-small": "Hidden on the site: the monthly budget of the first-order discount is less than one discount (Settings › Promotions).",
+          "budget-used-up": "Hidden on the site: this month’s budget of the first-order discount is used up. The popup shows by itself next month.",
           "outside-hours": "Hidden on the site: the offer runs only on certain days or hours. The popup shows by itself in them.",
           "test-mode": "Hidden on the site: the offer is in test mode, so buyers do not get it.",
           "unknown": "Hidden on the site: the offer is not running now."
+        },
+        "sign-up": {
+          "help-none": "The form promises no discount.",
+          "help": "The site writes the amount and the terms. If the discount stops or changes, guests see the form as text only, without it.",
+          "promotions-off": "Promotions are off in this Market, so no discount can be linked. Turn them on in Settings › Promotions.",
+          "live": "The discount is running.",
+          "changed": "The discount was changed after this form was saved, so the form cannot be approved. Check the texts and pictures, save the form and send it again.",
+          "missing": "There is no first-order discount to link. Set it up in Settings › Promotions, or choose None.",
+          "held": {
+            "promotions-off": "Promotions are off in this Market, so guests see the form without the discount. A form with it cannot be approved now.",
+            "first-order-off": "The first-order discount is off (Settings › Promotions), so guests see the form without it. A form with it cannot be approved now.",
+            "tax-ruling": "Discounts paid by the platform wait for the GST ruling, so guests see the form without it. You can prepare and send the form now. It can be approved after the ruling.",
+            "budget-too-small": "The monthly budget is less than one discount (Settings › Promotions), so guests see the form without it. A form with it cannot be approved now.",
+            "budget-used-up": "This month’s budget of the discount is used up, so guests see the form without it. It comes back by itself next month. You can approve the form now.",
+            "unknown": "The discount is not running now, so guests see the form without it. A form with it cannot be approved now."
+          }
         },
         "note": {
           "paused": "Paused",
@@ -8501,6 +8612,8 @@
           "promotions-off": "Promotions off",
           "first-order-off": "Off",
           "tax-ruling": "Waits for the GST ruling",
+          "budget-too-small": "Budget too small",
+          "budget-used-up": "Budget used up",
           "outside-hours": "Outside its hours",
           "test-mode": "Test mode",
           "unknown": "Not running",
@@ -9591,6 +9704,10 @@
           "error-other": "This value is not accepted.",
           "price-title": "A price or percentage is typed in the text",
           "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
+        },
+        "seller-terms": {
+          "title": "Sellers can't apply if you publish these terms",
+          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture."
         }
       },
       "settings": {
@@ -27440,9 +27557,9 @@
     "changed-before": "Changed by an admin.",
     "answer-days": {
       "section": "Applications",
-      "intro": "A new number counts for applications sent from now on. One that waits keeps the day the seller was told.",
+      "intro": "Applications already waiting keep the date the seller was given.",
       "label": "Business days to answer an application",
-      "help": "Sellers are told this day when they send their application. Business days are the days your team reviews applications, without public holidays. The day it was sent does not count, and one sent after the daily cut-off counts as sent the next day. From {min} to {max}.",
+      "help": "Sellers are given an answer date, based on this number, when they send their application.",
       "invalid": "Enter a whole number from {min} to {max}."
     }
   },

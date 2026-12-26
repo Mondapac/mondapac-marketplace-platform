@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { Fragment } from 'react';
 import type { TermsBlock, TermsSpan } from './seller-terms.ts';
 
@@ -26,6 +27,7 @@ function Spans({ spans }: { readonly spans: readonly TermsSpan[] }) {
 
 /** The whole text of the Seller terms, as text only: no markup of the page reaches the panel. */
 export function SellerTermsBody({ blocks }: { readonly blocks: readonly TermsBlock[] }) {
+  const t = useTranslations('sellers.submit');
   return (
     <div className="flex flex-col gap-3 wrap-anywhere">
       {blocks.map((block, index) => {
@@ -44,6 +46,20 @@ export function SellerTermsBody({ blocks }: { readonly blocks: readonly TermsBlo
             return (
               <p key={index} dir="auto">
                 <Spans spans={block.spans} />
+              </p>
+            );
+          case 'show-all':
+            return (
+              <p key={index}>
+                <a
+                  href={block.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t('agree.show-all-of', { title: block.title })}
+                  className="text-link underline underline-offset-2"
+                >
+                  {t('agree.show-all')}
+                </a>
               </p>
             );
           case 'list':

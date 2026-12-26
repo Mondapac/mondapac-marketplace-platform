@@ -147,6 +147,7 @@ export function listBody(query: Query, paging: 'pages' | 'prev-next'): Record<st
 export const OPTIONAL_COLUMNS = [
   'owner',
   'status',
+  'due',
   'health',
   'area',
   'activity',
@@ -158,6 +159,7 @@ export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
   'owner',
   'status',
+  'due',
   'health',
   'area',
   'activity',

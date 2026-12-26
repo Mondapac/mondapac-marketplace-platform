@@ -1454,7 +1454,9 @@
         "all": "Tick all three boxes to send your application.",
         "missing": "You haven't ticked every box. Tick all three to send your application.",
         "outdated": "We updated the terms while this page was open. Read them again, then tick the boxes.",
-        "unavailable": "You can't send your application right now because the Seller terms aren't available. Your details are saved. Try again later."
+        "unavailable": "You can't send your application right now because the Seller terms aren't available. Your details are saved. Try again later.",
+        "show-all": "Show all",
+        "show-all-of": "Show all: {title}"
       },
       "zone": "{place} time"
     },

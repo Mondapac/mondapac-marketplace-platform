@@ -277,12 +277,22 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
       look: 'designed',
       art: { ...pictures, byLanguage: { fa: pictures } },
     };
+    const withOffer = {
+      ...withArt,
+      offer: { kind: 'first-order' },
+      offerFacts: {
+        reward: { kind: 'percent', bps: 1000 },
+        cap: { amount: '2000', currency: 'AUD' },
+        minSpend: null,
+      },
+    };
     for (const [layout, endsAt] of [
       [card, T0.add({ hours: 48 })],
       [picture, T0.add({ hours: 48 })],
       [signUp, T0.add({ hours: 48 })],
       [signUp, NO_END],
       [withArt, NO_END],
+      [withOffer, NO_END],
     ] as const) {
       const popup = popupRecord({ endsAt });
       const row = { ...version(popup.id, 1), content: layout, endsAt };
@@ -304,7 +314,7 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     const later = await value(market, () =>
       popups.servedAfter(market, T0.add({ hours: 24 * 400 }), 500),
     );
-    expect(later.map(({ endsAt }) => endsAt)).toEqual([NO_END, NO_END]);
+    expect(later.map(({ endsAt }) => endsAt)).toEqual([NO_END, NO_END, NO_END]);
     // Each form read back whole, with its look and pictures.
   });
 

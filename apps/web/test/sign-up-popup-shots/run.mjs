@@ -152,6 +152,16 @@ const shots = [
   ['email', phone, 'art=designed&large'],
   ['email', desk, 'art=broken'],
   ['email', phone, 'art=desktop-only'],
+  // The first order discount (PR 3.1).
+  ...[desk, phone, small].map((at) => ['email', at, 'offer']),
+  ...[
+    'offer&art=designed',
+    'offer&art=picture-text',
+    'offer&rtl&art=designed',
+    'offer&rtl',
+  ].flatMap((query) => [desk, phone].map((at) => ['email', at, query])),
+  ['email', [195, 422], 'offer&zoom'],
+  ['email', phone, 'offer&known'],
 ].filter(([, , query]) => query.includes(process.argv[3] ?? ''));
 async function shoot([step, [width, height], query]) {
   const context = await browser.newContext({

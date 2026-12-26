@@ -11,7 +11,7 @@ import { loadCheckout } from '../../src/storefront/source.ts';
 
 // The sign-up popup over a mocked API. ?known: somebody logged in here before; ?rtl: right to left with
 // a Persian admin text; ?art=designed|picture-text|broken|desktop-only: the pictures of guest sign-up PR
-// 1.4; ?large: the site's own large text; ?providers: Google and Facebook; ?keyboard=N: what a keyboard leaves, in px.
+// 1.4; ?offer: the first order discount of PR 3.1; ?large: the site's own large text; ?providers: Google and Facebook; ?keyboard=N: what a keyboard leaves, in px.
 const q = new URLSearchParams(location.search);
 const persian = q.has('rtl');
 if (persian) document.documentElement.dir = 'rtl';
@@ -66,6 +66,14 @@ const popup = {
   benefits: persian
     ? ['سبد شما نگه داشته می‌شود', 'پیگیری سفارش‌ها در یک جا', 'نشانی‌ها آماده می‌مانند']
     : ['Keep your cart on every device', 'Track your orders in one place', 'Save your addresses'],
+  ...(q.has('offer')
+    ? {
+        offerText: persian ? '‏۱۰ دلار تخفیف' : '$10 off',
+        terms: persian
+          ? 'فقط خرید اول · حداقل خرید ۳۵ دلار.'
+          : 'First order only · Min. spend $35.',
+      }
+    : {}),
   trigger: 'page-number',
   delaySeconds: 0,
   restDays: 14,

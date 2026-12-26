@@ -323,7 +323,7 @@ describe('the checked-in role seed (identity design 5.6)', () => {
         .map((r) => [r.scope, r.kind, r.seedCode, r.permissionKeys.length]),
     ).toEqual([
       ['platform', 'system', 'platform-administrator', 0],
-      ['platform', 'default', 'onboarding-compliance', 13],
+      ['platform', 'default', 'onboarding-compliance', 14],
       ['platform', 'default', 'catalogue-moderator', 21],
       ['platform', 'default', 'operations-support', 9],
       ['platform', 'default', 'finance', 3],
@@ -370,8 +370,8 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `storefront.search-settings.view` is left out for the same reason (Site search settings).
     // `shipping.courier-invoice.view` is left out as finance data: what a fleet bills the platform
     // (delivery cost report, phase 3; the owner's decision of 2026-12-24).
-    // `legal.seller-acceptance.view` is left out until the admin screen that shows the record exists
-    // (seller sign-up journey PR 0.5a).
+    // `legal.seller-acceptance.view` is left out: only the review page shows the record, and the
+    // Viewer cannot open it (seller sign-up journey PR 2.4b).
     // `notifications.mail-text.view` is left out for the 40-key cap too (FE-20261226-viewer-role-email-texts).
     const DECRYPTING_VIEW_KEYS = [
       'notifications.mail-text.view',
@@ -416,6 +416,7 @@ describe('the checked-in role seed (identity design 5.6)', () => {
       'identity.seller-access.suspend',
       'identity.seller-access.view',
       'identity.seller-account.create',
+      'legal.seller-acceptance.view',
       'sellers.business-details.view',
       'sellers.seller-file.review',
       'sellers.seller-health.recalculate',

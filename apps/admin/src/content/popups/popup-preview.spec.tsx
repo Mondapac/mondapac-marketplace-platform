@@ -329,7 +329,7 @@ describe('Preview in the popup editor', () => {
     answers = [link('hidden')];
     editor(popup({ draft: version({ devices: 'mobile' }) }));
     press('Preview');
-    expect(await screen.findByText(/so the site hides this popup/)).toBeTruthy();
+    expect(await screen.findByText(/The site hides a popup with it/)).toBeTruthy();
     // A popup for phones opens at the phone size.
     expect(screen.getByRole('button', { name: 'Phone' }).getAttribute('aria-pressed')).toBe('true');
     press('Desktop');

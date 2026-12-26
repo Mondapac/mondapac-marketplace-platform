@@ -93,7 +93,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     expect(roleOf('platform', 'onboarding-compliance')).toMatchObject({
       kind: 'default',
       sellerId: null,
-      seedVersion: 9,
+      seedVersion: 10,
       permissionKeys: [
         'certification.issuer.view',
         'certification.seller-certificate.review',
@@ -103,6 +103,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
         'identity.seller-access.suspend',
         'identity.seller-access.view',
         'identity.seller-account.create',
+        'legal.seller-acceptance.view',
         'sellers.business-details.view',
         'sellers.seller-file.review',
         'sellers.seller-health.recalculate',
@@ -152,7 +153,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     );
   });
 
-  it('upgrades onboarding-compliance from version 1 to 9: adds the sellers and certification keys, one seed-applied row, other roles untouched', async () => {
+  it('upgrades onboarding-compliance from version 1 to 10: adds the sellers, certification and acceptance keys, one seed-applied row, other roles untouched', async () => {
     const REVIEW = 'sellers.seller-file.review';
     const VIEW = 'sellers.seller.view';
     const DETAILS = 'sellers.business-details.view';
@@ -162,6 +163,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
     const TYPE_VIEW = 'certification.type.view';
     const RECALCULATE = 'sellers.seller-health.recalculate';
     const SETTINGS = 'sellers.seller-settings.edit';
+    const ACCEPTANCE = 'legal.seller-acceptance.view';
     // The previous build's definition: version 1 without the sellers and certification keys.
     const v1 = seedWith((role) =>
       role.seedCode === 'onboarding-compliance'
@@ -178,7 +180,8 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
                 key !== ISSUER_VIEW &&
                 key !== TYPE_VIEW &&
                 key !== RECALCULATE &&
-                key !== SETTINGS,
+                key !== SETTINGS &&
+                key !== ACCEPTANCE,
             ),
           }
         : role,
@@ -196,7 +199,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
 
     expect(roleOf('platform', 'onboarding-compliance')).toMatchObject({
       id: before.id,
-      seedVersion: 9,
+      seedVersion: 10,
       permissionKeys: [
         ...before.permissionKeys,
         REVIEW,
@@ -208,6 +211,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
         TYPE_VIEW,
         RECALCULATE,
         SETTINGS,
+        ACCEPTANCE,
       ].sort(),
     });
     expect(roleOf('platform', 'viewer')).toEqual(viewerBefore);
@@ -216,7 +220,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
         ...RoleSeedApplied.entry(before.id, {
           before: { seedVersion: 1 },
           after: {
-            seedVersion: 9,
+            seedVersion: 10,
             addedKeys: [
               REVIEW,
               VIEW,
@@ -227,6 +231,7 @@ describe.each(TEST_MARKETS)('SeedRoles in market %s (identity design 5.6; slice 
               TYPE_VIEW,
               RECALCULATE,
               SETTINGS,
+              ACCEPTANCE,
             ].sort(),
             removedKeys: [],
           },

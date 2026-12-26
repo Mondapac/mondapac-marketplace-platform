@@ -3237,7 +3237,12 @@
       "code": "Preview: no email was sent. Any 6 digits go on; {code} shows a wrong code.",
       "welcome": "Preview: no account is made.",
       "password": "The log-in window opens here for a buyer.",
-      "created": "The buyer now has an account and is logged in. The preview made none."
+      "created": "The buyer now has an account and is logged in. The preview made none.",
+      "offer": {
+        "hidden": "This first-order discount is not running, or it is not the approved one. Guests see this form as text only, without the discount and the picture.",
+        "missing": "The first-order discount is off, so guests see this form as text only, without the discount and the picture.",
+        "unavailable": "The discount could not be read just now. This is how it was when the form was saved."
+      }
     }
   },
   "popup": {

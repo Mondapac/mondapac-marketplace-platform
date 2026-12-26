@@ -269,6 +269,7 @@ describe.each(TEST_MARKETS)(
       const DETAILS = 'sellers.business-details.view';
       const RECALCULATE = 'sellers.seller-health.recalculate';
       const SETTINGS = 'sellers.seller-settings.edit';
+      const ACCEPTANCE = 'legal.seller-acceptance.view';
       await seedRoles();
       const compliance = await roleRow('platform', 'onboarding-compliance');
       const viewer = await roleRow('platform', 'viewer');
@@ -295,6 +296,7 @@ describe.each(TEST_MARKETS)(
             TYPE_VIEW,
             RECALCULATE,
             SETTINGS,
+            ACCEPTANCE,
           ],
         ],
       );
@@ -321,7 +323,7 @@ describe.each(TEST_MARKETS)(
       await expect(seedRoles()).resolves.toEqual({ ok: true, value: { created: 0, upgraded: 1 } });
 
       const upgraded = await roleRow('platform', 'onboarding-compliance');
-      expect([upgraded.id, upgraded.seed_version]).toEqual([compliance.id, 9]);
+      expect([upgraded.id, upgraded.seed_version]).toEqual([compliance.id, 10]);
       expect(await keysOf(compliance.id)).toEqual(expectedKeys);
       expect(await keysOf(compliance.id)).toContain(REVIEW);
       const applied = (await auditRowsOf(compliance.id)).filter(
@@ -330,7 +332,7 @@ describe.each(TEST_MARKETS)(
       expect(applied.at(-1)).toMatchObject({
         before: { seedVersion: 1 },
         after: {
-          seedVersion: 9,
+          seedVersion: 10,
           addedKeys: [
             RECALCULATE,
             REVIEW,
@@ -341,6 +343,7 @@ describe.each(TEST_MARKETS)(
             CERT_REVIEW,
             ISSUER_VIEW,
             TYPE_VIEW,
+            ACCEPTANCE,
           ].sort(),
           removedKeys: [],
         },

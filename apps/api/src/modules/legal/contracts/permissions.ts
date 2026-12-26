@@ -26,7 +26,7 @@ export const LEGAL_SELLER_TERMS_ACCEPT = definePermission('legal', {
 
 /**
  * See which versions of the seller documents a seller accepted, when and by which member (VER-11).
- * Read only. No default role lists it yet: the admin page that shows it decides (PR 2.4b).
+ * Read only. The Onboarding and Compliance role holds it: the review page shows the record.
  */
 export const LEGAL_SELLER_ACCEPTANCE_VIEW = definePermission('legal', {
   key: 'legal.seller-acceptance.view',
