@@ -114,18 +114,15 @@ export class SendExistingAccountMail extends UseCase<
           `send-existing-account-mail: no sign-in page for ${population} in ${market.marketId}`,
         );
       }
-      const composed = this.deps.composer.compose(market, {
+      const composed = await this.deps.composer.compose(market, {
         template: 'existing-account',
         population,
         url: target,
       });
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
     }

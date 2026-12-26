@@ -69,10 +69,14 @@ export function defaultMailTexts(mailId: string, stateId: string | null): MailTe
   return known === true ? texts : null;
 }
 
-/** The mails a text can be in force for: they have typed parts, and nobody may only view them. */
+/** The mails a text can be in force for: nobody may only view them, and a part of them is not locked. */
 export const EDITABLE_MAIL_IDS: readonly TypedMailId[] = (
   Object.keys(TYPED_MAILS) as TypedMailId[]
-).filter((id) => mailDefinition(id).access === 'editable');
+).filter(
+  (id) =>
+    mailDefinition(id).access === 'editable' &&
+    TYPED_MAILS[id].parts.some(({ lock }) => lock === null),
+);
 
 /** SHA-256 (hex) of the words of a default: another value means that the code's text changed. */
 export const defaultFingerprint = (texts: MailTexts): string =>
@@ -95,7 +99,8 @@ function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null 
 }
 
 /** The mails about sign-in and account safety: no paragraph comes or goes (owner decision, design v3). */
-const fixedParagraphs = (mail: MailDefinition): boolean => mail.topic === 'security';
+const fixedParagraphs = (mail: MailDefinition): boolean =>
+  mail.topic === 'security' || mail.paragraphs === 'fixed';
 
 const isRemovable = (part: MailPart): boolean =>
   part.lock === null &&

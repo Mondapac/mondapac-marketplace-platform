@@ -81,6 +81,7 @@ import { pointsChangeMail } from '../src/modules/notifications/application/point
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
+import { NO_EDITED_MAIL_TEXTS } from './support/mail-texts';
 import {
   TEST_LOCALE_CONFIG_DIRS,
   TEST_MARKET_CONFIG_DIRS,
@@ -90,7 +91,11 @@ import {
 const REPO = join(__dirname, '..', '..', '..');
 const AU = testMarketContext('AU', 'default');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const composer = new CatalogueMailComposer(markets, loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS));
+const composer = new CatalogueMailComposer(
+  markets,
+  loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
+  NO_EDITED_MAIL_TEXTS,
+);
 const ORDER_URL = 'https://www.mondapac.com.au/account/orders/0193a1b2-c3d4';
 const LINK_URL = 'https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN';
 const AT = Temporal.Instant.from('2026-12-05T10:45:00Z');
@@ -107,6 +112,8 @@ interface Sample {
   readonly listUnsubscribe?: string;
   readonly marketingTopic?: MarketingTopic;
 }
+
+type LaterSample = readonly [name: string, compose: () => Promise<Sample>];
 
 const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   reference: 'MP-24F7-K9Q2',
@@ -158,10 +165,13 @@ function notificationSamples(): Sample[] {
     });
 }
 
-/** The mails with typed parts, every optional part shown. */
+const TYPED_IDS = Object.keys(TYPED_MAILS) as TypedMailId[];
+const NOTIFICATION_MAILS = TYPED_IDS.filter((id) => id.startsWith('notifications.'));
+
+/** The mails of notifications with typed parts, every optional part shown. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  return (Object.keys(TYPED_MAILS) as TypedMailId[]).map((id) => {
+  return NOTIFICATION_MAILS.map((id) => {
     const mail = renderMail(id, NOTIFICATION_VALUES, undefined, NO_EDITED_TEXTS);
     const marketing = mail.family === 'marketing';
     return {
@@ -255,13 +265,14 @@ function pointsChangeSamples(): Sample[] {
   return [{ mail: 'notifications.points-change', name: 'notifications-points-change', ...mail }];
 }
 
-function identitySamples(): Sample[] {
+/** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */
+function identitySamples(): readonly LaterSample[] {
   const pairs = new Set(
-    MAIL_KEYS.filter((key) => key.endsWith('.subject')).map((key) =>
-      key.replace(/^identity\.mail\./u, '').replace(/\.subject$/u, ''),
-    ),
+    [...MAIL_KEYS, ...TYPED_IDS.map((id) => `${id}.subject`)]
+      .filter((key) => /^identity\.mail\..+\.subject$/u.test(key))
+      .map((key) => key.replace(/^identity\.mail\./u, '').replace(/\.subject$/u, '')),
   );
-  const samples: Sample[] = [];
+  const samples: LaterSample[] = [];
   for (const pair of pairs) {
     const [template, population] = pair.split('.') as [string, string];
     const variants: Record<string, unknown>[] =
@@ -283,18 +294,25 @@ function identitySamples(): Sample[] {
         reason: 'The ABN does not match the business name.',
         ...variant,
       } as unknown as IdentityMail;
-      const composed = composer.compose(AU, mail);
       const state =
         variant['change'] ?? (variant['approvalRequired'] === false ? 'no-approval' : 'approval');
       const suffix = Object.values(variant).map(String).join('-');
-      samples.push({
-        mail: composed.mail,
-        ...(Object.keys(variant).length === 0 ? {} : { state: state as string }),
-        name: `identity-${template}-${population}${suffix === '' ? '' : `-${suffix}`}`,
-        family: composed.family,
-        subject: composed.subject,
-        text: composed.text,
-      });
+      const name = `identity-${template}-${population}${suffix === '' ? '' : `-${suffix}`}`;
+      samples.push([
+        name,
+        async () => {
+          const composed = await composer.compose(AU, mail);
+          return {
+            mail: composed.mail,
+            ...(Object.keys(variant).length === 0 ? {} : { state: state as string }),
+            name,
+            family: composed.family,
+            subject: composed.subject,
+            text: composed.text,
+            ...(composed.document === undefined ? {} : { document: composed.document }),
+          };
+        },
+      ]);
     }
   }
   return samples;
@@ -516,15 +534,21 @@ function campaignSamples(): Sample[] {
   }));
 }
 
-const SAMPLES: readonly Sample[] = [
-  ...notificationSamples(),
-  ...typedSamples(),
-  ...automaticSamples(),
-  ...pointsChangeSamples(),
-  ...campaignSamples(),
+const LISTED: readonly LaterSample[] = [
+  ...[
+    ...notificationSamples(),
+    ...typedSamples(),
+    ...automaticSamples(),
+    ...pointsChangeSamples(),
+    ...campaignSamples(),
+    ...sellerNoticeSamples(),
+  ].map((sample) => [sample.name, () => Promise.resolve(sample)] as const),
   ...identitySamples(),
-  ...sellerNoticeSamples(),
 ];
+let SAMPLES: readonly Sample[] = [];
+beforeAll(async () => {
+  SAMPLES = await Promise.all(LISTED.map(([, compose]) => compose()));
+});
 
 async function layOut(sample: Sample & { readonly language?: string }): Promise<OutgoingMail> {
   const sent: OutgoingMail[] = [];
@@ -595,11 +619,11 @@ describe('marketing mail', () => {
 describe('the registry of every mail (email texts plan PR 0.1)', () => {
   // `MailMessage.mail` takes only a registered id, so a mail that is sent and not in the registry
   // does not compile. Here the other way round: every registered mail is composed by its module.
-  const composed = new Set<string>(SAMPLES.map((sample) => sample.mail));
   const ids = Object.keys(MAILS) as RegisteredMailId[];
 
   it('lists exactly the mails that the modules compose', () => {
     // The alert's text is the event's own (security/domain), so it has no sample here.
+    const composed = new Set<string>(SAMPLES.map((sample) => sample.mail));
     const outside = Object.keys(OUTSIDE_MAILS).filter((id) => id !== 'security.alert');
     expect([...composed].sort()).toEqual([...ids, ...outside].sort());
   });
@@ -648,57 +672,55 @@ describe('Mondapac email standard v1.0 over every platform mail', () => {
     expect(new Set(SAMPLES.map((sample) => sample.family))).toEqual(new Set(MAIL_FAMILIES));
   });
 
-  it.each(SAMPLES.map((sample) => [sample.name, sample] as const))(
-    '%s follows the skeleton, copy and technical rules',
-    async (_name, sample) => {
-      const mail = await layOut(sample);
-      const html = mail.html!;
-      const preview = process.env['EMAIL_PREVIEW_DIR'];
-      if (preview !== undefined) {
-        mkdirSync(preview, { recursive: true });
-        writeFileSync(join(preview, `${sample.name}.html`), html);
-        writeFileSync(join(preview, `${sample.name}.txt`), mail.text);
-      }
+  it.each(LISTED)('%s follows the skeleton, copy and technical rules', async (_name, compose) => {
+    const sample = await compose();
+    const mail = await layOut(sample);
+    const html = mail.html!;
+    const preview = process.env['EMAIL_PREVIEW_DIR'];
+    if (preview !== undefined) {
+      mkdirSync(preview, { recursive: true });
+      writeFileSync(join(preview, `${sample.name}.html`), html);
+      writeFileSync(join(preview, `${sample.name}.txt`), mail.text);
+    }
 
-      // Section 7: the plain text is the platform text inside the MONDAPAC frame.
-      expect(mail.text.startsWith(`MONDAPAC\n${'-'.repeat(44)}\n\n`)).toBe(true);
-      expect(mail.text).toContain(sample.text.split('\n')[0]!);
-      expect(mail.text).toContain('support@mondapac.com.au');
+    // Section 7: the plain text is the platform text inside the MONDAPAC frame.
+    expect(mail.text.startsWith(`MONDAPAC\n${'-'.repeat(44)}\n\n`)).toBe(true);
+    expect(mail.text).toContain(sample.text.split('\n')[0]!);
+    expect(mail.text).toContain('support@mondapac.com.au');
 
-      // S1 to S4: top bar, header logo, the family's pill, the heading.
-      expect(html).toContain('height:6px;background:#FE7002');
-      expect(html).toContain(
-        'logo-horizontal-fullcolour@2x.png" width="160" height="28" alt="Mondapac"',
-      );
-      // Section 3: the pill names the family, or a marketing mail's topic.
-      const pill =
-        sample.marketingTopic === undefined
-          ? EMAIL_FAMILY[sample.family].label
-          : MARKETING_TOPIC_LABEL[sample.marketingTopic];
-      expect(html).toContain(`>${pill}</span>`);
-      expect((html.match(/<h1 /gu) ?? []).length).toBe(1);
-      // S7: at most one primary button (orange fill, navy label, never white on orange).
-      expect((html.match(/bgcolor="#FE7002"/gu) ?? []).length).toBeLessThanOrEqual(1);
-      expect(html).not.toMatch(/background:#FE7002[^"]*color:#FFFFFF/u);
-      // S9: the navy footer with the reverse logo.
-      expect(html).toContain('logo-horizontal-reverse@2x.png" width="120" height="21"');
-      // No hero banner, no illustration, no background image, no SVG, no data URI.
-      expect(html).not.toMatch(/background-image|<svg|data:image|hero/iu);
-      // Section 9: light scheme only, lang and dir, under 100 KB (Gmail clips larger).
-      expect(html).toContain('<meta name="color-scheme" content="light">');
-      expect(html).toMatch(/<html lang="en-AU" dir="ltr">/u);
-      expect(Buffer.byteLength(html)).toBeLessThan(100 * 1024);
-      // Section 5 rule 7: a raw URL is never shown in the HTML, only as a link target.
-      expect(visibleText(html)).not.toMatch(/https?:\/\//u);
-      // Every link of the text is a working button: its page is on the Market's own origins.
-      expect(/https?:\/\//u.test(sample.text)).toBe(/<a href="https?:/u.test(html));
-      // Section 8: the brand is "Mondapac"; no slot is left unfilled.
-      expect(`${mail.subject}\n${mail.text}\n${html}`).not.toContain('MondaPac');
-      expect(visibleText(html)).not.toMatch(/\{[a-zA-Z]+\}/u);
-      // Section 10: a marketing mail carries its one-click unsubscribe; no other mail does.
-      expect(mail.listUnsubscribe !== undefined).toBe(sample.family === 'marketing');
-    },
-  );
+    // S1 to S4: top bar, header logo, the family's pill, the heading.
+    expect(html).toContain('height:6px;background:#FE7002');
+    expect(html).toContain(
+      'logo-horizontal-fullcolour@2x.png" width="160" height="28" alt="Mondapac"',
+    );
+    // Section 3: the pill names the family, or a marketing mail's topic.
+    const pill =
+      sample.marketingTopic === undefined
+        ? EMAIL_FAMILY[sample.family].label
+        : MARKETING_TOPIC_LABEL[sample.marketingTopic];
+    expect(html).toContain(`>${pill}</span>`);
+    expect((html.match(/<h1 /gu) ?? []).length).toBe(1);
+    // S7: at most one primary button (orange fill, navy label, never white on orange).
+    expect((html.match(/bgcolor="#FE7002"/gu) ?? []).length).toBeLessThanOrEqual(1);
+    expect(html).not.toMatch(/background:#FE7002[^"]*color:#FFFFFF/u);
+    // S9: the navy footer with the reverse logo.
+    expect(html).toContain('logo-horizontal-reverse@2x.png" width="120" height="21"');
+    // No hero banner, no illustration, no background image, no SVG, no data URI.
+    expect(html).not.toMatch(/background-image|<svg|data:image|hero/iu);
+    // Section 9: light scheme only, lang and dir, under 100 KB (Gmail clips larger).
+    expect(html).toContain('<meta name="color-scheme" content="light">');
+    expect(html).toMatch(/<html lang="en-AU" dir="ltr">/u);
+    expect(Buffer.byteLength(html)).toBeLessThan(100 * 1024);
+    // Section 5 rule 7: a raw URL is never shown in the HTML, only as a link target.
+    expect(visibleText(html)).not.toMatch(/https?:\/\//u);
+    // Every link of the text is a working button: its page is on the Market's own origins.
+    expect(/https?:\/\//u.test(sample.text)).toBe(/<a href="https?:/u.test(html));
+    // Section 8: the brand is "Mondapac"; no slot is left unfilled.
+    expect(`${mail.subject}\n${mail.text}\n${html}`).not.toContain('MondaPac');
+    expect(visibleText(html)).not.toMatch(/\{[a-zA-Z]+\}/u);
+    // Section 10: a marketing mail carries its one-click unsubscribe; no other mail does.
+    expect(mail.listUnsubscribe !== undefined).toBe(sample.family === 'marketing');
+  });
 });
 
 describe('the email standard stays the only way a mail is built', () => {

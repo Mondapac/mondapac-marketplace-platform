@@ -18,7 +18,9 @@ language and the Market's code (`en` + `AU` -> `en-AU`, `marketIntlLocale`).
 
 - `en/identity.json`: the mails of identity slice 3 (`ux.md` 5, E1 and E12).
   `identity.mail.common.footer` is marked (L) in `ux.md`: legal wording is pending and this text
-  is a placeholder.
+  is a placeholder. The mails to customers are not in the English file: their words are the parts in
+  `apps/api/src/platform/mail/texts/parts/account-mails.ts` (docs/modules/notifications/mail-texts.md).
+  A catalogue of another language holds a text for each of those parts too.
 - `en/assistant.json`: the buyer assistant's quick prompts (`assistant.quick-prompt.1` to `.6`,
   at most 80 characters each), the buttons under the widget's welcome text. Draft copy for Reza.
 - The reviewer notice (`ux.md` E3, identity design 8.7) uses `identity.mail.reviewer-notice.admin.*`

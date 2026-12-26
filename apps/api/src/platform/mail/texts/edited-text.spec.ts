@@ -3,6 +3,7 @@ import {
   checkEditedText,
   defaultFingerprint,
   defaultMailTexts,
+  EDITABLE_MAIL_IDS,
   MAX_PART_LENGTH,
   MAX_SUBJECT_LENGTH,
   type EditedMailText,
@@ -185,6 +186,54 @@ describe('an edited mail text', () => {
     for (const [mail] of viewOnly) {
       expect(codesOf(mail, unchanged(SHIPPED))).toEqual([['mail.view-only', undefined]]);
     }
+  });
+
+  // Owner decision (design v3): only a sentence that explains is open. A part that joins this list
+  // is a warning that somebody with an admin's account could reword.
+  it('opens only these words of the account mails of a customer, and fixes their paragraphs', () => {
+    const accountMails = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter((id) =>
+      id.startsWith('identity.mail.'),
+    );
+    const open = accountMails.map((id) => [id, Object.keys(unchanged(id).texts)]);
+    expect(Object.fromEntries(open)).toEqual({
+      'identity.mail.confirm-email.customer': ['subject', 'heading'],
+      'identity.mail.existing-account.customer': ['subject', 'heading', 'help'],
+      'identity.mail.sign-in-code.customer': [],
+      'identity.mail.credit-confirmation-code.customer': [],
+      'identity.mail.reset-password.customer': ['sessions'],
+      'identity.mail.password-changed.customer': ['sessions'],
+      'identity.mail.confirm-email-change.customer': ['sessions'],
+      'identity.mail.email-change-requested.customer': ['until-then'],
+      'identity.mail.email-changed.customer': ['sessions'],
+    });
+    for (const id of accountMails) {
+      const edit = unchanged(id);
+      const after = TYPED_MAILS[id].parts.find(({ type }) => type === 'paragraph')?.id ?? 'body';
+      expect(codesOf(id, { ...edit, added: [{ id: 'added-1', after, text: 'Call us.' }] })).toEqual(
+        [['paragraph.not-allowed', 'added-1']],
+      );
+      for (const { id: partId, lock } of TYPED_MAILS[id].parts) {
+        expect(codesOf(id, { ...edit, removed: [partId] })).toContainEqual([
+          'part.not-removable',
+          partId,
+        ]);
+        if (lock !== null) {
+          expect(codesOf(id, withTexts(id, { [partId]: 'Other words' }))).toEqual([
+            ['part.locked', partId],
+          ]);
+        }
+      }
+    }
+  });
+
+  it('offers no mail without an open part for editing', () => {
+    const closed = (Object.keys(TYPED_MAILS) as TypedMailId[]).filter(
+      (id) => !EDITABLE_MAIL_IDS.includes(id),
+    );
+    expect(closed).toEqual([
+      'identity.mail.sign-in-code.customer',
+      'identity.mail.credit-confirmation-code.customer',
+    ]);
   });
 
   it('has a fingerprint that follows the words of the default', () => {

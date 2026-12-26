@@ -1,4 +1,5 @@
 import type { MarketContext, Population, Temporal } from '@mondapac/shared-kernel';
+import type { MailDocument } from '../../../../platform/mail/layout/mail-document';
 import type { RegisteredMailId } from '../../../../platform/mail/texts/mail-registry';
 
 /**
@@ -216,13 +217,16 @@ export function identityMailFamily(mail: IdentityMail): IdentityMailFamily {
 
 /**
  * A rendered mail: the composed plain text (identity design 9; HF13). The mail transport lays it
- * out by the email standard and escapes every value it puts in the HTML part.
+ * out by the email standard and escapes every value it puts in the HTML part. A sender passes it on
+ * whole, so that the transport also gets the document.
  */
 export interface ComposedMail {
   /** Which mail it is, in the registry of all mails. */
   readonly mail: RegisteredMailId;
   readonly subject: string;
   readonly text: string;
+  /** The mail as typed parts; absent for a mail without parts yet. */
+  readonly document?: MailDocument;
   readonly family: IdentityMailFamily;
 }
 
@@ -230,9 +234,10 @@ export interface ComposedMail {
  * Renders a mail of `identity` (identity design 9, translation keys `identity.mail.<template>`):
  * named placeholders, no ICU, the lifetime as a duration so no zone is needed (ADR-0005
  * decision 3). Throws when the Market's locale has no catalogue, which the module checks at boot.
+ * Reads the edited texts in force (ADR-0075), so it is called outside a unit of work.
  */
 export interface IdentityMailComposer {
-  compose(market: MarketContext, mail: IdentityMail): ComposedMail;
+  compose(market: MarketContext, mail: IdentityMail): Promise<ComposedMail>;
 }
 
 /** Nest token of the {@link IdentityMailComposer}. */

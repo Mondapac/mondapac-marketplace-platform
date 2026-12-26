@@ -89,19 +89,16 @@ export class SendSecondFactorMail extends UseCase<
     const account = loaded.value;
 
     if (account !== null && mailed) {
-      const composed = this.deps.composer.compose(market, {
+      const composed = await this.deps.composer.compose(market, {
         template: 'second-factor-changed',
         population: account.state.population,
         change,
         changedAt: input.occurredAt,
       });
       await this.deps.transport.send({
-        mail: composed.mail,
+        ...composed,
         to: account.state.email.typed,
         from: this.deps.policy.mailSender(market),
-        subject: composed.subject,
-        text: composed.text,
-        family: composed.family,
         marketId: market.marketId,
       });
     }

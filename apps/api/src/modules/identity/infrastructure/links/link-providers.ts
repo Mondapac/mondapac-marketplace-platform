@@ -1,5 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
+import {
+  MAIL_TEXTS,
+  type MailTextsReader,
+} from '../../../../platform/mail/texts/mail-texts-in-force';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../../platform/persistence/prisma.service';
 import {
@@ -45,8 +49,11 @@ export const linkProviders: readonly FactoryProvider[] = [
   },
   {
     provide: IDENTITY_MAIL_COMPOSER,
-    inject: [MarketRegistry, LocaleCatalogues],
-    useFactory: (markets: MarketRegistry, catalogues: LocaleCatalogues): IdentityMailComposer =>
-      new CatalogueMailComposer(markets, catalogues),
+    inject: [MarketRegistry, LocaleCatalogues, MAIL_TEXTS],
+    useFactory: (
+      markets: MarketRegistry,
+      catalogues: LocaleCatalogues,
+      mailTexts: MailTextsReader,
+    ): IdentityMailComposer => new CatalogueMailComposer(markets, catalogues, mailTexts),
   },
 ];

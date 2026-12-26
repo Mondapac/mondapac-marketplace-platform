@@ -190,8 +190,10 @@ const pinned = async (message: MailMessage) => {
   };
 };
 
-it('covers every mail with typed parts', () => {
-  expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(new Set(Object.keys(TYPED_MAILS)));
+it('covers every mail of notifications with typed parts', () => {
+  expect(new Set(ENGLISH.map(([, { mail }]) => mail))).toEqual(
+    new Set(Object.keys(TYPED_MAILS).filter((id) => id.startsWith('notifications.'))),
+  );
 });
 
 describe.each(ENGLISH)('%s in English', (_name, mail) => {

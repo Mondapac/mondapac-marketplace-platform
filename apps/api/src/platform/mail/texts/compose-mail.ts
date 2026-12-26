@@ -5,7 +5,7 @@ import type { MailPart, MailTexts, TextPart, ValuePart } from './mail-parts';
 // the document the layout shows. Pure. What a part looks like comes from its type; no word of a text
 // is ever read for it, so a translated mail is laid out like the English one.
 
-/** Texts of a language by translation key (`<mail id>.<part id>`). */
+/** Texts of a language by translation key ({@link partKey}). */
 export type PartTexts = Readonly<Record<string, string>>;
 
 export interface ComposedParts {
@@ -17,8 +17,12 @@ export interface ComposedParts {
   readonly translated: boolean;
 }
 
-/** The translation key of a part. */
-export const partKey = (mailId: string, part: MailPart): string => `${mailId}.${part.id}`;
+/** What the translation keys of a mail start with: two states of a mail never share a text. */
+export const mailKey = (mailId: string, stateId: string | null): string =>
+  stateId === null ? mailId : `${mailId}.${stateId}`;
+
+/** The translation key of a part; `mail` is the mail's {@link mailKey}. */
+export const partKey = (mail: string, part: MailPart): string => part.key ?? `${mail}.${part.id}`;
 
 export const isValuePart = (part: MailPart): part is ValuePart => 'value' in part;
 
@@ -34,6 +38,11 @@ const fillSlots = (part: MailPart, text: string, values: Readonly<Record<string,
       ? values[name]!
       : slot,
   );
+
+/** An optional text without the value it is about; a value that was forgotten in any other stays visible. */
+const isLeftOut = (part: TextPart, values: Readonly<Record<string, string>>): boolean =>
+  part.optional === true &&
+  (part.slots?.required ?? []).some((name) => !Object.hasOwn(values, name) || values[name] === '');
 
 /** Whether an edited or translated text has only slots its part may use, and each one it must have. */
 export function keepsSlots({ slots }: MailPart, text: string): boolean {
@@ -78,19 +87,21 @@ function plainOf(entry: Filled, next: Filled | undefined): string {
   if (!('value' in entry)) return entry.text;
   const { part, text, value } = entry;
   if (part.type === 'items') return `${text}:\n${value}`;
-  if (part.type === 'code') return `${text}:\n${value}`;
+  if (part.type === 'code') return part.apart ? `${text}\n\n${value}` : `${text}:\n${value}`;
   if (part.type !== 'button' || part.inline === true) return `${text}: ${value}`;
   const note = noteOf(next, 'button-note');
   return `${text}${note === null ? '' : ` (${note.text})`}:\n${value}`;
 }
 
-const SEPARATOR = { line: '\n', space: ' ' } as const;
+/** Between two texts of one line: a full stop of a script without spaces takes none after it. */
+const spaceAfter = (text: string): string => (/[。！？]$/u.test(text) ? '' : ' ');
 
 function plainTextOf(entries: readonly Filled[]): string {
   let text = '';
   entries.forEach((entry, index) => {
     if (entry.part.type === 'subject' || entry.part.type === 'button-note') return;
-    if (text !== '') text += entry.part.gap === undefined ? '\n\n' : SEPARATOR[entry.part.gap];
+    const { gap } = entry.part;
+    if (text !== '') text += gap === undefined ? '\n\n' : gap === 'line' ? '\n' : spaceAfter(text);
     text += plainOf(entry, entries[index + 1]);
   });
   return `${text}\n`;
@@ -106,6 +117,19 @@ const itemOf = (line: string): { readonly name: string; readonly quantity?: stri
     : { name: match[1]!, quantity: match[2]! };
 };
 
+/** Adds a paragraph, or goes on with the one before it when the part stands in the same line. */
+function pushParagraph(blocks: MailBlock[], text: string, gap: MailPart['gap']): void {
+  const last = blocks.at(-1);
+  if (gap === 'space' && last?.kind === 'paragraph') {
+    blocks[blocks.length - 1] = {
+      kind: 'paragraph',
+      text: `${last.text}${spaceAfter(last.text)}${text}`,
+    };
+  } else {
+    blocks.push({ kind: 'paragraph', text });
+  }
+}
+
 const capitalised = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The full stop of a script, for a note that stands in brackets in the plain text. */
@@ -119,9 +143,13 @@ function asSentence(text: string): string {
   return `${capitalised(text)}${stop}`;
 }
 
-/** The hidden preview line: the first sentence of the first paragraph, without its greeting. */
+/**
+ * The hidden preview line: the first sentence of the first paragraph, without its greeting, or the
+ * text above a code. Never the code.
+ */
 function previewOf(lead: Filled | undefined, heading: string): string {
   if (lead === undefined) return heading;
+  if (lead.part.type === 'code') return asSentence(lead.text.replace(/\s*[:：]$/u, ''));
   const first = lead.text.split(/(?<=[.!?؟।])\s+(?!\p{Ll})|(?<=[。！？])/u)[0]!;
   const greeting = 'greeting' in lead.part && lead.part.greeting === true;
   return capitalised(greeting ? first.replace(/^[^:：]{1,24}[:：]\s*/u, '') : first);
@@ -139,7 +167,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
       const { text } = entry;
       switch (entry.part.type) {
         case 'paragraph':
-          blocks.push({ kind: 'paragraph', text });
+          pushParagraph(blocks, text, entry.part.gap);
           break;
         case 'info':
         case 'security':
@@ -185,7 +213,10 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
         break;
       }
       case 'code':
-        blocks.push({ kind: 'paragraph', text: `${label}:` }, { kind: 'code', code: value });
+        blocks.push(
+          { kind: 'paragraph', text: entry.part.apart ? label : `${label}:` },
+          { kind: 'code', code: value },
+        );
         break;
       case 'button': {
         const note = noteOf(next, 'button-note');
@@ -199,7 +230,7 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
     family: texts.family,
     heading,
     preheader: previewOf(
-      entries.find(({ part }) => part.type === 'paragraph'),
+      entries.find(({ part }) => part.type === 'paragraph' || part.type === 'code'),
       heading,
     ),
     blocks,
@@ -213,7 +244,8 @@ function documentOf(texts: MailTexts, entries: readonly Filled[], subject: strin
 
 /**
  * Composes a mail. `values` fills the slots of the texts and of the value parts; an optional part
- * whose slot has no value is left out. `translated` is used only when it has every part.
+ * without its value is left out. `translated` is used only when it has every part. `mailId` is
+ * the mail's {@link mailKey}.
  */
 export function composeMail(
   mailId: string,
@@ -224,7 +256,7 @@ export function composeMail(
   const own = translatedTexts(mailId, texts.parts, translated);
   const entries = texts.parts.flatMap((part, index): Filled[] => {
     const text = fillSlots(part, own?.[index] ?? part.text, values);
-    if (!isValuePart(part)) return [{ part, text }];
+    if (!isValuePart(part)) return isLeftOut(part, values) ? [] : [{ part, text }];
     const value = Object.hasOwn(values, part.value) ? values[part.value]! : '';
     if (value === '' && part.optional === true) return [];
     // A value that was forgotten stays visible, so a test catches it.

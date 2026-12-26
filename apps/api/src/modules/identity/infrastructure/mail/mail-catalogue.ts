@@ -1,6 +1,15 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
-import { registeredMailId } from '../../../../platform/mail/texts/mail-registry';
+import { composeInForce } from '../../../../platform/mail/texts/compose-in-force';
+import { isValuePart, keepsSlots, partKey } from '../../../../platform/mail/texts/compose-mail';
+import type { MailPart, MailTexts } from '../../../../platform/mail/texts/mail-parts';
+import {
+  registeredMailId,
+  TYPED_MAILS,
+  type RegisteredMailId,
+  type TypedMailId,
+} from '../../../../platform/mail/texts/mail-registry';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../../platform/market-config/market-config';
 import {
@@ -8,18 +17,14 @@ import {
   type ComposedMail,
   type IdentityMail,
   type IdentityMailComposer,
+  type IdentityMailFamily,
 } from '../../application/ports/identity-mails';
 
-/** Every key the `identity` catalogue of a Market's default locale must hold. */
+/**
+ * The keys of the mails without typed parts and of the texts that mails share: every `identity`
+ * catalogue holds them.
+ */
 export const MAIL_KEYS = [
-  'identity.mail.confirm-email.customer.subject',
-  'identity.mail.confirm-email.customer.heading',
-  'identity.mail.confirm-email.customer.body',
-  'identity.mail.confirm-email.customer.action',
-  'identity.mail.existing-account.customer.subject',
-  'identity.mail.existing-account.customer.heading',
-  'identity.mail.existing-account.customer.body',
-  'identity.mail.existing-account.customer.action',
   'identity.mail.confirm-email.seller.subject',
   'identity.mail.confirm-email.seller.heading',
   'identity.mail.confirm-email.seller.body',
@@ -34,17 +39,10 @@ export const MAIL_KEYS = [
   'identity.mail.welcome.seller.body.no-approval',
   'identity.mail.welcome.seller.action',
   'identity.mail.welcome.seller.action.no-approval',
-  'identity.mail.reset-password.customer.subject',
-  'identity.mail.reset-password.customer.heading',
-  'identity.mail.reset-password.customer.body',
-  'identity.mail.reset-password.customer.action',
   'identity.mail.reset-password.seller.subject',
   'identity.mail.reset-password.seller.heading',
   'identity.mail.reset-password.seller.body',
   'identity.mail.reset-password.seller.action',
-  'identity.mail.password-changed.customer.subject',
-  'identity.mail.password-changed.customer.heading',
-  'identity.mail.password-changed.customer.body',
   'identity.mail.password-changed.seller.subject',
   'identity.mail.password-changed.seller.heading',
   'identity.mail.password-changed.seller.body',
@@ -118,27 +116,6 @@ export const MAIL_KEYS = [
   'identity.mail.seller-reinstated.seller.heading',
   'identity.mail.seller-reinstated.seller.body',
   'identity.mail.seller-reinstated.seller.action',
-  'identity.mail.confirm-email-change.customer.subject',
-  'identity.mail.confirm-email-change.customer.heading',
-  'identity.mail.confirm-email-change.customer.body',
-  'identity.mail.confirm-email-change.customer.action',
-  'identity.mail.email-change-requested.customer.subject',
-  'identity.mail.email-change-requested.customer.heading',
-  'identity.mail.email-change-requested.customer.body',
-  'identity.mail.email-changed.customer.subject',
-  'identity.mail.email-changed.customer.heading',
-  'identity.mail.email-changed.customer.body',
-  'identity.mail.sign-in-code.customer.subject',
-  'identity.mail.sign-in-code.customer.heading',
-  'identity.mail.sign-in-code.customer.body',
-  'identity.mail.sign-in-code.customer.details',
-  'identity.mail.credit-confirmation-code.customer.subject',
-  'identity.mail.credit-confirmation-code.customer.heading',
-  'identity.mail.credit-confirmation-code.customer.body',
-  'identity.mail.credit-confirmation-code.customer.details',
-  'identity.mail.common.contact-support',
-  'identity.mail.common.credit-locked',
-  'identity.mail.common.account-line.customer',
   'identity.mail.common.account-line.seller',
   'identity.mail.common.account-line.admin',
   'identity.mail.common.account-line.agent',
@@ -148,6 +125,27 @@ export const MAIL_KEYS = [
 ] as const;
 export type MailKey = (typeof MAIL_KEYS)[number];
 export type MailCatalogue = Readonly<Record<MailKey, string>>;
+
+/** The language of the texts in the code: the parts of a mail are not in this catalogue again. */
+const CODE_LANGUAGE = 'en';
+
+/** The mails of `identity` with typed parts (docs/modules/notifications/mail-texts.md). */
+const TYPED: readonly (readonly [string, MailTexts])[] = Object.entries(TYPED_MAILS).filter(
+  ([id]) => id.startsWith('identity.mail.'),
+);
+
+const isTypedMail = (id: RegisteredMailId): id is TypedMailId => Object.hasOwn(TYPED_MAILS, id);
+
+/** Every key the `identity` catalogue of a language must hold. */
+export const mailKeysOf = (locale: string): readonly string[] =>
+  locale === CODE_LANGUAGE
+    ? MAIL_KEYS
+    : [
+        ...new Set([
+          ...MAIL_KEYS,
+          ...TYPED.flatMap(([id, { parts }]) => parts.map((part) => partKey(id, part))),
+        ]),
+      ];
 
 /** A hosted Market whose default locale lacks a mail text: refused at boot. */
 export class MissingMailCatalogueError extends Error {
@@ -171,6 +169,20 @@ export class ReasonInSubjectError extends Error {
     super(
       `identity's ${locale} catalogue, the default locale of Market ${marketId}, puts {reason} ` +
         `in ${keys.join(', ')}: a subject never holds the reason`,
+    );
+  }
+}
+
+/**
+ * A hosted Market's catalogue with a part whose slots are not the ones the part may and must have:
+ * refused at boot, because such a mail would go out in English.
+ */
+export class MailPartSlotsError extends Error {
+  override readonly name = 'MailPartSlotsError';
+  constructor(marketId: string, locale: string, keys: readonly string[]) {
+    super(
+      `identity's ${locale} catalogue, the default locale of Market ${marketId}, has other slots ` +
+        `than the mail allows in ${keys.join(', ')}`,
     );
   }
 }
@@ -200,15 +212,17 @@ export class CatalogueMailComposer implements IdentityMailComposer {
   constructor(
     private readonly markets: MarketRegistry,
     catalogues: LocaleCatalogues,
+    private readonly mailTexts: MailTextsReader,
   ) {
     for (const marketId of markets.hostedMarketIds()) {
       const locale = markets.get(marketId).defaultLocale;
       const messages = catalogues.messages('identity', locale);
-      const missing = MAIL_KEYS.filter((key) => messages?.[key] === undefined);
+      const keys = mailKeysOf(locale);
+      const missing = keys.filter((key) => messages?.[key] === undefined);
       if (messages === null || missing.length > 0) {
         throw new MissingMailCatalogueError(marketId, locale, missing);
       }
-      const reasonInSubject = MAIL_KEYS.filter(
+      const reasonInSubject = keys.filter(
         (key) =>
           key.endsWith('.subject') &&
           (messages[key]!.includes('{reason}') || messages[key]!.includes('{code}')),
@@ -216,79 +230,124 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       if (reasonInSubject.length > 0) {
         throw new ReasonInSubjectError(marketId, locale, reasonInSubject);
       }
+      const misfits = TYPED.flatMap(([id, { parts }]) =>
+        parts.flatMap((part) => {
+          const key = partKey(id, part);
+          return keepsSlots(part, messages[key] ?? part.text) ? [] : [key];
+        }),
+      );
+      if (misfits.length > 0) throw new MailPartSlotsError(marketId, locale, [...new Set(misfits)]);
       this.#byMarket.set(marketId, messages);
     }
   }
 
-  compose(market: MarketContext, mail: IdentityMail): ComposedMail {
-    // The catalogue is keyed by the language; dates and numbers are formatted with the Market's
-    // region tag (ADR-0057 decision 3).
+  async compose(market: MarketContext, mail: IdentityMail): Promise<ComposedMail> {
+    // Dates and numbers are formatted with the Market's region tag (ADR-0057 decision 3).
     const locale = marketIntlLocale(this.markets.get(market.marketId));
-    const catalogue = this.catalogueOf(market.marketId);
     const prefix = `identity.mail.${mail.template}.${mail.population}`;
+    const id = registeredMailId(prefix);
+    if (id === null) {
+      throw new Error(
+        `identity has no mail ${mail.template} for the ${mail.population} population`,
+      );
+    }
+    const values = this.valuesOf(market, locale, mail);
+    return isTypedMail(id)
+      ? this.composeTyped(market, id, values)
+      : this.composePlain(market, id, mail, values);
+  }
+
+  /**
+   * A mail with typed parts: the words an admin put in force, or the default ones in the Market's
+   * language (ADR-0075).
+   */
+  private async composeTyped(
+    market: MarketContext,
+    id: TypedMailId,
+    values: Readonly<Record<string, string>>,
+  ): Promise<ComposedMail> {
+    for (const part of TYPED_MAILS[id].parts as readonly MailPart[]) {
+      const needed = isValuePart(part) ? [part.value] : (part.slots?.required ?? []);
+      const without = needed.filter((slot) => !Object.hasOwn(values, slot));
+      if (without.length > 0 && part.optional !== true) {
+        throw new Error(`mail placeholder {${without.join('}, {')}} has no value`);
+      }
+    }
+    const { defaultLocale } = this.markets.get(market.marketId);
+    const composed = composeInForce(
+      id,
+      null,
+      values,
+      defaultLocale === CODE_LANGUAGE ? undefined : this.catalogueOf(market.marketId),
+      await this.mailTexts.inForce(market),
+    );
+    const { code } = values;
+    if (code !== undefined && composed.subject.includes(code)) {
+      throw new Error('a code mail puts the code in its subject');
+    }
+    const { subject, text, document } = composed;
+    return { mail: id, subject, text, document, family: composed.family as IdentityMailFamily };
+  }
+
+  /** What the texts of a mail may be filled with. */
+  private valuesOf(
+    market: MarketContext,
+    locale: string,
+    mail: IdentityMail,
+  ): Readonly<Record<string, string>> {
+    // When something happened (`ux.md` 3.4): in the Market's zone, the fallback of ADR-0005, since
+    // an account has no zone of its own; the zone's name is written with the time.
+    const time = (instant: Temporal.Instant) =>
+      formatInstant(locale, this.markets.get(market.marketId).timezone, instant);
+    const values: Record<string, string> = {};
+    if ('url' in mail) values['url'] = mail.url;
+    if ('code' in mail) values['code'] = mail.code;
+    if ('lifetimeMinutes' in mail) {
+      values['duration'] = formatDuration(locale, mail.lifetimeMinutes);
+    }
+    if ('changedAt' in mail) values['time'] = time(mail.changedAt);
+    if ('requestedAt' in mail) values['time'] = time(mail.requestedAt);
+    // The new address, masked by code (Hassan R9): never the full address, in any mail.
+    if ('maskedEmail' in mail) values['address'] = mail.maskedEmail;
+    // E5 and E6 quote the admin's reason (`ux.md` 3.4): text the domain checked (no control or
+    // bidi character), filled into a plain-text body only, never the subject.
+    if ('reason' in mail) values['reason'] = mail.reason;
+    // These changes lock the customer's store credit (marketing 3.1e), where it can be spent at all.
+    if (
+      mail.population === 'customer' &&
+      (mail.template === 'password-changed' || mail.template === 'email-changed')
+    ) {
+      const creditLock = this.creditLockMinutes(market);
+      if (creditLock !== null) values['duration'] = formatDuration(locale, creditLock);
+    }
+    return values;
+  }
+
+  /** A mail without typed parts: its texts come from the catalogue of the Market's default locale. */
+  private composePlain(
+    market: MarketContext,
+    id: RegisteredMailId,
+    mail: IdentityMail,
+    values: Readonly<Record<string, string>>,
+  ): ComposedMail {
+    const catalogue = this.catalogueOf(market.marketId);
+    const line = (name: MailKey): string =>
+      catalogue[name].replace(PLACEHOLDER, (_match, slot: string) => {
+        const value = values[slot];
+        if (value === undefined) throw new Error(`mail placeholder {${slot}} has no value`);
+        return value;
+      });
     const key = (suffix: string): MailKey => {
-      const name = `${prefix}.${suffix}`;
+      const name = `${id}.${suffix}`;
       if (!(MAIL_KEYS as readonly string[]).includes(name)) {
-        throw new Error(
-          `identity has no mail ${mail.template} for the ${mail.population} population`,
-        );
+        throw new Error(`identity has no text ${name}`);
       }
       return name as MailKey;
     };
-    const id = registeredMailId(prefix);
-    if (id === null) throw new Error(`${prefix} is not in the registry of mails`);
-    const values: Record<string, string> = {};
-    if (mail.template === 'sign-in-code' || mail.template === 'credit-confirmation-code') {
-      return this.composeCode(market, locale, mail);
-    }
-    if (
-      mail.template === 'confirm-email' ||
-      mail.template === 'reset-password' ||
-      mail.template === 'enrol-second-factor' ||
-      mail.template === 'confirm-second-factor-reset' ||
-      mail.template === 'confirm-email-change' ||
-      mail.template === 'invitation' ||
-      mail.template === 'staff-invitation'
-    ) {
-      values['duration'] = formatDuration(locale, mail.lifetimeMinutes);
-    }
-    const emailChangeNotice =
-      mail.template === 'email-change-requested' || mail.template === 'email-changed';
     const notice =
       mail.template === 'password-changed' ||
       mail.template === 'second-factor-changed' ||
-      mail.template === 'other-sessions-signed-out' ||
-      emailChangeNotice;
-    // The new address, masked by code (Hassan R9): never the full address, in any mail.
-    if (emailChangeNotice) values['address'] = mail.maskedEmail;
-    // E5 and E6 quote the admin's reason (`ux.md` 3.4): text the domain checked (no control or
-    // bidi character), filled into a plain-text body only, never the subject.
-    if (mail.template === 'seller-rejected' || mail.template === 'seller-suspended') {
-      values['reason'] = mail.reason;
-    }
-    if (notice) {
-      // A notice says when (`ux.md` 3.4): in the Market's zone, the fallback of ADR-0005, since
-      // an account has no zone of its own; the zone's name is written with the time.
-      const timezone = this.markets.get(market.marketId).timezone;
-      values['time'] = formatInstant(locale, timezone, mail.changedAt);
-    } else if (mail.template !== 'seller-suspended') {
-      values['url'] = (mail as { url: string }).url;
-    }
-    // These changes lock the customer's store credit (marketing 3.1e), where it can be spent at all.
-    const creditLock =
-      mail.population === 'customer' &&
-      (mail.template === 'password-changed' || mail.template === 'email-changed')
-        ? this.creditLockMinutes(market)
-        : null;
-    if (creditLock !== null) values['duration'] = formatDuration(locale, creditLock);
-    const fill = (template: string): string =>
-      template.replace(PLACEHOLDER, (_match, name: string) => {
-        const value = values[name];
-        if (value === undefined) throw new Error(`mail placeholder {${name}} has no value`);
-        return value;
-      });
-    const line = (name: MailKey): string => fill(catalogue[name]);
-
+      mail.template === 'other-sessions-signed-out';
     const accountLine = `identity.mail.common.account-line.${mail.population}`;
     if (!(MAIL_KEYS as readonly string[]).includes(accountLine)) {
       throw new Error(`identity has no account line for the ${mail.population} population`);
@@ -312,14 +371,11 @@ export class CatalogueMailComposer implements IdentityMailComposer {
           ];
     // E3 and the decision mails E4 to E7 answer no request of the reader, so "ignore this" does
     // not fit them (identity design 8.7; `ux.md` 3.4).
-    // The email change notices send the reader to support, not to a reset (Hassan R9).
-    const closing: MailKey[] = emailChangeNotice
-      ? ['identity.mail.common.contact-support']
-      : notice
-        ? ['identity.mail.common.not-you']
-        : mail.template === 'reviewer-notice' || DECISION_MAILS.has(mail.template)
-          ? []
-          : ['identity.mail.common.ignore'];
+    const closing: MailKey[] = notice
+      ? ['identity.mail.common.not-you']
+      : mail.template === 'reviewer-notice' || DECISION_MAILS.has(mail.template)
+        ? []
+        : ['identity.mail.common.ignore'];
     // E4 lists the three next steps as one block, one per line, then says that an approved product
     // still waits for its offer (seller sign-up PR 3.4).
     const nextSteps =
@@ -335,7 +391,6 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       line(key('heading')),
       line(key(body)),
       ...nextSteps,
-      ...(creditLock === null ? [] : [line('identity.mail.common.credit-locked')]),
       ...action,
       line(accountLine as MailKey),
       ...closing.map(line),
@@ -349,50 +404,6 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       text: `${text}\n`,
       family: identityMailFamily(mail),
     };
-  }
-
-  /**
-   * The sign-in code (buyer sign-in phase 1) and the credit confirmation code (marketing 3.1e):
-   * heading, the body with the code and its lifetime, the time of the request, "ignore this" or
-   * "if this wasn't you", the footer. The code is filled into the body only; a subject is shown in
-   * notifications and lists.
-   */
-  private composeCode(
-    market: MarketContext,
-    locale: string,
-    mail: Extract<IdentityMail, { template: 'sign-in-code' | 'credit-confirmation-code' }>,
-  ): ComposedMail {
-    const catalogue = this.catalogueOf(market.marketId);
-    const timezone = this.markets.get(market.marketId).timezone;
-    const values: Record<string, string> = {
-      code: mail.code,
-      duration: formatDuration(locale, mail.lifetimeMinutes),
-      time: formatInstant(locale, timezone, mail.requestedAt),
-    };
-    const line = (name: MailKey): string =>
-      catalogue[name].replace(PLACEHOLDER, (_match, key: string) => {
-        const value = values[key];
-        if (value === undefined) throw new Error(`mail placeholder {${key}} has no value`);
-        return value;
-      });
-    const own = `identity.mail.${mail.template}.customer` as const;
-    const subject = line(`${own}.subject`);
-    if (subject.includes(mail.code)) throw new Error('a code mail puts the code in its subject');
-    const text = [
-      line(`${own}.heading`),
-      line(`${own}.body`),
-      mail.code,
-      line(`${own}.details`),
-      line('identity.mail.common.account-line.customer'),
-      // A confirmation is asked for inside a signed-in session: someone else asking is a warning.
-      line(
-        mail.template === 'sign-in-code'
-          ? 'identity.mail.common.ignore'
-          : 'identity.mail.common.not-you',
-      ),
-      line('identity.mail.common.footer'),
-    ].join('\n\n');
-    return { mail: own, subject, text: `${text}\n`, family: identityMailFamily(mail) };
   }
 
   /** How long a change of the sign-in details locks store credit; null where none can be spent. */

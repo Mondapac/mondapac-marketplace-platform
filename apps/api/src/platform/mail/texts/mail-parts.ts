@@ -37,6 +37,8 @@ export type MailPartLock = 'data' | 'safety' | 'shared' | 'condition';
 interface PartBase {
   /** Unique in the mail; the last piece of its translation key. */
   readonly id: string;
+  /** The whole translation key of a text that several mails share; absent: `<mail id>.<part id>`. */
+  readonly key?: string;
   /** What the panel calls the part. */
   readonly name: string;
   /** The English text. In a value part it is the label; the value never stands in it. */
@@ -45,7 +47,9 @@ interface PartBase {
   readonly lock: MailPartLock | null;
   /**
    * Where the part starts in the plain text: a new paragraph (the default), a new line of the same
-   * paragraph, or the same line after a space. A button's note always stands beside its label.
+   * paragraph, or the same line after a space. A button's note always stands beside its label. A
+   * `paragraph` after a space also goes on in the paragraph before it in the layout, so one of
+   * the two can be locked.
    */
   readonly gap?: 'line' | 'space';
   /** The slots the text may hold, and those it must hold. Absent: none. */
@@ -58,6 +62,8 @@ export interface TextPart extends PartBase {
   readonly greeting?: true;
   /** May be reworded but not left out: a locked part speaks of what it says. */
   readonly keep?: true;
+  /** Left out of the mail when a slot it must hold has no value. */
+  readonly optional?: true;
 }
 
 export interface ValuePart extends PartBase {
@@ -68,6 +74,8 @@ export interface ValuePart extends PartBase {
   readonly optional?: true;
   /** A button on one line of the plain text ("Label: link") instead of the link on its own line. */
   readonly inline?: true;
+  /** A code whose text is a sentence with its own colon: the code is a paragraph under it. */
+  readonly apart?: true;
 }
 
 export type MailPart = TextPart | ValuePart;

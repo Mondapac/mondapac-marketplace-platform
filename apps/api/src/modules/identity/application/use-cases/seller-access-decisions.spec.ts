@@ -18,6 +18,7 @@ import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
 } from '../../../../../test/support/test-config';
+import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { loadLocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
@@ -55,7 +56,11 @@ const PASSWORD = 'correct horse battery staple';
 const REASON = 'Canary reason: the food-safety licence number does not match | twice';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const basePolicy = new MarketConfigIdentityPolicy(markets);
-const composer = new CatalogueMailComposer(markets, loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS));
+const composer = new CatalogueMailComposer(
+  markets,
+  loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
+  NO_EDITED_MAIL_TEXTS,
+);
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
 
 const n12 = (n: number) => String(n).padStart(12, '0');

@@ -1,5 +1,6 @@
 import type { MailFamily } from '../layout/email-tokens';
 import type { MailTexts } from './mail-parts';
+import { MAIL_PARTS as ACCOUNT_MAILS } from './parts/account-mails';
 import { MAIL_PARTS as ORDER_MAILS } from './parts/order-mails';
 import { MAIL_PARTS as REMINDER_MAILS } from './parts/reminder-mails';
 
@@ -44,6 +45,11 @@ export interface MailDefinition {
    * admin's account must not be able to disarm the warnings about it.
    */
   readonly access: 'editable' | 'view-only';
+  /**
+   * `fixed`: an edit neither adds nor leaves out a paragraph, because the mail holds a link that signs
+   * in or speaks of somebody else's attempt. A mail with the topic `security` never does.
+   */
+  readonly paragraphs?: 'fixed';
   /** Absent: the mail always says the same. */
   readonly states?: readonly MailState[];
   /** Null: the mail has no typed parts yet, and its layout is read from its plain text. */
@@ -238,57 +244,80 @@ export const MAILS = {
     sentWhen: 'before a change of the points program that takes something away',
   }),
   // ---- customers: account and security ----
-  'identity.mail.confirm-email.customer': customer({
-    name: 'Confirm email',
-    topic: 'account',
-    sentWhen: 'when a customer signs up with an email and password',
-  }),
-  'identity.mail.existing-account.customer': customer({
-    name: 'Account already exists',
-    topic: 'account',
-    sentWhen: 'when somebody signs up with the email of an existing customer account',
-  }),
-  'identity.mail.sign-in-code.customer': customer({
-    name: 'Sign-in code',
-    topic: 'security',
-    family: 'security',
-    sentWhen: 'when a customer asks for a sign-in code',
-  }),
-  'identity.mail.credit-confirmation-code.customer': customer({
-    name: 'Store credit code',
-    topic: 'security',
-    family: 'security',
-    sentWhen: 'when a customer has to confirm before spending store credit',
-  }),
-  'identity.mail.reset-password.customer': customer({
-    name: 'Reset password',
-    topic: 'security',
-    family: 'security',
-    sentWhen: 'when a customer asks to reset the password',
-  }),
-  'identity.mail.password-changed.customer': customer({
-    name: 'Password changed',
-    topic: 'security',
-    family: 'security',
-    sentWhen: 'when the password of a customer account was changed',
-  }),
-  'identity.mail.confirm-email-change.customer': customer({
-    name: 'Confirm the new email',
-    topic: 'account',
-    sentWhen: 'to the new address, when a change of the sign-in email was asked for',
-  }),
-  'identity.mail.email-change-requested.customer': customer({
-    name: 'Email change requested',
-    topic: 'security',
-    family: 'security',
-    sentWhen: 'to the current address, when a change of the sign-in email was asked for',
-  }),
-  'identity.mail.email-changed.customer': customer({
-    name: 'Email changed',
-    topic: 'security',
-    family: 'security',
-    sentWhen: 'to the previous address, when the sign-in email was changed',
-  }),
+  'identity.mail.confirm-email.customer': typed(
+    ACCOUNT_MAILS['identity.mail.confirm-email.customer'],
+    {
+      name: 'Confirm email',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a customer signs up with an email and password',
+    },
+  ),
+  'identity.mail.existing-account.customer': typed(
+    ACCOUNT_MAILS['identity.mail.existing-account.customer'],
+    {
+      name: 'Account already exists',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when somebody signs up with the email of an existing customer account',
+    },
+  ),
+  'identity.mail.sign-in-code.customer': typed(
+    ACCOUNT_MAILS['identity.mail.sign-in-code.customer'],
+    {
+      name: 'Sign-in code',
+      topic: 'security',
+      sentWhen: 'when a customer asks for a sign-in code',
+    },
+  ),
+  'identity.mail.credit-confirmation-code.customer': typed(
+    ACCOUNT_MAILS['identity.mail.credit-confirmation-code.customer'],
+    {
+      name: 'Store credit code',
+      topic: 'security',
+      sentWhen: 'when a customer has to confirm before spending store credit',
+    },
+  ),
+  'identity.mail.reset-password.customer': typed(
+    ACCOUNT_MAILS['identity.mail.reset-password.customer'],
+    {
+      name: 'Reset password',
+      topic: 'security',
+      sentWhen: 'when a customer asks to reset the password',
+    },
+  ),
+  'identity.mail.password-changed.customer': typed(
+    ACCOUNT_MAILS['identity.mail.password-changed.customer'],
+    {
+      name: 'Password changed',
+      topic: 'security',
+      sentWhen: 'when the password of a customer account was changed',
+    },
+  ),
+  'identity.mail.confirm-email-change.customer': typed(
+    ACCOUNT_MAILS['identity.mail.confirm-email-change.customer'],
+    {
+      name: 'Confirm the new email',
+      topic: 'security',
+      sentWhen: 'to the new address, when a change of the sign-in email was asked for',
+    },
+  ),
+  'identity.mail.email-change-requested.customer': typed(
+    ACCOUNT_MAILS['identity.mail.email-change-requested.customer'],
+    {
+      name: 'Email change requested',
+      topic: 'security',
+      sentWhen: 'to the current address, when a change of the sign-in email was asked for',
+    },
+  ),
+  'identity.mail.email-changed.customer': typed(
+    ACCOUNT_MAILS['identity.mail.email-changed.customer'],
+    {
+      name: 'Email changed',
+      topic: 'security',
+      sentWhen: 'to the previous address, when the sign-in email was changed',
+    },
+  ),
   // ---- sellers: account and security ----
   'identity.mail.confirm-email.seller': seller({
     name: 'Confirm email',
@@ -616,5 +645,5 @@ export const registeredMailId = (id: string): RegisteredMailId | null =>
   Object.hasOwn(MAILS, id) ? (id as RegisteredMailId) : null;
 
 /** The mails that have typed parts, with them. */
-export const TYPED_MAILS = { ...ORDER_MAILS, ...REMINDER_MAILS } as const;
+export const TYPED_MAILS = { ...ORDER_MAILS, ...REMINDER_MAILS, ...ACCOUNT_MAILS } as const;
 export type TypedMailId = keyof typeof TYPED_MAILS;
