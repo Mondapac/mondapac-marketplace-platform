@@ -1,2 +1,2 @@
 export const useRouter = () => ({ push: () => undefined, replace: () => undefined });
-export const usePathname = () => "/settings/commission-payouts";
+export const usePathname = () => '/settings/commission-payouts';

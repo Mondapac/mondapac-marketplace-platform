@@ -8,6 +8,8 @@ import {
   type MarketCommissionView,
 } from '../market-commission-flow';
 
+export type { MarketCommissionView };
+
 /** `commission-payouts.view-market-commission`: the Market's commission values, their changes and limits (admin). */
 export class ViewMarketCommission extends UseCase<
   Record<string, never>,

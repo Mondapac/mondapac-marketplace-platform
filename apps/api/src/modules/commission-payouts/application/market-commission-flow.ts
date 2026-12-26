@@ -412,12 +412,20 @@ export async function previewMarketCommission(
     );
     if (!read.ok) return read;
     const { change, ownRate, sales } = read.value;
-    const { current: _current, rule: _rule, ...shown } = change;
     // Asked outside the unit: a call into another module.
     const approved = await deps.sellers.approved(context);
     const own = new Set(ownRate);
     return ok({
-      ...shown,
+      setting: change.setting,
+      before: change.before,
+      after: change.after,
+      directions: change.directions,
+      worseForSellers: change.worseForSellers,
+      noticeHours: change.noticeHours,
+      startsAt: change.startsAt,
+      earliestDay: change.earliestDay,
+      tooEarly: change.tooEarly,
+      subject: change.subject,
       currency,
       timeZone,
       sellers:
@@ -426,7 +434,7 @@ export async function previewMarketCommission(
           : {
               all: approved.size,
               touched:
-                shown.setting === 'general-rate'
+                change.setting === 'general-rate'
                   ? [...approved].filter((id) => !own.has(id)).length
                   : approved.size,
             },

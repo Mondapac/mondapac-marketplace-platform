@@ -9,6 +9,8 @@ import {
   type MarketCommissionChangeInput,
 } from '../market-commission-flow';
 
+export type { MarketCommissionPreview };
+
 /** `commission-payouts.preview-market-commission`: what a change would do; stores nothing (protected key). */
 export class PreviewMarketCommission extends UseCase<
   MarketCommissionChangeInput,

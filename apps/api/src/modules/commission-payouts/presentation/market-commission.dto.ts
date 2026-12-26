@@ -1,9 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Money } from '@mondapac/shared-kernel';
-import type {
-  MarketCommissionPreview,
-  MarketCommissionView,
-} from '../application/market-commission-flow';
+import type { MarketCommissionPreview } from '../application/use-cases/preview-market-commission.use-case';
+import type { MarketCommissionView } from '../application/use-cases/view-market-commission.use-case';
 import {
   MARKET_COMMISSION_SETTINGS,
   MAX_REASON_LENGTH,

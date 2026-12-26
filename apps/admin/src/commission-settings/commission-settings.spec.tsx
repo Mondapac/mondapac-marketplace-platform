@@ -258,7 +258,7 @@ describe('a change', () => {
     mount();
     press("Change Seller's exclusive customers");
     expect(dialog().getByText(/customers who join from the start/)).toBeTruthy();
-    expect((dialog().getByLabelText(/^Off the rate/) as HTMLInputElement).value).toBe('50');
+    expect(dialog().getByLabelText<HTMLInputElement>(/^Off the rate/).value).toBe('50');
   });
 
   it('keeps nothing of an outdated page: it offers to read it again', async () => {

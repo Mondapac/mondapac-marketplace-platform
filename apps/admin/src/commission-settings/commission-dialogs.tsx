@@ -163,7 +163,7 @@ export function CommissionChangeDialog({
               inputMode={field.name === 'months' ? 'numeric' : 'decimal'}
               autoComplete="off"
               dir="ltr"
-              value={typed[i]!}
+              value={typed[i]}
               error={
                 tried && values[i] === null
                   ? t('value-invalid', {
