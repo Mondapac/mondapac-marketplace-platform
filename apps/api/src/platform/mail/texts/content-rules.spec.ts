@@ -7,6 +7,7 @@ import {
   mailTextsOf,
   stateIdsOf,
   TYPED_MAILS,
+  type MailWithPartsId,
   type TypedMailId,
 } from './mail-registry';
 
@@ -248,9 +249,93 @@ describe('what an edited mail text may say', () => {
   });
 });
 
-// These rules do not refuse "Pay the review fee", nor words that imitate "The reason from Mondapac", in an open
-// sentence of a seller's account mail. No Market publishes edited texts before they do:
-// FE-20261226-account-mail-content-rules (Hassan, PR 2510). Take this test out together with that work.
+describe('the open sentences of the mails about an account', () => {
+  const said = (mail: MailWithPartsId, state: string | null, text: string, part = 'help') => {
+    const same = defaultEdit(mailTextsOf(mail, state)!);
+    const checked = checkEditedText(mail, state, {
+      ...same,
+      texts: { ...same.texts, [part]: text },
+    });
+    return checked.fits ? [] : checked.problems.map(({ code }) => code);
+  };
+  const SUSPENDED = 'identity.mail.seller-suspended.seller';
+
+  it.each([
+    'Pay the outstanding fee to open your shop again.',
+    'There is a fee. Contact Mondapac support.',
+    'Your deposit is late.',
+    'Have the money ready when you contact Mondapac support.',
+    'Top. Up your account first.',
+  ])('never ask for money: %s', (text) => {
+    expect(said(SUSPENDED, null, text)).toContain('content.payment');
+    expect(said('identity.mail.existing-account.customer', null, text)).toContain(
+      'content.payment',
+    );
+  });
+
+  it.each([
+    'You owe a small amount for the delivery',
+    'Pay the driver when it arrives',
+    'A redelivery fee is waiting',
+  ])('nor does a mail about an order: %s', (text) => {
+    expect(heading(text)).toContain('content.payment');
+  });
+
+  it('lets a mail about an order say that something was paid', () => {
+    expect(heading('Your payment reached us and the courier has your order')).toEqual([]);
+  });
+
+  it.each([
+    'The reason from Mondapac: too many late parcels.',
+    'The réason is that your papers are missing.',
+    'It happened because your papers are missing.',
+    'This is due to late parcels.',
+  ])('give no reason beside the one of the admin: %s', (text) => {
+    expect(said(SUSPENDED, null, text)).toContain('content.reason');
+    expect(said('identity.mail.seller-rejected.seller', null, text)).toContain('content.reason');
+  });
+
+  it.each([
+    ['identity.mail.welcome.seller', 'approval', 'You can sell now.'],
+    ['identity.mail.welcome.seller', 'approval', 'Sign in and start selling.'],
+    ['identity.mail.seller-rejected.seller', null, 'Your shop is approved after all.'],
+    [SUSPENDED, null, 'Your shop is reinstated.'],
+    [SUSPENDED, null, 'You can still take. Orders as before.'],
+  ] as const)('say nothing about a decision: %s (state %s): %s', (mail, state, text) => {
+    expect(said(mail, state, text)).toContain('content.decision');
+  });
+
+  it('announce no decision in the mails about an application', () => {
+    expect(
+      said('sellers.application-receipt', 'first', 'Your application is approved', 'opening'),
+    ).toContain('content.decision');
+  });
+
+  it.each(['.', '...', '-', 'a b', '🎉', '1'])('have words: "%s"', (text) => {
+    expect(said(SUSPENDED, null, text)).toContain('part.blank');
+  });
+
+  it.each([
+    [SUSPENDED, null, 'Do you have questions? Our support team is happy to help.'],
+    [
+      'identity.mail.seller-rejected.seller',
+      null,
+      'Sign in to see your application, or talk to Mondapac support.',
+    ],
+    [
+      'identity.mail.welcome.seller',
+      'approval',
+      'Sign in, tell us about your shop, and submit your application for review.',
+    ],
+    ['identity.mail.seller-approved.seller', null, 'Start with the three steps below.'],
+    ['identity.mail.reviewer-notice.admin', null, 'The review queue shows who is waiting.'],
+  ] as const)('may still be reworded: %s (state %s): %s', (mail, state, text) => {
+    expect(said(mail, state, text)).toEqual([]);
+  });
+});
+
+// No rule here refuses "Your offers now show the badge" in a certificate mail, so no Market publishes
+// edited texts yet: FE-20261226-certificate-mails-badge-words. Take this test out together with that work.
 const marketFiles = readdirSync(SHIPPED_MARKETS).filter((file) => file.endsWith('.json'));
 it.each(marketFiles)('keeps publishing edited texts off in %s', (file) => {
   const config = JSON.parse(readFileSync(join(SHIPPED_MARKETS, file), 'utf8')) as {

@@ -7,6 +7,7 @@ import {
   contentWarnings,
   type ContentProblemCode,
   type ContentWarningCode,
+  type MailKind,
 } from './content-rules';
 import type { MailPart, MailTexts, TextPart } from './mail-parts';
 import {
@@ -97,7 +98,8 @@ export const defaultFingerprint = (texts: MailTexts): string =>
     .digest('hex');
 
 function wordsProblem(part: MailPart, text: string): MailTextProblemCode | null {
-  if (text.trim() === '') return 'part.blank';
+  // A sign alone (".") would take the words away as well.
+  if (!/\p{L}{2}|\{\w+\}/u.test(text)) return 'part.blank';
   const limit = part.type === 'subject' ? MAX_SUBJECT_LENGTH : MAX_PART_LENGTH;
   // Also as the content rules read it: NFKC writes some letters out as up to eighteen.
   if (text.length > limit || text.normalize('NFKC').length > limit) return 'part.too-long';
@@ -225,6 +227,21 @@ function writtenParts(texts: MailTexts, edited: MailTexts) {
   }));
 }
 
+/** The topics of the mails that never speak of money. */
+const WITHOUT_MONEY: readonly MailDefinition['topic'][] = [
+  'account',
+  'certificates',
+  'operations',
+  'products',
+  'security',
+];
+const kindOf = ({ topic }: MailDefinition, { family, parts }: MailTexts): MailKind => ({
+  isMarketing: family === 'marketing',
+  isWithoutMoney: WITHOUT_MONEY.includes(topic),
+  isAboutAccount: topic === 'account' || topic === 'security',
+  hasReason: parts.some(({ lock, slots }) => lock !== null && slots?.allowed.includes('reason')),
+});
+
 /** The text as it is stored: no space around the words, one order. Null when it cannot be read. */
 export function parseEditedText(sent: unknown): EditedMailText | null {
   const parsed = editedText.safeParse(sent);
@@ -288,7 +305,7 @@ export function checkEditedText(
   // Words above the limit are not read: they cost time, and have to be cut first.
   const problems = faults.some(({ code }) => code === 'part.too-long')
     ? faults
-    : [...faults, ...contentProblems(writtenParts(texts, edited), texts.family === 'marketing')];
+    : [...faults, ...contentProblems(writtenParts(texts, edited), kindOf(mail, texts))];
   return problems.length > 0
     ? { fits: false, problems }
     : { fits: true, texts: edited, edit: parsed.data };

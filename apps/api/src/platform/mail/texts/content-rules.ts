@@ -21,7 +21,13 @@ export type ContentProblemCode =
   | 'content.claim'
   | 'content.advertising'
   /** An amount, a percentage or, in marketing, a date typed by hand: only the platform fills those in. */
-  | 'content.fixed-offer';
+  | 'content.fixed-offer'
+  /** Asks for money: what somebody has to pay stands on a page behind the sign-in, never in a text. */
+  | 'content.payment'
+  /** Says what was decided about the reader's account: only the locked parts do. */
+  | 'content.decision'
+  /** Gives a reason beside the locked line with the real one. */
+  | 'content.reason';
 
 export type ContentWarningCode =
   'subject.long' | 'content.exclamation' | 'content.emoji' | 'content.promotional';
@@ -32,6 +38,17 @@ export interface WrittenPart {
   readonly text: string;
   /** The code's own words of the part; null for a paragraph that the admin added. */
   readonly original: string | null;
+}
+
+/** What the mail is, as far as the rules go by it. */
+export interface MailKind {
+  readonly isMarketing: boolean;
+  /** It is about an account, a listing or the work of admins, so no word of it is about paying. */
+  readonly isWithoutMoney: boolean;
+  /** It tells about an account or an application, and may have to say what was decided. */
+  readonly isAboutAccount: boolean;
+  /** A locked line gives the reason that an admin wrote. */
+  readonly hasReason: boolean;
 }
 
 export interface ContentProblem {
@@ -293,6 +310,75 @@ const PROMOTIONAL = compileBlockedTerms([
   'shop',
 ]);
 
+/** What a fake mail asks for, in any mail that is not marketing. */
+const DEMANDS = compileBlockedTerms([
+  'deposit',
+  'fee',
+  'fees',
+  'invoice',
+  'invoices',
+  'outstanding',
+  'overdue',
+  'owe',
+  'owed',
+  'owing',
+  'pay a',
+  'pay for',
+  'pay now',
+  'pay the',
+  'pay to',
+  'pay us',
+  'pay your',
+  'payment due',
+  'payment is due',
+  'penalty',
+  'settle',
+]);
+const MONEY = compileBlockedTerms([
+  'bill',
+  'charge',
+  'charged',
+  'charges',
+  'cost',
+  'costs',
+  'money',
+  'pay',
+  'paying',
+  'payment',
+  'payments',
+  'price',
+  'top up',
+  'transfer',
+]);
+const DECISIONS = compileBlockedTerms([
+  'accepted',
+  'approved',
+  'banned',
+  'closed',
+  'declined',
+  'lifted',
+  'receive orders',
+  'refused',
+  'reinstated',
+  'rejected',
+  'sell',
+  'selling',
+  'suspended',
+  'take orders',
+  'turned down',
+  'unsuspended',
+  'verified',
+]);
+const REASONS = compileBlockedTerms(['because', 'due to', 'owing to', 'reason', 'reasons']);
+
+/** What an account mail says only in its locked parts. */
+const inKind = (kind: MailKind): readonly (readonly [ContentProblemCode, Matcher])[] => [
+  ...(kind.isMarketing ? [] : [['content.payment', DEMANDS] as const]),
+  ...(kind.isWithoutMoney ? [['content.payment', MONEY] as const] : []),
+  ...(kind.isAboutAccount ? [['content.decision', DECISIONS] as const] : []),
+  ...(kind.hasReason ? [['content.reason', REASONS] as const] : []),
+];
+
 const SLOT = /\{\w+\}/gu;
 /** Letters set apart ("p a s s", "p.a.s.s"). */
 export const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s._*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
@@ -393,8 +479,9 @@ function problemsAlone(sentence: Sentence, isMarketing: boolean): readonly Conte
 /** What an admin's sentence says together with the sentences around it. */
 function problemsTogether(
   near: readonly Sentence[],
-  isMarketing: boolean,
+  kind: MailKind,
 ): readonly ContentProblemCode[] {
+  const { isMarketing } = kind;
   const own = near.filter(({ isOwn }) => isOwn);
   const codes: ContentProblemCode[] = [];
   const anyHolds = (matcher: Matcher, among: readonly Sentence[]) =>
@@ -407,6 +494,9 @@ function problemsTogether(
     codes.push('content.secret');
   }
   if (anyHolds(DISMISSALS, own) && anyHolds(WARNINGS, own)) codes.push('content.warning-undone');
+  for (const [code, matcher] of inKind(kind)) {
+    if (anyHolds(matcher, own) || holdsTogether(matcher, own)) codes.push(code);
+  }
   const words = own.map(({ text }) => text).join(' ');
   if (holdsAddress(withoutAccents(words.replace(SLOT, 'x')))) codes.push('content.address');
   if (holdsOffer(words, isMarketing)) codes.push('content.fixed-offer');
@@ -424,7 +514,7 @@ function problemsTogether(
  */
 export function contentProblems(
   parts: readonly WrittenPart[],
-  isMarketing: boolean,
+  kind: MailKind,
 ): readonly ContentProblem[] {
   const sentences = sentencesOfMail(parts);
   const speaksOfSecret = sentences.some((sentence) => holds(SECRETS, sentence));
@@ -433,14 +523,14 @@ export function contentProblems(
     found.set(`${part} ${code}`, { code, part });
   sentences.forEach((sentence, index) => {
     if (!sentence.isOwn) return;
-    for (const code of problemsAlone(sentence, isMarketing)) report(code, sentence.part);
+    for (const code of problemsAlone(sentence, kind.isMarketing)) report(code, sentence.part);
     // "Send it to us" in a mail that names a code, wherever it does.
     if (speaksOfSecret && holds(ASKS, sentence) && holds(POINTERS, sentence)) {
       report('content.secret', sentence.part);
     }
     for (let first = index - NEIGHBOURS + 1; first <= index; first += 1) {
       const near = sentences.slice(Math.max(0, first), first + NEIGHBOURS);
-      for (const code of problemsTogether(near, isMarketing)) report(code, sentence.part);
+      for (const code of problemsTogether(near, kind)) report(code, sentence.part);
     }
   });
   return [...found.values()];

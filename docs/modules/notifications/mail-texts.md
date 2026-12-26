@@ -210,6 +210,11 @@ and case folding, with look-alike letters refused outright: each sentence alone,
 | `content.claim`          | Certification words (halal, organic and the others of the shared list, ADR-0010)             |
 | `content.advertising`    | An offer in a mail that is not marketing                                                     |
 | `content.fixed-offer`    | Amounts, percentages and, in marketing, dates typed by hand: the platform fills them in      |
+| `content.payment` | Asking to pay, a fee, a deposit, a debt; in mails about an account, a product, a certificate or our own work, any word about paying |
+| `content.decision` | In a mail about an account or an application: what was decided or what the seller may now do ("approved", "sell"). Only the locked parts say it |
+| `content.reason` | In a mail with a locked line for the reason of an admin: another reason ("because", "the reason from Mondapac") |
+
+A text needs a word: one of signs alone (".", an emoji) is `part.blank`.
 
 Warnings (`subject.long`, `content.exclamation`, `content.emoji`, `content.promotional`) never stop a publish.
 
@@ -364,10 +369,6 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   dates and durations in it, not in the Market's; `composeTyped` passes the texts of that language and hands on
   `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
 - **1.6, the panel.** Eight of the nine account mails have no editable part: show them, and say why.
-- **Before `mailTexts.editing` goes on, from 2.1** (FE-20261226-account-mail-content-rules). The open sentences of the seller account mails tell people to
-  sign in or contact support. The content rules do not refuse yet: a request to pay a fee, words that imitate a
-  locked label ("The reason from Mondapac", which stands beside the open sentence of `seller-suspended`), words that contradict a
-  locked sentence ("you can sell now" in `welcome.seller`, `approval`), and a text without real words (".").
 - **1.6.** Eleven seller and agent account mails have no editable part: show them, and say why. Name the state of `welcome.seller`. Show an open
   sentence inside its whole paragraph, so that a contradiction with the locked words beside it is seen.
 - **A translated mail with states** (none today): `isProtectedMailText` reads the parts of the mail: give it those of the
