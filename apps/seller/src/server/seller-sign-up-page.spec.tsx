@@ -47,6 +47,7 @@ describe('the seller panel sign-up page', () => {
     await show();
     expect(screen.getByRole('button', { name: 'Create my seller account' })).toBeTruthy();
     expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(document.querySelector('form')?.method).toBe('post');
     expect(serverGet).toHaveBeenCalledWith('identity/seller/sign-up', { anonymous: true });
   });
 

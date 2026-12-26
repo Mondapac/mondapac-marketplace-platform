@@ -117,6 +117,8 @@ describe('seller sign-up card', () => {
     const { container } = renderCard();
     const inputs = [...container.querySelectorAll('input')].map((input) => input.name);
     expect(inputs).toEqual(['name', 'email']);
+    // Sent before the script runs, nothing personal lands in the URL.
+    expect(container.querySelector('form')?.method).toBe('post');
     expect(screen.getByText('We email you a 6-digit code to confirm it.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(SIGN_IN);
     expect(screen.getByRole('link', { name: 'privacy policy' }).getAttribute('href')).toBe(

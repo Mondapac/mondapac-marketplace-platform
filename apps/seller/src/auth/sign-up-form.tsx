@@ -89,6 +89,8 @@ export function SignUpForm({ open }: { readonly open: boolean }) {
   return (
     <form
       ref={formRef}
+      // Sent before the page's script runs, the name and email must not land in the URL.
+      method="post"
       onSubmit={(event) => void submit(event)}
       noValidate
       className="flex flex-col gap-5"

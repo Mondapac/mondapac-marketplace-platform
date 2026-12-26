@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-code-cookie-swap",
+  "area": "users",
+  "title": "A second seller sign-up must not replace a verified one in the same browser",
+  "desc": "POST identity/seller/sign-up/code/open always overwrites the one sign-up cookie. A link with somebody else's fresh reference ends a sign-up that already entered the right code, and that address then waits up to 30 minutes. With two verified tabs, the older one sets the password for the newer address. Keep the cookie of a verified, unused request and answer reference.rejected (with a way to give the request up), and send the shown address with the password so the API refuses another one.",
+  "src": "seller sign-up PR 1.2, review by Hassan (finding 4)",
+  "date": "2026-12-25",
+  "trig": "Before seller sign-up opens in Australia",
+  "prio": "پایین",
+  "status": "موکول"
+}

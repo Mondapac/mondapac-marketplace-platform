@@ -646,7 +646,7 @@
         "invalid": "That code didn't work. Check it, or send a new one. {count, plural, one {# try left.} other {# tries left.}}",
         "exhausted": "Too many wrong codes. Send a new code to try again.",
         "expired": "This code has ended. Send a new one.",
-        "locked": "Too many wrong codes. Sign-up with this email is paused for {hours, plural, one {# hour} other {# hours}}."
+        "locked": "Too many wrong codes. Sign-up with {email} is paused for {hours, plural, one {# hour} other {# hours}}."
       }
     },
     "sign-in": {
@@ -689,14 +689,15 @@
         "body": "We sent a 6-digit code to <b>{email}</b>.",
         "works": "It works for {minutes, plural, one {# more minute} other {# more minutes}}.",
         "label": "6-digit code",
-        "help": "No email? Check your spam folder.",
-        "resent": "We asked for a new code. If one arrives, use only that one.",
+        "help": "No email after a few minutes? Check your spam folder. We send only a few codes an hour to one address.",
+        "resent": "We asked for a new code. If it arrives, use only that one. It works for {minutes, plural, one {# minute} other {# minutes}}.",
         "action": {
           "continue": "Continue",
           "send": "Send a new code",
           "send-in": "Send a new code in {time}",
           "other-email": "Wrong address? Use another email",
-          "try-again": "Try again"
+          "try-again": "Try again",
+          "use-another": "Use another email"
         }
       },
       "password": {
@@ -707,15 +708,24 @@
         "action": "Save and start"
       },
       "exists": {
+        "page-title": "You already have an account – Seller account – Mondapac",
         "title": "You already have a seller account",
         "body": "This email already belongs to a seller account. Sign in to go on.",
         "action": "Sign in"
       },
       "start-again": {
+        "page-title": "Start again – Seller account – Mondapac",
         "title": "Let's start again",
         "body": "This sign-up can't go on here. Ask for a new code; it takes a minute.",
-        "help": "Just asked for a code? Wait a minute before you ask again. If you already entered the right code in another window, go back to that window, or try again in half an hour.",
+        "body-timeout": "The time to choose a password ran out. Nothing was saved. Enter your name and email again and we'll send a new code.",
+        "help": "Just asked for a code? Wait a minute first. If you entered the right code in another window, go on there. If that window is closed, try again in half an hour.",
         "action": "Start again"
+      },
+      "resume": {
+        "page-title": "Continue your sign-up – Seller account – Mondapac",
+        "title": "You have a sign-up open",
+        "body": "It is for <b>{email}</b>.",
+        "action": "Continue with this email"
       },
       "closed": {
         "page-title": "Seller sign-up is closed – Mondapac",

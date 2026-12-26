@@ -98,13 +98,39 @@ describe('opening the sign-up', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to the open sign-up of this tab when a second reference opens nothing', async () => {
+  it('asks before it goes on with the open sign-up when a new reference opens nothing', async () => {
+    // It may be somebody else's, up to choosing the password (Hassan, PR 1.2 finding 1).
+    const first = await toPassword();
+    first.unmount();
+    arrive('sr1_second');
+    call.mockResolvedValueOnce(refused(400, 'reference.rejected'));
+    const second = show();
+    await screen.findByRole('heading', { name: 'You have a sign-up open' });
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.getByText(EMAIL)).toBeTruthy();
+    // A reload asks again.
+    second.unmount();
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with this email' }));
+    expect(await screen.findByRole('heading', { name: 'Choose a password' })).toBeTruthy();
+  });
+
+  it('forgets the open sign-up when the person wants another email', async () => {
     const { unmount } = await toCode();
     unmount();
     arrive('sr1_second');
     call.mockResolvedValueOnce(refused(400, 'reference.rejected'));
     show();
-    expect(await screen.findByRole('heading', { name: 'Enter your code' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('link', { name: 'Wrong address? Use another email' }));
+    expect(recallSignUp()).toBeNull();
+  });
+
+  it('removes a kept sign-up that can no longer go on', async () => {
+    const { unmount } = await toCode();
+    unmount();
+    expect(recallSignUp(Date.now() + 34 * 60_000)).not.toBeNull();
+    expect(recallSignUp(Date.now() + 36 * 60_000)).toBeNull();
+    expect(sessionStorage).toHaveLength(0);
   });
 
   it.each([
@@ -117,6 +143,7 @@ describe('opening the sign-up', () => {
     const title = await screen.findByRole('heading', { name: "Let's start again" });
     await waitFor(() => expect(document.activeElement).toBe(title));
     expect(screen.getByRole('link', { name: 'Start again' }).getAttribute('href')).toBe('/sign-up');
+    await waitFor(() => expect(document.title).toBe('Start again – Seller account – Mondapac'));
   });
 
   it('keeps the reference for another try when the connection dropped', async () => {
@@ -136,6 +163,7 @@ describe('opening the sign-up', () => {
       </NextIntlClientProvider>,
     );
     expect(document.body.textContent).toContain('until we open again');
+    expect(window.location.hash).toBe('');
     expect(call).not.toHaveBeenCalled();
   });
 });
@@ -143,14 +171,16 @@ describe('opening the sign-up', () => {
 describe('the code', () => {
   it('goes by itself with the sixth digit, once, and asks for a password next', async () => {
     await toCode();
-    let answer = (_: never): void => undefined;
-    call.mockReturnValueOnce(new Promise((resolve) => (answer = resolve as typeof answer)));
+    let answer: (result: never) => void = () => undefined;
+    call.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     typeCode('123456');
     fireEvent.submit(box(1).closest('form')!);
     expect(sentTo(`${CODE}/verify`)).toEqual([['POST', `${CODE}/verify`, { code: '123456' }]]);
-    await act(async () => answer(VERIFIED as never));
-    expect(screen.getByRole('heading', { name: 'Choose a password' })).toBeTruthy();
-    expect(document.title).toBe('Choose a password – Seller account – Mondapac');
+    answer(VERIFIED as never);
+    expect(await screen.findByRole('heading', { name: 'Choose a password' })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.title).toBe('Choose a password – Seller account – Mondapac'),
+    );
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('123456');
   });
 
@@ -180,9 +210,39 @@ describe('the code', () => {
     await toCode();
     call.mockResolvedValueOnce(refused(429, 'code.locked', { retryAfterSeconds: 80_000 }));
     typeCode('111111');
-    expect((await screen.findByRole('alert')).textContent).toContain('paused for 23 hours');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      `Sign-up with ${EMAIL} is paused for 23 hours.`,
+    );
     expect(screen.queryByRole('button')).toBeNull();
-    expect(recallSignUp()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Use another email' })).toBeTruthy();
+    // A reload says the same, not "ask for a new code".
+    cleanup();
+    show();
+    expect((await screen.findByRole('alert')).textContent).toContain('paused for 23 hours');
+  });
+
+  it('takes no code during a wait after too many requests, then starts with empty boxes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toCode();
+    call.mockResolvedValueOnce(refused(429, 'request.throttled', { retryAfterSeconds: 60 }));
+    typeCode('123456');
+    expect((await screen.findByRole('alert')).textContent).toContain('Try again in 1 minute.');
+    typeCode('123456');
+    expect(box(1).value).toBe('');
+    expect(sentTo(`${CODE}/verify`)).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(box(1).readOnly).toBe(false);
+  });
+
+  it('shows one message when a new code cannot be asked for', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await toCode();
+    await act(() => vi.advanceTimersByTimeAsync(301_000));
+    call.mockResolvedValueOnce(refused(429, 'request.throttled', { retryAfterSeconds: 120 }));
+    fireEvent.click(button('Send a new code'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('2 minutes'));
+    expect(button('Send a new code').disabled).toBe(true);
   });
 
   it('asks for a new code only after the wait, also right after a return from the mail app', async () => {

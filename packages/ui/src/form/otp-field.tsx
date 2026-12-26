@@ -170,7 +170,8 @@ export function OtpField({
       <span id={`${id}-label`} className="text-sm font-medium text-fg">
         {label}
       </span>
-      <div dir="ltr" className="flex gap-2">
+      {/* On the narrowest phones (320 px) the boxes stay about 42 px wide: six of 44 do not fit. */}
+      <div dir="ltr" className="flex gap-1 min-[360px]:gap-2">
         {digits.map((digit, index) => (
           <input
             // The boxes are positional and never reorder.

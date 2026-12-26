@@ -5,7 +5,10 @@
 // page works without it, except after a reload.
 const KEY = 'mp.pending-sign-up';
 
-export type PendingSignUp =
+/** How long after a code ended the API still sends a new one (its cookie then ends too). */
+const RESEND_WINDOW_MS = 30 * 60 * 1000;
+
+export type PendingSignUp = (
   | {
       readonly step: 'code';
       readonly email: string;
@@ -13,7 +16,13 @@ export type PendingSignUp =
       readonly codeEndsAt: number;
       readonly resendAt: number;
     }
-  | { readonly step: 'password'; readonly email: string; readonly endsAt: number };
+  | { readonly step: 'password'; readonly email: string; readonly endsAt: number }
+  /** Too many wrong codes for this address: nothing works for it before `until`. */
+  | { readonly step: 'locked'; readonly email: string; readonly until: number }
+) & {
+  /** Another sign-up was asked for in this tab: only the person says that this one goes on. */
+  readonly ask?: true;
+};
 
 export function keepSignUp(pending: PendingSignUp): void {
   try {
@@ -31,15 +40,27 @@ export function forgetSignUp(): void {
   }
 }
 
+/** The kept sign-up while it can still go on; anything else is removed. */
 export function recallSignUp(now: number = Date.now()): PendingSignUp | null {
   try {
     const raw = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null;
-    if (raw === null || typeof raw['email'] !== 'string') return null;
-    const { step, email, codeEndsAt, resendAt, endsAt } = raw;
-    if (step === 'code' && typeof codeEndsAt === 'number' && typeof resendAt === 'number')
-      return { step, email, codeEndsAt, resendAt };
-    if (step === 'password' && typeof endsAt === 'number' && endsAt > now)
-      return { step, email, endsAt };
+    if (raw === null) return null;
+    const { step, email, codeEndsAt, resendAt, endsAt, until } = raw;
+    const ask = raw['ask'] === true ? { ask: true as const } : {};
+    if (typeof email === 'string') {
+      if (
+        step === 'code' &&
+        typeof codeEndsAt === 'number' &&
+        typeof resendAt === 'number' &&
+        codeEndsAt + RESEND_WINDOW_MS > now
+      )
+        return { step, email, codeEndsAt, resendAt, ...ask };
+      if (step === 'password' && typeof endsAt === 'number' && endsAt > now)
+        return { step, email, endsAt, ...ask };
+      if (step === 'locked' && typeof until === 'number' && until > now)
+        return { step, email, until };
+    }
+    forgetSignUp();
     return null;
   } catch {
     return null;

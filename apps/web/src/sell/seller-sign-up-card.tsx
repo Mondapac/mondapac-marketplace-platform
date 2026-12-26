@@ -167,7 +167,14 @@ export function SellerSignUpCard({
 
   return (
     <div className="sg-card" id={SELL_FORM_ID} ref={card}>
-      <form className="sg-form" noValidate onSubmit={onSubmit} aria-labelledby="sg-form-title">
+      {/* `post`: sent before the page's script runs, the name and email must not land in the URL. */}
+      <form
+        method="post"
+        className="sg-form"
+        noValidate
+        onSubmit={onSubmit}
+        aria-labelledby="sg-form-title"
+      >
         <h2 id="sg-form-title">{t('form.title')}</h2>
         <p className="sub">{t('form.sub')}</p>
         {banner === null ? null : (

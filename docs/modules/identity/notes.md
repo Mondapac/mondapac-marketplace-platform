@@ -587,10 +587,17 @@ the API: the test data loaders use them, and links in mails already sent must wo
   `identity/seller/sign-up` is no longer one of them.
 - What the tab remembers (`pending-sign-up.ts`, sessionStorage `mp.pending-sign-up`): the step, the address
   and times by the device's clock. Never the reference, the code or the password. A reload, or a phone that
-  drops the page during a visit to the mail app, comes back to the same step. It goes away at the end.
-- A refused reference (second request within the gap) falls back to the sign-up this tab still has open, else
-  "Let's start again". An address that has an account is told so only after the right code.
+  drops the page during a visit to the mail app, comes back to the same step. It goes away at the end, or when
+  the API would refuse it. A locked address is remembered too, so a reload does not advise a new code.
+- A refused reference (second request within the gap): when this tab still has a sign-up open, the page names its
+  address and asks whether to go on, as it may be somebody else's. Otherwise "Let's start again". An address that has an account is told so only after the right code.
 - A reload after the last try shows the boxes again; the API then answers with the same message.
+- `useLinkToken` removes the fragment twice: at once, and again when the Next.js router listens, or the router's
+  next refresh would write the token back.
+- The page never says that a mail was held back, only the rule: a few codes an hour to one address.
+- Accepted for now (Hassan, low; FE-20261225-seller-code-cookie-swap): one browser has one sign-up cookie. A
+  link with somebody else's fresh reference ends the sign-up of the tab beside it, and of two tabs that both
+  entered a right code, the older one sets the password for the newer address.
 - The countdown is worked out from the time, not counted, so it is right after the phone slept.
 - Browser test: `packages/storefront-e2e/seller-onboarding.e2e.ts`, phone and desktop. The stack now runs the
   seller panel, and signs the client address of the buyer site and the seller panel.

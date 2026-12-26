@@ -62,6 +62,24 @@ test('a seller signs up on a computer', async ({ page }) => {
   await choosePassword(page);
 });
 
+test('the one-time reference does not come back when sign-up closes at the last step', async ({
+  page,
+}) => {
+  const email = address('closed');
+  const since = await startOnSellPage(page, email);
+  await typeCode(page, await signInCode(email, since));
+  await page.route('**/sign-up/code/password', (route) =>
+    route.fulfill({ status: 403, json: { statusCode: 403, code: 'seller-sign-up.closed' } }),
+  );
+  await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD);
+  // The page reads the Market's switch again, through the router.
+  const refreshed = page.waitForResponse((r) => r.request().headers()['rsc'] !== undefined);
+  await page.getByRole('button', { name: 'Save and start' }).click();
+  await refreshed;
+  await expect(page.getByText(/until we open again/)).toBeVisible();
+  await expect(page).toHaveURL(`${PANEL}/sign-up/code`);
+});
+
 test('an email with a seller account gets the same pages, and sign-in after the code', async ({
   page,
 }) => {

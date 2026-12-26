@@ -17,7 +17,7 @@ import {
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { ProblemBanner } from '../setup/problem-banner.tsx';
 import { FocusHeading } from './focus-heading.tsx';
-import { useLinkToken } from './link-token.ts';
+import { useLinkToken, type LinkToken } from './link-token.ts';
 import { formErrorKey, passwordRuleKey, type ErrorKey } from './messages-for-errors.ts';
 import { forgetSignUp, keepSignUp, recallSignUp, type PendingSignUp } from './pending-sign-up.ts';
 import { SignUpClosed } from './sign-up-closed.tsx';
@@ -28,6 +28,7 @@ const ROUTE = 'identity/seller/sign-up/code';
 
 type CodeSignUp = Extract<PendingSignUp, { step: 'code' }>;
 type PasswordSignUp = Extract<PendingSignUp, { step: 'password' }>;
+type LockedSignUp = Extract<PendingSignUp, { step: 'locked' }>;
 
 type Step =
   | { readonly step: 'opening' }
@@ -35,9 +36,12 @@ type Step =
   | { readonly step: 'not-opened'; readonly failure: ApiFailure }
   | CodeSignUp
   | PasswordSignUp
+  | LockedSignUp
+  /** Another sign-up was asked for but not opened; this tab still has one, maybe for another email. */
+  | { readonly step: 'resume'; readonly open: CodeSignUp | PasswordSignUp }
   | { readonly step: 'exists' }
   /** Nothing here can go on: the person asks for a new code from the start. */
-  | { readonly step: 'start-again' };
+  | { readonly step: 'start-again'; readonly timeout?: true };
 
 const inSeconds = (seconds: number): number => Date.now() + seconds * 1000;
 
@@ -46,9 +50,10 @@ const inSeconds = (seconds: number): number => Date.now() + seconds * 1000;
  * journey PR 1.2): the six digits, then the password, once, then the panel.
  *
  * The reference in the URL fragment is taken out of the address bar and posted once; the API swaps
- * it for a cookie of this browser. The step is kept for a reload (`pending-sign-up.ts`). A reference
- * that is refused falls back to the sign-up this tab still has open: a second press on the public
- * page within the resend gap gives a reference that opens nothing, while the first code still works.
+ * it for a cookie of this browser. The step is kept for a reload (`pending-sign-up.ts`). When a
+ * reference is refused and this tab still has a sign-up open, the person chooses: a second request
+ * within the resend gap opens nothing while the first code still works, but the open one may also be
+ * somebody else's.
  */
 export function SignUpCode({
   rules,
@@ -56,10 +61,13 @@ export function SignUpCode({
   readonly rules: { readonly passwordMin: number; readonly passwordMax: number } | null;
 }) {
   const router = useRouter();
+  // Read here, so the reference leaves the address bar also while sign-up is closed.
+  const link = useLinkToken();
   const [justClosed, setJustClosed] = useState(false);
   if (rules === null || justClosed) return <SignUpClosed takeFocus={justClosed} />;
   return (
     <SignUpSteps
+      link={link}
       passwordMin={rules.passwordMin}
       passwordMax={rules.passwordMax}
       onClosed={() => {
@@ -73,25 +81,40 @@ export function SignUpCode({
 }
 
 function SignUpSteps({
+  link,
   passwordMin,
   passwordMax,
   onClosed,
 }: {
+  readonly link: LinkToken;
   readonly passwordMin: number;
   readonly passwordMax: number;
   readonly onClosed: () => void;
 }) {
   const t = useTranslations('identity');
-  const link = useLinkToken();
   const [now, setNow] = useState<Step>({ step: 'opening' });
   // The reference works once, so it is sent once, also when React runs the effect twice.
   const sent = useRef(false);
 
   const go = useCallback((next: Step) => {
-    if (next.step === 'code' || next.step === 'password') keepSignUp(next);
-    else if (next.step !== 'opening' && next.step !== 'not-opened') forgetSignUp();
+    if (next.step === 'code' || next.step === 'password' || next.step === 'locked')
+      keepSignUp(next);
+    else if (next.step === 'resume') keepSignUp({ ...next.open, ask: true });
+    else if (next.step === 'exists' || next.step === 'start-again') forgetSignUp();
     setNow(next);
   }, []);
+
+  /** Goes on with what this tab remembers; `ask` when another sign-up was asked for since. */
+  const recall = useCallback(
+    (ask: boolean) => {
+      const open = recallSignUp();
+      if (open === null) go({ step: 'start-again' });
+      else if (open.step !== 'locked' && (ask || open.ask === true)) {
+        go({ step: 'resume', open });
+      } else go(open);
+    },
+    [go],
+  );
 
   const open = useCallback(
     async (reference: string) => {
@@ -113,18 +136,18 @@ function SignUpSteps({
       }
       const { failure } = result;
       if (failure.code === 'reference.rejected' || failure.code === 'validation.failed')
-        go(recallSignUp() ?? { step: 'start-again' });
+        recall(true);
       else setNow({ step: 'not-opened', failure });
     },
-    [go],
+    [go, recall],
   );
 
   useEffect(() => {
     if (link.state === 'checking' || sent.current) return;
     sent.current = true;
-    if (link.state === 'missing') go(recallSignUp() ?? { step: 'start-again' });
+    if (link.state === 'missing') recall(false);
     else void open(link.token);
-  }, [link, go, open]);
+  }, [link, recall, open]);
 
   switch (now.step) {
     case 'opening':
@@ -162,9 +185,30 @@ function SignUpSteps({
           onClosed={onClosed}
         />
       );
+    case 'locked':
+      return <LockedStep current={now} />;
+    case 'resume':
+      return (
+        <EndStep
+          pageTitle={t('sign-up.resume.page-title')}
+          title={t('sign-up.resume.title')}
+          body={t.rich('sign-up.resume.body', { email: now.open.email, b: strong })}
+        >
+          <Button type="button" block onClick={() => go(confirmed(now.open))}>
+            {t('sign-up.resume.action')}
+          </Button>
+          <TextLink href="/sign-up" onClick={forgetSignUp}>
+            {t('sign-up.code.action.other-email')}
+          </TextLink>
+        </EndStep>
+      );
     case 'exists':
       return (
-        <EndStep title={t('sign-up.exists.title')} body={t('sign-up.exists.body')}>
+        <EndStep
+          pageTitle={t('sign-up.exists.page-title')}
+          title={t('sign-up.exists.title')}
+          body={t('sign-up.exists.body')}
+        >
           <LinkButton href="/sign-in" className="w-full">
             {t('sign-up.exists.action')}
           </LinkButton>
@@ -173,8 +217,14 @@ function SignUpSteps({
       );
     case 'start-again':
       return (
-        <EndStep title={t('sign-up.start-again.title')} body={t('sign-up.start-again.body')}>
-          <p className="text-sm text-fg-muted">{t('sign-up.start-again.help')}</p>
+        <EndStep
+          pageTitle={t('sign-up.start-again.page-title')}
+          title={t('sign-up.start-again.title')}
+          body={t(`sign-up.start-again.${now.timeout ? 'body-timeout' : 'body'}`)}
+        >
+          {now.timeout ? null : (
+            <p className="text-sm text-fg-muted">{t('sign-up.start-again.help')}</p>
+          )}
           <LinkButton href="/sign-up" className="w-full">
             {t('sign-up.start-again.action')}
           </LinkButton>
@@ -184,11 +234,35 @@ function SignUpSteps({
   }
 }
 
+/** The person said that the open sign-up goes on: a reload asks no more. */
+const confirmed = (open: CodeSignUp | PasswordSignUp): Step =>
+  open.step === 'code'
+    ? {
+        step: 'code',
+        email: open.email,
+        codeEndsAt: open.codeEndsAt,
+        resendAt: open.resendAt,
+      }
+    : { step: 'password', email: open.email, endsAt: open.endsAt };
+
+const strong = (chunks: ReactNode) => (
+  <bdi className="font-semibold break-words text-fg">{chunks}</bdi>
+);
+
 /** A link with room for a finger (44 px). */
-function TextLink({ href, children }: { readonly href: string; readonly children: ReactNode }) {
+function TextLink({
+  href,
+  onClick,
+  children,
+}: {
+  readonly href: string;
+  readonly onClick?: () => void;
+  readonly children: ReactNode;
+}) {
   return (
     <Link
       href={href}
+      {...(onClick ? { onClick } : {})}
       className="inline-flex min-h-11 items-center self-start text-sm text-link hover:underline"
     >
       {children}
@@ -197,14 +271,17 @@ function TextLink({ href, children }: { readonly href: string; readonly children
 }
 
 function EndStep({
+  pageTitle,
   title,
   body,
   children,
 }: {
+  readonly pageTitle: string;
   readonly title: string;
-  readonly body: string;
+  readonly body: ReactNode;
   readonly children: ReactNode;
 }) {
+  useStepTitle(pageTitle);
   return (
     <div className="flex flex-col gap-5">
       <FocusHeading>{title}</FocusHeading>
@@ -212,6 +289,38 @@ function EndStep({
       {children}
     </div>
   );
+}
+
+/** Too many wrong codes for the address, across codes: a new code would not help. */
+function LockedStep({ current }: { readonly current: LockedSignUp }) {
+  const t = useTranslations('identity');
+  const ref = useRef<HTMLDivElement>(null);
+  useStepTitle(t('sign-up.code.page-title'));
+  useEffect(() => ref.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus(), []);
+  const [hours] = useState(() => Math.max(1, Math.ceil((current.until - Date.now()) / 3_600_000)));
+  return (
+    <div ref={ref} className="flex flex-col gap-5">
+      <FocusHeading takeFocus={false}>{t('sign-up.code.title')}</FocusHeading>
+      <ProblemBanner message={t('error.email-code.locked', { email: current.email, hours })} />
+      <LinkButton href="/sign-up" className="w-full">
+        {t('sign-up.code.action.use-another')}
+      </LinkButton>
+      <TextLink href="/sign-in">{t('sign-up.action.sign-in')}</TextLink>
+    </div>
+  );
+}
+
+/** Runs `then` when the wait after too many requests ends. */
+function useWhenFree(blocked: boolean, then: () => void): void {
+  const was = useRef(false);
+  const latest = useRef(then);
+  useEffect(() => {
+    latest.current = then;
+  });
+  useEffect(() => {
+    if (was.current && !blocked) latest.current();
+    was.current = blocked;
+  }, [blocked]);
 }
 
 /** The document's title while a step is shown. */
@@ -268,7 +377,6 @@ function CodeStep({
   const [resent, setResent] = useState(false);
   /** No try is left for this code, or the API says it ended. */
   const [spent, setSpent] = useState<'exhausted' | 'expired' | null>(null);
-  const [locked, setLocked] = useState<number | null>(null);
   const [problem, setProblem] = useState<ErrorKey>(null);
   // Of two checks of one code at once, one is refused: the second never leaves.
   const busy = useRef(false);
@@ -278,17 +386,19 @@ function CodeStep({
   const wait = Math.max(0, Math.ceil((current.resendAt - now) / 1000));
   const ended = spent ?? (now >= current.codeEndsAt ? 'expired' : null);
 
-  const attention = locked !== null ? 'locked' : ended;
   useEffect(() => {
     // The boxes are gone: the message that says why takes the focus.
-    if (attention !== null)
-      formRef.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus();
-  }, [attention]);
+    if (ended !== null) formRef.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus();
+  }, [ended]);
 
   function clearBoxes() {
     setCode('');
     setBoxes((count) => count + 1);
   }
+  useWhenFree(throttle.blocked, () => {
+    setProblem(null);
+    clearBoxes();
+  });
 
   async function check(entered: string) {
     if (busy.current || throttle.blocked) return;
@@ -334,8 +444,11 @@ function CodeStep({
         setSpent('expired');
         return;
       case 'code.locked':
-        forgetSignUp();
-        setLocked(Math.max(1, Math.ceil((failure.details?.retryAfterSeconds ?? 24 * 3600) / 3600)));
+        onStep({
+          step: 'locked',
+          email: current.email,
+          until: inSeconds(failure.details?.retryAfterSeconds ?? 24 * 3600),
+        });
         return;
       case 'validation.failed':
         setProblem({ key: 'email-code.format' });
@@ -348,7 +461,7 @@ function CodeStep({
   }
 
   async function sendAgain() {
-    if (busy.current || wait > 0) return;
+    if (busy.current || wait > 0 || throttle.blocked) return;
     busy.current = true;
     setSending(true);
     setProblem(null);
@@ -374,7 +487,11 @@ function CodeStep({
     const { failure } = result;
     if (failure.code === 'code.expired') onStep({ step: 'start-again' });
     else if (failure.code === 'seller-sign-up.closed') onClosed();
-    else setProblem(formErrorKey(failure));
+    else {
+      if (failure.code === 'request.throttled')
+        throttle.start(failure.details?.retryAfterSeconds ?? 60);
+      setProblem(formErrorKey(failure));
+    }
   }
 
   function submit(event: FormEvent) {
@@ -382,19 +499,11 @@ function CodeStep({
     void check(code);
   }
 
+  const minutes = Math.max(1, Math.ceil((current.codeEndsAt - now) / 60_000));
   const heading = (
     // The first box takes the focus on arrival; it is described by the text under this heading.
     <FocusHeading takeFocus={false}>{t('sign-up.code.title')}</FocusHeading>
   );
-  if (locked !== null)
-    return (
-      <form ref={formRef} className="flex flex-col gap-5">
-        {heading}
-        <ProblemBanner message={t('error.email-code.locked', { hours: locked })} />
-        <TextLink href="/sign-up">{t('sign-up.code.action.other-email')}</TextLink>
-        <TextLink href="/sign-in">{t('sign-up.action.sign-in')}</TextLink>
-      </form>
-    );
 
   const again = (
     <Button
@@ -402,7 +511,7 @@ function CodeStep({
       variant={ended === null ? 'secondary' : 'primary'}
       block
       loading={sending}
-      disabled={wait > 0 || checking}
+      disabled={wait > 0 || checking || throttle.blocked}
       onClick={() => void sendAgain()}
     >
       {wait > 0
@@ -416,16 +525,16 @@ function CodeStep({
       <p id={bodyId} className="text-fg-secondary">
         {t.rich('sign-up.code.body', {
           email: current.email,
-          b: (chunks) => <bdi className="font-semibold break-words text-fg">{chunks}</bdi>,
+          b: strong,
         })}{' '}
-        {ended === null
-          ? t('sign-up.code.works', {
-              minutes: Math.max(1, Math.ceil((current.codeEndsAt - now) / 60_000)),
-            })
-          : null}
+        {/* After a new request the status text says it: the API never tells that a mail was held. */}
+        {ended === null && !resent ? t('sign-up.code.works', { minutes }) : null}
       </p>
-      {problem ? <ProblemBanner message={t(`error.${problem.key}`, problem.values)} /> : null}
-      {ended !== null ? <ProblemBanner message={t(`error.email-code.${ended}`)} /> : null}
+      {problem ? (
+        <ProblemBanner message={t(`error.${problem.key}`, problem.values)} />
+      ) : ended !== null ? (
+        <ProblemBanner message={t(`error.email-code.${ended}`)} />
+      ) : null}
       <OtpColumn>
         {ended === null ? (
           <>
@@ -436,7 +545,7 @@ function CodeStep({
               name="code"
               autoFocus
               describedBy={bodyId}
-              readOnly={checking}
+              readOnly={checking || throttle.blocked}
               onChange={setCode}
               onComplete={(complete) => void check(complete)}
             />
@@ -447,7 +556,7 @@ function CodeStep({
         ) : null}
         {again}
         <div role="status" className="text-sm text-fg-secondary empty:hidden">
-          {resent ? t('sign-up.code.resent') : null}
+          {resent ? t('sign-up.code.resent', { minutes }) : null}
         </div>
         <p className="text-sm text-fg-muted">{t('sign-up.code.help')}</p>
         <TextLink href="/sign-up">{t('sign-up.code.action.other-email')}</TextLink>
@@ -480,6 +589,8 @@ function PasswordStep({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const busy = useRef(false);
   useStepTitle(t('sign-up.password.page-title'));
+
+  useWhenFree(throttle.blocked, () => setError(null));
 
   // A new object after every refusal, so the same message moves the focus again.
   const invalid = useMemo<Record<string, string>>(
@@ -520,7 +631,7 @@ function PasswordStep({
         onStep({ step: 'exists' });
         return;
       case 'code.expired':
-        onStep({ step: 'start-again' });
+        onStep({ step: 'start-again', timeout: true });
         return;
       case 'seller-sign-up.closed':
         onClosed();
@@ -546,7 +657,7 @@ function PasswordStep({
       <p id={bodyId} className="text-fg-secondary">
         {t.rich('sign-up.password.body', {
           email: current.email,
-          b: (chunks) => <bdi className="font-semibold break-words text-fg">{chunks}</bdi>,
+          b: strong,
         })}
       </p>
       {error ? <ProblemBanner message={t(`error.${error.key}`, error.values)} /> : null}
