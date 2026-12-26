@@ -703,7 +703,7 @@ its expiry that the sweep has not closed yet is left out. The count carries no a
   `customers.customers.view`. Without the second, the dialog takes a full account id.
 - `viewCustomerWallet` answers `customerName` and `customerEmail` too (null when not allowed or not known), so the
   dialog says who gets the credit; without them it shows the whole id.
-- The idempotency key lives in the page, not in the dialog: closing the dialog after a lost answer and sending the
+- The idempotency keys live in the page, not in the dialog, one per credit whose answer was lost: closing the dialog after a lost answer and sending the
   same credit again is the same request.
 - Fixed with it: a Status filter that the chosen tab does not hold made the API refuse the list (`outside-view`).
   The filter offers only the tab's statuses, and changing the tab drops a status the new one does not hold.

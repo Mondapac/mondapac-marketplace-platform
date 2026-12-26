@@ -4912,7 +4912,7 @@ describe('relay of the wallet and step-up routes', () => {
     // The search takes a customer's name or email too, in the list and in the file.
     for (const path of ['wallet/admin/credit-requests', 'wallet/admin/credit-requests/export']) {
       const named = await run('GET', `${path}?q=Zo%C3%AB%20O%27Neil`, readHeaders);
-      expect(new URL(String(named.upstream.mock.calls[0]?.[0])).searchParams.get('q')).toBe(
+      expect(new URL(named.upstream.mock.calls[0]?.[0] as string).searchParams.get('q')).toBe(
         "Zoë O'Neil",
       );
       // One it cannot take is refused, never dropped: the answer would be the whole Market's.

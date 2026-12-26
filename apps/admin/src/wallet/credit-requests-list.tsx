@@ -59,7 +59,7 @@ import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/credit-req
 import { CreditRequestsSortPanel } from './list/credit-requests-sort-panel.tsx';
 import { CreditRequestsTable } from './list/credit-requests-table.tsx';
 import { formatMinor } from './money.ts';
-import type { IssueKey } from './credit-form.tsx';
+import type { IssueKeys } from './credit-form.tsx';
 import { GiveCreditDialog, type CreditAsk } from './give-credit-dialog.tsx';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
@@ -169,9 +169,9 @@ export function CreditRequestsList({
   const [details, setDetails] = useState<CreditListRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [giving, setGiving] = useState<CreditAsk | null>(initialAsk);
-  // The key of a credit whose answer was lost: kept here, so opening the dialog again and sending
-  // the same credit is the same request.
-  const issueKey = useRef<IssueKey | null>(null);
+  // The keys of the credits whose answer was lost: kept here, so opening the dialog again and
+  // sending the same credit is the same request, also after a credit for somebody else.
+  const issueKeys = useRef<IssueKeys>(new Map());
   const giveButton = useRef<HTMLButtonElement>(null);
   const latest = useRef(0);
   const storageKey = prefsKey('admin', marketId, accountId, 'credit-requests-columns');
@@ -716,7 +716,7 @@ export function CreditRequestsList({
           canViewSettings={can.settings}
           canSearchCustomers={can.customers}
           csrfToken={csrfToken}
-          issueKey={issueKey}
+          issueKeys={issueKeys}
           onClose={closeGiving}
           onIssued={() => readAgain(false)}
           onShowPending={() => {

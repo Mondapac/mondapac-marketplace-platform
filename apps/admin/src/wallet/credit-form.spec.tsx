@@ -8,7 +8,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
-import type { IssueKey } from './credit-form.tsx';
+import type { IssueKeys } from './credit-form.tsx';
 import { GiveCreditDialog, type CreditAsk } from './give-credit-dialog.tsx';
 import type { AdminCredit, CustomerWallet } from './types.ts';
 
@@ -82,7 +82,7 @@ interface Options {
   readonly settings?: boolean;
   readonly search?: boolean;
   readonly ask?: CreditAsk;
-  readonly issueKey?: { current: IssueKey | null };
+  readonly issueKeys?: { current: IssueKeys };
 }
 function mount(over: Options = {}) {
   return render(
@@ -93,7 +93,7 @@ function mount(over: Options = {}) {
         canViewSettings={over.settings ?? true}
         canSearchCustomers={over.search ?? true}
         csrfToken="csrf"
-        issueKey={over.issueKey ?? { current: null }}
+        issueKeys={over.issueKeys ?? { current: new Map() }}
         onClose={closed}
         onIssued={issued}
         onShowPending={showPending}
@@ -327,7 +327,7 @@ describe('CreditForm outcomes', () => {
     expect(banner.closest('[role="status"]')?.textContent).toContain(
       "$25.00 was added to the customer's wallet now.",
     );
-    expect(screen.getByText('Reference id')).toBeTruthy();
+    expect(screen.getByText('Reference ID')).toBeTruthy();
     expect(screen.getByText('000000E1')).toBeTruthy();
     // The result takes the form's place and the focus; the list behind reads its rows again.
     expect(screen.queryByLabelText('Reason')).toBeNull();
@@ -335,6 +335,9 @@ describe('CreditForm outcomes', () => {
     expect(issued).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Give credit' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Give again' }));
+    // The button is gone: the form that replaces it holds the focus.
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(-1);
     await waitFor(() => expect(screen.getByText('$25.00 of $2,000.00')).toBeTruthy());
     expect(amountField().value).toBe('');
     expect(screen.getByLabelText<HTMLSelectElement>('Reason').value).toBe('');
@@ -637,6 +640,24 @@ describe('Give credit dialog: who it is for', () => {
     );
   });
 
+  it('never puts the name of an earlier choice on the customer chosen now', async () => {
+    serveCustomers();
+    const served = call.getMockImplementation()!;
+    let late: (value: ReturnType<typeof ok>) => void = () => {};
+    call.mockImplementation((method, path, body, token) =>
+      path === `wallet/admin/customers/${ID}`
+        ? new Promise((resolve) => (late = resolve))
+        : served(method, path, body, token),
+    );
+    mount({ ask: { kind: 'choose' } });
+    await choose(/Ada Lovelace/);
+    await choose(/bo@example\.test/);
+    await screen.findByLabelText(/^Amount \(/);
+    late(ok(ADA));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(screen.getByRole('dialog', { name: 'Give credit to bo@example.test' })).toBeTruthy();
+  });
+
   it('says a link was not valid and asks for the customer', () => {
     serveCustomers();
     mount({ ask: { kind: 'invalid-link' } });
@@ -668,14 +689,14 @@ describe('Give credit dialog: who it is for', () => {
   });
 
   it('sends the same request again after a lost answer, also from a dialog opened again', async () => {
-    const issueKey = { current: null };
-    await loaded(AUD, { issueKey });
+    const issueKeys = { current: new Map() };
+    await loaded(AUD, { issueKeys });
     fill('25');
     call.mockResolvedValueOnce(refused(0, 'network'));
     submit();
     await screen.findByText(/the same request will not be issued twice/);
     cleanup();
-    await loaded(AUD, { issueKey });
+    await loaded(AUD, { issueKeys });
     fill('25');
     call.mockResolvedValueOnce(ok(credit(), 201));
     submit();
@@ -685,5 +706,27 @@ describe('Give credit dialog: who it is for', () => {
       .map((entry) => (entry[2] as { idempotencyKey: string }).idempotencyKey);
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('keeps the key of a lost credit through another credit and through a refused retry', async () => {
+    await loaded(AUD);
+    const send = async (amount: string, answer: ReturnType<typeof ok | typeof refused>) => {
+      fill(amount);
+      const before = call.mock.calls.filter((entry) => entry[0] === 'POST').length;
+      call.mockResolvedValueOnce(answer);
+      submit();
+      await waitFor(() =>
+        expect(call.mock.calls.filter((entry) => entry[0] === 'POST')).toHaveLength(before + 1),
+      );
+      await waitFor(() =>
+        expect(screen.queryByText(/could not complete|Lower the amount|went wrong/)).toBeTruthy(),
+      );
+      return (lastPost()[2] as { idempotencyKey: string }).idempotencyKey;
+    };
+    const first = await send('25', refused(0, 'network'));
+    const other = await send('30', refused(409, 'wallet.cap-exceeded'));
+    expect(other).not.toBe(first);
+    expect(await send('25', refused(429, 'request.throttled'))).toBe(first);
+    expect(await send('25', refused(0, 'network'))).toBe(first);
   });
 });

@@ -15781,7 +15781,7 @@
         "wallet": {
           "title": "Wallet history",
           "empty": "No wallet activity",
-          "open": "Open the wallet page",
+          "open": "Open store credit",
           "page": "Page {page}",
           "col": {
             "date": "Date",
@@ -18514,7 +18514,7 @@
       },
       "amount": "Amount",
       "reason": "Reason",
-      "reference": "Reference id",
+      "reference": "Reference ID",
       "time": "Time",
       "show-pending": "Show pending",
       "again": "Give again"
@@ -18566,6 +18566,7 @@
       "chip-id": "Request or customer ID is {text}",
       "chip-customer": "Customer matches {text}",
       "customer-with-email": "{name} ({email})",
+      "customer-by-id": "customer {id}",
       "filter": {
         "title": "Filter credit requests",
         "name": {
@@ -18654,14 +18655,14 @@
         "balance": "Customer's balance…"
       },
       "approve": {
-        "title": "Approve {amount} for customer {customer}?",
-        "body": "{amount} will be added to customer {customer}'s wallet now. You cannot undo this.",
+        "title": "Approve {amount} for {customer}?",
+        "body": "{amount} will be added to the wallet of {customer} now. You cannot undo this.",
         "type-to-confirm": "Type the request ID {id} to confirm",
         "step-up-note": "Approving adds the credit to the customer's wallet. Next, you will be asked for your two-step code.",
         "confirm": "Approve credit"
       },
       "reject": {
-        "title": "Reject {amount} for customer {customer}?",
+        "title": "Reject {amount} for {customer}?",
         "body": "No credit will be added. Your reason is recorded with the decision.",
         "reason": "Reason",
         "reason-placeholder": "Choose a reason",
@@ -18716,7 +18717,7 @@
       "denied-decide": "You do not have permission to decide credit requests.",
       "session": "Your session needs refreshing. Reload the page and try again.",
       "save-failed": "We could not save the change. Try again.",
-      "unavailable-issue": "We could not complete this. Nothing was issued if you see no confirmation; try again, and the same request will not be issued twice.",
+      "unavailable-issue": "We could not complete this. Nothing was issued if you see no confirmation; try again, and the same request will not be issued twice. Do not reload the page first.",
       "unavailable-decide": "We could not complete this. Try again.",
       "unknown": "Something went wrong. Try again, or ask the team if it keeps happening.",
       "cap-exceeded-decide": "The customer's wallet no longer has room for this amount.",

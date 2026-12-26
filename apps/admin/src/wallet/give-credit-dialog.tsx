@@ -7,7 +7,7 @@ import { CustomerSelect } from '../customers/customer-select.tsx';
 import { isUuid } from '../sales/search-route.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { shortId } from '../shared/short-id.ts';
-import { CREDIT_FORM_ID, CreditForm, type IssueKey } from './credit-form.tsx';
+import { CREDIT_FORM_ID, CreditForm, type IssueKeys } from './credit-form.tsx';
 import { wordFor } from './labels.ts';
 import { formatMinor } from './money.ts';
 import type { AdminCredit, CustomerWallet } from './types.ts';
@@ -36,7 +36,7 @@ export function GiveCreditDialog({
   canViewSettings,
   canSearchCustomers,
   csrfToken,
-  issueKey,
+  issueKeys,
   onClose,
   onIssued,
   onShowPending,
@@ -47,8 +47,8 @@ export function GiveCreditDialog({
   /** `customers.customers.view`: without it a customer is named by the full account id. */
   readonly canSearchCustomers: boolean;
   readonly csrfToken: string;
-  /** Held by the page, so closing the dialog after a lost answer keeps the key for the retry. */
-  readonly issueKey: RefObject<IssueKey | null>;
+  /** Held by the page, so closing the dialog after a lost answer keeps the keys for the retry. */
+  readonly issueKeys: RefObject<IssueKeys>;
   readonly onClose: () => void;
   /** Given, or sent for approval: the list reads its rows again behind the dialog. */
   readonly onIssued: () => void;
@@ -66,6 +66,12 @@ export function GiveCreditDialog({
     readonly credit: AdminCredit;
     readonly wallet: CustomerWallet;
   } | null>(null);
+  // Give again takes the focus with it: its own button is gone.
+  const [round, setRound] = useState(0);
+  const formTop = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (round > 0) formTop.current?.focus();
+  }, [round]);
   const name = customer?.name ?? null;
   const title = !canIssue
     ? t('credit.balance-title')
@@ -80,7 +86,13 @@ export function GiveCreditDialog({
         <Button variant="secondary" onClick={onClose}>
           {t('credit.close')}
         </Button>
-        <Button variant="secondary" onClick={() => setResult(null)}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setResult(null);
+            setRound((now) => now + 1);
+          }}
+        >
           {t('result.again')}
         </Button>
       </>
@@ -104,7 +116,7 @@ export function GiveCreditDialog({
       {result !== null ? (
         <CreditResult {...result} onShowPending={onShowPending} />
       ) : (
-        <div className="flex flex-col gap-4">
+        <div ref={formTop} tabIndex={-1} className="flex flex-col gap-4 outline-none">
           {ask.kind === 'invalid-link' && customer === null ? (
             <Banner tone="attention">{t('credit.invalid-link')}</Banner>
           ) : null}
@@ -138,12 +150,15 @@ export function GiveCreditDialog({
               canIssue={canIssue}
               canViewSettings={canViewSettings}
               csrfToken={csrfToken}
-              issueKey={issueKey}
+              issueKeys={issueKeys}
               onPending={setPending}
               onReady={setReady}
-              onNamed={(found) =>
+              onNamed={(accountId, found) =>
+                // Only ever the name of the customer chosen now.
                 setCustomer((now) =>
-                  now === null || now.name === found ? now : { ...now, name: found },
+                  now?.accountId === accountId && now.name !== found
+                    ? { ...now, name: found }
+                    : now,
                 )
               }
               onNotFound={() => setChoosing(true)}
@@ -251,6 +266,17 @@ function CreditResult({
       <DataList
         missing=""
         rows={[
+          {
+            label: t('list.details.customer'),
+            value: (
+              <span className="flex flex-col wrap-anywhere">
+                <bdi>{wallet.customerName ?? wallet.customerEmail ?? credit.customerAccountId}</bdi>
+                {wallet.customerName && wallet.customerEmail ? (
+                  <bdi className="text-sm text-fg-muted">{wallet.customerEmail}</bdi>
+                ) : null}
+              </span>
+            ),
+          },
           { label: t('result.amount'), value: amount },
           { label: t('result.reason'), value: wordFor(t, 'credit.reason', credit.reasonCode) },
           {

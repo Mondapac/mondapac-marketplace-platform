@@ -43,11 +43,11 @@ const NOTE_FORBIDDEN = /[^\P{C}\n]/u;
 /** The form's id: the submit button stands in the dialog's footer, outside the form. */
 export const CREDIT_FORM_ID = 'give-credit';
 
-/** The idempotency key of the request that was last sent and not yet answered for certain. */
-export interface IssueKey {
-  readonly value: string;
-  readonly signature: string;
-}
+/**
+ * The idempotency keys of the requests sent and not yet answered for certain, by what was asked.
+ * `unclear`: an answer was lost, so the credit may exist; only its own success ends such a key.
+ */
+export type IssueKeys = Map<string, { readonly value: string; readonly unclear: boolean }>;
 
 /**
  * The body of the Give credit dialog for one customer: who it is, the balance and the caller's
@@ -60,7 +60,7 @@ export function CreditForm({
   canIssue,
   canViewSettings,
   csrfToken,
-  issueKey,
+  issueKeys,
   onPending,
   onReady,
   onNamed,
@@ -72,13 +72,13 @@ export function CreditForm({
   readonly canIssue: boolean;
   readonly canViewSettings: boolean;
   readonly csrfToken: string;
-  readonly issueKey: RefObject<IssueKey | null>;
+  readonly issueKeys: RefObject<IssueKeys>;
   /** A credit is being sent: nothing may close the dialog or change the customer. */
   readonly onPending: (pending: boolean) => void;
   /** There is a form that can be sent. */
   readonly onReady: (ready: boolean) => void;
   /** The customer's name (or email) as this admin may see it. */
-  readonly onNamed: (name: string) => void;
+  readonly onNamed: (accountId: string, name: string) => void;
   readonly onNotFound: () => void;
   readonly onIssued: (credit: AdminCredit, wallet: CustomerWallet) => void;
 }) {
@@ -102,12 +102,21 @@ export function CreditForm({
   // The dialog passes new functions at each render: the load must not start over for them.
   const tell = useRef({ onNamed, onNotFound });
   tell.current = { onNamed, onNotFound };
+  // The answer for a customer who is no longer chosen says nothing about the one who is.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const load = useCallback(async () => {
     setLoadFailed(false);
     const result = await callApi<CustomerWallet>(
       'GET',
       `wallet/admin/customers/${encodeURIComponent(customerId)}`,
     );
+    if (!live.current) return;
     if (result.ok) {
       const body = result.body;
       // A state the panel does not know is not shown as a guess.
@@ -122,7 +131,7 @@ export function CreditForm({
       setMarketOff(false);
       setNotFound(false);
       const name = body.customerName ?? body.customerEmail ?? null;
-      if (name !== null) tell.current.onNamed(name);
+      if (name !== null) tell.current.onNamed(customerId, name);
     } else if (result.failure.code === 'wallet.customer-not-found') {
       setNotFound(true);
       tell.current.onNotFound();
@@ -240,21 +249,23 @@ export function CreditForm({
     };
     // The same request keeps its key (a retry after a lost answer); a changed one gets a new key.
     const signature = JSON.stringify(request);
-    if (issueKey.current?.signature !== signature) {
-      issueKey.current = { value: `adm-${crypto.randomUUID()}`, signature };
-    }
+    const key = issueKeys.current.get(signature) ?? {
+      value: `adm-${crypto.randomUUID()}`,
+      unclear: false,
+    };
+    issueKeys.current.set(signature, key);
     busy.current = true;
     onPending(true);
     const result = await guarded<AdminCredit>(
       'POST',
       'wallet/admin/credits',
-      { ...request, idempotencyKey: issueKey.current.value },
+      { ...request, idempotencyKey: key.value },
       csrfToken,
     );
     busy.current = false;
     onPending(false);
     if (result.ok) {
-      issueKey.current = null;
+      issueKeys.current.delete(signature);
       onIssued(result.body, summary!);
       return;
     }
@@ -264,8 +275,10 @@ export function CreditForm({
       window.location.assign('/session-ended');
       return;
     }
-    // Only a definite refusal ends the key; a lost or ambiguous answer keeps it for the retry.
-    if (isDefiniteRefusal(failure)) issueKey.current = null;
+    // Only a definite refusal ends the key; a lost or ambiguous answer keeps it for the retry, also
+    // when the retry is then refused: the first one may have been applied.
+    if (!isDefiniteRefusal(failure)) issueKeys.current.set(signature, { ...key, unclear: true });
+    else if (!key.unclear) issueKeys.current.delete(signature);
     const code = walletProblemOf(failure, 'issue');
     if (code === 'validation-issue') {
       const failed = failedFields(failure);
@@ -320,17 +333,22 @@ export function CreditForm({
           { label: t('credit.held'), value: money(summary.held) },
           { label: t('credit.balance-cap'), value: money(summary.balanceCap) },
           { label: t('credit.room'), value: money(summary.roomUnderCap) },
-          {
-            label: t('credit.used-today'),
-            value: t('credit.used-today-value', {
-              used: money(summary.usedToday),
-              cap: money(summary.dailyCap),
-            }),
-          },
-          {
-            label: t('credit.issue-cap'),
-            value: t('credit.issue-cap-value', { cap: money(summary.issueCap) }),
-          },
+          // The caller's own limits, for who can give.
+          ...(!canIssue
+            ? []
+            : [
+                {
+                  label: t('credit.used-today'),
+                  value: t('credit.used-today-value', {
+                    used: money(summary.usedToday),
+                    cap: money(summary.dailyCap),
+                  }),
+                },
+                {
+                  label: t('credit.issue-cap'),
+                  value: t('credit.issue-cap-value', { cap: money(summary.issueCap) }),
+                },
+              ]),
         ]}
       />
       {marketBlocked && canIssue ? (

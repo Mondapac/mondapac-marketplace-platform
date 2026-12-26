@@ -83,13 +83,16 @@ export function CreditDecideDialogs({
   const row = ask?.row ?? null;
   const reference = row === null ? '' : shortId(row.id);
   const amount = row === null ? '' : formatMinor(row.amount, row.currency, locale);
-  // With the email beside the name, so two customers of one name are not mixed up.
+  // With the email beside the name, so two customers of one name are not mixed up; the whole id
+  // when this admin may see neither: money is never decided on a part of an id.
   const customer =
     row === null
       ? ''
       : row.customerName && row.customerEmail
         ? tl('customer-with-email', { name: row.customerName, email: row.customerEmail })
-        : customerLabel(row);
+        : (row.customerName ??
+          row.customerEmail ??
+          tl('customer-by-id', { id: row.customerAccountId }));
 
   return (
     <>

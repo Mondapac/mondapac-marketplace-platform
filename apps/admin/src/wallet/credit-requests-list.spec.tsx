@@ -586,13 +586,13 @@ describe('Credit requests list: Approve', () => {
     mount();
     await customerLink();
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Approve…' }));
-    return screen.findByRole('dialog', { name: 'Approve $900.00 for customer 0000C001?' });
+    return screen.findByRole('dialog', { name: `Approve $900.00 for customer ${customer(1)}?` });
   };
 
   it('names the amount and customer, starts on Cancel, and needs the exact id typed', async () => {
     const dialog = await openApprove();
     expect(dialog.textContent).toContain(
-      "$900.00 will be added to customer 0000C001's wallet now. You cannot undo this.",
+      `$900.00 will be added to the wallet of customer ${customer(1)} now. You cannot undo this.`,
     );
     expect(dialog.textContent).toContain(
       "Approving adds the credit to the customer's wallet. Next, you will be asked for your two-step code.",
@@ -728,7 +728,7 @@ describe('Credit requests list: Reject', () => {
     mount();
     await customerLink();
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Reject…' }));
-    return screen.findByRole('dialog', { name: 'Reject $900.00 for customer 0000C001?' });
+    return screen.findByRole('dialog', { name: `Reject $900.00 for customer ${customer(1)}?` });
   };
 
   it('needs a reason, sends it, says no credit was added and reads the list again', async () => {
@@ -770,7 +770,7 @@ describe('Credit requests list: Reject', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Reject…' }));
     const again = await screen.findByRole('dialog', {
-      name: 'Reject $900.00 for customer 0000C001?',
+      name: `Reject $900.00 for customer ${customer(1)}?`,
     });
     expect(within(again).getByLabelText<HTMLSelectElement>('Reason').value).toBe('');
   });
@@ -1090,7 +1090,7 @@ describe('Store credit: names, statuses of a view and Give credit', () => {
     fireEvent.click(within(await openMenu(NAMED)).getByRole('menuitem', { name: 'Approve…' }));
     expect(
       await screen.findByRole('dialog', {
-        name: 'Approve $900.00 for customer Ada Lovelace (ada@example.test)?',
+        name: 'Approve $900.00 for Ada Lovelace (ada@example.test)?',
       }),
     ).toBeTruthy();
   });

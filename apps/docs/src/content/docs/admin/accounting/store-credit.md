@@ -21,7 +21,7 @@ Store credit is money in a customer's wallet at Mondapac. You give it, for examp
 ## Give credit to a customer
 
 1. Select **Give credit**.
-2. Under **Customer**, search by name or email and choose the customer. You see the name, the email and the balance.
+2. Under **Customer**, search by name or email and choose the customer. You see the name, the email and the balance. If your role cannot see customers, type the full **Customer account ID** and select **Show balance**.
 3. Write the **Amount**. The line below it says whether the credit is granted immediately or needs a second admin.
 4. Choose the **Reason**. You can add a note. Only admins read it.
 5. Select **Give credit** and enter your two-step code.
@@ -82,7 +82,7 @@ An order of Omar arrived two days late. Sara opens **Store credit**, selects **G
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "The wallet is switched off for this Market." or "The wallet is paused" | Store credit is not active | An admin with the permission can change it in **Settings**, then **Customer wallet** |
-| "We could not complete this. Nothing was issued if you see no confirmation" | The answer did not arrive | Select **Give credit** again with the same details. The same request is never given twice |
+| "We could not complete this. Nothing was issued if you see no confirmation" | The answer did not arrive | Do not reload the page. Select **Give credit** again with the same details, and it counts as the same request. If you did reload, look for the credit under **All** first |
 | "This is more than the wallet can hold." | The balance would go over the limit of a wallet | Write a smaller amount |
 | "Many customers match, so some requests may be missing." | The name is too common | Type more of the name, or the whole email address |
 | "You cannot see customer names." | Your role may not see customer accounts | Search by ID, or ask a Platform Administrator |
