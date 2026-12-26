@@ -17,7 +17,13 @@ import { SignUpForm } from '../auth/sign-up-form.tsx';
 import { BusinessForm } from '../setup/business-form.tsx';
 import type { FormDescriptors, MyFile } from '../setup/types.ts';
 import type { InviteProgram } from './invite-code-card.tsx';
-import { inviteCodeOf, keepInvite, OPEN_CODE_PATH, recallInvite } from './invite-code.ts';
+import {
+  inviteCodeOf,
+  keepInvite,
+  OPEN_CODE_PATH,
+  recallInvite,
+  recallInviteFor,
+} from './invite-code.ts';
 import { OWN_REFERRAL_PATH, referralUrl, type ReferralTerms } from './types.ts';
 
 const CODE = 'K7QM4XPD2RWA';
@@ -110,13 +116,22 @@ describe('the invite link on the sign-up page', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
-  it('keeps the code and says nothing while it cannot be read', async () => {
+  it('keeps the code and says so while it cannot be read', async () => {
     answers({ [OPEN_CODE_PATH]: [refused(503, 'marketing.unavailable')] });
     at(`invite=${CODE}`);
     show();
-    await waitFor(() => expect(call).toHaveBeenCalled());
-    expect(screen.queryByText(/invite/i)).toBeNull();
+    expect(await screen.findByText(/We can't show your invite right now/)).toBeTruthy();
     expect(recallInvite()).toBe(CODE);
+  });
+
+  it('gives the code to the address that signs up, and to no other', () => {
+    keepInvite(CODE, 'amina@example.com');
+    expect(recallInviteFor('karim@example.com')).toBeNull();
+    expect(recallInviteFor(' Amina@Example.com')).toBe(CODE);
+    // One nobody signed up with yet becomes the first one's.
+    keepInvite(CODE);
+    expect(recallInviteFor('karim@example.com')).toBe(CODE);
+    expect(recallInviteFor('amina@example.com')).toBeNull();
   });
 
   it('asks nothing without a link', async () => {
@@ -270,8 +285,6 @@ describe('Who told you about us, in step 1', () => {
   it.each([
     [404, 'marketing.referral-code-not-found', /This invite code doesn't work/],
     [409, 'marketing.referral-not-eligible', /Your store can't use this invite code/],
-    [429, 'request.throttled', /Too many tries/],
-    [503, 'marketing.unavailable', /We can't check invite codes right now/],
   ])('stays when the join is refused with %s %s', async (status, code, text) => {
     answers({ [OPEN_CODE_PATH]: [offer()], [OWN_REFERRAL_PATH]: [refused(status, code)] });
     show();
@@ -284,6 +297,74 @@ describe('Who told you about us, in step 1', () => {
     type('');
     press();
     await wentOn();
+  });
+
+  it('goes on at the next press while codes cannot be checked, and keeps the code of the link', async () => {
+    keepInvite(CODE);
+    answers({
+      [OPEN_CODE_PATH]: [offer()],
+      [OWN_REFERRAL_PATH]: [refused(503, 'marketing.unavailable')],
+    });
+    show();
+    await invited();
+    press();
+    expect(await screen.findByText(/We can't check invite codes right now/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+    press();
+    await wentOn();
+    expect(recallInvite()).toBe(CODE);
+  });
+
+  it('goes on when only the answer to the join was lost', async () => {
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path === OPEN_CODE_PATH
+          ? offer()
+          : method === 'GET'
+            ? ok({ referral: { terms } })
+            : refused(503, 'access.unavailable'),
+      ),
+    );
+    show();
+    type(CODE);
+    await invited();
+    press();
+    await wentOn();
+    expect(screen.getByText(/Your invite code is added/)).toBeTruthy();
+  });
+
+  it('holds the code still while the details are saved', async () => {
+    let saved: (value: never) => void = () => undefined;
+    call.mockImplementation((_method, path) =>
+      path === OPEN_CODE_PATH
+        ? Promise.resolve(offer())
+        : path === OWN_REFERRAL_PATH
+          ? Promise.resolve(ok({ terms }))
+          : new Promise((resolve) => (saved = resolve)),
+    );
+    show();
+    type(CODE);
+    await invited();
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '0411 111 111' } });
+    press();
+    await waitFor(() => expect(field().readOnly).toBe(true));
+    expect(joins()).toEqual([]);
+    saved(ok({ version: 7 }));
+    await wentOn();
+  });
+
+  it('moves the focus to a problem of the whole page, not to a bad code', async () => {
+    answers({
+      [OPEN_CODE_PATH]: [refused(404, 'marketing.referral-code-not-found')],
+      'sellers/my-file/general': [refused(409, 'conflict.stale')],
+    });
+    show();
+    type(CODE);
+    await screen.findByText(/This invite code doesn't work/);
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '0411 111 111' } });
+    press();
+    const message = await screen.findByText(/changed somewhere else/);
+    await waitFor(() => expect(document.activeElement?.contains(message)).toBe(true));
   });
 
   it('does not join while a detail is missing', async () => {

@@ -92,7 +92,7 @@ export function BusinessForm({
   });
   const [savedValues, setSavedValues] = useState(values);
 
-  const invite = useInviteCode(program, csrfToken);
+  const invite = useInviteCode(program, csrfToken, signInEmail);
   const asked = askedOf(file);
   const fixing = fix !== null;
   const step = useStepSave({
@@ -309,7 +309,7 @@ export function BusinessForm({
           </AskedField>
         )}
       </Card>
-      <InviteCodeCard invite={invite} />
+      <InviteCodeCard invite={invite} pending={pending} />
       <StepActions step="business" pending={pending} fixing={fixing} />
     </form>
   );

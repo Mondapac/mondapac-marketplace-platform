@@ -17,13 +17,15 @@ import { SideReward } from './referral-words.tsx';
 
 type Invite =
   | { readonly state: 'none' }
+  | { readonly state: 'checking' }
+  /** It cannot be read now; the code is kept. */
+  | { readonly state: 'unavailable' }
   | { readonly state: 'not-found' }
   | { readonly state: 'offer'; readonly offer: InviteOffer };
 
 /**
  * The invite link's code on the sign-up page: taken out of the address bar and kept in this tab for
- * step 1 of the setup, where the shop joins. A code that cannot be read now is kept and nothing is
- * said; one that does not work is said and dropped. Neither holds up the sign-up.
+ * step 1 of the setup, where the shop joins. A code that cannot be read now is kept; one that does not work is said and dropped. Neither holds up the sign-up.
  */
 export function useSignUpInvite(): Invite {
   const link = useLinkToken();
@@ -39,13 +41,14 @@ export function useSignUpInvite(): Invite {
       }
       return undefined;
     }
-    keepInvite(code);
+    if (carried !== null) keepInvite(code);
+    setInvite({ state: 'checking' });
     let left = false;
     void openInvite(code).then((opened) => {
       if (opened.kind === 'not-found' && recallInvite() === code) forgetInvite();
       if (left) return;
       if (opened.kind === 'offer') setInvite({ state: 'offer', offer: opened.offer });
-      else if (opened.kind === 'not-found') setInvite({ state: 'not-found' });
+      else setInvite({ state: opened.kind });
     });
     return () => {
       left = true;
@@ -57,6 +60,21 @@ export function useSignUpInvite(): Invite {
 export function SignUpInvite({ invite }: { readonly invite: Invite }) {
   const t = useTranslations('referrals.join');
   if (invite.state === 'none') return null;
+  if (invite.state === 'checking') {
+    // About as high as the answer, so that the fields do not move under a finger.
+    return (
+      <div className="min-h-44">
+        <Banner tone="info">{t('checking')}</Banner>
+      </div>
+    );
+  }
+  if (invite.state === 'unavailable') {
+    return (
+      <Banner tone="info" title={t('link-unavailable')}>
+        <p>{t('kept')}</p>
+      </Banner>
+    );
+  }
   if (invite.state === 'not-found') {
     return (
       <Banner tone="attention" title={t('link-not-found.title')}>

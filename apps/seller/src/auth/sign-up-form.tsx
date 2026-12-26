@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
+import { claimInvite } from '../referrals/invite-code.ts';
 import { SignUpInvite, useSignUpInvite } from '../referrals/sign-up-invite.tsx';
 import { ProblemBanner } from '../setup/problem-banner.tsx';
 import { fieldErrorKeys, formErrorKey, type ErrorKey } from './messages-for-errors.ts';
@@ -61,6 +62,7 @@ export function SignUpForm({ open }: { readonly open: boolean }) {
       email: address,
     });
     if (result.ok) {
+      claimInvite(address);
       // The same address again keeps the open sign-up: its first code may still be the one to use.
       const open = recallSignUp();
       if (open !== null && open.email.toLowerCase() !== address.toLowerCase()) forgetSignUp();

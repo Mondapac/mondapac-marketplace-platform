@@ -47,7 +47,7 @@ You are now signed in and can start with [the setup steps](/seller/get-started/s
 
 ### If another shop invited you
 
-Open the invite link that the shop sent you. The page shows the name of the shop and what you get. Create your account in the same browser tab: the invite code is then filled in for you in [step 1 of the setup](/seller/get-started/setup-steps/#who-told-you-about-us). If you use another tab or device, type the code there yourself.
+Open the invite link that the shop sent you. The page shows the name of the shop and what you get. Create your account in the same browser tab: the invite code is then filled in for you in [step 1 of the setup](/seller/get-started/setup-steps/#who-told-you-about-us). If you use another tab or device, paste the invite link there.
 
 Invite codes are off until Mondapac opens the referral program.
 

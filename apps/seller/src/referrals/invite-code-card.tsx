@@ -8,7 +8,7 @@ import {
   forgetInvite,
   inviteCodeOf,
   openInvite,
-  recallInvite,
+  recallInviteFor,
   type InviteOffer,
 } from './invite-code.ts';
 import { InvitedTerms } from './invite-offer.tsx';
@@ -19,7 +19,7 @@ export interface InviteProgram {
   readonly joined: ReferralTerms | null;
 }
 
-type Problem = 'format' | 'not-found' | 'not-eligible' | 'throttled' | 'unavailable';
+type Problem = 'format' | 'not-found' | 'not-eligible' | 'unavailable';
 type Answer =
   | { readonly code: string; readonly offer: InviteOffer }
   | { readonly code: string; readonly problem: Problem };
@@ -30,9 +30,14 @@ const NOTHING_REFUSED: Readonly<Record<string, string>> = {};
  * The invite code of step 1 (seller sign-up journey PR 4.3). A whole code is looked up as soon as it
  * is there, because the shop joins under the terms it was shown: `join` sends the version on show,
  * and when none is, or it changed, it shows the terms and answers false, so the seller reads them
- * first. The field is optional: emptying it always lets the step go on.
+ * first. The field is optional: emptying it lets the step go on, and so does another press while codes
+ * cannot be checked. A link's code then stays in this tab.
  */
-export function useInviteCode(program: InviteProgram | null, csrfToken: string) {
+export function useInviteCode(
+  program: InviteProgram | null,
+  csrfToken: string,
+  signInEmail: string,
+) {
   const [joined, setJoined] = useState<ReferralTerms | null>(program?.joined ?? null);
   const [code, setCode] = useState('');
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -46,6 +51,7 @@ export function useInviteCode(program: InviteProgram | null, csrfToken: string) 
   const [refusals, setRefusals] = useState(0);
   const wanted = useRef<string | null>(null);
   const open = program !== null && joined === null;
+  const problem = refused ?? (answer !== null && 'problem' in answer ? answer.problem : null);
 
   async function check(wantedCode: string): Promise<Answer | null> {
     wanted.current = wantedCode;
@@ -63,12 +69,11 @@ export function useInviteCode(program: InviteProgram | null, csrfToken: string) 
   }
 
   useEffect(() => {
-    const brought = open ? recallInvite() : null;
+    const brought = open ? recallInviteFor(signInEmail) : null;
     if (brought === null) return;
     setCode(brought);
     void check(brought);
     // Once, on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function change(text: string) {
@@ -90,6 +95,9 @@ export function useInviteCode(program: InviteProgram | null, csrfToken: string) 
     setRefusals((count) => count + 1);
     return false;
   }
+
+  /** The first press says that codes cannot be checked now; the next one goes on without the code. */
+  const outage = (): boolean => problem === 'unavailable' || refuse('unavailable');
 
   /** Whether the step can go on: the shop joined, or there is no code. */
   async function join(): Promise<boolean> {
@@ -133,21 +141,30 @@ export function useInviteCode(program: InviteProgram | null, csrfToken: string) 
         return refuse('not-found');
       case 'marketing.referral-not-eligible':
         return refuse('not-eligible');
-      case 'request.throttled':
-        return refuse('throttled');
       default:
-        return refuse('unavailable');
+        return (await joinedUnseen()) || outage();
     }
   }
 
-  async function showFirst(whole: string): Promise<false> {
+  /** The answer to the join was lost on the way, but it was saved. */
+  async function joinedUnseen(): Promise<boolean> {
+    const own = await callApi<{ referral: OwnMembership | null }>('GET', OWN_REFERRAL_PATH);
+    if (!own.ok || own.body.referral === null) return false;
+    forgetInvite();
+    setJoined(own.body.referral.terms);
+    return true;
+  }
+
+  async function showFirst(whole: string): Promise<boolean> {
     const found = await check(whole);
-    if (found !== null && 'problem' in found) return refuse(found.problem);
+    if (found !== null && 'problem' in found) {
+      return found.problem === 'unavailable' ? outage() : refuse(found.problem);
+    }
+    setRefused(null);
     setReadFirst(found !== null);
     return false;
   }
 
-  const problem = refused ?? (answer !== null && 'problem' in answer ? answer.problem : null);
   const focusKeys = useMemo(
     (): Readonly<Record<string, string>> =>
       refusals === 0 ? NOTHING_REFUSED : { inviteCode: String(refusals) },
@@ -157,7 +174,10 @@ export function useInviteCode(program: InviteProgram | null, csrfToken: string) 
     shown: program !== null,
     joined,
     code,
-    offer: refused === null && answer !== null && 'offer' in answer ? answer.offer : null,
+    offer:
+      (refused === null || refused === 'unavailable') && answer !== null && 'offer' in answer
+        ? answer.offer
+        : null,
     problem,
     checking,
     joining,
@@ -171,7 +191,14 @@ export function useInviteCode(program: InviteProgram | null, csrfToken: string) 
 }
 
 /** "Who told you about us?": the code of the shop that invited this one, or what it already joined. */
-export function InviteCodeCard({ invite }: { readonly invite: ReturnType<typeof useInviteCode> }) {
+export function InviteCodeCard({
+  invite,
+  pending,
+}: {
+  readonly invite: ReturnType<typeof useInviteCode>;
+  /** The step is being saved: the code on show is the one it sends. */
+  readonly pending: boolean;
+}) {
   const t = useTranslations('referrals.join');
   if (!invite.shown) return null;
   if (invite.joined !== null) {
@@ -201,6 +228,8 @@ export function InviteCodeCard({ invite }: { readonly invite: ReturnType<typeof 
             </FieldStatus>
           ) : undefined
         }
+        announceError
+        readOnly={pending}
         value={invite.code}
         onChange={(event) => invite.change(event.target.value)}
         autoComplete="off"

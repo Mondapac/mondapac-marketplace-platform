@@ -10105,7 +10105,8 @@
       "read-first": "Read what you get below, then save again.",
       "offer-goal": "When you reach a sales goal, you get:",
       "offer-approval": "After your store is approved, or when you reach a sales goal, you get:",
-      "kept": "Your invite code and all the terms are ready for you in step 1, after you create your account.",
+      "kept": "Create your account in this browser tab, and we fill in the invite code in step 1. Keep the link in case you change device.",
+      "link-unavailable": "We can't show your invite right now. You can still create your account.",
       "joined": "Your invite code is added. It can't be changed.",
       "you-get": "You get",
       "goal": "The goal",
@@ -10118,11 +10119,10 @@
         "body": "You can still create your account. Ask the shop that invited you for its new link."
       },
       "error": {
-        "format": "An invite code has 12 letters and numbers. Check it, or leave this empty.",
-        "not-found": "This invite code doesn't work. Check it, or leave this empty.",
-        "not-eligible": "Your store can't use this invite code. Leave this empty to go on.",
-        "throttled": "Too many tries. Wait a minute, or leave this empty and add the code later.",
-        "unavailable": "We can't check invite codes right now. Leave this empty to go on, and add the code later."
+        "format": "An invite code has 12 letters and numbers. Check it, or clear this field to go on.",
+        "not-found": "This invite code doesn't work. Check it, or clear this field to go on.",
+        "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
+        "unavailable": "We can't check invite codes right now. Save again to go on without it. You can add it until your store is approved."
       }
     }
   }

@@ -16,7 +16,6 @@ export type OpenedInvite =
   | { readonly kind: 'offer'; readonly offer: InviteOffer }
   /** Unknown, replaced, a shop that does not sell now or a closed program: one answer for all. */
   | { readonly kind: 'not-found' }
-  | { readonly kind: 'throttled' }
   | { readonly kind: 'unavailable' };
 
 /** The code of an invite link's fragment (without the `#`); null when it carries none. */
@@ -40,17 +39,21 @@ export async function openInvite(code: string): Promise<OpenedInvite> {
   const { failure } = result;
   if (failure.code === 'marketing.referral-code-not-found' || failure.code === 'validation.failed')
     return { kind: 'not-found' };
-  return { kind: failure.code === 'request.throttled' ? 'throttled' : 'unavailable' };
+  return { kind: 'unavailable' };
 }
 
 // The link's code stays in this tab until step 1 of the setup sends it: the account is made in
-// between. Only a code from a link is kept, never what is typed. Storage can be blocked: the seller
-// then types the code.
+// between. Only a code from a link is kept, never what is typed. It belongs to the address that signs
+// up with it, so another person's shop in the same tab does not get it. Storage can be blocked: the
+// seller then types the code.
 const KEY = 'mp.invite-code';
 
-export function keepInvite(code: string): void {
+const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** `email`: whose it is, once that is known. */
+export function keepInvite(code: string, email: string | null = null): void {
   try {
-    sessionStorage.setItem(KEY, code);
+    sessionStorage.setItem(KEY, JSON.stringify({ code, email }));
   } catch {
     // Blocked storage: the field of step 1 starts empty.
   }
@@ -64,10 +67,29 @@ export function forgetInvite(): void {
   }
 }
 
-export function recallInvite(): string | null {
+function kept(): { readonly code: string; readonly email: string | null } | null {
   try {
-    return inviteCodeOf(sessionStorage.getItem(KEY) ?? '');
+    const raw = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null;
+    const code = typeof raw?.['code'] === 'string' ? inviteCodeOf(raw['code']) : null;
+    if (code === null) return null;
+    return { code, email: typeof raw?.['email'] === 'string' ? raw['email'] : null };
   } catch {
     return null;
   }
+}
+
+export const recallInvite = (): string | null => kept()?.code ?? null;
+
+/** This address signs up with the code of the link. */
+export function claimInvite(email: string): void {
+  const invite = kept();
+  if (invite !== null) keepInvite(invite.code, email);
+}
+
+/** The code for the signed-in address: its own, or one nobody signed up with yet, now its own. */
+export function recallInviteFor(email: string): string | null {
+  const invite = kept();
+  if (invite === null || (invite.email !== null && !sameEmail(invite.email, email))) return null;
+  keepInvite(invite.code, email);
+  return invite.code;
 }
