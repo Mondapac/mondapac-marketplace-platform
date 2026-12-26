@@ -380,6 +380,18 @@ describe('CreditForm outcomes', () => {
     expect(await screen.findByText(/this would take you over \$2,000\.00 today/)).toBeTruthy();
   });
 
+  it.each(['rejected', 'expired'] as const)(
+    'never says money was added when a retry finds the first request %s',
+    async (status) => {
+      await loaded(AUD);
+      fill('900');
+      call.mockResolvedValueOnce(ok(credit({ amount: '90000', status }), 201));
+      submit();
+      expect(await screen.findByText('Credit not given')).toBeTruthy();
+      expect(screen.queryByText(/was added to the customer's wallet now/)).toBeNull();
+    },
+  );
+
   it('shows a yen credit in yen', async () => {
     await loaded(JPY);
     fill('2500');

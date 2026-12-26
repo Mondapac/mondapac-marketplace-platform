@@ -234,12 +234,20 @@ function CreditResult({
   useEffect(() => top.current?.focus(), []);
   const amount = formatMinor(credit.amount, credit.currency, locale);
   const waits = credit.status === 'pending';
+  // A retry after a lost answer is answered with what became of the first one.
+  const refused = credit.status === 'rejected' || credit.status === 'expired';
   const { approvalReason } = credit;
   return (
     <div ref={top} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       <Banner
-        tone={waits ? 'attention' : 'success'}
-        title={t(waits ? 'result.pending.title' : 'result.granted.title')}
+        tone={waits || refused ? 'attention' : 'success'}
+        title={t(
+          refused
+            ? 'result.refused.title'
+            : waits
+              ? 'result.pending.title'
+              : 'result.granted.title',
+        )}
       >
         {waits ? (
           <>
@@ -260,7 +268,7 @@ function CreditResult({
             )}
           </>
         ) : (
-          <p>{t('result.granted.body', { amount })}</p>
+          <p>{t(refused ? 'result.refused.body' : 'result.granted.body', { amount })}</p>
         )}
       </Banner>
       <DataList

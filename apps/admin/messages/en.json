@@ -18501,6 +18501,10 @@
         "title": "Credit given",
         "body": "{amount} was added to the customer's wallet now."
       },
+      "refused": {
+        "title": "Credit not given",
+        "body": "This request for {amount} was rejected or expired meanwhile. Nothing was added to the wallet. Give again starts a new one."
+      },
       "pending": {
         "title": "Sent for approval",
         "body": "{amount} is above your limit, so another admin must approve it before the customer gets it.",
