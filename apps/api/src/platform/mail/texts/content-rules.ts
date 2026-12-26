@@ -39,11 +39,11 @@ export interface ContentProblem {
 
 /** The links of a mail are its buttons; a web address in a text is what a fake mail has. */
 const ADDRESS =
-  /:\/\/|www\.|@|[^\s.]\.\p{L}[\p{L}\p{M}]+|\b\d{1,3}(?:\.\d{1,3}){3}\b|\bdot\b|\s\.\s*(?:com|net|org|au|shop|store|app|info|link|site|online|co|io|me)\b|\.\s+(?:com|net|org|au|io)\b|[([{]\s*(?:at|\.)\s*[)\]}]|\b(?:whats\s?app|telegram|we\s?chat|messenger|viber)\b/iu;
+  /:\/\/|www\.|@|[^\s.]\.\p{L}[\p{L}\p{M}]+|\b\d{1,3}(?:\.\d{1,3}){3}\b|\bdot(?:\s?(?:com|net|org))?\b|\s\.\s*\p{L}|\p{L}\u00b7\p{L}|[.,]\s+(?:com|net|org|au|io|xyz|biz)\b|[([{]\s*(?:at|\.)\s*[)\]}]|\b(?:whats\s?app|telegram|we\s?chat|messenger|viber)\b/iu;
 /** The endings that are words too: a sentence starts with a capital, a cut web address does not. */
-const CUT_ADDRESS = /\.\s+(?:shop|store|app|info|link|site|online|co|me)\b/u;
+const CUT_ADDRESS = /\.\s+(?:click|shop|store|app|info|link|site|online|co|me)\b/u;
 /** Six digits or more, whatever stands between them: a phone, card or account number. */
-const LONG_NUMBER = /\d(?:[^\p{L}\p{N}]{0,3}\d){5,}/u;
+const LONG_NUMBER = /\d(?:[^\p{L}\p{N}]{0,8}\d){5,}/u;
 /** "9:00 - 17:30" is no number. */
 const TIME_RANGE = /\b(?:[01]?\d|2[0-3]):[0-5]\d\s?[-\u2013]\s?(?:[01]?\d|2[0-3]):[0-5]\d\b/gu;
 const holdsAddress = (text: string): boolean =>
@@ -103,6 +103,8 @@ const SECRETS = compileBlockedTerms([
   // The pickup code is "the four digits" too.
   'digit',
   'digits',
+  'figure',
+  'figures',
   'number',
   'numbers',
   'numeral',
@@ -133,6 +135,7 @@ const ASKS = compileBlockedTerms([
   'needs',
   'pass',
   'paste',
+  'phone',
   'post',
   'provide',
   'providing',
@@ -142,6 +145,7 @@ const ASKS = compileBlockedTerms([
   'required',
   'respond',
   'reveal',
+  'ring',
   'say',
   'send',
   'sending',
@@ -274,9 +278,13 @@ const SLOT = /\{\w+\}/gu;
 const APART = /(?<![\p{L}\p{N}])(?:\p{L}[\s._*-]{1,3}){2,}\p{L}(?![\p{L}\p{N}])/gu;
 const DIGIT_AS_LETTER: Readonly<Record<string, string>> = { 3: 'e', 4: 'a', 5: 's', 7: 't' };
 
+/** An accent changes no word: "c\u00f6de" reads as "code". */
+const withoutAccents = (text: string): string =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+
 /** The ways the words of a text can be read: as written, and with its disguises taken off. */
 function readingsOf(text: string): readonly string[] {
-  const plain = foldForBlockedTerms(text.replace(SLOT, ' '))
+  const plain = foldForBlockedTerms(withoutAccents(text.replace(SLOT, ' ')))
     .replace(/[‘’]/gu, "'")
     .replace(KNOWN_NUMBER, 'reference');
   const joined = plain
@@ -344,13 +352,18 @@ function problemsAlone(sentence: Sentence, isMarketing: boolean): readonly Conte
   ) {
     codes.push('content.letters');
   }
-  if (holdsAddress(filled)) codes.push('content.address');
+  if (holdsAddress(withoutAccents(filled))) codes.push('content.address');
   if (MARKUP.test(outsideSlots)) codes.push('content.markup');
-  if ([...outsideSlots.matchAll(BRAND)].some(([name]) => name !== 'Mondapac')) {
+  const brands = withoutAccents(outsideSlots).match(BRAND) ?? [];
+  const wellSpelled = outsideSlots.match(BRAND)?.filter((name) => name === 'Mondapac') ?? [];
+  if (brands.length !== wellSpelled.length) {
     codes.push('content.brand');
   }
   if (holds(REPLIES, sentence)) codes.push('content.reply');
-  if (!isMarketing && (holds(ADVERTISING, sentence) || PRICE_CUT.test(outsideSlots))) {
+  if (
+    !isMarketing &&
+    (holds(ADVERTISING, sentence) || PRICE_CUT.test(withoutAccents(outsideSlots)))
+  ) {
     codes.push('content.advertising');
   }
   return codes;
@@ -374,7 +387,7 @@ function problemsTogether(
   }
   if (anyHolds(DISMISSALS, own) && anyHolds(WARNINGS, own)) codes.push('content.warning-undone');
   const words = own.map(({ text }) => text).join(' ');
-  if (holdsAddress(words.replace(SLOT, 'x'))) codes.push('content.address');
+  if (holdsAddress(withoutAccents(words.replace(SLOT, 'x')))) codes.push('content.address');
   if (holdsTogether(REPLIES, own)) codes.push('content.reply');
   if (!isMarketing && holdsTogether(ADVERTISING, own)) codes.push('content.advertising');
   if (hasClaimWord(words.replace(SLOT, ' '))) {

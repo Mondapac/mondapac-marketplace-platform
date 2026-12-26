@@ -2,7 +2,6 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LastChanged } from '../../../platform/audit/change-trail';
 import {
-  defaultFingerprint,
   defaultMailTexts,
   EDITABLE_MAIL_IDS,
   MAX_PART_LENGTH,
@@ -149,8 +148,7 @@ export interface MailTextView {
   /** The edited text in force; null while the default is sent, or when nobody can read it any more. */
   readonly published: EditedMailText | null;
   readonly attention: MailTextAttention | null;
-  /** `isBaseChanged`: the code's text changed since, so it is saved again before a publish. */
-  readonly draft: (DraftView & { readonly isBaseChanged: boolean }) | null;
+  readonly draft: DraftView | null;
   readonly lastChanged: LastChanged | null;
 }
 
@@ -182,10 +180,10 @@ export async function viewMailText(
     draft:
       row === null || draft === null || texts === null
         ? null
-        : {
-            ...draftView(named, row.version, draft),
-            isBaseChanged: row.draft?.baseFingerprint !== defaultFingerprint(texts),
-          },
+        : draftView({ mailId, stateId, texts }, row.version, {
+            text: draft,
+            baseFingerprint: row.draft!.baseFingerprint,
+          }),
     lastChanged: await lastChangeOf(deps, context, row),
   });
 }

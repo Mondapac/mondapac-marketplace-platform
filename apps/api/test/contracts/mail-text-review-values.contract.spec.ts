@@ -22,6 +22,8 @@ describe('the values of the review of an email text', () => {
   ])('are taken for words of %i signs in %i parts', (length, parts) => {
     const { before, after } = reviewValues(row, changed(length, parts));
     expect([isChangeValues(before), isChangeValues(after)]).toEqual([true, true]);
+    // Every changed part is named, however little of its words fits.
+    expect(Object.keys((after as { texts: object }).texts)).toHaveLength(parts);
   });
 
   it('show long words in pieces, none left out', () => {

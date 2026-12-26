@@ -152,7 +152,12 @@ export class MailTextDraftBody {
   version!: number;
   @ApiProperty({ type: EditedMailTextBody })
   text!: EditedMailTextBody;
-  @ApiProperty({ type: [MailTextIssueBody], description: 'Empty: it may be published.' })
+  @ApiProperty({ description: 'The default changed since: save the draft again to publish it.' })
+  isBaseChanged!: boolean;
+  @ApiProperty({
+    type: [MailTextIssueBody],
+    description: 'Empty: nothing is wrong with the words.',
+  })
   problems!: readonly MailTextIssueBody[];
   @ApiProperty({ type: [MailTextIssueBody] })
   warnings!: readonly MailTextIssueBody[];
@@ -161,11 +166,6 @@ export class MailTextDraftBody {
       'The subject of the two-step code (notifications.mail-text.publish) of its publish.',
   })
   publishSubject!: string;
-}
-
-export class MailTextSavedDraftBody extends MailTextDraftBody {
-  @ApiProperty({ description: 'The default changed since: save the draft again to publish it.' })
-  isBaseChanged!: boolean;
 }
 
 export class MailTextBody {
@@ -209,8 +209,8 @@ export class MailTextBody {
   published!: EditedMailTextBody | null;
   @ApiProperty({ type: MailTextAttentionBody, nullable: true })
   attention!: MailTextAttentionBody | null;
-  @ApiProperty({ type: MailTextSavedDraftBody, nullable: true })
-  draft!: MailTextSavedDraftBody | null;
+  @ApiProperty({ type: MailTextDraftBody, nullable: true })
+  draft!: MailTextDraftBody | null;
   @ApiProperty({ type: LastChangedDto, nullable: true })
   lastChanged!: LastChangedDto | null;
 }
@@ -321,6 +321,7 @@ const textBody = ({ texts, removed, added }: EditedMailText): EditedMailTextBody
 export const draftBody = (draft: DraftView): MailTextDraftBody => ({
   version: draft.version,
   text: textBody(draft.text),
+  isBaseChanged: draft.isBaseChanged,
   problems: issues(draft.problems),
   warnings: issues(draft.warnings),
   publishSubject: draft.publishSubject,
@@ -382,10 +383,7 @@ export const mailTextBody = (view: MailTextView): MailTextBody => ({
           reason: view.attention.reason,
           problems: 'problems' in view.attention ? issues(view.attention.problems) : [],
         },
-  draft:
-    view.draft === null
-      ? null
-      : { ...draftBody(view.draft), isBaseChanged: view.draft.isBaseChanged },
+  draft: view.draft === null ? null : draftBody(view.draft),
   lastChanged: lastChangedBody(view.lastChanged),
 });
 

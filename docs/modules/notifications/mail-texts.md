@@ -72,7 +72,7 @@ and case folding, with look-alike letters refused outright: each sentence alone,
 
 | Code (stops a publish)   | Refused                                                                                      |
 | ------------------------ | -------------------------------------------------------------------------------------------- |
-| `content.letters`        | Letters outside plain Latin, hidden characters                                               |
+| `content.letters`        | Letters and signs outside plain English, letters in boxes; accents are allowed and read as none                                               |
 | `content.address`        | Links, domains (also "dot com"), email addresses, handles, phone numbers, chat apps          |
 | `content.markup`         | HTML, entities, Markdown links                                                               |
 | `content.secret`         | Asking for a password, sign-in code, pickup code or card details                             |
@@ -117,7 +117,8 @@ without states.
 - **Second look**: a publish opens a review in Admin Inbox › System requests (kind `notifications.mail-text`, area `content`, high
   risk) when the Market reviews that area, which is off by default. A rejection puts the text before it back, or the default
   while the switch is off; the draft stays. Who rejects needs the publish key too, and the text it puts back counts for that admin's
-  hourly limit.
+  hourly limit. Words that do not fit in a review are cut with a mark (`isShortened`): the history has them all. A rejection
+  is `changed-since` when other words, or a later default, are in force.
 - **Emergency return**: works while the switch is off, has no hourly limit, empties misfits as well, and keeps the drafts.
 - **Told**: every admin with the publish key, the author too, gets the mail `notifications.mail-text-changed` (at most once) and a panel notice
   (`admin.mail-text-changed`). The return of every mail is told once. Neither has a word of the text.

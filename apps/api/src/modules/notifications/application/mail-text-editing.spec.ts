@@ -529,6 +529,19 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       expect((await view()).published).toBeNull();
     });
 
+    it('does not undo a return to the default that came after the judged one', async () => {
+      await write('One', 0);
+      await publish(1);
+      await save({ from: 'default' }, 2);
+      await publish(3);
+      const reset = reviews.at(-1)!;
+      await write('Two', 4);
+      await publish(5);
+      expect((await returnAll()).ok).toBe(true);
+      expect(await revert(admin, reset)).toBe('changed-since');
+      expect((await view()).published).toBeNull();
+    });
+
     it('puts no edited text in force while the Market has the editing off', async () => {
       await write('One', 0);
       await publish(1);
@@ -575,14 +588,22 @@ describe.each(['AU', 'ZZ'] as const)('the texts of the emails in market %s', (co
       await publish(1);
       const [kept] = texts.history.values();
       kept![0] = { ...kept![0]!, text: { ...kept![0]!.text!, baseFingerprint: 'b'.repeat(64) } };
-      await save({ from: 'history', revision: 1 }, 2);
+      expect(await save({ from: 'history', revision: 1 }, 2)).toMatchObject({
+        ok: true,
+        value: { isBaseChanged: true },
+      });
       expect((await view()).draft!.isBaseChanged).toBe(true);
     });
 
-    it('leaves words out of a review that would be too large', () => {
+    it('cuts the words of a review that would be too large where the reader sees it', () => {
       const row = { mailId: SHIPPED, stateId: null, revision: 0 };
       const changes = [{ part: 'heading', before: 'x'.repeat(9000), after: 'y' }];
-      expect(reviewValues(row, changes).before).toMatchObject({ revision: 0, texts: {} });
+      const { before, after } = reviewValues(row, changes);
+      expect(before).toMatchObject({
+        isShortened: true,
+        texts: { heading: `${'x'.repeat(400)}… [shortened]` },
+      });
+      expect(after).toMatchObject({ isShortened: true, texts: { heading: 'y' } });
     });
   });
 

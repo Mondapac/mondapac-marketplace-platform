@@ -150,31 +150,44 @@ export async function putInForce(
 /** The most bytes of words a review carries; its own limit is 10,240 for both sides. */
 const MAX_REVIEW_BYTES = 9000;
 
-/** The longest text one value of a review may have. */
+/** The longest text one value of a review may have; a longer one is shown in pieces. */
 const MAX_REVIEW_TEXT = 500;
-/** A longer one is shown in pieces. */
-function reviewText(words: string | null): string | null | readonly string[] {
-  const signs = [...(words ?? '')];
+/** How much of each text is shown, the most that fits; the names of the parts always are. */
+const REVIEW_CUTS = [Infinity, 400, 200, 100, 40, 10, 0];
+const CUT_MARK = '\u2026 [shortened]';
+
+function reviewText(words: string | null, cut: number): string | null | readonly string[] {
+  if (words === null) return null;
+  const signs = [...words];
+  if (signs.length > cut) return `${signs.slice(0, cut).join('')}${CUT_MARK}`;
   return signs.length <= MAX_REVIEW_TEXT
     ? words
     : [signs.slice(0, MAX_REVIEW_TEXT).join(''), signs.slice(MAX_REVIEW_TEXT).join('')];
 }
 
-/** What the second admin sees; the reverter reads the revisions. Long texts are left to the history. */
+/**
+ * What the second admin sees; the reverter reads the revisions. Words that do not fit are cut where the
+ * reader sees it, and `isShortened` says to read them in the history: a review never hides a part.
+ */
 export function reviewValues(
   row: Pick<MailTextRow, 'mailId' | 'stateId' | 'revision'>,
   changes: readonly ChangedPart[],
 ): { readonly before: ChangeReviewValues; readonly after: ChangeReviewValues } {
-  const side = (revision: number, words: 'before' | 'after') => ({
-    email: row.mailId,
-    state: row.stateId,
-    revision,
-    texts: Object.fromEntries(changes.map((change) => [change.part, reviewText(change[words])])),
-  });
-  const values = { before: side(row.revision, 'before'), after: side(row.revision + 1, 'after') };
-  return Buffer.byteLength(JSON.stringify(values)) <= MAX_REVIEW_BYTES
-    ? values
-    : { before: { ...values.before, texts: {} }, after: { ...values.after, texts: {} } };
+  const valuesAt = (cut: number) => {
+    const side = (revision: number, words: 'before' | 'after') => ({
+      email: row.mailId,
+      state: row.stateId,
+      revision,
+      ...(cut === Infinity ? {} : { isShortened: true }),
+      texts: Object.fromEntries(
+        changes.map((change) => [change.part, reviewText(change[words], cut)]),
+      ),
+    });
+    return { before: side(row.revision, 'before'), after: side(row.revision + 1, 'after') };
+  };
+  const fits = (cut: number) =>
+    Buffer.byteLength(JSON.stringify(valuesAt(cut))) <= MAX_REVIEW_BYTES;
+  return valuesAt(REVIEW_CUTS.find(fits) ?? 0);
 }
 
 /**

@@ -42,11 +42,15 @@ export class MailTextReverter implements SystemChangeReverter {
     const row = id.ok ? await deps.texts.findById(market, id.value) : null;
     if (row === null) return 'gone';
     // The words decide, not the revision: a later publish that was withdrawn puts these words back under a
-    // new revision, and the review of them must still be able to take them out.
+    // new revision, and the review of them must still be able to take them out. The
+    // default is no words of anybody: the emergency return may have put it there, and that one stays.
     const { revision } = request.after;
     const judged =
       typeof revision === 'number' ? await deps.texts.revision(market, row.id, revision) : null;
-    if (judged === null || !isDeepStrictEqual(judged.text, row.published)) return 'changed-since';
+    if (judged === null || (judged.text === null && row.revision !== revision)) {
+      return 'changed-since';
+    }
+    if (!isDeepStrictEqual(judged.text, row.published)) return 'changed-since';
     const before = request.before.revision;
     const kept =
       typeof before === 'number' && before > 0

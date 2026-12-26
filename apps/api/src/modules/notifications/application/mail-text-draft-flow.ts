@@ -10,6 +10,7 @@ import {
   type MailTextProblem,
   type MailTextWarning,
 } from '../../../platform/mail/texts/edited-text';
+import type { MailTexts } from '../../../platform/mail/texts/mail-parts';
 import { MailTextDraftDiscarded, MailTextDraftSaved } from '../domain/audit';
 import { MAX_DRAFT_BYTES, type MailTextRow } from '../domain/mail-text';
 import { mailTextProofSubject, textOrDefault } from './mail-text-words';
@@ -42,7 +43,9 @@ const UNSTORABLE = /(?<!\\)(?:\\\\)*\\u(?:0000|d[89a-f])/i;
 export interface DraftView {
   readonly version: number;
   readonly text: EditedMailText;
-  /** Empty: it may be published. */
+  /** The default changed since these words were written: save them again before a publish. */
+  readonly isBaseChanged: boolean;
+  /** Empty: nothing is wrong with the words. */
   readonly problems: readonly MailTextProblem[];
   readonly warnings: readonly MailTextWarning[];
   /** What the two-step code of its publish is for. */
@@ -50,14 +53,15 @@ export interface DraftView {
 }
 
 export function draftView(
-  { mailId, stateId }: Pick<NamedMail, 'mailId' | 'stateId'>,
+  { mailId, stateId, texts }: Pick<NamedMail, 'mailId' | 'stateId'> & { readonly texts: MailTexts },
   version: number,
-  text: EditedMailText,
+  { text, baseFingerprint }: { readonly text: EditedMailText; readonly baseFingerprint: string },
 ): DraftView {
   const checked = checkEditedText(mailId, stateId, text);
   return {
     version,
     text,
+    isBaseChanged: baseFingerprint !== defaultFingerprint(texts),
     problems: checked.fits ? [] : checked.problems,
     warnings: mailTextWarnings(mailId, stateId, text),
     publishSubject: mailTextProofSubject({ mailId, stateId, version }, text),
@@ -123,7 +127,7 @@ export async function saveDraft(
         },
       }),
     );
-    return ok(draftView(named.value, version, text));
+    return ok(draftView(named.value, version, draft));
   });
 }
 

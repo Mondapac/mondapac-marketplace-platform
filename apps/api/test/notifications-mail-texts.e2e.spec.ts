@@ -123,7 +123,14 @@ describe.each(TEST_MARKETS)('email texts over HTTP in market %s', (code) => {
 
   const one = `${TEXTS}/${SHIPPED}`;
   const text = { texts: { subject: 'On its way' }, removed: [], added: [] };
-  const draft = { version: 3, text, problems: [], warnings: [], publishSubject: 'mail-text:3:ab' };
+  const draft = {
+    version: 3,
+    text,
+    isBaseChanged: false,
+    problems: [],
+    warnings: [],
+    publishSubject: 'mail-text:3:ab',
+  };
   const mail = { name: 'Order shipped', recipient: 'customer', topic: 'orders', family: 'order' };
 
   it('answers the list, one email and its history, never cached', async () => {
