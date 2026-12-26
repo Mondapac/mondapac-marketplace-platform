@@ -45,10 +45,10 @@ describe('TextField framedPrefix', () => {
     expect(screen.getByLabelText('Slug').className).toContain('rounded-e-md');
   });
 
-  it('gives a stacked prefix a line of its own on a phone', () => {
+  it('gives a stacked prefix a line of its own where the field is narrow', () => {
     render(<TextField label="Address" prefix="shop.example/store/" stackedPrefix />);
     const input = screen.getByLabelText('Address');
-    expect(input.parentElement?.className).toContain('flex-col sm:flex-row');
+    expect(input.parentElement?.className).toContain('flex-col @sm:flex-row');
     expect(input.className).toContain('rounded-b-md');
     expect(screen.getByText('shop.example/store/').className).toContain('break-all');
   });

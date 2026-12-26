@@ -105,7 +105,13 @@ describe('review and submit (S6)', () => {
     expect(screen.getByText('1 Queen St, Brisbane, 4000')).toBeTruthy();
     expect(screen.getByText('Registered since 1 July 2024')).toBeTruthy();
     expect(screen.getByText('Brisbane time')).toBeTruthy();
-    expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+    // In the groups of the steps that ask for them.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent)).toEqual([
+      'Your business',
+      'Your store',
+      'Where you work',
+      'Before you send',
+    ]);
     expect(screen.queryByText('Contact email')).toBeNull();
     tickAll();
     const button = screen.getByRole('button', { name: 'Send for review' });
@@ -259,7 +265,9 @@ describe('review and submit (S6)', () => {
     expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
     // Opened from "See what you sent": it does not read as a step still to do.
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What you sent us');
-    expect(screen.queryByText(/Step 4 of 4/)).toBeNull();
+    expect(screen.queryByText('Before you send')).toBeNull();
+    // The only way back on a phone, which has no list of steps here.
+    expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe('/account-setup');
   });
 
   it('has no submit button once no re-application is left, and the account page says so', () => {
