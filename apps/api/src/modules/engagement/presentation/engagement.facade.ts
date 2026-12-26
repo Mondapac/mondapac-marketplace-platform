@@ -7,6 +7,10 @@ import type { FollowsOfAccount } from '../application/use-cases/follows-of-accou
 import type { OwnFollowedAmong } from '../application/use-cases/own-followed-among.use-case';
 import type { FollowStore } from '../application/use-cases/follow-store.use-case';
 import type { CountShoppingFunnel } from '../application/use-cases/count-shopping-funnel.use-case';
+import type {
+  CountSignUpGuests,
+  SignUpGuestsRequest,
+} from '../application/use-cases/count-sign-up-guests.use-case';
 import type { CountSearchShoppers } from '../application/use-cases/count-search-shoppers.use-case';
 import type {
   EngagementFacade,
@@ -26,6 +30,7 @@ export interface EngagementFacadeUseCases {
   readonly followStore: FollowStore;
   readonly shoppingFunnel: CountShoppingFunnel;
   readonly searchShoppers: CountSearchShoppers;
+  readonly signUpGuests: CountSignUpGuests;
 }
 
 /**
@@ -74,5 +79,9 @@ export class EngagementFacadeImplementation implements EngagementFacade {
 
   searchShoppers(context: CallContext, request: SearchShoppersRequest) {
     return this.useCases.searchShoppers.execute(context, request);
+  }
+
+  signUpGuests(context: CallContext, request: SignUpGuestsRequest) {
+    return this.useCases.signUpGuests.execute(context, request);
   }
 }

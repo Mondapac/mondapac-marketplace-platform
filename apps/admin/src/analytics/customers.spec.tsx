@@ -23,8 +23,10 @@ afterEach(cleanup);
 
 const ORDERS = 'ordering.order.view';
 const REVIEWS = 'reviews.settings.view';
-const EVERY = [ORDERS, REVIEWS];
-const CARDS = ['Shopping funnel', 'Abandoned carts', 'Reviews'];
+const POPUPS = 'storefront.popup.read';
+const EVERY = [ORDERS, REVIEWS, POPUPS];
+const SIGN_UPS = 'Guest sign-up form';
+const CARDS = ['Shopping funnel', 'Abandoned carts', 'Reviews', SIGN_UPS];
 
 const up = (value: number): KpiDelta => ({ value, direction: 'up', state: 'ok' });
 const step = (count: number, rateBp: number | null) => ({
@@ -82,6 +84,30 @@ const kpis: AdminKpis = {
       lowStarShareChange: { value: -310, direction: 'down', state: 'ok' },
     },
   },
+  guestSignUps: {
+    status: 'ok',
+    kpis: {
+      status: 'available',
+      from: '2026-07-27',
+      to: '2026-10-18',
+      withForm: {
+        guests: 12000,
+        accounts: 312,
+        accountRateBp: 260,
+        ordered: 40,
+        orderRateBp: 33,
+      },
+      withoutForm: {
+        guests: 11900,
+        accounts: 238,
+        accountRateBp: 200,
+        ordered: null,
+        orderRateBp: null,
+      },
+      enoughGuests: true,
+      minimumGuests: 10000,
+    },
+  },
   operations: null,
   finance: null,
   ordersByStatus: null,
@@ -98,6 +124,7 @@ const answerFor = (keys: readonly string[]): KpiResult =>
   answer({
     ...(keys.includes(ORDERS) ? {} : { shoppingFunnel: null, abandonedCarts: null }),
     ...(keys.includes(REVIEWS) ? {} : { reviews: null }),
+    ...(keys.includes(ORDERS) && keys.includes(POPUPS) ? {} : { guestSignUps: null }),
   });
 
 const page = (
@@ -129,7 +156,7 @@ const place = (name: string) =>
   region(name)!.closest('[data-dashboard-grid] > div')!.className.split(' ');
 
 describe('Analytics > Customers', () => {
-  it('shows the funnel, the carts and the reviews, under a name that says the section', () => {
+  it('shows the funnel, the carts, the reviews and the sign-up form, under a name that says the section', () => {
     page(answer());
     expect(screen.getByRole('heading', { level: 1, name: 'Customers' })).toBeTruthy();
     expect(region('Analytics / Customers')).not.toBeNull();
@@ -163,7 +190,7 @@ describe('Analytics > Customers', () => {
         reviews: { status: 'ok', kpis: { status: 'not-enough-data', minimum: 5 } },
       }),
     );
-    for (const name of CARDS) {
+    for (const name of CARDS.slice(0, 3)) {
       expect(card(name).getByText(/Not enough data yet/), name).toBeTruthy();
       expect(card(name).queryByText('0'), name).toBeNull();
     }
@@ -173,6 +200,7 @@ describe('Analytics > Customers', () => {
     ['shoppingFunnel', 'Shopping funnel'],
     ['abandonedCarts', 'Abandoned carts'],
     ['reviews', 'Reviews'],
+    ['guestSignUps', SIGN_UPS],
   ] as const)('keeps the other cards when %s fails', (section, name) => {
     page(answer({ [section]: { status: 'error' } }));
     expect(card(name).getByRole('alert')).toBeTruthy();
@@ -182,7 +210,7 @@ describe('Analytics > Customers', () => {
 
   it('shows an error in each card when the whole read fails', () => {
     page({ kind: 'error' });
-    expect(screen.getAllByRole('alert')).toHaveLength(3);
+    expect(screen.getAllByRole('alert')).toHaveLength(4);
   });
 
   it('holds the place of every card while the read runs', () => {
@@ -209,6 +237,55 @@ describe('Analytics > Customers', () => {
     expect(shown()).toEqual(['Reviews']);
     expect(place('Reviews')).toContain('lg:col-span-12');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  describe('the guest sign-up form (guest sign-up PR 3.1b)', () => {
+    const row = (name: string) =>
+      within(card(SIGN_UPS).getByRole('row', { name: new RegExp(`^${name}`, 'u') }))
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    const signUps = (over: object) => {
+      const { guestSignUps } = kpis;
+      if (guestSignUps?.status !== 'ok') throw new Error('no figures');
+      return answer({
+        guestSignUps: { status: 'ok', kpis: { ...guestSignUps.kpis, ...over } },
+      });
+    };
+
+    it('sets the two groups side by side, over its own weeks, and hides a small one', () => {
+      page(answer());
+      expect(card(SIGN_UPS).getByText(/27 July? - 18 Oct/)).toBeTruthy();
+      expect(row('May see the form')).toEqual(['12,000', '3122.6% of guests', '400.33% of guests']);
+      expect(row('Never sees the form')).toEqual([
+        '11,900',
+        '2382% of guests',
+        'Hidden: too few people',
+      ]);
+      expect(card(SIGN_UPS).getByRole('link', { name: 'View popups' }).getAttribute('href')).toBe(
+        '/content/popups',
+      );
+      expect(place(SIGN_UPS)).toContain('lg:col-span-12');
+    });
+
+    it('names no winner: only whether the groups are big enough to compare', () => {
+      page(answer());
+      expect(card(SIGN_UPS).getByText(/^Both groups have enough guests/u)).toBeTruthy();
+      expect(region(SIGN_UPS)!.textContent).not.toMatch(/winner|better|worse|\+/iu);
+      cleanup();
+      page(signUps({ enoughGuests: false }));
+      expect(card(SIGN_UPS).getByText(/^Not clear yet.*about 10,000 guests/u)).toBeTruthy();
+    });
+
+    it('says when there are no results, without a zero', () => {
+      page(signUps({ status: 'no-data', withForm: undefined, withoutForm: undefined }));
+      expect(card(SIGN_UPS).getByText('No results yet')).toBeTruthy();
+      expect(card(SIGN_UPS).queryByRole('table')).toBeNull();
+    });
+
+    it.each([[ORDERS], [POPUPS]])('is left out with %s alone', (key) => {
+      page(answerFor([key]), [key]);
+      expect(region(SIGN_UPS)).toBeNull();
+    });
   });
 
   it('says so when the API refuses the read after all, and leads a refused range back', () => {

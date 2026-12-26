@@ -4,11 +4,13 @@ import {
   SIGN_UP_SOURCE_COUNTED_AFTER_DAYS,
   type SignUpSourcesFacade,
 } from '../../identity/contracts/sign-up-sources.facade';
+import type { EngagementFacade } from '../../engagement';
 import type { OrderingReportingFacade } from '../../ordering';
 import type {
   GuestSignUpSources,
   GuestSignUpsUnavailable,
 } from '../application/ports/guest-sign-up-sources';
+import type { SignUpTestSource } from '../application/ports/sign-up-test-source';
 import { GuestSignUpTally, orderWindowEnd, type GuestSignUpGroup } from '../domain/guest-sign-ups';
 
 /**
@@ -59,5 +61,16 @@ export class FacadeGuestSignUpSources implements GuestSignUpSources {
   ): Promise<Result<void, GuestSignUpsUnavailable>> {
     const forgotten = await this.identity.forgetDay(context, { day });
     return forgotten.ok ? ok(undefined) : err({ code: `identity:${forgotten.error.code}` });
+  }
+}
+
+/** {@link SignUpTestSource} on engagement's `signUpGuests` and identity's number of days. */
+export class FacadeSignUpTestSource implements SignUpTestSource {
+  readonly countedAfterDays = SIGN_UP_SOURCE_COUNTED_AFTER_DAYS;
+
+  constructor(private readonly engagement: Pick<EngagementFacade, 'signUpGuests'>) {}
+
+  guestsByGroup(context: CallContext, days: Parameters<SignUpTestSource['guestsByGroup']>[1]) {
+    return this.engagement.signUpGuests(context, days);
   }
 }

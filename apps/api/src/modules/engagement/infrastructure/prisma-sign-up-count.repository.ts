@@ -1,7 +1,7 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { SignUpCountRepository } from '../application/ports/sign-up-count.repository';
-import type { SignUpStep, SignUpStepEvent } from '../domain/sign-up-count';
+import type { SignUpArm, SignUpStep, SignUpStepEvent } from '../domain/sign-up-count';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 /** A DATE column as Prisma takes it: midnight UTC of the calendar day. */
@@ -45,6 +45,20 @@ export class PrismaSignUpCountRepository implements SignUpCountRepository {
       create: { ...key, tenantId: market.tenantId, [counter]: 1, updatedAt: toDate(at) },
       update: { [counter]: { increment: 1 }, updatedAt: toDate(at) },
     });
+  }
+
+  async reachedByArm(
+    market: MarketContext,
+    from: Temporal.PlainDate,
+    to: Temporal.PlainDate,
+  ): Promise<Readonly<Record<SignUpArm, number>>> {
+    const rows = await this.prisma.tx(market).engagementSignUpCount.groupBy({
+      by: ['arm'],
+      where: { marketId: market.marketId, day: { gte: toDay(from), lte: toDay(to) } },
+      _sum: { reached: true },
+    });
+    const of = (arm: SignUpArm) => rows.find((row) => row.arm === arm)?._sum.reached ?? 0;
+    return { A: of('A'), B: of('B') };
   }
 
   async purgeBefore(market: MarketContext, day: Temporal.PlainDate): Promise<number> {

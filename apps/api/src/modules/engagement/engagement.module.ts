@@ -64,6 +64,7 @@ import { BEHAVIOUR_EVENT_REPOSITORY } from './application/ports/behaviour-event.
 import { ENGAGEMENT_GUEST_TOKENS } from './application/ports/guest-tokens';
 import { PERSONALIZATION_SETTING_REPOSITORY } from './application/ports/personalization-setting.repository';
 import { CountShoppingFunnel } from './application/use-cases/count-shopping-funnel.use-case';
+import { CountSignUpGuests } from './application/use-cases/count-sign-up-guests.use-case';
 import { CountSearchShoppers } from './application/use-cases/count-search-shoppers.use-case';
 import { ForgetAccount } from './application/use-cases/forget-account.use-case';
 import { PurgeExpiredEvents } from './application/use-cases/purge-expired-events.use-case';
@@ -315,7 +316,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ...[RecordPopupEvent, PurgeExpiredPopupCounts, ViewPopupStats].map((type) =>
       popupUseCaseProvider(type as PopupUseCaseClass<unknown>),
     ),
-    ...[RecordSignUpStep, PurgeExpiredSignUpCounts].map((type) =>
+    ...[RecordSignUpStep, PurgeExpiredSignUpCounts, CountSignUpGuests].map((type) =>
       signUpUseCaseProvider(type as SignUpUseCaseClass<unknown>),
     ),
     {
@@ -330,6 +331,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         FollowStore,
         CountShoppingFunnel,
         CountSearchShoppers,
+        CountSignUpGuests,
       ],
       useFactory: (
         forgetAccount: ForgetAccount,
@@ -341,6 +343,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         followStore: FollowStore,
         shoppingFunnel: CountShoppingFunnel,
         searchShoppers: CountSearchShoppers,
+        signUpGuests: CountSignUpGuests,
       ) =>
         new EngagementFacadeImplementation({
           forgetAccount,
@@ -352,6 +355,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           followStore,
           shoppingFunnel,
           searchShoppers,
+          signUpGuests,
         }),
     },
     {

@@ -2,7 +2,11 @@ import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { GuestSignUpStore } from '../application/ports/guest-sign-up-store';
 import type { MarketDay } from '../domain/facts';
-import type { GuestSignUpGroup } from '../domain/guest-sign-ups';
+import type {
+  GuestSignUpGroup,
+  SignUpGroupTotals,
+  SignUpTestGroup,
+} from '../domain/guest-sign-ups';
 import { dayToDate } from './prisma-fact-store';
 
 const toDate = (day: Temporal.PlainDate): Date => dayToDate(day.toString() as MarketDay);
@@ -36,6 +40,28 @@ export class PrismaGuestSignUpStore implements GuestSignUpStore {
       skipDuplicates: true,
     });
     return count > 0;
+  }
+
+  async totalsByGroup(
+    market: MarketContext,
+    from: Temporal.PlainDate,
+    to: Temporal.PlainDate,
+  ): Promise<Readonly<Record<SignUpTestGroup, SignUpGroupTotals>>> {
+    const rows = await this.prisma.tx(market).reportingGuestSignUpDay.groupBy({
+      by: ['arm'],
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        createdDay: { gte: toDate(from), lte: toDate(to) },
+        arm: { in: ['A', 'B'] },
+      },
+      _sum: { signedUp: true, ordered: true },
+    });
+    const of = (arm: SignUpTestGroup): SignUpGroupTotals => {
+      const sum = rows.find((row) => row.arm === arm)?._sum;
+      return { accounts: sum?.signedUp ?? 0, ordered: sum?.ordered ?? 0 };
+    };
+    return { A: of('A'), B: of('B') };
   }
 
   async purgeBefore(market: MarketContext, day: Temporal.PlainDate): Promise<number> {

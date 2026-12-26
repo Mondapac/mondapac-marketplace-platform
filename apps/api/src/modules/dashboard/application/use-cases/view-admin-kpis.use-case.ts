@@ -26,6 +26,7 @@ import type {
   DiscountCostAnswer,
   FinanceAnswer,
   FriendReferralsAnswer,
+  GuestSignUpsAnswer,
   KpiFailure,
   MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
@@ -167,7 +168,8 @@ export interface AdminKpisInput {
   readonly period: PeriodRequest;
   /**
    * Only these sections are read, the others answer null; absent or null: every section but the
-   * highlights, the net revenue, the commission and the seller sign-ups, read only by name.
+   * highlights, the net revenue, the commission and the guest and seller sign-ups, read only by
+   * name.
    */
   readonly sections?: ReadonlySet<AdminKpiSectionName> | null;
 }
@@ -201,6 +203,11 @@ export interface AdminKpisAnswer {
    * 30 before; null without `reviews.settings.view`.
    */
   readonly reviews: KpiSection<MarketplaceReviewsAnswer> | null;
+  /**
+   * The comparison test of the guest sign-up form over its own 12 weeks; null unless asked for by
+   * name and without both `ordering.order.view` and `storefront.popup.read`.
+   */
+  readonly guestSignUps: KpiSection<GuestSignUpsAnswer> | null;
   /**
    * The top texts the storefront search found nothing for in the period (each searched by at least
    * ten distinct signed-in customers on a day); null without `catalog.product.view`.
@@ -365,6 +372,7 @@ export class ViewAdminKpis extends UseCase<
       marketTarget,
       shoppingFunnel,
       reviews,
+      guestSignUps,
       zeroResultSearches,
       discountCost,
       newBuyers,
@@ -391,6 +399,7 @@ export class ViewAdminKpis extends UseCase<
       ask('market-target', () => reporting.marketplaceMonthlyTarget(context)),
       ask('shopping-funnel', () => reporting.marketplaceShoppingFunnel(context, input)),
       ask('reviews', () => reporting.marketplaceReviews(context)),
+      ask('guest-sign-ups', () => reporting.marketplaceGuestSignUps(context)),
       ask('zero-result-searches', () => reporting.marketplaceZeroResultSearches(context, input)),
       ask('discount-cost', () => reporting.marketplaceDiscountCost(context, input)),
       ask('new-buyers', () => reporting.marketplaceNewBuyers(context, input)),
@@ -421,6 +430,7 @@ export class ViewAdminKpis extends UseCase<
       marketTarget,
       shoppingFunnel,
       reviews,
+      guestSignUps,
       zeroResultSearches,
       discountCost,
       newBuyers,

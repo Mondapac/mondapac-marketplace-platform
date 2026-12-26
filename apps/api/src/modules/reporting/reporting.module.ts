@@ -43,7 +43,14 @@ import { ViewMarketplaceSellerSignUps } from './application/use-cases/view-marke
 import { FacadeSellerSignUpSources } from './infrastructure/facade-seller-sign-up-sources';
 import { syncSellerSignUpsJob } from './presentation/jobs/sync-seller-sign-ups.job';
 import { RollUpGuestSignUps } from './application/use-cases/roll-up-guest-sign-ups.use-case';
-import { FacadeGuestSignUpSources } from './infrastructure/facade-guest-sign-up-sources';
+import {
+  SIGN_UP_TEST_SOURCE,
+  type SignUpTestSource,
+} from './application/ports/sign-up-test-source';
+import {
+  FacadeGuestSignUpSources,
+  FacadeSignUpTestSource,
+} from './infrastructure/facade-guest-sign-up-sources';
 import { rollUpGuestSignUpsJob } from './presentation/jobs/roll-up-guest-sign-ups.job';
 import {
   IDENTITY_SELLER_SIGN_UP_JOURNEYS,
@@ -55,6 +62,7 @@ import {
   type SignUpSourcesFacade,
 } from '../identity/contracts/sign-up-sources.facade';
 import { REVIEW_SOURCES, type ReviewSources } from './application/ports/review-sources';
+import { ViewMarketplaceGuestSignUps } from './application/use-cases/view-marketplace-guest-sign-ups.use-case';
 import { ViewMarketplaceReviews } from './application/use-cases/view-marketplace-reviews.use-case';
 import { FacadeReviewSources } from './infrastructure/facade-review-sources';
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
@@ -955,6 +963,23 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ) => new RollUpGuestSignUps(gate, { unitOfWork, store, sources, clock }),
     },
+    {
+      provide: SIGN_UP_TEST_SOURCE,
+      inject: [ENGAGEMENT_FACADE],
+      useFactory: (engagement: EngagementFacade): SignUpTestSource =>
+        new FacadeSignUpTestSource(engagement),
+    },
+    {
+      provide: ViewMarketplaceGuestSignUps,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, GUEST_SIGN_UP_STORE, SIGN_UP_TEST_SOURCE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        store: GuestSignUpStore,
+        source: SignUpTestSource,
+        clock: Clock,
+      ) => new ViewMarketplaceGuestSignUps(gate, { unitOfWork, store, source, clock }),
+    },
     // Seller sign-up 4.2: the hourly sync of the seller sign-ups and the funnel's read.
     {
       provide: SELLER_SIGN_UP_SOURCES,
@@ -1293,6 +1318,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceMonthlyTarget,
         ViewMarketplaceShoppingFunnel,
         ViewMarketplaceReviews,
+        ViewMarketplaceGuestSignUps,
         ViewMarketplaceZeroResultSearches,
         ViewMarketplaceDiscountCost,
         ViewMarketplaceAbandonedCarts,
@@ -1330,6 +1356,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         monthlyTarget: ViewMarketplaceMonthlyTarget,
         shoppingFunnel: ViewMarketplaceShoppingFunnel,
         reviews: ViewMarketplaceReviews,
+        guestSignUps: ViewMarketplaceGuestSignUps,
         zeroResultSearches: ViewMarketplaceZeroResultSearches,
         discountCost: ViewMarketplaceDiscountCost,
         abandonedCarts: ViewMarketplaceAbandonedCarts,
@@ -1367,6 +1394,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           monthlyTarget,
           shoppingFunnel,
           reviews,
+          guestSignUps,
           zeroResultSearches,
           discountCost,
           abandonedCarts,

@@ -124,6 +124,7 @@ describe.each([['AU'], ['ZZ']] as const)('store follows in market %s', (code) =>
         followStore: follow,
         shoppingFunnel: null as never,
         searchShoppers: null as never,
+        signUpGuests: null as never,
       }),
     };
   });

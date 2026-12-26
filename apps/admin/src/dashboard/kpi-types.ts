@@ -1,6 +1,7 @@
 // What `GET dashboard/admin/kpis` answers (apps/api AdminKpisBody). Money is minor units as a
 // string with its currency; rates are basis points; a section the session has no key for is null.
 
+import { POPUP_READ_PERMISSION } from '../content/popups/popup-types.ts';
 import type { Funding, PromotionType } from '../promotions/types.ts';
 import { REFERRAL_VIEW } from '../referrals/types.ts';
 import { SELLER_REFERRAL_VIEW } from '../seller-referral/types.ts';
@@ -39,6 +40,7 @@ export type KpiSectionName =
   | 'commission'
   | 'abandoned-carts'
   | 'reviews'
+  | 'guest-sign-ups'
   | 'seller-sign-ups'
   | 'top-sellers'
   | 'top-categories'
@@ -81,6 +83,8 @@ export const KPI_SHOP_REFERRALS_PERMISSION = SELLER_REFERRAL_VIEW;
 export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 /** The key of the reviews card (reviews settings; platform administrator only). */
 export const KPI_REVIEWS_PERMISSION = 'reviews.settings.view';
+/** With the orders key, opens the result of the guest sign-up form (the key of the popups list). */
+export const KPI_POPUPS_PERMISSION = POPUP_READ_PERMISSION;
 /** The key of the delivery costs card (protected; the Viewer role does not hold it). */
 export const KPI_DELIVERY_COSTS_PERMISSION = 'reporting.delivery-report.view';
 /** The keys of the live counts (listings, certificates, sellers at risk, holds, disputes). */
@@ -111,6 +115,8 @@ export interface KpiAllowed {
   readonly shopReferrals: boolean;
   /** The reviews card of the last 30 days: `reviews.settings.view`. */
   readonly reviews: boolean;
+  /** The result of the guest sign-up form: the orders key and `storefront.popup.read`. */
+  readonly guestSignUps: boolean;
   /** The delivery costs card: `reporting.delivery-report.view`. */
   readonly deliveryCosts: boolean;
   /**
@@ -138,6 +144,7 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     friendReferrals: discounts && keys.has(KPI_FRIEND_REFERRALS_PERMISSION),
     shopReferrals: discounts && keys.has(KPI_SHOP_REFERRALS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
+    guestSignUps: keys.has(KPI_ORDERS_PERMISSION) && keys.has(KPI_POPUPS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
     sellerSignUps: keys.has(KPI_SELLERS_PERMISSION) && keys.has(SELLER_ACCESS_PERMISSION),
     netRevenue: [
@@ -800,6 +807,27 @@ export interface ReviewsKpis {
   readonly lowStarShareChange?: KpiDelta;
 }
 
+/** One group of the guest sign-up form's comparison test. Null: hidden, or not to be worked out. */
+export interface GuestSignUpGroupKpis {
+  readonly guests: number;
+  readonly accounts: number | null;
+  readonly accountRateBp: number | null;
+  readonly ordered: number | null;
+  readonly orderRateBp: number | null;
+}
+
+export interface GuestSignUpsKpis {
+  readonly status: 'available' | 'no-data';
+  /** The UTC days read, both included. */
+  readonly from: string;
+  readonly to: string;
+  readonly withForm?: GuestSignUpGroupKpis;
+  readonly withoutForm?: GuestSignUpGroupKpis;
+  /** Both groups have `minimumGuests`. No verdict: a person compares them. */
+  readonly enoughGuests?: boolean;
+  readonly minimumGuests?: number;
+}
+
 /**
  * The courier deliveries of the orders paid in the period (delivery cost report). Only those whose
  * cost is known are in the amounts; the rest are counted in `notInResult`, never as zero.
@@ -945,6 +973,8 @@ export interface AdminKpis {
   readonly sellerSignUps?: KpiSection<SellerSignUpsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;
+  /** Read only by name; over its own 12 weeks, whatever period the page shows. */
+  readonly guestSignUps?: KpiSection<GuestSignUpsKpis> | null;
   readonly deliveryCosts?: KpiSection<DeliveryCostsKpis> | null;
   readonly topSellers: KpiSection<TopSellersKpis> | null;
   readonly topCategories: KpiSection<TopCategoriesKpis> | null;

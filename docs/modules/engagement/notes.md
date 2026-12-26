@@ -364,6 +364,8 @@ later opt-out as an aggregate.
 - A step counts only for the version of a **sign-up form** that is live now in this Market
   (`StorefrontFacade.livePopup`, field `signUpForm`).
 - `Sec-GPC: 1` counts nothing, here in the API too, whatever the site does.
+- `EngagementFacade.signUpGuests` (PR 3.1b, key `storefront.popup.read`) answers the `reached` total of each group for a
+  span of days: how many browsers joined it. Only reporting's result card reads it.
 - The numbers are what browsers say, so anyone can add to them; edge bot control is the defence
   (FE-20261129-edge-waf-bot-control). They pay nobody and decide nothing. The accounts themselves are counted from
   identity (`docs/modules/reporting/notes.md`, "Guest sign-ups").

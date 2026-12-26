@@ -8,6 +8,7 @@ import {
   KPI_CAMPAIGNS_PERMISSION,
   KPI_FRIEND_REFERRALS_PERMISSION,
   KPI_PROMOTIONS_PERMISSION,
+  KPI_POPUPS_PERMISSION,
   KPI_REVIEWS_PERMISSION,
   KPI_SELLERS_PERMISSION,
   KPI_TARGET_PERMISSION,
@@ -118,7 +119,12 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
   {
     id: 'customers',
     icon: 'users',
-    cards: { funnel: orders, 'abandoned-carts': orders, reviews: KPI_REVIEWS_PERMISSION },
+    cards: {
+      funnel: orders,
+      'abandoned-carts': orders,
+      reviews: KPI_REVIEWS_PERMISSION,
+      'guest-sign-ups': { allOf: [orders, KPI_POPUPS_PERMISSION] },
+    },
     highlight: 'funnel',
     ready: true,
   },

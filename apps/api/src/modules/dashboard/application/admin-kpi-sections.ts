@@ -15,6 +15,7 @@ import { REPORTING_DELIVERY_REPORT_VIEW } from '../../reporting';
 import { REVIEWS_SETTINGS_VIEW } from '../../reviews';
 import { SELLERS_SELLER_VIEW } from '../../sellers';
 import { SETTINGS_MONTHLY_REVENUE_TARGET_VIEW } from '../../settings';
+import { STOREFRONT_POPUP_READ } from '../../storefront';
 
 /**
  * The closed set of names `GET dashboard/admin/kpis?sections=` takes, one for each field of the
@@ -67,6 +68,8 @@ export const ADMIN_KPI_SECTION_KEYS = {
   commission: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
   'abandoned-carts': [ORDERING_ORDER_VIEW.key],
   reviews: [REVIEWS_SETTINGS_VIEW.key],
+  // First orders of the accounts, and the popup's numbers. Read only by name: no dashboard card.
+  'guest-sign-ups': [ORDERING_ORDER_VIEW.key, STOREFRONT_POPUP_READ.key],
   // Counts of sign-ups, under the two keys of the Sellers list. Read only by name.
   'seller-sign-ups': [SELLERS_SELLER_VIEW.key, SELLER_ACCESS_VIEW.key],
   'top-sellers': [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
@@ -100,10 +103,11 @@ export const ADMIN_KPI_SECTIONS = Object.keys(
 export const isHighlightSection = (name: AdminKpiSectionName): boolean =>
   name.startsWith('highlight-');
 
-/** The sections a call without `sections` leaves out: the highlights, net revenue and seller sign-ups. */
+/** The sections a call without `sections` leaves out: the highlights, net revenue and the two sign-up results. */
 export const isReadOnlyByName = (name: AdminKpiSectionName): boolean =>
   name === 'net-revenue' ||
   name === 'commission' ||
+  name === 'guest-sign-ups' ||
   name === 'seller-sign-ups' ||
   isHighlightSection(name);
 

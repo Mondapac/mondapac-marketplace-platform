@@ -12,6 +12,7 @@ import type { ViewMarketplaceCommission } from '../application/use-cases/view-ma
 import type { ViewSellerNetEarnings } from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { ViewMarketplaceOrderStatus } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { ViewMarketplaceOrdersByState } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
+import type { ViewMarketplaceGuestSignUps } from '../application/use-cases/view-marketplace-guest-sign-ups.use-case';
 import type { ViewMarketplaceReviews } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ViewMarketplaceMonthlyTarget } from '../application/use-cases/view-marketplace-monthly-target.use-case';
 import type { ViewMarketplaceOnTimeRate } from '../application/use-cases/view-marketplace-on-time-rate.use-case';
@@ -89,6 +90,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly monthlyTarget: ViewMarketplaceMonthlyTarget,
     private readonly shoppingFunnel: ViewMarketplaceShoppingFunnel,
     private readonly reviews: ViewMarketplaceReviews,
+    private readonly guestSignUps: ViewMarketplaceGuestSignUps,
     private readonly zeroResultSearches: ViewMarketplaceZeroResultSearches,
     private readonly discountCost: ViewMarketplaceDiscountCost,
     private readonly abandonedCarts: ViewMarketplaceAbandonedCarts,
@@ -145,6 +147,10 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceReviews(context: CallContext) {
     return this.reviews.execute(context, {});
+  }
+
+  marketplaceGuestSignUps(context: CallContext) {
+    return this.guestSignUps.execute(context, {});
   }
 
   marketplaceZeroResultSearches(context: CallContext, input: KpiPeriodInput) {

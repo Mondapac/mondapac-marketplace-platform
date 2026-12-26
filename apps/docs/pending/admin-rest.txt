@@ -1,7 +1,6 @@
 # Admin guide: analytics, marketing, accounting, memberships, CMS and settings.
 # Pages that still have to be written. Remove a line when a page names it under "covers".
 admin:/analytics/catalogue
-admin:/analytics/customers
 admin:/analytics/delivery-costs
 admin:/analytics/finance
 admin:/analytics/marketing

@@ -22,6 +22,7 @@ import type {
   FinanceAnswer,
   OperationsAnswer,
   OrderStatusAnswer,
+  GuestSignUpsAnswer,
   MarketplaceReviewsAnswer,
   MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
@@ -189,6 +190,24 @@ const shoppingFunnel = {
   },
 } as unknown as ShoppingFunnelAnswer;
 
+const guestSignUps = {
+  from: Temporal.PlainDate.from('2026-07-27'),
+  to: Temporal.PlainDate.from('2026-10-18'),
+  generatedAt: NOW,
+  result: {
+    status: 'available',
+    withForm: { guests: 12_000, accounts: 312, accountRateBp: 260, ordered: 40, orderRateBp: 33 },
+    withoutForm: {
+      guests: 11_900,
+      accounts: 238,
+      accountRateBp: 200,
+      ordered: null,
+      orderRateBp: null,
+    },
+    enoughGuests: true,
+    minimumGuests: 10_000,
+  },
+} satisfies GuestSignUpsAnswer;
 const reviews30 = {
   period: {
     id: '30d',
@@ -679,6 +698,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('reviews');
         return Promise.resolve(ok(reviews30));
       },
+      marketplaceGuestSignUps: () => {
+        asked.push('guest-sign-ups');
+        return Promise.resolve(ok(guestSignUps));
+      },
       marketplaceZeroResultSearches: () => {
         asked.push('zero-result-searches');
         return Promise.resolve(ok(zeroResultSearches));
@@ -823,6 +846,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       commission: { at: (a) => a.commission, reads: ['commission'] },
       'abandoned-carts': { at: (a) => a.abandonedCarts, reads: ['abandoned-carts'] },
       reviews: { at: (a) => a.reviews, reads: ['reviews'] },
+      'guest-sign-ups': { at: (a) => a.guestSignUps, reads: ['guest-sign-ups'] },
       'seller-sign-ups': { at: (a) => a.sellerSignUps, reads: ['seller-sign-ups'] },
       'top-sellers': { at: (a) => a.topSellers, reads: ['top-sellers'] },
       'top-categories': { at: (a) => a.topCategories, reads: ['top-categories'] },
@@ -882,7 +906,13 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
 
     it('reads every section but the highlights and the net revenue when none is named', async () => {
       const answer = await read(EVERY_KEY, null);
-      const byName = [...HIGHLIGHTS, 'net-revenue', 'commission', 'seller-sign-ups'];
+      const byName = [
+        ...HIGHLIGHTS,
+        'net-revenue',
+        'commission',
+        'guest-sign-ups',
+        'seller-sign-ups',
+      ];
       const usual = NAMES.filter((name) => !byName.includes(name));
       expect([...asked].sort()).toEqual(
         [...new Set(usual.flatMap((n) => SECTIONS[n].reads))].sort(),
@@ -1282,6 +1312,29 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     facade.marketplaceReviews = () => Promise.reject(new TypeError('boom'));
     const failed = await build([REVIEWS]).execute(admin, { period: '7d' });
     expect(failed.ok && failed.value.reviews).toEqual({ status: 'error' });
+  });
+
+  it('maps the guest sign-up test for the body, hidden numbers as null, and its failure', async () => {
+    const keys = [...ADMIN_KPI_SECTION_KEYS['guest-sign-ups']];
+    const read = async () => {
+      const out = await build(keys).execute(admin, {
+        period: '7d',
+        sections: new Set(['guest-sign-ups'] as const),
+      });
+      if (!out.ok) throw new Error('expected an answer');
+      return adminKpisBody(out.value).guestSignUps;
+    };
+    const { status, withForm, withoutForm, enoughGuests, minimumGuests } = guestSignUps.result;
+    const days = { from: '2026-07-27', to: '2026-10-18' };
+    expect(await read()).toEqual({
+      status: 'ok',
+      kpis: { status, ...days, withForm, withoutForm, enoughGuests, minimumGuests },
+    });
+    facade.marketplaceGuestSignUps = () =>
+      Promise.resolve(ok({ ...guestSignUps, result: { status: 'no-data' } }));
+    expect(await read()).toEqual({ status: 'ok', kpis: { status: 'no-data', ...days } });
+    facade.marketplaceGuestSignUps = () => Promise.reject(new TypeError('boom'));
+    expect(await read()).toEqual({ status: 'error' });
   });
 
   it('asks the market target only with the money key and the target key, and maps it for the body', async () => {

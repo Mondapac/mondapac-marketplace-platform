@@ -1450,6 +1450,28 @@ without that key gets `null` from the server for that half; one that fails leave
   The threshold is applied in the use case, with a test, never only on the page: a stored row can be of one account, and
   with the account's sign-up day somebody with database access could link it back (Hassan L1, accepted here).
 
+### The result card (guest sign-up PR 3.1b, 2026-12-26)
+
+`reporting.view-marketplace-guest-sign-ups` is the only reader of the totals (Analytics > Customers, section
+`guest-sign-ups` of `GET dashboard/admin/kpis`). Keys `ordering.order.view` and `storefront.popup.read`, both.
+
+- **Two groups, side by side.** Group A (may see the form) and B (never does): guests, accounts of any `source`, and
+  those with a first order in 30 days. Rows with the arm `none` are left out, so these are not all sign-ups.
+- **Guests** are engagement's `reached` steps: a browser reports it once, when it joins a group
+  (`EngagementFacade.signUpGuests`). Without them the groups could be compared only at an even split, and the
+  comparison group can be any share from 0 to 50%.
+- **Both shares are of guests.** Only guests are put in a group at random. The form changes who makes an account, so a
+  share of accounts would not compare like with like. The 10,000 guests are sized for accounts, not for first orders.
+- **12 full weeks**, Monday to Sunday in UTC, that end 31 days ago or earlier, whatever period the page shows. Whole
+  weeks, so that two answers a day apart cannot be subtracted to find one day. Accepted: two answers a week apart, in the
+  first weeks of a form, differ by one week; and a day counted late (up to day 33) can show up alone.
+- **One comparison share per window.** Changing the size of the comparison group while a form runs mixes weeks with different
+  splits, which can skew the result. Read it again once 12 weeks have the same share.
+- **Hiding is in the use case**, after the days are added up: accounts under 5; first orders under 5, or when fewer than 5
+  accounts did not order. The two rows have no total, so a hidden one cannot be worked out from the other.
+- **No winner.** `enoughGuests` says only that both groups have 10,000 guests, enough to tell 2% from 2.6%.
+- No migration: both reads go through the primary keys, over at most 84 days.
+
 ## Today so far (dashboard v3 PR 2, 2026-12-26)
 
 `marketplaceTodaySales` and `marketplaceTodayOrders` read `reporting.seller_orders` for one Market day, not the

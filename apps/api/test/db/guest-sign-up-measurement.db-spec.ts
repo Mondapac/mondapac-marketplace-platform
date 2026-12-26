@@ -130,6 +130,51 @@ describe.each(TEST_MARKETS)('guest sign-up measurement in market %s (database)',
       clock,
     }).execute(system, {});
 
+  it('adds up the two groups of the test over the days asked for, in this Market only', async () => {
+    const store = new PrismaGuestSignUpStore(db.service);
+    const counts = new PrismaSignUpCountRepository(db.service);
+    const [from, to] = [DUE.subtract({ days: 6 }), DUE];
+    const groups = (n: number) => [
+      { source: 'popup', arm: 'A', accounts: n, ordered: 1 },
+      { source: 'checkout', arm: 'A', accounts: n, ordered: 0 },
+      { source: 'cart', arm: 'B', accounts: n, ordered: 0 },
+      { source: 'popup', arm: 'none', accounts: 50, ordered: 50 },
+    ];
+    const write = (where: typeof market, day: Temporal.PlainDate, n: number) =>
+      db.unitOfWork.run(where, async () => {
+        for (const arm of ['A', 'A', 'B'] as const) {
+          await counts.add(where, day, NOW, { arm, device: 'phone', step: 'reached' });
+        }
+        await counts.add(where, day, NOW, { arm: 'A', device: 'desktop', step: 'reached' });
+        await counts.add(where, day, NOW, { arm: 'B', device: 'phone', step: 'shown' });
+        return ok(await store.insertDay(where, day, groups(n), NOW));
+      });
+    await write(market, from, 2);
+    await write(market, to, 3);
+    await write(market, from.subtract({ days: 1 }), 100);
+    await write(market, to.add({ days: 1 }), 100);
+    await write(other, to, 100);
+    const read = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok([
+          await store.totalsByGroup(market, from, to),
+          await counts.reachedByArm(market, from, to),
+          await store.totalsByGroup(market, to.add({ days: 5 }), to.add({ days: 9 })),
+          await counts.reachedByArm(market, to.add({ days: 5 }), to.add({ days: 9 })),
+        ]),
+      { readOnly: true },
+    );
+    expect(read).toEqual(
+      ok([
+        { A: { accounts: 10, ordered: 2 }, B: { accounts: 5, ordered: 0 } },
+        { A: 6, B: 2 },
+        { A: { accounts: 0, ordered: 0 }, B: { accounts: 0, ordered: 0 } },
+        { A: 0, B: 0 },
+      ]),
+    );
+  });
+
   it('rolls a due day up into totals, deletes it, and leaves other days and Markets', async () => {
     const popup: SignUpSource = { source: 'popup', arm: 'A' };
     const a = await signedUp(DUE, popup);
