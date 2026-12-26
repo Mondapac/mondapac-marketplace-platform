@@ -52,6 +52,19 @@ const VERSION: ProgramVersion = {
   ],
   rewards: REWARDS,
   expiryMonths: 12,
+  activities: first
+    ? null
+    : {
+        ways: [
+          { kind: 'FIRST_ORDER', on: true, points: 100, perMonth: null, shops: null },
+          { kind: 'ACCOUNT_COMPLETE', on: true, points: 50, perMonth: null, shops: null },
+          { kind: 'SHOPS_IN_MONTH', on: true, points: 100, perMonth: null, shops: 3 },
+          { kind: 'NEW_SHOP', on: true, points: 30, perMonth: 3, shops: null },
+          { kind: 'NEW_CATEGORY', on: false, points: 20, perMonth: 2, shops: null },
+        ],
+        monthCap: 200,
+        monthBudget: 500_000,
+      },
 };
 const LOSSES: readonly ProgramLoss[] = [
   { kind: 'RATE', planId: GOLD, fromMinor: '0', before: 200, after: 150 },
@@ -88,14 +101,21 @@ const PROGRAM: PointsProgram = {
     lossNoticeOn: scenario !== 'refused',
   },
   earliestWorseStart: '2027-02-26',
+  activitiesGiven: first ? 0 : 128_450,
   enabled: false,
   taxConfirmed: scenario === 'viewer',
 };
 const PREVIEW: ProgramPreview = {
   fields: [],
   losses: scenario === 'worse' || scenario === 'refused' ? LOSSES.slice(0, 1) : [],
+  activityLosses: scenario === 'smaller' ? [{ kind: 'SHOPS_IN_MONTH', change: 'LESS' }] : [],
   unchanged: false,
-  earliestStart: scenario === 'worse' || scenario === 'refused' ? '2027-02-26' : null,
+  earliestStart:
+    scenario === 'worse' || scenario === 'refused'
+      ? '2027-02-26'
+      : scenario === 'smaller'
+        ? '2027-01-01'
+        : null,
   cost: first
     ? null
     : {
@@ -108,6 +128,7 @@ const PREVIEW: ProgramPreview = {
         ],
         lowBps: 100,
         highBps: 200,
+        activitiesMinor: '500000',
       },
   month: first ? null : { salesMinor: '1845000', lowMinor: '18450', highMinor: '36900' },
 };

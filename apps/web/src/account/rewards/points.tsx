@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '../../format/number.ts';
 import { ltr } from '../../i18n/bidi.ts';
+import { EarnMore } from './earn-more.tsx';
 import { ReadAgain } from './history-parts.tsx';
 import type { Benefit, MyPoints, PointsReward, Redemption } from './points-api.ts';
 import { RedeemDialog } from './redeem-dialog.tsx';
@@ -219,6 +220,7 @@ export function Points({
           ))}
         </ul>
       )}
+      {points.activities === null ? null : <EarnMore activities={points.activities} />}
       {redemptions.length === 0 ? null : <Used redemptions={redemptions} />}
       {asked === null ? null : (
         <RedeemDialog

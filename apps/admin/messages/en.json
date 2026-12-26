@@ -32508,8 +32508,9 @@
         "good": [
           "Earning holds the points for every 1.00 of goods: a column for each plan of the buyers’ club, a row for each order amount.",
           "Rewards holds what buyers get for points: a coupon, store credit, a free delivery or some months of a higher plan.",
-          "Rates, rewards and how long points last are published together as one version, with a two-step code.",
+          "Rates, rewards, other ways to earn and how long points last are published together as one version, with a two-step code.",
           "The server decides whether a change takes something away: a lower rate, a dearer or smaller reward, or a shorter life. Such a change starts 60 days or more later, so buyers can use their points first.",
+          "Taking something from the other ways to earn starts on the first day of a month. Their monthly budget is the most points they give to all buyers.",
           "Only one change can wait at a time. You can cancel it until it starts.",
           "The cost check shows what the points give back of a purchase, before you publish."
         ],
@@ -38631,7 +38632,7 @@
       "blocked-off": "Seller referral is off in this market, so this cannot be approved now. You can close it.",
       "blocked-old": "The last comparison is more than a day old, so this cannot be approved now. Come back after the next one.",
       "details": "Referral",
-      "shop": "New shop",
+      "shop": "New store",
       "referrer": "Invited by",
       "sales": "Sales that count",
       "sales-value": "{sales} of {goal}",
@@ -38722,7 +38723,7 @@
       },
       "sorted": "Sorted by {field}, {order}",
       "col": {
-        "shop": "New shop",
+        "shop": "New store",
         "invited-by": "Invited by",
         "status": "Status",
         "reasons": "Reason",
@@ -38818,7 +38819,7 @@
       },
       "sorted": "Sorted by {field}, {order}",
       "col": {
-        "shop": "New shop",
+        "shop": "New store",
         "invited-by": "Invited by",
         "status": "Status",
         "reasons": "Reason",
@@ -38898,11 +38899,11 @@
     "reload": "Load again",
     "review": "Review and publish",
     "first-summary": "Not published yet",
-    "applies": "A better change can start at once. One that takes something away from buyers starts 60 days or more later.",
-    "applies-better": "A better change can start at once. You cannot take anything away from buyers yet: the email that tells them is not ready.",
+    "applies": "A better change can start at once. Lower rates, dearer rewards and points that end sooner start 60 days or more later.",
+    "applies-better": "A better change can start at once. Rates and rewards cannot get worse yet: the email that tells buyers is not ready.",
     "off": "The program is off in this Market, so buyers earn nothing yet.",
     "tax": "We are waiting for a tax ruling, so buyers earn nothing yet.",
-    "may-publish": "You can already publish rates and rewards.",
+    "may-publish": "You can already publish rates, rewards and other ways to earn.",
     "status": {
       "title": "Program",
       "never": "Nothing is published yet.",
@@ -38944,6 +38945,34 @@
       "remove-yes": "Remove range",
       "remove-no": "Keep it"
     },
+    "activities": {
+      "title": "Other ways to earn",
+      "help": "Points on top of the points for purchases. They come with an order and go back when its goods are returned or refunded.",
+      "way": "Way to earn",
+      "points": "Points",
+      "rule": "Rule",
+      "on": "On",
+      "about": {
+        "FIRST_ORDER": "The first order of a buyer.",
+        "ACCOUNT_COMPLETE": "With the next order of a buyer who confirmed the email and saved an address.",
+        "SHOPS_IN_MONTH": "Orders from different stores in the same month. Once a month.",
+        "NEW_SHOP": "The first order from a store.",
+        "NEW_CATEGORY": "The first order from a main category."
+      },
+      "points-of": "Points: {way}",
+      "shops-of": "Stores: {way}",
+      "times-of": "Times a month: {way}",
+      "shops": "stores",
+      "times": "times a month",
+      "once": "Once",
+      "switch": "{way} is on",
+      "month-cap": "Most points for one buyer a month",
+      "not-saved": "These numbers are saved once at least one way is on.",
+      "month-cap-help": "For all these ways together.",
+      "month-budget": "Points budget for all buyers a month",
+      "month-budget-help": "{given} given this month. When the budget is used, these ways stop until the next month. Points for purchases go on.",
+      "starts": "Fewer points, fewer times, more stores, a lower limit for one buyer or a way that is switched off starts on the first day of a month. Other changes, also to the budget, can start at once."
+    },
     "try": {
       "title": "Try an order",
       "amount": "Goods ({currency})",
@@ -38969,7 +38998,8 @@
       "share-one": "The points give back {percent}% of a purchase at most.",
       "share": "The points give back {low}% to {high}% of a purchase at most, by plan and amount.",
       "month": "Goods for {sales} were paid in the last 30 days. Points for those would cost {low} to {high} at most.",
-      "note": "Counted with the reward that gives the most money for its points. Free deliveries and plan months have no fixed price and are not in it."
+      "note": "Counted with the reward that gives the most money for its points. Free deliveries and plan months have no fixed price and are not in it.",
+      "activities": "The other ways to earn cost {most} a month at most, when their whole budget is given."
     },
     "rewards": {
       "title": "What buyers get for points",
@@ -39053,10 +39083,18 @@
       "notice": "Buyers must be told 60 days before. Choose a later day.",
       "too-soon": "Choose a day after today.",
       "too-far": "Choose a day within 400 days.",
-      "format": "Enter a day."
+      "format": "Enter a day.",
+      "month-start": "Choose the first day of a month.",
+      "month-cap": "Enter a number from 1 to 10,000.",
+      "month-budget": "Enter a number from 1 to 1,000,000,000.",
+      "below-cap": "Enter at least the most points for one buyer.",
+      "above-cap": "This is more than one buyer can get a month.",
+      "way-points": "Enter a number from 1 to 10,000.",
+      "way-times": "Enter a number from 1 to 20.",
+      "way-shops": "Enter a number from 2 to 10."
     },
     "publish": {
-      "title": "Publish these rates and rewards?",
+      "title": "Publish this program?",
       "cancel": "Cancel",
       "publish": "Publish",
       "checking": "Checking the changes",
@@ -39073,10 +39111,13 @@
       "day": "Start day",
       "day-help": "Within 400 days.",
       "day-worse": "{day} or later.",
+      "day-first": "Choose the first day of a month.",
       "day-missing": "Choose a day.",
       "code": "You will be asked for a two-step code.",
-      "done": "The new rates and rewards are in force",
-      "done-later": "Published. It starts on {day}"
+      "done": "The new program is in force",
+      "done-later": "Published. It starts on {day}",
+      "monthly": "A month that has begun does not change, so this starts on the first day of a month. Buyers get no email about changes to the other ways to earn.",
+      "day-month": "{day}, or the first day of a later month."
     },
     "scheduled": {
       "title": "A change starts on {day}",
@@ -39128,8 +39169,12 @@
         "rate": "{plan}, {range}: {after} points instead of {before}",
         "life": "Points end after {after} months without a purchase instead of {before}",
         "removed": "{reward}: no longer offered",
+        "less": "{way}: {after, plural, one {# point} other {# points}} instead of {before}",
         "dearer": "{reward}: {after} points instead of {before}",
-        "worse": "{before} becomes {after}"
+        "worse": "{before} becomes {after}",
+        "month-cap": "One buyer gets at most {after, plural, one {# point} other {# points}} a month instead of {before}",
+        "way-times": "{way}: {after, plural, one {once} other {# times}} a month instead of {before}",
+        "way-shops": "{way}: {after} stores instead of {before}"
       },
       "none": "None",
       "rates": "Points for every {unit}, {range}",
@@ -39137,7 +39182,21 @@
       "rewards": "Rewards",
       "reward": "{reward}: {points, plural, one {# point} other {# points}}",
       "life": "Points end after",
-      "life-value": "{count, plural, one {# month without a purchase} other {# months without a purchase}}"
+      "life-value": "{count, plural, one {# month without a purchase} other {# months without a purchase}}",
+      "ways": "Other ways to earn",
+      "points": "{points, plural, one {# point} other {# points}}",
+      "way": {
+        "FIRST_ORDER": "First order",
+        "ACCOUNT_COMPLETE": "Complete account",
+        "SHOPS_IN_MONTH": "Different stores in one month",
+        "NEW_SHOP": "New store",
+        "NEW_CATEGORY": "New category"
+      },
+      "way-line": "{way}: {terms}",
+      "way-shops": "{shops} stores",
+      "way-once": "Once",
+      "way-monthly": "Once a month",
+      "ways-most": "At most {cap} points a month for one buyer, {budget} for all buyers"
     },
     "problem": {
       "network": "The connection failed. Check it and try again.",

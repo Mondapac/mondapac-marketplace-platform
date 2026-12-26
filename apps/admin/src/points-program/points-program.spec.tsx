@@ -38,6 +38,7 @@ const VERSION: ProgramVersion = {
     },
   ],
   expiryMonths: 12,
+  activities: null,
 };
 const PROGRAM: PointsProgram = {
   current: VERSION,
@@ -57,16 +58,19 @@ const PROGRAM: PointsProgram = {
   earliestWorseStart: '2027-02-26',
   enabled: true,
   taxConfirmed: true,
+  activitiesGiven: 0,
 };
 const BETTER: ProgramPreview = {
   fields: [],
   losses: [],
+  activityLosses: [],
   unchanged: false,
   earliestStart: null,
   cost: {
     rows: [{ fromMinor: '0', baseMinor: '84', plans: { [GOLD]: '167' } }],
     lowBps: 84,
     highBps: 167,
+    activitiesMinor: null,
   },
   month: null,
 };
@@ -250,6 +254,7 @@ describe('the points program', () => {
         rates: [{ fromMinor: '0', on: true, base: 100, plans: { [GOLD]: 250 } }],
         rewards: VERSION.rewards,
         expiryMonths: 12,
+        activities: null,
         startsOn: null,
         expectedVersion: 3,
       },
@@ -268,6 +273,68 @@ describe('the points program', () => {
     await waitFor(() =>
       expect(commands()[0]?.[2]).toMatchObject({ startsOn: '2027-02-26', expectedVersion: 3 }),
     );
+  });
+
+  it('switches a way to earn on once its budget is there, and says what was given', async () => {
+    page({ activitiesGiven: 1250 });
+    expect(screen.getByText(/^1,250 given this month/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'New store is on' }));
+    press('Review and publish');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Enter a number from 1 to 1,000,000,000.')).toBeTruthy();
+    const budget = 'Points budget for all buyers a month';
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(budget)));
+    type(budget, '500000');
+    type('Points: New store', '40');
+    press('Review and publish');
+    expect(await dialog().findByText('New store: 40 points · 3 times a month')).toBeTruthy();
+    await publish();
+    await waitFor(() => expect(commands()).toHaveLength(1));
+    expect(commands()[0]?.[2]).toMatchObject({
+      startsOn: null,
+      activities: {
+        ways: [
+          { kind: 'FIRST_ORDER', on: false, points: 100, perMonth: null, shops: null },
+          { kind: 'ACCOUNT_COMPLETE', on: false },
+          { kind: 'SHOPS_IN_MONTH', on: false, shops: 3 },
+          { kind: 'NEW_SHOP', on: true, points: 40, perMonth: 3, shops: null },
+          { kind: 'NEW_CATEGORY', on: false },
+        ],
+        monthCap: 200,
+        monthBudget: 500_000,
+      },
+    });
+  });
+
+  it('starts a smaller mission on the first of a month, also while no mail can go out', async () => {
+    reply.preview = {
+      ...BETTER,
+      activityLosses: [
+        { kind: 'NEW_SHOP', change: 'HARDER' },
+        { kind: null, change: 'LESS' },
+      ],
+      earliestStart: '2027-01-01',
+    };
+    const way = { kind: 'NEW_SHOP', on: true, points: 30, perMonth: 3, shops: null } as const;
+    const activities = { ways: [way], monthCap: 200, monthBudget: 5000 };
+    page({
+      current: { ...VERSION, activities },
+      limits: { ...PROGRAM.limits, lossNoticeOn: false },
+    });
+    type('Times a month: New store', '1');
+    type('Most points for one buyer a month', '150');
+    press('Review and publish');
+    expect(await dialog().findByText('New store: once a month instead of 3')).toBeTruthy();
+    expect(
+      dialog().getByText('One buyer gets at most 150 points a month instead of 200'),
+    ).toBeTruthy();
+    expect(dialog().getByText(/^A month that has begun does not change/)).toBeTruthy();
+    expect(dialog().queryByText(/^Buyers with points get an email/)).toBeNull();
+    expect(dialog().getByLabelText<HTMLInputElement>('Start day').value).toBe('2027-01-01');
+    fireEvent.change(dialog().getByLabelText('Start day'), { target: { value: '2027-02-15' } });
+    await publish();
+    expect(await dialog().findByText('Choose the first day of a month.')).toBeTruthy();
+    expect(commands()).toEqual([]);
   });
 
   it('publishes no loss while buyers cannot be told', async () => {

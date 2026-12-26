@@ -275,6 +275,17 @@ FE-20261206-reviews-money-incentive.
   it is (OPEN, DONE, LIMIT, PAUSED). The preview for the admin has `activityLosses` and
   `cost.activitiesMinor`, the budget priced by the best reward.
 
+The pages:
+
+- **Points program > Earning, "Other ways to earn"**: a row for each way, the most for one buyer and the
+  budget with what was given this month. Until a way was published once, the rows hold numbers to change, all
+  switched off, and the request says `null`; the budget has no suggestion. The dialog says what a change
+  takes away and asks for the first day of a month.
+- **`/account/rewards`, "Earn more this month"**: each way with how far the buyer is and, near the most of a
+  month, how many of these points are left. A way that is once for good and was never the buyer's is left
+  out. The next step names the mission that needs one more store, after what ends within a week and before a
+  reward the points are enough for. Against an API without `activities` nothing shows.
+
 Not made up for, by choice:
 
 - An order that was not the first when it was paid stays so when the earlier one is refunded later. An
