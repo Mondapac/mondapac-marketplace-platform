@@ -39,6 +39,7 @@ import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-p
 import type { PayoutDependencies } from './payout-dependencies';
 import {
   APPROVAL_ALERT_AFTER,
+  MAX_FAILURE_ALERTS,
   MAX_UNRECORDED_FAILURES,
   PayoutFailuresUnrecordedError,
 } from './payout-run-flow';
@@ -721,6 +722,52 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       jest.spyOn(security, 'record').mockRejectedValue(new Error('no connection'));
       await expect(run()).rejects.toBeInstanceOf(PayoutFailuresUnrecordedError);
       expect(of(SELLER_B)).toHaveLength(1);
+    });
+
+    it('alerts also when the cursor of the seller is what fails, and still goes on', async () => {
+      await twoSellers();
+      const lock = stores.cursors.lock.bind(stores.cursors);
+      jest.spyOn(stores.cursors, 'lock').mockImplementation((target, sellerId) => {
+        if (sellerId === SELLER_A) throw new Error('55P03');
+        return lock(target, sellerId);
+      });
+      expect(await run()).toMatchObject({ created: 1, failed: 1, alerts: 1 });
+      expect(of(SELLER_A)).toEqual([]);
+      expect(of(SELLER_B)).toHaveLength(1);
+    });
+
+    it('keeps the payout of a unit that committed before the error, and makes no other', async () => {
+      await addSeller(SELLER_A);
+      await addOrder(ORDER_1, 20000n, SELLER_A);
+      const work = deps.unitOfWork.run.bind(deps.unitOfWork);
+      let lost = 0;
+      jest.spyOn(deps.unitOfWork, 'run').mockImplementation(async (target, inUnit, options) => {
+        const made = payouts.rows.size;
+        const result = await work(target, inUnit, options);
+        if (payouts.rows.size === made) return result;
+        lost += 1;
+        throw new Error('connection lost at commit');
+      });
+      expect(await run()).toMatchObject({ created: 0, failed: 1, alerts: 1 });
+      const slot = (await cursor(SELLER_A)).lastSlotAt;
+      expect(slot.equals(of(SELLER_A)[0]!.slotAt)).toBe(true);
+      clock.advance(hours(1));
+      expect(await run()).toMatchObject({ created: 0, failed: 0 });
+      expect(lost).toBe(1);
+      expect(of(SELLER_A)).toHaveLength(1);
+    });
+
+    it('raises a bounded number of alerts when every seller fails, and moves every cursor', async () => {
+      const sellers = MAX_FAILURE_ALERTS + 3;
+      for (let n = 0; n < sellers; n += 1) {
+        const sellerId = id<'Seller'>(0x700 + n);
+        await addSeller(sellerId);
+        await addOrder(id<'SellerOrder'>(0x800 + n), 20000n, sellerId);
+      }
+      breakPlanOf(() => true);
+      expect(await run()).toMatchObject({ failed: sellers, alerts: MAX_FAILURE_ALERTS });
+      clock.advance(minutes(15));
+      expect(await run()).toMatchObject({ evaluated: 0, failed: 0 });
     });
 
     it('stops when no failure can be written down: the fault is not one seller', async () => {

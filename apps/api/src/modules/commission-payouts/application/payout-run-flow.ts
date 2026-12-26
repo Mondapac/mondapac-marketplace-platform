@@ -37,8 +37,8 @@ import { followSplit, makePayout, stillToGo, transferLimit, type Stale } from '.
 // Nothing calls another module inside a unit. The planner reads in a read-only unit first; the
 // write unit of a seller takes the cursor row lock before anything else, plans again and writes.
 //
-// An error at one seller never stops the run: it is logged, an admin is alerted (`run-failed`) and
-// the run goes on. The seller's slot stays open and is looked at again an hour later. This cannot
+// An error at one seller never stops the run: it is logged, an admin is alerted (`run-failed`, at
+// most 10 in a run) and the run goes on. The seller's slot stays open and is looked at again an hour later. This cannot
 // pay twice: a payout that was made before the error is live and keeps every other one out, and a
 // transfer whose answer was lost is left INSTRUCTING for the reconcile job, which asks by key.
 
@@ -54,8 +54,13 @@ const REEVALUATE_AFTER = Temporal.Duration.from({ hours: 1 });
 /** An approval that has waited this long is an alert (raised once, in the run that crosses it). */
 export const APPROVAL_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
 /**
- * When this many failures in one run could not be written down either, the fault is not a seller's
- * (the database is gone, say) and the run stops.
+ * The most `run-failed` alerts of one run: a fault that every seller shares must not fill the
+ * security feed and hide other money alerts. Every failure is in the log, with the seller.
+ */
+export const MAX_FAILURE_ALERTS = 10;
+/**
+ * When the alert of this many failures in one run could not be written either, the fault is not a
+ * seller's (the database is gone, say) and the run stops.
  */
 export const MAX_UNRECORDED_FAILURES = 5;
 /** The cadence of the run; an alert is raised in the run whose window contains its instant. */
@@ -90,7 +95,9 @@ export class Tally {
   pendingAnswer = 0;
   alerts = 0;
   failed = 0;
-  /** Failures that could not be written down: no alert was raised and the cursor did not move. */
+  /** `run-failed` alerts of this run. */
+  failureAlerts = 0;
+  /** Failures whose alert could not be written. */
   unrecorded = 0;
   /** Payouts that became INSTRUCTING and still need `instructTransfer`. */
   summary(): RunSummary {
@@ -134,7 +141,7 @@ export async function runPayouts(
 
   await revalidateWaiting(deps, context, tally, now);
 
-  // A seller whose failure could not be written down is still due: not again in this run.
+  // A failed seller whose cursor could not be moved is still due: not again in this run.
   const failed = new Set<Id<'Seller'>>();
   for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
     if (tally.unrecorded >= MAX_UNRECORDED_FAILURES) break;
@@ -214,43 +221,35 @@ async function recordFailure(
   };
   tally.failed += 1;
   logger.error({ msg: 'commission-payouts.payout-run.seller-failed', ...about, err: error });
-  if (!alert && cursor === undefined) return;
-  try {
-    await deps.unitOfWork.run<true, never>(market, async () => {
-      if (cursor !== undefined) {
-        const locked = await deps.cursors.lock(market, sellerId);
-        // It moved when the failing step had committed: that decision stands.
-        if (locked !== null && locked.lastSlotAt.equals(cursor.lastSlotAt)) {
-          await deps.cursors.save(
-            market,
-            sellerId,
-            {
-              lastSlotAt: locked.lastSlotAt,
-              nextSlotAt: now.add(RETRY_AFTER),
-              zone: locked.zone,
-              blockReason: locked.blockReason,
-              evaluatedAt: now,
-            },
-            now,
-          );
-        }
-      }
-      if (alert) {
+  // The alert first and in a unit of its own: what failed may be the seller's cursor lock.
+  if (alert && tally.failureAlerts < MAX_FAILURE_ALERTS) {
+    try {
+      await deps.unitOfWork.run<true, never>(market, async () => {
         await deps.securityEvents.record(
           context,
           PayoutAlert.event({ payload: { sellerId, reason: 'run-failed' } }),
         );
-      }
-      return ok(true as const);
+        return ok(true as const);
+      });
+      tally.failureAlerts += 1;
+      tally.alerts += 1;
+    } catch (failure) {
+      tally.unrecorded += 1;
+      logger.error({ msg: 'commission-payouts.payout-run.alert-failed', ...about, err: failure });
+    }
+  }
+  if (cursor === undefined) return;
+  try {
+    // Not when it moved: then the failing step had committed, and that decision stands.
+    await writeCursor(deps, context, cursor, now, {
+      lastSlotAt: cursor.lastSlotAt,
+      nextSlotAt: now.add(RETRY_AFTER),
+      zone: cursor.zone,
+      blockReason: cursor.blockReason,
     });
-    if (alert) tally.alerts += 1;
   } catch (failure) {
-    tally.unrecorded += 1;
-    logger.error({
-      msg: 'commission-payouts.payout-run.failure-not-recorded',
-      ...about,
-      err: failure,
-    });
+    // The seller is still due: the next run looks at it again.
+    logger.error({ msg: 'commission-payouts.payout-run.cursor-failed', ...about, err: failure });
   }
 }
 
