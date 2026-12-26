@@ -655,4 +655,21 @@ describe('Seller accounts list: saved filters', () => {
     );
     expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
   });
+
+  it('says before saving that the search is not kept', async () => {
+    serveSaved();
+    mount();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'requirements' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'past-due' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Cedar' } });
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    await waitFor(() => expect(lastParams()).toHaveProperty('q'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
+    expect(dialog.textContent).toContain('Not saved: the search text.');
+  });
 });

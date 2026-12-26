@@ -733,7 +733,7 @@ describe('Disputes list: saved filters', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Remove filter Opened/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
-    expect(dialog.textContent).toContain('Evidence');
+    expect(dialog.textContent).toContain('Nearest deadline first');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Another' } });
     fireEvent.click(within(dialog).getByLabelText(/^Everyone/));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save filter' }));
@@ -771,12 +771,29 @@ describe('Disputes list: saved filters', () => {
     expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
   });
 
-  it('leaves out the seller of a link and the search, and says so before saving', async () => {
+  it('opens on every seller, also when the list came from a link to one', async () => {
     serveSaved();
     mount({ sellerId: SELLER });
     fireEvent.click(await screen.findByRole('button', { name: 'My tab' }));
     // A saved filter opens on every seller: the seller of the link is not part of it.
     await waitFor(() => expect(lastParams()).toHaveProperty('money'));
     expect(lastParams()).not.toHaveProperty('sellerId');
+  });
+
+  it('says before saving that the search and the seller of a link are not kept', async () => {
+    serveSaved();
+    mount({ sellerId: SELLER });
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'money' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'withdrawn' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Cedar' } });
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    await waitFor(() => expect(lastParams()).toHaveProperty('search'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
+    expect(dialog.textContent).toContain('Not saved: the search text and the seller.');
   });
 });

@@ -1,8 +1,9 @@
 'use client';
 
 import type { SuperListQuery } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
+import { andText } from '../shared/intl.ts';
 import { SalesSavedViews } from './sales-saved-views.tsx';
 import { useSavedFilters } from './sales-saved.ts';
 
@@ -33,6 +34,7 @@ export function useSavedTabs<Q, P>({
   onOpen,
 }: SavedTabsOptions<Q, P>) {
   const ts = useTranslations('sales-lists.saved');
+  const locale = useLocale();
   const { query, savedId, forgetSaved, openSaved } = list;
   const { saved, reload } = useSavedFilters<P>(listKey);
   const [dialog, setDialog] = useState<'save' | 'manage' | null>(null);
@@ -65,15 +67,26 @@ export function useSavedTabs<Q, P>({
       saved === null || savedId !== null
         ? null
         : { label: ts('save-link'), onClick: () => setDialog('save') },
-    /** The two dialogs; `summary` says in words what the filter holds. */
-    dialogs: (summary: string): ReactNode =>
-      saved === null ? null : (
+    /**
+     * The two dialogs; `summary` says in words what the filter holds. `chipKeys` are the chips on
+     * show: a search or the seller of a link is never saved, and the dialog says so.
+     */
+    dialogs: (summary: string, chipKeys: readonly string[]): ReactNode => {
+      const leftOut = [
+        ...(chipKeys.includes('search') ? [ts('left-out.search')] : []),
+        ...(chipKeys.includes('sellerId') ? [ts('left-out.seller')] : []),
+      ];
+      return saved === null ? null : (
         <SalesSavedViews
           dialog={dialog}
           onClose={() => setDialog(null)}
           listKey={listKey}
           payload={payloadOf(query)}
-          summary={summary}
+          summary={
+            leftOut.length === 0
+              ? summary
+              : ts('summary-left-out', { summary, what: andText(leftOut, locale) })
+          }
           saved={saved}
           csrfToken={csrfToken}
           idPrefix={idPrefix}
@@ -86,6 +99,7 @@ export function useSavedTabs<Q, P>({
           }}
           onChanged={() => void reload()}
         />
-      ),
+      );
+    },
   };
 }

@@ -232,9 +232,15 @@ export function PayoutsList({
   const queryNow = useRef(query);
   queryNow.current = query;
   const queryKey = JSON.stringify(query);
+  // An amount filter opened before the currency is known (a saved tab on a list with no rows read
+  // yet) could not be sent: the list reads again once the rows have said the currency.
+  const amountCurrency =
+    query.filters.minAmount === undefined && query.filters.maxAmount === undefined
+      ? null
+      : currency;
   useEffect(() => {
     void load(queryNow.current);
-  }, [load, queryKey]);
+  }, [load, queryKey, amountCurrency]);
 
   // A new view, search, filter or sort is another list: the selection does not follow it. Paging
   // keeps it, so rows can be ticked on several pages.
@@ -371,7 +377,7 @@ export function PayoutsList({
   );
   // Save filter is offered on a built-in tab when a filter is on and the list took the query.
   const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;
-  // What a saved filter holds, in words (the save dialog shows it), and what it leaves out.
+  // What a saved filter holds, in words (the save dialog shows it).
   const summary = partsText(
     [
       t(`view.${query.view}`),
@@ -381,8 +387,6 @@ export function PayoutsList({
       ...(sortable && sortedOtherwise(query)
         ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
         : []),
-      ...(chips.some((chip) => chip.key === 'search') ? [ts('saved.not-saved-search')] : []),
-      ...(query.sellerId === null ? [] : [ts('saved.not-saved-seller')]),
     ],
     locale,
   );
@@ -654,7 +658,10 @@ export function PayoutsList({
             }}
             onStale={() => void load(query, true)}
           />
-          {savedTabs.dialogs(summary)}
+          {savedTabs.dialogs(
+            summary,
+            chips.map((chip) => chip.key),
+          )}
         </>
       }
       table={table}

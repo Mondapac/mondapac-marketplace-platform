@@ -43,6 +43,7 @@ import {
   SEARCH_MAX,
   SELECTION_MAX,
   VIEWS,
+  defaultDirection,
   filterCount,
   type CreditListPage,
   type CreditListRow,
@@ -333,11 +334,11 @@ export function CreditRequestsList({
   const sortable = paging === 'pages';
   const sortField = t(`sort.field.${sortable ? query.sort : 'requested'}`);
   const sortOrder = t(
-    `sort.${sortable ? query.sort : 'requested'}.${!sortable || query.direction === 'desc' ? 'first' : 'second'}`,
+    `sort.${sortable ? query.sort : 'requested'}.${!sortable || query.direction === defaultDirection(query.sort) ? 'first' : 'second'}`,
   );
   // Save filter is offered on a built-in tab when a filter is on and the list took the query.
   const saveLink = filterCount(query.filters) > 0 && failure !== 'refused' ? savedTabs.save : null;
-  // What a saved filter holds, in words (the save dialog shows it), and what it leaves out.
+  // What a saved filter holds, in words (the save dialog shows it).
   const summary = partsText(
     [
       t(`view.${query.view}`),
@@ -345,7 +346,6 @@ export function CreditRequestsList({
       ...(sortable && sortedOtherwise(query)
         ? [ts('saved.summary-sort', { field: listText([sortField, sortOrder], locale) })]
         : []),
-      ...(chips.some((chip) => chip.key === 'search') ? [ts('saved.not-saved-search')] : []),
     ],
     locale,
   );
@@ -568,7 +568,10 @@ export function CreditRequestsList({
         loadingLabel={tw('loading')}
         slowLabel={tl('slow')}
         ready={answer !== null}
-        dialogs={savedTabs.dialogs(summary)}
+        dialogs={savedTabs.dialogs(
+          summary,
+          chips.map((chip) => chip.key),
+        )}
         table={table}
         pagination={
           answer !== null && answer.entries.length > 0 && failure === null

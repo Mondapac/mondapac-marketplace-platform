@@ -29271,8 +29271,11 @@
       },
       "summary-sort": "Sorted by {field}",
       "summary-sort-order": "Sorted by {field}, {order}",
-      "not-saved-search": "The search text is not saved",
-      "not-saved-seller": "The seller is not saved"
+      "summary-left-out": "{summary}. Not saved: {what}.",
+      "left-out": {
+        "search": "the search text",
+        "seller": "the seller"
+      }
     },
     "export": {
       "menu": "Export",

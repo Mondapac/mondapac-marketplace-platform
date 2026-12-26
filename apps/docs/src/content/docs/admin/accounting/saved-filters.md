@@ -12,7 +12,7 @@ sources:
 
 If you set the same filter every day, save it once. It becomes a tab of the list, after the tabs that are always there.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: the lists of payouts, disputes, seller accounts and credit requests.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Seller accounts**, **Disputes** and **Credit approvals**. The last one is the list of credit requests.
 - <i class="i-users"></i> **Who can use it:** every admin who can see the list. Sharing a filter with everyone needs a permission of its own, see [Who can share](#who-can-share).
 
 ## Save a filter
@@ -35,12 +35,14 @@ If you set the same filter every day, save it once. It becomes a tab of the list
 
 A date is kept as words, not as days. **Last 7 days** always means the seven days up to the day you open the tab. In credit requests, a filter on the requests you made yourself shows each admin their own requests.
 
-When the lists of your Market use **Previous** and **Next** instead of page numbers, payouts, disputes and credit requests have one fixed sort, so no sort is kept there.
+When the lists of your Market use **Previous** and **Next** instead of page numbers, payouts, disputes and credit requests have one fixed sort, so no sort is kept there. If a search or a seller was on, the window says that it is not saved.
 
 ## Change or delete a saved filter
 
 1. Select **Manage filters** at the end of the tabs.
 2. Rename the filter, move it up or down, change who can use it, or delete it.
+
+You can always change your own filters. A filter that another admin shared can be renamed or deleted only by an admin with the permission to share, and its place among the tabs cannot be changed.
 
 Deleting a shared filter removes the tab for every admin. It changes nothing in the payouts, disputes, accounts or requests themselves.
 
@@ -58,7 +60,7 @@ A shared filter is a tab only for admins who can see that list. It gives nobody 
 
 ## Example
 
-Every morning Sara looks at large payouts that need an admin to approve them. In payouts she selects **Paid**, sets **Approval mode** to **By an admin**, **Created** to **Last 7 days** and **Transfer at least** to $1,000, and saves this as "Large, manual". Next week the tab shows the seven days up to that morning.
+Every morning Sara checks the large payouts that needed an admin's approval and were paid. In **Payouts** she selects **Paid**, sets **Approval mode** to **By an admin**, **Created** to **Last 7 days** and **Transfer at least** to $1,000, and saves this as "Large, manual". Next week the tab shows the seven days up to that morning.
 
 ## If something goes wrong
 

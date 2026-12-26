@@ -957,6 +957,8 @@ describe('Credit requests list: saved filters', () => {
       }),
     );
     expect(screen.getByRole('button', { name: 'Manage filters' })).toBeTruthy();
+    // The expiry sort starts with the nearest expiry, and the line says that direction.
+    expect(screen.getByText(new RegExp(messages.wallet.list.sort.expires.first))).toBeTruthy();
     // The tab is saved already: Save filter is not offered on it.
     expect(screen.queryByRole('button', { name: 'Save filter…' })).toBeNull();
     // Back on a built-in tab nothing of the saved filter is left.
@@ -1007,5 +1009,24 @@ describe('Credit requests list: saved filters', () => {
       expect(call.mock.calls.some((entry) => entry[1].startsWith(SAVED))).toBe(true),
     );
     expect(screen.queryByRole('button', { name: 'Manage filters' })).toBeNull();
+  });
+
+  it('says before saving that the search is not kept', async () => {
+    serveSaved();
+    mount();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'requestedBy' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: 'me' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: '0190a000-0000-7000-8000-0000000000c1' },
+    });
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+    await waitFor(() => expect(lastParams()).toHaveProperty('q'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
+    expect(dialog.textContent).toContain('Not saved: the search text.');
   });
 });
