@@ -111,6 +111,13 @@ export interface Recheck {
   readonly at: Temporal.Instant;
 }
 
+/** A stored check that wants its Offer reviewed after publication, and why. */
+export interface PostReviewFlag {
+  /** The first-price record: what catalog keys the referral on. */
+  readonly recordId: Id<'RegularPriceRecord'>;
+  readonly reason: PricePostReviewReason;
+}
+
 /** At most this many earlier checks are re-checked by one write (the oldest first). */
 export const MAX_RECHECKS_PER_WRITE = 100;
 
@@ -124,5 +131,10 @@ export interface FirstPriceCheckStore {
   pendingRechecks(market: MarketContext, key: VariantKey): Promise<readonly PendingRecheck[]>;
   /** False when another write re-checked it first: the caller writes no audit row then. */
   markRechecked(market: MarketContext, recheck: Recheck): Promise<boolean>;
+  /** The checks of one Offer that want a post-publication review, whether it was told or not. */
+  postReviewFlagsOf(
+    market: MarketContext,
+    offerId: Id<'Offer'>,
+  ): Promise<readonly PostReviewFlag[]>;
 }
 export const FIRST_PRICE_CHECK_STORE = Symbol('PRICING_FIRST_PRICE_CHECK_STORE');

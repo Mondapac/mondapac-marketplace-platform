@@ -401,7 +401,8 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
    * The earliest checked clean photo of another seller's live product whose fingerprint is within
    * {@link DUPLICATE_MAX_DISTANCE} bits (photo studio 3e). The GIN index on the bands finds the
    * candidates (two such fingerprints share a band unless the only shared ones are plain); platform
-   * products and the seller's own products are left out.
+   * products and the seller's own products are left out, and so is a draft: nobody can copy a photo
+   * nobody has seen, and a draft of a seller that waits for approval is private (ADR-0071 decision 2).
    */
   async #copiedFrom(
     market: MarketContext,
@@ -420,7 +421,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
           product: {
             scope: 'SELLER',
             ownerSellerId: { not: sellerId },
-            status: { not: 'discarded' },
+            status: { notIn: ['draft', 'discarded'] },
           },
         },
       },

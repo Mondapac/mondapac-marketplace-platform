@@ -53,6 +53,7 @@ import type {
   FirstPriceCheck,
   FirstPriceCheckStore,
   PendingRecheck,
+  PostReviewFlag,
   Recheck,
   ReferenceBusinesses,
   ReferenceSettings,
@@ -715,6 +716,17 @@ export class InMemoryFirstPriceReference
           sellerId: c.sellerId,
           variantId: c.variantId,
         })),
+    );
+  }
+
+  postReviewFlagsOf(
+    market: MarketContext,
+    offerId: Id<'Offer'>,
+  ): Promise<readonly PostReviewFlag[]> {
+    return Promise.resolve(
+      this.checks.flatMap(({ market: of, offerId: on, recordId, postReviewReason: reason }) =>
+        of === market.marketId && on === offerId && reason !== null ? [{ recordId, reason }] : [],
+      ),
     );
   }
 

@@ -1294,8 +1294,19 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             [market.marketId, imageId],
           )
         ).rows[0]!;
+      // Checked earlier than every other photo, on a product never submitted: nobody could copy it,
+      // and it may be the private draft of a seller that waits for approval (ADR-0071).
+      const WAITING = uuid7() as Id<'Seller'>;
+      const draft = await newProduct(WAITING);
+      const unseen = await uploaded(draft.state.id, upload, { sellerId: WAITING, data: picture });
+      await drain();
+      clock.advance(Temporal.Duration.from({ seconds: 5 }));
       const original = await newProduct();
       const first = await uploaded(original.state.id, upload, { data: picture });
+      await app.query(
+        `UPDATE catalog.products SET status = 'unpublished' WHERE market_id = $1 AND id = $2`,
+        [market.marketId, original.state.id],
+      );
       await drain();
       clock.advance(Temporal.Duration.from({ seconds: 5 }));
       // The same seller's other product: no hint (not a copy across sellers).
@@ -1319,6 +1330,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       await drain();
 
       const firstRow = await hintOf(first.imageId);
+      expect((await hintOf(unseen.imageId)).dhash_bands).toEqual(firstRow.dhash_bands);
       expect(firstRow.dhash_bands.length).toBeGreaterThan(0);
       expect(firstRow.copied_from_image_id).toBeNull();
       expect((await hintOf(own.imageId)).copied_from_image_id).toBeNull();

@@ -351,8 +351,9 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PRICE_HISTORY,
-    inject: [PRICING_FACADE],
-    useFactory: (pricing: PricingFacade): PriceHistory => new FacadePriceHistory(pricing),
+    inject: [PRICING_FACADE, CATALOG_FACADE],
+    useFactory: (pricing: PricingFacade, catalog: CatalogFacade): PriceHistory =>
+      new FacadePriceHistory(pricing, catalog),
   },
   {
     provide: SELLER_COMMISSION,

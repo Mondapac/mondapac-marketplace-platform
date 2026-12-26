@@ -1,12 +1,13 @@
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { CatalogFacade, OfferSellUnitsMap } from '../../catalog';
 import type { PricingFacade } from '../../pricing';
 import type { SellersFacade } from '../../sellers';
 import { FacadePriceHistory, FacadeSellerActivity } from './facade-seller-price-reads';
 
-// The bindings of promotions' seller-age and price-history ports to the sellers and pricing
-// facades, on both Market fixtures: the caller's context passes unchanged, and every refusal or
+// The bindings of promotions' seller-age and price-history ports to the sellers, catalog and
+// pricing facades, on both Market fixtures: the caller's context passes unchanged, and every refusal or
 // fault is "unknown" (null), which the rules read as fail closed.
 
 const id = <T extends string>(n: number): Id<T> => {
@@ -76,39 +77,89 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
   });
 
   describe('FacadePriceHistory', () => {
-    const over = (daysAtPrice: PricingFacade['daysAtPrice']) =>
-      new FacadePriceHistory({ daysAtPrice } as PricingFacade);
+    type Units = Awaited<ReturnType<CatalogFacade['offerSellUnits']>>;
+    const other = { offerId: id<'Offer'>(4), variantId: id<'Variant'>(5) };
+    /** Catalog's answer: since when buyers could see each unit. */
+    const published = (
+      ...units: (readonly [typeof unit, Temporal.Instant | null])[]
+    ): (() => Promise<Units>) => {
+      const map: OfferSellUnitsMap = new Map(
+        units.map(([{ offerId, variantId }, publishedSince]) => [
+          offerId,
+          {
+            sellerId,
+            productId: id<'Product'>(6),
+            status: 'published',
+            listed: true,
+            sellUnits: [
+              { variantId, state: 'published', selling: true, variantSku: null, publishedSince },
+            ],
+          },
+        ]),
+      );
+      return () => Promise.resolve(ok(map));
+    };
+    const over = (
+      daysAtPrice: PricingFacade['daysAtPrice'],
+      offerSellUnits: CatalogFacade['offerSellUnits'] = published([unit, SINCE]),
+    ) => new FacadePriceHistory({ daysAtPrice }, { offerSellUnits });
 
     const ask = { unit, price };
 
-    it('asks pricing once for the whole list, in order', async () => {
+    it('asks catalog, then pricing, once for the whole list, in order', async () => {
       const calls: unknown[] = [];
-      const reads = over((ctx, asks, windowDays) => {
-        calls.push([ctx, asks, windowDays]);
-        return Promise.resolve(ok([28, null]));
-      });
+      const reads = over(
+        (ctx, asks, windowDays) => {
+          calls.push([ctx, asks, windowDays]);
+          return Promise.resolve(ok([28, null]));
+        },
+        (ctx, offerIds) => {
+          calls.push([ctx, offerIds]);
+          return published([unit, SINCE])();
+        },
+      );
       expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([28, null]);
+      const asked = { key: unit, price, since: SINCE };
       expect(calls).toEqual([
-        [
-          context,
-          [
-            { key: unit, price },
-            { key: unit, price },
-          ],
-          90,
-        ],
+        [context, [unit.offerId]],
+        [context, [asked, asked], 90],
       ]);
     });
 
-    it('answers null for every ask on a refusal and a fault', async () => {
+    it('leaves out a unit buyers never saw, and keeps the order of the others', async () => {
+      const calls: unknown[] = [];
+      const daysAtPrice: PricingFacade['daysAtPrice'] = (_ctx, asks) => {
+        calls.push(asks);
+        return Promise.resolve(ok([28]));
+      };
+      const draft = { unit: other, price };
+      const wrongVariant = { unit: { ...unit, variantId: other.variantId }, price };
+      const unknown = { unit: { ...unit, offerId: id<'Offer'>(9) }, price };
+      const catalog = published([other, null], [unit, SINCE]);
       expect(
-        await over(() =>
-          Promise.resolve(err({ code: 'validation.failed' as const, fields: [] })),
-        ).daysSoldAtPrice(context, [ask, ask], 90),
-      ).toEqual([null, null]);
-      expect(
-        await over(() => Promise.reject(new Error('down'))).daysSoldAtPrice(context, [ask], 90),
-      ).toEqual([null]);
+        await over(daysAtPrice, catalog).daysSoldAtPrice(
+          context,
+          [draft, wrongVariant, unknown, ask],
+          90,
+        ),
+      ).toEqual([null, null, null, 28]);
+      expect(calls).toEqual([[{ key: unit, price, since: SINCE }]]);
+      // Nothing was ever published: pricing is not asked.
+      expect(await over(daysAtPrice, catalog).daysSoldAtPrice(context, [draft], 90)).toEqual([
+        null,
+      ]);
+      expect(await over(daysAtPrice, catalog).daysSoldAtPrice(context, [], 90)).toEqual([]);
+      expect(calls).toHaveLength(1);
+    });
+
+    it('answers null for every ask on a refusal and a fault of either', async () => {
+      const refusal = () =>
+        Promise.resolve(err({ code: 'validation.failed' as const, fields: [] }));
+      const down = () => Promise.reject(new Error('down'));
+      const days = () => Promise.resolve(ok([28, 28]));
+      for (const reads of [over(refusal), over(down), over(days, refusal), over(days, down)]) {
+        expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([null, null]);
+      }
     });
   });
 });

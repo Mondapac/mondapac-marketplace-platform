@@ -1,4 +1,5 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import type { CatalogFacade } from '../../catalog';
 import type { PricingFacade } from '../../pricing';
 import type { SellersFacade } from '../../sellers';
 import type { PriceDaysAsk, PriceHistory } from '../application/ports/price-history';
@@ -39,30 +40,47 @@ export class FacadeSellerActivity implements SellerActivity {
 
 /**
  * {@link PriceHistory} over `pricing`'s `daysAtPrice`, called with the caller's context unchanged.
- * A refusal or a fault is null for every ask, and a unit with no price series is null: the
- * was-price rule answers "not eligible" (fail closed).
+ * Pricing knows since when a price is set, not since when buyers could see it, so `catalog` is asked
+ * first and no day before that counts: a price tried on a draft was nobody's earlier price. A unit
+ * that is not published or not known, a unit with no price series, a refusal and a fault are null:
+ * the was-price rule answers "not eligible" (fail closed).
  */
 export class FacadePriceHistory implements PriceHistory {
-  constructor(private readonly pricing: PricingFacade) {}
+  constructor(
+    private readonly pricing: Pick<PricingFacade, 'daysAtPrice'>,
+    private readonly catalog: Pick<CatalogFacade, 'offerSellUnits'>,
+  ) {}
 
   async daysSoldAtPrice(
     context: CallContext,
     asks: readonly PriceDaysAsk[],
     windowDays: number,
   ): Promise<readonly (number | null)[]> {
-    const unknown = asks.map(() => null);
+    const answers: (number | null)[] = asks.map(() => null);
+    if (asks.length === 0) return answers;
     try {
-      const answer = await this.pricing.daysAtPrice(
+      const offers = await this.catalog.offerSellUnits(context, [
+        ...new Set(asks.map(({ unit }) => unit.offerId)),
+      ]);
+      if (!offers.ok) return answers;
+      const seen = asks.flatMap(({ unit: { offerId, variantId }, price }, index) => {
+        const unit = offers.value.get(offerId)?.sellUnits.find((u) => u.variantId === variantId);
+        const since = unit?.publishedSince ?? null;
+        return since === null
+          ? []
+          : [{ index, ask: { key: { offerId, variantId }, price, since } }];
+      });
+      if (seen.length === 0) return answers;
+      const days = await this.pricing.daysAtPrice(
         context,
-        asks.map(({ unit: { offerId, variantId }, price }) => ({
-          key: { offerId, variantId },
-          price,
-        })),
+        seen.map(({ ask }) => ask),
         windowDays,
       );
-      return answer.ok ? answer.value : unknown;
+      if (!days.ok) return answers;
+      seen.forEach(({ index }, at) => (answers[index] = days.value[at] ?? null));
+      return answers;
     } catch {
-      return unknown;
+      return asks.map(() => null);
     }
   }
 }

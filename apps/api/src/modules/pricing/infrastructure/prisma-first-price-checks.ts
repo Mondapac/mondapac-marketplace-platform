@@ -6,6 +6,8 @@ import {
   type FirstPriceCheck,
   type FirstPriceCheckStore,
   type PendingRecheck,
+  type PostReviewFlag,
+  type PricePostReviewReason,
   type Recheck,
   type VariantKey,
   type VariantPriceReader,
@@ -135,5 +137,37 @@ export class PrismaFirstPriceChecks implements VariantPriceReader, FirstPriceChe
       },
     });
     return updated.count === 1;
+  }
+
+  /**
+   * Two reads by key: the Offer's series (unique on market, Offer, Variant) with their records, then
+   * the checks by record id (the primary key). The checks have no index on the Offer. Only the first
+   * price of a series is checked, so the answer is bounded by the Variants of one product.
+   */
+  async postReviewFlagsOf(
+    market: MarketContext,
+    offerId: Id<'Offer'>,
+  ): Promise<readonly PostReviewFlag[]> {
+    const tx = this.prisma.tx(market);
+    const series = await tx.pricingPriceSeries.findMany({
+      where: { marketId: market.marketId, offerId },
+      select: { id: true },
+    });
+    if (series.length === 0) return [];
+    const rows = await tx.pricingFirstPriceCheck.findMany({
+      where: {
+        marketId: market.marketId,
+        postReviewReason: { not: null },
+        record: { marketId: market.marketId, seriesId: { in: series.map(({ id }) => id) } },
+      },
+      orderBy: [{ checkedAt: 'asc' }, { recordId: 'asc' }],
+      select: { recordId: true, postReviewReason: true },
+    });
+    return rows.map((row) =>
+      Object.freeze({
+        recordId: row.recordId as Id<'RegularPriceRecord'>,
+        reason: row.postReviewReason as PricePostReviewReason,
+      }),
+    );
   }
 }

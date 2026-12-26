@@ -71,6 +71,7 @@ describe.each(TEST_MARKETS)(
         Promise.resolve(new Set(sellerIds.filter((id) => eligible.has(id)))),
     };
     let referenceSellers = 3;
+    let standing: 'approved' | 'drafting' = 'approved';
     const settings: ReferenceSettingsSource = {
       settings: () => Promise.resolve({ referenceSellers, priceBandPercent: 50 }),
     };
@@ -106,7 +107,7 @@ describe.each(TEST_MARKETS)(
       events.register('pricing', PRICING_EVENTS);
       events.seal();
       return new SetRegularPrice(gate, {
-        drafting: draftingAnswers(),
+        drafting: draftingAnswers(standing),
         unitOfWork: persistence.unitOfWork,
         series,
         throttles: new PrismaWriteRefusalThrottleRepository(persistence.service),
@@ -360,6 +361,53 @@ describe.each(TEST_MARKETS)(
         }),
       }));
       expect(again).toEqual({ ok: true, value: false });
+    });
+
+    it('reads the flags of one Offer only, a price set before the approval included', async () => {
+      const v = variant();
+      const flagsOf = async (offerId: Id<'Offer'>, on = market) => {
+        const read = await persistence.unitOfWork.run(
+          on,
+          async () => ({ ok: true as const, value: await checks.postReviewFlagsOf(on, offerId) }),
+          { readOnly: true },
+        );
+        if (!read.ok) throw new Error('unit failed');
+        return read.value;
+      };
+      const waiting = await v.seller();
+      offers.put(market, waiting.offerId, {
+        sellerId: waiting.sellerId,
+        productId: v.productId,
+        deleted: false,
+        priceableVariantIds: [v.variantId],
+        liveVariantIds: [],
+        neverPublished: true,
+      });
+      standing = 'drafting';
+      const written = await waiting.write(5_000n);
+      standing = 'approved';
+      expect(written).toMatchObject({ ok: true, value: { status: 'accepted' } });
+      const recordId = written.ok ? written.value.recordId : null;
+      const { rows: sent } = await sql.query(
+        `SELECT 1 FROM pricing.outbox WHERE market_id = $1 AND aggregate_id::text = $2
+           AND type = 'pricing.offer-post-review-flagged.v1'`,
+        [code, recordId],
+      );
+      expect(sent).toEqual([]);
+      expect(await flagsOf(waiting.offerId)).toEqual([{ recordId, reason: 'no-reference' }]);
+
+      // Another Offer's flag, a price with a reference, another Market and an unpriced Offer.
+      const second = await (await v.seller()).write(1_000n);
+      expect(second.ok).toBe(true);
+      expect(await flagsOf(waiting.offerId)).toHaveLength(1);
+      const other = marketOf(TEST_MARKETS.find((id) => id !== code)!);
+      expect(await flagsOf(waiting.offerId, other)).toEqual([]);
+      expect(await flagsOf((await v.seller()).offerId)).toEqual([]);
+      const w = variant();
+      for (const price of [900n, 1_000n, 1_100n]) await w.seller(price);
+      const within = await w.seller();
+      expect(await within.write(1_000n)).toMatchObject({ ok: true });
+      expect(await flagsOf(within.offerId)).toEqual([]);
     });
 
     it('refuses what no write could produce: CHECKs, write-once triggers and grants', async () => {
