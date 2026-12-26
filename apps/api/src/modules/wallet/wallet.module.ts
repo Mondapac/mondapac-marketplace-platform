@@ -38,7 +38,7 @@ import {
 } from './application/ports/admin-credit-report.reader';
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
-import { WALLET_POLICY } from './application/ports/wallet-policy';
+import { WALLET_LIMITS_READER, WALLET_POLICY } from './application/ports/wallet-policy';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
 import { AdminCreditsByIdQuery } from './application/use-cases/admin-credits-by-id.use-case';
@@ -60,6 +60,7 @@ import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case'
 import { OwnCreditMovements } from './application/use-cases/own-credit-movements.use-case';
 import { PointsCreditCostQuery } from './application/use-cases/points-credit-cost.use-case';
 import { OwnPromoCreditSpent } from './application/use-cases/own-promo-credit-spent.use-case';
+import { OwnSpendConfirmLimit } from './application/use-cases/own-spend-confirm-limit.use-case';
 import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
@@ -109,6 +110,7 @@ const PORTS: readonly [keyof AdminCreditDependencies, InjectionToken][] = [
   ['wallet', WALLET_REPOSITORY],
   ['settings', MARKET_SETTING_REPOSITORY],
   ['policy', WALLET_POLICY],
+  ['limits', WALLET_LIMITS_READER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -214,6 +216,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       HoldOwnCredit,
       ReleaseOwnCredit,
       OwnSpendableCredit,
+      OwnSpendConfirmLimit,
       CaptureHold,
       ReleaseHold,
       ReturnCredit,
@@ -263,6 +266,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         OwnSpendableCredit,
         OwnCreditMovements,
         OwnPromoCreditSpent,
+        OwnSpendConfirmLimit,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -281,6 +285,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         ownSpendable: OwnSpendableCredit,
         movements: OwnCreditMovements,
         promoSpent: OwnPromoCreditSpent,
+        confirmLimit: OwnSpendConfirmLimit,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -299,6 +304,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           ownSpendable,
           movements,
           promoSpent,
+          confirmLimit,
         ),
     },
     // Marketing plan PR 3.9: what the Rewards page says of the buyer's own credit.

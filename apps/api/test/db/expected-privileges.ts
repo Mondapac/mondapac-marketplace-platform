@@ -923,6 +923,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['reason_code', 'status', 'updated_at', 'updated_by_account_id', 'version'],
     },
+    // Commission and money settings PR 6: a version is written once, then approved or cancelled.
+    'wallet.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
+    'wallet.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Admin credit (package 2a): a request is written once and decided once; a day row is
     // written once and then only locked. Neither is ever deleted (a trigger refuses it).
     'wallet.admin_credit_requests': {

@@ -28,6 +28,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { WALLET_AUDIT_ACTIONS } from '../domain/audit';
+import { startingLimitsReader } from './testing/starting-limits';
 import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import {
   approveAdminCredit,
@@ -159,6 +160,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       wallet,
       settings: setting,
       policy: new ConfigWalletPolicy(markets),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
       review,
       audit,
       ids: new SequenceIdGenerator(clock),

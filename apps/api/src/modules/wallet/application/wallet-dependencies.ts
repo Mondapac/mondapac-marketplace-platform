@@ -8,7 +8,7 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { AdminCreditRepository } from './ports/admin-credit.repository';
 import type { MarketSettingRepository } from './ports/market-setting.repository';
-import type { WalletPolicy } from './ports/wallet-policy';
+import type { WalletLimitsReader, WalletPolicy } from './ports/wallet-policy';
 import type { WalletRepository } from './ports/wallet.repository';
 
 /** What every wallet use case may need; one object built from the same ports. */
@@ -17,6 +17,7 @@ export interface WalletDependencies {
   readonly wallet: WalletRepository;
   readonly settings: MarketSettingRepository;
   readonly policy: WalletPolicy;
+  readonly limits: WalletLimitsReader;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;

@@ -28,7 +28,12 @@ import {
   type MarketSettingRepository,
 } from '../application/ports/market-setting.repository';
 import { OWN_CREDIT_READER, type OwnCreditReader } from '../application/ports/own-credit.reader';
-import { WALLET_POLICY, type WalletPolicy } from '../application/ports/wallet-policy';
+import {
+  WALLET_LIMITS_READER,
+  WALLET_POLICY,
+  type WalletLimitsReader,
+  type WalletPolicy,
+} from '../application/ports/wallet-policy';
 import { WALLET_REPOSITORY, type WalletRepository } from '../application/ports/wallet.repository';
 import { ConfigWalletPolicy } from './config-wallet-policy';
 import { PrismaAdminCreditListReader } from './prisma-admin-credit-list.reader';
@@ -37,6 +42,7 @@ import { PrismaPointsCreditReader } from './prisma-points-credit.reader';
 import { PrismaAdminCreditRepository } from './prisma-admin-credit.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOwnCreditReader } from './prisma-own-credit.reader';
+import { PrismaWalletLimitsReader } from './prisma-wallet-limits.reader';
 import { PrismaWalletRepository } from './prisma-wallet.repository';
 
 /** Binds the ports of wallet. Only this layer may reach `PrismaService`. */
@@ -96,5 +102,11 @@ export const walletProviders: readonly FactoryProvider[] = [
     provide: WALLET_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): WalletPolicy => new ConfigWalletPolicy(markets),
+  },
+  {
+    provide: WALLET_LIMITS_READER,
+    inject: [PrismaService, WALLET_POLICY],
+    useFactory: (prisma: PrismaService, policy: WalletPolicy): WalletLimitsReader =>
+      new PrismaWalletLimitsReader(prisma, policy),
   },
 ];

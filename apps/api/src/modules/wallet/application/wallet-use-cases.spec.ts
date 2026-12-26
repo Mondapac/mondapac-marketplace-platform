@@ -25,6 +25,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
 import { WALLET_AUDIT_ACTIONS } from '../domain/audit';
+import { startingLimitsReader } from './testing/starting-limits';
 import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import { WalletFacadeImplementation } from '../presentation/wallet.facade';
 import { viewMyWallet } from './customer-flow';
@@ -36,6 +37,7 @@ import { BalanceOf } from './use-cases/balance-of.use-case';
 import { HoldOwnCredit } from './use-cases/hold-own-credit.use-case';
 import { OwnCreditMovements } from './use-cases/own-credit-movements.use-case';
 import { OwnPromoCreditSpent } from './use-cases/own-promo-credit-spent.use-case';
+import { OwnSpendConfirmLimit } from './use-cases/own-spend-confirm-limit.use-case';
 import { OwnSpendableCredit } from './use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './use-cases/own-balance-of.use-case';
@@ -170,6 +172,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       wallet,
       settings: setting,
       policy: new ConfigWalletPolicy(markets),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
       review,
       audit,
       ids: new SequenceIdGenerator(clock),
@@ -1849,6 +1852,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       new OwnSpendableCredit(gate, deps),
       new OwnCreditMovements(gate, { ...deps, credit }),
       new OwnPromoCreditSpent(gate, { ...deps, credit }),
+      new OwnSpendConfirmLimit(gate, deps),
     );
     const granted = await facade.grantCredit(system, {
       customerAccountId: CUSTOMER,
