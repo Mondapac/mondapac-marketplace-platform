@@ -16,6 +16,8 @@ import type { CouponListReader } from './ports/coupon-list.reader';
 import type { CouponRepository } from './ports/coupon.repository';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
 import type { ReferralListReader } from './ports/referral-list.reader';
+import type { InvitePoints } from './ports/invite-points';
+import type { ReferralPointsRepository } from './ports/referral-points.repository';
 import type { ReferralTermsRepository } from './ports/referral-terms.repository';
 import type {
   CustomerGroupMembership,
@@ -110,6 +112,9 @@ export interface PromotionsDependencies {
   readonly referrals: ReferralRepository;
   /** The published versions of the buyer referral reward (marketing plan PR 3.3). */
   readonly referralTerms: ReferralTermsRepository;
+  /** The points rewarded referrals were promised, and what loyalty says of points (PR 6.7). */
+  readonly referralPoints: ReferralPointsRepository;
+  readonly invitePoints: InvitePoints;
   /** Spends an admin's fresh two-step proof inside the use case's own unit. */
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;

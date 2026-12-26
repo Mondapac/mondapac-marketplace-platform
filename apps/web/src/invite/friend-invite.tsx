@@ -26,14 +26,14 @@ export function FriendInvite({
 }) {
   const t = useTranslations('invite');
   const store = useTranslations('store')('title');
-  const { moneyOf, rewardOf, couponTermsOf, orderOf } = useInviteWords();
+  const { worthOf, rewardOf, termsOf, orderOf } = useInviteWords();
   const { customer, sessionReady, live, setLoginOpen } = useStore();
   const signedIn = customer !== null;
   useCountedBanner();
   useEffect(() => {
     if (sessionReady && !signedIn) keepFriendCode(code);
   }, [code, sessionReady, signedIn]);
-  const terms = couponTermsOf(offer.reward);
+  const terms = termsOf(offer.reward);
   return (
     <div className="invf">
       <section className="invf-hero" aria-labelledby="invf-h">
@@ -41,7 +41,7 @@ export function FriendInvite({
           <Icon name="gift" />
         </span>
         <h1 id="invf-h">{t('friend.title', { store })}</h1>
-        <p className="invf-lead">{t('friend.lead', { amount: moneyOf(offer.reward.total) })}</p>
+        <p className="invf-lead">{t('friend.lead', { amount: worthOf(offer.reward) })}</p>
         {signedIn && live ? (
           <FriendPanel code={code} />
         ) : (

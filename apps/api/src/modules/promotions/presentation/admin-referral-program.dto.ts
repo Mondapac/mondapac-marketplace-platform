@@ -35,6 +35,13 @@ export class ReferralRewardBody {
   creditMinor!: string | null;
   @ApiProperty({ nullable: true, type: ReferralCouponBody })
   coupon!: ReferralCouponBody | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Points of the points program, 1 to 1000000. They count with what they are worth when the version is published.',
+  })
+  points!: number | null;
 }
 
 export class ReferralTermsRequest {
@@ -69,7 +76,9 @@ export class ReferralTermsBody extends ReferralTermsRequest {
 }
 
 export class ReferralLimitsBody {
-  @ApiProperty({ description: `The most one side may get, credit and coupon together. ${MINOR}` })
+  @ApiProperty({
+    description: `The most one side may get, credit, coupon and points together. ${MINOR}`,
+  })
   maxRewardMinor!: string;
   @ApiProperty() maxRewardedPerReferrer!: number;
   @ApiProperty() qualifyWithinDays!: number;
@@ -161,6 +170,7 @@ export class ReferralPreviewBody {
 export const referralRewardBody = ({
   creditMinor,
   coupon,
+  points,
 }: ReferralReward): ReferralRewardBody => ({
   creditMinor: creditMinor === null ? null : String(creditMinor),
   coupon:
@@ -171,6 +181,7 @@ export const referralRewardBody = ({
           amountMinor: String(coupon.amountMinor),
           days: coupon.days,
         },
+  points: points?.count ?? null,
 });
 
 export const referralTermsBody = (terms: ReferralTermsRecord): ReferralTermsBody => ({

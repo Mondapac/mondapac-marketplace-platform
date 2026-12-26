@@ -45,6 +45,7 @@ import {
   CustomersModule,
   type CustomerGroupUsageRegistry,
 } from '../customers';
+import { LoyaltyModule } from '../loyalty';
 import { EngagementModule } from '../engagement';
 import { CountGroupSegmentUses } from './application/use-cases/count-group-segment-uses.use-case';
 import {
@@ -224,6 +225,8 @@ import { ListReferrals } from './application/use-cases/list-referrals.use-case';
 import { CountReferrals } from './application/use-cases/count-referrals.use-case';
 import { ExportReferrals } from './application/use-cases/export-referrals.use-case';
 import { REFERRAL_LIST_READER } from './application/ports/referral-list.reader';
+import { INVITE_POINTS } from './application/ports/invite-points';
+import { REFERRAL_POINTS_REPOSITORY } from './application/ports/referral-points.repository';
 import { REFERRAL_TERMS_REPOSITORY } from './application/ports/referral-terms.repository';
 import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
 import { CountEndingCoupons } from './application/use-cases/count-ending-coupons.use-case';
@@ -346,6 +349,8 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['credits', CREDIT_REPOSITORY],
   ['referrals', REFERRAL_REPOSITORY],
   ['referralTerms', REFERRAL_TERMS_REPOSITORY],
+  ['referralPoints', REFERRAL_POINTS_REPOSITORY],
+  ['invitePoints', INVITE_POINTS],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
@@ -605,6 +610,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     EngagementModule,
     IdentityModule,
     ListsModule,
+    LoyaltyModule,
     PricingModule,
     SellersModule,
     StorefrontModule,

@@ -386,6 +386,29 @@ row, and the account goes on.
   is true after it until the points are taken.
 - For PR 6.9: "points that end within 30 days" are the accounts with `ends_at`.
 
+## Points for an invite (PR 6.7, part 2)
+
+The buyer referral reward can give points to either side. Promotions decides who earned them and pays for
+them out of the invites' budget (docs/modules/promotions/notes.md, "The buyer referral reward"); loyalty
+prices them and gives them.
+
+- **The price.** `LOYALTY_INVITES_FACADE.pointsNow` answers whether the program is open, the name of the points
+  and what they are worth: the points and money of the reward with the most money for its points, as in "What
+  is owed". Null while no such reward is in force.
+- **Giving.** `loyalty.give-points-for-invite` hears `promotions.referral-points-earned.v1` and writes PENDING and
+  FINAL at once, source kind INVITE, the referral as source and the side as step (0 who invited, 1 the friend).
+  They are usable at once, because promotions waits until the friend's order can no longer be returned, and
+  nothing takes them back. A repeated event finds the side's entries and does nothing.
+- They were promised, so they are given also when the program was turned off between the reward and the event. A
+  closed account gets nothing.
+- They are no purchase: the months of "The end of unused points" go on. But an end that is already written is
+  taken off, as with points that come back, so nobody gets points that end tomorrow.
+- They are not in the monthly points budget nor the most a buyer gets for activities: the invites have a budget
+  and a cap of their own.
+- The member page of the panel reads them in the field `invite` of an entry (`referrer` or `friend`).
+- An event that is dead leaves a row in `promotions.referral_points` without entries here
+  (FE-20261226-referral-points-not-given-check).
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -393,6 +416,11 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.7, part 2: migration `referral_points` (promotions and loyalty), then API and worker together, then the admin
+panel and the site, before a program with points is published: an older worker does not know the event, and an
+older node cannot read such a program. `down.sql` refuses once points were promised or given; from then on never
+roll the code back past it.
 
 PR 6.7: migration `loyalty_points_end`, then API and worker together, then the site. Keep the program off until
 every node runs it: an older one does not remember a purchase. `down.sql` refuses while

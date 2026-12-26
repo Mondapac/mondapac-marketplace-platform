@@ -21,7 +21,7 @@ export function InviteShare({
   const t = useTranslations('account.invite');
   const shop = useTranslations('seller');
   const store = useTranslations('store')('title');
-  const { moneyOf } = useInviteWords();
+  const { worthOf } = useInviteWords();
   const [origin, setOrigin] = useState('');
   const [canShare, setCanShare] = useState(false);
   const [said, setSaid] = useState<'link' | 'code' | 'failed' | null>(null);
@@ -35,7 +35,7 @@ export function InviteShare({
   const url = origin === '' ? '' : `${origin}${path}`;
   // Read at the click: a tap before the page has set `origin` must not send a message without a link.
   const linkNow = () => `${window.location.origin}${path}`;
-  const message = t('message', { store, amount: moneyOf(friend.reward.total) });
+  const message = t('message', { store, amount: worthOf(friend.reward) });
   const copy = (what: 'link' | 'code') => {
     setSaid(null);
     const written = navigator.clipboard?.writeText(what === 'link' ? linkNow() : code);

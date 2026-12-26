@@ -24,8 +24,9 @@ const TERMS: Terms = {
   referrer: {
     creditMinor: '1000',
     coupon: { promotionId: PROMOTION, amountMinor: '500', days: 30 },
+    points: null,
   },
-  referee: { creditMinor: '1000', coupon: null },
+  referee: { creditMinor: '1000', coupon: null, points: null },
 };
 const PROGRAM: Program = {
   current: TERMS,
@@ -103,6 +104,32 @@ describe('the form of the buyer referral reward', () => {
     const at = (creditAmount: string) => problems({ referrer: { ...FORM.referrer, creditAmount } });
     expect(at('15.00')).toEqual({});
     expect(at('15.01')).toEqual({ referrer: 'reward-too-much' });
+  });
+
+  it('takes points alone or beside money, and leaves their worth to the API', () => {
+    const points = (pointsCount: string, credit = false) => ({
+      referee: { ...FORM.referee, credit, points: true, pointsCount },
+    });
+    expect(read(points('500'))).toMatchObject({
+      ok: true,
+      draft: { referee: { creditMinor: null, coupon: null, points: 500 } },
+    });
+    expect(problems(points('1000000', true))).toEqual({});
+    for (const wrong of ['', '0', '1.5', '1000001']) {
+      expect(problems(points(wrong))).toEqual({ 'referee.points': 'points' });
+    }
+    const current = { ...TERMS, referee: { creditMinor: null, coupon: null, points: 500 } };
+    expect(programFormOf({ ...PROGRAM, current }).referee).toMatchObject({
+      credit: false,
+      points: true,
+      pointsCount: '500',
+    });
+    expect(
+      programProblemsFromApi([
+        { path: 'referrer.points', code: 'no-price' },
+        { path: 'referee.points', code: 'not-open' },
+      ]),
+    ).toEqual({ 'referrer.points': 'points-no-price', 'referee.points': 'points-not-open' });
   });
 
   it('wants a budget for the rewards of one friend', () => {
