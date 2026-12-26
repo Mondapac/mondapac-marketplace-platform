@@ -146,16 +146,16 @@ const views: Record<string, TaxRegistration | null> = {
       lastCheck: { result: 'matches', at: '2026-12-25T03:00:00Z' },
     },
     checks: [{ ...base.checks[0]!, registered: false, registeredFrom: null }],
-    buying: { enforced: true, reason: 'not-registered', closesAt: null },
+    buying: { enforced: true, reason: 'not-registered' },
   },
   'closed-differs': {
     ...base,
-    buying: { enforced: true, reason: 'not-settled', closesAt: null },
+    buying: { enforced: true, reason: 'not-settled' },
   },
-  'closed-off': { ...base, buying: { enforced: false, reason: 'not-settled', closesAt: null } },
-  closing: {
+  'closed-off': { ...base, buying: { enforced: false, reason: 'not-settled' } },
+  warning: {
     ...base,
-    buying: { enforced: true, reason: null, closesAt: '2027-01-08T03:00:00Z' },
+    buying: { enforced: true, reason: null },
   },
   failed: null,
 };

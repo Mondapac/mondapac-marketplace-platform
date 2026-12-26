@@ -4,7 +4,7 @@ import type { IdentifierIndexKey } from './business-identifier';
 import type { RegisterCheck } from './register-check';
 
 // Whether a seller's tax period is settled (ADR-0073 decisions 3.1 and 3.3; tax section PR 0.5). Pure
-// rules; nothing reads them to open or close a shop yet (PR 0.6).
+// rules. domain/buying-gate.ts says what they open, close or only warn about.
 
 /** What one check says about one period. A register that does not say is never a match. */
 export const TAX_CHECK_RESULTS = ['matches', 'differs', 'not-checked'] as const;

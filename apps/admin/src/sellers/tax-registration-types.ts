@@ -90,8 +90,8 @@ export interface TaxBuying {
   /** False: the Market has the rule off, and `reason` is what would close the shop. */
   readonly enforced: boolean;
   readonly reason: (typeof BUYING_REASONS)[number] | null;
-  /** When a difference closes a shop that is open. */
-  readonly closesAt: string | null;
+  /** A difference closes the shop at its date; an older API leaves it out. */
+  readonly differenceCloses?: boolean;
 }
 
 export interface TaxRegistration {
