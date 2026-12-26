@@ -573,3 +573,9 @@ Known limits: the panel does not show a removed contact or which confirmations u
 
 No migration: the table and its rules exist since slice 2. Release the API before the panel; an
 older API leaves the card out.
+
+## Certificates of the dashboard's Next 7 days (dashboard plan PR 3, 2026-12-25)
+
+`certification.list-certificates-ending` counts the approved seller certificates that end in a window, one item per
+Market day (a certificate ends in its seller's zone, so one day can hold several instants). Counts only. See
+docs/modules/dashboard/notes.md, "Money to sellers and Next 7 days".

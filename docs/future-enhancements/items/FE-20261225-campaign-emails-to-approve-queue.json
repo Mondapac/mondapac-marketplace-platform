@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-emails-to-approve-queue",
+  "area": "admin",
+  "title": "Dashboard: a Needs action row for campaign emails that wait for approval",
+  "desc": "A campaign email over the approval limit waits for a second person. No work queue counts it and Next 7 days leaves it out, so one due tomorrow shows nowhere on the dashboard. Add a queue Campaign emails to approve.",
+  "src": "docs/modules/dashboard/notes.md",
+  "date": "2026-12-25",
+  "trig": "Campaign emails go live in a Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

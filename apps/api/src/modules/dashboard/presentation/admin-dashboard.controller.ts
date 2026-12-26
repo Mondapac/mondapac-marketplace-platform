@@ -23,8 +23,10 @@ import {
   parseSectionsQuery,
   ViewAdminKpis,
 } from '../application/use-cases/view-admin-kpis.use-case';
+import { ViewAdminAhead } from '../application/use-cases/view-admin-ahead.use-case';
 import { ViewAdminNow } from '../application/use-cases/view-admin-now.use-case';
 import { ViewAdminWorkQueue } from '../application/use-cases/view-admin-work-queue.use-case';
+import { AdminAheadBody, adminAheadBody } from './admin-ahead.dto';
 import { AdminNowBody, adminNowBody } from './admin-now.dto';
 import { AdminKpisBody, adminKpisBody, WorkQueueBody, workQueueBody } from './dashboard.dto';
 
@@ -51,6 +53,7 @@ export class AdminDashboardController {
   constructor(
     private readonly workQueue: ViewAdminWorkQueue,
     private readonly kpis: ViewAdminKpis,
+    private readonly ahead: ViewAdminAhead,
     private readonly now: ViewAdminNow,
   ) {}
 
@@ -118,6 +121,41 @@ export class AdminDashboardController {
     });
     if (!result.ok) throw dashboardRefusal(result.error);
     return adminNowBody(result.value);
+  }
+
+  @Get('ahead')
+  @ApiOperation({
+    summary: "The money going to sellers and what comes up in the Market's next 7 days",
+    description:
+      'Takes no period. `moneyToSellers`: the payouts on their way to the banks, the next payout ' +
+      'run and what was paid in the last 7 days, totals in the Market currency (key ' +
+      '`commission-payouts.payout.view`). `nextDays`: seven Market days, today included, from now ' +
+      'on: planned campaigns that start or end and their scheduled emails and notifications (key ' +
+      "`marketing.campaign.view`), the platform's own live promotions and coupons that start or " +
+      'end (key `promotions.promotion.view`; never a code), and the seller certificates that end, ' +
+      'one row a day with a count (key `certification.seller-certificate.view`); at most 7 rows, ' +
+      'earliest first, and `more` for the rest. A section the admin holds no key for is null. One ' +
+      'that fails or takes over 1.5 s is `status: error`; one failed owner of `nextDays` only sets ' +
+      '`incomplete`. No person, seller or bank detail. Only a platform admin acting as themselves.',
+  })
+  @ApiOkResponse({ type: AdminAheadBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async getAhead(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AdminAheadBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.ahead.execute(context, {});
+    this.#logger.log({
+      msg: 'dashboard.admin-ahead',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw dashboardRefusal(result.error);
+    return adminAheadBody(result.value);
   }
 
   @Get('kpis')

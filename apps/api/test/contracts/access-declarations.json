@@ -563,6 +563,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  {
+    "name": "dashboard.view-admin-ahead",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "dashboard.view-admin-kpis", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "dashboard.view-admin-now", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
