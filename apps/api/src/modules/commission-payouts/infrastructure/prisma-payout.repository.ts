@@ -6,10 +6,12 @@ import type {
   PayoutRepository,
   PayoutWithItems,
   SellerPayoutPosition,
+  VoidedPart,
 } from '../application/ports/payout.repository';
 import type { ApprovalMode } from '../domain/payout-terms';
 import {
   COUNTED_STATES,
+  FREEING_STATES,
   LIVE_STATES,
   type AboveLimitReason,
   type ApprovalReason,
@@ -119,9 +121,6 @@ const afterCursor = (page: PayoutPage) =>
         ],
       };
 
-/** Voided parts looked through for those above the limit; the caller asks about days, not years. */
-const VOIDED_READ = 1_000;
-
 const NEWEST_FIRST = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
 
 /**
@@ -229,10 +228,14 @@ export class PrismaPayoutRepository implements PayoutRepository {
       select: { splitId: true, createdAt: true },
     });
     if (latest === null) return false;
-    const unpaid = await payouts.count({
-      where: { marketId: market.marketId, splitId: latest.splitId, state: { not: 'paid' } },
+    const stopped = await payouts.count({
+      where: {
+        marketId: market.marketId,
+        splitId: latest.splitId,
+        state: { in: [...FREEING_STATES] },
+      },
     });
-    if (unpaid === 0) return false;
+    if (stopped === 0) return false;
     const approvedSince = await payouts.count({
       where: {
         marketId: market.marketId,
@@ -245,22 +248,36 @@ export class PrismaPayoutRepository implements PayoutRepository {
     return approvedSince === 0;
   }
 
-  async listVoidedAboveLimit(market: MarketContext, since: Temporal.Instant, limit: number) {
+  async listVoidedParts(
+    market: MarketContext,
+    since: Temporal.Instant,
+    after: VoidedPart | null,
+    limit: number,
+  ) {
     const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
       where: {
         marketId: market.marketId,
         state: 'voided',
-        createdAt: { gte: toDate(since) },
         splitId: { not: null },
+        stateChangedAt: { gte: toDate(after?.voidedAt ?? since) },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { stateChangedAt: { gt: toDate(after.voidedAt) } },
+                { stateChangedAt: toDate(after.voidedAt), id: { gt: after.payoutId } },
+              ],
+            }),
       },
-      orderBy: NEWEST_FIRST,
-      take: VOIDED_READ,
-      select: { id: true, transferMinor: true, limitMinor: true },
+      orderBy: [{ stateChangedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+      select: { id: true, stateChangedAt: true, transferMinor: true, limitMinor: true },
     });
-    return rows
-      .filter((row) => row.limitMinor !== null && row.transferMinor > row.limitMinor)
-      .slice(0, limit)
-      .map((row) => row.id as Id<'Payout'>);
+    return rows.map((row) => ({
+      payoutId: row.id as Id<'Payout'>,
+      voidedAt: toInstant(row.stateChangedAt),
+      aboveLimit: row.limitMinor !== null && row.transferMinor > row.limitMinor,
+    }));
   }
 
   async change(market: MarketContext, before: Payout, after: Payout) {

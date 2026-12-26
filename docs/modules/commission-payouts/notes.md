@@ -157,7 +157,7 @@ split rules of `domain/payout.ts`. Migrations `20261225188200` and `202612251882
   `commission-payouts.payout.above-limit-not-allowed`.
 - Deploy every API node and worker before the admin panel: the panel reads `split` and `parts`.
 - Not in it: the expiry of an approval (accounting 1.6), the check of the platform's balance before a
-  run (1.1), and `FE-20261226-voided-permit-lookup`.
+  run (1.1), and `FE-20261226-approval-names-bank-account`.
 
 ## Review in System requests (Admin Inbox, area money)
 

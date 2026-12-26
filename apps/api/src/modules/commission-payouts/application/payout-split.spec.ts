@@ -474,13 +474,81 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       expect(states()).toEqual(['paid', 'paid', 'paid']);
     });
 
-    it('alerts once when a sent part is not paid for a day', async () => {
+    it('alerts each day a sent part is not reported paid, also while payments does not answer', async () => {
       await firstSent();
       later({ hours: 24, minutes: 2 });
       await reconcile();
       later({ minutes: 5 });
       await reconcile();
       expect(alerts().filter((reason) => reason === 'part-waiting')).toHaveLength(1);
+      later({ hours: 23, minutes: 56 });
+      payments.lookupUnavailable = true;
+      await reconcile();
+      expect(alerts().filter((reason) => reason === 'part-waiting')).toHaveLength(2);
+    });
+
+    it('pays newer money by itself while the last part is on its way', async () => {
+      // The seller's first payout is behind it.
+      await owe([50_000n], SELLER, 9);
+      await run();
+      must(await approve(rows()[0]!.id, 50_000n));
+      await nextRun();
+      await settle(rows()[0]!, 'executed');
+      later({ hours: 24 * 7 });
+      await owe([400_000n, 400_000n]);
+      await run();
+      const [, first, last] = rows();
+      // Approved only after the next slot has passed; the last part is sent in the same run that
+      // looks at that slot.
+      later({ hours: 24 * 7 });
+      must(await approve(first!.id, 800_000n));
+      await nextRun();
+      await settle(first!, 'executed');
+      await owe([20_000n], SELLER, 20);
+      await nextRun();
+      await nextRun();
+      expect(payments.instructed.map((call) => call.instructionKey)).toContain(last!.id);
+      // By the seller's own terms (AU automatic, ZZ manual), not because of the split.
+      expect(rows()[3]).toMatchObject({
+        approvalReason: code === 'AU' ? null : 'terms',
+        transfer: 20_000n,
+      });
+    });
+
+    it('stops when the seller is suspended right before a part is sent', async () => {
+      const parts = await threeParts();
+      must(await approve(parts[0]!.id, 1_200_000n));
+      const before = access.eligibleCalls;
+      access.onEligible = (call) => {
+        if (call === before + 2) access.eligibleSellers.delete(SELLER);
+      };
+      await nextRun();
+      expect(payments.instructed).toEqual([]);
+      expect(rows()).toMatchObject([
+        { state: 'not-sent', outcomeCode: 'payout-unwound' },
+        { state: 'voided', outcomeCode: 'voided.split-stopped' },
+        { state: 'voided', outcomeCode: 'voided.split-stopped' },
+      ]);
+    });
+
+    it('stops when the worker died before the send: the key is given up, then the later parts', async () => {
+      const parts = await threeParts();
+      must(await approve(parts[0]!.id, 1_200_000n));
+      payments.instructAnswer = 'unavailable';
+      await nextRun();
+      expect(states()).toEqual(['instructing', 'queued', 'queued']);
+      later({ minutes: 5 });
+      await settle(parts[0]!, 'reserved');
+      expect(payments.abandoned).toEqual([parts[0]!.id]);
+      expect(states()).toEqual(['instructing', 'queued', 'queued']);
+      later({ minutes: 16 });
+      payments.abandonAnswer = { kind: 'still-abandoned' };
+      await settle(parts[0]!, 'abandoned');
+      expect(states()).toEqual(['not-sent', 'voided', 'voided']);
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: '' };
+      later({ hours: 24 * 7 });
+      await run();
+      expect(rows()[3]).toMatchObject({ state: 'awaiting-approval', approvalMode: 'MANUAL' });
     });
 
     it.each([
@@ -628,6 +696,8 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       await owe([700_000n, 100_000n]);
       await run();
       const [large, small] = rows();
+      // Approved, and voided, long after it was made.
+      later({ hours: 24 * 8 });
       must(await approve(large!.id, 800_000n, 'order-checked'));
       await hold(null);
       await nextRun();

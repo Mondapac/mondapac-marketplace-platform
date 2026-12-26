@@ -327,8 +327,9 @@ Domain: D 4.13. New columns of `payouts`, all null on a payout of one transfer: 
 | `payouts_above_limit_reason_check` | a reason exactly when an approved part is above its limit |
 | `payouts_market_id_split_id_part_no_key` | one row per part (partial, `split_id IS NOT NULL`) |
 | `payouts_market_id_seller_id_queued_tail_key` | one split in progress per seller, also between two parts |
+| `payouts_market_id_voided_parts_idx` | `(market_id, state_changed_at, id)` of voided parts: the keys the reconcile job gives up at payments |
 | `payouts_guard_update`, `payouts_guard_insert` | `queued -> approved` only after its approval and a `paid` part before it; no other payout while parts wait |
-| `payouts_split` (deferred, at COMMIT) | the parts are complete, add up to the total, share one plan and one approval, and at most one is open |
+| `payouts_split` (deferred, at COMMIT) | the parts are complete, add up to the total, share one plan and one approval, at most one is open, and none is once a part was voided, not sent or failed |
 
 The checks are added `NOT VALID` and validated in the second migration. `payouts_market_id_seller_id_live_key`
 (one live payout per seller) is unchanged: `queued` is not in it. The down refuses while a split

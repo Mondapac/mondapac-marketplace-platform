@@ -277,7 +277,8 @@ describe('approve dialog', () => {
   });
 
   it('approves all parts together for their total', async () => {
-    const dialog = await open(splitDetail(false));
+    const dialog = await open(splitDetail(false, { netted: aud('15000') }));
+    expect(within(dialog).getByText('$150.00')).toBeTruthy();
     expect(within(dialog).getByText('It is above the limit per transfer')).toBeTruthy();
     expect(within(dialog).getByText('$12,000.00 in 2 transfers')).toBeTruthy();
     const parts = within(dialog).getByRole('table', { name: 'Parts of this payout' });
@@ -434,9 +435,9 @@ describe('payout detail', () => {
 
   it('shows the parts of a payout, with a link to every other one', () => {
     mount(splitDetail(true));
-    expect(screen.getByText('Part 1 of 2, $12,000.00 in all')).toBeTruthy();
+    expect(screen.getByText('1 of 2, $12,000.00 in total')).toBeTruthy();
     const parts = screen.getByRole('table', { name: 'Parts of this payout' });
-    expect(within(parts).getByText('This payout')).toBeTruthy();
+    expect(within(parts).getByText('This part')).toBeTruthy();
     expect(within(parts).getByText('Above the limit')).toBeTruthy();
     expect(within(parts).getAllByRole('link')).toHaveLength(1);
     expect(within(parts).getByRole('link', { name: 'Part 2 of 2' }).getAttribute('href')).toBe(
@@ -453,7 +454,7 @@ describe('payout detail', () => {
     };
     mount(splitDetail(true, { ...second, state: 'queued' }));
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
-    expect(screen.getByText('It is approved together with part 1.')).toBeTruthy();
+    expect(screen.getByText('This part is approved together with part 1.')).toBeTruthy();
     cleanup();
     mount(
       splitDetail(true, {
@@ -477,11 +478,13 @@ describe('payout detail', () => {
       }),
     );
     expect(screen.getByText('I checked the order, its items and its delivery')).toBeTruthy();
+    expect(screen.getByText('Total approved')).toBeTruthy();
+    expect(screen.getByText('Approved for this part')).toBeTruthy();
   });
 
   it('does not say "no change" when the last bank change is not known', () => {
     mount(detail({ lastBankChangeAt: null, bankChangeKnown: false }));
-    expect(screen.getByText(/^Not known right now/)).toBeTruthy();
+    expect(screen.getByText(/^Not available/)).toBeTruthy();
   });
 
   it('has no approve button without the permission', () => {

@@ -25,6 +25,13 @@ export interface SellerPayoutPosition {
   readonly hasPaid: boolean;
 }
 
+/** A part of a split that was voided, and the place in {@link PayoutRepository.listVoidedParts}. */
+export interface VoidedPart {
+  readonly payoutId: Id<'Payout'>;
+  readonly voidedAt: Temporal.Instant;
+  readonly aboveLimit: boolean;
+}
+
 /**
  * The payouts of one Market (`commission_payouts.payouts` and `payout_items`). The database holds
  * the rules (a guard trigger on the transitions, one live payout per seller, items add up); the
@@ -54,17 +61,22 @@ export interface PayoutRepository {
   findSplit(market: MarketContext, splitId: PayoutSplit['id']): Promise<readonly PayoutWithItems[]>;
 
   /**
-   * Whether the seller's latest split did not end with every part paid, and no payout an admin
-   * approved has been paid since: what is left of it is never paid without an admin.
+   * Whether a part of the seller's latest split was voided, not sent or failed, and no payout an
+   * admin approved has been paid since: what is left of it is never paid without an admin. A split
+   * whose parts are on their way is not stopped.
    */
   hasStoppedSplit(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
 
-  /** Voided parts above the limit since `since`, newest first: payments must never send them. */
-  listVoidedAboveLimit(
+  /**
+   * Parts voided since `since`, the oldest first, in pages that start after `after`. Payments must
+   * never send those above the limit.
+   */
+  listVoidedParts(
     market: MarketContext,
     since: Temporal.Instant,
+    after: VoidedPart | null,
     limit: number,
-  ): Promise<readonly Id<'Payout'>[]>;
+  ): Promise<readonly VoidedPart[]>;
 
   /**
    * Writes the change from `before` to `after` if the stored row is still `before` (state and

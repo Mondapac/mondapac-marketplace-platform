@@ -45,6 +45,7 @@ import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/inf
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
 import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import type { VoidedPart } from '../../src/modules/commission-payouts/application/ports/payout.repository';
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -218,11 +219,11 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
           [payoutId, ...params],
         ),
       );
-    /** Ends what a test left waiting, so that no other test meets it. */
+    /** Ends what a test left waiting, so no other test meets it; in milliseconds, as the app writes. */
     const end = async (sellerId: Id<'Seller'>) => {
       await sql.query(
         `UPDATE commission_payouts.payouts SET state = 'voided', outcome_code = 'voided.hold',
-                state_changed_at = now(), version = version + 1
+                state_changed_at = date_trunc('milliseconds', now()), version = version + 1
           WHERE market_id = $1 AND seller_id = $2
             AND state IN ('awaiting-approval', 'queued', 'approved')`,
         [code, sellerId],
@@ -245,8 +246,9 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       // Settled by netting is never live: only the queued parts keep it out.
       const settled = newPayout(sellerId, more, { netted: 6000n });
       expect(await codeOf(store(settled, more))).not.toBe('allowed');
-      expect(await value(market, () => payouts.hasStoppedSplit(market, sellerId))).toBe(true);
+      expect(await value(market, () => payouts.hasStoppedSplit(market, sellerId))).toBe(false);
       await end(sellerId);
+      expect(await value(market, () => payouts.hasStoppedSplit(market, sellerId))).toBe(true);
       expect(await codeOf(store(settled, more))).toBe('allowed');
     });
 
@@ -272,7 +274,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         expect(await payouts.change(market, second!, moveTo(second!, 'approved', T0))).toBe(true);
       });
       expect(await value(market, () => payouts.hasStoppedSplit(market, first!.sellerId))).toBe(
-        true,
+        false,
       );
       const last = await upToPaid(moveTo(second!, 'approved', T0));
       await change(last.instructed, last.paid);
@@ -297,21 +299,36 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(large!.aboveLimitReason).toBe('order-checked');
       expect(await raw(large!.id, `above_limit_reason = 'buyer-confirmed'`)).toBe(RESTRICT);
       expect(await raw(large!.id, `limit_minor = 20000`)).toBe(NO_PRIVILEGE);
-      // The parts end together or not at all; then payments' permits of the large one are found.
+      // The parts end together or not at all.
       expect(
         await raw(
           large!.id,
           `state = 'voided', outcome_code = 'voided.hold', state_changed_at = now()`,
         ),
-      ).toBe('allowed');
+      ).toBe(CHECK);
+      const since = Temporal.Now.instant().subtract({ minutes: 5 });
       await end(large!.sellerId);
-      const voided = await value(market, () =>
-        payouts.listVoidedAboveLimit(market, T0.subtract({ hours: 1 }), 100),
-      );
-      expect(voided).toContain(large!.id);
-      expect(await value(other, () => payouts.listVoidedAboveLimit(other, T0, 100))).not.toContain(
-        large!.id,
-      );
+      // Payments' permit of the large one is found by when it was voided, page by page: these
+      // parts were made at T0.
+      const voidedIn = async (target: MarketContext) => {
+        const found: VoidedPart[] = [];
+        for (;;) {
+          const page = await value(target, () =>
+            payouts.listVoidedParts(target, since, found.at(-1) ?? null, 100),
+          );
+          found.push(...page);
+          if (page.length < 100) return found;
+        }
+      };
+      const voided = await voidedIn(market);
+      expect(voided.find((part) => part.payoutId === large!.id)).toMatchObject({
+        aboveLimit: true,
+      });
+      expect(voided.some((part) => !part.aboveLimit)).toBe(true);
+      expect((await voidedIn(other)).map((part) => part.payoutId)).not.toContain(large!.id);
+      const [one] = await value(market, () => payouts.listVoidedParts(market, since, null, 1));
+      const [two] = await value(market, () => payouts.listVoidedParts(market, since, one!, 1));
+      expect(two!.payoutId).not.toBe(one!.payoutId);
     });
 
     it('keeps the split when the migration is asked to go down', async () => {

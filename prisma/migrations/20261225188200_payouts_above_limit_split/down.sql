@@ -20,6 +20,7 @@ DROP FUNCTION "payments"."transfer_permits_reject_mutation"();
 
 DROP TRIGGER "payouts_split" ON "commission_payouts"."payouts";
 DROP FUNCTION "commission_payouts"."check_payout_split"();
+DROP INDEX "commission_payouts"."payouts_market_id_voided_parts_idx";
 DROP INDEX "commission_payouts"."payouts_market_id_seller_id_queued_tail_key";
 DROP INDEX "commission_payouts"."payouts_market_id_split_id_part_no_key";
 

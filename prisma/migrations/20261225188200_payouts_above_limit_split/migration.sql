@@ -74,6 +74,11 @@ CREATE UNIQUE INDEX "payouts_market_id_seller_id_queued_tail_key"
   ON "commission_payouts"."payouts" ("market_id", "seller_id")
   WHERE "state" = 'queued' AND "part_no" = "part_count";
 
+-- The voided parts, whose keys the reconcile job gives up at payments.
+CREATE INDEX "payouts_market_id_voided_parts_idx"
+  ON "commission_payouts"."payouts" ("market_id", "state_changed_at", "id")
+  WHERE "state" = 'voided' AND "split_id" IS NOT NULL;
+
 -- The guards of 20261029233000, with the queued part, the reason and one split at a time added.
 CREATE OR REPLACE FUNCTION "commission_payouts"."payouts_guard_update"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
@@ -190,7 +195,8 @@ BEGIN
          count(DISTINCT (p."approved_by", p."approved_at")) AS approvals,
          count(*) FILTER (WHERE p."state" = 'queued') AS queued,
          count(*) FILTER (WHERE p."state" IN
-           ('awaiting-approval', 'approved', 'instructing', 'instructed')) AS open
+           ('awaiting-approval', 'approved', 'instructing', 'instructed')) AS open,
+         count(*) FILTER (WHERE p."state" IN ('voided', 'not-sent', 'failed')) AS stopped
     INTO s
     FROM "commission_payouts"."payouts" p
    WHERE p."market_id" = NEW."market_id" AND p."split_id" = NEW."split_id";
@@ -200,6 +206,10 @@ BEGIN
   END IF;
   IF s.approved NOT IN (0, s.parts) OR s.approvals <> 1 THEN
     RAISE EXCEPTION 'commission_payouts.payouts: one approval covers every part of a split'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF s.stopped > 0 AND s.open + s.queued > 0 THEN
+    RAISE EXCEPTION 'commission_payouts.payouts: a split that lost a part goes no further'
       USING ERRCODE = 'check_violation';
   END IF;
   IF s.open > 1 OR (s.queued > 0 AND s.open <> 1) THEN

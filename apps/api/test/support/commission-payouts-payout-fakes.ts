@@ -17,6 +17,7 @@ import type {
   PayoutRepository,
   PayoutWithItems,
   SellerPayoutPosition,
+  VoidedPart,
 } from '../../src/modules/commission-payouts/application/ports/payout.repository';
 import {
   canTransition,
@@ -109,24 +110,36 @@ export class MemoryPayouts implements PayoutRepository {
     if (latest === undefined) return Promise.resolve(false);
     const parts = rows.filter((row) => row.split?.id === latest.split!.id);
     return Promise.resolve(
-      parts.some((row) => row.state !== 'paid') &&
+      parts.some((row) => FREEING_STATES.includes(row.state)) &&
         !rows.some(
           (row) =>
             row.state === 'paid' && row.approval !== null && createdAt(row) > createdAt(latest),
         ),
     );
   }
-  listVoidedAboveLimit(market: MarketContext, since: Temporal.Instant, limit: number) {
+  listVoidedParts(
+    market: MarketContext,
+    since: Temporal.Instant,
+    after: VoidedPart | null,
+    limit: number,
+  ) {
+    const at = (row: { voidedAt: Temporal.Instant }) => row.voidedAt.epochMilliseconds;
     return Promise.resolve(
       [...this.rows.entries()]
+        .filter(([k, row]) => inMarket(market, k) && row.state === 'voided' && row.split !== null)
+        .map(([, row]) => ({
+          payoutId: row.id,
+          voidedAt: row.stateChangedAt,
+          aboveLimit: isAboveLimit(row),
+        }))
+        .filter((part) => at(part) >= since.epochMilliseconds)
+        .sort((a, b) => at(a) - at(b) || (a.payoutId < b.payoutId ? -1 : 1))
         .filter(
-          ([k, row]) =>
-            inMarket(market, k) &&
-            row.state === 'voided' &&
-            isAboveLimit(row) &&
-            row.createdAt.epochMilliseconds >= since.epochMilliseconds,
+          (part) =>
+            after === null ||
+            at(part) > at(after) ||
+            (at(part) === at(after) && part.payoutId > after.payoutId),
         )
-        .map(([, row]) => row.id)
         .slice(0, limit),
     );
   }

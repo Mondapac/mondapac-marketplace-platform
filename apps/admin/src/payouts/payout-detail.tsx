@@ -168,7 +168,13 @@ export function PayoutDetailView({
       {notice === null ? null : (
         <div ref={noticeRef} tabIndex={-1}>
           <Banner tone={notice === 'approved' ? 'success' : 'attention'}>
-            {t(notice === 'approved' ? 'approve.done' : 'approve.done-stale')}
+            {t(
+              notice === 'stale'
+                ? 'approve.done-stale'
+                : split === null
+                  ? 'approve.done'
+                  : 'approve.done-parts',
+            )}
           </Banner>
         </div>
       )}
@@ -217,7 +223,13 @@ export function PayoutDetailView({
                       : t('another-admin', { id: shortId(approval.approvedBy) }),
                 },
                 { label: t('approval.at'), value: when(approval.approvedAt) },
-                { label: t('approval.amount'), value: money(approval.approvedTransfer) },
+                ...(split === null
+                  ? []
+                  : [{ label: t('approval.total'), value: money(split.total) }]),
+                {
+                  label: t(split === null ? 'approval.amount' : 'approval.amount-part'),
+                  value: money(approval.approvedTransfer),
+                },
                 ...(aboveLimitReason === undefined
                   ? []
                   : [

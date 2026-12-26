@@ -8,6 +8,7 @@ import type { PayoutDependencies } from './payout-dependencies';
 import { sendWithRecheck } from './payout-run-flow';
 import { followSplit, type Stale } from './split-flow';
 import type { TransferLookup } from './ports/payout-gateways';
+import type { VoidedPart } from './ports/payout.repository';
 
 // Settling the payouts payments has been asked to pay (package 6d; G2 3.6, 11). The money left
 // the platform when payments created the transfer; what is left to learn is whether it was ever
@@ -26,9 +27,9 @@ export const TRANSFER_ABANDON_QUARANTINE = Temporal.Duration.from({ minutes: 15 
 const SEND_TIMEOUT_LEASES = 2;
 /** The cadence of the job; an alert is raised in the pass whose window contains its instant. */
 export const RECONCILE_INTERVAL = Temporal.Duration.from({ minutes: 5 });
-/** A part that is sent this long and not reported paid keeps the parts after it: an alert, once. */
+/** A part sent this long ago and not reported paid keeps the parts after it: an alert every day. */
 export const PART_ALERT_AFTER = Temporal.Duration.from({ hours: 24 });
-/** How far back the keys of voided parts above the limit are looked at. */
+/** For how long after it was voided the key of a part above the limit is looked at. */
 const FENCE_LOOK_BACK = Temporal.Duration.from({ hours: 7 * 24 });
 
 export interface ReconcileSummary {
@@ -159,6 +160,8 @@ export async function reconcileInstructions(
     { readOnly: true },
   );
   if (!open.ok || open.value.length === 0) return ok(summaryOf(counts));
+  // Before payments is asked: a part also waits while payments does not answer.
+  for (const payout of open.value) await alertWaitingPart(deps, context, payout);
   const lookups = await deps.payments.lookup(
     context,
     open.value.map((payout) => payout.id),
@@ -171,7 +174,6 @@ export async function reconcileInstructions(
   counts.asked = open.value.length;
 
   for (const payout of open.value) {
-    await alertWaitingPart(deps, context, payout);
     const lookup = byKey.get(payout.id);
     if (lookup === undefined) {
       counts.waiting += 1;
@@ -199,20 +201,30 @@ export async function reconcileInstructions(
 async function fenceVoidedPermits(deps: PayoutDependencies, context: CallContext): Promise<void> {
   const market = context.market;
   const since = deps.clock.now().subtract(FENCE_LOOK_BACK);
-  const voided = await deps.unitOfWork.run(
-    market,
-    async () => ok(await deps.payouts.listVoidedAboveLimit(market, since, BATCH_SIZE)),
-    { readOnly: true },
-  );
-  if (!voided.ok || voided.value.length === 0) return;
-  const lookups = await deps.payments.lookup(context, voided.value);
-  if (lookups === 'unavailable') return;
-  for (const lookup of lookups) {
-    if (lookup.state === 'none') await deps.payments.abandon(context, lookup.instructionKey);
+  let after: VoidedPart | null = null;
+  for (;;) {
+    const from: VoidedPart | null = after;
+    const page = await deps.unitOfWork.run<readonly VoidedPart[], never>(
+      market,
+      async () => ok(await deps.payouts.listVoidedParts(market, since, from, BATCH_SIZE)),
+      { readOnly: true },
+    );
+    if (!page.ok) return;
+    const keys = page.value.filter((part) => part.aboveLimit).map((part) => part.payoutId);
+    const lookups = keys.length === 0 ? [] : await deps.payments.lookup(context, keys);
+    if (lookups === 'unavailable') return;
+    for (const lookup of lookups) {
+      if (lookup.state === 'none') await deps.payments.abandon(context, lookup.instructionKey);
+    }
+    if (page.value.length < BATCH_SIZE) return;
+    after = page.value.at(-1)!;
   }
 }
 
-/** Later parts wait until this one is reported paid: after a day a person looks. */
+/**
+ * Later parts wait until this one is reported paid. After a day a person looks, and each day after
+ * it again, so an alert that a missed pass did not raise comes a day later.
+ */
 async function alertWaitingPart(
   deps: PayoutDependencies,
   context: CallContext,
@@ -220,14 +232,9 @@ async function alertWaitingPart(
 ): Promise<void> {
   if (payout.state !== 'instructed' || payout.split === null) return;
   if (payout.split.partNo === payout.split.partCount) return;
-  const now = deps.clock.now();
-  const due = payout.stateChangedAt.add(PART_ALERT_AFTER);
-  if (
-    Temporal.Instant.compare(due, now) > 0 ||
-    Temporal.Instant.compare(due, now.subtract(RECONCILE_INTERVAL)) <= 0
-  ) {
-    return;
-  }
+  const waited = deps.clock.now().epochMilliseconds - payout.stateChangedAt.epochMilliseconds;
+  const period = PART_ALERT_AFTER.total('milliseconds');
+  if (waited < period || waited % period >= RECONCILE_INTERVAL.total('milliseconds')) return;
   await deps.unitOfWork.run<true, never>(context.market, async () => {
     await deps.securityEvents.record(
       context,

@@ -18957,7 +18957,7 @@
     "state": {
       "pending": "Planned",
       "awaiting-approval": "Awaiting approval",
-      "queued": "In line",
+      "queued": "Queued",
       "approved": "Approved",
       "instructing": "Sending",
       "instructed": "Sent",
@@ -18976,6 +18976,7 @@
     },
     "approve-action": "Approve {amount}",
     "approved-notice": "Approved {amount} for {seller}. The transfer is sent shortly.",
+    "approved-notice-parts": "Approved {amount} for {seller}. The parts are sent one after the other.",
     "approved-notice-seller": "the seller",
     "you": "You",
     "another-admin": "Another admin ({id})",
@@ -19019,7 +19020,7 @@
       "unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
       "bank-changed-none": "No change on record",
-      "bank-changed-unknown": "Not known right now, or you may not see payout accounts",
+      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
       "per-transfer": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level"
@@ -19031,7 +19032,9 @@
       "by": "Approved by",
       "at": "Approved",
       "amount": "Amount approved",
-      "queued": "It is approved together with part 1.",
+      "amount-part": "Approved for this part",
+      "total": "Total approved",
+      "queued": "This part is approved together with part 1.",
       "above-limit-reason": "Checked before going above the limit"
     },
     "items": {
@@ -19047,7 +19050,7 @@
     "approve": {
       "title": "Approve payout",
       "intro": "Check what is sent. Your approval is for exactly this amount; if it changes first, the approval is refused.",
-      "intro-parts": "Check what is sent. Your approval is for all parts together, for exactly this total; if it changes first, a new approval is needed.",
+      "intro-parts": "Check what is sent. You approve all parts together, for exactly this total. If the total changes first, you will need to approve again.",
       "loading": "Loading the payout",
       "load-failed": "The payout could not be loaded. Try again.",
       "retry": "Try again",
@@ -19062,7 +19065,7 @@
       "account-unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
       "bank-changed-none": "No change on record",
-      "bank-changed-unknown": "Not known right now, or you may not see payout accounts",
+      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
@@ -19073,11 +19076,11 @@
       "today-value": "{total} of {level} alert level",
       "not-ready": "The seller's payout account is not ready, so this payout cannot be sent. It cannot be approved now.",
       "above-limit": "This transfer is above the limit of {limit} per transfer. It is planned again in parts within minutes, then you can approve it.",
-      "above-limit-parts": "{count, plural, one {One seller order is worth more than the limit of {limit} per transfer. An order is never split, so its part goes in one transfer above the limit.} other {# seller orders are each worth more than the limit of {limit} per transfer. An order is never split, so each of these parts goes in one transfer above the limit.}} Check it before you approve.",
+      "above-limit-parts": "{count, plural, one {One seller order is worth more than the limit of {limit} per transfer. An order is never split, so its part goes in one transfer above the limit. Check that order before you approve.} other {# seller orders are each worth more than the limit of {limit} per transfer. An order is never split, so each of these parts goes in one transfer above the limit. Check those orders before you approve.}}",
       "reason": {
         "label": "What did you check?",
         "placeholder": "Choose what you checked",
-        "help": "Kept with the approval. It allows these transfers once.",
+        "help": "Saved with the approval. It covers only the parts marked Above the limit, and only this time.",
         "order-checked": "I checked the order, its items and its delivery",
         "buyer-confirmed": "The buyer confirmed the order",
         "seller-confirmed": "The seller confirmed the order and the amount"
@@ -19088,6 +19091,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "done": "Payout approved. The transfer is sent shortly.",
+      "done-parts": "Payout approved. The parts are sent one after the other.",
       "done-stale": "Payout approved. The page could not read it again; reload to see its state.",
       "error": {
         "amount-changed": "The amount changed. Close and review again.",
@@ -19527,8 +19531,8 @@
       "title": "Parts of this payout",
       "note": "The seller is owed more than one transfer may carry, so the payout goes in parts, one after the other, oldest orders first. One approval covers all parts.",
       "part": "Part {no} of {count}",
-      "of-total": "Part {no} of {count}, {total} in all",
-      "current": "This payout",
+      "of-total": "{no} of {count}, {total} in total",
+      "current": "This part",
       "above-limit": "Above the limit",
       "col": {
         "part": "Part",

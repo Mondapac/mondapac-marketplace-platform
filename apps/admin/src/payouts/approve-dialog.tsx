@@ -176,6 +176,10 @@ export function ApproveDialog({
                 { label: t('transfer'), value: money(detail.transfer) },
               ]
             : [
+                // What the seller owes is kept from part 1, the part that is approved.
+                ...(BigInt(detail.netted.amountMinor) > 0n
+                  ? [{ label: t('netted'), value: money(detail.netted) }]
+                  : []),
                 {
                   label: t('total'),
                   value: t('total-value', {
