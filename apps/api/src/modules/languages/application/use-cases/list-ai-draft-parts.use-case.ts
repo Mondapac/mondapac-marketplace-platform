@@ -7,7 +7,7 @@ import type { TranslationsFailure } from '../translations-flow';
 
 export type { AiDraftPartsView } from '../bulk-approve-flow';
 
-/** `languages.list-ai-draft-parts`: the areas of the two panels that hold AI drafts of a language, with how many may be approved together and how many are read one by one. Rule `permissions [languages.translation.approve]`. */
+/** `languages.list-ai-draft-parts`: the places and areas that hold AI drafts of a language, with how many. Rule `permissions [languages.translation.approve]`. */
 export class ListAiDraftParts extends UseCase<
   { readonly language?: unknown },
   AiDraftPartsView,

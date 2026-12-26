@@ -97,7 +97,7 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
 
 /**
  * The translations of one language as a super list (design 6.3): a view per task with its count,
- * search, the area, Where, status, claim-word, placeholder and doubtful AI draft filters, sort, column picker, saved
+ * search, the area, Where, status, claim-word, placeholder, doubtful AI draft and unedited AI text filters, sort, column picker, saved
  * personal and shared filters, row selection with the bulk Approve (a text with a new claim word,
  * an AI draft and a text that needs two people are approved one by one), export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone cards. The
@@ -340,6 +340,11 @@ export function TranslationsList({
         label: tl('filter.name.doubt'),
         options: [{ value: 'yes', label: tl('filter.yes') }],
       },
+      {
+        id: 'unedited',
+        label: tl('filter.name.unedited'),
+        options: [{ value: 'yes', label: tl('filter.yes') }],
+      },
     ],
     [tl, t, areas],
   );
@@ -348,7 +353,7 @@ export function TranslationsList({
   const loadCounts = useCallback(
     async (filters: Readonly<Record<string, string>>) => {
       const params = new URLSearchParams({ language: language.code });
-      for (const key of ['area', 'kind', 'status', 'claim', 'placeholders', 'doubt']) {
+      for (const key of ['area', 'kind', 'status', 'claim', 'placeholders', 'doubt', 'unedited']) {
         const value = filters[key];
         if (value !== undefined) params.set(key, value);
       }
