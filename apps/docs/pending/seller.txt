@@ -4,11 +4,10 @@ seller:/
 seller:/accept-invitation
 seller:/account-setup
 seller:/account-setup/address
-seller:/account-setup/business-activity
 seller:/account-setup/business-details
-seller:/account-setup/business-number
+seller:/account-setup/continue
 seller:/account-setup/review
-seller:/account-setup/web-address
+seller:/account-setup/store
 seller:/account/profile
 seller:/account/security
 seller:/account/sessions
@@ -64,9 +63,9 @@ seller:/settings/store-profile
 seller:/settings/team
 seller:/sign-in
 seller:/sign-up
+seller:/sign-up/code
 seller:/tag-suggestions
 seller:/tag-suggestions/new
 seller:/tasks
 seller:/value-suggestions
 seller:/value-suggestions/new
-seller:/sign-up/code

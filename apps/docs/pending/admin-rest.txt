@@ -7,6 +7,8 @@ admin:/analytics/finance
 admin:/analytics/marketing
 admin:/analytics/orders
 admin:/analytics/sales
+admin:/analytics/seller-map
+admin:/analytics/seller-map/postcodes
 admin:/analytics/sellers
 admin:/automatic-emails
 admin:/buyer-referral
@@ -87,6 +89,7 @@ admin:/settings/blocked-words
 admin:/settings/business-details
 admin:/settings/buyer-sign-in
 admin:/settings/delivery
+admin:/settings/emails
 admin:/settings/emergency-stop
 admin:/settings/fleets
 admin:/settings/food-data
@@ -127,4 +130,3 @@ admin:/settings/tax/rates
 admin:/settings/wallet
 admin:/wallet/credit-requests
 admin:/wallet/credits
-admin:/settings/emails
