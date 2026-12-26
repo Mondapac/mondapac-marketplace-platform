@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readEnvExample } from './env-file.mjs';
-import { cellCode, code, page, plain, table } from './markdown.mjs';
+import { cellCode, cellName, code, page, plain, table } from './markdown.mjs';
 import { REPO, walk } from './repo.mjs';
 
 const read = (path) => readFileSync(join(REPO, path), 'utf8');
@@ -19,7 +19,7 @@ const ENV_FILES = [
 export function environmentPage() {
   const parts = ENV_FILES.map(([label, file]) => {
     const rows = readEnvExample(read(file)).map((one) => [
-      [cellCode(one.name), one.example && `Example: ${cellCode(one.example)}`]
+      [cellName(one.name), one.example && `Example: ${cellCode(one.example)}`]
         .filter(Boolean)
         .join('<br>'),
       `${one.optional ? '**Optional.** ' : ''}${plain(one.description)}`,
@@ -51,7 +51,7 @@ export function decisionsPage() {
         name.slice(0, 4),
         plain(headingOf(text).replace(/^ADR-\d+:\s*/, '')),
         plain(status),
-        cellCode(`docs/adr/${name}`),
+        cellName(`docs/adr/${name}`),
       ];
     });
   return {
@@ -78,7 +78,7 @@ export function permissionsPage(permissions) {
   const parts = [...Map.groupBy(permissions, (one) => one.module)].map(([module, list]) => {
     const source = read(`apps/api/src/modules/${module}/contracts/permissions.ts`);
     const rows = list.map((one) => [
-      cellCode(one.key),
+      cellName(one.key),
       one.scope === 'platform' ? 'admin' : one.scope,
       `${one.protected ? '**Protected.** ' : ''}${plain(commentOfKey(source, one.key))}`.trim(),
     ]);
@@ -118,7 +118,7 @@ export function modulesPage({ openApi, permissions }) {
         if (other !== name && moduleNamesSet().has(other)) uses.add(other);
     }
     return [
-      cellCode(name),
+      cellName(name),
       String(tables),
       String(addresses.get(name) ?? 0),
       String(permissions.filter((one) => one.module === name).length),

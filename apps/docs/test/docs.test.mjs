@@ -9,7 +9,7 @@ import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
-import { plain } from '../scripts/lib/markdown.mjs';
+import { cellName, plain } from '../scripts/lib/markdown.mjs';
 import { commentOfKey } from '../scripts/lib/repo-pages.mjs';
 import { REPO } from '../scripts/lib/repo.mjs';
 import { touchedSources } from '../scripts/lib/sources.mjs';
@@ -154,19 +154,24 @@ test('.env.example: a comment describes its variable, and lines that follow shar
 
 test('.env.example: a sentence that names a variable is not a variable', () => {
   const found = readEnvExample(
-    '# Optional, the engine. Off unless\n# ALLOWED=true. The file must exist.\n# ENGINE=none\n# ALLOWED=false\n',
+    '# Optional, the engine. Off unless\n# ALLOWED=true. The file must exist.\n# ENGINE=none\n# ALLOWED=false\n# KEY=key/<key id>\n',
   );
   assert.deepEqual(
     found.map((one) => [one.name, one.example, one.description]),
     [
       ['ENGINE', 'none', 'The engine. Off unless ALLOWED=true. The file must exist.'],
       ['ALLOWED', 'false', 'The engine. Off unless ALLOWED=true. The file must exist.'],
+      ['KEY', 'key/<key id>', 'The engine. Off unless ALLOWED=true. The file must exist.'],
     ],
   );
 });
 
 test('text from the code cannot add HTML, links or table cells to a page', () => {
   assert.equal(plain('a <b> | [x](y) `c|d`'), 'a &lt;b> \\| \\[x\\](y) `c\\|d`');
+});
+
+test('a long name breaks only after a part of it', () => {
+  assert.equal(cellName('A_B.c'), '<code>A&#95;<wbr>B.<wbr>c</code>');
 });
 
 test('the comment above a permission is found, and only its own', () => {

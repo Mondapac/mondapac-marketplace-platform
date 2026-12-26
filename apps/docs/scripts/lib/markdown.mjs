@@ -22,6 +22,14 @@ export function plain(text) {
 export const code = (text) => (String(text) === '' ? '' : `\`${String(text).replace(/`/g, "'")}\``);
 const cellCode = (text) => code(text).replace(/\|/g, '\\|');
 
+/** A long name of the code: it may go to a new line after each part, never in the middle of a word. */
+export const cellName = (text) =>
+  `<code>${String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/\|/g, '&#124;')
+    .replace(/[_./-]/g, (mark) => `${mark === '_' ? '&#95;' : mark}<wbr>`)}</code>`;
+
 export const table = (head, rows) =>
   [head, head.map(() => '---'), ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n');
 

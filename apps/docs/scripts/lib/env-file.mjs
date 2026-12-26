@@ -1,8 +1,8 @@
 // Reads a documented .env.example: every `NAME=value` (or `# NAME=value` for an optional one) takes
 // the comment lines above it as its description.
 
-// A commented value holds no space: "# NAME=true. It is ..." is a sentence of the comment.
-const VARIABLE = /^(?:([A-Z][A-Z0-9_]*)=(.*)|#\s?([A-Z][A-Z0-9_]*)=(\S*)\s*)$/;
+// A commented value holds no space outside a <placeholder>: "# NAME=true. It is ..." is a sentence of the comment.
+const VARIABLE = /^(?:([A-Z][A-Z0-9_]*)=(.*)|#\s?([A-Z][A-Z0-9_]*)=((?:<[^>]*>|[^\s<])*)\s*)$/;
 
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 

@@ -80,7 +80,8 @@ if (import.meta.main) {
     ...GUIDES.flatMap((guide) => GROUPS[guide.id].flatMap((group) => group.items ?? [])),
   ]);
   const problems = problemsOf({ pages, known, pending, menu });
-  for (const line of unknownPending({ known, pending }))
+  const unknown = unknownPending({ known, pending });
+  for (const line of unknown)
     console.warn(`docs: no such screen or module now, in pending/${line}`);
   if (problems.length > 0) {
     console.error(`docs: ${problems.length} problem(s). How to fix them: apps/docs/README.md`);
@@ -88,6 +89,6 @@ if (import.meta.main) {
     process.exit(1);
   }
   console.log(
-    `docs: ${pages.length} pages checked, ${pending.size} of ${known.size} subjects still to be written`,
+    `docs: ${pages.length} pages checked, ${pending.size - unknown.length} of ${known.size} subjects still to be written`,
   );
 }
