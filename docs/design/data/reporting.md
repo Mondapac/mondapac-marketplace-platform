@@ -21,7 +21,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `daily_abandoned_carts` | `(market_id, market_day)` | one per Market day (dashboards v2, phase 2: abandoned carts) | 365 per Market |
 | `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
 | `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
-| `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave (net revenue, PR 2.1) | a few thousand |
+| `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave or a buyer took with points (net revenue, PR 2.1) | a few thousand, plus one per store credit taken with points once loyalty is on |
 | `discount_uses` | `(market_id, discount_key, part_id)` | one per discount and seller order it fell on (marketing plan PR 0.8) | about 50k (half of the seller orders with one discount) |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 
@@ -106,13 +106,15 @@ CHECKs hold what must always be true:
 - One row is about 350 bytes. It is written about ten times while the order is open, then rarely;
   `status` is indexed, so few of these are HOT updates, which is fine at this rate.
 
-`platform_credits` (same migration): a referral reward the platform funds, or a credit an admin gave,
-on the day given. Key `(market, source, credit id)`: an id is unique within its module only. CHECKs:
+`platform_credits` (same migration): a referral reward the platform funds, a credit an admin gave, or
+one a buyer took with points (source `wallet-points`, migration `reporting_points_credits`), on the day given.
+Key `(market, source, credit id)`: an id is unique within its source only. CHECKs:
 the kinds of each source, and `0 <= taken_back_amount <= amount`. Only `amount`,
 `taken_back_amount` and `read_at` have an UPDATE grant.
 
 The same migration adds the kinds `net-revenue`, `referral-credits` and `admin-credits` to the CHECK
-of `backfill_progress`, for the backfills of PR 2.2.
+of `backfill_progress`, for the backfills of PR 2.2. `points-credits` came
+with `reporting_points_credits`.
 
 `daily_engagement` (migration `20261125020000_reporting_daily_engagement`, dashboards v2 phase 2):
 four counts per Market day (`viewed_count`, `carted_count`, `checkout_count`, `paid_count`) of

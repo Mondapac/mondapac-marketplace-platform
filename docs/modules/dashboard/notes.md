@@ -406,7 +406,7 @@ default Viewer, which holds the money key and promotion view, does not see it; o
 promotions refuses the key): reporting's `marketplaceDiscountCost`. The discounts of the orders whose
 payment was confirmed in the period's Market days that still stand, with GST (`amount`), Mondapac's
 and the sellers' shares (`platformShare`, `sellerShare`, `platformShareBp`), per kind (`promotion`,
-`first-order`, `free-shipping`, since marketing plan PR 1.6 `coupon` and since PR 3.6 `seller-referral` (commission not taken, only where the Market gives such rewards or the period has some; no discounted order), each with `uses`, `amount`, `platformShare`, `shareBp`; zeros listed;
+`first-order`, `free-shipping`, since marketing plan PR 1.6 `coupon` and since PR 3.6 `seller-referral` (commission not taken, only where the Market gives such rewards or the period has some; no discounted order) and since PR 6.3 `points-reward` (what buyers took with points: coupons used and store credits given; only where the period has some), each with `uses`, `amount`, `platformShare`, `shareBp`; zeros listed;
 a kind of 1 to 4 uses has every figure null, and the shares of the kinds shown add up to 100.00%),
 `change` and `previousAmount` against the period before (`na` below 100.00 of the currency before), and
 `released`: the orders of the period refunded or cancelled after payment and the discount they gave
@@ -467,6 +467,7 @@ The section `coupons` (`?sections=coupons`, keys of `discountCost`, null without
 is in reporting's notes, "Coupons". What the answer means:
 
 - `status: off`: coupons are off in the Market and nothing of them is left to tell. Show no card.
+- Coupons taken with points are in none of these figures; they are the kind `points-reward`.
 - `uses` and `amount` are the `coupon` kind of `discountCost`; `amount` is null for 1 to 4 uses. The
   counts come as they are and the panel says 1 to 4 in words.
 - `publicUses`: uses of a code anybody may type. The bar compares the rest (generated codes and
@@ -483,6 +484,7 @@ below Running discounts, so its absence leaves no hole. "View coupons" needs
 
 Deploy: the API first, then the panel at once; on a rollback the panel first. An older API refuses the
 new section name, and with it the whole read of the Marketing page. An older panel has no words for the new kind `coupon`, and its cost card would show the raw text key.
+The same order holds for `points-reward` (PR 6.3): the API can send it as soon as a points reward was given.
 
 ### Sales by campaign link (marketing plan PR 4.5)
 

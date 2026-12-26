@@ -7,7 +7,11 @@ import type {
 import type { OrderingReportingFacade, OrderNetRevenueFacts } from '../../ordering';
 import type { PaymentsReportingFacade } from '../../payments';
 import type { CreditReportRow, PromotionsReportingFacade } from '../../promotions';
-import type { AdminCreditReportRow, WalletReportingFacade } from '../../wallet';
+import type {
+  AdminCreditReportRow,
+  PointsCreditReportRow,
+  WalletReportingFacade,
+} from '../../wallet';
 import {
   NET_REVENUE_BATCH,
   type OrderChangeList,
@@ -63,7 +67,10 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
       'cashbackOfOrders' | 'referralCredits' | 'referralCreditsGiven'
     >,
     private readonly payments: PaymentsReportingFacade,
-    private readonly wallet: Pick<WalletReportingFacade, 'adminCredits' | 'adminCreditsGiven'>,
+    private readonly wallet: Pick<
+      WalletReportingFacade,
+      'adminCredits' | 'adminCreditsGiven' | 'pointsCredits' | 'pointsCreditsGiven'
+    >,
   ) {}
 
   /**
@@ -186,6 +193,13 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
       if (!read.ok) return err(unavailable('wallet', read.error.code));
       return ok(read.value.map(adminCredit));
     }
+    if (source === 'wallet-points') {
+      const read = await this.wallet.pointsCredits(context, {
+        creditIds: creditIds as readonly Id<'WalletJournal'>[],
+      });
+      if (!read.ok) return err(unavailable('wallet', read.error.code));
+      return ok(read.value.map(pointsCredit));
+    }
     const read = await this.promotions.referralCredits(context, {
       creditIds: creditIds as readonly Id<'PromotionCredit'>[],
     });
@@ -225,6 +239,11 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
       if (!page.ok) return err(unavailable('wallet', page.error.code));
       return ok({ items: page.value.credits.map(adminCredit), next: page.value.next });
     }
+    if (source === 'wallet-points') {
+      const page = await this.wallet.pointsCreditsGiven(context, request);
+      if (!page.ok) return err(unavailable('wallet', page.error.code));
+      return ok({ items: page.value.credits.map(pointsCredit), next: page.value.next });
+    }
     const page = await this.promotions.referralCreditsGiven(context, request);
     if (!page.ok) return err(unavailable('promotions', page.error.code));
     return ok({ items: page.value.credits.flatMap(referralCredit), next: page.value.next });
@@ -257,15 +276,23 @@ export class FacadeOrderNetRevenueSources implements OrderNetRevenueSources {
   }
 }
 
-const adminCredit = (credit: AdminCreditReportRow): PlatformCredit => ({
-  source: 'wallet',
+/** What the wallet gave stays given: nothing takes an admin or a points credit back. */
+const walletCredit = (
+  credit: AdminCreditReportRow | PointsCreditReportRow,
+  from: Pick<PlatformCredit, 'source' | 'kind'>,
+): PlatformCredit => ({
+  ...from,
   creditId: credit.creditId,
-  kind: 'admin-credit',
   currency: credit.currency,
   givenAt: credit.givenAt,
   amount: credit.amount,
   takenBack: 0n,
 });
+
+const adminCredit = (credit: AdminCreditReportRow) =>
+  walletCredit(credit, { source: 'wallet', kind: 'admin-credit' });
+const pointsCredit = (credit: PointsCreditReportRow) =>
+  walletCredit(credit, { source: 'wallet-points', kind: 'points-reward' });
 
 /** None for a cashback, which belongs to its order, and for a seller's reward, the seller's money. */
 const referralCredit = (credit: CreditReportRow): PlatformCredit[] => {

@@ -5,9 +5,9 @@ import type {
   AdminCreditReportRow,
 } from '../../contracts/wallet-reporting.facade';
 import {
-  adminCreditsById,
-  type AdminCreditReportDependencies,
-  type AdminCreditsByIdInput,
+  creditsById,
+  type CreditReportDependencies,
+  type CreditsByIdInput,
 } from '../admin-credit-report-flow';
 
 /**
@@ -15,7 +15,7 @@ import {
  * reporting's worker. Rule `system`. Ids and money only.
  */
 export class AdminCreditsByIdQuery extends UseCase<
-  AdminCreditsByIdInput,
+  CreditsByIdInput<'WalletCreditRequest'>,
   readonly AdminCreditReportRow[],
   AdminCreditReportFailure
 > {
@@ -26,15 +26,15 @@ export class AdminCreditsByIdQuery extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: AdminCreditReportDependencies,
+    private readonly deps: CreditReportDependencies<'WalletCreditRequest'>,
   ) {
     super(gate);
   }
 
   protected handle(
     context: CallContext,
-    input: AdminCreditsByIdInput,
+    input: CreditsByIdInput<'WalletCreditRequest'>,
   ): Promise<Result<readonly AdminCreditReportRow[], AdminCreditReportFailure>> {
-    return adminCreditsById(this.deps, context, input);
+    return creditsById(this.deps, context, input);
   }
 }

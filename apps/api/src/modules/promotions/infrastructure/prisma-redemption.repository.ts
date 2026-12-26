@@ -10,6 +10,7 @@ import {
 } from '../application/ports/redemption.repository';
 import { LockContendedError } from '../application/ports/promotion.repository';
 import { codeKindOf, discountCostOf, type DiscountCostTotals } from '../domain/discount-cost';
+import type { SystemPurpose } from '../domain/promotion';
 import { ORDER_KEY } from '../domain/redemption';
 import type {
   RedemptionKind,
@@ -528,20 +529,20 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
       _sum: { amountMinor: true, platformShareMinor: true, sellerShareMinor: true },
     });
     const used = [...new Set(groups.flatMap((group) => group.promotionId ?? []))];
-    const types = new Map(
+    const kinds = new Map(
       used.length === 0
         ? []
         : (
             await tx.promotionsPromotion.findMany({
               where: { marketId: market.marketId, id: { in: used } },
-              select: { id: true, type: true },
+              select: { id: true, type: true, systemPurpose: true },
             })
-          ).map((row) => [row.id, row.type]),
+          ).map((row) => [row.id, codeKindOf(row.type, row.systemPurpose as SystemPurpose | null)]),
     );
     return discountCostOf(
       groups.map((group) => ({
         kind: group.kind as RedemptionKind,
-        code: group.promotionId === null ? null : codeKindOf(types.get(group.promotionId) ?? ''),
+        code: group.promotionId === null ? null : (kinds.get(group.promotionId) ?? null),
         status: group.status as RedemptionStatus,
         rows: group._count._all,
         amount: group._sum.amountMinor ?? 0n,

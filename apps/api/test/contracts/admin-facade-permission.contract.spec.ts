@@ -35,6 +35,7 @@ import { ORDERING_ORDER_DELIVERY_REBOOK } from '../../src/modules/ordering/contr
 import { RebookCarrierDelivery } from '../../src/modules/shipping/application/use-cases/rebook-carrier-delivery.use-case';
 import { RebookCarrierPickupRead } from '../../src/modules/sellers/application/use-cases/rebook-carrier-pickup.use-case';
 import { CarrierPickupRead } from '../../src/modules/sellers/application/use-cases/carrier-pickup.use-case';
+import { PointsCreditCostQuery } from '../../src/modules/wallet/application/use-cases/points-credit-cost.use-case';
 import { AdminBalanceOf } from '../../src/modules/wallet/application/use-cases/admin-balance-of.use-case';
 import { AdminRenameCustomer } from '../../src/modules/identity/application/use-cases/admin-rename-customer.use-case';
 import {
@@ -465,13 +466,18 @@ describe('the customer page sections and their owners’ facade reads', () => {
 describe('the discount cost of the admin dashboard and its owner’s facade read', () => {
   const BOTH = [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key];
 
-  it('declares exactly the money key and promotions.promotion.manage on both sides', () => {
+  it('declares exactly the money key and promotions.promotion.manage on every side', () => {
     expect(ViewMarketplaceDiscountCost.access).toEqual({
       name: 'reporting.view-marketplace-discount-cost',
       rule: { kind: 'permissions', allOf: BOTH },
     });
     expect(SumDiscountCost.access).toEqual({
       name: 'promotions.sum-discount-cost',
+      rule: { kind: 'permissions', allOf: BOTH },
+    });
+    // The wallet casts both literals: the two modules depend on it.
+    expect(PointsCreditCostQuery.access).toEqual({
+      name: 'wallet.points-credit-cost',
       rule: { kind: 'permissions', allOf: BOTH },
     });
   });

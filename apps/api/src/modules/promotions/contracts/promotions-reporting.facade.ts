@@ -20,6 +20,7 @@ export {
   type DiscountCostByKind,
   type DiscountCostCodes,
   type DiscountCostKind,
+  type DiscountCostPoints,
   type DiscountCostTotals,
   type PromotionCodeKind,
 } from '../domain/discount-cost';

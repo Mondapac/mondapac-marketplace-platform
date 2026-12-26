@@ -189,8 +189,8 @@ export class AdminDashboardController {
       '`settings.monthly-revenue-target.view`), `discountCost` (the discounts of the orders paid ' +
       "in the period that still stand, with GST: Mondapac's and the sellers' shares, by kind, " +
       'as a share of GMV, against the period before, and what cancelled and refunded orders gave ' +
-      'back since; `not-enough-data` ' +
-      'below 5 discounted orders; keys `commission-payouts.settlement.view` and ' +
+      'back since, with shop referral rewards and store credit given for points; `not-enough-data` ' +
+      'below 5 discounted orders, without any below 5 orders with such a reward, and without those below 5 credits; keys `commission-payouts.settlement.view` and ' +
       '`promotions.promotion.manage`), `newBuyers` (the buyers whose first order was paid in the ' +
       'period, first against repeat seller orders, how many of an earlier group bought again ' +
       'within 30 days, and what the first-order discount cost per new buyer; the same keys), ' +
