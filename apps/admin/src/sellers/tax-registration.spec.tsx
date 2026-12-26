@@ -426,6 +426,7 @@ describe('GST change', () => {
     call.mockResolvedValueOnce(refuse(404, 'tax.draft-not-found'));
     press('Save');
     expect(await screen.findByText(/waited too long/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getAllByRole('radio')[0]);
     expect(screen.getByLabelText<HTMLTextAreaElement>(/^Reason/).value).toBe(REASON);
     expect(screen.getByText('letter.pdf')).toBeTruthy();
   });
@@ -434,6 +435,7 @@ describe('GST change', () => {
     mount(view());
     await toEffect();
     press('Back');
+    expect(document.activeElement).toBe(screen.getAllByRole('radio')[0]);
     call.mockResolvedValueOnce(refuse(409, 'tax.period-order'));
     press('Next');
     const date = screen.getByLabelText('Start date');
