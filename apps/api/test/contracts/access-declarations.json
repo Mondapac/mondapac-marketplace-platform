@@ -1695,6 +1695,7 @@
   },
   { "name": "sellers.seller-summaries", "rule": "anonymous" },
   { "name": "sellers.seller-summaries-system", "rule": "system" },
+  { "name": "sellers.seller-tax-registration", "rule": "anonymous" },
   { "name": "sellers.selling-eligibility", "rule": "anonymous" },
   { "name": "sellers.selling-eligibility-system", "rule": "system" },
   { "name": "sellers.send-activity-request-result-mail", "rule": "system" },

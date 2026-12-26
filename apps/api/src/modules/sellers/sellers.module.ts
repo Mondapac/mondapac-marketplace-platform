@@ -100,6 +100,7 @@ import {
 import { SELLER_MARKET_POLICY } from './application/ports/seller-market-policy';
 import { SHOP_SLUG_REPOSITORY } from './application/ports/shop-slug.repository';
 import { TAX_PROFILE_REPOSITORY } from './application/ports/tax-profile.repository';
+import { TAX_REGISTRATION_READER } from './application/ports/tax-registration.reader';
 import { ADMIN_FLAG_REPOSITORY } from './application/ports/admin-flag.repository';
 import { BUSINESS_MATCH_READER } from './application/ports/business-match.reader';
 import { SELLING_FACTS_REPOSITORY } from './application/ports/selling-facts.repository';
@@ -336,12 +337,17 @@ import type { SellerFileRepository } from './application/ports/seller-file.repos
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
+import { SellerTaxRegistration } from './application/use-cases/seller-tax-registration.use-case';
 import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
 import { SellingEligibility } from './application/use-cases/selling-eligibility.use-case';
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
 import { SELLERS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { APPROVED_SELLER_ZONES } from './contracts/approved-seller-zones.contract';
+import {
+  SELLER_TAX_REGISTRATION,
+  type SellerTaxRegistrationReader,
+} from './contracts/seller-tax-registration.contract';
 import { SELLERS_FACADE } from './contracts/sellers.facade';
 import { SELLER_AI_SWITCH } from '../../platform/ai/seller-ai-switch';
 import { FacadeSellerAiSwitch } from './infrastructure/facade-seller-ai-switch';
@@ -436,6 +442,7 @@ const PORT = {
   registerLookups: BUSINESS_REGISTER_LOOKUPS,
   registerPolicy: REGISTER_LOOKUP_POLICY,
   taxProfiles: TAX_PROFILE_REPOSITORY,
+  taxRegistrations: TAX_REGISTRATION_READER,
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
   auditTrail: AUDIT_TRAIL_READER,
@@ -1144,6 +1151,7 @@ const REVIEW_DECISION_PORTS = {
       notifier: true,
       clock: true,
     }),
+    useCaseProvider(SellerTaxRegistration, { unitOfWork: true, taxRegistrations: true }),
     useCaseProvider(ApprovedSellerZones, { unitOfWork: true, revisions: true }),
     useCaseProvider(ApprovedSellerZonesSystem, { unitOfWork: true, revisions: true }),
     // Slice 7a-read, the review page (design 6.2, 8.3, 9): decrypts one seller's revisions under
@@ -1932,6 +1940,15 @@ const REVIEW_DECISION_PORTS = {
           approvedSellerZonesSystem,
         }),
     },
+    // Only tax's adapter may import this one (dependency-cruiser; ADR-0073 decision 2.1).
+    {
+      provide: SELLER_TAX_REGISTRATION,
+      inject: [SellerTaxRegistration],
+      useFactory: (registration: SellerTaxRegistration): SellerTaxRegistrationReader => ({
+        taxRegistrationOf: (context, sellerIds, at) =>
+          registration.execute(context, { sellerIds, at }),
+      }),
+    },
     useCaseProvider(PurgeExpired, { unitOfWork: true, counters: true, clock: true }),
     useCaseProvider(SweepOrphanStoreImageFiles, {
       unitOfWork: true,
@@ -2094,6 +2111,7 @@ const REVIEW_DECISION_PORTS = {
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
+    SELLER_TAX_REGISTRATION,
     STORE_TEXT_CLAIM_CHECK,
     BUSINESS_ACTIVITY_DIRECTORY,
     CULTURE_DIRECTORY,

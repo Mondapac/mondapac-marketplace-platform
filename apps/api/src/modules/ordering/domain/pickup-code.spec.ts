@@ -96,6 +96,8 @@ describe('markCollected', () => {
     shippingTaxRateBps: null,
     shippingTax: null,
     shippingTaxInclusive: null,
+    sellerRegistered: null,
+    registrationPeriodId: null,
     total: 1000n,
     fulfilment: 'to-ship',
     carrier: null,
