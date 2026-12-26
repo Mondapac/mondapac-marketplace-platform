@@ -4,10 +4,11 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BrandState } from '../../domain/brand';
-import { brandProposalMail, type BrandProposalMailFacts } from '../../domain/brand-proposal-mail';
 import { BRAND_PROPOSAL_OUTCOMES, type BrandProposalOutcome } from '../../domain/events';
+import { brandProposalMail, type BrandProposalMailFacts } from '../seller-mails';
 import type { BrandRepository } from '../ports/brand.repository';
 import type { OfferOwnerContact, OfferOwnerMailSettings } from '../ports/offer-owner-notices';
 
@@ -33,6 +34,7 @@ export interface SendBrandProposalMailDependencies {
   readonly brands: BrandRepository;
   readonly ownerContacts: OfferOwnerContact;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   readonly mailSettings: OfferOwnerMailSettings;
 }
 
@@ -125,14 +127,12 @@ export class SendBrandProposalMail extends UseCase<
       const to = await deps.ownerContacts.emailOf(context, sellerId.value);
       if (to === null) skipped = 'recipient.none';
       else {
-        const mail = brandProposalMail(facts);
+        const edited = await deps.mailTexts.inForce(market);
+        const mail = brandProposalMail(facts, edited);
         await deps.mailTransport.send({
-          mail: `catalog.brand-proposal.${facts.outcome}`,
+          ...mail,
           to,
           from: deps.mailSettings.sender(market),
-          subject: mail.subject,
-          text: mail.text,
-          family: 'account',
           marketId: market.marketId,
         });
       }

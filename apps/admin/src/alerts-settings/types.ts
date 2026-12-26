@@ -127,6 +127,7 @@ export const ALERT_KINDS = [
   'platform-import-finished',
   'slider-alert',
   'campaign-budget-alert',
+  'mail-text-changed',
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

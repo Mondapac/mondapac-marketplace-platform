@@ -6,10 +6,11 @@ import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { ProductCategoryOverriddenAudit, scopeCode } from '../../domain/audit';
-import { categoryMoveNoticeMail, moveNoticeRetryAt } from '../../domain/category-move-notice';
+import { moveNoticeRetryAt } from '../../domain/category-move-notice';
 import { MAX_TREE_NODES } from '../../domain/category-tree';
 import {
   checkProductCategories,
@@ -21,6 +22,7 @@ import type {
   SellerCategoryScope,
 } from '../business-activities/allowed-category-ids';
 import type { StoredRevision } from '../../domain/stored-revision';
+import { categoryMoveMail } from '../seller-mails';
 import type {
   FamilyResolutionSession,
   ProductFamilyResolver,
@@ -88,6 +90,7 @@ export interface CategoryMoveProductsRunDependencies {
   readonly ownerContacts: OfferOwnerContact;
   readonly mailSettings: OfferOwnerMailSettings;
   readonly mailTransport: MailTransport;
+  readonly mailTexts: MailTextsReader;
   /** The business-activity scope of a seller's product (FE-168): the target must be inside it. */
   readonly sellerCategories: Pick<SellerCategoryScope, 'allowedCategoryIdsForSeller'>;
 }
@@ -528,19 +531,20 @@ export class CategoryMoveProductsRun extends UseCase<
           if (product !== null && sellerId !== null) {
             const to = await deps.ownerContacts.emailOf(context, sellerId);
             if (to !== null) {
-              const mail = categoryMoveNoticeMail({
-                productCode: product.state.productCode,
-                fromName: names.from,
-                toName: names.to,
-              });
+              const edited = await deps.mailTexts.inForce(market);
+              const mail = categoryMoveMail(
+                {
+                  productCode: product.state.productCode,
+                  fromName: names.from,
+                  toName: names.to,
+                },
+                edited,
+              );
               // At-least-once: sent before the mark below is committed.
               await deps.mailTransport.send({
-                mail: 'catalog.category-move',
+                ...mail,
                 to,
                 from: deps.mailSettings.sender(market),
-                subject: mail.subject,
-                text: mail.text,
-                family: 'account',
                 marketId: market.marketId,
               });
             }

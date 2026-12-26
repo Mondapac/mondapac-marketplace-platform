@@ -16508,6 +16508,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -16516,6 +16517,7 @@
     },
     "category": {
       "certificates": "Certificates",
+      "emails": "Emails",
       "sign-in": "Buyer sign-in",
       "products": "Products",
       "sellers": "Sellers",
@@ -16899,6 +16901,10 @@
       "notifications": {
         "automatic-mail": {
           "switch-on": "switch on this automatic email"
+        },
+        "mail-text": {
+          "publish": "publish this email text",
+          "return-all": "put every edited email back on its default text"
         }
       },
       "blog": {
@@ -27124,6 +27130,7 @@
       "system-requests--policy-area": "Approval rules",
       "system-requests--review-due-days": "Review period",
       "memberships--plan-publish": "Membership plan",
+      "notifications--mail-text": "Email text",
       "memberships--program-status": "Membership program switch"
     },
     "badge": {
@@ -33346,7 +33353,8 @@
       "product-revision-submitted": "A product version was submitted",
       "platform-import-finished": "A product import finished",
       "slider-alert": "A slider on the site needs attention",
-      "campaign-budget-alert": "A campaign is near or at its budget"
+      "campaign-budget-alert": "A campaign is near or at its budget",
+      "mail-text-changed": "The text of an email was changed"
     }
   },
   "emergency-stop": {
