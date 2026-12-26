@@ -26,6 +26,7 @@ import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-mar
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { CampaignLinkSalesAnswer } from '../application/use-cases/view-marketplace-campaign-link-sales.use-case';
 import type { FriendReferralsAnswer } from '../application/use-cases/view-marketplace-friend-referrals.use-case';
+import type { PointsProgramAnswer } from '../application/use-cases/view-marketplace-points-program.use-case';
 import type { ShopReferralsAnswer } from '../application/use-cases/view-marketplace-shop-referrals.use-case';
 import type { CouponsAnswer } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
@@ -108,7 +109,7 @@ export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figu
 export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
 export type { CampaignLinkSalesAnswer, CouponsAnswer, NewBuyersAnswer, RunningDiscountsAnswer };
-export type { FriendReferralsAnswer, ShopReferralsAnswer };
+export type { FriendReferralsAnswer, PointsProgramAnswer, ShopReferralsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type { SellerSignUpsAnswer };
@@ -137,6 +138,7 @@ export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buy
 export type { RunningFigures } from '../domain/running-discounts';
 export type { CampaignLinkSales, LinkSalesRow } from '../domain/campaign-link-sales';
 export type { FriendReferrals, RewardsGiven, ShopReferrals } from '../domain/referrals';
+export type { PointsProgram } from '../domain/points-program';
 export type { CouponUse } from '../domain/coupons';
 export type {
   CostKind,
@@ -327,6 +329,14 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<ShopReferralsAnswer, KpiFailure>>;
+
+  /**
+   * How the points program did (marketing plan PR 6.9). The same two keys and `loyalty.program.view`.
+   */
+  marketplacePointsProgram(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<PointsProgramAnswer, KpiFailure>>;
 
   /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the

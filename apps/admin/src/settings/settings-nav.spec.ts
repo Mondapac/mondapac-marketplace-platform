@@ -49,7 +49,13 @@ describe('settings map', () => {
         ['buyers', ['/settings/buyer-sign-in']],
         [
           'money',
-          ['/settings/tax', '/settings/tax/rates', '/settings/wallet', '/settings/refund-limits'],
+          [
+            '/settings/tax',
+            '/settings/tax/rates',
+            '/settings/tax/rules',
+            '/settings/wallet',
+            '/settings/refund-limits',
+          ],
         ],
         ['marketing', ['/settings/promotions', '/settings/free-delivery/areas']],
         ['messages', ['/settings/emails']],
@@ -144,6 +150,7 @@ describe('settings map', () => {
     expect(keys('ai-models')).toEqual(['settings.ai-gateway.view']);
     expect(keys('wallet')).toEqual(['wallet.settings.view']);
     expect(keys('tax-settings')).toEqual(['settings.tax.view']);
+    expect(keys('law-rules')).toEqual(['settings.law-rules.view']);
     expect(keys('tax-rates')).toEqual(['tax.strategy.view']);
     expect(keys('refund-limits')).toEqual(['ordering.refund-limits.view']);
     expect(keys('promotions')).toEqual(['promotions.settings.view']);
@@ -176,7 +183,7 @@ describe('settings map', () => {
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(42);
+    expect(settingsViewKeys).toHaveLength(43);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -199,7 +206,7 @@ describe('visibleSettings', () => {
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['buyers', ['buyer-sign-in']],
-      ['money', ['tax-settings', 'tax-rates', 'wallet', 'refund-limits']],
+      ['money', ['tax-settings', 'tax-rates', 'law-rules', 'wallet', 'refund-limits']],
       ['marketing', ['promotions', 'free-delivery-areas']],
       ['messages', ['emails']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

@@ -186,7 +186,7 @@ import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
-import { MarketConfigTaxEvidencePolicy } from './market-config-tax-evidence-policy';
+import { FacadeTaxEvidencePolicy } from './facade-tax-evidence-policy';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
@@ -508,9 +508,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: TAX_EVIDENCE_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): TaxEvidencePolicy =>
-      new MarketConfigTaxEvidencePolicy(markets),
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TaxEvidencePolicy =>
+      new FacadeTaxEvidencePolicy(settings),
   },
   {
     provide: TAX_REASON_CIPHER,

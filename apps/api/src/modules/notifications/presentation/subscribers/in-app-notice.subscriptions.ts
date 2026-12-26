@@ -47,7 +47,7 @@ import { LanguageTurnedOff } from '../../../languages';
 import { StorefrontPageScheduleAlertEvent, StorefrontSliderAlertEvent } from '../../../storefront';
 import { CampaignBudgetAlerted } from '../../../marketing';
 import { WalletBooksMismatched } from '../../../wallet';
-import { AiInHouseRolledBack } from '../../../settings';
+import { AiInHouseRolledBack, LawRuleRiskScheduled } from '../../../settings';
 import { PriceHoldDecided, PriceHoldOpened } from '../../../pricing';
 import { DeliveryFallbackOverCap } from '../../../shipping';
 import { BusinessFileSubmitted, SellerActivityChangeRequestDecided } from '../../../sellers';
@@ -57,6 +57,7 @@ import {
   ADMIN_ASSISTANT_SPEND_CAP_REACHED,
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
+  ADMIN_LAW_RULE_RISK,
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_ORDER_CREDIT_STUCK,
@@ -123,6 +124,7 @@ export const ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER =
   'notifications.admin-ai-in-house-rollback-notice';
 export const ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER =
   'notifications.admin-language-turned-off-notice';
+export const ADMIN_LAW_RULE_RISK_NOTICE_SUBSCRIBER = 'notifications.admin-law-rule-risk-notice';
 export const ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER = 'notifications.admin-page-schedule-notice';
 export const ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER = 'notifications.admin-slider-alert-notice';
 export const ADMIN_CAMPAIGN_BUDGET_NOTICE_SUBSCRIBER = 'notifications.admin-campaign-budget-notice';
@@ -189,6 +191,7 @@ export function inAppNoticeSubscriptions(
   const spendCap = review(ADMIN_ASSISTANT_SPEND_CAP_NOTICE_SUBSCRIBER);
   const inHouseRollback = review(ADMIN_AI_IN_HOUSE_ROLLBACK_NOTICE_SUBSCRIBER);
   const languageTurnedOff = review(ADMIN_LANGUAGE_TURNED_OFF_NOTICE_SUBSCRIBER);
+  const lawRuleRisk = review(ADMIN_LAW_RULE_RISK_NOTICE_SUBSCRIBER);
   const pageSchedule = review(ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER);
   const sliderAlert = review(ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER);
   const campaignBudget = review(ADMIN_CAMPAIGN_BUDGET_NOTICE_SUBSCRIBER);
@@ -686,6 +689,12 @@ export function inAppNoticeSubscriptions(
           delivery,
           context,
         ),
+    }),
+    subscription({
+      name: ADMIN_LAW_RULE_RISK_NOTICE_SUBSCRIBER,
+      event: LawRuleRiskScheduled,
+      handle: (event, delivery, context) =>
+        lawRuleRisk({ kind: ADMIN_LAW_RULE_RISK, rule: event.payload.rule }, delivery, context),
     }),
     subscription({
       name: ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER,

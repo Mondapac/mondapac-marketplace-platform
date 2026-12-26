@@ -454,14 +454,14 @@ the figure. The events, the nightly check and the backfills are in the next sect
 credit; `RecordNetRevenue` reads the whole of it again from every owner and records it once per event
 (`reporting.inbox`). Never a difference: no order is promised between two events.
 
-| Event | Why |
-|---|---|
-| `ordering.order-paid.v1`, `ordering.refund-succeeded.v1` | the order appears; its goods change |
-| `ordering.ledger-marked.v1` (new) | ordering marked a seller order or a refund as handled by the ledger; also when the ledger had nothing to write |
-| `commission-payouts.seller-order-dispute-decided.v1` (new) | who bears a lost dispute was decided |
-| `payments.fee-charged.v1`, `payments.dispute-changed.v1` | the card fee, the dispute's fee, the dispute |
-| `promotions.credit-changed.v1` | a cashback goes to its order, a referral reward to `platform_credits` |
-| `wallet.admin-credit-given.v1`, `wallet.points-credit-given.v1` | to `platform_credits` |
+| Event                                                           | Why                                                                                                            |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ordering.order-paid.v1`, `ordering.refund-succeeded.v1`        | the order appears; its goods change                                                                            |
+| `ordering.ledger-marked.v1` (new)                               | ordering marked a seller order or a refund as handled by the ledger; also when the ledger had nothing to write |
+| `commission-payouts.seller-order-dispute-decided.v1` (new)      | who bears a lost dispute was decided                                                                           |
+| `payments.fee-charged.v1`, `payments.dispute-changed.v1`        | the card fee, the dispute's fee, the dispute                                                                   |
+| `promotions.credit-changed.v1`                                  | a cashback goes to its order, a referral reward to `platform_credits`                                          |
+| `wallet.admin-credit-given.v1`, `wallet.points-credit-given.v1` | to `platform_credits`                                                                                          |
 
 - The two new events have a type of their own, not a new `cause` of `ledger-recorded`: a worker of the
   older release dead-letters a value it does not know, and the catalogue contract refuses the change.
@@ -525,10 +525,10 @@ Two reads of the facade, both of the orders **paid** in a period and of the peri
 admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
 `docs/modules/dashboard/notes.md`). The rule is `domain/net-revenue-figure.ts`.
 
-| Read | Keys | Answers |
-|---|---|---|
+| Read                             | Keys                                                                                                                | Answers                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `marketplaceNetRevenueBreakdown` | `commission-payouts.settlement.view`, `reporting.delivery-report.view` and `promotions.promotion.manage`, all three | the seven parts, the total, the take rate, the coverage with its reasons, the credits given without an order, the deliveries with an estimated cost |
-| `marketplaceCommission` | `commission-payouts.settlement.view` | the commission and of how many orders it is known; no other part, reason or name of a missing part |
+| `marketplaceCommission`          | `commission-payouts.settlement.view`                                                                                | the commission and of how many orders it is known; no other part, reason or name of a missing part                                                  |
 
 - They are two use cases, not one answer with fields taken out, so the gate itself keeps the rest from
   a viewer without the three keys (the Viewer role, for one).
@@ -1423,6 +1423,25 @@ without that key gets `null` from the server for that half; one that fails leave
 - **`off`** when a program is closed and has nothing to tell: nothing in the period, no reward, nothing
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
 - **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.
+
+### The points program (marketing plan PR 6.9)
+
+**`reporting.view-marketplace-points-program`** (both keys of `discount-cost` and `loyalty.program.view`), a
+platform admin acting as themselves. `loyalty.pointsFigures` adds up (docs/modules/loyalty/notes.md, "Figures for
+Analytics"); reporting stores nothing, sees no account and only decides what may be shown.
+
+- **Period**: points given and used. **Now**: what is owed, waits and ends soon, and the members by level.
+- **Hold-back.** The points of 1 to 4 buyers are null, each sum by its own count; so are the points of rewards
+  being made when nobody has usable points, for whose they are is not counted. The money goes with the points
+  it is of. Counts of members stay counts. The points that end soon are also null when
+  1 to 4 buyers with usable points have none that end: owed less ending would be theirs. Accepted: the same key
+  opens the report, which shows the sums of today and of two months whole, and a held-back day is the
+  difference of two periods. No buyer is named. When all usable points end soon, owed less ending is the points in rewards
+  being made, which the report shows whole too.
+- **States.** `not-enough-data` below 5 members. `off` when the program is closed, has no members and moved
+  nothing in the period, and in a Market without one; closed later it keeps its figures, with `open` false.
+- `withoutLevel` is told only when all levels are of one club: a member of two would count twice.
+- An answer in another currency than the Market's is an error, not an amount.
 
 ## Sales of every seller, for the seller map (seller map PR 2, 2026-12-25)
 

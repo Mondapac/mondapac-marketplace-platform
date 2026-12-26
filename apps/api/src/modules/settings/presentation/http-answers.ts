@@ -14,6 +14,11 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'tax.second-admin-required': 409,
   'tax.second-admin-waiting': 409,
   'tax.second-admin-missing': 409,
+  // Law and tax rules (ADR-0076).
+  'tax.second-admin-no-step': 409,
+  'settings.law-rule-not-found': 404,
+  'settings.law-rule-started': 409,
+  'settings.law-rule-followed': 409,
   // Blocked words page (unified blocked words phase 3).
   'blocked-words.category-not-found': 404,
   'blocked-words.category-not-empty': 409,

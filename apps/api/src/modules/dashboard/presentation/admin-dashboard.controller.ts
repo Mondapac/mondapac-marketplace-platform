@@ -204,6 +204,9 @@ export class AdminDashboardController {
       'the period, their first orders, the rewards given, and those held now; the same two keys and ' +
       '`promotions.referral.view`), `shopReferrals` (shops that shops brought: joined, goal reached, ' +
       'commission not taken, held now; the same two keys and `marketing.seller-referral.view`), ' +
+      '`pointsProgram` (read only by name: points given and used in the period, and now what is owed ' +
+      'to buyers, waits and ends soon, with the members by plan; `not-enough-data` below 5 members; ' +
+      'the same two keys and `loyalty.program.view`), ' +
       '`deliveryCosts` (what the courier deliveries of the orders ' +
       'paid in the period brought in and cost, with GST, against the period before, the ' +
       'deliveries not in it yet, and the open ones over the courier cost cap; key ' +

@@ -1067,16 +1067,16 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         actor: { ...adminContext().actor, actingAs: { adminAccountId: ADMIN } },
       }) as unknown as CallContext;
 
-    it('works while the Market has deletion off, with the default 30 days, and records who asked', async () => {
+    it('works while the Market has deletion off, with the default 90 days, and records who asked', async () => {
       const made = await adminAsking();
-      const scheduledFor = T0.add({ hours: 30 * 24 });
+      const scheduledFor = T0.add({ hours: 90 * 24 });
       expect(made).toEqual(
         ok({
           requestId: rowsOf()[0]!.id,
           status: 'pending',
           requestedAt: T0,
           scheduledFor,
-          waitingPeriodDays: 30,
+          waitingPeriodDays: 90,
         }),
       );
       expect(rowsOf()[0]).toMatchObject({
@@ -1111,13 +1111,13 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
     it('writes an audit row with the proof and an event with ids only: no ticket, no reason, no admin', async () => {
       const made = await adminAsking();
       const row = rowsOf()[0]!;
-      const scheduledFor = T0.add({ hours: 30 * 24 });
+      const scheduledFor = T0.add({ hours: 90 * 24 });
       expect(made.ok).toBe(true);
       expect(audit.entries).toEqual([
         AccountDeletionRequestedByAdmin.entry(row.id, {
           after: {
             accountId: BUYER,
-            waitingPeriodDays: 30,
+            waitingPeriodDays: 90,
             scheduledFor,
             stepUpSessionId: SESSION,
             stepUpVerifiedAt: PROOF_AT,
@@ -1129,7 +1129,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         type: 'customers.account-deletion-requested-by-admin.v1',
         aggregateId: row.id,
         aggregateVersion: 1,
-        payload: { waitingPeriodDays: 30, scheduledFor },
+        payload: { waitingPeriodDays: 90, scheduledFor },
       });
       const written = JSON.stringify([audit.entries, outbox.events]);
       for (const text of [TICKET, WHY, ADMIN]) expect(written).not.toContain(text);
@@ -1184,7 +1184,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
 
     it('redacts the admin text when the request completes, keeping the ticket', async () => {
       await adminAsking();
-      clock.set(T0.add({ hours: 30 * 24 }));
+      clock.set(T0.add({ hours: 90 * 24 }));
       await run();
       expect(rowsOf()[0]).toMatchObject({
         status: 'completed',
@@ -1308,7 +1308,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
     it('is carried out by the executor unchanged, and the buyer sees it as their own pending request', async () => {
       await adminAsking();
       expect(await current()).toMatchObject({ ok: true, value: { status: 'pending' } });
-      clock.set(T0.add({ hours: 30 * 24 }));
+      clock.set(T0.add({ hours: 90 * 24 }));
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
       expect(rowsOf()[0]?.status).toBe('completed');
       expect(facades.calls).toContain(`identity.erase:${BUYER}`);

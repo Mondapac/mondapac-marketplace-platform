@@ -1,0 +1,206 @@
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { MarketContext } from '@mondapac/shared-kernel';
+import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import { LAW_RULE_NAMES, LAW_RULES } from '../../src/modules/settings/domain/law-rules';
+import type { LawRuleVersion } from '../../src/modules/settings/domain/law-rules';
+import { PrismaLawRuleRepository } from '../../src/modules/settings/infrastructure/prisma-law-rule.repository';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { TEST_MARKETS } from '../support/test-config';
+import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+
+// The versions of the law and tax rules as the application role on both Market fixtures (ADR-0076):
+// one chain per rule that never forks, cancelled before its start or never, and nothing else changed or
+// deleted, whoever asks. The table keeps its rows, so every test works on what the last one left.
+
+const TABLE = 'settings.law_rule_versions';
+const [CHECK, UNIQUE, RESTRICT, NO_PRIVILEGE] = ['23514', '23505', '23001', '42501'];
+const REASON = 'The law changed on 1 July.';
+
+describe.each(TEST_MARKETS)('law and tax rules in market %s (database)', (code) => {
+  const market = marketOf(code);
+  // The trigger compares with the clock of the database, so these tests live in real time.
+  const now = () => Temporal.Now.instant().round('millisecond');
+  const ids = new UuidV7IdGenerator(new FixedClock(now()));
+  const ADMIN = ids.next<'Account'>();
+  let db: Persistence;
+  let store: PrismaLawRuleRepository;
+  let app: Client;
+  let owner: Client;
+
+  beforeAll(async () => {
+    db = createPersistence();
+    store = new PrismaLawRuleRepository(db.service);
+    app = new Client({ connectionString: testDatabaseUrl() });
+    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await Promise.all([app.connect(), owner.connect()]);
+  });
+  afterAll(async () => {
+    await Promise.all([app.end(), owner.end()]);
+    await db.close();
+  });
+
+  const inUnit = async <T>(work: () => Promise<T>, where: MarketContext = market): Promise<T> => {
+    const result = await db.unitOfWork.run(where, async () => ok(await work()));
+    if (!result.ok) throw new Error('unreachable');
+    return result.value;
+  };
+  const versionOf = (patch: Partial<LawRuleVersion> = {}): LawRuleVersion => {
+    const scheduledAt = now();
+    return {
+      ...{ id: ids.next<'LawRuleVersion'>(), rule: 'tax-year', values: { startMonth: 4 } },
+      ...{ startsAt: scheduledAt.add({ hours: 24 }), followsId: null, reason: REASON },
+      ...{ scheduledAt, scheduledBy: ADMIN, cancelled: null },
+      ...patch,
+    };
+  };
+  const add = (version: LawRuleVersion) => inUnit(() => store.add(market, version));
+  const cancel = ({ id }: LawRuleVersion, where = market) =>
+    inUnit(() => store.cancel(where, id, { at: now(), by: ADMIN, reason: REASON }), where);
+  const row = (patch: Record<string, unknown> = {}) => {
+    const at = now();
+    return {
+      ...{ market_id: code, tenant_id: market.tenantId, id: ids.next(), rule: 'tax-year' },
+      ...{ values: { startMonth: 4 }, starts_at: at.add({ hours: 24 }).toString() },
+      ...{ follows_id: null, reason: REASON, scheduled_at: at.toString(), scheduled_by: ADMIN },
+      ...patch,
+    };
+  };
+  const insert = (patch: Record<string, unknown>) => {
+    const values = row(patch);
+    const keys = Object.keys(values);
+    return app.query(
+      `INSERT INTO ${TABLE} (${keys.map((key) => `"${key}"`).join(', ')})
+       VALUES (${keys.map((_, n) => `$${n + 1}`).join(', ')})`,
+      Object.values(values),
+    );
+  };
+
+  it('takes exactly the limits of the registry for every rule', async () => {
+    for (const rule of LAW_RULE_NAMES) {
+      const { fields } = LAW_RULES[rule];
+      const values = (pick: 'min' | 'max') =>
+        Object.fromEntries(fields.map((field) => [field.name, field[pick]]));
+      // Taken, and then undone: the table keeps every row.
+      const fits = async (candidate: unknown) => {
+        await app.query('BEGIN');
+        const refused = await insert({ rule, values: JSON.stringify(candidate) }).then(
+          () => null,
+          (error: { constraint?: string }) => error.constraint,
+        );
+        await app.query('ROLLBACK');
+        if (refused !== null) expect(refused).toBe('law_rule_versions_values_check');
+        return refused === null;
+      };
+      expect(await fits(values('min'))).toBe(true);
+      expect(await fits(values('max'))).toBe(true);
+      for (const { name, min, max } of fields) {
+        expect(await fits({ ...values('max'), [name]: max + 1 })).toBe(false);
+        expect(await fits({ ...values('min'), [name]: min - 1 })).toBe(false);
+        expect(await fits({ ...values('min'), [name]: String(min) })).toBe(false);
+        expect(await fits({ ...values('min'), [name]: min + 0.5 })).toBe(false);
+        const { [name]: _gone, ...rest } = values('min');
+        expect(await fits(rest)).toBe(false);
+      }
+      expect(await fits({ ...values('min'), extra: 1 })).toBe(false);
+      expect(await fits([1])).toBe(false);
+      expect(await fits(null)).toBe(false);
+    }
+    await expect(insert({ rule: 'gst-rate' })).rejects.toMatchObject({ code: CHECK });
+    await expect(
+      insert({
+        rule: 'invoice-limits',
+        values: { requiredMinor: 2, buyerDetailsMinor: 1 },
+      }),
+    ).rejects.toMatchObject({ code: CHECK });
+  });
+
+  it('refuses a start or a decision that is not now or ahead', async () => {
+    const at = now();
+    const ago = (minutes: number) => at.subtract({ minutes }).toString();
+    for (const patch of [
+      { starts_at: ago(1) },
+      { scheduled_at: ago(6), starts_at: ago(6) },
+      { scheduled_at: at.add({ minutes: 3 }).toString() },
+      { starts_at: at.add({ seconds: 30 }).toString() },
+      { cancelled_at: at.toString(), cancelled_by: ADMIN, cancel_reason: REASON },
+      { follows_id: ids.next() },
+    ]) {
+      await expect(insert(patch)).rejects.toMatchObject({
+        code: expect.stringMatching(/^(23514|23001|23503)$/) as string,
+      });
+    }
+  });
+
+  it('keeps one chain: no fork, no second start, cancelled from the end', async () => {
+    const first = versionOf();
+    await add(first);
+    await expect(add(versionOf())).rejects.toThrow();
+    await expect(insert({ starts_at: first.startsAt.toString() })).rejects.toMatchObject({
+      code: UNIQUE,
+    });
+    const second = versionOf({
+      ...{ followsId: first.id, startsAt: first.startsAt.add({ hours: 24 }) },
+      values: { startMonth: 5 },
+    });
+    await expect(add({ ...second, startsAt: first.startsAt })).rejects.toThrow();
+    await add(second);
+    const live = await inUnit(() => store.live(market));
+    expect(live.filter(({ rule }) => rule === 'tax-year')).toEqual([first, second]);
+
+    await expect(cancel(first)).rejects.toThrow();
+    expect(await cancel(second)).toBe(true);
+    expect(await cancel(second)).toBe(false);
+    expect(await cancel(first)).toBe(true);
+    const [newest] = await inUnit(() => store.history(market, 1));
+    expect(newest).toMatchObject({ id: second.id, cancelled: { by: ADMIN, reason: REASON } });
+    // What was cancelled makes room for another change, and is never followed.
+    await expect(add(versionOf({ followsId: first.id }))).rejects.toThrow();
+    const again = versionOf();
+    await add(again);
+    expect(await cancel(again)).toBe(true);
+  });
+
+  it('is in force from its start on, in its own Market only, and then never cancelled', async () => {
+    const at = now();
+    const version = versionOf({
+      ...{ rule: 'gst-evidence', values: { retentionDays: 2000 }, scheduledAt: at, startsAt: at },
+    });
+    await add(version);
+    const inForce = (where: MarketContext, when: Temporal.Instant) =>
+      inUnit(() => store.inForce(where, 'gst-evidence', when), where);
+    expect(await inForce(market, at.subtract({ seconds: 1 }))).toBeNull();
+    expect(await inForce(market, at)).toEqual(version);
+    const other = marketOf(TEST_MARKETS.find((one) => one !== code)!);
+    expect((await inForce(other, at))?.id).not.toBe(version.id);
+    expect(await inUnit(() => store.find(other, version.id), other)).toBeNull();
+    await expect(cancel(version)).rejects.toThrow();
+  });
+
+  it('never changes what a code was given for, and keeps every row', async () => {
+    const version = versionOf();
+    await add(version);
+    const touch = (client: Client, set: string) =>
+      client.query(`UPDATE ${TABLE} SET ${set} WHERE market_id = $1 AND id = $2`, [
+        code,
+        version.id,
+      ]);
+    const values = `"values" = '{"startMonth": 9}'`;
+    const end = `cancelled_at = now(), cancelled_by = scheduled_by, cancel_reason = reason`;
+    await expect(touch(app, values)).rejects.toMatchObject({ code: NO_PRIVILEGE });
+    for (const set of [values, `${end}, ${values}`, `starts_at = starts_at + interval '1 day'`]) {
+      await expect(touch(owner, set)).rejects.toMatchObject({ code: RESTRICT });
+    }
+    await touch(app, end);
+    await expect(
+      touch(app, `cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL`),
+    ).rejects.toMatchObject({ code: RESTRICT });
+    const remove = `DELETE FROM ${TABLE} WHERE market_id = $1 AND id = $2`;
+    await expect(app.query(remove, [code, version.id])).rejects.toMatchObject({
+      code: NO_PRIVILEGE,
+    });
+    await expect(owner.query(remove, [code, version.id])).rejects.toMatchObject({ code: RESTRICT });
+    await expect(owner.query(`TRUNCATE ${TABLE}`)).rejects.toMatchObject({ code: RESTRICT });
+  });
+});

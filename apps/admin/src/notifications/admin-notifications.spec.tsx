@@ -919,3 +919,29 @@ describe('AdminNotifications wallet notice', () => {
     expect(link.getAttribute('href')).toBe(`/orders/${orderId}`);
   });
 });
+
+describe('AdminNotifications risky rule change', () => {
+  it('names the rule, or says "a rule" for one this panel does not know, and opens the Rules page', async () => {
+    const items = [
+      notice(NEW, { kind: 'admin.law-rule-risk', params: { rule: 'gst-evidence' } }),
+      notice(OLD, { kind: 'admin.law-rule-risk', params: { rule: 'later-rule' as never } }),
+    ];
+    counts = [{ unread: 2, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    const links = await screen.findAllByRole('link', { name: /scheduled/ });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/settings/tax/rules',
+      '/settings/tax/rules',
+    ]);
+    expect(links[0]!.textContent).toMatch(/GST evidence/);
+    expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);
+  });
+});
