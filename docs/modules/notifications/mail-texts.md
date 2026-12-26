@@ -53,7 +53,7 @@ mails without parts and for campaign emails.
 - One key per part: `<mail id>.<part id>` instead of `<mail id>.body`. The subject key did not change.
 - A mail is sent in the customer's language only when **every** part has a live text (also an optional part that
   this mail does not show) and every phrase, and for a marketing mail the shared marketing footer with its sender,
-  link and contact. The link and the contact must each end a line of their own after a label and a colon (`:` or `：`), or
+  link and contact. Under its `--` line the link and the contact must each end a line of their own after a label and a colon (`:` or `：`), or
   the layout cannot make them links. Otherwise the whole mail is English. Only a translated mail names its `language`, which
   sets `lang` and `dir` of the HTML.
 - **One-time carry-over** (`body-carry-over.ts`, `languages/application/key-moves-flow.ts`). The first key sync of

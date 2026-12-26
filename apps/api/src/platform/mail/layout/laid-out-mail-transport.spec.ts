@@ -331,11 +331,11 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
   it('makes the footer lines links also after a full-width colon', () => {
     const doc = readMailText('Hello\n\nText.', 'marketing');
     const marketingFooter = [
-      '随时退订：https://x.test/u?token=1',
+      '随时退订：点击：https://x.test/u?token=1',
       '联系我们：support@mondapac.com.au',
     ];
     const html = renderHtml({ ...doc, marketingFooter }, 'S', SETTINGS);
-    expect(html).toMatch(/<a href="https:\/\/x\.test\/u\?token=1"[^>]*>随时退订<\/a>/u);
+    expect(html).toMatch(/<a href="https:\/\/x\.test\/u\?token=1"[^>]*>随时退订：点击<\/a>/u);
     expect(html).toContain('<a href="mailto:support@mondapac.com.au"');
   });
 

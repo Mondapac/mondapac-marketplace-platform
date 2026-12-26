@@ -45,6 +45,8 @@ describe('translated texts (language module phase 9)', () => {
     expect(out.text).toBe('--\n{contactEmail}\nلغو: https://s.test/u\nتماس: c@s.test');
     expect(out.family).toBe('marketing');
     expect(isTranslated(ID, { [KEY]: FA })).toBe(true);
+    const fullWidth = FA.replaceAll(': ', '：').replace('لغو', '退订：点击');
+    expect(isTranslated(ID, { [KEY]: fullWidth })).toBe(true);
   });
 
   it.each([
@@ -53,6 +55,9 @@ describe('translated texts (language module phase 9)', () => {
     ['a blank body', { [KEY]: '  ' }],
     ['no unsubscribe link', { [KEY]: FA.replace('{unsubscribeUrl}', '') }],
     ['a full stop after the link', { [KEY]: FA.replace('{unsubscribeUrl}', '{unsubscribeUrl}.') }],
+    ['no separator line above the links', { [KEY]: FA.replace('--\n', '') }],
+    ['the separator line under the links', { [KEY]: `${FA.replace('--\n', '')}\n--` }],
+    ['a line separator in the label', { [KEY]: FA.replace('لغو', 'لغو\u2028x') }],
     ['the link without a label', { [KEY]: FA.replace('لغو: ', '') }],
     ['the link in a sentence', { [KEY]: FA.replace('\nتماس: ', ' ') }],
     ['no contact address', { [KEY]: FA.replace('{contactEmail}', '') }],

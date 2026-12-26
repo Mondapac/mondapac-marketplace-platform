@@ -726,5 +726,5 @@ there: the picker and the guest's cookie follow the published list. See
   are copies with the old row's time; the audit row `languages.translation.carried-over` says when the system copied
   it and from which row.
 - Today the only moves are the 25 mail bodies (PRs 0.1 and 0.3): docs/modules/notifications/mail-texts.md.
-- `draft-fa-ar.json` has the part keys. Pieces whose English changed since the draft (the refund note, how to
+- `draft-fa-ar.json` has the part keys of the first 19 mails (PR 0.1). Pieces whose English changed since the draft (the refund note, how to
   collect a pickup order and its button) were left out: they were refused at every import already.

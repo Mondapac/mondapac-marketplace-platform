@@ -233,15 +233,21 @@ const LINK_SLOTS: Partial<Readonly<Record<TemplateId, readonly string[]>>> = {
   'marketing-footer': ['unsubscribeUrl', 'contactEmail'],
 };
 
-/** Whether each link stands as `footerLineHtml` (render-mail.ts) reads it. */
-const keepsLinks = (id: TemplateId, text: string): boolean =>
-  (LINK_SLOTS[id] ?? []).every((slot) =>
-    text
-      .split(/\r?\n/u)
-      .some((line) =>
-        new RegExp(`^[^{}]*[^{}\\s](?::\\s+|：\\s*)\\{${slot}\\}$`, 'u').test(line.trim()),
-      ),
-  );
+/**
+ * Whether each link stands as the layout reads it: under the `--` line (`readMailText`), after a label
+ * without control characters (`footerLineHtml` in render-mail.ts).
+ */
+function keepsLinks(id: TemplateId, text: string): boolean {
+  const lines = text.split(/\r\n?|\n/u).map((line) => line.trim());
+  const footer = lines.includes('--') ? lines.slice(lines.indexOf('--') + 1) : [];
+  return (LINK_SLOTS[id] ?? []).every((slot) => {
+    const link = new RegExp(
+      `^[^{}\\p{Cc}\\p{Zl}\\p{Zp}]*[^{}\\s\\p{Cc}](?:: +|： *)\\{${slot}\\}$`,
+      'u',
+    );
+    return footer.some((line) => link.test(line));
+  });
+}
 
 /** Whether a template is written in the buyer's language when it gets these texts. */
 export const isTranslated = (id: TemplateId, translated: TranslatedTexts | undefined): boolean =>
