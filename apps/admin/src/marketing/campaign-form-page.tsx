@@ -37,6 +37,7 @@ import {
 } from './campaign-form.ts';
 import {
   CALENDAR_HREF,
+  OCCASIONS_HREF,
   CAMPAIGNS_HREF,
   CAMPAIGNS_WRITE_PATH,
   GOALS,
@@ -245,7 +246,7 @@ export function CampaignFormPage({
               options={[
                 { value: '', label: tf('no-occasion') },
                 ...options.occasions.map(({ key, name }) => ({ value: key, label: name })),
-                // The one it has already stays, also once its template left the Market's settings.
+                // The one it has already stays, also once it was hidden or removed.
                 ...(form.occasion === '' || occasion !== undefined
                   ? []
                   : [{ value: form.occasion, label: saved?.occasionName ?? form.occasion }]),
@@ -262,18 +263,27 @@ export function CampaignFormPage({
               />
             )}
           </div>
+          <a
+            href={OCCASIONS_HREF}
+            className="self-start text-sm text-link underline underline-offset-2"
+          >
+            {tf('occasions-link')}
+          </a>
           {occasion === undefined ? null : (
             <>
               <DataList
-                missing=""
+                missing={tf('template.none')}
                 rows={[
                   { label: tf('template.when'), value: occasion.when },
-                  { label: tf('template.categories'), value: occasion.categories.join(', ') },
+                  {
+                    label: tf('template.categories'),
+                    value: occasion.categories.join(', ') || null,
+                  },
                   {
                     label: tf('template.prepare'),
                     value: tf('template.weeks', { count: occasion.leadWeeks }),
                   },
-                  { label: tf('template.text'), value: occasion.suggestedText },
+                  { label: tf('template.text'), value: occasion.suggestedText || null },
                 ]}
               />
               <p className="text-sm text-fg-muted">

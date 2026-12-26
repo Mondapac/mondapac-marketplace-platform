@@ -23,6 +23,8 @@ import {
   type CampaignState,
 } from '../domain/campaign';
 import { CONTENT_ISSUES, CONTENT_KINDS } from '../domain/content';
+import type { OccasionsPage } from '../application/use-cases/view-occasions.use-case';
+import type { MarketOccasion } from '../domain/occasion-list';
 import type { CalendarOccasion, Occasion } from '../domain/occasion';
 import { OFFER_ISSUES } from '../domain/readiness';
 
@@ -415,6 +417,11 @@ export class CampaignFormOptionsBody {
   @ApiProperty({ type: String, description: 'A budget above this needs a fresh two-step code.' })
   budgetStepUpMinor!: string;
   @ApiProperty({ type: [OccasionBody] }) occasions!: OccasionBody[];
+  @ApiProperty({
+    type: [OccasionBody],
+    description: 'Hidden ones, which older campaigns may have; not offered to a new choice.',
+  })
+  earlierOccasions!: OccasionBody[];
 }
 const occasionBody = (occasion: Occasion): OccasionBody => ({
   key: occasion.key,
@@ -429,6 +436,7 @@ export const campaignFormOptionsBody = (options: CampaignFormOptions): CampaignF
   timeZone: options.timeZone,
   budgetStepUpMinor: options.budgetStepUpMinor.toString(),
   occasions: options.occasions.map(occasionBody),
+  earlierOccasions: options.earlierOccasions.map(occasionBody),
 });
 
 export class CalendarOccasionBody extends OccasionBody {
@@ -478,4 +486,70 @@ export const occasionDatesBody = (dates: OccasionDatesRecord): OccasionDatesBody
   year: dates.year,
   startsOn: dates.startsOn.toString(),
   endsOn: dates.endsOn.toString(),
+});
+
+export const OCCASION_TERM_KEYS = [
+  'name',
+  'when',
+  'categories',
+  'leadWeeks',
+  'suggestedText',
+  'shown',
+] as const;
+export class OccasionYearDatesRequest extends OccasionDatesRequest {
+  @ApiProperty({ description: 'The year the occasion starts in.' }) year!: number;
+}
+export class OccasionTermsRequest {
+  @ApiProperty({ maxLength: 60 }) name!: string;
+  @ApiProperty({ maxLength: 120, description: 'When it usually falls, in words.' }) when!: string;
+  @ApiProperty({ type: [String], maxItems: 12 }) categories!: string[];
+  @ApiProperty({ minimum: 0, maximum: 26 }) leadWeeks!: number;
+  @ApiProperty({ maxLength: 200, description: 'May be empty.' }) suggestedText!: string;
+  @ApiProperty({ description: 'Off: not offered to new campaigns and not in the calendar.' })
+  shown!: boolean;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: OccasionYearDatesRequest,
+    description: 'The days in one year, confirmed with the same save.',
+  })
+  dates?: OccasionYearDatesRequest | null;
+}
+export class OccasionEditRequest extends OccasionTermsRequest {
+  @ApiProperty({ description: 'The version it was read at; 0 for one nobody changed yet.' })
+  expectedVersion!: number;
+}
+export class MarketOccasionBody extends OccasionBody {
+  @ApiProperty() shown!: boolean;
+  @ApiProperty() version!: number;
+}
+export class OccasionRowBody extends MarketOccasionBody {
+  @ApiProperty({ description: 'Campaigns that have it; one with any cannot be removed.' })
+  campaigns!: number;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date',
+    description: 'Null with endsOn: an admin has not confirmed this year yet.',
+  })
+  startsOn!: string | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date' }) endsOn!: string | null;
+}
+export class OccasionsPageBody {
+  @ApiProperty() year!: number;
+  @ApiProperty({ type: [OccasionRowBody] }) occasions!: OccasionRowBody[];
+}
+export const marketOccasionBody = (one: MarketOccasion): MarketOccasionBody => ({
+  ...occasionBody(one),
+  shown: one.shown,
+  version: one.version,
+});
+export const occasionsPageBody = (page: OccasionsPage): OccasionsPageBody => ({
+  year: page.year,
+  occasions: page.occasions.map(({ occasion, campaigns, dates }) => ({
+    ...marketOccasionBody(occasion),
+    campaigns,
+    startsOn: dates?.startsOn.toString() ?? null,
+    endsOn: dates?.endsOn.toString() ?? null,
+  })),
 });

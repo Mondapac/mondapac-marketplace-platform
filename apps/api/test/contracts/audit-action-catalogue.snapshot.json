@@ -3903,6 +3903,47 @@
     }
   },
   {
+    "action": "marketing.occasion.added",
+    "targetType": "marketing.occasion",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "categoryCount": "integer",
+      "leadWeeks": "integer",
+      "shown": "boolean"
+    }
+  },
+  {
+    "action": "marketing.occasion.changed",
+    "targetType": "marketing.occasion",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "categoryCount": "integer",
+      "leadWeeks": "integer",
+      "shown": "boolean"
+    },
+    "after": {
+      "categoryCount": "integer",
+      "leadWeeks": "integer",
+      "shown": "boolean",
+      "textsChanged": "boolean"
+    }
+  },
+  {
+    "action": "marketing.occasion.removed",
+    "targetType": "marketing.occasion",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "categoryCount": "integer",
+      "leadWeeks": "integer",
+      "shown": "boolean"
+    },
+    "after": null
+  },
+  {
     "action": "marketing.seller-referral-link.drawn",
     "targetType": "marketing.seller-referral-link",
     "targetId": "id",

@@ -311,6 +311,7 @@ import {
   ViewOwnSavings,
   type OwnSavingsDependencies,
 } from './application/use-cases/view-own-savings.use-case';
+import { FirstOrdersPaidBeforeQuery } from './application/use-cases/first-orders-paid-before.use-case';
 import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
 import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
@@ -1524,7 +1525,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
-    ...[SellerOrdersChangedQuery, RefundsSucceededQuery, CheckoutsStartedQuery].map((type) => ({
+    ...[
+      SellerOrdersChangedQuery,
+      RefundsSucceededQuery,
+      CheckoutsStartedQuery,
+      FirstOrdersPaidBeforeQuery,
+    ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, REPORTING_CHANGES_READER],
       useFactory: (
@@ -1628,6 +1634,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OrderNetRevenueFactsQuery,
         OrderDiscountFactsQuery,
         CountRepeatBuyers,
+        FirstOrdersPaidBeforeQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1643,6 +1650,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         netRevenue: OrderNetRevenueFactsQuery,
         discounts: OrderDiscountFactsQuery,
         repeatBuyers: CountRepeatBuyers,
+        firstOrders: FirstOrdersPaidBeforeQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1658,6 +1666,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           netRevenue,
           discounts,
           repeatBuyers,
+          firstOrders,
         ),
     },
     {
