@@ -1,4 +1,4 @@
--- Reverts 20261225188508_sellers_purge_abandoned_applications. Lost: which sellers were purged. What
+-- Reverts 20261225188520_sellers_purge_abandoned_applications. Lost: which sellers were purged. What
 -- was purged does not come back; until identity has erased the access of every purged seller
 -- (sellers.purged_applications.access_erased_at) the backfill could make a new, empty file for one.
 -- Each DROP TRIGGER and DROP INDEX takes ACCESS EXCLUSIVE on its table (about 24, sellers.seller_files and
