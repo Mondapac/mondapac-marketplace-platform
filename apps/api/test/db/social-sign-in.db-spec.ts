@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
@@ -66,6 +66,8 @@ describe('social sign-in (database integration)', () => {
     configured: () => ['google'],
     authorizationUrl: () => 'https://provider.test/auth',
     exchange: () => Promise.resolve(ok(person)),
+    oneTapClientId: () => null,
+    verifyCredential: () => Promise.resolve(err('provider.unavailable' as const)),
   };
   let db: Persistence;
   let sql: Client;
