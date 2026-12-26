@@ -626,6 +626,35 @@ model IdentityEmailSignInCode {
   @@schema("identity")
 }
 
+/// Google One Tap (guest sign-up phase 4): the used nonces, and the confirm tickets of people who have
+/// no account yet. A nonce row keeps a credential from working twice and holds nothing about the
+/// person; a ticket row holds who confirmed at the provider for ten minutes and is deleted by its use
+/// or by "Not now". Only SHA-256 hashes of the nonce and the ticket are stored. Rows are added and
+/// deleted, never changed, and purged hourly. The CHECKs and the grants are hand-written.
+model IdentityOneTapToken {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  /// 'nonce' or 'ticket'.
+  purpose   String   @db.VarChar(16)
+  /// SHA-256 (32 bytes).
+  tokenHash Bytes    @map("token_hash")
+  provider  String   @db.VarChar(16)
+  /// Tickets only: the provider's id of the person. Personal data that lives minutes.
+  subject   String?  @db.VarChar(255)
+  /// Tickets only: the address the provider verified. Personal data that lives minutes.
+  email     String?
+  /// A nonce: when its credential fails the age check on every node. A ticket: when it stops working.
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  /// Single use: a second row for the same nonce is refused.
+  @@id([marketId, purpose, tokenHash])
+  /// The hourly purge.
+  @@index([marketId, expiresAt])
+  @@map("one_tap_tokens")
+  @@schema("identity")
+}
+
 /// A request to sign up as a seller (ADR-0071 decision 6): what a name and an email on the public page
 /// create in place of an account. One row per address and Market; a new request replaces the older
 /// one. It holds no account id: nothing that creates it reads whether the address has an account.

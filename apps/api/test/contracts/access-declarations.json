@@ -673,6 +673,7 @@
   { "name": "identity.complete-seller-sign-up", "rule": "anonymous" },
   { "name": "identity.confirm-customer-email", "rule": "anonymous" },
   { "name": "identity.confirm-customer-email-change", "rule": "anonymous" },
+  { "name": "identity.confirm-one-tap-sign-up", "rule": "anonymous" },
   { "name": "identity.confirm-second-factor-enrolment", "rule": "anonymous" },
   { "name": "identity.confirm-seller-email", "rule": "anonymous" },
   {
@@ -715,6 +716,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "identity.describe-social-sign-in", "rule": "anonymous" },
+  { "name": "identity.dismiss-one-tap", "rule": "anonymous" },
   { "name": "identity.end-all-customer-sessions", "rule": "system" },
   {
     "name": "identity.end-other-customer-sessions",
@@ -822,6 +824,7 @@
   { "name": "identity.sign-in-agent", "rule": "anonymous" },
   { "name": "identity.sign-in-customer", "rule": "anonymous" },
   { "name": "identity.sign-in-seller", "rule": "anonymous" },
+  { "name": "identity.sign-in-with-one-tap", "rule": "anonymous" },
   { "name": "identity.sign-in-with-provider", "rule": "anonymous" },
   { "name": "identity.sign-out", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.sign-out-agent", "rule": "agent-self" },
@@ -839,6 +842,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "identity.start-email-sign-in", "rule": "anonymous" },
+  { "name": "identity.start-one-tap", "rule": "anonymous" },
   { "name": "identity.start-second-factor-enrolment", "rule": "anonymous" },
   {
     "name": "identity.start-second-factor-replacement",
