@@ -158,6 +158,20 @@ describe('EmailsView', () => {
     expect((await rowOf('Seller welcome')).textContent).toContain('Editing opens soon');
   });
 
+  it('reads the list once, though every answer brings a new list of editors', async () => {
+    const answers = call.getMockImplementation()!;
+    // As over the network: no answer shares an object with the one before.
+    call.mockImplementation(async (...args: Parameters<typeof callApi>) =>
+      structuredClone(await answers(...args)),
+    );
+    list = page(ROWS, { editors: [{ id: 'adm-1', name: 'Sample Admin' }] });
+    mount();
+    await rowOf('Order shipped');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const reads = call.mock.calls.filter(([, path]) => path.startsWith(`${PATH}?`));
+    expect(reads).toHaveLength(1);
+  });
+
   it('opens an email from its row', async () => {
     mount();
     const link = within(await rowOf('Order shipped')).getByRole('link', { name: /Order shipped/ });

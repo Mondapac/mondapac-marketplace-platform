@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { LinkTargets } from '../ports/link-secrets';
 import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type { SignInProviderName, SignInProviders } from '../ports/sign-in-providers';
+import { oneTapClientIdFor } from '../social/one-tap';
 
 export interface DescribeSocialSignInOutput {
   /** The providers configured for the Market and switched on; empty hides every button. */
@@ -15,6 +16,8 @@ export interface DescribeSocialSignInOutput {
    * sign-in page), or null when the Market configures none: then no flow can end.
    */
   readonly returnPage: string | null;
+  /** Google's public client id for its One Tap window, or null while One Tap is off. */
+  readonly googleOneTapClientId: string | null;
 }
 
 export interface DescribeSocialSignInDependencies {
@@ -48,6 +51,14 @@ export class DescribeSocialSignIn extends UseCase<
     const returnPage = this.deps.targets.target(context.market, 'customer', 'sign-in');
     const ready = returnPage === null ? [] : this.deps.signInProviders.configured(context.market);
     const on = ready.length === 0 ? [] : await this.deps.signInSwitches.switchedOn(context);
-    return ok({ providers: ready.filter((name) => on.includes(name)), ready, returnPage });
+    const providers = ready.filter((name) => on.includes(name));
+    return ok({
+      providers,
+      ready,
+      returnPage,
+      googleOneTapClientId: providers.includes('google')
+        ? await oneTapClientIdFor(context, 'google', this.deps)
+        : null,
+    });
   }
 }

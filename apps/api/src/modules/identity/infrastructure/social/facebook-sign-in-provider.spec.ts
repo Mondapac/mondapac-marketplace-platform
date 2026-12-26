@@ -40,6 +40,8 @@ function registry(): MarketRegistry {
       socialSignIn: { google: { redirectUri }, facebook: { redirectUri } },
     },
   });
+  const zz = configs.get(ZZ.marketId)!;
+  configs.set(ZZ.marketId, { ...zz, identity: { ...zz.identity, socialSignIn: undefined } });
   return new MarketRegistry(configs);
 }
 
