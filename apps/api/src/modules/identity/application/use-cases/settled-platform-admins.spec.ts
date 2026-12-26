@@ -29,18 +29,22 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
-const [OLD, EDGE, NEW, NO_FACTOR, MOVED] = [1, 2, 3, 4, 5].map((n) => id<'Account'>(n)) as unknown as readonly [Id<'Account'>, Id<'Account'>, Id<'Account'>, Id<'Account'>, Id<'Account'>];
+const [OLD, EDGE, NEW, NO_FACTOR] = [
+  id<'Account'>(1),
+  id<'Account'>(2),
+  id<'Account'>(3),
+  id<'Account'>(4),
+];
 const PLATFORM = id<'Role'>(0xc0);
 
 describe.each(TEST_MARKETS)('the admins who count as one of two in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const hoursAgo = (hours: number) => NOW.subtract({ hours });
   const held = new Map([
-    [OLD, { roleId: PLATFORM, assignedAt: hoursAgo(1000) }],
-    [EDGE, { roleId: PLATFORM, assignedAt: hoursAgo(72) }],
-    [NEW, { roleId: PLATFORM, assignedAt: hoursAgo(72).add({ seconds: 1 }) }],
-    [NO_FACTOR, { roleId: PLATFORM, assignedAt: hoursAgo(1000) }],
-    [MOVED, { roleId: id<'Role'>(0xc1), assignedAt: hoursAgo(1000) }],
+    [OLD, hoursAgo(1000)],
+    [EDGE, hoursAgo(72)],
+    [NEW, hoursAgo(72).add({ seconds: 1 })],
+    [NO_FACTOR, hoursAgo(1000)],
   ]);
   let role: object | null;
   let down: boolean;
@@ -51,10 +55,10 @@ describe.each(TEST_MARKETS)('the admins who count as one of two in market %s', (
         Promise.resolve(scope === 'platform' ? role : null),
     },
     assignments: {
-      activeHoldersOf: () =>
-        down ? Promise.reject(new Error('store down')) : Promise.resolve([...held.keys()]),
-      findByAccount: (_market: unknown, accountId: Id<'Account'>) =>
-        Promise.resolve({ state: held.get(accountId) }),
+      activeHoldersSince: () =>
+        down
+          ? Promise.reject(new Error('store down'))
+          : Promise.resolve([...held].map(([accountId, since]) => ({ accountId, since }))),
     },
     factors: {
       activeAmong: (_market: unknown, asked: readonly Id<'Account'>[]) =>

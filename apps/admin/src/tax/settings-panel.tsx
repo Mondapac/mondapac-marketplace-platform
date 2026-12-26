@@ -5,7 +5,6 @@ import {
   SaveBar,
   SettingInput,
   SettingRow,
-  SettingSelect,
   SettingsPage,
   SettingsSection,
   toast,
@@ -242,7 +241,7 @@ export function TaxSettingsPanel({
           settings={controls}
           csrfToken={csrfToken}
           onClose={() => setOpen(null)}
-          onReload={async () => (await read()) !== null}
+          onReload={read}
         />
       }
     >
@@ -293,22 +292,40 @@ export function TaxSettingsPanel({
         </SettingRow>
         <SettingRow
           settingId="tax-report-period"
+          group
           label={t('period.label')}
           help={yearStart === null ? t('period.help') : t('period.help-year', { month: yearStart })}
           changed={changed(PERIOD_CODE)}
           disabled={!canManage}
         >
-          <SettingSelect
-            name="period"
-            value={draft.period}
-            options={['month', 'quarter'].map((value) => ({ value, label: t(`period.${value}`) }))}
-            onChange={(event) => set({ period: event.target.value })}
-          />
+          <div className="flex flex-col">
+            {['month', 'quarter'].map((value) => (
+              <label
+                key={value}
+                className={`flex items-center gap-3 max-lg:min-h-11 lg:min-h-8 ${canManage ? 'cursor-pointer' : 'cursor-not-allowed text-fg-muted'}`}
+              >
+                <input
+                  type="radio"
+                  name="period"
+                  value={value}
+                  checked={draft.period === value}
+                  disabled={!canManage}
+                  className={`size-5 shrink-0 accent-accent disabled:cursor-not-allowed ${
+                    changed(PERIOD_CODE) && draft.period === value
+                      ? 'outline-2 outline-offset-2 outline-attention-solid'
+                      : ''
+                  }`}
+                  onChange={() => set({ period: value })}
+                />
+                {t(`period.${value}`)}
+              </label>
+            ))}
+          </div>
         </SettingRow>
         <SettingRow
           settingId="tax-invoice-limits"
           label={t('limits.label')}
-          help={t('limits.help')}
+          help={limits === null ? undefined : t('limits.help')}
           plain
         >
           {limits === null ? (

@@ -1,11 +1,11 @@
 {
   "id": "FE-20261226-tax-key-grant-prior-approval",
   "area": "admin",
-  "title": "Approval before a role with a protected tax key starts",
-  "desc": "A role change is in force before its review. \"Second admin required\" answers this with a wait of 72 hours; asking for approval before the grant would be stronger.",
+  "title": "An admin counts as the second one only after approval",
+  "desc": "\"Second admin required\" counts a Platform Administrator 72 hours after the role was given or the account was enabled again. That only delays an admin who means harm: nobody has to approve the grant, the review of people can be switched off, and that admin can disable the real second one. Count a granted or enabled admin only after another admin who already counts approved it; the first admins are exempt.",
   "src": "Tax section PR 1.1, ADR-0073 decision 10",
   "date": "2026-12-26",
-  "trig": "When a second admin works on tax, or the review of roles is changed",
-  "prio": "پایین",
+  "trig": "Before \"Second admin required\" is turned on",
+  "prio": "بالا",
   "status": "موکول"
 }

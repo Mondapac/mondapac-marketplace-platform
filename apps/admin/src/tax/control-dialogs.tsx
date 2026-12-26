@@ -4,7 +4,7 @@ import { Banner, Button, Dialog, TextAreaField, TextField, toast } from '@mondap
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { isOutdated } from './errors.ts';
-import { daysValue } from './settings-form.ts';
+import { daysValue, settingOf } from './settings-form.ts';
 import {
   DAYS_CODE,
   MAX_DAYS,
@@ -15,6 +15,7 @@ import {
   TAX_PROPOSALS_PATH,
   type TaxControlCode,
   type TaxProposal,
+  type TaxSettings,
 } from './settings-types.ts';
 import { useTaxCall } from './use-tax-call.ts';
 
@@ -44,7 +45,7 @@ export function ControlDialog({
   readonly secondAdmins: number | null;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  readonly onReload: () => Promise<boolean>;
+  readonly onReload: () => Promise<TaxSettings | null>;
 }) {
   const t = useTranslations('tax-settings.change');
   const errors = useTranslations('tax.error');
@@ -52,6 +53,8 @@ export function ControlDialog({
   const [reason, setReason] = useState('');
   const [days, setDays] = useState(value);
   const [tries, setTries] = useState(0);
+  /** The change is stored and waits, because its approval did not go through. */
+  const [waits, setWaits] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   const isDays = code === DAYS_CODE;
   const next = isDays ? daysValue(days) : value === 'on' ? 'off' : 'on';
@@ -74,6 +77,7 @@ export function ControlDialog({
 
   async function confirm() {
     setTries((n) => n + 1);
+    setWaits(false);
     if (next === null || next === value || reason.trim() === '') return;
     const proposal = await send<{ readonly id: string; readonly subject: string }>(
       'POST',
@@ -96,9 +100,14 @@ export function ControlDialog({
         subject: proposal.subject,
       },
     );
-    // Without the code the change stays on the page as one that waits.
     if (approved === null) {
-      await onReload();
+      const now = await onReload();
+      // Without the code the change stays on the page as one that waits; an approval whose answer
+      // was lost on the way is in force.
+      setWaits(now?.proposals.some(({ id }) => id === proposal.id) ?? false);
+      if (now === null || settingOf(now, code).value !== next) return;
+      onClose();
+      toast.success(t(`done-${kind}`));
       return;
     }
     onClose();
@@ -120,7 +129,17 @@ export function ControlDialog({
             {t('back')}
           </Button>
           {outdated ? (
-            <Button onClick={() => void onReload().then((read) => read && clear())}>
+            <Button
+              onClick={() =>
+                void onReload().then((read) => {
+                  if (!read) return;
+                  // The switch may stand the other way now: the question would turn round.
+                  if (!isDays) return onClose();
+                  setWaits(false);
+                  clear();
+                })
+              }
+            >
               {t('reload')}
             </Button>
           ) : (
@@ -133,6 +152,7 @@ export function ControlDialog({
     >
       <div ref={form} className="flex flex-col gap-4">
         {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
+        {waits ? <Banner tone="attention">{t('waits')}</Banner> : null}
         {tooFew ? <Banner tone="attention">{t('too-few', { count: secondAdmins })}</Banner> : null}
         <p className="m-0">{t(`about-${kind}`)}</p>
         {kind === 'turn-on' ? (
@@ -181,6 +201,7 @@ export function ApproveDialog({
   csrfToken,
   onClose,
   onReload,
+  onDone,
 }: {
   readonly proposal: TaxProposal;
   readonly name: string;
@@ -188,7 +209,9 @@ export function ApproveDialog({
   readonly to: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  readonly onReload: () => Promise<boolean>;
+  readonly onReload: () => Promise<TaxSettings | null>;
+  /** The row is gone after the reload: the page places the focus. */
+  readonly onDone: () => void;
 }) {
   const t = useTranslations('tax-settings.approve');
   const change = useTranslations('tax-settings.change');
@@ -201,6 +224,7 @@ export function ApproveDialog({
     onClose();
     toast.success(t('done'));
     await onReload();
+    onDone();
   }
 
   return (

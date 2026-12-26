@@ -13,7 +13,7 @@ export type SettledPlatformAdminsFailure =
 export interface SettledPlatformAdminsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly roles: Pick<RoleRepository, 'findSystemRole'>;
-  readonly assignments: Pick<RoleAssignmentRepository, 'activeHoldersOf' | 'findByAccount'>;
+  readonly assignments: Pick<RoleAssignmentRepository, 'activeHoldersSince'>;
   readonly factors: ActiveSecondFactorReader;
   readonly clock: Clock;
 }
@@ -22,7 +22,8 @@ export interface SettledPlatformAdminsDependencies {
  * `settledPlatformAdmins` (ADR-0073 decision 10.2; tax section PR 1.1): the admins of the Market who
  * count where two of them must agree. A change of role is live before it is reviewed, so one admin
  * could make the second one: an admin therefore counts only once they have held the role for
- * {@link SECOND_ADMIN_WAIT_HOURS} hours, time for the review to stop it. Only the Platform
+ * {@link SECOND_ADMIN_WAIT_HOURS} hours, time for the review to stop it; enabling a
+ * disabled account starts the wait again. Only the Platform
  * Administrator role counts: a custom role can be given another key later without a trace on the
  * assignment. They are active, with a verified email and an active second factor.
  *
@@ -64,21 +65,12 @@ export class SettledPlatformAdmins extends UseCase<
         async () => {
           const role = await roles.findSystemRole(market, 'platform');
           if (role === null) return ok([]);
-          const holders = await assignments.activeHoldersOf(market, role.state.id);
-          const withFactor = await factors.activeAmong(market, holders);
-          const settled: Id<'Account'>[] = [];
-          for (const accountId of holders) {
-            if (!withFactor.has(accountId)) continue;
-            const held = await assignments.findByAccount(market, accountId);
-            if (
-              held !== null &&
-              held.state.roleId === role.state.id &&
-              Temporal.Instant.compare(held.state.assignedAt, latest) <= 0
-            ) {
-              settled.push(accountId);
-            }
-          }
-          return ok(settled);
+          const holders = await assignments.activeHoldersSince(market, role.state.id);
+          const settled = holders
+            .filter(({ since }) => Temporal.Instant.compare(since, latest) <= 0)
+            .map(({ accountId }) => accountId);
+          const withFactor = await factors.activeAmong(market, settled);
+          return ok(settled.filter((accountId) => withFactor.has(accountId)));
         },
         { readOnly: true },
       );

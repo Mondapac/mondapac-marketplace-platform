@@ -34,7 +34,7 @@ ALTER TABLE "settings"."tax_setting_proposals"
   ADD CONSTRAINT "tax_setting_proposals_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "tax_setting_proposals_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "tax_setting_proposals_value_check" CHECK (
-    ("code" = 'tax-difference-days' AND "value" ~ '^(0|[1-9][0-9]{0,2})$')
+    ("code" = 'tax-difference-days' AND "value" ~ '^([0-9]|[12][0-9]|30)$')
     OR ("code" = 'tax-second-admin' AND "value" IN ('off', 'on'))),
   ADD CONSTRAINT "tax_setting_proposals_seen_version_check" CHECK ("seen_version" >= 0),
   ADD CONSTRAINT "tax_setting_proposals_reason_check" CHECK (
@@ -43,8 +43,7 @@ ALTER TABLE "settings"."tax_setting_proposals"
     "state" IN ('open', 'applied', 'withdrawn', 'replaced')),
   ADD CONSTRAINT "tax_setting_proposals_closed_check" CHECK (
     ("state" = 'open') = ("closed_at" IS NULL)
-    AND ("closed_at" IS NULL) = ("closed_by_account_id" IS NULL)
-    AND ("closed_at" IS NULL OR "closed_at" >= "proposed_at"));
+    AND ("closed_at" IS NULL) = ("closed_by_account_id" IS NULL));
 
 -- What the two-step code covers cannot change under it.
 CREATE FUNCTION "settings"."tax_setting_proposals_guard_update"() RETURNS trigger LANGUAGE plpgsql
@@ -72,6 +71,7 @@ CREATE TRIGGER "tax_setting_proposals_no_delete" BEFORE DELETE ON "settings"."ta
 CREATE TRIGGER "tax_setting_proposals_no_truncate" BEFORE TRUNCATE ON "settings"."tax_setting_proposals"
   FOR EACH STATEMENT EXECUTE FUNCTION "settings"."reject_mutation"();
 
+-- Grants (database-designer): rows are added and closed, never changed otherwise or deleted.
 GRANT SELECT, INSERT, UPDATE ("state", "closed_at", "closed_by_account_id")
   ON TABLE "settings"."tax_setting_proposals" TO "mondapac_app";
 

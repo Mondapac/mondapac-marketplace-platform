@@ -153,6 +153,7 @@ describe('the readiness list', () => {
     press('Try again: Sellers without a checked GST status');
     expect(await screen.findByText('2 of 3 approved sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/tax/readiness');
+    await waitFor(() => expect(document.activeElement?.id).toBe('tax-check-link-sellers'));
   });
 
   it('treats an answer without the numbers as unknown, and says more checks will come', () => {
@@ -175,7 +176,7 @@ describe('the plain settings', () => {
     mount();
     expect(screen.getByText(/The tax year starts in July/)).toBeTruthy();
     expect(screen.getByText(/From \$82\.50/)).toBeTruthy();
-    type('Report period', 'month');
+    fireEvent.click(screen.getByRole('radio', { name: 'Month' }));
     press('Save changes');
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([
@@ -264,10 +265,47 @@ describe('the protected settings', () => {
     ]);
   });
 
+  it('says that a change waits when its approval did not go through', async () => {
+    const waiting = proposal({ id: 'p9', code: 'tax-second-admin', value: 'on' });
+    answer(fail(503, 'access.unavailable'), settingsOf({ proposals: [waiting] }));
+    mount();
+    fireEvent.click(screen.getByRole('switch', { name: 'Second admin required' }));
+    type(/^Reason/, 'Two people decide on tax.');
+    press('Turn on');
+    expect(await screen.findByText(/It now waits under/)).toBeTruthy();
+  });
+
+  it('closes when the approval went through and only its answer was lost', async () => {
+    answer(fail(503, 'access.unavailable'), settingsOf({}, { second: 'on' }));
+    mount();
+    fireEvent.click(screen.getByRole('switch', { name: 'Second admin required' }));
+    type(/^Reason/, 'Two people decide on tax.');
+    press('Turn on');
+    await waitFor(() => expect(screen.queryByLabelText(/^Reason/)).toBeNull());
+    expect(screen.queryByText(/It now waits under/)).toBeNull();
+  });
+
+  it('closes the question when another admin turned the switch meanwhile', async () => {
+    call.mockImplementation((method) =>
+      Promise.resolve(
+        method === 'GET' ? ok(settingsOf({}, { second: 'on' })) : fail(409, 'settings.conflict'),
+      ),
+    );
+    mount();
+    fireEvent.click(screen.getByRole('switch', { name: 'Second admin required' }));
+    type(/^Reason/, 'Two people decide on tax.');
+    press('Turn on');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show it as it is now' }));
+    await waitFor(() => expect(screen.queryByLabelText(/^Reason/)).toBeNull());
+    expect(
+      screen.getByRole('switch', { name: 'Second admin required' }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
   it('cannot be turned on while fewer than two admins count', () => {
     mount(settingsOf({ secondAdmins: 1 }));
     fireEvent.click(screen.getByRole('switch', { name: 'Second admin required' }));
-    expect(screen.getByText('Only 1 admin counts now, and two are needed.')).toBeTruthy();
+    expect(screen.getByText('Only 1 admin counts now. Two are needed.')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn on' }).disabled).toBe(true);
   });
 
@@ -295,10 +333,13 @@ describe('the protected settings', () => {
     answer(ok({}));
     const { unmount } = mount(settingsOf({ proposals: [proposal()] }, { second: 'on' }));
     press('Approve Time to settle a GST difference: 30 days');
-    expect(screen.getByText('Time to settle a GST difference: 14 days to 30 days.')).toBeTruthy();
+    expect(
+      screen.getByText('Time to settle a GST difference: from 14 days to 30 days.'),
+    ).toBeTruthy();
     press('Approve');
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]?.[1]).toBe('settings/admin/tax/proposals/p1/approve');
+    await waitFor(() => expect(document.activeElement?.id).toBe('tax-controls'));
     unmount();
 
     call.mockClear();
@@ -315,6 +356,7 @@ describe('the protected settings', () => {
     press('Withdraw');
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]?.[1]).toBe('settings/admin/tax/proposals/p1/withdraw');
+    await waitFor(() => expect(document.activeElement?.id).toBe('tax-controls'));
   });
 
   it('only shows without the manage key', () => {

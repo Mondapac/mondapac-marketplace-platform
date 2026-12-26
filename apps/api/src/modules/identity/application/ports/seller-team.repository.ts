@@ -1,4 +1,4 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { Role, RoleAssignment, RoleEdit, RoleScope, SeedUpgrade } from '../../domain/role';
 import type { SellerMembership } from '../../domain/seller-membership';
 
@@ -155,6 +155,16 @@ export interface RoleAssignmentRepository {
    * go through memberships (data design 3.9).
    */
   activeHoldersOf(market: MarketContext, roleId: Id<'Role'>): Promise<Id<'Account'>[]>;
+
+  /**
+   * The holders of {@link activeHoldersOf} with the instant each counts from: the later of the
+   * assignment of the role and the last time the account was enabled again (tax section PR 1.1).
+   * Platform roles only.
+   */
+  activeHoldersSince(
+    market: MarketContext,
+    roleId: Id<'Role'>,
+  ): Promise<readonly { readonly accountId: Id<'Account'>; readonly since: Temporal.Instant }[]>;
 
   /**
    * How many holders of this role can sign in (the read of {@link activeHoldersOf}), counting at

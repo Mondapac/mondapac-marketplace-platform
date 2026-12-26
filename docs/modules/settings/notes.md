@@ -554,7 +554,11 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   approve and both must count, so turning it off needs the second admin too. An admin counts when they are an
   active Platform Administrator with a second factor who has held the role for 72 hours
   (`SECOND_ADMIN_WAIT_HOURS`, `identity`'s `settledPlatformAdmins`). A role change is in force before its review;
-  the wait gives the review time to stop an admin who makes a second account.
+  the wait gives the review time to stop an admin who makes a second account. Enabling a disabled account starts
+  the wait again (`identity.accounts.enabled_at`).
+- **Before the switch is turned on for the first time:** 72 hours only delay an admin who means harm: nobody has to
+  approve the grant, and that admin can disable the other one. FE-20261226-tax-key-grant-prior-approval and
+  FE-20261226-tax-second-step-sellers-categories come first (security review of this PR).
 - Facade: `taxDifferenceDays` and `taxSecondAdmin`. Each module reads the rule **before** its unit: a change that
   is already running when the switch turns on ends under the old rule. Accepted, because the switch works from the
   next decision.

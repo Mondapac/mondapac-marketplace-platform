@@ -629,5 +629,6 @@ until then `POST identity/seller/sign-up` with a password and its `ml1_` links w
 ## Admins who count as one of two (tax section PR 1.1, 2026-12-26)
 
 - `settledPlatformAdmins(context)` answers the active Platform Administrators with a second factor who have held the
-  system role for at least `SECOND_ADMIN_WAIT_HOURS` (72). A custom role with the same keys does not count. Only
+  system role for at least `SECOND_ADMIN_WAIT_HOURS` (72); enabling a disabled account
+  starts the wait again (`accounts.enabled_at`). A custom role with the same keys does not count. Only
   `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").

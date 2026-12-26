@@ -45,8 +45,11 @@ export function ReadinessSection({
     setReading(check.id);
     const answer = await callApi<unknown>('GET', check.path);
     setReading(null);
-    if (answer.ok) onRead(check.id, check.countOf(answer.body));
-    else if (answer.failure.status === 401) window.location.assign('/session-ended');
+    if (answer.ok) {
+      onRead(check.id, check.countOf(answer.body));
+      // The button makes room for the link, which takes its focus.
+      setTimeout(() => document.getElementById(`tax-check-link-${check.id}`)?.focus());
+    } else if (answer.failure.status === 401) window.location.assign('/session-ended');
     else onRead(check.id, answer.failure.status === 403 ? 'no-access' : null);
   }
 
@@ -65,7 +68,12 @@ export function ReadinessSection({
               className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line-row px-5 py-4 last:border-b-0"
             >
               <div className="min-w-0 flex-1 basis-60">
-                <h3 className="m-0 text-sm font-medium text-fg">{name}</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="m-0 text-sm font-medium text-fg">{name}</h3>
+                  <Badge tone={known ? (done ? 'success' : 'attention') : 'neutral'}>
+                    {t(known ? (done ? 'state-done' : 'state-open') : 'state-unknown')}
+                  </Badge>
+                </div>
                 <p className="m-0 text-sm text-fg-muted">
                   {known
                     ? t(`${check.id}.${done ? 'done' : 'open'}`, {
@@ -78,11 +86,8 @@ export function ReadinessSection({
                       : t('unread')}
                 </p>
               </div>
-              <Badge tone={known ? (done ? 'success' : 'attention') : 'neutral'}>
-                {t(known ? (done ? 'state-done' : 'state-open') : 'state-unknown')}
-              </Badge>
               {known ? (
-                <LinkButton variant="secondary" href={check.href}>
+                <LinkButton id={`tax-check-link-${check.id}`} variant="secondary" href={check.href}>
                   {t(`${check.id}.link`)}
                 </LinkButton>
               ) : count === null ? (

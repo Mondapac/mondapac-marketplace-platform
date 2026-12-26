@@ -25193,13 +25193,13 @@
     "section": "Settings",
     "threshold": {
       "label": "Seller warning threshold ({currency})",
-      "help": "The yearly sales at which a seller must register for GST. Leave it empty for no warning. Mondapac sales only. No warning is sent yet.",
+      "help": "No warning is sent yet. The yearly sales at which a seller must register for GST; only Mondapac sales are counted. Leave it empty for no warning.",
       "none": "No warning",
       "invalid": "Enter an amount above zero, for example 75000.00, or leave it empty."
     },
     "percent": {
       "label": "Warn from (%)",
-      "help": "The share of the threshold at which the warning starts.",
+      "help": "The share of the threshold at which the warning starts. No warning is sent yet.",
       "invalid": "Enter a whole number from {min} to {max}."
     },
     "period": {
@@ -25225,7 +25225,7 @@
       "on": "On",
       "off": "Off",
       "help-off": "One admin confirms a tax change with a two-step code and a reason.",
-      "help-on": "One admin prepares a tax change and another approves it."
+      "help-on": "One admin prepares a tax change and another approves it. While this is on, a seller's GST details and a category's tax rule cannot be changed."
     },
     "days": {
       "label": "Time to settle a GST difference",
@@ -25246,7 +25246,7 @@
       "withdraw": "Withdraw",
       "withdraw-label": "Withdraw {name}: {to}",
       "withdraw-title": "Withdraw this change?",
-      "withdraw-body": "{name}: {to} will not be put in force. The setting stays as it is.",
+      "withdraw-body": "The change to {name} ({to}) will be dropped. The setting stays as it is.",
       "keep": "Keep",
       "withdrawn": "Change withdrawn."
     },
@@ -25260,7 +25260,7 @@
       "on-rates": "Tax rates: one admin prepares a version and another schedules it.",
       "on-blocked": "A seller's GST details and a category's tax rule cannot be changed while it is on: those pages have no second step yet.",
       "on-counts": "Only Platform Administrators count, from 3 days after they got the role, and only with two-step codes switched on.",
-      "too-few": "{count, plural, =0 {No admin counts yet, and two are needed.} one {Only # admin counts now, and two are needed.} other {# admins count now.}}",
+      "too-few": "{count, plural, =0 {No admin counts now. Two are needed.} one {Only # admin counts now. Two are needed.} other {# admins count now.}}",
       "days": "Days",
       "days-help": "A whole number from 0 to {max}.",
       "days-invalid": "Enter a whole number from 0 to {max}.",
@@ -25279,11 +25279,12 @@
       "done-turn-on": "A second admin is now required.",
       "done-turn-off": "A second admin is no longer required.",
       "done-days": "The time was changed.",
-      "proposed": "Sent for approval. Another admin has to approve it on this page."
+      "proposed": "Sent for approval. Another admin has to approve it on this page.",
+      "waits": "This change is not in force. It now waits under \"Changes that wait\". Try again here, or go back and approve or withdraw it there."
     },
     "approve": {
       "title": "Approve this change?",
-      "change": "{name}: {from} to {to}.",
+      "change": "{name}: from {from} to {to}.",
       "reason": "Reason:",
       "confirm": "Approve",
       "done": "The change is in force."

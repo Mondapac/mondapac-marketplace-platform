@@ -113,7 +113,12 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
         select: { id: true, sellerId: true },
       });
       const standings = await tx.sellersTaxRegistrationStanding.findMany({
-        where: { marketId, periodId: { in: periods.map((period) => period.id) } },
+        // The seller leads the key of the standings, so the read stays an index scan.
+        where: {
+          marketId,
+          sellerId: { in: periods.map((period) => period.sellerId) },
+          periodId: { in: periods.map((period) => period.id) },
+        },
       });
       const periodOf = new Map(periods.map((period) => [period.sellerId, period.id]));
       const rowOf = new Map(standings.map((row) => [row.periodId, row]));
