@@ -32,12 +32,13 @@ export async function referralFigures(
     if (!switched.ok && switched.error.code !== 'promotions.disabled') {
       return err({ code: 'promotions.unavailable' });
     }
+    const points = await deps.invitePoints.now(context);
     const unit = await deps.unitOfWork.run<ReferralFigures, never>(
       market,
       async () => {
         // One after the other: a read-only unit has no transaction, so reads at once would each take a
         // connection of their own.
-        const open = switched.ok && (await invitesOpen(deps, context, switched.value));
+        const open = switched.ok && (await invitesOpen(deps, context, switched.value, points));
         const invited = await reader.countInvites(market, input.window);
         const credits = await reader.sumCredits(market, input);
         const couponUses = await reader.inviteCouponUses(market, input);

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-docs-menu-one-page-per-line",
+  "area": "infra",
+  "title": "Docs menu: every group there, one page per line",
+  "desc": "apps/docs/src/nav/admin-rest.mjs holds a group only when it has a page, and several pages on one line. Every documentation PR adds its group at the same place at the top, so open PRs conflict and run their whole CI again (26 Dec 2026: 2570, 2574, 2579, 2582). List every group of the panel menu in its order, also an empty one that the menu then leaves out, and write one page per line.",
+  "src": "PR 2574",
+  "date": "2026-12-26",
+  "trig": "With the next PR of the documentation site, before more pages are written side by side",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -20,6 +20,9 @@ import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/
 import { DeliveriesMatchingQuery } from '../../src/modules/ordering/application/use-cases/deliveries-matching.use-case';
 import { DeliveriesOverCostCapQuery } from '../../src/modules/ordering/application/use-cases/deliveries-over-cost-cap.use-case';
 import { DeliveryRowLabelsQuery } from '../../src/modules/ordering/application/use-cases/delivery-row-labels.use-case';
+import { OrderLabelsQuery } from '../../src/modules/ordering/application/use-cases/order-labels.use-case';
+import { OrderOfReferenceQuery } from '../../src/modules/ordering/application/use-cases/order-of-reference.use-case';
+import { PrismaOrderLabelsReader } from '../../src/modules/ordering/infrastructure/prisma-order-labels.reader';
 import { SellerOrderReferencesQuery } from '../../src/modules/ordering/application/use-cases/seller-order-references.use-case';
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
@@ -102,7 +105,12 @@ import {
 } from '../support/ordering-fakes';
 import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
-import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import { orderingReportingReadsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
@@ -659,6 +667,60 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await references.execute(system, { sellerOrderIds: [sellerOrderId] })).toEqual(
       err({ code: 'access.denied' }),
     );
+  });
+
+  it('labels orders and seller orders, and finds an order by its reference (payouts and disputes)', async () => {
+    const reads = { unitOfWork: db.unitOfWork, labels: new PrismaOrderLabelsReader(db.service) };
+    const labels = new OrderLabelsQuery(gate, reads);
+    const ofReference = new OrderOfReferenceQuery(gate, reads);
+    const secondId = ids.next<'SellerOrder'>();
+    const { orderId, sellerOrderId } = await paidOrder(ids.next<'Seller'>(), undefined, {
+      pay: false,
+      alter: (order) => ({
+        ...order,
+        total: money(order.total.amount * 2n, currency),
+        sellerOrders: [
+          order.sellerOrders[0]!,
+          { ...order.sellerOrders[0]!, id: secondId, sellerId: ids.next<'Seller'>(), position: 2 },
+        ],
+      }),
+    });
+    const answer = await labels.execute(admin, {
+      orderIds: [orderId, orderId, ids.next<'Order'>()],
+      sellerOrderIds: [sellerOrderId, secondId, ids.next<'SellerOrder'>()],
+    });
+    if (!answer.ok) throw new Error('no labels');
+    const reference = answer.value.orders.get(orderId)!;
+    expect(reference).toMatch(/^MP-.{4}-.{4}$/);
+    expect(answer.value.orders.size).toBe(1);
+    expect([...answer.value.sellerOrders]).toEqual(
+      expect.arrayContaining([
+        [sellerOrderId, { orderId, reference: `${reference}-1` }],
+        [secondId, { orderId, reference: `${reference}-2` }],
+      ]),
+    );
+    expect(answer.value.sellerOrders.size).toBe(2);
+    for (const typed of [reference, `${reference}-1`, `${reference}-2`, reference.toLowerCase()]) {
+      expect(await ofReference.execute(admin, { reference: typed })).toEqual(ok(orderId));
+    }
+    // A part the order does not have names no order.
+    expect(await ofReference.execute(admin, { reference: `${reference}-9` })).toEqual(ok(null));
+    // Another Market sees neither.
+    const other = otherMarketOf(code);
+    const theirs = testCallContext(
+      marketOf(other),
+      testAuthenticatedActor(marketOf(other), {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'order-labels-other',
+    );
+    expect(await ofReference.execute(theirs, { reference })).toEqual(ok(null));
+    expect(
+      await labels.execute(theirs, { orderIds: [orderId], sellerOrderIds: [sellerOrderId] }),
+    ).toEqual(ok({ orders: new Map(), sellerOrders: new Map() }));
   });
 
   it('labels, finds and flags the rows of the Deliveries list for a platform admin only', async () => {

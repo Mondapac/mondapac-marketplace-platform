@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import { AddressFields, type AddressValues } from './address-fields.tsx';
 import { StepActions } from './step-actions.tsx';
+import { STEP_FORM, StepBody } from './step-layout.tsx';
 import { SETUP_ROOT } from './steps.ts';
 import { browserZone, expectedZone, placeOfZone } from './store-time.ts';
 import type { AddressSaved, FormDescriptors, MyFile, ZoneState } from './types.ts';
@@ -219,98 +220,114 @@ export function AddressForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
-      {guard.banner}
+    <form ref={formRef} onSubmit={submit} noValidate className={STEP_FORM}>
       {guard.dialog}
       {leaveDialog}
-      {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
-      <Card title={t('sellers.address.title')}>
-        <AskedField part="address" asked={asked}>
-          {renderAddress('address', address, setAddress, {
-            label: t('sellers.address.search.label'),
-            byHandLabel: t('sellers.address.search.by-hand'),
-          })}
-        </AskedField>
-        <AskedField part="timezone" asked={asked}>
-          {hint === undefined || storeZone === null ? null : choosingZone || zoneError ? (
-            <Select
-              name="timezone"
-              label={t('sellers.address.label.zone')}
-              error={zoneError ? t(zoneError) : undefined}
-              value={storeZone}
-              options={zoneChoices.map((value) => ({ value, label: placeOfZone(value) }))}
+      <StepBody
+        top={
+          <>
+            {guard.banner}
+            {problem?.form ? <ProblemBanner message={t(problem.form.key)} /> : null}
+          </>
+        }
+        aside={
+          <Card title={t('sellers.address.why.title')}>
+            <p className="text-sm text-fg-muted">{t('sellers.address.why.body')}</p>
+          </Card>
+        }
+      >
+        {/* One card for a page this short: it takes the row on a very wide screen too. */}
+        <div className="flex flex-col gap-4 md:gap-5 min-[125rem]:col-span-2">
+          <Card title={t('sellers.address.title')}>
+            <AskedField part="address" asked={asked}>
+              {renderAddress('address', address, setAddress, {
+                label: t('sellers.address.search.label'),
+                byHandLabel: t('sellers.address.search.by-hand'),
+              })}
+            </AskedField>
+            <AskedField part="timezone" asked={asked}>
+              {hint === undefined || storeZone === null ? null : choosingZone || zoneError ? (
+                <Select
+                  name="timezone"
+                  label={t('sellers.address.label.zone')}
+                  error={zoneError ? t(zoneError) : undefined}
+                  value={storeZone}
+                  options={zoneChoices.map((value) => ({ value, label: placeOfZone(value) }))}
+                  onChange={(event) => {
+                    setZone(event.target.value);
+                    clear('timezone');
+                  }}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <p className="text-fg">
+                    {t('sellers.address.result.zone', { place: placeOfZone(storeZone) })}
+                  </p>
+                  {zoneChoices.length > 1 ? (
+                    <button
+                      type="button"
+                      className="min-h-(--mp-size-control-sm) font-medium text-link underline-offset-2 hover:underline"
+                      onClick={() => setChoosingZone(true)}
+                    >
+                      {t('sellers.address.change-zone')}
+                      <span className="sr-only"> {t('sellers.address.label.zone')}</span>
+                    </button>
+                  ) : null}
+                </div>
+              )}
+              {hint === undefined || storeZone === null ? null : (
+                <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
+              )}
+              {zoneAsked && hint !== undefined && zoneChoices.length <= 1 ? (
+                <p className="text-sm text-fg">{t('sellers.asked.zone-follows')}</p>
+              ) : null}
+            </AskedField>
+            {result?.outside && current === savedAs ? (
+              <Banner tone="attention" title={t('sellers.address.outside-title')}>
+                {t('sellers.address.outside-body')}
+              </Banner>
+            ) : null}
+            {unresolved && current === savedAs ? (
+              <Banner tone="attention" title={t('sellers.address.unresolved-title')}>
+                {t('sellers.address.unresolved-body')}
+              </Banner>
+            ) : null}
+            {result && !result.outside && result.timezone && current === savedAs ? (
+              <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
+            ) : null}
+            {areaAnswer === 'open' ? (
+              <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
+            ) : null}
+            {areaAnswer === 'not-yet' ? (
+              <Banner tone="attention" title={t('sellers.address.outside-title')}>
+                {t('sellers.address.outside-before-save')}
+              </Banner>
+            ) : null}
+          </Card>
+          <AskedField part="registered-address" asked={asked}>
+            <CheckboxRow
+              label={t('sellers.address.different')}
+              touch
+              checked={differs}
               onChange={(event) => {
-                setZone(event.target.value);
-                clear('timezone');
+                setDiffers(event.target.checked);
+                markFilling('registeredAddress', false);
+                unpicked.current.delete('registeredAddress');
+                setHeld(null);
+                clear(...fields.map((field) => `registeredAddress.${field.key}`));
               }}
             />
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-3">
-              <p className="text-fg">
-                {t('sellers.address.result.zone', { place: placeOfZone(storeZone) })}
-              </p>
-              {zoneChoices.length > 1 ? (
-                <button
-                  type="button"
-                  className="min-h-(--mp-size-control-sm) font-medium text-link underline-offset-2 hover:underline"
-                  onClick={() => setChoosingZone(true)}
-                >
-                  {t('sellers.address.change-zone')}
-                </button>
-              ) : null}
-            </div>
-          )}
-          {hint === undefined || storeZone === null ? null : (
-            <p className="text-sm text-fg-muted">{t('sellers.address.help.zone')}</p>
-          )}
-          {zoneAsked && hint !== undefined && zoneChoices.length <= 1 ? (
-            <p className="text-sm text-fg">{t('sellers.asked.zone-follows')}</p>
-          ) : null}
-        </AskedField>
-        {result?.outside && current === savedAs ? (
-          <Banner tone="attention" title={t('sellers.address.outside-title')}>
-            {t('sellers.address.outside-body')}
-          </Banner>
-        ) : null}
-        {unresolved && current === savedAs ? (
-          <Banner tone="attention" title={t('sellers.address.unresolved-title')}>
-            {t('sellers.address.unresolved-body')}
-          </Banner>
-        ) : null}
-        {result && !result.outside && result.timezone && current === savedAs ? (
-          <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
-        ) : null}
-        {areaAnswer === 'open' ? (
-          <Banner tone="success">{t('sellers.address.result.in-area')}</Banner>
-        ) : null}
-        {areaAnswer === 'not-yet' ? (
-          <Banner tone="attention" title={t('sellers.address.outside-title')}>
-            {t('sellers.address.outside-before-save')}
-          </Banner>
-        ) : null}
-      </Card>
-      <AskedField part="registered-address" asked={asked}>
-        <CheckboxRow
-          label={t('sellers.address.different')}
-          touch
-          checked={differs}
-          onChange={(event) => {
-            setDiffers(event.target.checked);
-            markFilling('registeredAddress', false);
-            unpicked.current.delete('registeredAddress');
-            setHeld(null);
-            clear(...fields.map((field) => `registeredAddress.${field.key}`));
-          }}
-        />
-        {differs ? (
-          <Card title={t('sellers.address.registered-title')}>
-            {renderAddress('registeredAddress', registered, setRegistered, {
-              label: t('sellers.address.search.registered-label'),
-              byHandLabel: t('sellers.address.search.registered-by-hand'),
-            })}
-          </Card>
-        ) : null}
-      </AskedField>
+            {differs ? (
+              <Card title={t('sellers.address.registered-title')}>
+                {renderAddress('registeredAddress', registered, setRegistered, {
+                  label: t('sellers.address.search.registered-label'),
+                  byHandLabel: t('sellers.address.search.registered-by-hand'),
+                })}
+              </Card>
+            ) : null}
+          </AskedField>
+        </div>
+      </StepBody>
       <StepActions step="address" fixing={fixing} pending={pending} waiting={filling.size > 0} />
     </form>
   );

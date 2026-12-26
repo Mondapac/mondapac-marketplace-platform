@@ -11,7 +11,7 @@ import { formatMinor } from '../wallet/money.ts';
 import type { ProgramField, SideForm } from './program-form.ts';
 import type { Side } from './types.ts';
 
-/** What one side gets: store credit, a coupon or both. */
+/** What one side gets: store credit, a coupon, points or several. */
 export function SideCard({
   side,
   value,
@@ -161,6 +161,29 @@ export function SideCard({
             />
           </div>
         </>
+      ) : null}
+      <SwitchRow
+        label={t('points.on')}
+        help={t('points.help')}
+        checked={value.points}
+        changed={saved !== null && saved.points !== value.points}
+        onCheckedChange={(points) => onChange({ points }, side, `${side}.points`)}
+      />
+      {value.points ? (
+        <TextField
+          label={t('points.count')}
+          help={t('points.count-help')}
+          inputMode="numeric"
+          autoComplete="off"
+          dir="ltr"
+          maxLength={7}
+          value={value.pointsCount}
+          error={errorOf(`${side}.points`)}
+          onBlur={() => onTouched(`${side}.points`)}
+          onChange={(event) =>
+            onChange({ pointsCount: event.target.value }, side, `${side}.points`)
+          }
+        />
       ) : null}
       {reward === undefined ? null : (
         <p role="alert" className="text-sm text-critical-fg">

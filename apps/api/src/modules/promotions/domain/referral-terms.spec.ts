@@ -3,6 +3,7 @@ import type { ReferralRules } from './promotion';
 import {
   cappedReward,
   monthStart,
+  pointsWorth,
   readReferralTerms,
   referralCost,
   type ReferralTermsDraft,
@@ -16,6 +17,8 @@ const limits: ReferralRules = {
   codeLength: 12,
   alphabet: 'ABC',
 };
+/** 500 points are worth 5.00. */
+const PRICE = { points: 500, amountMinor: 500n };
 const body = (extra: Record<string, unknown> = {}) => ({
   enabled: true,
   testMode: false,
@@ -28,11 +31,11 @@ const body = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 const problems = (extra: Record<string, unknown>) => {
-  const read = readReferralTerms(body(extra), limits);
+  const read = readReferralTerms(body(extra), limits, PRICE);
   return read.ok ? [] : read.fields.map((one) => `${one.path}:${one.code}`);
 };
 const draft = (extra: Record<string, unknown> = {}): ReferralTermsDraft => {
-  const read = readReferralTerms(body(extra), limits);
+  const read = readReferralTerms(body(extra), limits, PRICE);
   if (!read.ok) throw new Error(JSON.stringify(read.fields));
   return read.value;
 };
@@ -46,10 +49,11 @@ describe('the terms of the buyer referral reward', () => {
       qualifyWithinDays: 30,
       maxRewardedPerReferrer: 10,
       monthlyBudgetMinor: 100000n,
-      referrer: { creditMinor: 1000n, coupon: null },
+      referrer: { creditMinor: 1000n, coupon: null, points: null },
       referee: {
         creditMinor: null,
         coupon: { promotionId: PROMOTION, amountMinor: 1000n, days: 30 },
+        points: null,
       },
     });
   });
@@ -86,7 +90,7 @@ describe('the terms of the buyer referral reward', () => {
       'referrer:unknown-field',
     ]);
     expect(problems({ referrer: null })).toEqual(['referrer:type']);
-    expect(readReferralTerms(null, limits).ok).toBe(false);
+    expect(readReferralTerms(null, limits, PRICE).ok).toBe(false);
   });
 
   it('wants a budget that pays at least one friend', () => {
@@ -96,15 +100,56 @@ describe('the terms of the buyer referral reward', () => {
     expect(problems({ monthlyBudgetMinor: '2000' })).toEqual([]);
   });
 
-  it('cuts a reward to a cap that was lowered since, the credit first', () => {
+  it('counts points with what they are worth, rounded up, against the cap and the budget', () => {
+    const referrer = { creditMinor: '1000', points: 1000 };
+    expect(draft({ referrer }).referrer).toEqual({
+      creditMinor: 1000n,
+      coupon: null,
+      points: { count: 1000, worthMinor: 1000n },
+    });
+    expect(problems({ referrer: { ...referrer, points: 1001 } })).toEqual(['referrer:too-much']);
+    expect(problems({ referrer, monthlyBudgetMinor: '2999' })).toEqual([
+      'monthlyBudgetMinor:below-one-reward',
+    ]);
+    // A third of a cent is a cent.
+    expect(pointsWorth(1, { points: 300, amountMinor: 100n })).toBe(1n);
+    for (const points of [0, 1.5, '500']) {
+      expect(problems({ referee: { points } })).toEqual(['referee.points:value']);
+    }
+    expect(problems({ referee: { points: 1_000_001 } })).toEqual(['referee.points:too-much']);
+  });
+
+  it('takes no points that have no price', () => {
+    const read = readReferralTerms(body({ referee: { points: 500 } }), limits, null);
+    expect(read).toEqual({ ok: false, fields: [{ path: 'referee.points', code: 'no-price' }] });
+    expect(readReferralTerms(body(), limits, null).ok).toBe(true);
+  });
+
+  it('cuts a reward to a cap that was lowered since, the points first and the credit last', () => {
     const { coupon } = draft().referee;
-    const reward = { creditMinor: 1000n, coupon };
-    expect(cappedReward(reward, 2000n)).toEqual(reward);
-    expect(cappedReward(reward, 1500n)).toEqual({
+    const reward = { creditMinor: 1000n, coupon, points: { count: 500, worthMinor: 500n } };
+    const cut = (most: bigint) => cappedReward(reward, most, null);
+    expect(cut(2500n)).toEqual(reward);
+    expect(cut(2100n)).toEqual({ ...reward, points: { count: 100, worthMinor: 100n } });
+    expect(cut(2000n)).toEqual({ ...reward, points: null });
+    expect(cut(1500n)).toEqual({
       creditMinor: 1000n,
       coupon: { ...coupon, amountMinor: 500n },
+      points: null,
     });
-    expect(cappedReward(reward, 800n)).toEqual({ creditMinor: 800n, coupon: null });
+    expect(cut(800n)).toEqual({ creditMinor: 800n, coupon: null, points: null });
+  });
+
+  it('keeps points in the cap also when they are worth more than at publishing', () => {
+    const reward = { creditMinor: null, coupon: null, points: { count: 1500, worthMinor: 1500n } };
+    const dearer = { points: 300, amountMinor: 700n };
+    const cut = cappedReward(reward, 2000n, dearer).points!;
+    expect(cut).toEqual({ count: 857, worthMinor: 2000n });
+    expect(pointsWorth(cut.count, dearer)).toBeLessThanOrEqual(2000n);
+    expect(cappedReward(reward, 2000n, { points: 500, amountMinor: 100n }).points).toEqual({
+      count: 1500,
+      worthMinor: 300n,
+    });
   });
 });
 
@@ -123,6 +168,22 @@ describe('the cost check', () => {
       totalMinor: 2800n,
       friendsAMonth: 50n,
       payback: { orderMinor: 8000n, keptMinor: 1038n, orders: 3n },
+    });
+  });
+
+  it('names the points of each side, so that no reward is left out of the total', () => {
+    const terms = draft({
+      referrer: { points: 500 },
+      referee: { creditMinor: '100', points: 200 },
+    });
+    expect(referralCost(terms, 0n, margin, 1500)).toMatchObject({
+      lines: [
+        { kind: 'REFERRER_POINTS', amountMinor: 500n },
+        { kind: 'REFEREE_CREDIT', amountMinor: 100n },
+        { kind: 'REFEREE_POINTS', amountMinor: 200n },
+      ],
+      totalMinor: 800n,
+      friendsAMonth: 125n,
     });
   });
 

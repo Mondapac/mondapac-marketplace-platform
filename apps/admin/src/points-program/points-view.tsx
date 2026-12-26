@@ -21,6 +21,9 @@ import { isOutdated, pointsProblemOf, type PointsProblem } from './commands.ts';
 import { ActivitiesCard } from './activities-card.tsx';
 import { CostCard } from './cost-card.tsx';
 import { HistoryPanel } from './history-panel.tsx';
+import { PointsSections } from './points-sections.tsx';
+import { LiabilityBanner } from './report/liability-banner.tsx';
+import type { PointsLiability } from './report/types.ts';
 import { NameCard } from './name-card.tsx';
 import {
   inOrder,
@@ -57,12 +60,17 @@ const PANEL_ID = 'points-program-panel';
 export function PointsView({
   initialTab,
   initial,
+  liability = null,
+  permissionKeys = [],
   publisher,
   csrfToken,
   zone,
 }: {
   readonly initialTab: PointsTab;
   readonly initial: PointsProgram;
+  /** What is owed in points, for its warning; null when it could not be read. */
+  readonly liability?: PointsLiability | null;
+  readonly permissionKeys?: readonly string[];
   readonly publisher: boolean;
   readonly csrfToken: string;
   /** The IANA zone the page shows its times in (ADR-0005). */
@@ -89,6 +97,8 @@ export function PointsView({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} />
+      <PointsSections active="program" permissionKeys={permissionKeys} />
+      {liability === null ? null : <LiabilityBanner report={liability} link />}
       {program.enabled && program.taxConfirmed ? null : (
         <Banner tone="info">
           {t(program.taxConfirmed ? 'off' : 'tax')}

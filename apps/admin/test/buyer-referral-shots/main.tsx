@@ -20,8 +20,9 @@ const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')
 const REFERRER: RewardTerms = {
   creditMinor: '1000',
   coupon: { promotionId: id(91), amountMinor: '500', days: 60 },
+  points: 500,
 };
-const REFEREE: RewardTerms = { creditMinor: '1000', coupon: null };
+const REFEREE: RewardTerms = { creditMinor: '1000', coupon: null, points: null };
 const TERMS: Terms = {
   id: id(1),
   version: 3,
@@ -51,11 +52,12 @@ const COST: CostCheck = {
     lines: [
       { kind: 'REFERRER_CREDIT', amountMinor: '1000' },
       { kind: 'REFERRER_COUPON', amountMinor: '500' },
+      { kind: 'REFERRER_POINTS', amountMinor: '500' },
       { kind: 'REFEREE_CREDIT', amountMinor: '1000' },
       { kind: 'FIRST_ORDER_DISCOUNT', amountMinor: '1000' },
     ],
-    totalMinor: '3500',
-    friendsAMonth: 20,
+    totalMinor: '4000',
+    friendsAMonth: 16,
     payback: { orderMinor: '6000', keptMinor: '603', orders: 6 },
   },
   usedInMonthMinor: '12500',

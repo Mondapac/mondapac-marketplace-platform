@@ -47,6 +47,7 @@ import { decimalOf } from './admin-payout-list-flow';
 import type { DisputeFailure as BaseDisputeFailure, DisputeRowView } from './dispute-flow';
 import type { AdminDisputeListReader } from './ports/admin-dispute-list.reader';
 import type { DisputeRepository, SellerOrderRef } from './ports/dispute.repository';
+import type { OrderLabels } from './ports/order-labels';
 import type { SellerNames } from './ports/seller-names';
 import type { StoreNameSearch } from './ports/store-name-search';
 
@@ -66,6 +67,8 @@ export interface AdminDisputeListDependencies {
   readonly list: AdminDisputeListReader;
   /** The seller orders of the cases on a page (the ledger's own rows). */
   readonly disputes: Pick<DisputeRepository, 'sellerOrdersOfOrders'>;
+  /** Ordering's references: the name of each case, and the search by one. */
+  readonly orderLabels: OrderLabels;
   readonly sellerNames: SellerNames;
   readonly storeSearch: StoreNameSearch;
   /** One probe per key of {@link DISPUTE_ROW_RULES}: the gate says which ones the caller holds. */
@@ -116,7 +119,7 @@ export interface DisputeListInput {
   readonly status?: unknown;
   /** withdrawn, inquiry, reinstated or none. */
   readonly money?: unknown;
-  /** A dispute id or an order id, exact. */
+  /** A dispute id or an order id, exact, or an order reference as people type it. */
   readonly q?: unknown;
   /** A part of the store name, 2 to 80 characters. */
   readonly search?: unknown;
@@ -160,6 +163,9 @@ export interface AdminDisputeListPage {
   readonly searchCapped: boolean;
 }
 
+/** The shape of an order reference (`MP-7K3D-9QXA-2`, `7k3d 9qxa`); ordering reads it. */
+const ORDER_REFERENCE = /^(?:MP[\s-]*)?[0-9A-Z]{4}[\s-]?[0-9A-Z]{4}(?:[\s-]+[1-9][0-9]{0,2})?$/i;
+
 const AMOUNT = /^[0-9]{1,15}$/;
 
 /** A cursor is `<opened-at ms>.<dispute id>`, the cursor the older panel already holds. */
@@ -185,8 +191,10 @@ type Paging =
     };
 
 export interface DisputeSelector {
-  /** The filter without the seller part; `orderIds` is resolved in the read unit. */
+  /** The filter without the seller and reference parts; `orderIds` is resolved for the read. */
   readonly filter: DisputeListFilter;
+  /** An order reference typed in `q`: ordering says which order it is. */
+  readonly orderReference: string | null;
   readonly sellerId: Id<'Seller'> | null;
   readonly search: string | null;
 }
@@ -220,7 +228,9 @@ export function parseDisputeSelector(input: DisputeListInput, fields: Fields): D
     return null;
   };
   // Matched, never echoed or logged.
-  const caseOrOrderId = id<'Dispute'>('q', input.q);
+  const typed = typeof input.q === 'string' ? input.q.trim() : '';
+  const orderReference = ORDER_REFERENCE.test(typed) ? typed : null;
+  const caseOrOrderId = orderReference === null ? id<'Dispute'>('q', input.q) : null;
   const sellerId = id<'Seller'>('sellerId', input.sellerId);
   let search: string | null = null;
   if (input.search !== undefined && input.search !== '') {
@@ -272,6 +282,7 @@ export function parseDisputeSelector(input: DisputeListInput, fields: Fields): D
       maxAmount,
       orderIds: null,
     },
+    orderReference,
     sellerId,
     search,
   };
@@ -386,6 +397,51 @@ async function resolveSellers(
 }
 
 /**
+ * The order of a typed reference, before the read unit: undefined when none was typed, null when no
+ * order of the Market has it (the list is then empty). It fails closed like the store search: a
+ * failed lookup, or an admin who may not see orders, is refused, never answered with other cases.
+ * The reference is never logged.
+ */
+async function resolveReference(
+  deps: AdminDisputeListDependencies,
+  context: CallContext,
+  { orderReference }: DisputeSelector,
+): Promise<Result<Id<'Order'> | null | undefined, DisputeListFailure>> {
+  if (orderReference === null) return ok(undefined);
+  try {
+    const found = await deps.orderLabels.orderOf(context, orderReference);
+    switch (found.kind) {
+      case 'found':
+        return ok(found.orderId);
+      case 'unknown':
+        return ok(null);
+      case 'not-reference':
+        return err({ code: 'validation.failed', fields: [{ path: 'q', code: 'format' }] });
+      case 'not-allowed':
+        return err({ code: 'validation.failed', fields: [{ path: 'q', code: 'not-allowed' }] });
+    }
+  } catch {
+    logger.warn({
+      msg: 'commission-payouts.admin-dispute-reference.lookup-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return err({ code: 'commission-payouts.search-unavailable' });
+  }
+}
+
+/** The filter narrowed to the order of a typed reference; an unknown one matches nothing. */
+function withReference(
+  filter: DisputeListFilter,
+  orderId: Id<'Order'> | null | undefined,
+): DisputeListFilter {
+  if (orderId === undefined) return filter;
+  const matches =
+    orderId !== null && (filter.orderIds === null || filter.orderIds.includes(orderId));
+  return { ...filter, orderIds: matches ? [orderId] : [] };
+}
+
+/**
  * The filter with the seller part as the Market's disputed orders of those sellers. More than
  * DISPUTE_SELLER_ORDERS_MAX of them is refused as too broad (on `search` when a search was given).
  */
@@ -442,9 +498,11 @@ const rowOf = (
   c: DisputeCase,
   sellers: readonly Id<'Seller'>[],
   names: ReadonlyMap<Id<'Seller'>, string | null>,
+  orderReference: string | null,
 ): DisputeRowView & { readonly updatedAt: Temporal.Instant } => ({
   disputeId: c.disputeId,
   orderId: c.orderId,
+  orderReference,
   sellers: sellers.map((sellerId) => ({ sellerId, storeName: names.get(sellerId) ?? null })),
   reason: c.reason,
   moneyState: moneyStateOf(c),
@@ -482,6 +540,8 @@ export async function listAdminDisputes(
   const { sort, paging } = parsed.value;
   const sellers = await resolveSellers(deps, context, parsed.value);
   if (!sellers.ok) return sellers;
+  const reference = await resolveReference(deps, context, parsed.value);
+  if (!reference.ok) return reference;
 
   const read = await deps.unitOfWork.run<
     {
@@ -503,7 +563,7 @@ export async function listAdminDisputes(
         parsed.value.search !== null,
       );
       if (!withSellers.ok) return withSellers;
-      const filter = withSellers.value;
+      const filter = withReference(withSellers.value, reference.value);
       const counts = await deps.list.countByBucket(context.market);
       let cases: readonly DisputeCase[];
       let total: number | null = null;
@@ -543,14 +603,15 @@ export async function listAdminDisputes(
   );
   if (!read.ok) return read;
   const { cases, refs } = read.value;
-  const [names, granted] = await Promise.all([
+  const [names, labels, granted] = await Promise.all([
     storeNamesOf(deps, context, refs),
+    deps.orderLabels.labelsOf(context, { orderIds: cases.map((c) => c.orderId) }),
     cases.length === 0 ? Promise.resolve(new Set<string>()) : heldKeys(context, deps.probes),
   ]);
   const byOrder = sellersByOrder(refs);
   return ok({
     disputes: cases.map((c) => ({
-      ...rowOf(c, byOrder.get(c.orderId) ?? [], names),
+      ...rowOf(c, byOrder.get(c.orderId) ?? [], names, labels.orders.get(c.orderId) ?? null),
       actions: rowActions(c, DISPUTE_ROW_RULES, granted) as DisputeRowAction[],
     })),
     counts: disputeViewCounts(read.value.counts),
@@ -596,7 +657,16 @@ const EXPORT_KEYS = new Set([
 ]);
 
 const HEADERS: Readonly<Record<DisputeExportColumn | 'base', readonly string[]>> = {
-  base: ['Dispute ID', 'Order ID', 'Sellers', 'Stage', 'Amount', 'Currency', 'Opened (UTC)'],
+  base: [
+    'Dispute ID',
+    'Order ID',
+    'Order reference',
+    'Sellers',
+    'Stage',
+    'Amount',
+    'Currency',
+    'Opened (UTC)',
+  ],
   reason: ['Reason'],
   'stripe-status': ['Bank status'],
   money: ['Money'],
@@ -699,6 +769,8 @@ export async function exportAdminDisputes(
     if (sellers.value.capped) {
       return err({ code: 'validation.failed', fields: [{ path: 'search', code: 'too-broad' }] });
     }
+    const reference = await resolveReference(deps, context, selector);
+    if (!reference.ok) return reference;
     const picked = await deps.unitOfWork.run<
       { readonly found: readonly Id<'Dispute'>[]; readonly total: number },
       DisputeListFailure
@@ -713,7 +785,7 @@ export async function exportAdminDisputes(
           selector.search !== null,
         );
         if (!withSellers.ok) return withSellers;
-        const filter = withSellers.value;
+        const filter = withReference(withSellers.value, reference.value);
         const found = await deps.list.idsPage(market, filter, sort, LIST_EXPORT_MAX_ROWS + 1);
         if (found.length <= LIST_EXPORT_MAX_ROWS) return ok({ found, total: found.length });
         return ok({ found, total: await deps.list.count(market, filter) });
@@ -769,13 +841,17 @@ async function* exportRows(
       const found = byId.get(id);
       return found === undefined ? [] : [found];
     });
-    const names = await storeNamesOf(deps, context, read.value.refs);
+    const [names, labels] = await Promise.all([
+      storeNamesOf(deps, context, read.value.refs),
+      deps.orderLabels.labelsOf(context, { orderIds: cases.map((c) => c.orderId) }),
+    ]);
     const byOrder = sellersByOrder(read.value.refs);
     yield cases.map((c) => {
       const sellers = byOrder.get(c.orderId) ?? [];
       return [
         c.disputeId,
         c.orderId,
+        labels.orders.get(c.orderId) ?? '',
         sellers.map((id) => names.get(id) ?? `Seller ${id}`).join('; '),
         BUCKET_LABELS[c.bucket],
         decimalOf(c.amount.amount, c.amount.currency),

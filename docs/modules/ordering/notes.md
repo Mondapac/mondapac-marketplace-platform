@@ -154,3 +154,11 @@ each the number on that chip of the Orders list. The chip and the count share on
   could not hold it. A Market's `lineDiscountCapBps` keeps orders far from this (check the cap
   against the highest rate when a Market is set up). A part refund of a line at 4 cents a unit or less can still miss by a cent through rounding: FE-20261226-refund-unit-tax-above-gross.
 - For reporting, each line of the sale and refund facts says how much of the discount Mondapac paid (`platformDiscount`), 0 when the order's rule is `reduces`.
+
+## Order labels for modules that store ids only (accounting PR 0.2, 2026-12-26)
+
+`ORDERING_ORDER_LABELS_FACADE` answers two questions of an admin page outside ordering: the references of up to 500
+orders and 500 seller orders (`orderLabels`), and the order of a typed reference (`orderOfReference`, null when the Market
+has none; a seller part must exist on the order). Key `ordering.order.view`, platform admins only, the caller's Market
+only. The first user is commission-payouts, which gets it late-bound because ordering imports that module. The typed text
+is never logged.

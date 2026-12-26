@@ -331,7 +331,8 @@ ledger; the database refuses, at commit, one without the other or with other poi
   refuses instead (`loyalty.correction-limit`).
 - The audit row holds the numbers and the reason, never the note. The note goes when the buyer is erased; that of
   a request stays with the request, where everybody who may read System requests sees it: the page asks for no
-  personal data in it (FE-20261226-points-correction-request-note).
+  personal data in it (FE-20261226-points-correction-request-note); the two-step proof of a filed
+  correction is in no audit row yet (FE-20261226-points-correction-filed-proof-audit).
 
 **What is owed** (`GET loyalty/admin/liability`): the usable points of open accounts plus the points of rewards
 that are still being made (HELD). Waiting points can still be sent back, so they stand apart, and so does what
@@ -349,6 +350,13 @@ usable points (docs/modules/customers/notes.md).
 Before `loyalty.enabled`: FE-20261226-points-correction-own-request-reject (an admin can reject, though never
 approve, a request about their own points).
 
+In the admin panel (second PR of 6.6): Points program has three pages, Program, Members and Report, in one
+row of tabs; an admin with `loyalty.member.view` alone starts at Members. A correction is made on the page of
+the member. The dialog works out from `limits` whether it goes to a second admin and says so before it is sent;
+the server decides. One press keeps its `requestKey` until what is asked changes. On Customers the points are a
+column to choose (not shown at first, because the eight others just fit 1280 px), a filter, two columns of the
+file and a tile. `/points-program/report` warns from the level on, and so does the program page.
+
 Not here: points that end soon and members by level (6.7 and 6.9).
 
 ## The end of unused points (PR 6.7)
@@ -358,7 +366,7 @@ many months after the last purchase, in the Market's zone. All usable points end
 row, and the account goes on.
 
 - **What starts the months again** (`accounts.active_at`): any paid order, also one that earns nothing, one
-  paid while the program is off and one refunded later; and points an admin gives by hand. Points taken by
+  paid while the program is off and one refunded later; points an admin gives by hand; and points for an invite. Points taken by
   hand, a redemption and points that come back from one do not. Without a value the account counts from
   `created_at`.
 - **`loyalty.end-unused-points`** (every hour) writes `accounts.ends_at` when 30 days are left, and takes the
@@ -386,6 +394,31 @@ row, and the account goes on.
   is true after it until the points are taken.
 - For PR 6.9: "points that end within 30 days" are the accounts with `ends_at`.
 
+## Points for an invite (PR 6.7, part 2)
+
+The buyer referral reward can give points to either side. Promotions decides who earned them and pays for
+them out of the invites' budget (docs/modules/promotions/notes.md, "The buyer referral reward"); loyalty
+prices them and gives them.
+
+- **The price.** `LOYALTY_INVITES_FACADE.pointsNow` answers whether the program is open, the name of the points
+  and what they are worth: the points and money of the reward with the most money for its points, as in "What
+  is owed". Null while no such reward is in force.
+- **Giving.** `loyalty.give-points-for-invite` hears `promotions.referral-points-earned.v1` and writes PENDING and
+  FINAL at once, source kind INVITE, the referral as source and the side as step (0 who invited, 1 the friend).
+  They are usable at once, because promotions waits until the friend's order can no longer be returned, and
+  nothing takes them back. A repeated event finds the side's entries and does nothing.
+- They were promised, so they are given also when the program was turned off between the reward and the event. A
+  closed account gets nothing.
+- They start the months of "The end of unused points" again, like points an admin gives by hand, for all points
+  of the buyer: nobody gets points that end tomorrow.
+- **While an admin has stopped the rewards** (the stop of PR 6.3) invites still promise and give points, as
+  purchases do: they can be used once the stop is over. A stop that lasts is a reason to turn the invites off.
+- They are not in the monthly points budget nor the most a buyer gets for activities: the invites have a budget
+  and a cap of their own.
+- The member page of the panel reads them in the field `invite` of an entry (`referrer` or `friend`).
+- An event that is dead leaves a row in `promotions.referral_points` without entries here
+  (FE-20261226-referral-points-not-given-check).
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -393,6 +426,11 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.7, part 2: migration `referral_points` (promotions and loyalty), then API and worker together, then the admin
+panel and the site, before a program with points is published: an older worker does not know the event, and an
+older node cannot read such a program. `down.sql` refuses once points were promised or given; from then on never
+roll the code back past it.
 
 PR 6.7: migration `loyalty_points_end`, then API and worker together, then the site. Keep the program off until
 every node runs it: an older one does not remember a purchase. `down.sql` refuses while

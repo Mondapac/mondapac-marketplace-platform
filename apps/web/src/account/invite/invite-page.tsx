@@ -21,7 +21,9 @@ import { InviteShare } from './invite-share.tsx';
 function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: MyInvites }) {
   const t = useTranslations('account.invite');
   const within = useTranslations('invite.friend');
-  const { moneyOf, rewardOf, couponTermsOf } = useInviteWords();
+  const { moneyOf, rewardOf, couponTermsOf, pointsWhereOf } = useInviteWords();
+  // Once, also when both sides get points.
+  const pointsWhere = pointsWhereOf(friend.reward) || pointsWhereOf(mine);
   const sides = [
     { key: 'friend-gets', reward: friend.reward },
     { key: 'you-get', reward: mine },
@@ -35,7 +37,7 @@ function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: M
             <dt>{t(key)}</dt>
             <dd>
               <b>{rewardOf(reward)}</b>
-              {reward.coupon === null ? null : <span>{couponTermsOf(reward)}</span>}
+              {couponTermsOf(reward) === '' ? null : <span>{couponTermsOf(reward)}</span>}
             </dd>
           </div>
         ))}
@@ -50,6 +52,7 @@ function Terms({ invites: { mine, friend, maxRewarded } }: { readonly invites: M
         </li>
         <li>{t('rule-max', { count: maxRewarded })}</li>
         <li>{t('rule-check')}</li>
+        {pointsWhere === '' ? null : <li>{pointsWhere}</li>}
       </ul>
     </section>
   );
@@ -140,7 +143,7 @@ function CodeBox({ onJoined }: { readonly onJoined: () => Promise<void> }) {
 export function InvitePage() {
   const t = useTranslations('account.invite');
   const title = useTranslations('account.titles')('invite');
-  const { moneyOf } = useInviteWords();
+  const { worthOf } = useInviteWords();
   const mine = useMyInvites();
   const received = useReceived();
   const [joined, setJoined] = useState(false);
@@ -157,6 +160,8 @@ export function InvitePage() {
   }
   const invites = mine.state.kind === 'ok' ? mine.state.value : null;
   const got = received.state.kind === 'ok' ? received.state.value : null;
+  const givesPoints =
+    invites !== null && (invites.mine.points !== null || invites.friend.reward.points !== null);
   const isFull = invites !== null && invites.rewarded >= invites.maxRewarded;
   const card = got?.invite ? <ReceivedCard invite={got.invite} focus={joined} /> : null;
   // One that asks for something stands first; one that is over stands after the buyer's own link.
@@ -191,9 +196,10 @@ export function InvitePage() {
         <>
           <section className="ac-card" aria-labelledby="ivp-h">
             <h2 id="ivp-h" className="ivp-give" tabIndex={-1}>
-              {t('give-get', {
-                give: moneyOf(invites.friend.reward.total),
-                get: moneyOf(invites.mine.total),
+              {/* "Give 500 points" would read as points of the buyer's own. */}
+              {t(givesPoints ? 'give-get-points' : 'give-get', {
+                give: worthOf(invites.friend.reward),
+                get: worthOf(invites.mine),
               })}
             </h2>
             {isFull ? (

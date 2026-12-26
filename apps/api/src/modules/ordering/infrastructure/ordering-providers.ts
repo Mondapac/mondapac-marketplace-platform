@@ -7,6 +7,11 @@ import {
   COURIER_DELIVERY_FACTS_READER,
   type CourierDeliveryFactsReader,
 } from '../application/ports/courier-delivery-facts.reader';
+import {
+  ORDER_LABELS_READER,
+  type OrderLabelsReader,
+} from '../application/ports/order-labels.reader';
+import { PrismaOrderLabelsReader } from './prisma-order-labels.reader';
 import { PrismaCourierDeliveryFactsReader } from './prisma-courier-delivery-facts.reader';
 import {
   REPORTING_CHANGES_READER,
@@ -255,6 +260,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DeliveryReportReader =>
       new PrismaDeliveryReportReader(prisma),
+  },
+  {
+    provide: ORDER_LABELS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OrderLabelsReader => new PrismaOrderLabelsReader(prisma),
   },
   {
     provide: COURIER_DELIVERY_FACTS_READER,
