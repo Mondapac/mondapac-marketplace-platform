@@ -526,12 +526,7 @@
   "(shell)/settings/food-data": ["food-data-settings"],
   "(shell)/settings/languages": ["identity.role", "languages"],
   "(shell)/settings/ai-gateway": ["ai-gateway", "setting-history"],
-  "(shell)/settings/promotions": [
-    "confirm-remove",
-    "customers.seller-picker",
-    "promotions.unavailable",
-    "promotionsSettings"
-  ],
+  "(shell)/settings/promotions": ["promotions.unavailable", "promotionsSettings"],
   "(shell)/certificates/issuers": ["certificates.issuers"],
   "(shell)/customers/[accountId]": [
     "account-deletion.buyer",
@@ -626,6 +621,12 @@
   "(shell)/settings/review-policy": ["certificates.types.only-approver", "system-requests"],
   "(shell)/settings/service-areas": ["serviceAreas"],
   "(shell)/wallet/credit-requests": ["orders.reference", "wallet"],
+  "(shell)/settings/free-delivery": [
+    "free-delivery-list",
+    "promotions.unavailable",
+    "promotionsSettings.error",
+    "promotionsSettings.free-delivery"
+  ],
   "(shell)/delivery-costs/invoices": ["catalog.import"],
   "(shell)/settings/storefront/seo": ["confirm-remove", "seo-settings"],
   "(shell)/promotions/[promotionId]": [

@@ -239,6 +239,11 @@ import { ListMyCoupons } from './application/use-cases/list-my-coupons.use-case'
 import { SaveCode } from './application/use-cases/save-code.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
 import type { FreeDeliveryDependencies } from './application/free-delivery-flow';
+import type { OwnAmountDependencies } from './application/own-amount-list-flow';
+import { ChangeOwnAmounts } from './application/use-cases/change-own-amounts.use-case';
+import { CountOwnAmounts } from './application/use-cases/count-own-amounts.use-case';
+import { ExportOwnAmounts } from './application/use-cases/export-own-amounts.use-case';
+import { ListOwnAmounts } from './application/use-cases/list-own-amounts.use-case';
 import { FREE_DELIVERY_TARGETS } from './application/ports/free-delivery-targets';
 import { SetFreeDeliverySettings } from './application/use-cases/set-free-delivery-settings.use-case';
 import { ViewFreeDeliverySettings } from './application/use-cases/view-free-delivery-settings.use-case';
@@ -267,6 +272,7 @@ import {
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
 import { AdminGiftCouponsController } from './presentation/admin-gift-coupons.controller';
+import { AdminOwnAmountListController } from './presentation/admin-own-amount-list.controller';
 import { AdminReferralListController } from './presentation/admin-referral-list.controller';
 import { AdminReferralProgramController } from './presentation/admin-referral-program.controller';
 import { AdminCouponListController } from './presentation/admin-coupon-list.controller';
@@ -412,6 +418,34 @@ function freeDeliveryProvider<U>(
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PromotionsDependencies),
         freeDeliveryTargets,
+      }),
+  };
+}
+
+/** "Free delivery by area" and "by seller": the free-delivery ports and the file. */
+function ownAmountProvider<U>(
+  type: new (gate: UseCaseGate, deps: OwnAmountDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      FREE_DELIVERY_TARGETS,
+      SHEET_WRITER,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      freeDeliveryTargets: OwnAmountDependencies['freeDeliveryTargets'],
+      sheetWriter: OwnAmountDependencies['sheetWriter'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        freeDeliveryTargets,
+        sheetWriter,
       }),
   };
 }
@@ -588,6 +622,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminGiftCouponsController,
     AdminReferralProgramController,
     AdminReferralListController,
+    AdminOwnAmountListController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -928,6 +963,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Marketing plan PR 0.8: the discount uses, the running discounts and the work-queue counts.
     freeDeliveryProvider(ViewFreeDeliverySettings),
     freeDeliveryProvider(SetFreeDeliverySettings),
+    ownAmountProvider(ListOwnAmounts),
+    ownAmountProvider(CountOwnAmounts),
+    ownAmountProvider(ExportOwnAmounts),
+    ownAmountProvider(ChangeOwnAmounts),
     discountUseProvider(DiscountedOrdersQuery),
     discountUseProvider(DiscountUsesOfOrdersQuery),
     discountUseProvider(ListRunningDiscounts),

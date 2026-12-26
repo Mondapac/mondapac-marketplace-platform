@@ -36,7 +36,6 @@ const firstOrder = (over: Partial<FirstOrderView> = {}): FirstOrderView => ({
   ...over,
 });
 const SELLER_A = '0190a000-0000-7000-8000-00000000000a';
-const SELLER_B = '0190b000-0000-7000-8000-00000000000b';
 const freeDelivery = (over: Partial<FreeDeliveryView> = {}): FreeDeliveryView => ({
   currency: 'AUD',
   version: 3,
@@ -61,39 +60,20 @@ const FREE_DELIVERY = 'promotions/admin/free-delivery';
 
 /** The GET answers of an active market; a test overrides what it needs. */
 function serve(order: FirstOrderView = firstOrder(), delivery: FreeDeliveryView = freeDelivery()) {
-  call.mockImplementation((method, path, body) => {
+  call.mockImplementation((method, path) => {
     if (method === 'GET' && path === 'promotions/admin/first-order')
       return Promise.resolve(ok(order));
     if (method === 'GET' && path === FREE_DELIVERY) return Promise.resolve(ok(delivery));
-    // The store names of the sellers with a number of their own, and the picker's search.
-    if (method === 'POST' && path === 'sellers/admin/list') {
-      const search = (body as { search?: string } | undefined)?.search;
-      return Promise.resolve(
-        ok({
-          items:
-            search === undefined
-              ? [{ sellerId: SELLER_A, storeName: 'Paddington Bakehouse' }]
-              : [{ sellerId: SELLER_B, storeName: 'Mt Gravatt Fresh Produce' }],
-          next: null,
-        }),
-      );
-    }
     return Promise.resolve(refused(500, 'unexpected'));
   });
 }
-function mount(
-  initial: MarketSwitch = on,
-  manageSwitch = true,
-  managePromotions = true,
-  findSellers = true,
-) {
+function mount(initial: MarketSwitch = on, manageSwitch = true, managePromotions = true) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <PromotionsSettingsPanel
         initial={initial}
         canManageSwitch={manageSwitch}
         canManagePromotions={managePromotions}
-        canFindSellers={findSellers}
         csrfToken="csrf"
       />
     </NextIntlClientProvider>,
@@ -267,18 +247,11 @@ describe('Settings → Promotions', () => {
 
 describe('free delivery', () => {
   const puts = () => call.mock.calls.filter(([method]) => method === 'PUT');
-  const drawer = (name: string) => screen.findByRole('dialog', { name });
-  const areasDrawer = 'Free delivery amounts by area';
   const open = async (delivery: FreeDeliveryView = freeDelivery()) => {
     serve(firstOrder(), delivery);
     mount();
     await screen.findByRole('heading', { name: 'Free delivery' });
   };
-  const confirm = async (title: string, button: string) => {
-    const dialog = await screen.findByRole('dialog', { name: title });
-    fireEvent.click(within(dialog).getByRole('button', { name: button }));
-  };
-
   it.each([
     [true, null, 'Free delivery is on for orders that reach the amount.'],
     [false, null, 'Free delivery from this setting is off.'],
@@ -340,7 +313,6 @@ describe('free delivery', () => {
             initial={on}
             canManageSwitch
             canManagePromotions
-            canFindSellers
             csrfToken="csrf"
           />
         </StepUpProvider>
@@ -374,82 +346,30 @@ describe('free delivery', () => {
     expect(puts()).toHaveLength(0);
   });
 
-  it('changes, adds and takes away area amounts in the drawer, saved by the save bar', async () => {
+  it('opens the page of the areas, or of the sellers, after asking about unsaved changes', async () => {
     await open();
-    fireEvent.click(screen.getByRole('button', { name: 'Manage areas' }));
-    const box = within(await drawer(areasDrawer));
-    // Only an area without an amount can be added, by name.
-    const add = box.getByLabelText<HTMLSelectElement>('Add an area');
-    expect([...add.options].map((option) => option.text)).toEqual([
-      'Choose an area',
-      'Greater Brisbane (QLD)',
-      'Ipswich (QLD)',
-    ]);
-    fireEvent.change(add, { target: { value: 'ipswich' } });
-    // Choosing alone adds nothing.
-    expect(box.queryByLabelText('Ipswich (QLD)')).toBeNull();
-    fireEvent.click(box.getByRole('button', { name: 'Add' }));
-    const added = box.getByLabelText<HTMLInputElement>('Ipswich (QLD)');
-    expect(added.value).toBe('99.00');
-    expect(document.activeElement).toBe(added);
-    fireEvent.change(added, { target: { value: 'x' } });
-    fireEvent.click(box.getByRole('button', { name: 'Done' }));
-    expect(box.getByText(/Enter an amount above zero/)).toBeTruthy();
-    fireEvent.change(added, { target: { value: '110' } });
-    // Taking an amount away asks first.
-    fireEvent.click(box.getByRole('button', { name: 'Use default for Logan (QLD)' }));
-    await confirm('Use the default for Logan (QLD)?', 'Use default');
-    await waitFor(() => expect(box.queryByLabelText('Logan (QLD)')).toBeNull());
-    fireEvent.click(box.getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: areasDrawer })).toBeNull());
-    expect(puts()).toHaveLength(0);
-    expect(screen.getByText(/Not saved yet\./)).toBeTruthy();
-    call.mockResolvedValueOnce(ok(freeDelivery({ version: 4 })));
-    save();
-    await waitFor(() => expect(puts()).toHaveLength(1));
-    expect(puts()[0]?.[2]).toEqual({
-      expectedVersion: 3,
-      zones: [
-        { zoneCode: 'ipswich', thresholdMinor: '11000' },
-        { zoneCode: 'logan', thresholdMinor: null },
-      ],
+    const manage = screen.getByRole('link', { name: 'Manage areas' });
+    expect(manage.getAttribute('href')).toBe('/settings/free-delivery/areas');
+    fireEvent.change(screen.getByLabelText('How it is earned'), {
+      target: { value: 'PER_SELLER' },
     });
+    expect(screen.queryByRole('link', { name: 'Manage areas' })).toBeNull();
+    const sellers = screen.getByRole('link', { name: 'Manage sellers' });
+    expect(sellers.getAttribute('href')).toBe('/settings/free-delivery/sellers');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(sellers);
+    expect(await screen.findByRole('dialog', { name: /unsaved|Leave/i })).toBeTruthy();
   });
 
-  it('only removes a saved code that is no area', async () => {
-    await open(freeDelivery({ zones: [{ zoneCode: 'lgoan', thresholdMinor: '100' }] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Manage areas' }));
-    const box = within(await drawer(areasDrawer));
-    expect(box.getByText('Not in Service areas')).toBeTruthy();
-    expect(box.queryByRole('textbox')).toBeNull();
-    fireEvent.click(box.getByRole('button', { name: 'Remove lgoan' }));
-    await confirm('Remove lgoan?', 'Remove');
-    await waitFor(() => expect(box.queryByText('Not in Service areas')).toBeNull());
-    fireEvent.click(box.getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('All areas use the default. Not saved yet.')).toBeTruthy();
-  });
-
-  it('switches to per seller with that way’s own default and sellers', async () => {
+  it('switches to per seller with that way’s own default', async () => {
     await open();
     fireEvent.change(screen.getByLabelText('How it is earned'), {
       target: { value: 'PER_SELLER' },
     });
     expect(screen.queryByLabelText('Default amount')).toBeNull();
     expect(screen.getByText(/Amounts by area are not used/)).toBeTruthy();
+    expect(screen.getByText(/1 seller has its own amount, \$30\.00/)).toBeTruthy();
     type('Default amount per seller', '45');
-    fireEvent.click(screen.getByRole('button', { name: 'Manage sellers' }));
-    const box = within(await drawer('Free delivery amounts by seller'));
-    fireEvent.change(await box.findByLabelText('Paddington Bakehouse'), {
-      target: { value: '35' },
-    });
-    fireEvent.change(box.getByLabelText('Search stores'), { target: { value: 'gravatt' } });
-    fireEvent.click(box.getByRole('button', { name: 'Search' }));
-    fireEvent.change(await box.findByLabelText('Matching stores'), {
-      target: { value: SELLER_B },
-    });
-    // An added one starts at the default as typed on the page.
-    expect(box.getByLabelText<HTMLInputElement>('Mt Gravatt Fresh Produce').value).toBe('45.00');
-    fireEvent.click(box.getByRole('button', { name: 'Done' }));
     call.mockResolvedValueOnce(ok(freeDelivery({ mode: 'PER_SELLER', version: 4 })));
     save();
     await waitFor(() => expect(puts()).toHaveLength(1));
@@ -457,22 +377,7 @@ describe('free delivery', () => {
       expectedVersion: 3,
       mode: 'PER_SELLER',
       sellerDefaultMinor: '4500',
-      sellers: [
-        { sellerId: SELLER_A, thresholdMinor: '3500' },
-        { sellerId: SELLER_B, thresholdMinor: '4500' },
-      ],
     });
-  });
-
-  it('shows short store codes and no picker without the sellers view key', async () => {
-    serve(firstOrder(), freeDelivery({ mode: 'PER_SELLER' }));
-    mount(on, true, true, false);
-    fireEvent.click(await screen.findByRole('button', { name: 'Manage sellers' }));
-    const box = within(await drawer('Free delivery amounts by seller'));
-    expect(box.getByLabelText('Store 0190a000')).toBeTruthy();
-    expect(box.queryByLabelText('Search stores')).toBeNull();
-    expect(box.getByText('You need permission to view sellers to add one.')).toBeTruthy();
-    expect(call.mock.calls.some(([, path]) => path === 'sellers/admin/list')).toBe(false);
   });
 
   it('keeps the draft when the sign-in code dialog is closed', async () => {

@@ -21,7 +21,6 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { SellerPicker, shortId, useSellerNames } from '../customers/seller-names.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { formatMinor } from '../wallet/money.ts';
@@ -41,7 +40,6 @@ import {
   freeDeliveryDraftOf,
   type FreeDeliveryDraft,
 } from './free-delivery-form.ts';
-import { AreaAdder, OwnAmountsDrawer } from './own-amounts-drawer.tsx';
 import {
   FIRST_ORDER_PATH,
   FREE_DELIVERY_PATH,
@@ -49,7 +47,6 @@ import {
   freeDeliveryProof,
   type DiscountKind,
   type FirstOrderView,
-  type FreeDeliveryArea,
   type FreeDeliveryView,
   type MarketSwitch,
 } from './types.ts';
@@ -73,14 +70,6 @@ type Loaded =
       readonly freeDelivery: FreeDeliveryView;
     };
 
-/** An area by its name in the panel's language, with its state; its code when it has no name. */
-function areaName(area: FreeDeliveryArea, locale: string): string {
-  const language = locale.split('-')[0] ?? locale;
-  const name =
-    area.names[locale] ?? area.names[language] ?? Object.values(area.names)[0] ?? area.code;
-  return area.region === null ? name : `${name} (${area.region})`;
-}
-
 /**
  * Settings → Promotions: the Market switch, the first-order discount and free delivery, on one page
  * with one save bar. The switch comes with the page; the other two are read here, because the API
@@ -91,15 +80,12 @@ export function PromotionsSettingsPanel({
   initial,
   canManageSwitch,
   canManagePromotions,
-  canFindSellers = false,
   csrfToken,
 }: {
   readonly initial: MarketSwitch;
   readonly canManageSwitch: boolean;
   /** Holds `promotions.promotion.manage`: the first-order and free-delivery cards are there. */
   readonly canManagePromotions: boolean;
-  /** Holds `sellers.seller.view`: store names are shown and a seller can be added by name. */
-  readonly canFindSellers?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
@@ -112,8 +98,6 @@ export function PromotionsSettingsPanel({
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [first, setFirst] = useState<FirstOrderDraft | null>(null);
   const [delivery, setDelivery] = useState<FreeDeliveryDraft | null>(null);
-  const [managing, setManaging] = useState<'areas' | 'sellers' | null>(null);
-  const sellerNames = useSellerNames();
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const busy = useRef(false);
@@ -152,16 +136,6 @@ export function PromotionsSettingsPanel({
     if (showCards) void load();
   }, [showCards, load]);
 
-  // The sellers with a number of their own are saved by id: their store names are read once.
-  const savedSellerIds =
-    loaded.state === 'ready' ? loaded.freeDelivery.sellers.map((s) => s.sellerId) : [];
-  const savedSellersKey = savedSellerIds.join(',');
-  const { resolve } = sellerNames;
-  useEffect(() => {
-    if (!canFindSellers || savedSellersKey === '') return;
-    void resolve(savedSellersKey.split(','), csrfToken);
-  }, [canFindSellers, savedSellersKey, resolve, csrfToken]);
-
   // Shown after 200 ms, held at least 400 ms; at 30 s the load counts as failed.
   const cardsLoading = useDelayedLoading(showCards && loaded.state === 'loading');
   useEffect(() => {
@@ -184,7 +158,7 @@ export function PromotionsSettingsPanel({
     ready === null || delivery === null ? null : freeDeliveryChanges(ready.freeDelivery, delivery);
   // An amount typed wrongly counts as one unsaved change that fails.
   const changeCount =
-    (wantOn !== active ? 1 : 0) + firstChanged.length + (freeDelivery?.count ?? 0);
+    (wantOn !== active ? 1 : 0) + firstChanged.length + (freeDelivery?.changed.length ?? 0);
   const failing: readonly FirstOrderField[] =
     firstChanged.length > 0 && check !== null && !check.ok ? check.invalid : [];
   const live = useLiveErrors<FirstOrderField>(failing);
@@ -197,9 +171,6 @@ export function PromotionsSettingsPanel({
     setFirst((current) => (current === null ? current : { ...current, ...patch }));
   const patchDelivery = (patch: Partial<FreeDeliveryDraft>) =>
     setDelivery((current) => (current === null ? current : { ...current, ...patch }));
-  const sellerName = (sellerId: string) =>
-    sellerNames.names.get(sellerId) ??
-    t(`${P}.free-delivery.sellers.unknown`, { id: shortId(sellerId) });
 
   function discard() {
     setWantOn(active);
@@ -357,301 +328,231 @@ export function PromotionsSettingsPanel({
           dateTime: saved.updatedAt,
         };
 
-  const areaNames = new Map(
-    (ready?.freeDelivery.areas ?? []).map((area) => [area.code, areaName(area, locale)]),
-  );
-  // Outside the page's own form: the drawer is a form too.
-  const drawer =
-    ready === null || delivery === null || managing === null ? null : managing === 'areas' ? (
-      <OwnAmountsDrawer
-        kind="areas"
-        rows={delivery.areas}
-        defaultMinor={freeDelivery?.body?.defaultMinor ?? ready.freeDelivery.defaultMinor}
-        currency={currency}
-        money={money}
-        nameOf={(code) => areaNames.get(code) ?? code}
-        isUnknown={(code) => !areaNames.has(code)}
-        adder={(listed, add) => (
-          <AreaAdder
-            options={[...areaNames]
-              .filter(([code]) => !listed.has(code))
-              .map(([value, label]) => ({ value, label }))
-              .sort((a, b) => a.label.localeCompare(b.label, locale))}
-            onAdd={add}
-          />
-        )}
-        onDone={(areas) => {
-          patchDelivery({ areas });
-          setManaging(null);
-        }}
-        onClose={() => setManaging(null)}
-      />
-    ) : (
-      <OwnAmountsDrawer
-        kind="sellers"
-        rows={delivery.sellers}
-        defaultMinor={
-          freeDelivery?.body?.sellerDefaultMinor ?? ready.freeDelivery.sellerDefaultMinor
-        }
-        currency={currency}
-        money={money}
-        nameOf={sellerName}
-        isUnknown={() => false}
-        adder={(_listed, add) =>
-          canFindSellers ? (
-            <SellerPicker
-              label={t(`${P}.free-delivery.drawer.add-seller`)}
-              value=""
-              name={null}
-              csrfToken={csrfToken}
-              onChange={(sellerId, name) => {
-                if (name !== null) sellerNames.remember(sellerId, name);
-                add(sellerId);
-              }}
-            />
-          ) : (
-            <p className="m-0 text-sm text-fg-muted">
-              {t(`${P}.free-delivery.drawer.no-seller-view`)}
-            </p>
-          )
-        }
-        onDone={(sellers) => {
-          patchDelivery({ sellers });
-          setManaging(null);
-        }}
-        onClose={() => setManaging(null)}
-      />
-    );
-
   return (
-    <>
-      <SettingsPage
-        title={t(`${P}.title`)}
-        lastChanged={lastChanged}
-        banner={
-          banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
-        }
-        onSubmit={canSave ? () => void submit() : undefined}
-        dirty={canSave && changeCount > 0}
-        dirtyCount={changeCount}
-        leave={chrome.leave}
-        saveBar={
-          canSave && !cardsPending ? (
-            <SaveBar
-              {...chrome.saveBar({
-                count: changeCount,
-                errorCount,
-                saving,
-                onDiscard: discard,
-              })}
-            />
-          ) : null
-        }
-      >
-        <SettingsSection title={t(`${P}.switch.title`)} description={t(`${P}.switch.intro`)}>
-          <SettingRow
-            id="setting-promotions-switch"
-            settingId="promotions-switch"
-            label={t(`${P}.switch.label`)}
-            help={t(`${P}.switch.help`)}
-            changed={switchChanged}
-            disabled={readOnlySwitch}
-          >
-            <SettingSwitch
-              name="promotions-on"
-              onText={t(`${P}.state.on`)}
-              offText={t(`${P}.state.off`)}
-              checked={wantOn}
-              onCheckedChange={setWantOn}
-            />
-          </SettingRow>
-        </SettingsSection>
+    <SettingsPage
+      title={t(`${P}.title`)}
+      lastChanged={lastChanged}
+      banner={
+        banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
+      }
+      onSubmit={canSave ? () => void submit() : undefined}
+      dirty={canSave && changeCount > 0}
+      dirtyCount={changeCount}
+      leave={chrome.leave}
+      saveBar={
+        canSave && !cardsPending ? (
+          <SaveBar
+            {...chrome.saveBar({
+              count: changeCount,
+              errorCount,
+              saving,
+              onDiscard: discard,
+            })}
+          />
+        ) : null
+      }
+    >
+      <SettingsSection title={t(`${P}.switch.title`)} description={t(`${P}.switch.intro`)}>
+        <SettingRow
+          id="setting-promotions-switch"
+          settingId="promotions-switch"
+          label={t(`${P}.switch.label`)}
+          help={t(`${P}.switch.help`)}
+          changed={switchChanged}
+          disabled={readOnlySwitch}
+        >
+          <SettingSwitch
+            name="promotions-on"
+            onText={t(`${P}.state.on`)}
+            offText={t(`${P}.state.off`)}
+            checked={wantOn}
+            onCheckedChange={setWantOn}
+          />
+        </SettingRow>
+      </SettingsSection>
 
-        {!canManagePromotions ? null : !active ? (
-          <SettingsSection title={t(`${P}.off.title`)}>
-            <div className="px-5 py-4">
-              <Banner tone="info">{t(`${P}.off.body`)}</Banner>
-            </div>
-          </SettingsSection>
-        ) : loaded.state === 'loading' || cardsLoading.visible ? (
-          <SettingsSkeleton
-            label={t(`${P}.loading`)}
-            header={false}
-            sections={[
-              { fields: 4, description: true },
-              { fields: 4, description: true },
-            ]}
-            visible={cardsLoading.visible}
-            slow={cardsLoading.slow}
-            slowLabel={t('route.slow')}
-          />
-        ) : loaded.state === 'failed' || first === null || delivery === null ? (
-          <LoadError
-            className="flex flex-col items-start gap-3"
-            message={t(`${P}.load-failed`)}
-            retryLabel={t('load.retry')}
-            onRetry={() => void load()}
-          />
-        ) : (
-          <>
-            <SettingsSection
-              title={t(`${P}.first-order.title`)}
-              description={t(`${P}.first-order.intro`)}
+      {!canManagePromotions ? null : !active ? (
+        <SettingsSection title={t(`${P}.off.title`)}>
+          <div className="px-5 py-4">
+            <Banner tone="info">{t(`${P}.off.body`)}</Banner>
+          </div>
+        </SettingsSection>
+      ) : loaded.state === 'loading' || cardsLoading.visible ? (
+        <SettingsSkeleton
+          label={t(`${P}.loading`)}
+          header={false}
+          sections={[
+            { fields: 4, description: true },
+            { fields: 4, description: true },
+          ]}
+          visible={cardsLoading.visible}
+          slow={cardsLoading.slow}
+          slowLabel={t('route.slow')}
+        />
+      ) : loaded.state === 'failed' || first === null || delivery === null ? (
+        <LoadError
+          className="flex flex-col items-start gap-3"
+          message={t(`${P}.load-failed`)}
+          retryLabel={t('load.retry')}
+          onRetry={() => void load()}
+        />
+      ) : (
+        <>
+          <SettingsSection
+            title={t(`${P}.first-order.title`)}
+            description={t(`${P}.first-order.intro`)}
+          >
+            <DiscountStatus
+              messages={`${P}.first-order.status`}
+              enabled={loaded.firstOrder.settings?.enabled ?? false}
+              waitingFor={loaded.firstOrder.waitingFor}
+              unsaved={firstChanged.includes('enabled')}
+            />
+            <SettingRow
+              settingId="first-order-enabled"
+              label={t(`${P}.first-order.field.enabled`)}
+              changed={firstChanged.includes('enabled')}
             >
-              <DiscountStatus
-                messages={`${P}.first-order.status`}
-                enabled={loaded.firstOrder.settings?.enabled ?? false}
-                waitingFor={loaded.firstOrder.waitingFor}
-                unsaved={firstChanged.includes('enabled')}
+              <SettingSwitch
+                name="first-order-enabled"
+                onText={t(`${P}.state.on`)}
+                offText={t(`${P}.state.off`)}
+                checked={first.enabled}
+                onCheckedChange={(checked) => patchFirst({ enabled: checked })}
               />
-              <SettingRow
-                settingId="first-order-enabled"
-                label={t(`${P}.first-order.field.enabled`)}
-                changed={firstChanged.includes('enabled')}
-              >
-                <SettingSwitch
-                  name="first-order-enabled"
-                  onText={t(`${P}.state.on`)}
-                  offText={t(`${P}.state.off`)}
-                  checked={first.enabled}
-                  onCheckedChange={(checked) => patchFirst({ enabled: checked })}
-                />
-              </SettingRow>
-              <SettingRow
-                label={t(`${P}.first-order.field.kind`)}
-                changed={firstChanged.includes('kind')}
-              >
-                <SettingSelect
-                  name="first-order-kind"
-                  options={KINDS.map((kind) => ({
-                    value: kind,
-                    label: t(`${P}.first-order.kind.${kind}`),
-                  }))}
-                  value={first.kind}
-                  onChange={(event) => patchFirst({ kind: event.target.value as DiscountKind })}
-                />
-              </SettingRow>
-              {first.kind === 'PERCENT' ? (
-                <>
-                  <SettingRow
-                    id={ROW.percent}
-                    label={t(`${P}.first-order.field.percent`)}
-                    help={t(`${P}.first-order.help.percent`)}
-                    changed={firstChanged.includes('percent')}
-                    error={errorOf('percent')}
-                  >
-                    <SettingInput
-                      name="first-order-percent"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      className="md:max-w-40"
-                      value={first.percent}
-                      onChange={(event) => patchFirst({ percent: event.target.value })}
-                      onBlur={() => live.touch('percent')}
-                    />
-                  </SettingRow>
-                  <SettingRow
-                    id={ROW.cap}
-                    label={t(`${P}.first-order.field.cap`)}
-                    optionalLabel={t(`${P}.optional`)}
-                    help={t(`${P}.first-order.help.cap`)}
-                    changed={firstChanged.includes('cap')}
-                    error={errorOf('cap')}
-                  >
-                    <SettingInput
-                      name="first-order-cap"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      className="md:max-w-40"
-                      prefix={currency}
-                      value={first.cap}
-                      onChange={(event) => patchFirst({ cap: event.target.value })}
-                      onBlur={() => live.touch('cap')}
-                    />
-                  </SettingRow>
-                </>
-              ) : (
+            </SettingRow>
+            <SettingRow
+              label={t(`${P}.first-order.field.kind`)}
+              changed={firstChanged.includes('kind')}
+            >
+              <SettingSelect
+                name="first-order-kind"
+                options={KINDS.map((kind) => ({
+                  value: kind,
+                  label: t(`${P}.first-order.kind.${kind}`),
+                }))}
+                value={first.kind}
+                onChange={(event) => patchFirst({ kind: event.target.value as DiscountKind })}
+              />
+            </SettingRow>
+            {first.kind === 'PERCENT' ? (
+              <>
                 <SettingRow
-                  id={ROW.amount}
-                  label={t(`${P}.first-order.field.amount`)}
-                  changed={firstChanged.includes('amount')}
-                  error={errorOf('amount')}
+                  id={ROW.percent}
+                  label={t(`${P}.first-order.field.percent`)}
+                  help={t(`${P}.first-order.help.percent`)}
+                  changed={firstChanged.includes('percent')}
+                  error={errorOf('percent')}
                 >
                   <SettingInput
-                    name="first-order-amount"
+                    name="first-order-percent"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    className="md:max-w-40"
+                    value={first.percent}
+                    onChange={(event) => patchFirst({ percent: event.target.value })}
+                    onBlur={() => live.touch('percent')}
+                  />
+                </SettingRow>
+                <SettingRow
+                  id={ROW.cap}
+                  label={t(`${P}.first-order.field.cap`)}
+                  optionalLabel={t(`${P}.optional`)}
+                  help={t(`${P}.first-order.help.cap`)}
+                  changed={firstChanged.includes('cap')}
+                  error={errorOf('cap')}
+                >
+                  <SettingInput
+                    name="first-order-cap"
                     inputMode="decimal"
                     autoComplete="off"
                     className="md:max-w-40"
                     prefix={currency}
-                    value={first.amount}
-                    onChange={(event) => patchFirst({ amount: event.target.value })}
-                    onBlur={() => live.touch('amount')}
+                    value={first.cap}
+                    onChange={(event) => patchFirst({ cap: event.target.value })}
+                    onBlur={() => live.touch('cap')}
                   />
                 </SettingRow>
-              )}
+              </>
+            ) : (
               <SettingRow
-                id={ROW.minSpend}
-                label={t(`${P}.first-order.field.minSpend`)}
-                help={t(`${P}.first-order.help.minSpend`)}
-                changed={firstChanged.includes('minSpend')}
-                error={errorOf('minSpend')}
+                id={ROW.amount}
+                label={t(`${P}.first-order.field.amount`)}
+                changed={firstChanged.includes('amount')}
+                error={errorOf('amount')}
               >
                 <SettingInput
-                  name="first-order-min-spend"
+                  name="first-order-amount"
                   inputMode="decimal"
                   autoComplete="off"
                   className="md:max-w-40"
                   prefix={currency}
-                  value={first.minSpend}
-                  onChange={(event) => patchFirst({ minSpend: event.target.value })}
-                  onBlur={() => live.touch('minSpend')}
+                  value={first.amount}
+                  onChange={(event) => patchFirst({ amount: event.target.value })}
+                  onBlur={() => live.touch('amount')}
                 />
               </SettingRow>
-              <SettingRow
-                id={ROW.budget}
-                label={t(`${P}.first-order.field.budget`)}
-                help={t(`${P}.first-order.help.budget`)}
-                changed={firstChanged.includes('budget')}
-                error={errorOf('budget')}
-              >
-                <SettingInput
-                  name="first-order-budget"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className="md:max-w-40"
-                  prefix={currency}
-                  value={first.budget}
-                  onChange={(event) => patchFirst({ budget: event.target.value })}
-                  onBlur={() => live.touch('budget')}
-                />
-              </SettingRow>
-            </SettingsSection>
-
-            <div
-              ref={(node) => {
-                if (node === null || !refocus.current) return;
-                refocus.current = false;
-                node.focus();
-              }}
-              role="group"
-              aria-label={t(`${P}.free-delivery.title`)}
-              tabIndex={-1}
-              className="rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-focus"
+            )}
+            <SettingRow
+              id={ROW.minSpend}
+              label={t(`${P}.first-order.field.minSpend`)}
+              help={t(`${P}.first-order.help.minSpend`)}
+              changed={firstChanged.includes('minSpend')}
+              error={errorOf('minSpend')}
             >
-              <FreeDeliveryCard
-                saved={loaded.freeDelivery}
-                draft={delivery}
-                changed={freeDelivery?.changed ?? []}
-                invalid={invalidAmounts}
-                money={money}
-                onChange={patchDelivery}
-                onManage={setManaging}
+              <SettingInput
+                name="first-order-min-spend"
+                inputMode="decimal"
+                autoComplete="off"
+                className="md:max-w-40"
+                prefix={currency}
+                value={first.minSpend}
+                onChange={(event) => patchFirst({ minSpend: event.target.value })}
+                onBlur={() => live.touch('minSpend')}
               />
-            </div>
-          </>
-        )}
-      </SettingsPage>
-      {drawer}
-    </>
+            </SettingRow>
+            <SettingRow
+              id={ROW.budget}
+              label={t(`${P}.first-order.field.budget`)}
+              help={t(`${P}.first-order.help.budget`)}
+              changed={firstChanged.includes('budget')}
+              error={errorOf('budget')}
+            >
+              <SettingInput
+                name="first-order-budget"
+                inputMode="decimal"
+                autoComplete="off"
+                className="md:max-w-40"
+                prefix={currency}
+                value={first.budget}
+                onChange={(event) => patchFirst({ budget: event.target.value })}
+                onBlur={() => live.touch('budget')}
+              />
+            </SettingRow>
+          </SettingsSection>
+
+          <div
+            ref={(node) => {
+              if (node === null || !refocus.current) return;
+              refocus.current = false;
+              node.focus();
+            }}
+            role="group"
+            aria-label={t(`${P}.free-delivery.title`)}
+            tabIndex={-1}
+            className="rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <FreeDeliveryCard
+              saved={loaded.freeDelivery}
+              draft={delivery}
+              changed={freeDelivery?.changed ?? []}
+              invalid={invalidAmounts}
+              money={money}
+              onChange={patchDelivery}
+            />
+          </div>
+        </>
+      )}
+    </SettingsPage>
   );
 }

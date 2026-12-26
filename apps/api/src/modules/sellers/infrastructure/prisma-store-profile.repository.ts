@@ -83,6 +83,23 @@ export class PrismaStoreProfileRepository implements StoreProfileRepository {
     return rows.map((row) => row.sellerId as Id<'Seller'>);
   }
 
+  async listApprovedStoreNames(
+    market: MarketContext,
+    limit: number,
+  ): Promise<ReadonlyMap<Id<'Seller'>, string>> {
+    const rows = await this.prisma.tx(market).sellersSellerFile.findMany({
+      where: {
+        marketId: market.marketId,
+        approvedRevisionId: { not: null },
+        publicStoreName: { not: null },
+      },
+      select: { sellerId: true, publicStoreName: true },
+      orderBy: { sellerId: 'asc' },
+      take: limit,
+    });
+    return new Map(rows.map((row) => [row.sellerId as Id<'Seller'>, row.publicStoreName ?? '']));
+  }
+
   async approvedHandledAllergens(
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],

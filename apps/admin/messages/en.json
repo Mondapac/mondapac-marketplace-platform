@@ -10213,6 +10213,7 @@
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
         "promotions": "Promotion rules",
+        "free-delivery-areas": "Free delivery by area",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
         "buyer-sign-in": "Buyer sign-in",
@@ -10243,6 +10244,7 @@
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
         "promotions": "Promotions,discounts,free delivery,first order",
+        "free-delivery-areas": "free shipping,threshold,delivery amount,suburb,city,state,own amount",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
         "buyer-sign-in": "sign up,log in,login,register,Google,Facebook,social login,buyer accounts",
@@ -10273,6 +10275,7 @@
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
+        "free-delivery-areas": "The order amount for free delivery in each area",
         "assistant": "On or off, who sees it, what it answers and spends",
         "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
         "ai": "AI drafts of product descriptions, on or off",
@@ -24924,7 +24927,8 @@
       "postcodes": "Postcodes",
       "sellers": "Sellers",
       "sign-up": "Seller sign-up",
-      "delivery": "Delivery"
+      "delivery": "Delivery",
+      "free-delivery": "Free delivery from"
     },
     "empty": "No service areas are configured for this Market.",
     "edited": "Edited",
@@ -25161,6 +25165,14 @@
       "unplaced": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} this area until the next postcode check:",
       "unplaced-archive": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} the archived area's code until the postcode is known, and {count, plural, one {is} other {are}} shown under sellers outside open areas:",
       "unplaced-label": "Sellers whose postcode is not known yet"
+    },
+    "free-delivery": {
+      "own": "Own amount",
+      "default": "Default",
+      "per-seller": "Amounts by seller",
+      "open": "{amount}, change the free delivery amount of {name}",
+      "inactive": "Buyers do not get free delivery now. The amounts apply when it starts.",
+      "unavailable": "Free delivery amounts can't be loaded right now. Reload the page to try again."
     }
   },
   "languages": {
@@ -26560,42 +26572,17 @@
       "sellers": {
         "all-default": "All sellers use the default.",
         "own": "{own, plural, one {# seller has its own amount} other {# sellers have their own amount}}, {range}. All others use the default.",
-        "manage": "Manage sellers",
-        "unknown": "Store {id}"
+        "manage": "Manage sellers"
       },
       "range": {
         "one": "{from}",
         "many": "from {from} to {to}"
       },
       "invalid": "Enter an amount above zero, for example 60.00.",
-      "drawer": {
-        "areas-title": "Free delivery amounts by area",
-        "sellers-title": "Free delivery amounts by seller",
-        "areas-body": "Areas that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
-        "sellers-body": "Sellers that are not listed use the default, {amount}. Done keeps your changes here. Save changes applies them.",
-        "empty-areas": "No area has its own amount.",
-        "empty-sellers": "No seller has its own amount.",
-        "use-default": "Use default",
-        "use-default-for": "Use default for {name}",
-        "ask-title": "Use the default for {name}?",
-        "ask-body": "Its own amount is removed and it uses the default, {amount}. Nothing changes until you save.",
-        "ask-cancel": "Cancel",
-        "not-an-area": "Not in Service areas",
-        "remove": "Remove",
-        "remove-for": "Remove {name}",
-        "add-area": "Add an area",
-        "add-area-choose": "Choose an area",
-        "add-area-help": "It starts at the default amount.",
-        "add-seller": "Add a seller",
-        "done": "Done",
-        "add-area-button": "Add",
-        "no-seller-view": "You need permission to view sellers to add one."
-      },
       "state": {
         "on": "On",
         "off": "Off"
-      },
-      "unsaved": "Not saved yet."
+      }
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
@@ -31219,6 +31206,45 @@
           {
             "label": "Customer groups",
             "href": "/customers/groups"
+          }
+        ]
+      },
+      "settings-free-delivery-areas": {
+        "title": "Free delivery by area",
+        "about": "The order amount from which delivery is free, for each service area. An area without its own amount uses the default of Promotion rules.",
+        "good": [
+          "Tick areas to set one amount for all of them, or to go back to the default. Select all matching covers every page.",
+          "A lower amount asks for a fresh sign-in code, once for the whole change.",
+          "Unknown area lists saved amounts whose area is no longer in Service areas. No buyer uses them, so you can remove them.",
+          "These amounts are used only while free delivery is earned on the whole order."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Service areas",
+            "href": "/settings/service-areas"
+          }
+        ]
+      },
+      "settings-free-delivery-sellers": {
+        "title": "Free delivery by seller",
+        "about": "The amount of goods from one seller from which delivery from that seller is free. A seller without its own amount uses the default of Promotion rules.",
+        "good": [
+          "Tick sellers to set one amount for all of them, or to go back to the default.",
+          "A lower amount asks for a fresh sign-in code, once for the whole change.",
+          "These amounts are used only while free delivery is earned per seller."
+        ],
+        "related": [
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          },
+          {
+            "label": "Free delivery by area",
+            "href": "/settings/free-delivery/areas"
           }
         ]
       },
@@ -40115,6 +40141,287 @@
       "buyers-few": "Shown when new buyers and repeat orders are each 0, or at least 5",
       "held-back": "Held back",
       "held-back-why": "Held back: fewer than 5 orders, or a number that would reveal a group that small."
+    }
+  },
+  "free-delivery-list": {
+    "page": {
+      "permission": "Manage promotions",
+      "not-an-area": "Not in Service areas",
+      "store": "Store {id}",
+      "yes": "Yes",
+      "no": "No",
+      "source": {
+        "own": "Own amount",
+        "default": "Default"
+      },
+      "action": {
+        "set": "Set amount",
+        "default": "Use default",
+        "remove": "Remove"
+      },
+      "sort": {
+        "name": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "region": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "amount": {
+          "first": "Lowest first",
+          "second": "Highest first"
+        }
+      },
+      "filter": {
+        "region": "State",
+        "delivers": "We deliver here",
+        "amountFrom": "Amount from",
+        "amountTo": "Amount up to"
+      },
+      "invalid": "Enter an amount above zero, for example 60.00.",
+      "counting": "Counting the selected rows…",
+      "cancel": "Cancel",
+      "too-many": "One change takes at most {max, number} rows. Narrow the search or the filters and try again.",
+      "change-default": "Change the default",
+      "set": {
+        "title": "Set the amount",
+        "title-one": "Set the amount for {name}",
+        "label": "Free delivery from",
+        "confirm": "Set amount"
+      },
+      "default": {
+        "title": "Use the default?",
+        "title-one": "Use the default for {name}?",
+        "body-one": "Its own amount is removed and the default, {amount}, applies. A lower amount needs a fresh sign-in code.",
+        "confirm": "Use default"
+      },
+      "remove": {
+        "title": "Remove the amounts?",
+        "title-one": "Remove the amount of {name}?",
+        "body-one": "{name} is not in Service areas, so no buyer uses this amount. This cannot be undone.",
+        "confirm": "Remove",
+        "done": "{count, plural, one {Amount removed for # unknown area} other {Amounts removed for # unknown areas}}"
+      },
+      "outdated": {
+        "refused": "Nothing was changed",
+        "cleared": "Your selection was cleared",
+        "body": "Someone else changed free delivery or the areas meanwhile. The list now shows the current amounts. Select the rows again."
+      },
+      "chip": {
+        "amountFrom": "Amount from {amount}",
+        "amountTo": "Amount up to {amount}"
+      },
+      "range": "\"Amount from\" is above \"Amount up to\". Change one of them.",
+      "uncounted": "The selected rows can't be counted right now, so nothing can be changed.",
+      "retry": "Try again"
+    },
+    "areas": {
+      "no-access": "You do not have access to free delivery amounts.",
+      "title": "Free delivery by area",
+      "tabs": "Area views",
+      "tab": {
+        "all": "All",
+        "own": "Own amount",
+        "default": "Default",
+        "unknown": "Unknown area"
+      },
+      "search": {
+        "label": "Search areas",
+        "placeholder": "Search by area or postcode"
+      },
+      "filter": {
+        "title": "Filter areas"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "name": "Area",
+          "region": "State",
+          "amount": "Free delivery from"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Area",
+        "region": "State",
+        "delivers": "We deliver here",
+        "amount": "Free delivery from",
+        "source": "Amount type"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading areas",
+      "match": "{count, plural, one {# area matches} other {# areas match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} areas match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Areas can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No areas in this view",
+        "body": "Areas come from Settings → Service areas.",
+        "no-match": "No areas match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No area has its own amount. All use the default.",
+        "view-default": "Every area has its own amount.",
+        "view-unknown": "Every saved amount belongs to a service area."
+      },
+      "select": {
+        "page": "Select all areas on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# area selected} other {# areas selected}}",
+        "all": "{count, plural, one {The # matching area is selected} other {All # matching areas are selected}}",
+        "all-open": "All matching areas are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# area selected} other {# areas selected}}",
+        "all-open": "All matching areas selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export areas",
+        "body": "The file holds every area the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # area you ticked} other {The file holds the # areas you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} areas match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "changed": "{count, plural, =0 {Nothing changed: the amounts were already like that} one {Amount changed for # area} other {Amounts changed for # areas}}",
+      "set-title": "{count, plural, one {Set the amount for # area} other {Set the amount for # areas}}",
+      "set-help": "The default for areas is {amount}. A lower amount needs a fresh sign-in code.",
+      "default-title": "{count, plural, one {Use the default for # area?} other {Use the default for # areas?}}",
+      "default-body": "{own, plural, one {# of {rows} selected areas has its own amount. It is removed and the default, {amount}, applies.} other {# of {rows} selected areas have their own amount. These are removed and the default, {amount}, applies.}} A lower amount needs a fresh sign-in code.",
+      "none-own": "The selected areas already use the default. There is nothing to change.",
+      "default-line": "Areas without their own amount use the default, {amount}.",
+      "remove-title": "{count, plural, one {Remove the amount of # unknown area?} other {Remove the amounts of # unknown areas?}}",
+      "remove-body": "{own, plural, one {# saved amount is removed. It is for a code that is not in Service areas, so no buyer uses it.} other {# saved amounts are removed. They are for codes that are not in Service areas, so no buyer uses them.}} This cannot be undone.",
+      "not-used": {
+        "title": "Amounts by area are not used now",
+        "body": "Free delivery is earned per seller, so each seller’s amount applies. You can still prepare the areas.",
+        "action": "Open amounts by seller"
+      }
+    },
+    "sellers": {
+      "no-access": "You do not have access to free delivery amounts.",
+      "title": "Free delivery by seller",
+      "tabs": "Seller views",
+      "tab": {
+        "all": "All",
+        "own": "Own amount",
+        "default": "Default"
+      },
+      "search": {
+        "label": "Search sellers",
+        "placeholder": "Search by store name"
+      },
+      "filter": {
+        "title": "Filter sellers"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "name": "Seller",
+          "amount": "Free delivery from"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Seller",
+        "amount": "Free delivery from",
+        "source": "Amount type"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading sellers",
+      "match": "{count, plural, one {# seller matches} other {# sellers match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} sellers match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Sellers can't be loaded right now. Try again in a minute.",
+        "refused": "The search or a filter cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No sellers in this view",
+        "body": "Approved sellers show here, and any seller with its own amount.",
+        "no-match": "No sellers match",
+        "no-match-help": "Change the search or the filters, or clear them.",
+        "view-own": "No seller has its own amount. All use the default.",
+        "view-default": "Every seller has its own amount."
+      },
+      "select": {
+        "page": "Select all sellers on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all": "{count, plural, one {The # matching seller is selected} other {All # matching sellers are selected}}",
+        "all-open": "All matching sellers are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# seller selected} other {# sellers selected}}",
+        "all-open": "All matching sellers selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export sellers",
+        "body": "The file holds every seller the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # seller you ticked} other {The file holds the # sellers you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} sellers match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "changed": "{count, plural, =0 {Nothing changed: the amounts were already like that} one {Amount changed for # seller} other {Amounts changed for # sellers}}",
+      "set-title": "{count, plural, one {Set the amount for # seller} other {Set the amount for # sellers}}",
+      "set-help": "The default for sellers is {amount}. A lower amount needs a fresh sign-in code.",
+      "default-title": "{count, plural, one {Use the default for # seller?} other {Use the default for # sellers?}}",
+      "default-body": "{own, plural, one {# of {rows} selected sellers has its own amount. It is removed and the default, {amount}, applies.} other {# of {rows} selected sellers have their own amount. These are removed and the default, {amount}, applies.}} A lower amount needs a fresh sign-in code.",
+      "none-own": "The selected sellers already use the default. There is nothing to change.",
+      "default-line": "Sellers without their own amount use the default, {amount}.",
+      "not-used": {
+        "title": "Amounts by seller are not used now",
+        "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
+        "action": "Open amounts by area"
+      }
     }
   }
 }

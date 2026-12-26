@@ -812,8 +812,34 @@ subscriber reads the credit again and never applies the event as a delta. Report
 - A PUT that changes nothing in a Market without a row still creates the row (off, with the config
   amounts): it is the lock.
 - Deferred: FE-20261226-free-delivery-monthly-limit, FE-20261226-service-areas-super-list.
-- The own amounts are edited in a drawer for now; PR 2 of the design puts the areas and the sellers on
-  super lists ("Free delivery by area").
+
+## Free delivery by area and by seller (2026-12-26)
+
+Settings › Marketing › Free delivery by area is a super list of every service area with the amount
+that applies; the same list for the sellers opens from the card of Promotion rules ("Manage
+sellers"). The card only counts. Service areas shows each area's amount with a link; that page reads
+promotions itself and merges by code, as `sellers` never imports `promotions`. All of it needs
+`promotions.promotion.manage`.
+
+- **Routes** (`areas` or `sellers`): `GET promotions/admin/free-delivery/<kind>` (list query contract,
+  plus the settings, their version and the regions), `/counts`, `/export` (CSV, XLSX), `POST /bulk`.
+- **No SQL join**: names belong to other modules, so the areas (or the approved sellers, at most 5000,
+  through `SellersFacade.approvedStoreNames`) are read once and searched, sorted and cut in one place
+  (`own-amount-list-flow.ts`) for the page, the counts, the file and "everything that matches".
+- **One bulk change** (`set`, `default`, `remove`): at most 1000 rows, all or none, one version, one
+  code when any effective amount goes down, one audit row each with a shared `batchId`. The server
+  works out what "matching" holds. A dry run counts it, so the dialog names the number also with
+  Previous and next, and answers `rowsKey` (a hash of the ids), sent back as `expectedRows`: another
+  version or other rows, also as many, answer 409 and change nothing. In the panel, rows ticked
+  before somebody else's change are cleared with a notice.
+- **Names** are the directory's. A name edited in Settings › Service areas (ADR-0041) does not show
+  or search here yet: FE-20261226-free-delivery-edited-area-names.
+- **Limits**: over 5000 approved sellers the seller list answers 503
+  (FE-20261226-free-delivery-seller-list-limit); a change of 1000 rows holds the settings row for
+  about 1.5 seconds, as audit rows are written one by one.
+- **Unknown area** (a saved amount whose code is no service area, also an archived one) has a tab of
+  its own and is not in All; it can only be removed. Clearing or removing asks first.
+- A seller that is not approved is listed only while it has an amount of its own.
 
 ## Which stores have an offer (storefront sellers page, phase 3, 2026-12-22)
 
