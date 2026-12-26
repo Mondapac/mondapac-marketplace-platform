@@ -160,17 +160,23 @@ export function OneTap({
     stepsMayOpen.current = oneTapPage(pathname) && !closesPopup({ ...layers, oneTap: false });
   });
 
+  /** Our window is never put over the cart or another window; our own open step is no other window. */
+  const tooLate = useCallback(
+    (creating: boolean) => over.current !== null || (!creating && !stepsMayOpen.current),
+    [],
+  );
+
   const loggedIn = useCallback(
-    async (created: boolean) => {
+    async (created: boolean, creating: boolean) => {
       // It was not the sign-up popup's doing.
       clearSignUpMarker();
       if ((await finishCodeSignIn()) === 'ok') {
         setPhase(IDLE);
         setWelcomed(created ? 'created' : 'logged-in');
-      } else if (over.current !== null || !stepsMayOpen.current) setPhase(IDLE);
+      } else if (tooLate(creating)) setPhase(IDLE);
       else setPhase({ at: 'problem', why: 'failed' });
     },
-    [finishCodeSignIn],
+    [finishCodeSignIn, tooLate],
   );
 
   /** Goes on with what the API said to Google's answer, or to "Create account" (`creating`). */
@@ -182,16 +188,15 @@ export function OneTap({
     ): Promise<void> => {
       // Always finished, whatever happened here meanwhile. `session.exists`: somebody logged in
       // meanwhile, in another tab.
-      if (result.kind === 'ok' && result.value === 'signed-in') return loggedIn(creating);
-      if (result.kind === 'invalid' && result.code === 'session.exists') return loggedIn(false);
+      if (result.kind === 'ok' && result.value === 'signed-in') return loggedIn(creating, creating);
+      if (result.kind === 'invalid' && result.code === 'session.exists') return loggedIn(false, creating);
       const again =
         creating && (result.kind === 'failed' || result.kind === 'throttled')
           ? problemOf(result)
           : null;
       // The API still holds a new account that waits for a yes.
       const waits = again !== null || (result.kind === 'ok' && result.value !== 'link');
-      // Our window is never put over the cart or another window; our own open step counts as one.
-      if (over.current !== null || (!creating && !stepsMayOpen.current)) {
+      if (tooLate(creating)) {
         if (waits && over.current !== 'elsewhere') void dismissOneTap();
         return setPhase(IDLE);
       }
@@ -202,7 +207,7 @@ export function OneTap({
       if (waits) void dismissOneTap();
       setPhase({ at: 'problem', why: result.kind === 'ok' ? 'failed' : problemOf(result) });
     },
-    [loggedIn],
+    [loggedIn, tooLate],
   );
 
   const answered = useCallback(

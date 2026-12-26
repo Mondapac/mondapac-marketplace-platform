@@ -529,6 +529,19 @@ describe('after a press in Google’s window', () => {
     expect(document.querySelector('.ot-live')!.textContent).toContain('Your account is ready.');
   });
 
+  it.each([
+    ['made', SIGNED_IN],
+    ['not needed any more', refused(409, 'session.exists')],
+  ])('says so when the account was %s but the session cannot be read', async (_, answer) => {
+    answers[`POST ${ONE_TAP}`] = CONFIRM;
+    await openPage(2);
+    await pressGoogle();
+    answers['GET identity/customer/session'] = { status: 503 };
+    answers[`POST ${ONE_TAP}/confirm`] = answer;
+    await press('Create account');
+    expect(title().textContent).toBe('We could not log you in');
+  });
+
   it('puts no error over the cart when the new session cannot be read', async () => {
     const send = later(ONE_TAP);
     const { rerender } = await openPage(2);
