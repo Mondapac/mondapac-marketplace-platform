@@ -1,5 +1,6 @@
 import { ChartEmpty, DashboardCard, formatCount } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { POPUPS_PATH } from '../content/popups/popup-types.ts';
 import { kpiDayLabel, kpiRate } from '../dashboard/kpi-format.ts';
 import { CardSkeleton, Slot, part, type CardProps } from '../dashboard/kpi-parts.tsx';
@@ -9,7 +10,7 @@ import type { GuestSignUpGroupKpis } from '../dashboard/kpi-types.ts';
 const HEAD = `${MUTED} pb-2 text-start font-medium`;
 const CELL = 'border-t border-line-row py-2 pe-3 align-top';
 
-/** A count with its share under it, or the word "Hidden" for a small group. */
+/** A count with its share under it, or that it is hidden for too few people. */
 function Figure({
   count,
   share,
@@ -20,7 +21,7 @@ function Figure({
   const t = useTranslations('dashboard.kpis.guest-sign-ups');
   const locale = useLocale();
   if (count === null) {
-    return <span className="text-sm font-medium text-fg-secondary">{t('hidden')}</span>;
+    return <span className="block text-sm font-medium text-fg-secondary">{t('hidden')}</span>;
   }
   return (
     <span className="flex flex-col gap-0.5">
@@ -39,8 +40,8 @@ function GroupRow({
 }) {
   const t = useTranslations('dashboard.kpis.guest-sign-ups');
   const locale = useLocale();
-  const share = (bp: number | null) =>
-    bp === null ? null : t('of-guests', { rate: kpiRate(bp, locale) });
+  const share = (bp: number | null, decimals: number) =>
+    bp === null ? null : t('of-guests', { rate: kpiRate(bp, locale, decimals) });
   return (
     <tr>
       <th scope="row" className={`${CELL} text-start text-sm font-medium text-fg`}>
@@ -50,10 +51,11 @@ function GroupRow({
         <Figure count={group.guests} share={null} />
       </td>
       <td className={CELL}>
-        <Figure count={group.accounts} share={share(group.accountRateBp)} />
+        <Figure count={group.accounts} share={share(group.accountRateBp, 1)} />
       </td>
       <td className={`${CELL} pe-0`}>
-        <Figure count={group.ordered} share={share(group.orderRateBp)} />
+        {/* First orders are few: 0.33% and 0.25% must not both read 0.3%. */}
+        <Figure count={group.ordered} share={share(group.orderRateBp, 2)} />
       </td>
     </tr>
   );
@@ -67,6 +69,7 @@ function GroupRow({
 export function GuestSignUpsCard({ source, allowed }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
+  const captionId = useId();
   const frame = { id: 'dash-guest-sign-ups', title: t('guest-sign-ups.title') };
   return (
     <Slot source={source} fallback={<CardSkeleton {...frame} height={160} />}>
@@ -97,11 +100,13 @@ export function GuestSignUpsCard({ source, allowed }: CardProps) {
                 <div
                   className="overflow-x-auto"
                   role="region"
-                  aria-label={t('guest-sign-ups.table')}
+                  aria-labelledby={captionId}
                   tabIndex={0}
                 >
                   <table className="w-full border-collapse">
-                    <caption className="sr-only">{t('guest-sign-ups.table')}</caption>
+                    <caption id={captionId} className="sr-only">
+                      {t('guest-sign-ups.table')}
+                    </caption>
                     <thead>
                       <tr>
                         <th scope="col" className={HEAD}>

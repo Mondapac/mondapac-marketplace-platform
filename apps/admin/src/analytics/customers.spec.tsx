@@ -255,11 +255,11 @@ describe('Analytics > Customers', () => {
     it('sets the two groups side by side, over its own weeks, and hides a small one', () => {
       page(answer());
       expect(card(SIGN_UPS).getByText(/27 July? - 18 Oct/)).toBeTruthy();
-      expect(row('May see the form')).toEqual(['12,000', '3122.6% of guests', '400.3% of guests']);
+      expect(row('May see the form')).toEqual(['12,000', '3122.6% of guests', '400.33% of guests']);
       expect(row('Never sees the form')).toEqual([
         '11,900',
         '2382% of guests',
-        'Hidden: small group',
+        'Hidden: too few people',
       ]);
       expect(card(SIGN_UPS).getByRole('link', { name: 'View popups' }).getAttribute('href')).toBe(
         '/content/popups',

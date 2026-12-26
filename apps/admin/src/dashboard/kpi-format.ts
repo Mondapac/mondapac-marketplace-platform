@@ -51,9 +51,11 @@ export function minorToMajor(amountMinor: string, currency: string, locale: stri
 }
 
 /** A rate in basis points ("12.5%"); a dash when there is nothing to divide. */
-export function kpiRate(bp: number | null, locale: string): string {
+export function kpiRate(bp: number | null, locale: string, decimals = 1): string {
   if (bp === null) return '-';
-  return numberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(bp / 10000);
+  return numberFormat(locale, { style: 'percent', maximumFractionDigits: decimals }).format(
+    bp / 10000,
+  );
 }
 
 /**

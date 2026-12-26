@@ -49,6 +49,6 @@ For example, 2.5% of the guests who may see the form made an account, and 1.9% o
 
 | What you see | Why |
 | --- | --- |
-| **Hidden: small group** | Fewer than 5 people made an account, ordered, or did not order. Hiding it protects them |
+| **Hidden: too few people** | Fewer than 5 people made an account, ordered, or did not order. Hiding it protects them |
 | The last month is not there | Each account gets 30 days for its first order before it is counted |
 | The numbers are lower than all new accounts | Guests who logged in here before, or whose browser asks not to be tracked, are in neither group |

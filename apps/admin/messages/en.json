@@ -1575,7 +1575,7 @@
         "with-form": "May see the form",
         "without-form": "Never sees the form",
         "of-guests": "{rate} of guests",
-        "hidden": "Hidden: small group",
+        "hidden": "Hidden: too few people",
         "none": "No results yet",
         "none-hint": "Results appear about 5 weeks after a sign-up form goes live.",
         "not-clear": "Not clear yet. Each group needs about {minimum} guests before a difference is likely to be more than chance.",
