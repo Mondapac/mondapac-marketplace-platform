@@ -319,6 +319,13 @@ export class ProductRevisionHistoryDecisionBody {
   @ApiProperty({ type: ProductRevisionActorBody }) by!: ProductRevisionActorBody;
 }
 
+export class ProductTaxCorrectionBody {
+  @ApiProperty({ nullable: true, type: String }) fromTaxCode!: string | null;
+  @ApiProperty() toTaxCode!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Written for the seller to read.' })
+  reason!: string | null;
+}
+
 export class ProductRevisionHistoryItemBody {
   @ApiProperty({ format: 'uuid' }) revisionId!: string;
   @ApiProperty() no!: number;
@@ -330,6 +337,12 @@ export class ProductRevisionHistoryItemBody {
   actingAs!: boolean;
   @ApiProperty({ type: [String], description: 'Sensitive-change codes (what changed).' })
   reasons!: string[];
+  @ApiProperty({
+    type: ProductTaxCorrectionBody,
+    nullable: true,
+    description: 'What an admin’s tax correction did and why; null for any other kind.',
+  })
+  taxCorrection!: ProductTaxCorrectionBody | null;
   @ApiProperty({ enum: ['published', 'pending'], nullable: true, type: String })
   current!: string | null;
   @ApiProperty({ type: ProductRevisionHistoryDecisionBody, nullable: true })

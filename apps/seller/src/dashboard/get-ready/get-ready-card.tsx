@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, formatCount, Icon, LinkButton } from '@mondapac/ui';
+import { Button, formatCount, LinkButton } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StepItem } from '../../shared/step-item.tsx';
 import {
   choiceText,
   GET_READY_COOKIE,
@@ -12,13 +13,6 @@ import {
 } from './types.ts';
 
 const TITLE_ID = 'dash-get-ready';
-
-const BADGE: Record<GetReadyStep['state'], string> = {
-  done: 'bg-success-bg text-success-fg',
-  todo: 'bg-muted text-fg',
-  waiting: 'bg-muted text-fg-muted',
-  unknown: 'bg-muted text-fg-muted',
-};
 
 function save(sellerId: string, choice: GetReadyChoice) {
   const secure = window.location.protocol === 'https:' ? '; secure' : '';
@@ -50,34 +44,26 @@ function StepRow({
   const t = useTranslations('dashboard.get-ready');
   const locale = useLocale();
   const title = useRef<HTMLHeadingElement>(null);
-  const done = step.state === 'done';
   const variant = next ? 'primary' : 'secondary';
   const pickup = step.id === 'pickup';
-  // The buttons' names are short: the step's title says what each is about.
   const titleId = `${TITLE_ID}-${step.id}`;
   return (
-    <li
-      data-step={step.id}
-      data-state={step.state}
-      className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-    >
-      <div className="flex min-w-0 gap-3">
-        <span
-          aria-hidden="true"
-          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${BADGE[step.state]}`}
-        >
-          {done ? <Icon name="check" /> : formatCount(index + 1, false, locale)}
-        </span>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 ref={title} tabIndex={-1} id={titleId} className="break-words font-medium text-fg">
-            {t(`${step.id}.title`)}
-            <span className="sr-only">{`, ${t(`state.${step.state}`)}`}</span>
-          </h3>
-          <p className="break-words text-sm text-fg-muted">
-            {step.state === 'unknown'
-              ? t('unknown')
-              : t(`${step.id}.${step.text}`, { count: step.count ?? 0 })}
-          </p>
+    <StepItem
+      id={step.id}
+      titleId={titleId}
+      titleRef={title}
+      state={step.state}
+      stateLabel={t(`state.${step.state}`)}
+      index={index}
+      locale={locale}
+      title={t(`${step.id}.title`)}
+      text={
+        step.state === 'unknown'
+          ? t('unknown')
+          : t(`${step.id}.${step.text}`, { count: step.count ?? 0 })
+      }
+      details={
+        <>
           {pickup && address !== null ? (
             <address className="whitespace-pre-line break-words text-sm not-italic text-fg">
               <bdi>{address}</bdi>
@@ -97,8 +83,9 @@ function StepRow({
               })}
             </p>
           ) : null}
-        </div>
-      </div>
+        </>
+      }
+    >
       {step.action === undefined ? null : (
         <LinkButton
           variant={variant}
@@ -123,7 +110,7 @@ function StepRow({
           {t('pickup.confirm')}
         </Button>
       ) : null}
-    </li>
+    </StepItem>
   );
 }
 

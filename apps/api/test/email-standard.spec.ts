@@ -43,6 +43,7 @@ import {
   categoryMoveMail,
   certificateExpiryMail,
   missingDetailsMail,
+  taxCorrectionMail,
   topicSuggestionMail,
   variantRequestMail,
 } from '../src/modules/catalog/application/seller-mails';
@@ -432,6 +433,23 @@ function sellerNoticeSamples(): Sample[] {
       'catalog.category-move',
       categoryMoveMail(
         { productCode: 'P-7K3D9Q', fromName: 'Tea', toName: 'Black tea' },
+        NO_EDITED_TEXTS,
+      ),
+    ),
+    account(
+      'catalog-tax-correction',
+      'catalog.tax-correction',
+      taxCorrectionMail(
+        {
+          products: [
+            {
+              productCode: 'P-7K3D9Q',
+              name: 'Loose black tea, 500 g',
+              fromTaxCode: 'taxable',
+              toTaxCode: 'gst_free',
+            },
+          ],
+        },
         NO_EDITED_TEXTS,
       ),
     ),

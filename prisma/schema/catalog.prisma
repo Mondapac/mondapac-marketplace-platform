@@ -138,6 +138,7 @@ model CatalogProduct {
   pickedBy             CatalogProductLink[]              @relation("ProductLinkTo")
   /// The tax differences from its category an admin accepted (tax section PR 1.5).
   taxAcceptances       CatalogProductTaxAcceptance[]
+  taxCorrections       CatalogProductTaxCorrectionItem[]
 
   /// The target of composite foreign keys (C3).
   @@unique([marketId, id])
@@ -795,6 +796,8 @@ model CatalogProductRevision {
   reevaluationRequests   CatalogTagReevaluationRequest[]
   categoryMoveItems      CatalogCategoryProductMoveItem[]
   taxAcceptances         CatalogProductTaxAcceptance[]
+  taxCorrectionsFrom     CatalogProductTaxCorrectionItem[] @relation("TaxCorrectionFrom")
+  taxCorrections         CatalogProductTaxCorrectionItem[] @relation("TaxCorrectionRevision")
 
   @@unique([marketId, productId, revisionNo])
   @@unique([marketId, id])
@@ -3270,7 +3273,8 @@ model CatalogProductTaxAcceptance {
   /// The tax category its main category gave.
   categoryTaxCode String                 @map("category_tax_code")
   reason          String
-  /// review (with the approval of a revision) | list (the Products list).
+  /// review (with the approval of a revision) | list (the Products list) | correction (an admin
+  /// corrected the product to this tax category).
   source          String
   acceptedBy      String                 @map("accepted_by") @db.Uuid
   acceptedAt      DateTime               @map("accepted_at") @db.Timestamptz(6)
@@ -3283,6 +3287,77 @@ model CatalogProductTaxAcceptance {
 
   @@id([marketId, id])
   @@map("product_tax_acceptances")
+  @@schema("catalog")
+}
+
+/// One batch of tax corrections by an admin (catalog design 4.3; ADR-0073 decision 10.1; tax section
+/// PR 1.6): one seller product or up to 200, with one reason. Written as a draft; a two-step code for
+/// exactly its id, version and digest hands it to the worker. What it says never changes (column
+/// grants) and it is never deleted: it is the record of a bulk publish. The CHECKs, the index of the
+/// open batches, the triggers and the grants are hand-written.
+model CatalogProductTaxCorrection {
+  marketId           String                            @map("market_id") @db.VarChar(8)
+  id                 String                            @db.Uuid
+  tenantId           String                            @map("tenant_id")
+  /// draft | queued | running | done.
+  state              String
+  /// The admin's reason, 10 to 500 characters; the sellers read it in the product's history.
+  reason             String
+  /// SHA-256 of the reason and every item as prepared (`taxCorrectionText`), in hex.
+  digest             String
+  /// The identity account that prepared and confirmed it; no foreign key (other schema).
+  createdByAccountId String                            @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime                          @map("created_at") @db.Timestamptz(6)
+  confirmedAt        DateTime?                         @map("confirmed_at") @db.Timestamptz(6)
+  finishedAt         DateTime?                         @map("finished_at") @db.Timestamptz(6)
+  /// The worker turn that holds it; set with `leaseExpiresAt`, exactly while running.
+  leaseHolder        String?                           @map("lease_holder") @db.Uuid
+  leaseExpiresAt     DateTime?                         @map("lease_expires_at") @db.Timestamptz(6)
+  version            Int
+  items              CatalogProductTaxCorrectionItem[]
+
+  @@id([marketId, id])
+  @@map("product_tax_corrections")
+  @@schema("catalog")
+}
+
+/// One product of a batch: what the admin saw, the tax category it gets, and what became of it. The
+/// mail to the seller is one per seller and batch; its columns hold the same value on every corrected
+/// product of that seller.
+model CatalogProductTaxCorrectionItem {
+  marketId            String                      @map("market_id") @db.VarChar(8)
+  tenantId            String                      @map("tenant_id")
+  correctionId        String                      @map("correction_id") @db.Uuid
+  productId           String                      @map("product_id") @db.Uuid
+  /// The owner; no foreign key (other schema).
+  sellerId            String                      @map("seller_id") @db.Uuid
+  /// The published revision the admin saw: the product is skipped when it is another one by its turn.
+  fromRevisionId      String                      @map("from_revision_id") @db.Uuid
+  fromTaxCode         String                      @map("from_tax_code")
+  toTaxCode           String                      @map("to_tax_code")
+  /// What the main category gave then; null for none.
+  categoryTaxCode     String?                     @map("category_tax_code")
+  /// waiting | corrected | skipped | failed.
+  state               String
+  /// Turns in which its unit failed; at the last one it is `failed`.
+  attempts            Int                         @default(0)
+  /// Why it was skipped, a stable code; only when skipped.
+  skipCode            String?                     @map("skip_code")
+  /// The `tax-override` revision; exactly when corrected.
+  revisionId          String?                     @map("revision_id") @db.Uuid
+  handledAt           DateTime?                   @map("handled_at") @db.Timestamptz(6)
+  sellerNotifiedAt    DateTime?                   @map("seller_notified_at") @db.Timestamptz(6)
+  noticeAttempts      Int                         @default(0) @map("notice_attempts")
+  noticeNextAttemptAt DateTime?                   @map("notice_next_attempt_at") @db.Timestamptz(6)
+  /// The mail was given up after its last attempt.
+  noticeFailedAt      DateTime?                   @map("notice_failed_at") @db.Timestamptz(6)
+  correction          CatalogProductTaxCorrection @relation(fields: [marketId, correctionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  product             CatalogProduct              @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  fromRevision        CatalogProductRevision      @relation("TaxCorrectionFrom", fields: [marketId, productId, fromRevisionId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict, map: "product_tax_correction_items_from_revision_fkey")
+  revision            CatalogProductRevision?     @relation("TaxCorrectionRevision", fields: [marketId, productId, revisionId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict, map: "product_tax_correction_items_revision_fkey")
+
+  @@id([marketId, correctionId, productId])
+  @@map("product_tax_correction_items")
   @@schema("catalog")
 }
 

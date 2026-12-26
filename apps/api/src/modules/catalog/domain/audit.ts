@@ -646,6 +646,46 @@ export const ProductTaxDifferenceReopenedAudit = defineAuditAction({
   before: { acceptanceId: auditField.id() },
 });
 
+/** The audit target type of a batch of tax corrections. */
+export const CATALOG_TAX_CORRECTION_TARGET = 'catalog.product-tax-correction';
+
+/**
+ * An admin confirmed a batch of tax corrections with a two-step code (catalog design 4.3; tax section
+ * PR 1.6). The batch and its items (`catalog.product_tax_corrections`) hold the reason, the products
+ * and the tax category codes.
+ */
+export const ProductTaxCorrectionConfirmedAudit = defineAuditAction({
+  action: 'catalog.product-tax-correction.confirmed',
+  targetType: CATALOG_TAX_CORRECTION_TARGET,
+  actors: ['authenticated'],
+  after: {
+    products: auditField.integer(),
+    batchVersion: auditField.integer(),
+    reasonGiven: auditField.boolean(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/**
+ * The worker published the `tax-override` revision of one product of a batch. It runs as the system;
+ * `requestedBy` is the admin who confirmed the batch. The two insert-only revisions hold the tax
+ * category before and after.
+ */
+export const ProductTaxCategoryOverriddenAudit = defineAuditAction({
+  action: 'catalog.product.tax-category-overridden',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['system'],
+  before: { revisionId: auditField.id() },
+  after: {
+    revisionId: auditField.id(),
+    correctionId: auditField.id(),
+    requestedBy: auditField.id(),
+    /** The correction accepted that the product differs from its category. */
+    differenceAccepted: auditField.boolean(),
+  },
+});
+
 const TAX_RULE_SNAPSHOT = {
   choice: auditField.enumOf(TAX_RULE_CHOICES),
   version: auditField.integer(),
@@ -1666,6 +1706,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   ProductLinksChangedAudit,
   ProductTaxDifferenceAcceptedAudit,
   ProductTaxDifferenceReopenedAudit,
+  ProductTaxCorrectionConfirmedAudit,
+  ProductTaxCategoryOverriddenAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,
   ProductImageStudioReprocessAudit,

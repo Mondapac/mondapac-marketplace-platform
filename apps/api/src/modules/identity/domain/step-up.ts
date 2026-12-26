@@ -22,6 +22,7 @@ export const STEP_UP_ACTION_KEYS = [
   'catalog.photo-studio.change',
   'catalog.photo-studio.reprocess',
   'catalog.seller-category-exception.change',
+  'catalog.tax-category.override',
   'certification.type-approval-rule.change',
   'certification.type.self-approve',
   'commission-payouts.commission-rate.edit',
