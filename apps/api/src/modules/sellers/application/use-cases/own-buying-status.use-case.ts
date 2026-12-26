@@ -8,21 +8,37 @@ import { sellerActorOf } from '../draft/draft-support';
 
 /** What the seller panel tells the seller about its own tax registration and buying. */
 export type OwnBuyingStatusView =
-  | { readonly state: 'open'; readonly reason: null; readonly closesAt: null }
-  /** Open, and it closes at `closesAt` unless the difference with the register is settled. */
-  | { readonly state: 'closing'; readonly reason: null; readonly closesAt: Temporal.Instant }
-  | { readonly state: 'closed'; readonly reason: BuyingClosedReason; readonly closesAt: null };
+  | {
+      readonly state: 'open';
+      readonly reason: null;
+      readonly settleBy: null;
+      readonly overdue: false;
+    }
+  /** Open, and the register contradicts its answer: a warning, also after `settleBy`. */
+  | {
+      readonly state: 'warning';
+      readonly reason: null;
+      readonly settleBy: Temporal.Instant;
+      readonly overdue: boolean;
+    }
+  | {
+      readonly state: 'closed';
+      readonly reason: BuyingClosedReason;
+      readonly settleBy: null;
+      readonly overdue: false;
+    };
 
 export type OwnBuyingStatusFailure =
   { readonly code: 'access.denied' } | { readonly code: 'sellers.unavailable' };
 
-const OPEN: OwnBuyingStatusView = { state: 'open', reason: null, closesAt: null };
+const OPEN: OwnBuyingStatusView = { state: 'open', reason: null, settleBy: null, overdue: false };
 
 /**
  * `sellers.own-buying-status` (ADR-0073 decision 3.7; tax section PR 0.6): why buyers cannot buy from
  * the acting seller now, for the notice in its panel. Rule `own-resources`, approved sellers only; the
- * seller is the actor's. Live, never the state of the last sweep. Always open while the Market does
- * not enforce the gate, so nobody is told about a rule that is not in force.
+ * seller is the actor's. Live, never the state of the last sweep. Never `closed` while the Market does
+ * not enforce the gate, so nobody is told about a rule that is not in force. The warning about a
+ * difference with the register closes nothing, so it does not wait for that switch (decision 3.8).
  */
 export class OwnBuyingStatus extends UseCase<
   Record<string, never>,
@@ -50,17 +66,13 @@ export class OwnBuyingStatus extends UseCase<
     const owner = sellerActorOf(context);
     if (owner === null) return err({ code: 'access.denied' });
     try {
-      if (!this.deps.buyingGatePolicy.enforced(context.market)) return ok(OPEN);
+      const enforced = this.deps.buyingGatePolicy.enforced(context.market);
       const gate = await readBuyingGate(this.deps, context, [owner.sellerId]);
-      const answer = gate.get(owner.sellerId)!;
-      if (answer.reason !== null) {
-        return ok({ state: 'closed', reason: answer.reason, closesAt: null });
+      const { reason, difference } = gate.get(owner.sellerId)!;
+      if (enforced && reason !== null) {
+        return ok({ state: 'closed', reason, settleBy: null, overdue: false });
       }
-      return ok(
-        answer.closesAt === null
-          ? OPEN
-          : { state: 'closing', reason: null, closesAt: answer.closesAt },
-      );
+      return ok(difference === null ? OPEN : { state: 'warning', reason: null, ...difference });
     } catch (error) {
       this.#logger.error({
         msg: 'sellers.own-buying-status.read-failed',

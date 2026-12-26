@@ -534,14 +534,19 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 ## Closed for buying until the GST status is settled (ADR-0073 decision 3; tax section PR 0.6, 2026-12-26)
 
 - **What closes a seller.** `domain/buying-gate.ts`: no period in force (`no-answer`), an answer that the register never
-  matched and no admin confirmed (`not-settled`), a settled answer that a later check contradicts, once the stored deadline
-  has passed (`difference-overdue`), or a settled "not registered" while the adviser's topic is closed (`not-registered`).
+  matched and no admin confirmed (`not-settled`), or a settled "not registered" while the adviser's topic is closed
+  (`not-registered`).
+- **What only warns** (decision 3.8, the lawyer's answer of 26 Dec 2026). A settled answer that a later check contradicts
+  never closes a seller, also after its deadline. `GET sellers/own-buying-status` answers `warning` with `settleBy` and
+  `overdue`, whether or not the switch is on, and Home shows it; the admin's GST card says that buyers can still buy. An answer
+  that was never settled stays `not-settled`, also when the register differs. The CHECK of `buying_gate_states` still
+  allows the old reason `difference-overdue`; nothing writes it, and a row that has it reads as closed, so the next sweep opens it.
 - **Two answers.** `sellingEligibility` gives `eligible` (may sell now) and `approved` (the answer without the GST
   conditions). Read `eligible`. Only payouts and catalog's product preparation read `approved`:
   `test/contracts/seller-approved-readers.contract.spec.ts` lists every caller. Approval is not touched: a seller
   who is not registered is approved like everybody else (john, 25 Dec 2026).
 - **The switch.** `sellers.taxRegistrationGate.enforced` in the Market file. Missing means ON; AU and ZZ say off. While it
-  is off nothing closes, the seller sees nothing, and the admin's GST card and Tax settings say what the rule would do.
+  is off nothing closes, the seller sees only the warning about a difference, and the admin's GST card and Tax settings say what the rule would do.
 - **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`; until tax section PR 1.7 the fail-closed placeholder
   `ClosedUnregisteredSellersTopic` answers "not open".
 - **Faults.** A failed read of the gate gives a request `eligible: false` and keeps `approved`; a failed read of the topic alone

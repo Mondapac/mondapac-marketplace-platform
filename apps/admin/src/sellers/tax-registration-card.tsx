@@ -208,7 +208,6 @@ export function TaxRegistrationCard({
  */
 function Buying({ buying }: { readonly buying: TaxBuying | null }) {
   const t = useTranslations('sellers.tax.buying');
-  // An open shop with a deadline is told with the difference, below.
   if (buying === null || buying.reason === null) return null;
   const { enforced, reason } = buying;
   const known = BUYING_REASONS.includes(reason);
@@ -225,7 +224,10 @@ function Buying({ buying }: { readonly buying: TaxBuying | null }) {
   );
 }
 
-/** The two answers differ and nobody has settled it: until when, and what settles it. */
+/**
+ * The two answers differ and nobody has settled it: until when, and what settles it. A difference
+ * alone never stops buyers (ADR-0073 decision 3.8).
+ */
 function Difference({
   answer,
   buying,
@@ -238,10 +240,11 @@ function Difference({
   const t = useTranslations('sellers.tax');
   const instant = useInstant();
   if (answer.state !== 'differs') return null;
+  const closed = buying?.enforced === true && buying.reason !== null;
   const body = (): string => {
     if (answer.holdsApproval) return t('differs.holds');
     // A shop that is closed already has no time left, whatever the deadline says.
-    if (answer.deadline === null || (buying?.enforced === true && buying.reason !== null))
+    if (answer.deadline === null || closed)
       return t(onConfirm === undefined ? 'differs.other' : 'differs.body');
     const date = instant(answer.deadline);
     if (Date.parse(answer.deadline) <= Date.now()) {
@@ -252,9 +255,7 @@ function Difference({
   return (
     <Banner tone="attention" title={t('differs.title')}>
       <p className="m-0">{body()}</p>
-      {buying?.enforced === true && buying.reason === null && buying.closesAt !== null ? (
-        <p className="m-0">{t('buying.closes')}</p>
-      ) : null}
+      {buying === null || closed ? null : <p className="m-0">{t('buying.open')}</p>}
       {onConfirm === undefined ? null : (
         <div className="mt-3">
           <Button variant="secondary" onClick={onConfirm}>

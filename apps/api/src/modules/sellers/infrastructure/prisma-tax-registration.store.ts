@@ -171,7 +171,7 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
       for (const file of files) {
         counts.approved += 1;
         const facts = inForce.get(file.sellerId as Id<'Seller'>) ?? null;
-        if (buyingClosedReason(facts, now, unregisteredMaySell) !== null) counts.closed += 1;
+        if (buyingClosedReason(facts, unregisteredMaySell) !== null) counts.closed += 1;
         const standing = facts?.standing ?? null;
         const state = standing === null ? 'not-checked' : standingStateOf(standing);
         if (state === 'differs') counts.differs += 1;

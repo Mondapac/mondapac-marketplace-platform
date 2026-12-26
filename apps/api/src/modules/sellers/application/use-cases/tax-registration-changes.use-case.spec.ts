@@ -378,7 +378,6 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     expect((await t.read(none.sellerId)).buying).toEqual({
       enforced: false,
       reason: 'no-answer',
-      closesAt: null,
     });
     const answered = await t.seller(true, NOT_REGISTERED);
     expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: 'not-settled' });
@@ -392,7 +391,6 @@ describe.each(['AU', 'ZZ'] as const)('an admin change of a tax registration in %
     expect((await t.read(answered.sellerId)).buying).toEqual({
       enforced: true,
       reason: 'not-registered',
-      closesAt: null,
     });
     t.buyingGate.topicOpen = true;
     expect((await t.read(answered.sellerId)).buying).toMatchObject({ reason: null });

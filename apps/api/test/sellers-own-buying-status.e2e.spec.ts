@@ -136,26 +136,36 @@ describe('why buyers cannot buy from my store, over HTTP (integration)', () => {
     request(app.getHttpServer()).get(ROUTE).set(headers);
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
-    it('answers the reason, then the deadline as text, never cached', async () => {
+    it('answers the reason, then the warning with its deadline as text, never cached', async () => {
       const market = testMarketContext(code, PLATFORM_TENANT_ID);
       const headers = await ownerOf(code, 'approved');
       const closed = await get(headers).expect(200);
-      expect(closed.body).toEqual({ state: 'closed', reason: 'no-answer', closesAt: null });
+      expect(closed.body).toEqual({
+        state: 'closed',
+        reason: 'no-answer',
+        settleBy: null,
+        overdue: false,
+      });
       expect(closed.headers['cache-control']).toBe('no-store');
 
       const settled = { by: 'register', at: START } as const;
       const difference = { since: START, deadline: DEADLINE };
       gate.set(market, SELLER, { registered: true, standing: { settled, difference } });
-      const closing = await get(headers).expect(200);
-      expect(closing.body).toEqual({
-        state: 'closing',
+      const warned = await get(headers).expect(200);
+      const warning = {
+        state: 'warning',
         reason: null,
-        closesAt: '2027-01-08T03:00:00Z',
-      });
+        settleBy: '2027-01-08T03:00:00Z',
+        overdue: false,
+      };
+      expect(warned.body).toEqual(warning);
 
+      // The switch closes sellers; the warning does not wait for it.
       gate.on = false;
+      expect((await get(headers).expect(200)).body).toEqual(warning);
+      gate.facts.clear();
       const off = await get(headers).expect(200);
-      expect(off.body).toEqual({ state: 'open', reason: null, closesAt: null });
+      expect(off.body).toEqual({ state: 'open', reason: null, settleBy: null, overdue: false });
     });
 
     it('refuses a request without a session', async () => {

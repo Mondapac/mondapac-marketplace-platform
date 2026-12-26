@@ -5,9 +5,10 @@ import '../../app/globals.css';
 import { BuyingNoticeBanner } from '../../src/buying/buying-notice-banner.tsx';
 import { BUYING_CLOSED_REASONS, type BuyingNoticeView } from '../../src/buying/types.ts';
 
-// A throwaway page: every form of the notice on Home about a store closed for buying.
+// A throwaway page: every form of the notice on Home about the store's GST status.
 const notices: readonly BuyingNoticeView[] = [
-  { state: 'closing', closesAt: '2027-01-08T03:00:00Z' },
+  { state: 'warning', settleBy: '2027-01-08T03:00:00Z', overdue: false },
+  { state: 'warning', settleBy: '2027-01-08T03:00:00Z', overdue: true },
   ...BUYING_CLOSED_REASONS.map((reason) => ({ state: 'closed' as const, reason })),
 ];
 
@@ -17,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
       <h1 className="m-0 text-xl font-semibold text-fg">Dashboard</h1>
       {notices.map((notice) => (
         <BuyingNoticeBanner
-          key={notice.state === 'closed' ? notice.reason : 'closing'}
+          key={notice.state === 'closed' ? notice.reason : String(notice.overdue)}
           notice={notice}
           zone="Australia/Brisbane"
           supportEmail="sellers@example.com"

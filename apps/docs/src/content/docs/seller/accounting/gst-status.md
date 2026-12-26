@@ -1,6 +1,6 @@
 ---
 title: Your GST status and buying
-description: Why buyers cannot buy from your store until your GST status is settled, and how to settle it.
+description: Why buyers cannot buy from your store until your GST status is settled, what the warning about the business register means, and how to settle both.
 reviewed: 2026-12-26
 sources:
   - apps/seller/messages/en.json#buying
@@ -17,10 +17,16 @@ offByDefault:
 
 When you apply, you tell us whether you are registered for GST. The tax on your orders follows that answer, so it must be right. Your GST status is **settled** when the business register shows the same answer, or when Mondapac has confirmed your answer with a document. Until then, buyers cannot buy from your store. If you are not registered for GST, buying stays closed for now, also after we confirm your status.
 
-- <i class="i-layout"></i> **Where:** a notice at the top of the **Dashboard**. You see it only when your GST status stops buyers from buying, or soon will.
+- <i class="i-layout"></i> **Where:** a notice at the top of the **Dashboard**. You see it only when your GST status stops buyers from buying, or when the business register shows a different status.
 - <i class="i-users"></i> **Who can see it:** everybody in your team. Buyers do not see the reason.
 
 ![The notice on the Dashboard of a store whose GST status is not confirmed yet](../../../../assets/seller/gst-status-notice.webp)
+
+## When the business register shows something else
+
+We can compare your settled GST status with the business register again. If the register then shows a different status, you get a **warning**. Buyers can still buy from your store, also after the date in the warning has passed. Settle it all the same: the GST on your orders follows the status you gave us, so a wrong status means wrong GST.
+
+This warning is on, also while the rule that closes a store is off.
 
 ## What stops, and what goes on
 
@@ -37,7 +43,7 @@ When you apply, you tell us whether you are registered for GST. The tax on your 
 1. Read the notice. It says what is missing.
 2. Find a document that shows your GST status, for example a page of the business register or a letter from the tax office.
 3. Select **Email** with our address at the end of the notice, and attach the document. Write the name of your store.
-4. We check the document and record the answer. If you are registered for GST, the notice disappears and buyers can buy again. Your products come back to the lists within a few minutes, sometimes within a few hours.
+4. We check the document and record the answer. If you are registered for GST, the notice disappears, and buyers can buy again if buying was closed. Your products come back to the lists within a few minutes, sometimes within a few hours.
 
 If you are not sure whether you must be registered, ask your accountant. Mondapac does not decide this for you.
 
@@ -47,15 +53,15 @@ If you are not sure whether you must be registered, ask your accountant. Mondapa
 | --- | --- | --- |
 | "We don't have your GST status yet." | Your application had no answer | Email us your status with a document |
 | "Your GST status is not confirmed yet." | Nobody has confirmed your answer yet | Email us a document that shows it |
-| "Settle your GST status by" and a date | The register shows a different status now. Buyers can still buy until that moment | Email us a document before it. The date does not move |
-| "The business register shows a different GST status from the one you gave us, and the time to settle it has passed." | The date has passed | Email us a document. If it shows that you are registered, buying opens again |
+| "Settle your GST status by" and a date | The register shows a different status now. Buyers can still buy | Email us a document before that date. The date does not move |
+| "Your GST status is still not settled" | The date has passed, and the register still shows a different status. Buyers can still buy | Email us a document now |
 | "Buyers can't buy from stores without GST registration yet." | You are not registered for GST, and we are not ready for that yet | Nothing now. Email us only if you are registered now |
 
 ## Example
 
 Omar told us that he is registered for GST. On 25 December the business register shows "not registered". His **Dashboard** says "Settle your GST status by 8 Jan 2027, 1:00 pm AEST". Buyers can still buy from him.
 
-He emails the letter from the tax office on 3 January. We confirm his answer the next day, and the notice disappears. His store never closed. Without the letter, it would have closed on 8 January.
+He emails the letter from the tax office on 3 January. We confirm his answer the next day, and the notice disappears. Without the letter, the warning would have stayed and become stronger on 8 January. Buyers could have bought from him all the time.
 
 ## If something goes wrong
 

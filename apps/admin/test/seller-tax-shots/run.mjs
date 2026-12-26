@@ -62,7 +62,7 @@ const cases = {
   closed: ['?v=closed', async () => {}],
   'closed-differs': ['?v=closed-differs', async () => {}],
   'closed-off': ['?v=closed-off', async () => {}],
-  closing: ['?v=closing', async () => {}],
+  warning: ['?v=warning', async () => {}],
   failed: ['?v=failed', async () => {}],
   checked: ['?v=differs', (page) => button(page, 'Check ABN now').click()],
   change: ['?v=differs', (page) => open(page, 'Change status', true)],

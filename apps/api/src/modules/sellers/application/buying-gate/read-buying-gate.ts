@@ -1,10 +1,11 @@
 import { ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
   buyingClosedReason,
-  buyingClosesAt,
+  registerDifferenceOf,
   type BuyingClosedReason,
+  type RegisterDifference,
 } from '../../domain/buying-gate';
 import type {
   BuyingGatePolicy,
@@ -22,8 +23,8 @@ export interface BuyingGateDependencies {
 
 export interface BuyingGateAnswer {
   readonly reason: BuyingClosedReason | null;
-  /** When the seller closes if a difference stays; null when no deadline runs. */
-  readonly closesAt: Temporal.Instant | null;
+  /** What the seller is warned about; it closes nobody. */
+  readonly difference: RegisterDifference | null;
 }
 
 /**
@@ -52,8 +53,8 @@ export async function readBuyingGate(
       return [
         sellerId,
         {
-          reason: buyingClosedReason(facts, now, unregisteredMaySell),
-          closesAt: buyingClosesAt(facts),
+          reason: buyingClosedReason(facts, unregisteredMaySell),
+          difference: registerDifferenceOf(facts, now),
         },
       ] as const;
     }),

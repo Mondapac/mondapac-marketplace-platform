@@ -17,7 +17,6 @@ import {
 } from '../../domain/tax-registration-standing';
 import {
   buyingClosedReason,
-  buyingClosesAt,
   type BuyingClosedReason,
   type BuyingGateFacts,
 } from '../../domain/buying-gate';
@@ -109,8 +108,6 @@ export interface TaxBuyingView {
   /** False: the Market does not enforce the gate, and `reason` is what would close the seller. */
   readonly enforced: boolean;
   readonly reason: BuyingClosedReason | null;
-  /** When a difference closes a seller that is open. */
-  readonly closesAt: Temporal.Instant | null;
 }
 
 export interface TaxRegistrationView {
@@ -334,8 +331,7 @@ export class TaxRegistrationRead extends UseCase<
           ? null
           : {
               enforced: gate.enforced,
-              reason: buyingClosedReason(facts, now, gate.unregisteredMaySell),
-              closesAt: buyingClosesAt(facts),
+              reason: buyingClosedReason(facts, gate.unregisteredMaySell),
             },
       periods,
       lookup: registerPolicy.settingsOf(market).kind,
