@@ -9,6 +9,7 @@ import { CustomersReadModelsModule } from './customers/customers-read-models.mod
 import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
+import { SellerDraftWorkModule } from './sellers/seller-draft-work.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
 import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
 import { SellerTaxTopicsModule } from './sellers/seller-tax-topics.module';
@@ -125,6 +126,7 @@ export const CORE_MODULES = [
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
+  SellerDraftWorkModule,
   SellerHealthModule,
   SellerTaxRegistrationModule,
   SellerTaxTopicsModule,

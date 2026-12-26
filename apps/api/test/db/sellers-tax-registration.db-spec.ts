@@ -267,10 +267,10 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     ]) {
       await expect(owner.query(text)).rejects.toMatchObject({ code: '23001' });
     }
-    // The application never deletes an entry; the purge of an abandoned file will (10.2).
+    // The application deletes an entry only of a purged file: the trigger refuses this one (10.2).
     await expect(
       sql.query('DELETE FROM sellers.register_check_log WHERE seller_id = $1', [sellerId]),
-    ).rejects.toMatchObject({ code: '42501' });
+    ).rejects.toMatchObject({ code: '23001' });
     // A date only beside a yes.
     await expect(
       sql.query(
@@ -552,6 +552,6 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
     ).rejects.toMatchObject({ constraint: 'buying_gate_states_closed_reason_check' });
     await expect(
       sql.query(`DELETE FROM ${table} WHERE seller_id = $1`, [sellerId]),
-    ).rejects.toMatchObject({ code: '42501' });
+    ).rejects.toMatchObject({ code: '23001' });
   });
 });

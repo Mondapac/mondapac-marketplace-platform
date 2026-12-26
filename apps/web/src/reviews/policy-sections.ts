@@ -12,7 +12,7 @@ export const POLICY_SECTIONS: readonly (readonly [string, readonly PolicyBlock[]
   ['checks', ['p1', 'p2', 'p3', 'p4']],
   ['takedown', ['p1', ['item1', 'item2', 'item3', 'item4', 'item5', 'item6', 'item7'], 'p2', 'p3']],
   ['photos', ['p1', 'p2', 'p3']],
-  ['sellers', ['p1', 'p2', 'p3']],
+  ['sellers', ['p1', 'p2', 'p4', 'p3']],
   ['report', ['p1', 'p2']],
   ['helpful', ['p1', 'p2']],
   ['yours', ['p1', 'p2', 'p3', 'p4', 'p5']],

@@ -1,7 +1,11 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { AdminCreditRecord } from '../../src/modules/wallet/application/ports/admin-credit.repository';
 import type { AdminCreditListReader } from '../../src/modules/wallet/application/ports/admin-credit-list.reader';
+import type {
+  CreditCustomerName,
+  CreditPeople,
+} from '../../src/modules/wallet/application/ports/credit-people';
 import {
   ADMIN_CREDIT_STATUSES,
   type AdminCreditStatus,
@@ -26,6 +30,9 @@ function matches(r: AdminCreditRecord, filter: CreditListFilter): boolean {
     r.id !== filter.requestOrCustomerId &&
     r.customerAccountId !== filter.requestOrCustomerId
   ) {
+    return false;
+  }
+  if (filter.customerIds !== null && !filter.customerIds.includes(r.customerAccountId)) {
     return false;
   }
   if (filter.requestedBy !== null && r.requestedBy !== filter.requestedBy) return false;
@@ -111,5 +118,39 @@ export class MemoryAdminCreditList implements AdminCreditListReader {
 
   byIds(market: MarketContext, ids: readonly Id<'WalletCreditRequest'>[]) {
     return Promise.resolve(this.#rows(market).filter((r) => ids.includes(r.id)));
+  }
+}
+
+/** In-memory {@link CreditPeople}: `customersAnswer` set to a word answers that to every read. */
+export class FakeCreditPeople implements CreditPeople {
+  readonly people = new Map<string, CreditCustomerName>();
+  readonly staff = new Map<string, string>();
+  customersAnswer: 'denied' | 'unavailable' | null = null;
+  capped = false;
+  readonly searched: string[] = [];
+
+  customers(_context: CallContext, ids: readonly Id<'Account'>[]) {
+    return Promise.resolve(
+      this.customersAnswer ??
+        new Map([...this.people].filter(([id]) => (ids as readonly string[]).includes(id))),
+    );
+  }
+
+  search(_context: CallContext, term: string) {
+    this.searched.push(term);
+    return Promise.resolve(
+      this.customersAnswer ?? {
+        accountIds: [...this.people]
+          .filter(([, { displayName }]) => displayName?.toLowerCase().includes(term.toLowerCase()))
+          .map(([id]) => id as Id<'Account'>),
+        capped: this.capped,
+      },
+    );
+  }
+
+  admins(_context: CallContext, ids: readonly Id<'Account'>[]) {
+    return Promise.resolve(
+      new Map([...this.staff].filter(([id]) => (ids as readonly string[]).includes(id))),
+    );
   }
 }

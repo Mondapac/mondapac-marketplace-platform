@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026; cookies, the Cookie policy, 25 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; the owner decided on 27 Dec 2026 that the drafts need no further approval of a lawyer. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
   "pages": {
     "terms": {
       "body": [
@@ -12,7 +12,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "DRAFT for legal review. Every gap in double curly brackets must be filled, and a lawyer must approve this text, before it is published."
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -98,7 +98,15 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Prices are in Australian dollars and include GST. Delivery fees and any other charges are shown before you pay. If a price is clearly wrong, we or the seller may cancel that item and refund you. Tax invoices are issued by {{Tax invoice issuer}}."
+                    "text": "Prices are in Australian dollars and include any GST. Delivery fees and any other charges are shown before you pay. If a price is clearly wrong, we or the seller may cancel that item and refund you."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Each product is sold by its seller, so the invoice for it is the seller's. We issue it for the seller, in the seller's name and with the seller's ABN. Not in use yet: we will start to issue these invoices when this is switched on."
                   }
                 ]
               },
@@ -171,13 +179,151 @@
               {
                 "type": "heading",
                 "level": 2,
-                "text": "10. Store credit, promotions and cashback"
+                "text": "10. Store credit, discounts, coupons and rewards"
               },
               {
                 "type": "paragraph",
                 "spans": [
                   {
                     "text": "Store credit and cashback can be used only on Mondapac, can't be exchanged for cash unless the law requires it, and may have an end date that we show in your account. Promotion rules are shown with each promotion."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Rules for all offers"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "This part covers the first-order discount, coupons and discount codes, and rewards for inviting a friend. An offer may be switched off or end. The amount, the least you must spend and the end date are shown with the offer."
+                  }
+                ]
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "You can use one coupon or code for each order."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "An offer can't be exchanged for cash."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "If you get a refund, we refund what you paid after the discount."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Offers never limit your rights under the Australian Consumer Law."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "First-order discount"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "It is for your first order on Mondapac, once for each person. If you deleted an account and come back, you may not get it again."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "It comes off by itself when your order reaches the amount shown."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "It does not add up with a Mondapac coupon or code. You get the larger one."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Coupons and discount codes"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "A coupon in your account is for you only. You can't sell it or pass it on."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "A coupon ends on the date shown. We don't replace it after that date."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "If your payment fails and the order is cancelled, you can use the coupon again until its end date. If you cancel a paid order or return products, the coupon stays used. If a seller or Mondapac cancels your whole order after you paid, contact us and we will give you a new coupon."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Rewards for inviting a friend"
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "You can invite friends after your own first order. Your friend must be new to Mondapac and use your invite."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "You both get the reward shown with the invite after your friend's first order is delivered and can no longer be returned."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "We check every invite, for example the delivery address, the phone number and the payment card of the orders. We may refuse a reward, or a person on our team may decide."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "There is a limit to how many friends you can be rewarded for. It is shown with the invite."
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Misuse"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If you get a discount or reward by fraud, for example with false accounts or by inviting yourself, we may refuse it or cancel it, and take back store credit you have not used. Taking back store credit for this reason is not in use yet. You can ask a person to look at our decision again through "
+                  },
+                  {
+                    "text": "Contact support",
+                    "href": "/help/contact"
+                  },
+                  {
+                    "text": "."
                   }
                 ]
               },
@@ -288,7 +434,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "DRAFT for legal review. Every gap in double curly brackets must be filled, and a lawyer must approve this text, before it is published."
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -335,6 +481,21 @@
                   ],
                   [
                     {
+                      "text": "An ID number from Facebook, if you choose to sign in with Facebook, when it is switched on. We do not ask Facebook for your email."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Food preferences and allergies, only if you save them and agree that we keep them."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "How you joined: the place on our site where you signed up and, if you were invited, which friend or store invited you."
+                    }
+                  ],
+                  [
+                    {
                       "text": "Reviews and review photos you post."
                     }
                   ],
@@ -357,7 +518,7 @@
                       "href": "/cookies"
                     },
                     {
-                      "text": "and"
+                      "text": " and "
                     },
                     {
                       "text": "Cookie policy",
@@ -391,7 +552,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "From you, when you use the site; from Google, if you sign in with Google; from sellers and couriers about your orders; and from Stripe about payments."
+                    "text": "From you, when you use the site; from Google, if you sign in with Google; from Facebook, if you sign in with Facebook, when it is switched on; from sellers and couriers about your orders; and from Stripe about payments."
                   }
                 ]
               },
@@ -404,7 +565,85 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "To run your account and orders, arrange delivery, take payments and give refunds; to answer support requests; to keep the site safe and stop fraud; to show reviews; to suggest products, if you allow personalisation; to send marketing emails, only if you agree; and to meet our legal duties, such as keeping tax records."
+                    "text": "To run your account and orders, arrange delivery, take payments and give refunds; to answer support requests; to keep the site safe and stop fraud; to show reviews; to suggest products, unless you turn personalisation off (without an account, only if you allow it); to send marketing emails, only if you agree; and to meet our legal duties, such as keeping tax records."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Food preferences and allergies"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We treat these as sensitive information. We keep them only with your clear consent, and encrypted. We use them to point out foods you may want to avoid and, when this is switched on, to leave those foods out of a basket the shopping assistant plans for you. Sellers never see them. We don't use them for product suggestions, offers or marketing. You can change or delete them in your account at any time."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "How you joined"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "When a sign-up window is switched on for guests, your browser picks the letter A or B at random and keeps it for up to 90 days. When you create an account, we record that letter and the place on our site where you signed up, so we can count whether the window helps. We delete this record within 35 days and keep only totals. We don't use it for prices or rewards. If your browser sends the Global Privacy Control signal, we don't record it."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Customer groups"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We may put customers in groups to choose who gets a discount or, if they agreed to marketing, an email. We use the number and dates of your orders, the area we delivered to and the categories you bought from. We keep the area and the categories for one year. Our team can also add customers by hand. We don't use religion, ethnicity, health or your food preferences to make groups."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Checks of discounts and rewards"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "To stop misuse, our systems check whether a first-order discount or a reward for inviting a friend was already given. For rewards they compare the delivery address, the phone number and the payment card of orders. They can refuse a discount or a reward on their own. You can ask a person to look at it through Contact support."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Statistics"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We count things such as visits, searches, orders and sales to see how the shop is doing. These totals don't name you, and they stay after you turn off personalisation or delete your account."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Artificial intelligence (AI)"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Some features use AI, when they are switched on: the shopping assistant, and tools that help sellers and our team write texts and prepare product photos. The AI service then receives what you type or upload to the assistant, including any health detail you write, and what the assistant looks up for you, such as your cart and the status of your orders. We first hide the email addresses, phone numbers and card numbers that we find in text. We can't hide them in a photo, so don't upload one that shows personal details. We use only a service that handles the information in Australia, and that does not keep it or use it to train AI."
                   }
                 ]
               },
@@ -417,7 +656,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "The sellers in your order (your name, delivery address and phone, so they can fill it); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in and, if you allow it, analytics); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
+                    "text": "The sellers in your order (your first name, a code the shop knows you by and your note to the shop, but not your address, phone or email); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in, the font in our emails and, if you allow it, analytics); the notification service of your browser, such as Google, Apple, Mozilla or Microsoft, if you turn notifications on; Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
                   }
                 ]
               },
@@ -430,8 +669,53 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Some providers handle information outside Australia, including in the United States. {{Providers and countries}}"
+                    "text": "These companies may handle information outside Australia:"
                   }
+                ]
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Stripe (payments): the United States, Ireland and other countries where Stripe works."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Google (sign-in with Google, the font in our emails, browser notifications and, if you allow it, analytics): the United States and other countries where Google has servers."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Mapbox (address search and maps): the United States and other countries where Mapbox keeps copies to load maps faster."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Meta (sign-in with Facebook, when it is switched on): the United States and other countries where Meta works."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Uber (courier, when it is switched on): the United States and India."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "DoorDash (courier, when it is switched on): the United States and other countries where DoorDash works."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Apple, Mozilla and Microsoft (browser notifications, if you turn them on): the United States and other countries where they work."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "{{Zoom2u (courier) and our email and hosting providers, with their countries}}"
+                    }
+                  ]
                 ]
               }
             ]
@@ -518,7 +802,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "If you allow personalisation, our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
+                    "text": "Unless you turn personalisation off (without an account, only if you allow it), our systems suggest products from what you and other shoppers viewed and bought. Suggestions don't change prices, what you can buy or how we treat you."
                   }
                 ]
               },
@@ -546,8 +830,48 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Only as long as we need it. Orders and tax records are kept for 5 years, as tax law requires. If you delete your account, your personal details are removed after {{Days}} days, and orders are no longer linked to you."
+                    "text": "Only as long as we need it."
                   }
+                ]
+              },
+              {
+                "type": "list",
+                "items": [
+                  [
+                    {
+                      "text": "Orders, sales and tax records: 7 years from the end of the financial year of the sale."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Your account: if you ask us to delete it, your name, email, phone number and addresses are erased 90 days later. You can cancel your request during the 90 days. If you still have an open order, a refund on its way or store credit, this must be settled first. If you can't use your store credit, contact us and we will settle it with you, so that it does not stop the deletion. Orders stay for the time above but are no longer linked to you. Removing an address from your address book does not remove it from past orders; deleting your account does."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "A coded mark of a deleted account's email address: up to 730 days. The mark does not show the address. We use it only so that nobody gets a first-order discount or a reward for a friend's invite a second time."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Chats with the shopping assistant: 30 days. If we choose a longer time for signed-in customers, never more than 12 months. Deleting your account does not delete them sooner."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Products and categories you view, products you add to your cart and words you search while signed in, unless you turn personalisation off: 12 months."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "The record of your marketing choices, and the history of points and of invites to friends: up to 7 years. After you delete your account, this history no longer shows your name or email."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "For sellers: certificate files up to 7 years after you leave, and proof of your GST status about 5 years after the period it covers ends."
+                    }
+                  ]
                 ]
               },
               {
@@ -579,7 +903,7 @@
                     "href": "/cookies"
                   },
                   {
-                    "text": ", unsubscribe from marketing in any marketing email, and delete your account."
+                    "text": ", unsubscribe from marketing in any marketing email, and ask us to delete your account: in your account, when this is switched on there, or through support."
                   }
                 ]
               },
@@ -624,7 +948,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "{{DRAFT for legal review, drafted with AI. A lawyer must approve this text in writing before it is published; then remove this line.}}"
+                    "text": "{{DRAFT. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -917,7 +1241,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "These companies may handle information outside Australia. {{Providers and countries}}"
+                    "text": "These companies may handle information outside Australia. Section 6 of our Privacy policy names the countries."
                   }
                 ]
               },
@@ -956,7 +1280,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "DRAFT for legal review. This is the structure of the seller agreement; a lawyer writes the final text. It is a standard form contract with small businesses, so unfair terms are not allowed."
+                    "text": "{{DRAFT. This is a standard form contract with small businesses, so unfair terms are not allowed. Check this text once more, then remove this line to publish the page.}}"
                   }
                 ]
               },
@@ -1002,7 +1326,54 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We charge a commission on each sale, shown in your panel before you accept these terms. GST applies to our commission. Payouts are sent to your bank account through our payment provider, Stripe, on the schedule shown in your panel. {{Payout timing and fee details}}"
+                    "text": "We charge a commission on each sale, shown in your panel before you accept these terms. GST applies to our commission. Joining is free, and we pay the card fees of Stripe. Extra services and offers, such as a seller plan or store cashback, are your choice, and we show the price before you start one."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We hold the money of an order for a time after delivery, so that returns and problems can be settled first: 7 days when the courier confirms the delivery, or 14 days when you confirm it yourself. After that we send it to your bank account through our payment provider, Stripe, on the next payout day, if your balance has reached the smallest payout. Your panel shows both. A person on our team checks your first payout and very large payouts before we send them."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "If you have no payout account"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "We can't pay you until your payout account with Stripe is ready. We hold your money for you and never keep it for ourselves. After 30 days without a payout account, new sales stop. After 60 days we contact you, and your payouts stay on hold while a person on our team reviews your case. After 90 days we keep holding your money and pay it as soon as your payout account is ready. If the law says that unclaimed money must go to a public office, such as the Public Trustee of Queensland, we send it there and tell you how to claim it. We count the days from your first paid order. The stop of sales after 30 days and the review after 60 days are not in use yet."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Your GST status"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Your GST status must be true and up to date. If it does not match the Australian Business Register, we may ask you to correct it or send proof, and we may not approve a new store until this is settled. Once your store is open, we show you a warning, and we don't stop your sales for this reason alone. The warning is not in use yet."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Invoices in your name"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "By accepting these terms, you agree that we issue the invoices for your sales to buyers in your name and with your ABN. They are tax invoices if you are registered for GST, and ordinary invoices if you are not. Your invoices have their own series of numbers. Not in use yet: we will tell you before we issue the first one. Until then, give a buyer a tax invoice yourself when the law requires it. After that, please don't issue one of your own for the same sale, so that the buyer does not get two."
                   }
                 ]
               },
@@ -1015,7 +1386,15 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "When a buyer disputes a payment or asks for a refund, we may hold the related amount until it is settled. You bear the cost of refunds for faults in your products."
+                    "text": "When a buyer asks for a refund or disputes a payment with their bank, we may hold the money of that order until it is settled, also after the 7 or 14 days. You bear the cost of refunds for faults in your products."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If the bank gives the money back to the buyer, a person on our team decides whether your share is taken back from you. If we already paid it to you, we take it from your next payouts. We show the amount in your panel, and you can send us proof, such as proof of delivery, before the time shown there."
                   }
                 ]
               },
@@ -1035,7 +1414,20 @@
               {
                 "type": "heading",
                 "level": 2,
-                "text": "6. Certificates"
+                "text": "6. Your photos, texts and other content"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "You keep ownership of the photos, texts, logos and other content you add. By accepting these terms, you give us permission, free of charge, to use this content to run and promote Mondapac: to show, copy, edit and translate it, to use it in advertising on our site and elsewhere, and to put the Mondapac name or mark on it. You confirm that you have the right to give us this permission. If you stop selling on Mondapac, we don't use this content in new advertising. It can stay in past orders, in reviews and in material that is already out, and on the page of a product that other sellers sell too."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 2,
+                "text": "7. Certificates"
               },
               {
                 "type": "paragraph",
@@ -1048,46 +1440,46 @@
               {
                 "type": "heading",
                 "level": 2,
-                "text": "7. Buyers' consumer guarantees"
+                "text": "8. Buyers' consumer guarantees"
               },
               {
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires."
+                    "text": "Your products come with guarantees under the Australian Consumer Law. You must give a refund or replacement for a major fault, as the law requires. We handle refund requests together with you. Where the law requires a refund, we may refund the buyer and take the amount from your next payouts. We tell you why."
                   }
                 ]
               },
               {
                 "type": "heading",
                 "level": 2,
-                "text": "8. Delivery and the cold chain"
+                "text": "9. Delivery and the cold chain"
               },
               {
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "Keep chilled and frozen food cold until it is handed over, and pack food so it arrives safe and clean."
+                    "text": "Keep chilled and frozen food cold until it is handed over, and pack food so it arrives safe and clean. If food spoils or is damaged because of how you made, stored, packed or handed it over, or while you deliver it yourself, you bear the loss. If it happens with a courier we booked, and you packed the food well and handed it over on time, we refund the buyer and don't take the money from you."
                   }
                 ]
               },
               {
                 "type": "heading",
                 "level": 2,
-                "text": "9. Insurance"
+                "text": "10. Insurance"
               },
               {
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You must hold public and product liability insurance of at least {{Insurance amount}}."
+                    "text": "You must hold public and product liability insurance. The least amount for each claim depends on the type of food you sell: $20 million if you sell chilled, frozen, fresh or ready-to-eat food, and $10 million if you sell only packaged food that keeps at room temperature. We may ask you for proof."
                   }
                 ]
               },
               {
                 "type": "heading",
                 "level": 2,
-                "text": "10. Suspending or closing an account"
+                "text": "11. Suspending or closing an account"
               },
               {
                 "type": "paragraph",
@@ -1100,20 +1492,20 @@
               {
                 "type": "heading",
                 "level": 2,
-                "text": "11. Changes to these terms"
+                "text": "12. Changes to these terms"
               },
               {
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We will give you at least 30 days notice of a change. If you do not accept it, you may close your account before it applies."
+                    "text": "We will give you at least 30 days notice of a change and ask you to accept the new version in your panel. Selling after that date does not count as accepting it. If you have not accepted it when the 30 days end, your sales stop until you accept. If you don't agree, you may close your account before the change applies. The stop of sales is not in use yet."
                   }
                 ]
               },
               {
                 "type": "heading",
                 "level": 2,
-                "text": "12. The law"
+                "text": "13. The law"
               },
               {
                 "type": "paragraph",
@@ -1567,7 +1959,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, but only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
+                    "text": "We refund to the card you paid with. If you prefer, we can give you store credit instead, when it is switched on and only if you ask for it. Refunds include the delivery fee when the whole part was affected. Your bank usually shows the refund within 3 to 10 business days."
                   }
                 ]
               },
@@ -1896,7 +2288,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You must be able to show these documents if we ask."
+                    "text": "You need an ABN, a food business licence or registration from your local council where required, and a food safety supervisor where your licence requires one. You also need public and product liability insurance; the amounts are in our Seller terms. You must be able to show these documents if we ask."
                   }
                 ]
               },

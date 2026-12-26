@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-settle-store-credit-before-deletion",
+  "area": "admin",
+  "title": "Settle store credit that blocks an account deletion",
+  "desc": "Any store credit blocks the deletion of an account, spending it at checkout is off in AU, and no admin action removes it. The AU Privacy draft (section 8) says support settles it with the buyer. Build an admin action (permission, reason, audit), together with FE-20261226-store-credit-take-back-fraud.",
+  "src": "PR of the filled legal drafts, review by Hassan, 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "Before the Privacy policy is published while a buyer holds store credit",
+  "prio": "بالا",
+  "status": "موکول"
+}

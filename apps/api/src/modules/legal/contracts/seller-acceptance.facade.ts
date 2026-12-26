@@ -90,6 +90,16 @@ export interface SellerAcceptanceFacade {
       AccessDenied
     >
   >;
+
+  /**
+   * Deletes everything the seller accepted, for good: the purge of an application that was never
+   * approved (seller sign-up PR 0.6b). Rule `system`. `legal` cannot check that and its own mark
+   * follows the call: the real control is that `sellers` asks only for a seller with its purge mark. Safe to repeat: then 0.
+   */
+  eraseSellerAcceptances(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<{ readonly erased: number }, AccessDenied>>;
 }
 
 export const SELLER_ACCEPTANCE_FACADE = Symbol('SELLER_ACCEPTANCE_FACADE');

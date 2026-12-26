@@ -37,7 +37,7 @@ import { SetAccountDeletionSettings } from './use-cases/set-account-deletion-set
 import { ViewAccountDeletionAvailability } from './use-cases/view-account-deletion-availability.use-case';
 import { ViewAccountDeletionSettings } from './use-cases/view-account-deletion-settings.use-case';
 
-// The account deletion setting in memory on both Market fixtures: defaults (off, 30 days),
+// The account deletion setting in memory on both Market fixtures: defaults (off, 90 days),
 // validation of every bound, an admin change with a version, a reason, an audit row and an
 // outbox event, the conflict, the customer's read, and the guard package 2 will call.
 
@@ -56,8 +56,8 @@ const REASON = 'Legal review finished; buyers may now delete their account';
 const on = (waitingPeriodDays = 30) => ({ enabled: true, waitingPeriodDays });
 
 describe('parseAccountDeletionSettings', () => {
-  it('ships off with a 30-day wait', () => {
-    expect(DEFAULT_ACCOUNT_DELETION_SETTINGS).toEqual({ enabled: false, waitingPeriodDays: 30 });
+  it('ships off with a 90-day wait', () => {
+    expect(DEFAULT_ACCOUNT_DELETION_SETTINGS).toEqual({ enabled: false, waitingPeriodDays: 90 });
     expect(parseAccountDeletionSettings({ ...DEFAULT_ACCOUNT_DELETION_SETTINGS })).toEqual(
       ok(DEFAULT_ACCOUNT_DELETION_SETTINGS),
     );
@@ -196,7 +196,7 @@ describe.each(TEST_MARKET_IDS)('account deletion setting use cases in market %s'
     ]);
     expect(audit.entries).toEqual([
       AccountDeletionSettingsChanged.entry('account-deletion-settings', {
-        before: { version: 0, enabled: false, waitingPeriodDays: 30 },
+        before: { version: 0, enabled: false, waitingPeriodDays: 90 },
         after: {
           version: 1,
           enabled: true,
@@ -215,7 +215,7 @@ describe.each(TEST_MARKET_IDS)('account deletion setting use cases in market %s'
       payload: {
         previousEnabled: false,
         enabled: true,
-        previousWaitingPeriodDays: 30,
+        previousWaitingPeriodDays: 90,
         waitingPeriodDays: 45,
       },
     });
@@ -382,7 +382,7 @@ describe.each(TEST_MARKET_IDS)('account deletion setting use cases in market %s'
   });
 
   describe("the customer's read", () => {
-    const OFF: AccountDeletionAvailability = { canDeleteAccount: false, waitingPeriodDays: 30 };
+    const OFF: AccountDeletionAvailability = { canDeleteAccount: false, waitingPeriodDays: 90 };
 
     it('says no by default, then yes with the wait once an admin switched it on', async () => {
       expect(await availability()).toEqual(ok(OFF));

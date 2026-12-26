@@ -1,11 +1,16 @@
 import { statesPriceOrRate } from '../../domain/plan-modules';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { textsOf } from '../../application/blocked-fields';
 import { placeholderProblems, placementsFrom } from '../../domain/placements';
 import { SYSTEM_PAGES, templateOf } from '../../domain/templates';
-import { FilePageSeeds, loadFilePageSeeds, PageSeedFileError } from './file-page-seeds';
+import {
+  DEFAULT_PAGE_SEED_DIR,
+  FilePageSeeds,
+  loadFilePageSeeds,
+  PageSeedFileError,
+} from './file-page-seeds';
 
 const text = (words: string) => ({
   module: 'text-block',
@@ -100,9 +105,49 @@ describe('the checked-in starting texts', () => {
     expect(words).toContain('Decisions where our systems play a large part');
   });
 
-  it('keeps the AU Cookie policy a draft until a lawyer has approved it', () => {
+  it('keeps the AU Cookie policy a draft until a person has removed the DRAFT line', () => {
     const texts = Object.values(textsOf(seeds.AU!.cookies)).join(' ');
-    expect(texts).toContain('{{DRAFT for legal review, drafted with AI.');
+    expect(texts).toContain('{{DRAFT. Check this text once more');
+  });
+
+  it('names in the AU legal drafts the periods the software keeps', () => {
+    const market = JSON.parse(
+      readFileSync(path.join(DEFAULT_PAGE_SEED_DIR, '..', 'markets', 'AU.json'), 'utf8'),
+    ) as {
+      commissionPayouts: { payoutTerms: { holdDaysCarrier: number; holdDaysSellerClick: number } };
+      identity: { erasedEmailMarkDays: number };
+    };
+    const words = (key: string) => JSON.stringify(seeds.AU![key]);
+    // A draft and the software change together: the buyer reads one, the job follows the other.
+    expect(words('privacy')).toContain(
+      `up to ${market.identity.erasedEmailMarkDays} days. The mark does not show the address.`,
+    );
+    const terms = market.commissionPayouts.payoutTerms;
+    expect(words('seller-terms')).toContain(
+      `${terms.holdDaysCarrier} days when the courier confirms the delivery, or ${terms.holdDaysSellerClick} days when you confirm it yourself`,
+    );
+    // The default of customers' DEFAULT_ACCOUNT_DELETION_SETTINGS (its own spec pins it to 90).
+    expect(words('privacy')).toContain('are erased 90 days later');
+  });
+
+  it('finds a gap inside a list too, so a page with one is not published', () => {
+    // The open gaps of the Privacy policy sit in lists; without the DRAFT line they still count.
+    const slots = JSON.parse(
+      JSON.stringify(seeds.AU!.privacy).replace(/\{\{DRAFT[^}]*\}\}/, 'Approved.'),
+    ) as Parameters<typeof placementsFrom>[1];
+    expect(JSON.stringify(slots)).not.toContain('{{DRAFT');
+    expect(placeholderProblems(placementsOf('privacy', slots)).length).toBeGreaterThan(0);
+  });
+
+  it('says in the AU legal drafts what is not in use yet', () => {
+    const paragraphs = (key: string) => JSON.stringify(seeds.AU![key]);
+    // Remove a line here, and in the text, only in the change that switches the thing on.
+    expect(paragraphs('terms')).toMatch(/Not in use yet: we will start to issue these invoices/);
+    expect(paragraphs('terms')).toMatch(/Taking back store credit for this reason is not in use/);
+    expect(paragraphs('seller-terms')).toMatch(/Not in use yet: we will tell you before we issue/);
+    expect(paragraphs('seller-terms')).toMatch(/after 60 days are not in use yet/);
+    expect(paragraphs('seller-terms')).toMatch(/The warning is not in use yet/);
+    expect(paragraphs('seller-terms')).toMatch(/The stop of sales is not in use yet/);
   });
 
   it('starts the AU plan pages in the order of the design, with no program and no number', () => {

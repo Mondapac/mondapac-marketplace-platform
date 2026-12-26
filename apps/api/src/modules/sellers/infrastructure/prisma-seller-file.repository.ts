@@ -171,6 +171,11 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
   async addWithRoots(market: MarketContext, file: SellerFile): Promise<boolean> {
     const state = file.state;
     const tx = this.prisma.tx(market);
+    // A trigger refuses the insert that passes this line while a purge is committing.
+    const purged = await tx.sellersPurgedApplication.count({
+      where: { marketId: market.marketId, sellerId: state.sellerId },
+    });
+    if (purged > 0) return false;
     const { count } = await tx.sellersSellerFile.createMany({
       data: [
         {
