@@ -161,7 +161,16 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
 
   it('takes a typed postcode with spaces and small letters, and the page', async () => {
     await post(POSTCODE, { postcode: ' zz1 9aa ', page: 3, period: '7d' }).expect(403);
-    expect(calls).toEqual([{ period: '7d', activityId: null, postcode: 'ZZ19AA', page: 3 }]);
+    expect(calls).toEqual([
+      { period: '7d', activityId: null, at: { postcode: 'ZZ19AA' }, page: 3 },
+    ]);
+  });
+
+  it('takes a seller in place of a postcode', async () => {
+    await post(POSTCODE, { sellerId: ACTIVITY }).expect(403);
+    expect(calls).toEqual([
+      { period: '30d', activityId: null, at: { sellerId: ACTIVITY }, page: 1 },
+    ]);
   });
 
   const NO_FILTER = {
@@ -241,6 +250,8 @@ describe.each(TEST_MARKETS)('the seller map over HTTP in market %s', (code) => {
     [POSTCODE, {}, 'postcode'],
     [POSTCODE, { postcode: 4113 }, 'postcode'],
     [POSTCODE, { postcode: 'Canary Street 4113' }, 'postcode'],
+    [POSTCODE, { postcode: '4113', sellerId: ACTIVITY }, 'sellerId'],
+    [POSTCODE, { sellerId: 'Canary' }, 'sellerId'],
     [POSTCODE, { postcode: '4113', page: 0 }, 'page'],
     [POSTCODE, { postcode: '4113', page: '2' }, 'page'],
     [POSTCODE, { postcode: '4113', region: 'QLD' }, 'body'],

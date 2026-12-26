@@ -255,7 +255,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
   const open = async (keys: readonly PermissionKey[], postcode = place.inArea[0]) => {
     const out = await setUp(keys).open.execute(admin, {
       period: '30d',
-      postcode,
+      at: { postcode },
       activityId: null,
       page: 1,
     });
@@ -279,6 +279,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       region: null,
       area: null,
       name: code === 'AU' ? 'Australia' : 'Zedland',
+      box: expect.any(Array) as number[],
     });
     expect(body.selling).toBe('known');
     expect(body.rowKind).toBe('region');
@@ -324,6 +325,11 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
     if (place.poBox !== null) add(place.poBox, 1, 300n);
     const body = await view(ALL, { region: place.region, area: place.area });
     expect(body.scope).toMatchObject({ level: 'area', name: 'The area' });
+    const [west, south, east, north] = body.scope.box!;
+    for (const { centre } of body.postcodes!) {
+      const [lng, lat] = centre!;
+      expect(lng >= west && lng <= east && lat >= south && lat <= north).toBe(true);
+    }
     expect(body.postcodes!.map((one) => [one.postcode, one.counts.approved])).toEqual(
       [...place.inArea].sort().map((postcode) => [postcode, postcode === place.inArea[0] ? 2 : 3]),
     );
@@ -420,7 +426,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       await expect(
         openOne.execute(admin, {
           period: '30d',
-          postcode: place.inArea[0],
+          at: { postcode: place.inArea[0] },
           activityId: null,
           page: 1,
         }),
@@ -433,7 +439,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       await expect(
         openOne.execute(admin, {
           period: '30d',
-          postcode: place.inArea[0],
+          at: { postcode: place.inArea[0] },
           activityId: null,
           page: 1,
         }),
@@ -563,7 +569,7 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       await expect(
         openOne.execute(context, {
           period: '30d',
-          postcode: place.inArea[0],
+          at: { postcode: place.inArea[0] },
           activityId: null,
           page: 1,
         }),
@@ -680,6 +686,29 @@ describe.each(TEST_MARKET_IDS)('the seller map in market %s', (code) => {
       ]);
       // The orders and sales come first, so that the audit row belongs to an answer that goes out.
       expect(asked.slice(0, 3)).toEqual(['orders', 'sales', 'names']);
+    });
+
+    it('opens the postcode of a seller, and says when it has none', async () => {
+      add(place.inArea[1], 2);
+      add(null, 1);
+      const find = (sellerId: string) =>
+        setUp(ALL).open.execute(admin, {
+          period: '30d',
+          at: { sellerId },
+          activityId: null,
+          page: 1,
+        });
+      const found = await find(sellers[0]!.sellerId);
+      if (!found.ok) throw new Error(found.error.code);
+      expect(found.value).toMatchObject({ postcode: place.inArea[1], sellerCount: 2 });
+      asked = [];
+      const missing = {
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'sellerId', code: 'not-on-map' }] },
+      };
+      expect(await find(sellers[2]!.sellerId)).toEqual(missing);
+      expect(await find(id(0xdead))).toEqual(missing);
+      expect(asked).toEqual(['sellers', 'sellers']);
     });
 
     it('leaves out orders and money without their keys', async () => {

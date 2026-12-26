@@ -32,8 +32,8 @@ import {
 
 export interface OpenMapPostcodeInput {
   readonly period: PeriodRequest;
-  /** Capital letters and digits, no space. */
-  readonly postcode: string;
+  /** Capital letters and digits, no space; or the seller whose postcode is opened. */
+  readonly at: { readonly postcode: string } | { readonly sellerId: string };
   readonly activityId: string | null;
   /** From 1. */
   readonly page: number;
@@ -106,11 +106,26 @@ export class OpenMapPostcode extends UseCase<
 
   protected async handle(
     context: CallContext,
-    { period: request, postcode, activityId, page }: OpenMapPostcodeInput,
+    { period: request, at, activityId, page }: OpenMapPostcodeInput,
   ): Promise<Result<OpenedMapPostcode, SellerMapFailure>> {
     const opened = await openMap(this.deps, context, request);
     if (!opened.ok) return opened;
     const { viewer, map, period } = opened.value;
+    let postcode: string;
+    if ('postcode' in at) postcode = at.postcode;
+    else {
+      const all = await this.deps.sellers.sellerMapSellers(context, { activityId: null });
+      if (!all.ok) return err(sellersRefusal(all.error));
+      const seller = all.value.sellers.find(({ sellerId }) => sellerId === at.sellerId);
+      // One answer for no postcode, a seller the map does not hold and one that does not exist.
+      if (seller === undefined || seller.postcode === null) {
+        return err({
+          code: 'validation.failed',
+          fields: [{ path: 'sellerId', code: 'not-on-map' }],
+        });
+      }
+      postcode = seller.postcode;
+    }
     // The sales first: names are read, and audited, only for an answer that then goes out.
     const parts = await readSales(this.deps, context, viewer, request);
     const read = await this.deps.sellers.openSellerMapPostcode(context, {

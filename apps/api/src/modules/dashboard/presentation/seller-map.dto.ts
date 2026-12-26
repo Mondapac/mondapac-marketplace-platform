@@ -48,7 +48,13 @@ export class SellerMapTotalsRequest extends SellerMapRequest {
 }
 
 export class SellerMapPostcodeRequest extends SellerMapRequest {
-  @ApiProperty({ example: '4113' }) postcode!: string;
+  @ApiPropertyOptional({ example: '4113', description: 'This or `sellerId`, never both.' })
+  postcode?: string;
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'The postcode of this seller. `not-on-map` when it has none on the map.',
+  })
+  sellerId?: string;
   @ApiPropertyOptional({ minimum: 1, maximum: 1000, description: '1 when absent.' }) page?: number;
 }
 
@@ -220,6 +226,12 @@ export class SellerMapScopeBody {
   @ApiProperty({ type: String, nullable: true }) region!: string | null;
   @ApiProperty({ type: String, nullable: true }) area!: string | null;
   @ApiProperty() name!: string;
+  @ApiProperty({
+    type: [Number],
+    nullable: true,
+    description: '[west, south, east, north] around the points of its postcodes: the first view.',
+  })
+  box!: readonly [number, number, number, number] | null;
 }
 
 export class SellerMapMoneyStateBody {
@@ -427,7 +439,7 @@ export function sellerMapTotalsBody(totals: SellerMapTotals): SellerMapTotalsBod
       mapboxEnabled: settings.mapboxEnabled,
     },
     period: periodBody(totals.period),
-    scope: { level: totals.level, ...scope, name: totals.scopeName },
+    scope: { level: totals.level, ...scope, name: totals.scopeName, box: totals.box },
     selling: totals.selling,
     money: moneyStateBody(totals.money),
     total: figuresBody(totals.total, currency),

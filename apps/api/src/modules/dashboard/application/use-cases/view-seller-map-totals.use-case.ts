@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { PeriodRequest, ResolvedPeriod, SellerSalesAnswer } from '../../../reporting';
 import { mapStatusOf, type SellerMapSeller } from '../../../sellers';
-import type { MapGeography, MapPoint } from '../../domain/seller-map-geography';
+import type { MapBox, MapGeography, MapPoint } from '../../domain/seller-map-geography';
 import {
   moneyOfScope,
   type MoneyFigure,
@@ -80,6 +80,8 @@ export interface SellerMapTotals {
   readonly level: MapLevel;
   readonly scope: MapScope;
   readonly scopeName: string;
+  /** Around the points of the scope's postcodes, with or without a seller. */
+  readonly box: MapBox | null;
   readonly selling: SellingState;
   /** Null without the money key; `error`: the sales could not be read. */
   readonly money:
@@ -202,6 +204,7 @@ export class ViewSellerMapTotals extends UseCase<
           : scope.region !== null
             ? (names('region', scope.region) ?? scope.region)
             : settings.countryName,
+      box: geography.boxOf(scope),
       selling: state,
       money:
         parts.sales === null

@@ -10,6 +10,8 @@ import {
 
 /** The point that stands for a postcode or a group: [longitude, latitude]. Never an address. */
 export type MapPoint = readonly [number, number];
+/** West, south, east, north, in degrees. */
+export type MapBox = readonly [number, number, number, number];
 
 export interface GeographySource {
   /** Region codes in the Market's order; empty in a Market without regions. */
@@ -85,6 +87,25 @@ export class MapGeography {
   /** How many postcodes with a shape the scope has. */
   postcodeCount(scope: MapScope): number {
     return this.#shapes.filter((place) => isInScope(place, scope)).length;
+  }
+
+  /** The box around the points of the scope's postcodes; null when none has a shape. */
+  boxOf(scope: MapScope): MapBox | null {
+    let box: [number, number, number, number] | null = null;
+    for (const place of this.#shapes) {
+      if (!isInScope(place, scope)) continue;
+      const [lng, lat] = place.centre;
+      box =
+        box === null
+          ? [lng, lat, lng, lat]
+          : [
+              Math.min(box[0], lng),
+              Math.min(box[1], lat),
+              Math.max(box[2], lng),
+              Math.max(box[3], lat),
+            ];
+    }
+    return box;
   }
 
   /**

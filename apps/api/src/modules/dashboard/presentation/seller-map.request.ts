@@ -120,15 +120,21 @@ export function parseMapSellersRequest(body: unknown): Result<MapSellersInput, R
 /** The closed body of `seller-map/postcode`. A refusal names the field, never what was typed. */
 export function parsePostcodeRequest(body: unknown): Result<OpenMapPostcodeInput, Refused> {
   if (!isRecord(body)) return err([{ path: 'body', code: 'type' }]);
-  const { period, activityId, problems } = parseShared(body, ['postcode', 'page']);
-  const typed = body['postcode'];
+  const { period, activityId, problems } = parseShared(body, ['postcode', 'sellerId', 'page']);
+  const { postcode: typed, sellerId } = body;
   const postcode = postcodeOf(typed);
-  if (typed === undefined) problems.push({ path: 'postcode', code: 'required' });
+  const seller = typeof sellerId === 'string' && parseId(sellerId).ok ? sellerId : undefined;
+  if (sellerId !== undefined) {
+    if (typed !== undefined) problems.push({ path: 'sellerId', code: 'one-of' });
+    else if (seller === undefined) problems.push({ path: 'sellerId', code: 'format' });
+  } else if (typed === undefined) problems.push({ path: 'postcode', code: 'required' });
   else if (postcode === undefined) problems.push({ path: 'postcode', code: 'format' });
   const page = body['page'] ?? 1;
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > MAX_PAGE) {
     problems.push({ path: 'page', code: 'range' });
   }
-  if (problems.length > 0 || postcode === undefined) return err(problems);
-  return ok({ period, activityId, postcode, page: page as number });
+  const at =
+    seller !== undefined ? { sellerId: seller } : postcode !== undefined ? { postcode } : null;
+  if (problems.length > 0 || at === null) return err(problems);
+  return ok({ period, activityId, at, page: page as number });
 }
