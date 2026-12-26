@@ -23,6 +23,7 @@ const CONTRACT: Record<keyof OpenLayers, [holds: boolean, closes: boolean, cover
   dialog: [true, true, true],
   pageWindow: [true, true, false],
   assistant: [true, true, false],
+  oneTap: [true, true, false],
 };
 const LAYERS = Object.keys(LAYER_RULES) as (keyof OpenLayers)[];
 const open = (...names: (keyof OpenLayers)[]) =>

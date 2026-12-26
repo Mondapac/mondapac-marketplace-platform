@@ -3,8 +3,7 @@ import { WALLET_CREDIT_VIEW, WALLET_SAVED_FILTER_SHARE } from '../../contracts/p
 import { ListAdminCreditRequests } from '../use-cases/list-admin-credit-requests.use-case';
 
 // The saved-filter document of the admin Credit requests list (super list phase 4, PR10): closed
-// and versioned, read by the list's own selector, stored in canonical form; `requestedBy=me`
-// stays `me`, so a shared filter means whoever opens it.
+// and versioned, in the words of the list's filter panel; `requestedBy=me` stays `me`, so a shared filter means whoever opens it.
 
 const ID = '01990000-0000-7000-8000-00000000C001';
 const [LIST] = WALLET_LISTS;
@@ -25,54 +24,37 @@ describe('the wallet saved-filter list', () => {
     expect(LIST.shareKey).toBe(WALLET_SAVED_FILTER_SHARE.key);
   });
 
-  it('keeps a document in its canonical form, with `me` kept as the word', () => {
-    const result = LIST.parsePayload({
+  it('keeps the words of the filter panel, with `me` kept as the word', () => {
+    const document = {
       ...BASE,
-      q: ID,
-      filters: { requestedBy: 'me', minAmount: '500', maxAmount: '00900' },
-    });
-    expect(result).toEqual({
-      ok: true,
-      value: {
-        ...BASE,
-        q: ID.toLowerCase(),
-        filters: { requestedBy: 'me', minAmount: '500', maxAmount: '900' },
+      view: 'decided',
+      filters: {
+        status: 'approved',
+        reason: 'goodwill',
+        approvalReason: 'daily-cap',
+        requestedBy: 'me',
+        requested: 'last-30-days',
       },
-    });
-    if (result.ok) expect(LIST.parsePayload(result.value)).toEqual(result);
-    expect(LIST.parsePayload({ ...BASE, filters: { requestedBy: ID } })).toEqual({
-      ok: true,
-      value: { ...BASE, filters: { requestedBy: ID.toLowerCase() } },
-    });
+    };
+    expect(LIST.parsePayload(document)).toEqual({ ok: true, value: document });
+    // A document that names no view opens where the list does.
+    expect(LIST.parsePayload({ v: 1 })).toEqual({ ok: true, value: { v: 1, view: 'pending' } });
   });
 
   it.each([
-    [{ ...BASE, limit: 20 }, 'payload.limit', 'unknown'],
-    [{ ...BASE, filters: { view: 'all' } }, 'payload.filters.view', 'unknown'],
-    [{ ...BASE, v: 0 }, 'payload.v', 'value'],
-    [{ ...BASE, view: 'open' }, 'payload.view', 'value'],
-    [{ ...BASE, sort: 'created' }, 'payload.sort', 'value'],
-    [{ ...BASE, direction: null }, 'payload.direction', 'value'],
-    [{ ...BASE, filters: { reason: 'gift' } }, 'payload.filters.reason', 'value'],
-    [{ ...BASE, filters: { requestedBy: 'you' } }, 'payload.filters.requestedBy', 'format'],
-    [{ ...BASE, filters: { minAmount: '-1' } }, 'payload.filters.minAmount', 'format'],
-    [
-      { ...BASE, filters: { minAmount: '9', maxAmount: '1' } },
-      'payload.filters.maxAmount',
-      'range',
-    ],
-  ])('refuses a document that is not one the list accepts (%#)', (payload, path, code) => {
-    expect(fieldsOf(LIST.parsePayload(payload))).toContainEqual({ path, code });
-  });
-
-  it('refuses a status the saved view does not show', () => {
-    const pendingOnly = LIST.parsePayload({
-      ...BASE,
-      view: 'granted',
-      filters: { status: 'pending' },
-    });
-    expect(fieldsOf(pendingOnly)).toEqual([
-      { path: 'payload.filters.status', code: 'outside-view' },
-    ]);
+    [{ limit: 20 }, 'payload.limit', 'unknown'],
+    [{ q: ID }, 'payload.q', 'unknown'],
+    [{ v: 0 }, 'payload.v', 'value'],
+    [{ view: 'open' }, 'payload.view', 'value'],
+    [{ sort: 'created' }, 'payload.sort', 'value'],
+    [{ filters: { view: 'all' } }, 'payload.filters.view', 'unknown'],
+    [{ filters: { reason: 'gift' } }, 'payload.filters.reason', 'value'],
+    // An account id never goes into a filter others can open: only the word `me`.
+    [{ filters: { requestedBy: ID } }, 'payload.filters.requestedBy', 'value'],
+    [{ filters: { minAmount: '100' } }, 'payload.filters.minAmount', 'unknown'],
+    [{ filters: { requested: 'last-year' } }, 'payload.filters.requested', 'value'],
+    [{ view: 'granted', filters: { status: 'pending' } }, 'payload.filters.status', 'outside-view'],
+  ])('refuses a document the panel cannot open (%#)', (part, path, code) => {
+    expect(fieldsOf(LIST.parsePayload({ ...BASE, ...part }))).toEqual([{ path, code }]);
   });
 });
