@@ -801,7 +801,7 @@ describe.each(TEST_MARKETS)(
         { submittedAt: (await load()).state.submittedAt!, id: offer.state.id as string },
         ...revisionsOf.map((row) => ({
           submittedAt: row.submittedAt,
-          id: row.productId as string,
+          id: row.productId,
         })),
       ].sort(
         (a, b) => Temporal.Instant.compare(a.submittedAt, b.submittedAt) || (a.id < b.id ? -1 : 1),

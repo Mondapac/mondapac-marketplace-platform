@@ -288,6 +288,33 @@ describe('admin product revision review over HTTP (integration)', () => {
               ),
             pendingRevisionCount: (_m: MarketContext, filter: RevisionQueueFilter = {}) =>
               Promise.resolve([...products.values()].filter((p) => keptRevision(p, filter)).length),
+            pendingQueuePositionAt: (
+              _m: MarketContext,
+              filters: {
+                offers: { sellerId?: string } | null;
+                revisions: RevisionQueueFilter | null;
+              },
+              rank: number,
+            ) => {
+              const { offers: ofOffers, revisions: ofRevisions } = filters;
+              const places = [
+                ...(ofOffers === null ? [] : [...offers.values()])
+                  .filter(
+                    (o) =>
+                      o.state.status === 'pending-first-publish' &&
+                      (ofOffers?.sellerId === undefined || o.state.sellerId === ofOffers.sellerId),
+                  )
+                  .map((o) => ({ submittedAt: o.state.submittedAt!, id: o.state.id })),
+                ...(ofRevisions === null ? [] : [...products.values()])
+                  .filter((p) => keptRevision(p, ofRevisions ?? {}))
+                  .map((p) => ({ submittedAt: p.pendingSubmittedAt!, id: p.id })),
+              ].sort(
+                (a, b) =>
+                  a.submittedAt.epochMilliseconds - b.submittedAt.epochMilliseconds ||
+                  (a.id < b.id ? -1 : 1),
+              );
+              return Promise.resolve(places[rank - 1] ?? null);
+            },
             listPendingRevisions: (
               _m: MarketContext,
               page: { after: { submittedAt: Temporal.Instant; id: string } | null; limit: number },

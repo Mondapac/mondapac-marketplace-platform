@@ -130,7 +130,7 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
         productLabels: () => Promise.resolve([]),
       } as never,
       policy: { locales: () => ({ default: 'en', supported: ['en'] }) } as never,
-      sellerNames: { storeNames: () => Promise.resolve(new Map()) } as never,
+      sellerNames: { storeNames: () => Promise.resolve(new Map()) },
       storeSearch: { sellersMatching: () => Promise.resolve({ sellerIds: [], capped: false }) },
       gtinRegistry: { duplicatesOf: () => Promise.resolve([]) },
       productApproveProbe: { execute: () => Promise.resolve({ ok: false }) },
@@ -139,7 +139,7 @@ describe.each(['AU', 'ZZ'] as const)('review queue pages in market %s', (code) =
         firstPublicationReasons: () => Promise.resolve(new Map()),
         openTagTypes: () => Promise.resolve(new Map()),
       },
-    } as never);
+    });
 
   const page = async (input: Record<string, unknown>) => {
     loaded = 0;

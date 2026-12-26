@@ -187,7 +187,7 @@ it('pages to the last row of a list longer than 100 pages', async () => {
       accountId="a"
       marketId="ZZ"
       csrfToken="t"
-      runtime={{ ...runtime, useTranslations: () => numbered } as unknown as PagedListRuntime}
+      runtime={{ ...runtime, useTranslations: () => numbered }}
     />,
   );
   await screen.findByText('row of page 1');
