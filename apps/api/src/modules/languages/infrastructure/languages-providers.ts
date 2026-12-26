@@ -47,7 +47,12 @@ import {
   type TranslationWorkbookWriter,
 } from '../application/ports/translation-workbook';
 import { ExceljsTranslationWorkbook } from './exceljs-translation-workbook';
-import { LIVE_ADMIN_CHECK, type LiveAdminCheck } from '../../../platform/authz';
+import {
+  AUTHORISATION_CHECK,
+  LIVE_ADMIN_CHECK,
+  type AuthorisationCheck,
+  type LiveAdminCheck,
+} from '../../../platform/authz';
 import { PREVIEW_SECRETS, type PreviewSecrets } from '../application/ports/preview-secrets';
 import {
   PREVIEW_SESSION_REPOSITORY,
@@ -82,7 +87,7 @@ import {
 import { StoreTranslatorAccess } from '../application/translator-scope-flow';
 import { ListTranslatorScopes } from '../application/use-cases/list-translator-scopes.use-case';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import { LiveLanguageManagerCheck } from './live-language-manager-check';
+import { AuthorisedLanguageManagerCheck } from './authorised-language-manager-check';
 import { PrismaPanelLanguageRepository } from './prisma-panel-language.repository';
 import { PrismaTranslatorScopeRepository } from './prisma-translator-scope.repository';
 
@@ -152,18 +157,18 @@ export const languagesProviders: readonly FactoryProvider[] = [
       new PrismaTranslatorScopeRepository(prisma),
   },
   {
-    // Without a scope, only an account that may see the Market's languages translates everything.
+    // Without a scope, only an account that manages the Market's languages translates everything.
     provide: TRANSLATOR_ACCESS,
-    inject: [UNIT_OF_WORK, TRANSLATOR_SCOPE_REPOSITORY, LIVE_ADMIN_CHECK],
+    inject: [UNIT_OF_WORK, TRANSLATOR_SCOPE_REPOSITORY, AUTHORISATION_CHECK],
     useFactory: (
       unitOfWork: UnitOfWork,
       scopes: TranslatorScopeRepository,
-      live: LiveAdminCheck,
+      authorisation: AuthorisationCheck,
     ): TranslatorAccessReader =>
       new StoreTranslatorAccess(
         unitOfWork,
         scopes,
-        new LiveLanguageManagerCheck(live, ListTranslatorScopes.access),
+        new AuthorisedLanguageManagerCheck(authorisation, ListTranslatorScopes.access),
       ),
   },
   {
