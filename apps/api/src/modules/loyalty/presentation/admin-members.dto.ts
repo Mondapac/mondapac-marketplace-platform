@@ -30,7 +30,7 @@ class PointsMemberBody {
   @ApiProperty({ description: 'Usable points; below zero after a refund of points that were used' })
   available!: string;
   @ApiProperty(POINTS) pending!: string;
-  @ApiProperty({ ...DATE, description: 'When the first points came; null: none yet' })
+  @ApiProperty({ ...DATE, description: 'When the points account was opened; null: none yet' })
   joinedAt!: string | null;
   @ApiProperty({ ...DATE, description: 'The customer deleted the account' })
   closedAt!: string | null;
@@ -53,8 +53,11 @@ export class PointsMembersBody {
   @ApiProperty({ description: 'The points program is open in the Market' }) open!: boolean;
   @ApiProperty({ description: 'The search found more names than can be used: narrow it' })
   searchCapped!: boolean;
-  @ApiProperty({ description: 'The admin may not see customers, so nobody has a name' })
-  namesHidden!: boolean;
+  @ApiProperty({
+    enum: ['shown', 'hidden', 'unavailable'],
+    description: 'hidden: the admin may not see customers; unavailable: names cannot be asked now',
+  })
+  names!: string;
 }
 
 class CorrectionBody {
@@ -98,6 +101,11 @@ export class PointsMemberViewBody {
   @ApiProperty(MINOR) worthMinor!: string | null;
   @ApiProperty({ description: 'ISO 4217' }) currency!: string;
   @ApiProperty() open!: boolean;
+  @ApiProperty({
+    enum: ['shown', 'hidden', 'unavailable'],
+    description: 'hidden: the admin may not see customers; unavailable: names cannot be asked now',
+  })
+  names!: string;
   @ApiProperty({ type: [PointsEntryBody] }) entries!: PointsEntryBody[];
   @ApiProperty({ type: String, nullable: true, description: 'The `before` of the next page' })
   next!: string | null;
@@ -224,6 +232,7 @@ export const pointsMemberViewBody = (view: MemberView): PointsMemberViewBody => 
   worthMinor: view.worthMinor?.toString() ?? null,
   currency: view.currency,
   open: view.open,
+  names: view.names,
   entries: view.entries.map((entry) => ({
     seq: entry.seq.toString(),
     kind: entry.kind,

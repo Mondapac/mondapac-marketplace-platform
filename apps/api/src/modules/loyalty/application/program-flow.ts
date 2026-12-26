@@ -92,7 +92,8 @@ export async function spendProof(
   });
 }
 
-const proofOf = ({ sessionId, verifiedAt }: ConsumedStepUp) => ({
+/** The proof as the audit row of the change names it. */
+export const proofOf = ({ sessionId, verifiedAt }: ConsumedStepUp) => ({
   stepUpSessionId: sessionId,
   stepUpVerifiedAt: verifiedAt,
 });

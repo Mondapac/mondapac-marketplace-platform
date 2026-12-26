@@ -7,7 +7,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import { correctMemberPoints } from '../../src/modules/loyalty/application/correction-flow';
+import {
+  applyFiledCorrection,
+  correctMemberPoints,
+} from '../../src/modules/loyalty/application/correction-flow';
 import {
   setLiabilityAlert,
   viewLiability,
@@ -36,6 +39,7 @@ import { PrismaMemberPointsReader } from '../../src/modules/loyalty/infrastructu
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
+import type { RevertRequest } from '../../src/platform/change-review/change-review';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -242,7 +246,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
       total: 4,
       counts: { all: 4, usable: 3, waiting: 2, short: 0, closed: 1 },
       open: true,
-      namesHidden: false,
+      names: 'shown',
     });
     expect(page.items.map(({ name, available, pending }) => [name, available, pending])).toEqual([
       ['amina', 300n, 0n],
@@ -377,6 +381,62 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
     expect(many.filter((answer) => answer === 'filed')).toHaveLength(2);
   });
 
+  it('counts nobody a member before a first entry of the ledger', async () => {
+    const before = (await list()).counts;
+    const asked = next<'Account'>();
+    expect(await outcome(asked, own.corrections!.buyerMonthPoints + 1)).toBe('filed');
+    await forgetBuyer(
+      { ...ledger, redemptions: deps.redemptions, corrections: deps.corrections },
+      market,
+      next<'Account'>(),
+    );
+    expect((await list()).counts).toEqual(before);
+  });
+
+  it('makes an approved correction once, with the request beside it', async () => {
+    const buyer = next<'Account'>();
+    const points = own.corrections!.buyerMonthPoints + 1;
+    const request = {
+      requestId: next<'SystemRequest'>(),
+      subjectKind: 'loyalty.points-correction',
+      subjectRef: buyer,
+      before: { available: 0 },
+      after: { action: 'correct', points, reason: 'OTHER', requestKey: next() },
+    } as unknown as RevertRequest;
+    const approve = async () => {
+      const result = await db.unitOfWork.run(market, async () =>
+        ok(await applyFiledCorrection(deps, admin(), request)),
+      );
+      return result.ok && result.value;
+    };
+    expect([await approve(), await approve()]).toEqual(['applied', 'changed-since']);
+    expect(
+      await rows(
+        `SELECT points, note, system_request_id AS request FROM loyalty.point_corrections
+          WHERE market_id = $1 AND account_id = $2`,
+        buyer,
+      ),
+    ).toEqual([{ points, note: null, request: request.requestId }]);
+  });
+
+  it('gives an admin who may not see customers no names, and no export by name', async () => {
+    const hidden = {
+      ...deps,
+      people: {
+        ...people,
+        names: () => Promise.resolve('denied' as const),
+        search: () => Promise.resolve('denied' as const),
+      },
+    };
+    expect(await listMembers(hidden, admin(), {})).toMatchObject({ value: { names: 'hidden' } });
+    expect(await listMembers(hidden, admin(), { q: 'ami' })).toMatchObject({
+      value: { names: 'hidden', items: [] },
+    });
+    expect(await exportMembers(hidden, admin(), { format: 'csv', q: 'ami' })).toMatchObject({
+      error: { code: 'access.denied' },
+    });
+  });
+
   it('exports what the filter matches, or the chosen rows, and audits the count', async () => {
     const file = async (input: object) => {
       const result = await exportMembers(deps, admin(), { format: 'csv', ...input });
@@ -448,6 +508,30 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
         [next(), marketId, members.amina, points, next(), next()],
       ];
       expect(await together(insert(5))).toBe(CHECK);
+      const id = next();
+      const [balance] = await rows(
+        `SELECT available, pending, last_seq + 1 AS seq FROM loyalty.accounts
+          WHERE market_id = $1 AND account_id = $2`,
+        members.amina,
+      );
+      const correction = insert(5);
+      correction[1][0] = id;
+      const after = Number(balance!.available) + 6;
+      const other = await together(
+        correction,
+        [
+          `INSERT INTO loyalty.point_entries (id, market_id, tenant_id, account_id, seq, kind,
+             pending_delta, available_delta, pending_after, available_after, source_kind, source_id,
+             source_step, correction_id, recorded_at)
+           VALUES ($1, $2, 'default', $3, $4, 'CORRECTION', 0, 6, $5, $6, 'CORRECTION', $7, 0, $7, now())`,
+          [next(), marketId, members.amina, balance!.seq, balance!.pending, after, id],
+        ],
+        [
+          'UPDATE loyalty.accounts SET available = $3, last_seq = $4 WHERE market_id = $1 AND account_id = $2',
+          [marketId, members.amina, after, balance!.seq],
+        ],
+      );
+      expect(other).toBe(CHECK);
       expect(await together(insert(0))).toBe(CHECK);
     });
 

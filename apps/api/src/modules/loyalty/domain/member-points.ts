@@ -29,7 +29,7 @@ export interface PointsMemberFilter {
   readonly minPoints: bigint | null;
   readonly maxPoints: bigint | null;
   readonly minPending: bigint | null;
-  /** The first points came at or after `joinedFrom` and before `joinedTo`. */
+  /** The points account was opened at or after `joinedFrom` and before `joinedTo`. */
   readonly joinedFrom: Temporal.Instant | null;
   readonly joinedTo: Temporal.Instant | null;
   /** The members a search found; null: no search. */

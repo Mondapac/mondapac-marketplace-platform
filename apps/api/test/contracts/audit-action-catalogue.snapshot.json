@@ -3575,6 +3575,8 @@
       "correctionId": "id",
       "points": "integer",
       "reason": "enumOf(missing-points|wrong-points|service-problem|misuse|other)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
       "systemRequestId": "optional(id)"
     }
   },
@@ -3600,7 +3602,11 @@
     "after": {
       "format": "enumOf(csv|xlsx)",
       "rowCount": "integer",
-      "selection": "enumOf(filter|rows)"
+      "selection": "enumOf(filter|rows)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant",
+      "withEmail": "boolean",
+      "withNames": "boolean"
     }
   },
   {

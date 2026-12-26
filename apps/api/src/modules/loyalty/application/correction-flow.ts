@@ -6,6 +6,7 @@ import type {
   ChangeReviewValues,
   RevertRequest,
 } from '../../../platform/change-review/change-review';
+import type { ConsumedStepUp } from '../../../platform/authz';
 import { LOYALTY_POINTS_CORRECT_STEP_UP } from '../contracts/step-up';
 import { monthOf } from '../domain/activities';
 import { PointsCorrected, reasonCode } from '../domain/audit';
@@ -22,7 +23,7 @@ import { isUuid, type FieldIssue } from '../domain/rewards';
 import { adminOf } from './caller';
 import type { MembersDependencies, MembersFailure } from './members-dependencies';
 import type { ProgramSettings } from './ports/loyalty-policy';
-import { invalid, spendProof } from './program-flow';
+import { invalid, proofOf, spendProof } from './program-flow';
 import { isOpen } from './redeem-flow';
 
 // Points an admin gives a buyer or takes by hand (marketing plan section 10; PR 6.6). Every change is
@@ -103,6 +104,7 @@ async function write(
   context: CallContext,
   account: PointsAccount,
   correction: PointCorrection,
+  proof: ConsumedStepUp | null,
 ): Promise<bigint> {
   const { market } = context;
   const moved = moveByHand(account, correction);
@@ -118,6 +120,7 @@ async function write(
         available: Number(moved.account.available),
         reason: reasonCode(correction.reason),
         systemRequestId: correction.systemRequestId,
+        ...(proof === null ? { stepUpSessionId: null, stepUpVerifiedAt: null } : proofOf(proof)),
       },
     }),
   );
@@ -214,7 +217,7 @@ export async function correctMemberPoints(
       systemRequestId: null,
       createdAt: now,
     };
-    const available = await write(deps, context, account, correction);
+    const available = await write(deps, context, account, correction, proof.value);
     return ok({ correction, available, request: null });
   });
   logger.log({
@@ -299,7 +302,7 @@ export async function applyFiledCorrection(
     return 'changed-since';
   }
   if (asked.points < 0 && account.available + BigInt(asked.points) < 0n) return 'changed-since';
-  await write(deps, context, account, {
+  const correction: PointCorrection = {
     id: deps.ids.next<'LoyaltyPointCorrection'>(),
     ...asked,
     // The request keeps it.
@@ -308,6 +311,7 @@ export async function applyFiledCorrection(
     by: adminId,
     systemRequestId: request.requestId,
     createdAt: now,
-  });
+  };
+  await write(deps, context, account, correction, null);
   return 'applied';
 }

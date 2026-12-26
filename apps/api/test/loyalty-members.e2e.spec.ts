@@ -156,7 +156,7 @@ describe.each(TEST_MARKETS)('the members of the points program over HTTP in mark
       counts: { all: 1, usable: 0, waiting: 1, short: 1, closed: 0 },
       open: true,
       searchCapped: false,
-      namesHidden: false,
+      names: 'shown',
     };
     next = ok({ ...rest, items: [MEMBER] });
     const answer = await call('get', '/members?view=short&q=ami&minPoints=-50&page=1&pageSize=25');
@@ -179,6 +179,7 @@ describe.each(TEST_MARKETS)('the members of the points program over HTTP in mark
       worthMinor: null,
       currency: 'AUD',
       open: true,
+      names: 'shown',
       entries: [
         {
           seq: 3n,

@@ -37,7 +37,7 @@ import { adminOf } from './caller';
 import type { MembersDependencies, MembersFailure } from './members-dependencies';
 import type { MemberName } from './ports/member-peers';
 import type { MemberEntry, MemberPoints } from './ports/member-points.reader';
-import { invalid, spendProof } from './program-flow';
+import { invalid, proofOf, spendProof } from './program-flow';
 import { isOpen } from './redeem-flow';
 
 // The members of the points program for admins (marketing PR 6.6): the super list with its export, one
@@ -90,14 +90,17 @@ export interface MemberRow extends MemberPoints {
   readonly actions: readonly ('view' | 'correct')[];
 }
 
+/** Whether names could be read; without one, a missing name says nothing about the buyer. */
+export type NamesState = 'shown' | 'hidden' | 'unavailable';
+
 export interface MemberListPage extends ListPage<MemberRow> {
   readonly counts: Readonly<Record<PointsMemberView, number>>;
   /** The program is open: points are earned and can be corrected. */
   readonly open: boolean;
   /** The search matched more names than identity answers: narrow it. */
   readonly searchCapped: boolean;
-  /** The admin may not see customers, so nobody has a name and a search finds nobody. */
-  readonly namesHidden: boolean;
+  /** `hidden`: the admin may not see customers, so nobody has a name and a search finds nobody. */
+  readonly names: NamesState;
 }
 
 const absent = (value: unknown): boolean => value === undefined || value === '';
@@ -149,6 +152,8 @@ export function parseSelector(input: MemberListInput, fields: FieldIssue[]): Sel
 interface Picked {
   readonly filter: PointsMemberFilter;
   readonly capped: boolean;
+  /** The search asked for names the admin may not see. */
+  readonly hidden: boolean;
 }
 
 /** Asks identity who the search names, outside any unit. The term is never logged. */
@@ -157,13 +162,20 @@ async function resolved(
   context: CallContext,
   { search, ...filter }: Selector,
 ): Promise<Result<Picked, MembersFailure>> {
-  if (search === null) return ok({ filter: { ...filter, accountIds: null }, capped: false });
+  if (search === null)
+    return ok({ filter: { ...filter, accountIds: null }, capped: false, hidden: false });
   const id = parseId(search.toLowerCase());
-  if (id.ok) return ok({ filter: { ...filter, accountIds: [id.value] }, capped: false });
+  if (id.ok)
+    return ok({ filter: { ...filter, accountIds: [id.value] }, capped: false, hidden: false });
   const found = await deps.people.search(context, search);
   if (found === 'unavailable') return err({ code: 'loyalty.unavailable' });
-  if (found === 'denied') return ok({ filter: { ...filter, accountIds: [] }, capped: false });
-  return ok({ filter: { ...filter, accountIds: found.accountIds }, capped: found.capped });
+  if (found === 'denied')
+    return ok({ filter: { ...filter, accountIds: [] }, capped: false, hidden: true });
+  return ok({
+    filter: { ...filter, accountIds: found.accountIds },
+    capped: found.capped,
+    hidden: false,
+  });
 }
 
 type Names = Awaited<ReturnType<MembersDependencies['people']['names']>>;
@@ -179,6 +191,9 @@ const namesOf = (
         context,
         members.map(({ accountId }) => accountId),
       );
+
+const stateOf = (names: Names): NamesState =>
+  names === 'denied' ? 'hidden' : names === 'unavailable' ? 'unavailable' : 'shown';
 
 const rowOf = (member: MemberPoints, names: Names, mayCorrect: boolean): MemberRow => {
   const known = typeof names === 'string' ? undefined : names.get(member.accountId);
@@ -259,7 +274,7 @@ export async function listMembers(
     counts: read.value.counts,
     open: isOpen(settings),
     searchCapped: capped,
-    namesHidden: names === 'denied',
+    names: picked.value.hidden ? 'hidden' : stateOf(names),
   });
 }
 
@@ -287,6 +302,7 @@ export interface MemberView {
   readonly worthMinor: bigint | null;
   readonly currency: string;
   readonly open: boolean;
+  readonly names: NamesState;
   readonly entries: readonly MemberEntryView[];
   /** The `before` of the next page of entries; null on the last one. */
   readonly next: bigint | null;
@@ -376,6 +392,7 @@ export async function viewMember(
     worthMinor,
     currency: settings.currency,
     open: isOpen(settings),
+    names: stateOf(people),
     entries: entries.map((entry) => ({
       ...entry,
       correctedByName: entry.correction && (admins.get(entry.correction.by) ?? null),
@@ -456,7 +473,7 @@ export type MemberExportInput = MemberListInput & {
 const HEADERS: Readonly<Record<PointsMemberExportColumn, readonly string[]>> = {
   pending: ['Waiting points'],
   'last-change': ['Last change', 'Kind of change'],
-  joined: ['First points'],
+  joined: ['Joined'],
   email: ['Email'],
   closed: ['Account deleted'],
   'member-id': ['Customer ID'],
@@ -533,6 +550,7 @@ export async function exportMembers(
   if (!picked.ok) return picked;
   // A search that matched more names than identity answers would export only part of the list.
   if (picked.value.capped) return invalid([{ path: 'q', code: 'too-broad' }]);
+  if (picked.value.hidden) return err({ code: 'access.denied' });
   const { filter } = picked.value;
   const sort: PointsMemberSort = { key: query.value.sort, direction: query.value.direction };
   const select = async (limit: number): Promise<readonly MemberPoints[]> => {
@@ -567,6 +585,9 @@ export async function exportMembers(
             format: format.value,
             rowCount: rows.length,
             selection: chosen.value === null ? 'filter' : 'rows',
+            withNames: stateOf(known) === 'shown',
+            withEmail: columns.value.includes('email'),
+            ...proofOf(proof.value),
           },
         }),
       );

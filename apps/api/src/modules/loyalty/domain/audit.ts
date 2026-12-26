@@ -96,6 +96,9 @@ export const PointsCorrected = defineAuditAction({
     available: auditField.integer(),
     reason: auditField.enumOf(REASON_CODES),
     systemRequestId: auditField.optional(auditField.id()),
+    // Of an approved request the proof is on the row of the approval.
+    stepUpSessionId: auditField.optional(auditField.id()),
+    stepUpVerifiedAt: auditField.optional(auditField.instant()),
   },
 });
 
@@ -115,6 +118,9 @@ export const PointsMembersExported = defineAuditAction({
     format: auditField.enumOf(['csv', 'xlsx'] as const),
     rowCount: auditField.integer(),
     selection: auditField.enumOf(['filter', 'rows'] as const),
+    withNames: auditField.boolean(),
+    withEmail: auditField.boolean(),
+    ...stepUp,
   },
 });
 

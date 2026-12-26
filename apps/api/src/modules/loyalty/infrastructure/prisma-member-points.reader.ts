@@ -11,12 +11,14 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+// An account can be there without an entry: a correction still waits for a second admin or was refused,
+// or the buyer was erased without ever having points. Such a buyer is no member.
 const VIEW: Readonly<Record<PointsMemberFilter['view'], Prisma.LoyaltyAccountWhereInput>> = {
-  all: { closedAt: null },
+  all: { closedAt: null, lastSeq: { gt: 0 } },
   usable: { closedAt: null, available: { gt: 0 } },
   waiting: { closedAt: null, pending: { gt: 0 } },
   short: { closedAt: null, available: { lt: 0 } },
-  closed: { closedAt: { not: null } },
+  closed: { closedAt: { not: null }, lastSeq: { gt: 0 } },
 };
 
 const between = <T>(from: T | null, to: { readonly lte: T } | { readonly lt: T } | null) =>
