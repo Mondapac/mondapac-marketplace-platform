@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-preview-start-page-post",
+  "area": "content",
+  "title": "Start a language preview from a page with a button",
+  "desc": "Opening a preview link redeems it with a GET. Show a fixed-English 'Start preview' page whose button posts from the same origin, on the panels and the buyer site, so a link opened by a scanner or another page cannot start or spend a preview.",
+  "src": "PR translation 1.3 (Hassan)",
+  "date": "2026-12-25",
+  "trig": "Before outside translators get preview links",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1031,7 +1031,7 @@ export function VariantsTable({
                     ) : null}
                     {sources.map((source) => (
                       <th key={source.id} scope="col" className="p-2 font-medium">
-                        {source.name}
+                        <bdi>{source.name}</bdi>
                       </th>
                     ))}
                     {showUnits ? (

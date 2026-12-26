@@ -405,12 +405,17 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
 
     expect(guest.ok && guest.value.includedTax).toEqual(money(91n, currency));
     expect(customer.ok && customer.value.includedTax).toEqual(money(91n, currency));
-    const first = { offerId: OFFER, taxInclusive: true };
+    const first = { offerId: OFFER, sellerId: SELLER, taxInclusive: true };
     expect(taxAsked).toEqual([
       [
         // The current price, not the price at add.
         { ...first, amount: money(2400n, currency) },
-        { offerId: OFFER_B, taxInclusive: true, amount: money(1000n, currency) },
+        {
+          offerId: OFFER_B,
+          sellerId: SELLER,
+          taxInclusive: true,
+          amount: money(1000n, currency),
+        },
       ],
       [{ ...first, amount: money(3600n, currency) }],
       [{ ...first, amount: money(2400n, currency) }],

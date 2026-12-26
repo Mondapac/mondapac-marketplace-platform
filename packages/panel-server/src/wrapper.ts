@@ -9,4 +9,5 @@ export {
   type ClientAddressSource,
   type RefusalReason,
 } from './client-address-source.ts';
+export { clearDevCache } from './dev-cache.ts';
 export { createPanelServer, type PanelServerOptions } from './server.ts';

@@ -15,7 +15,7 @@ import {
   toast,
   type BannerTone,
 } from '@mondapac/ui';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -46,6 +46,7 @@ import {
   type CertificateTypeOption,
   type SellerAccountState,
 } from './types.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /** The list at "Available to you": "Add a certificate" after a decline or a revoke. */
 export const ADD_CERTIFICATE_PATH = `${CERTIFICATES_PATH}?add=1`;
@@ -201,7 +202,7 @@ export function CertificateStatusPage({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const format = useFormatter();
+  const format = usePanelFormat();
   const router = useRouter();
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);

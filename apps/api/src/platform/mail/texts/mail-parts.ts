@@ -45,7 +45,9 @@ interface PartBase {
   readonly lock: MailPartLock | null;
   /**
    * Where the part starts in the plain text: a new paragraph (the default), a new line of the same
-   * paragraph, or the same line after a space. A button's note always stands beside its label.
+   * paragraph, or the same line after a space. A button's note always stands beside its label. A
+   * `paragraph` after a space also goes on in the paragraph before it in the layout, so one of
+   * the two can be locked.
    */
   readonly gap?: 'line' | 'space';
   /** The slots the text may hold, and those it must hold. Absent: none. */
@@ -58,6 +60,11 @@ export interface TextPart extends PartBase {
   readonly greeting?: true;
   /** May be reworded but not left out: a locked part speaks of what it says. */
   readonly keep?: true;
+  /**
+   * The slot with rows that the platform writes under the text, one a line: always locked, like the
+   * value of a value part. A row "Label: value" is shown as a fact, any other as a paragraph.
+   */
+  readonly rows?: string;
 }
 
 export interface ValuePart extends PartBase {
@@ -72,10 +79,18 @@ export interface ValuePart extends PartBase {
 
 export type MailPart = TextPart | ValuePart;
 
+/**
+ * A wording that the platform builds a value from, such as one row of a list. It is no part of the
+ * mail and never edited, but it is translated under `<mail id>.<phrase id>` like one.
+ */
+export type MailPhrase = Pick<PartBase, 'id' | 'text' | 'slots'>;
+
 /** The texts of one mail: what the composer needs. */
 export interface MailTexts {
   readonly family: MailFamily;
   readonly parts: readonly MailPart[];
+  /** Their ids differ from those of the parts. */
+  readonly phrases?: readonly MailPhrase[];
   /** An example of every slot, for a preview. Never a real person's data. */
   readonly samples: Readonly<Record<string, string>>;
 }

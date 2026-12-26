@@ -195,9 +195,9 @@ function actionHtml(action: MailAction, primary: boolean, origins: readonly stri
   );
 }
 
-/** A footer line with "Label: URL" or "Label: address" turned into a link (marketing footer). */
+/** A footer line with "Label: URL" or "Label: address" (also with "：") turned into a link (marketing footer). */
 function footerLineHtml(line: string, origins: readonly string[]): string {
-  const match = /^(.*?):\s+(\S+)$/u.exec(line);
+  const match = /^(.*?)(?::\s+|：\s*)([^\s：]+)$/u.exec(line);
   if (match !== null) {
     const [, label, target] = match as unknown as [string, string, string];
     // The raw URL is never shown in HTML (section 5, rule 7): the label is the link.

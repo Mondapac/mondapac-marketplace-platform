@@ -3,6 +3,14 @@
 Short notes on behaviour that the brief and the design do not hold. The approved scope is in `brief.md`,
 the domain design in `docs/design/domain/ordering.md`.
 
+## The seller's tax registration on a seller order (tax section PR 0.4, ADR-0073 decision 2, 2026-12-25)
+
+`seller_orders.seller_registered` and `registration_period_id` hold what `tax` answered at placement:
+both null means unknown (no period, or an order older than the columns), never "not registered". They
+are written by the insert only. Checkout asks `tax` twice for the same lines, deliveries included, and
+places no order when anything but the amounts differs. How the tax follows the registration:
+docs/modules/tax/notes.md.
+
 ## Checkout by the store's own hours (ADR-0064; seller panel upgrade PR 1.2, 2026-12-24)
 
 - **Switch.** The setting `order-acceptance-store-hours` of the Market, off by default, on the admin

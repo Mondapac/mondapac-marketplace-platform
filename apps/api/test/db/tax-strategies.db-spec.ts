@@ -120,13 +120,27 @@ describe.each(TEST_MARKETS)('tax strategy store in market %s (database)', (code)
     const settings = policy.settings(market)!;
     const taxed = settings.categoryCodes[0]!;
     const free = settings.categoryCodes.at(-1)!;
+    const sellerId = ids.next<'Seller'>();
     const preview = new IncludedTaxPreview(
       createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
-      { unitOfWork: db.unitOfWork, strategies, policy } as unknown as TaxDependencies,
+      {
+        unitOfWork: db.unitOfWork,
+        strategies,
+        policy,
+        registrations: {
+          at: () =>
+            Promise.resolve(
+              new Map([
+                [sellerId, { registered: true, periodId: ids.next<'TaxRegistrationPeriod'>() }],
+              ]),
+            ),
+        },
+        clock: new FixedClock(T0),
+      } as unknown as TaxDependencies,
     );
     const included = (...codes: string[]) =>
       preview.execute(testCallContext(market, 'anonymous'), {
-        lines: codes.map((categoryCode) => ({ amount: 1100n, categoryCode })),
+        lines: codes.map((categoryCode) => ({ amount: 1100n, categoryCode, sellerId })),
       });
     const rate = BigInt(settings.builtIn.defaultRateBps);
     const inside = (2n * 1100n * rate + 10_000n + rate) / (2n * (10_000n + rate));

@@ -8,6 +8,9 @@ import { CountPendingOffers } from './application/use-cases/count-pending-offers
 import { CountPendingRevisions } from './application/use-cases/count-pending-revisions.use-case';
 import { CountBrandMerges } from './application/use-cases/count-brand-merges.use-case';
 import { CountCategoryProposals } from './application/use-cases/count-category-proposals.use-case';
+import { CountOfferChanges } from './application/use-cases/count-offer-changes.use-case';
+import { CountOfferPostReviews } from './application/use-cases/count-offer-post-reviews.use-case';
+import { CountDietReviews } from './application/use-cases/count-diet-reviews.use-case';
 import { CountPhotosNeedAttention } from './application/use-cases/count-photos-need-attention.use-case';
 import {
   CATALOG_WORK_QUEUE_COUNT_READER,
@@ -1602,6 +1605,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       CountCategoryProposals,
       ReadOfferReviewQueue,
       CountPhotosNeedAttention,
+      CountOfferChanges,
+      CountOfferPostReviews,
+      CountDietReviews,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, CATALOG_WORK_QUEUE_COUNT_READER],
@@ -1621,6 +1627,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         CountCategoryProposals,
         ReadOfferReviewQueue,
         CountPhotosNeedAttention,
+        CountOfferChanges,
+        CountOfferPostReviews,
+        CountDietReviews,
       ],
       useFactory: (
         claimsWithoutCertificate: CountClaimsWithoutCertificate,
@@ -1630,6 +1639,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         categoryProposals: CountCategoryProposals,
         offerReviewQueue: ReadOfferReviewQueue,
         photosNeedAttention: CountPhotosNeedAttention,
+        offerChanges: CountOfferChanges,
+        offerPostReviews: CountOfferPostReviews,
+        dietReviews: CountDietReviews,
       ) =>
         new CatalogWorkQueueFacadeImplementation(
           claimsWithoutCertificate,
@@ -1639,6 +1651,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           categoryProposals,
           offerReviewQueue,
           photosNeedAttention,
+          offerChanges,
+          offerPostReviews,
+          dietReviews,
         ),
     },
     PersistenceModule.outboxWriterFor('catalog'),

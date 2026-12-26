@@ -6,7 +6,7 @@ import { isStateTab, type ListTab } from './seller-list';
 
 /**
  * `queue` is the tab's own order: awaiting review by submission (oldest first), incomplete by the
- * latest change (newest first), all and the state tabs by the seller id (a UUID v7, so newest
+ * latest change (newest first), changes needed, all and the state tabs by the seller id (a UUID v7, so newest
  * first). `name` is the store-name key (A to Z), on the tabs read from the seller files only. The
  * seller id breaks every tie, in the same direction.
  */

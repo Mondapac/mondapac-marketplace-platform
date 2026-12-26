@@ -4,6 +4,7 @@ import { Banner, Button, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 
 /** What `GET catalog/seller/products/:productId/food-verification` answers. */
 export interface FoodVerification {
@@ -20,9 +21,6 @@ const isVerification = (body: unknown): body is FoodVerification =>
   typeof (body as FoodVerification).factsHash === 'string' &&
   typeof (body as FoodVerification).due === 'boolean';
 
-const dateOf = (iso: string) =>
-  new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' }).format(new Date(iso));
-
 /**
  * "Still correct?" on the Food facts card (diet and allergen DA2 part 4 and DA3 part 5b): when the
  * food facts buyers see were last verified, and a button to say they are still right. It confirms
@@ -38,6 +36,8 @@ export function FoodVerificationLine({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('catalog.edit.food-verify');
+  const format = usePanelFormat();
+  const dayOf = (iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium' });
   const [state, setState] = useState<FoodVerification | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'changed' | 'failed' | null>(null);
@@ -95,8 +95,8 @@ export function FoodVerificationLine({
       {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="m-0 text-sm text-fg-secondary">
-          {state.verifiedAt === null ? t('never') : t('last', { date: dateOf(state.verifiedAt) })}
-          {state.dueAt === null ? '' : ` ${t('next', { date: dateOf(state.dueAt) })}`}
+          {state.verifiedAt === null ? t('never') : t('last', { date: dayOf(state.verifiedAt) })}
+          {state.dueAt === null ? '' : ` ${t('next', { date: dayOf(state.dueAt) })}`}
         </p>
         <Button variant="secondary" disabled={busy} onClick={() => void confirm()}>
           {busy ? t('confirming') : t('confirm')}

@@ -233,6 +233,8 @@ import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
 import { CountEndingCoupons } from './application/use-cases/count-ending-coupons.use-case';
 import { ListEndingCouponOwners } from './application/use-cases/list-ending-coupon-owners.use-case';
 import { ViewFirstOrderOfferOf } from './application/use-cases/view-first-order-offer-of.use-case';
+import { CheckPointsCoupons } from './application/use-cases/check-points-coupons.use-case';
+import { MakePointsCoupon } from './application/use-cases/make-points-coupon.use-case';
 import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
 import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
 import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
@@ -254,6 +256,8 @@ import {
   type PromotionsFacade,
   PROMOTIONS_MESSAGES_FACADE,
   type PromotionsMessagesFacade,
+  PROMOTIONS_POINTS_FACADE,
+  type PromotionsPointsFacade,
   PROMOTIONS_PRIVACY_FACADE,
   type PromotionsPrivacyFacade,
   PROMOTIONS_REPORTING_FACADE,
@@ -670,6 +674,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListCustomerCoupons,
       ListCouponOffers,
       ForgetCouponOwner,
+      CheckPointsCoupons,
+      MakePointsCoupon,
       ListEndingCouponOwners,
       CountEndingCoupons,
       ViewFirstOrderOfferOf,
@@ -830,6 +836,15 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
       }),
     },
+    // The coupons loyalty makes from points (marketing plan PR 6.3).
+    {
+      provide: PROMOTIONS_POINTS_FACADE,
+      inject: [CheckPointsCoupons, MakePointsCoupon],
+      useFactory: (check: CheckPointsCoupons, make: MakePointsCoupon): PromotionsPointsFacade => ({
+        canGive: (context, gifts) => check.execute(context, gifts),
+        makeCoupon: (context, input) => make.execute(context, input),
+      }),
+    },
     // What the automatic emails to customers ask of promotions (marketing plan PR 5.4).
     {
       provide: PROMOTIONS_MESSAGES_FACADE,
@@ -962,6 +977,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   exports: [
     PROMOTIONS_FACADE,
     PROMOTIONS_MESSAGES_FACADE,
+    PROMOTIONS_POINTS_FACADE,
     PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
     PROMOTIONS_REFERRAL_FACADE,

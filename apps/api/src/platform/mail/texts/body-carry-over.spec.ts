@@ -10,7 +10,7 @@ const { old } = JSON.parse(
 ) as { old: Record<string, string> };
 
 /**
- * The fingerprints of the bodies in the code before the parts (main ce6a9f47). A change of a part's
+ * The fingerprints of the bodies in the code before the parts (main ce6a9f47; the last six main 06508c17). A change of a part's
  * English must not change them: then no translation in an environment that syncs later is carried.
  */
 const OLD_FINGERPRINTS = {
@@ -33,6 +33,12 @@ const OLD_FINGERPRINTS = {
   'part-rejected': '46b2b3e85ca4',
   'review-request-first': '8815a2c71751',
   'review-request-second': 'aba325ddc523',
+  welcome: '85691dcab626',
+  'welcome-offer': 'c811c53c8ac0',
+  'coupon-ending': 'fb03ad301a5d',
+  'coupons-ending': '39c864c3cb9b',
+  'win-back': 'f9b061afd175',
+  'points-change': '6c9308a755d4',
 };
 
 const moveOf = (id: string) => {
@@ -54,6 +60,7 @@ const piecesOf = (id: string, text: string): Record<string, string> | null => {
 const LEFT_OUT: Readonly<Record<string, readonly string[]>> = {
   'order-shipped': ['tracking-number', 'tracking-link'],
   'order-ready-pickup': ['how-to-collect', 'safety'],
+  'welcome-offer': ['opening', 'how-it-works'],
   ...Object.fromEntries(
     ['cancelled-by-customer', 'expired', 'not-collected', 'not-ready', 'rejected'].map((name) => [
       `part-${name}`,
@@ -86,7 +93,10 @@ describe('the move of the mail translations to the keys of the parts', () => {
     expect([...pieces.keys()].sort()).toEqual(all.filter((key) => !left.includes(key)).sort());
     // Labels lose the value and the colon; no slot of a value goes into a text.
     for (const [key, text] of pieces) {
-      expect([key, text]).toEqual([key, expect.not.stringMatching(/[:\n]$|\n/u)]);
+      expect(text).not.toContain('\n');
+      // The one text that has a colon of its own: the platform's rows stand under it.
+      const own = key === 'notifications.points-change.opening';
+      expect([key, text.endsWith(':')]).toEqual([key, own]);
       expect([key, text]).toEqual([key, expect.not.stringMatching(/\{(reference|orderUrl)\}/u)]);
     }
   });
