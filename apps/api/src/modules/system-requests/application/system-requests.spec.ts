@@ -2449,7 +2449,7 @@ describe('the reverter registry', () => {
   it('takes a kind only in an area its module owns (the application owners)', () => {
     expect(AREA_OWNERS).toEqual({
       people: ['identity'],
-      money: ['commission-payouts', 'memberships', 'wallet'],
+      money: ['commission-payouts', 'loyalty', 'memberships', 'wallet'],
       delivery: ['shipping'],
       catalogue: ['catalog'],
       certification: ['certification'],
