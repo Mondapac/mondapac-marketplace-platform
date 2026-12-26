@@ -1,6 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { checkEditedText, defaultEdit, mailTextWarnings } from './edited-text';
+import { checkEditedText, defaultEdit, EDITABLE_MAIL_IDS, mailTextWarnings } from './edited-text';
 import {
   mailDefinition,
   MAILS_WITH_PARTS,
@@ -11,7 +9,6 @@ import {
   type TypedMailId,
 } from './mail-registry';
 
-const SHIPPED_MARKETS = resolve(__dirname, '../../../../../../config/markets');
 const SHIPPED = 'notifications.order-shipped';
 const PICKUP = 'notifications.order-ready-pickup';
 const MARKETING = 'notifications.cart-reminder-first';
@@ -43,7 +40,7 @@ describe('what an edited mail text may say', () => {
     }
   });
 
-  // An approval alone shows no badge (ADR-0019), and no rule here knows "Your offers now show the badge".
+  // An approval alone shows no badge (ADR-0019).
   it('leaves no word of the mail about an approved certificate to an edit', () => {
     const texts = { 'next-step': 'Your offers now show the badge.' };
     expect(problems('certification.decision.approved', texts)).toContain('part.locked');
@@ -348,12 +345,61 @@ describe('the open sentences of the mails about an account', () => {
   });
 });
 
-// No rule here refuses "Your offers now show the badge" in a certificate mail, so no Market publishes
-// edited texts yet: FE-20261226-certificate-mails-badge-words. Take this test out together with that work.
-const marketFiles = readdirSync(SHIPPED_MARKETS).filter((file) => file.endsWith('.json'));
-it.each(marketFiles)('keeps publishing edited texts off in %s', (file) => {
-  const config = JSON.parse(readFileSync(join(SHIPPED_MARKETS, file), 'utf8')) as {
-    notifications?: { mailTexts?: { editing?: boolean } };
+describe('the open sentence of the certificate mails', () => {
+  const OPEN = [
+    'certification.decision.changes-requested',
+    'certification.decision.declined',
+    'certification.issuer-request.not-accepted',
+    'certification.expiry.warning',
+    'catalog.certificate-expiry',
+  ] as const;
+  const said = (mail: MailWithPartsId, text: string) => {
+    const same = defaultEdit(mailTextsOf(mail, null)!);
+    const checked = checkEditedText(mail, null, {
+      ...same,
+      texts: { ...same.texts, 'next-step': text },
+    });
+    return checked.fits ? [] : checked.problems.map(({ code }) => code);
   };
-  expect(config.notifications?.mailTexts?.editing ?? false).toBe(false);
+
+  it('is the only one, in these five mails', () => {
+    const open = EDITABLE_MAIL_IDS.filter((id) => mailDefinition(id).topic === 'certificates');
+    expect([...open].sort()).toEqual([...OPEN].sort());
+    for (const mail of open) {
+      const parts = mailTextsOf(mail, null)!.parts.filter(({ lock }) => lock === null);
+      expect(parts.map(({ id }) => id)).toEqual(['next-step']);
+    }
+  });
+
+  describe.each(OPEN)('%s', (mail) => {
+    it.each([
+      'Your offers now show the badge.',
+      'Your offers now show the b.a.d.g.e again.',
+      'Your b\u00e4dge stays.',
+      'Your offers. Show it until you renew.',
+      'The logo stays on your products.',
+      'Your certificate is still valid.',
+      'Your certificate still counts.',
+      'You do not need to renew it.',
+      'It renews automatically.',
+    ])('promises nothing: %s', (text) => {
+      expect(said(mail, text)).toContain('content.badge');
+    });
+
+    it.each(['Your certificate is approved.', 'You can sell with it at once.'])(
+      'announces no decision: %s',
+      (text) => {
+        expect(said(mail, text)).toContain('content.decision');
+      },
+    );
+
+    it.each([
+      'Sign in to your seller panel to see what to do next.',
+      'Open your seller panel, correct what is missing and send it to us again.',
+      'You can add another one in your seller panel, or contact Mondapac support.',
+      'Go to your seller panel to renew it, or to see the products concerned.',
+    ])('may still be reworded: %s', (text) => {
+      expect(said(mail, text)).toEqual([]);
+    });
+  });
 });

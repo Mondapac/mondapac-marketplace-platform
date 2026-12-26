@@ -211,8 +211,9 @@ and case folding, with look-alike letters refused outright: each sentence alone,
 | `content.advertising`    | An offer in a mail that is not marketing                                                     |
 | `content.fixed-offer`    | Amounts, percentages and, in marketing, dates typed by hand: the platform fills them in      |
 | `content.payment` | Asking to pay, a fee, a deposit, a debt; in mails about an account, a product, a certificate or our own work, any word about paying |
-| `content.decision` | In a mail about an account or an application: what was decided or what the seller may now do ("approved", "sell"). Only the locked parts say it |
+| `content.decision` | In a mail about an account, an application or a certificate: what was decided or what the seller may now do ("approved", "sell"). Only the locked parts say it |
 | `content.reason` | In a mail with a locked line for the reason of an admin: another reason ("because", "the reason from Mondapac") |
+| `content.badge` | In a certificate mail: a badge, what the certificate counts for, what the offers show, or that nobody has to renew |
 
 A text needs a word: one of signs alone (".", an emoji) is `part.blank`.
 
@@ -391,10 +392,9 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 - **Next mails.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
 - **Seller mails** (2.x): give a part `holdsNext` when what follows belongs to it, so that no added paragraph can stand between them.
-- **Claims in certificate mails.** The content rules do not know "Your offers now show the badge" (no certification word in it), so the
-  last sentence of `certification.decision.approved` is locked too, and no paragraph can be added. `next-step` stays open in `changes-requested`,
-  `declined`, `not-accepted`, `expiry.warning` and `catalog.certificate-expiry`: before `mailTexts.editing` goes on, make the rules refuse the word "badge"
-  in these mails, or lock them as well (FE-20261226-certificate-mails-badge-words).
+- **Claims in certificate mails.** The last sentence of `certification.decision.approved` is locked, and no paragraph can be added.
+  `next-step` stays open in `changes-requested`, `declined`, `not-accepted`, `expiry.warning` and `catalog.certificate-expiry`: `content.badge` and
+  `content.decision` keep promises out of it.
 - **1.6, from 2.4.** `next-step` and the button of `sellers.changes-requested` never name a part of the application or a reason, and the
   open parts of `sellers.application-receipt` never state an answer time or a decision (ADR-0071): say so beside their fields.
 

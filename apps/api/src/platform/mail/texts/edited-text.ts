@@ -238,7 +238,8 @@ const WITHOUT_MONEY: readonly MailDefinition['topic'][] = [
 const kindOf = ({ topic }: MailDefinition, { family, parts }: MailTexts): MailKind => ({
   isMarketing: family === 'marketing',
   isWithoutMoney: WITHOUT_MONEY.includes(topic),
-  isAboutAccount: topic === 'account' || topic === 'security',
+  isAboutDecision: topic === 'account' || topic === 'security' || topic === 'certificates',
+  isAboutCertificate: topic === 'certificates',
   hasReason: parts.some(({ lock, slots }) => lock !== null && slots?.allowed.includes('reason')),
 });
 

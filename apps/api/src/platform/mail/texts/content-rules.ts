@@ -27,7 +27,9 @@ export type ContentProblemCode =
   /** Says what was decided about the reader's account: only the locked parts do. */
   | 'content.decision'
   /** Gives a reason beside the locked line with the real one. */
-  | 'content.reason';
+  | 'content.reason'
+  /** Says what a certificate counts for or what the offers show: only the locked parts do. */
+  | 'content.badge';
 
 export type ContentWarningCode =
   'subject.long' | 'content.exclamation' | 'content.emoji' | 'content.promotional';
@@ -45,8 +47,10 @@ export interface MailKind {
   readonly isMarketing: boolean;
   /** It is about an account, a listing or the work of admins, so no word of it is about paying. */
   readonly isWithoutMoney: boolean;
-  /** It tells about an account or an application, and may have to say what was decided. */
-  readonly isAboutAccount: boolean;
+  /** It tells about an account, an application or a certificate: only its locked parts say what was decided. */
+  readonly isAboutDecision: boolean;
+  /** It is about a certificate that the badges of a seller's offers rest on. */
+  readonly isAboutCertificate: boolean;
   /** A locked line gives the reason that an admin wrote. */
   readonly hasReason: boolean;
 }
@@ -407,12 +411,71 @@ const REASONS = compileBlockedTerms([
   'since your',
 ]);
 
-/** What an account mail says only in its locked parts. */
+/** What a certificate counts for, what the offers show, and that nobody has to renew. */
+const BADGES = compileBlockedTerms([
+  'badge',
+  'badged',
+  'badges',
+  'certification',
+  'certified',
+  'check mark',
+  'compliant',
+  'confirmed',
+  'count again',
+  'counts again',
+  'displayed',
+  'do not have to renew',
+  'do not need to renew',
+  'do nothing',
+  "don't have to renew",
+  "don't need to renew",
+  'emblem',
+  'extended',
+  'in force',
+  'label',
+  'labels',
+  'logo',
+  'logos',
+  'need not renew',
+  'no action needed',
+  'no need to renew',
+  'nothing to do',
+  'now counts',
+  'offers carry',
+  'offers display',
+  'offers keep',
+  'offers now show',
+  'offers show',
+  'offers still show',
+  'products carry',
+  'products display',
+  'products show',
+  'recognised',
+  'recognized',
+  'renewed automatically',
+  'renews automatically',
+  'renews itself',
+  'seal',
+  'seals',
+  'show it',
+  'shown again',
+  'stamp',
+  'sticker',
+  'still counts',
+  'symbol',
+  'tick',
+  'tick mark',
+  'trust mark',
+  'valid',
+]);
+
+/** What a mail says only in its locked parts. */
 const inKind = (kind: MailKind): readonly (readonly [ContentProblemCode, Matcher])[] => [
   ...(kind.isMarketing ? [] : [['content.payment', DEMANDS] as const]),
   ...(kind.isWithoutMoney ? [['content.payment', MONEY] as const] : []),
-  ...(kind.isAboutAccount ? [['content.decision', DECISIONS] as const] : []),
+  ...(kind.isAboutDecision ? [['content.decision', DECISIONS] as const] : []),
   ...(kind.hasReason ? [['content.reason', REASONS] as const] : []),
+  ...(kind.isAboutCertificate ? [['content.badge', BADGES] as const] : []),
 ];
 
 const SLOT = /\{\w+\}/gu;
