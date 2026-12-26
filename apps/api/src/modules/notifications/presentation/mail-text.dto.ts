@@ -223,6 +223,13 @@ export class MailTextBody {
   draft!: MailTextDraftBody | null;
   @ApiProperty({ type: LastChangedDto, nullable: true })
   lastChanged!: LastChangedDto | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'In how many added languages the email has a translation. Null: it is sent in the default language only, or they cannot be counted now.',
+  })
+  translationLanguages!: number | null;
 }
 
 export class MailTextChangedPartBody {
@@ -504,6 +511,7 @@ export const mailTextBody = (view: MailTextView): MailTextBody => ({
         },
   draft: view.draft === null ? null : draftBody(view.draft),
   lastChanged: lastChangedBody(view.lastChanged),
+  translationLanguages: view.translationLanguages,
 });
 
 export const mailTextHistoryBody = ({ items, next }: MailTextHistoryView): MailTextHistoryBody => ({

@@ -49,6 +49,14 @@ export type DraftConflict = {
 export const isBlank = (value: unknown): boolean =>
   value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 
+/**
+ * True when the page that saves shows another version of the file (another tab, an admin's edit):
+ * nothing is written and the page says so. A caller that names no version is not checked; the
+ * write itself is still over the version the unit read.
+ */
+export const isStaleSave = (file: SellerFile, expectedVersion: number | undefined): boolean =>
+  expectedVersion !== undefined && file.state.version !== expectedVersion;
+
 /** The zones a seller may choose from for a region, the default first, as the picker shows them. */
 export const zoneOptionsOf = (zones: RegionZones | null): readonly string[] =>
   zones === null

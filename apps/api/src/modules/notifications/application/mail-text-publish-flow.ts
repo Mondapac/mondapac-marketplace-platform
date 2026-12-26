@@ -186,13 +186,16 @@ function reviewText(
 export function reviewValues(
   row: Pick<MailTextRow, 'mailId' | 'stateId' | 'revision'>,
   changes: readonly ChangedPart[],
-  moved: ReturnType<typeof movedParagraphs> = null,
+  moved: ReturnType<typeof movedParagraphs>,
+  changeKind: MailTextChangeKind,
 ): { readonly before: ChangeReviewValues; readonly after: ChangeReviewValues } {
   const valuesAt = (cut: number) => {
     const side = (revision: number, words: 'before' | 'after') => ({
       email: row.mailId,
       state: row.stateId,
       revision,
+      // "Small fix" keeps the translations: the second admin judges that too.
+      ...(words === 'after' ? { changeKind } : {}),
       ...(cut === Infinity || words === 'before' ? {} : { isShortened: true }),
       ...(moved === null ? {} : { paragraphs: moved[words] }),
       texts: Object.fromEntries(
@@ -288,7 +291,12 @@ export async function publishMailText(
       area: MAIL_TEXT_REVIEW_AREA,
       subjectKind: MAIL_TEXT_SUBJECT_KIND,
       subjectRef: row.id,
-      ...reviewValues(row, changedParts(inForce, draft), movedParagraphs(inForce, draft)),
+      ...reviewValues(
+        row,
+        changedParts(inForce, draft),
+        movedParagraphs(inForce, draft),
+        changeKind,
+      ),
       note,
       risk: 'high',
     });

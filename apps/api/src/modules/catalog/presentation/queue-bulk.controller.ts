@@ -211,7 +211,8 @@ export class QueueBulkController {
     summary: 'Approve or send back several rows of the review queue',
     description:
       'Needs catalog.product.approve. `kind` is `revision` (items `{ id: productId, revisionId, version }`) or `offer` (items `{ id: offerId, version }`). `action` is `approve` or `request-changes` (with `reasonCode`). ' +
-      'A bulk approve never ticks a manual check: a revision whose review needs checks is skipped with `review.checks-missing` and must be opened and decided one by one.' +
+      'A bulk approve never ticks a manual check: a revision whose review needs checks is skipped with `review.checks-missing` and must be opened and decided one by one. ' +
+      'So is a revision whose tax category differs from its main category’s (`review.tax-reason-required`).' +
       BULK_NOTE,
   })
   @ApiHeader(CSRF)

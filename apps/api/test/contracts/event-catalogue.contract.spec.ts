@@ -181,6 +181,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.seller-approved-mail',
       'identity.seller-reinstated-mail',
       'identity.seller-rejected-mail',
+      // Seller sign-up with an emailed code (ADR-0071 decision 6): the code mail.
+      'identity.seller-sign-up-code-mail',
       'identity.seller-suspended-mail',
       'identity.welcome-mail',
       'inventory.ensure-seller-inventory',
@@ -239,6 +241,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.first-product-live-mail',
       'notifications.item-unavailable-refund-mail',
       'notifications.mail-text-changed-mail',
+      'notifications.mail-text-translations',
       'notifications.mail-texts-returned-mail',
       'notifications.new-order-push',
       'notifications.order-accepted-mail',
@@ -510,6 +513,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('identity.email-sign-in-code-requested.v1')).toEqual([
       'identity.email-sign-in-code-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.seller-sign-up-code-requested.v1')).toEqual([
+      'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
       'identity.existing-account-mail',

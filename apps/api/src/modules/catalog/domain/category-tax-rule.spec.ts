@@ -4,6 +4,7 @@ import {
   effectiveTaxRule,
   restructureTaxChanges,
   taxChainOf,
+  taxDefaultsOf,
   taxDraftSubject,
   taxRuleChanges,
   taxRuleScope,
@@ -191,4 +192,27 @@ describe('taxRuleScope', () => {
 
 it('binds a code to one draft on one tree version', () => {
   expect(taxDraftSubject({ id: cat(1) as never, treeVersion: 12 })).toBe(`${cat(1)}:12`);
+});
+
+describe('taxDefaultsOf', () => {
+  const defaultOf = taxDefaultsOf(
+    TREE,
+    rules([1, code('standard')], [3, code('zero')], [4, SELLER], [5, code('gone')]),
+    OFFERED,
+  );
+  it('answers with the nearest rule, null where the seller must choose', () => {
+    expect([1, 2, 3, 4].map((n) => defaultOf(cat(n)))).toEqual([
+      'standard',
+      'standard',
+      'zero',
+      null,
+    ]);
+  });
+  it('answers for the category a merged one resolves to', () => {
+    expect(defaultOf(cat(6))).toBe('zero');
+  });
+  it('gives nothing for a code the Market no longer lists and for an unknown category', () => {
+    expect(defaultOf(cat(5))).toBeNull();
+    expect(defaultOf(cat(99))).toBeNull();
+  });
 });

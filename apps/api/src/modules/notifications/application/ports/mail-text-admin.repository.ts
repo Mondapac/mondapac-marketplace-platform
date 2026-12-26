@@ -67,6 +67,18 @@ export interface MailTextAdminRepository {
     page: { readonly before: number | null; readonly limit: number },
   ): Promise<readonly MailTextRevision[]>;
 
+  /**
+   * The newest revision up to `upTo` that changed the meaning, or that was written against another
+   * default than `baseFingerprint`; 0 when every one was a small fix. An earlier reset counts too, because no
+   * revision says which default it went back to.
+   */
+  lastMeaningChange(
+    market: MarketContext,
+    id: Id<'MailText'>,
+    upTo: number,
+    baseFingerprint: string,
+  ): Promise<number>;
+
   /** When the admin last put one text in force, newest first, after `since`; `all-reset` does not count. */
   publishedSince(
     market: MarketContext,

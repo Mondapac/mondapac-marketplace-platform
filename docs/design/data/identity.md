@@ -677,6 +677,22 @@ key `(market_id, account_id)`. Foreign key to `accounts` with `ON DELETE CASCADE
 `(market_id, created_day, account_id)`: the days that are due, one day's accounts by key, and the purge. A row lives at
 most 35 days. No time of day, address or cookie is stored.
 
+### 3.14 `identity.seller_sign_up_requests` (ADR-0071 decision 6, 25 Dec 2026)
+One request to sign up as a seller per address and Market; not an account, and it names none. Columns as
+`email_sign_in_codes`, plus `display_name` and two holders of which exactly one is set: `reference_hash`
+(before the seller panel opens it) or `browser_token_hash` (after). A code can be verified only while a
+browser holds the row. Three unique keys, each led by `market_id`: the address, the reference, the browser.
+
+A table of its own and not a `population` column on `email_sign_in_codes`: buyers have no reference and no
+name, and changing the unique key buyers write through would break sign-in while old and new nodes run
+together. The throttles stay in `sign_in_throttles`, under the seller population's keys.
+
+Rows are replaced by the next request of the address and purged hourly by `identity.purge-expired`:
+used ones, and the others once the password window has passed after the code or the verification, so at most
+about 95 minutes in AU without a new code. `email_typed`, `email_normalized` and `display_name` are personal
+data. The next request replaces only the row that was read, and never one whose right code was entered and
+whose password window is still open.
+
 ## 4. What is never stored
 
 | Never in the database | Instead |

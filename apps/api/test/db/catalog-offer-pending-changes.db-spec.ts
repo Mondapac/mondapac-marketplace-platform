@@ -111,7 +111,7 @@ describe.each(TEST_MARKETS)(
         unitOfWork: persistence.unitOfWork,
         pendingChanges: changes,
         offers,
-        ownReader: new PrismaOwnCatalogReader(persistence.service),
+        ownReader: new PrismaOwnCatalogReader(persistence.service, { taxCategoryCodes: () => [] }),
         policy: new ConfigCatalogMarketPolicy(markets),
         sellerNames: { storeNames: () => Promise.resolve(new Map()) },
         storeSearch: { sellersMatching: () => Promise.resolve({ sellerIds: [], capped: false }) },
@@ -587,7 +587,9 @@ describe.each(TEST_MARKETS)(
         await publish(a, `Sumac ${uuid7().slice(-8)}`, categoryId);
         const store = new PrismaOfferReviewReferralStore(persistence.service, ids);
         const facts = new PrismaOfferReviewQueueFacts(persistence.service);
-        const reader = new PrismaOwnCatalogReader(persistence.service);
+        const reader = new PrismaOwnCatalogReader(persistence.service, {
+          taxCategoryCodes: () => [],
+        });
         const referral = {
           sellerId,
           trigger: 'first-publication' as const,

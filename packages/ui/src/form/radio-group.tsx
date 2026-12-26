@@ -22,6 +22,8 @@ export interface RadioGroupProps {
   readonly disabled?: boolean;
   /** A note under the options, read with the group. */
   readonly note?: ReactNode;
+  /** Error text under the options; the first option then says it is invalid, so a form can focus it. */
+  readonly error?: string | undefined;
 }
 
 /**
@@ -36,14 +38,16 @@ export function RadioGroup({
   onChange,
   disabled = false,
   note,
+  error,
 }: RadioGroupProps) {
   const id = useId();
   const noteId = `${id}-note`;
+  const errorId = `${id}-error`;
+  const describedBy = [note === undefined || note === null ? null : noteId, error ? errorId : null]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <fieldset
-      className="flex flex-col gap-1"
-      aria-describedby={note === undefined || note === null ? undefined : noteId}
-    >
+    <fieldset className="flex flex-col gap-1" aria-describedby={describedBy || undefined}>
       <legend className="mb-1 text-sm font-medium text-fg">{legend}</legend>
       {options.map((option, index) => {
         const inputId = `${id}-${index}`;
@@ -58,7 +62,12 @@ export function RadioGroup({
               value={option.value}
               checked={value === option.value}
               disabled={off}
-              aria-describedby={option.help === undefined ? undefined : helpId}
+              aria-invalid={error && index === 0 ? true : undefined}
+              aria-describedby={
+                [option.help === undefined ? null : helpId, error && index === 0 ? errorId : null]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               className="size-5 shrink-0 accent-accent disabled:cursor-not-allowed"
               onChange={() => onChange(option.value)}
             />
@@ -83,6 +92,11 @@ export function RadioGroup({
           {note}
         </div>
       )}
+      {error ? (
+        <p id={errorId} className="text-sm text-critical-fg">
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

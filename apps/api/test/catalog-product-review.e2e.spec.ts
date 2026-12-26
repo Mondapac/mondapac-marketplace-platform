@@ -1,3 +1,10 @@
+import {
+  CATALOG_MARKET_POLICY,
+  type CatalogMarketPolicy,
+} from '../src/modules/catalog/application/ports/catalog-market-policy';
+import { CATEGORY_TAX_RULE_STORE } from '../src/modules/catalog/application/ports/category-tax-rule.store';
+import { CATEGORY_TREE_READER } from '../src/modules/catalog/application/ports/category-tree.reader';
+import { fixedTaxRules } from './support/category-tax';
 import { OFFER_REVIEW_QUEUE_FACTS } from '../src/modules/catalog/application/ports/offer-review';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
@@ -90,6 +97,7 @@ it('maps every refusal code of the product review use cases to its exact status'
     'revision.not-found': 404,
     'review.not-current-revision': 409,
     'review.checks-missing': 409,
+    'review.tax-reason-required': 409,
     'revision.base-changed': 409,
     'product.not-editable': 409,
     'seller.not-eligible': 409,
@@ -114,6 +122,9 @@ describe('admin product revision review over HTTP (integration)', () => {
   let offers: Map<string, Offer>;
   let savedProducts: Product[];
   let decisions: ReviewDecision[];
+  /** The category tree and the tax rules an approval reads. */
+  let taxNodes: readonly unknown[] = [];
+  let taxRules: Readonly<Record<string, string | null>> = {};
   let events: PendingEvent[];
   let eligible: boolean;
   let claimVerdict: 'clean' | 'claim-text.found';
@@ -158,6 +169,10 @@ describe('admin product revision review over HTTP (integration)', () => {
           .override(builder)
           .overrideProvider(CLOCK)
           .useValue(current(() => clock))
+          .overrideProvider(CATEGORY_TREE_READER)
+          .useValue({ nodes: () => Promise.resolve(taxNodes) })
+          .overrideProvider(CATEGORY_TAX_RULE_STORE)
+          .useValue(current(() => fixedTaxRules(taxRules)))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(current(() => unitOfWork))
           .overrideProvider(OUTBOX_WRITER)
@@ -561,6 +576,8 @@ describe('admin product revision review over HTTP (integration)', () => {
     offers = new Map();
     savedProducts = [];
     decisions = [];
+    taxNodes = [];
+    taxRules = {};
     events = [];
     eligible = true;
     claimVerdict = 'clean';
@@ -905,6 +922,7 @@ describe('admin product revision review over HTTP (integration)', () => {
       const defaultLocale = code === 'AU' ? 'en' : 'ja';
       expect(response.body).toEqual({
         productId: PRODUCT,
+        tax: { categoryDefault: null, atSubmit: null, sellerReason: null, differs: false },
         productCode: 'P00000101',
         typeCode: 'simple',
         status: 'unpublished',
@@ -1011,6 +1029,7 @@ describe('admin product revision review over HTTP (integration)', () => {
             publishKind: 'reviewed',
             supersededCause: null,
             reasonCode: null,
+            taxReason: null,
             decidedByKind: 'admin',
             decidedAt: START,
           },
@@ -1042,6 +1061,7 @@ describe('admin product revision review over HTTP (integration)', () => {
           publishKind: 'reviewed',
           supersededCause: null,
           reasonCode: null,
+          taxReason: null,
           decidedByKind: 'admin',
           decidedAt: START.toString(),
         },
@@ -1182,6 +1202,53 @@ describe('admin product revision review over HTTP (integration)', () => {
         }),
       ]);
       expect(events.map((e) => e.type)).toEqual(['catalog.product-revision-published.v1']);
+    });
+
+    it('approves a tax category other than the category one only with a reason', async () => {
+      await boot();
+      await seeded(code);
+      pendingProduct(code, 1);
+      const category = '0190c000-0000-7000-8000-00000000ca01';
+      const stored = revisions.get(REVISION)!;
+      revisions.set(REVISION, {
+        ...stored,
+        content: { ...stored.content, categoryIds: [category] },
+      });
+      taxNodes = [
+        {
+          id: category,
+          parentId: null,
+          status: 'active',
+          mergedIntoId: null,
+          slug: 'c',
+          position: 0,
+          names: [],
+        },
+      ];
+      const offered = app
+        .get<CatalogMarketPolicy>(CATALOG_MARKET_POLICY)
+        .taxCategoryCodes(marketOf(code));
+      taxRules = { [category]: offered.find((item) => item !== stored.content.taxCategoryCode)! };
+      const session = sessionOf(code, MODERATOR, 1);
+      const body = { version: 4, checksConfirmed: ALL_CHECKS };
+
+      const refused = await post(code, approvePath(), session, body);
+      expect([refused.status, refused.body]).toEqual([
+        409,
+        { statusCode: 409, code: 'review.tax-reason-required' },
+      ]);
+      const short = await post(code, approvePath(), session, { ...body, taxReason: 'short' });
+      expect(short.status).toBe(400);
+      expect(decisions).toEqual([]);
+      const approved = await post(code, approvePath(), session, {
+        ...body,
+        taxReason: 'Checked with the label.',
+        taxDefaultSeen: taxRules[category],
+      });
+      expect(approved.status).toBe(200);
+      expect(decisions).toEqual([
+        expect.objectContaining({ taxReason: 'Checked with the label.' }),
+      ]);
     });
 
     it('refuses a decision from a Viewer or a holder of no key, storing nothing', async () => {

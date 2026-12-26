@@ -13,9 +13,9 @@ export default function BusinessDetailsPage() {
       {({ file, descriptors, session }) => (
         <BusinessForm
           file={file}
+          descriptors={descriptors}
           csrfToken={session.csrfToken}
           signInEmail={session.email}
-          phoneMaxLength={descriptors.phone.maxLength}
         />
       )}
     </SetupStepPage>

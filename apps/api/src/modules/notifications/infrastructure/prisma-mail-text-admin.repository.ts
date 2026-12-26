@@ -247,6 +247,30 @@ export class PrismaMailTextAdminRepository implements MailTextAdminRepository {
     return rows.map(toRevision);
   }
 
+  async lastMeaningChange(
+    market: MarketContext,
+    id: Id<'MailText'>,
+    upTo: number,
+    baseFingerprint: string,
+  ) {
+    const row = await this.history(market).findFirst({
+      where: {
+        marketId: market.marketId,
+        mailTextId: id,
+        revision: { lte: upTo },
+        OR: [
+          { changeKind: 'meaning-changed' },
+          // A reset has no base, and NULL is not "another" one.
+          { baseFingerprint: { not: baseFingerprint } },
+          { action: 'reset', revision: { lt: upTo } },
+        ],
+      },
+      orderBy: { revision: 'desc' },
+      select: { revision: true },
+    });
+    return row?.revision ?? 0;
+  }
+
   async publishedSince(
     market: MarketContext,
     by: Id<'Account'>,

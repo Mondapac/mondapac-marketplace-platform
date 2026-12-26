@@ -130,12 +130,23 @@ export interface TranslationKeyAnswer {
   };
 }
 
+/** What an approval of several keys answers. */
+export interface TranslationsApprovedAnswer extends TranslationKeyAnswer {
+  readonly rows: readonly TranslationKeyAnswer['row'][];
+}
+
 /** The start of the site texts that need two people; the API's `TWO_PEOPLE_KEY_PREFIXES`. */
 const TWO_PEOPLE = /^(?:consent|cookies|review-policy)\./;
 
 /** Whether a person reads this text by itself before the approval: a bulk approval leaves it out. */
-export const isReadAlone = (row: Pick<TranslationRow, 'keys' | 'newClaim' | 'aiDraft'>): boolean =>
-  row.newClaim || row.aiDraft !== null || row.keys.some(({ key }) => TWO_PEOPLE.test(key));
+export const isReadAlone = (
+  row: Pick<TranslationRow, 'keys' | 'newClaim' | 'aiDraft' | 'kind' | 'sensitive'>,
+): boolean =>
+  row.newClaim ||
+  row.aiDraft !== null ||
+  // The protected sentences of the emails: each approval takes a two-step code.
+  (row.kind === 'email' && row.sensitive) ||
+  row.keys.some(({ key }) => TWO_PEOPLE.test(key));
 
 /** "payment-button" becomes "Payment button", and "serviceAreas" "Service areas". */
 export function humanize(segment: string): string {

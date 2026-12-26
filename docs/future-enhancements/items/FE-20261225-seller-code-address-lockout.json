@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-seller-code-address-lockout",
+  "area": "users",
+  "title": "A stranger can keep an address out of seller sign-up",
+  "desc": "Anyone can open a request for another person's address: ten wrong codes lock it for 24 hours, and three requests an hour use up its mails (the limits of ADR-0071 decision 6). Count wrong codes per address and network address with a higher limit for the address, or give support an audited unlock; or the project owner accepts the risk.",
+  "src": "seller sign-up PR 1.1 (security review)",
+  "date": "2026-12-25",
+  "trig": "Before seller sign-up opens in Australia",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -6,6 +6,7 @@ import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import request from 'supertest';
+import { PurgeExpired } from '../../src/modules/identity/application/use-cases/purge-expired.use-case';
 import { PurgeUnverifiedAccounts } from '../../src/modules/identity/application/use-cases/purge-unverified-accounts.use-case';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { CheckedInRoleSeed } from '../../src/modules/identity/infrastructure/seed/checked-in-role-seed';
@@ -516,6 +517,153 @@ describe.each(TEST_MARKETS)('seller accounts in market %s (database integration)
       [code, email.toLowerCase()],
     );
     expect(owned).toHaveLength(1);
+  });
+
+  describe('sign-up with an emailed code (ADR-0071 decision 6)', () => {
+    /** Name and email, the reference opened by a browser, the mailed code entered. */
+    async function codeEntered(email: string): Promise<string> {
+      const started = await post('sign-up/code', { displayName: NAME, email });
+      expect(started.status).toBe(202);
+      const opened = await post('sign-up/code/open', {
+        reference: (started.body as { reference: string }).reference,
+      });
+      expect(opened.status).toBe(200);
+      const cookie = opened.headers['set-cookie']![0]!.split(';', 1)[0]!;
+      await settle();
+      const digits = /\n(\d{6})\n/.exec(transport.to(email).at(-1)!.text)![1]!;
+      const verified = await post('sign-up/code/verify', { code: digits }, { cookie });
+      expect(verified.body).toMatchObject({ code: 'password-required' });
+      return cookie;
+    }
+    const setPassword = (cookie: string, password = PASSWORD) =>
+      post('sign-up/code/password', { password }, { cookie });
+    const requestRow = async (email: string) =>
+      (
+        await sql.query<{ completed_at: Date | null }>(
+          `SELECT completed_at FROM identity.seller_sign_up_requests
+            WHERE market_id = $1 AND email_normalized = $2`,
+          [code, email.toLowerCase()],
+        )
+      ).rows[0];
+
+    it('creates a confirmed, registered seller once, even when the password is sent twice', async () => {
+      const email = newAddress();
+      const cookie = await codeEntered(email);
+      expect(await rowsOf(email)).toBeUndefined();
+
+      const answers = await Promise.all([setPassword(cookie), setPassword(cookie)]);
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 400]);
+
+      await settle();
+      const rows = (await rowsOf(email))!;
+      expect(rows.account).toMatchObject({ display_name: NAME });
+      expect(rows.account.email_verified_at).not.toBeNull();
+      expect(rows.membership).toEqual([{ seller_id: rows.sellerId, state: 'active' }]);
+      expect(rows.access).toMatchObject({ state: expectedState(), origin: 'self' });
+      expect(rows.access!.registered_at).not.toBeNull();
+      expect(rows.assignment).toEqual([
+        { scope: 'seller', kind: 'system', assigned_by_account_id: null },
+      ]);
+      expect((await auditRowsOf(rows.sellerId!)).map((row) => row.action)).toEqual([
+        'identity.account-role.assigned',
+        'identity.seller-access.founded',
+        'identity.seller-member.added',
+      ]);
+      expect((await requestRow(email))!.completed_at).not.toBeNull();
+      // The code, then the welcome mail; no link to confirm.
+      expect(transport.to(email)).toHaveLength(2);
+      expect(transport.to(email).some((mail) => TOKEN_IN_URL.test(mail.text))).toBe(false);
+      expect((await post('sign-in', { email, password: PASSWORD })).status).toBe(200);
+    });
+
+    it('claims an unconfirmed sign-up: its password and its mailed link stop working', async () => {
+      const email = newAddress();
+      const theirs = 'an earlier visitor password';
+      expect(
+        (await post('sign-up', { displayName: 'Someone Else', email, password: theirs })).status,
+      ).toBe(202);
+      await settle();
+      const link = tokenOf(transport.to(email)[0]!);
+      const before = (await rowsOf(email))!;
+
+      const cookie = await codeEntered(email);
+      const done = await setPassword(cookie);
+      expect(done.status).toBe(200);
+      const session = done.headers['set-cookie']![0]!.split(';', 1)[0]!;
+      const me = await http()
+        .get('/identity/seller/session')
+        .set({ 'x-market-id': code, cookie: session });
+      expect(me.status).toBe(200);
+      await settle();
+
+      const after = (await rowsOf(email))!;
+      expect(after.account).toMatchObject({ id: before.account.id, display_name: NAME });
+      expect(after.account.email_verified_at).not.toBeNull();
+      expect(after.sellerId).toBe(before.sellerId);
+      expect(after.access!.registered_at).not.toBeNull();
+      const confirmed = await post('confirm-email', { token: link, password: theirs });
+      expect(confirmed.status).toBe(400);
+      expect((await post('sign-in', { email, password: theirs })).status).toBe(401);
+      expect((await post('sign-in', { email, password: PASSWORD })).status).toBe(200);
+      const { rows: open } = await sql.query(
+        `SELECT 1 FROM identity.sessions
+          WHERE market_id = $1 AND account_id = $2 AND revoked_at IS NULL`,
+        [code, after.account.id],
+      );
+      // The session of the claim and the sign-in above.
+      expect(open).toHaveLength(2);
+      // The link, the code and the welcome mail: no "you already have an account" mail.
+      expect(transport.to(email)).toHaveLength(3);
+    });
+
+    it('is purged once its window ended, and not before', async () => {
+      const [old, live] = [newAddress(), newAddress()];
+      await post('sign-up/code', { displayName: NAME, email: old });
+      clock.advance(Temporal.Duration.from({ hours: 2 }));
+      await post('sign-up/code', { displayName: NAME, email: live });
+
+      const purged = await app.get(PurgeExpired).execute(systemContext(), {});
+
+      expect(purged.ok).toBe(true);
+      expect(await requestRow(old)).toBeUndefined();
+      expect(await requestRow(live)).toBeDefined();
+    });
+
+    it('confirming by the older link and setting the password at once make one owner', async () => {
+      const email = newAddress();
+      const theirs = 'an earlier visitor password';
+      await post('sign-up', { displayName: 'Someone Else', email, password: theirs });
+      await settle();
+      const token = tokenOf(transport.to(email)[0]!);
+      const cookie = await codeEntered(email);
+
+      const [claim, link] = await Promise.all([
+        setPassword(cookie),
+        post('confirm-email', { token, password: theirs }),
+      ]);
+
+      expect([claim.status, link.status].filter((status) => status === 200)).toHaveLength(1);
+      const [works, refused] = claim.status === 200 ? [PASSWORD, theirs] : [theirs, PASSWORD];
+      expect((await post('sign-in', { email, password: works })).status).toBe(200);
+      expect((await post('sign-in', { email, password: refused })).status).toBe(401);
+      const { sellerId } = (await rowsOf(email))!;
+      expect(await auditRowsOf(sellerId!)).toHaveLength(3);
+    });
+
+    it('rolls everything back when a founding row is refused, and the password can be sent again', async () => {
+      const email = newAddress();
+      const cookie = await codeEntered(email);
+      const writer = app.select(IdentityModule).get<AuditWriter>(AUDIT_WRITER, { strict: true });
+      const refusing = jest
+        .spyOn(writer, 'record')
+        .mockRejectedValueOnce(new AuditWriteRefusedError('entry-invalid', 'after'));
+
+      expect((await setPassword(cookie)).status).toBeGreaterThanOrEqual(500);
+      refusing.mockRestore();
+      expect(await rowsOf(email)).toBeUndefined();
+      expect((await requestRow(email))!.completed_at).toBeNull();
+      expect((await setPassword(cookie)).status).toBe(200);
+    });
   });
 
   it('purges a never-verified owner with its membership, assignment and unregistered seller', async () => {

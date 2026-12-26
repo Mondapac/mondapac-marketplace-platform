@@ -4,7 +4,7 @@
 // label of the first mail is "Order confirmation", never "Tax invoice" (the tax adviser has not
 // confirmed the wording).
 import type { Money } from '@mondapac/shared-kernel';
-import type { PartTexts } from '../../../platform/mail/texts/compose-mail';
+import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
 import type { TypedMailId } from '../../../platform/mail/texts/mail-registry';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
 import { httpsLink, lineText, mailAmount, plainLine, type MailLine } from '../domain/order-mail';
@@ -16,7 +16,7 @@ interface OrderMailInput {
   /** The order's page, which needs sign-in. */
   readonly orderUrl: string;
   /** The buyer's language, when Published: the Reviewed texts; absent = English. */
-  readonly translated?: PartTexts | undefined;
+  readonly translated?: FollowedTexts | undefined;
   /** The texts an admin put in force (`MAIL_TEXTS`). */
   readonly edited: EditedMailTexts;
 }

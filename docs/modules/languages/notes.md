@@ -759,6 +759,30 @@ there: the picker and the guest's cookie follow the published list. See
 - **Rollback**: turn the seller panel's languages off, then the panel, then the API. An older API takes any preview row for
   the site's, so end the running previews first (they last an hour); `down.sql` drops the column.
 
+## The translations of an edited mail (email texts plan PR 1.3, 26 December 2026)
+
+What a mail says and when its translations are kept: [mail-texts.md](../notifications/mail-texts.md), "Translations". Here:
+
+- `translation_keys.english` and `fingerprint` hold the **English in force**. While an admin's text of a mail is in force the key is
+  `edited`, and `code_english` and `code_fingerprint` hold the code's own words (null for a paragraph the admin added). A release writes only those two, so
+  it moves no translation. A key that leaves the code becomes Obsolete, which ends its edit.
+- `mail_text_syncs` has the last revision of each mail that the keys follow, and whether its text was in force. It is what makes late and
+  repeated deliveries harmless.
+- `syncMailText` (facade, rule `system`) takes the same Market lock as the release sync. A worker of an older release than the
+  recorded one answers `older-release` and changes nothing: the event is tried again and the hourly job repairs it. `notifications` calls it; this module never imports `notifications`.
+- `application/judge.ts` is the one entry to the checks of a text. It adds what the list of mails knows (`platform/mail/texts/translation-rules.ts`)
+  to the pure rules in `domain/`. The first release with these rules judges the stored translations of the mails again: a
+  protected one that only one person stood behind waits for approval, and one that breaks a rule is taken back.
+- `POST languages/admin/translations/approve` takes `keys` instead of `key` and `expectedVersion` (up to 100, all or none, the same
+  English and the same translation), and answers `rows` beside `row`.
+- The public catalogue answers no fingerprints: `follows` is only for the mails.
+- A key sync that has not finished answers `catalogue-behind`, in the same way.
+- An AI draft of a mail that one person approved **before** this release stays live, also where a code is asked for now: no list says which
+  approvals had one. Before a language is published for the first time after this release, look through the Reviewed AI texts of the kind `email`.
+- **Rollback**: the image of the release before may be started again without a down. A newer release without this code may not while a mail is
+  edited: its key sync would write over the admin's words and fail on an added paragraph. Return every email to its default first and wait until
+  no key is `edited`. `down.sql` refuses while an edit is in force or a `follow` revision exists.
+
 ## The admin panel in its languages, part 1 (translation plan 1.4)
 
 - **As the seller panel** (1.3, above): the same choice of language, reads, fall-back to English and preview, on the shared

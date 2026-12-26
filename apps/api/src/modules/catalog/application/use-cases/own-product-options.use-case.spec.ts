@@ -45,7 +45,12 @@ describe.each(['AU', 'ZZ'] as const)('own-product.options in market %s', (code) 
     }),
   );
   const categories: ProductFormCategory[] = [
-    { categoryId: `${code}-1`, parentId: null, names: { en: `Pantry ${code}` } },
+    {
+      categoryId: `${code}-1`,
+      parentId: null,
+      names: { en: `Pantry ${code}` },
+      taxCategoryCode: null,
+    },
   ];
   const asked: string[] = [];
   const ownReader = {

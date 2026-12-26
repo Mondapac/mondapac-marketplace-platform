@@ -97,6 +97,17 @@ export const EmailSignInCodeRequested = defineEvent({
 });
 
 /**
+ * A code was asked for a seller sign-up request (ADR-0071 decision 6). The id only: neither the
+ * name, the address nor the code is in it, and nothing tells whether the address has an account.
+ * Recorded only when the mail counters let the code go; the mail handler mints the code.
+ */
+export const SellerSignUpCodeRequested = defineEvent({
+  type: 'identity.seller-sign-up-code-requested.v1',
+  aggregateType: 'seller-sign-up-request',
+  payload: { requestId: eventField.id() },
+});
+
+/**
  * A signed-in customer asked for a code before spending store credit (marketing 3.1e). The id
  * only: neither the account, the address nor the code is in it. The mail handler mints the code.
  */
@@ -561,6 +572,7 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   SignUpRepeated,
   OneTimeLinkRequested,
   EmailSignInCodeRequested,
+  SellerSignUpCodeRequested,
   CreditConfirmationRequested,
   EmailCodeCapAlerted,
   AccountEmailVerified,

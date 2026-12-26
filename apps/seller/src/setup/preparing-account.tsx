@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { expectNextHeading } from './heading-focus.tsx';
 
 /** The file normally exists about a second after the confirmation. */
 const FIRST_CHECK_MS = 1_000;
@@ -49,6 +50,7 @@ export function PreparingAccount({ supportEmail }: { readonly supportEmail: stri
     running.current = null;
     // Signed out: the server sends the visitor to sign-in. Any other failure is asked again.
     if (answer.ok || answer.failure.status === 401) {
+      expectNextHeading();
       router.refresh();
       return true;
     }

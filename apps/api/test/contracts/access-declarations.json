@@ -669,6 +669,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "identity.complete-seller-sign-in", "rule": "anonymous" },
+  { "name": "identity.complete-seller-sign-up", "rule": "anonymous" },
   { "name": "identity.confirm-customer-email", "rule": "anonymous" },
   { "name": "identity.confirm-customer-email-change", "rule": "anonymous" },
   { "name": "identity.confirm-second-factor-enrolment", "rule": "anonymous" },
@@ -746,6 +747,7 @@
   { "name": "identity.membership-of", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.notify-access-reviewers", "rule": "system" },
   { "name": "identity.offer-review-alert-recipients", "rule": "system" },
+  { "name": "identity.open-seller-sign-up", "rule": "anonymous" },
   { "name": "identity.order-alert-sessions", "rule": "system" },
   {
     "name": "identity.own-account-returned",
@@ -785,8 +787,10 @@
   },
   { "name": "identity.request-customer-verification", "rule": "anonymous" },
   { "name": "identity.request-password-reset", "rule": "anonymous" },
+  { "name": "identity.request-seller-sign-up", "rule": "anonymous" },
   { "name": "identity.request-seller-verification", "rule": "anonymous" },
   { "name": "identity.require-step-up", "rule": "own-resources", "whenSellerNotApproved": "allow" },
+  { "name": "identity.resend-seller-sign-up-code", "rule": "anonymous" },
   { "name": "identity.reset-admin-second-factor", "rule": "system" },
   { "name": "identity.reset-password", "rule": "anonymous" },
   { "name": "identity.reviewer-short-names", "rule": "anonymous" },
@@ -804,6 +808,7 @@
   { "name": "identity.send-password-changed-mail", "rule": "system" },
   { "name": "identity.send-second-factor-mail", "rule": "system" },
   { "name": "identity.send-seller-access-mail", "rule": "system" },
+  { "name": "identity.send-seller-sign-up-code-mail", "rule": "system" },
   { "name": "identity.send-welcome-mail", "rule": "system" },
   { "name": "identity.seo-indexing-alert-recipients", "rule": "system" },
   { "name": "identity.sign-in-admin", "rule": "anonymous" },
@@ -855,6 +860,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "identity.verify-email-sign-in-code", "rule": "anonymous" },
+  { "name": "identity.verify-seller-sign-up-code", "rule": "anonymous" },
   {
     "name": "identity.verify-seller-step-up",
     "rule": "own-resources",
@@ -879,6 +885,7 @@
   { "name": "inventory.release-reservation", "rule": "system" },
   { "name": "inventory.reserve", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "inventory.retire-sell-units", "rule": "system" },
+  { "name": "languages.count-mail-languages", "rule": "anonymous" },
   { "name": "languages.end-language-preview", "rule": "anonymous" },
   { "name": "languages.read-catalogue-version", "rule": "anonymous" },
   {
@@ -905,6 +912,7 @@
   { "name": "languages.read-reviewed-page-keys", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
   { "name": "languages.redeem-language-preview", "rule": "anonymous" },
+  { "name": "languages.sync-mail-text", "rule": "system" },
   { "name": "languages.sync-page-texts", "rule": "system" },
   { "name": "languages.sync-translation-keys", "rule": "system" },
   {
@@ -1126,6 +1134,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "notifications.drop-push-devices-without-access", "rule": "system" },
+  { "name": "notifications.follow-mail-text", "rule": "system" },
   {
     "name": "notifications.list-own-customer-push-devices",
     "rule": "own-resources",

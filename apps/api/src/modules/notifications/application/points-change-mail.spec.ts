@@ -1,3 +1,4 @@
+import { followingDefaults } from '../../../../test/support/followed-texts';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import type { NoticeChange, NoticeReward, ProgramNotice } from '../../loyalty';
@@ -188,7 +189,7 @@ describe('the mail about a change of the points program', () => {
         notice: notice([rate()]),
         pointsUrl: URL,
         locale: 'en-AU',
-        translated,
+        translated: followingDefaults(translated),
         edited: NO_EDITED_TEXTS,
       });
     expect(composed(all).subject).toBe('XX Your Mondapoint points will change');

@@ -20,14 +20,14 @@ describe('the values of the review of an email text', () => {
     [MAX_PART_LENGTH, 3],
     [MAX_PART_LENGTH, 30],
   ])('are taken for words of %i signs in %i parts', (length, parts) => {
-    const { before, after } = reviewValues(row, changed(length, parts));
+    const { before, after } = reviewValues(row, changed(length, parts), null, 'meaning-changed');
     expect([isChangeValues(before), isChangeValues(after)]).toEqual([true, true]);
     // Every changed part is named, however little of its words fits.
     expect(Object.keys((after as { texts: object }).texts)).toHaveLength(parts);
   });
 
   it('show long words in pieces, none left out', () => {
-    const { texts } = reviewValues(row, changed(MAX_PART_LENGTH, 1)).after as {
+    const { texts } = reviewValues(row, changed(MAX_PART_LENGTH, 1), null, 'small-fix').after as {
       texts: Record<string, readonly string[]>;
     };
     expect(texts['part-0']!.join('')).toBe('\u{1f389}'.repeat(MAX_PART_LENGTH));

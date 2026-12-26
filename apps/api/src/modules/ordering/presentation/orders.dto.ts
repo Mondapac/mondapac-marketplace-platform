@@ -924,7 +924,8 @@ export class AdminOrderBody extends OrderBody {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: "The tax strategy in force at placement; null for the Market's built-in one.",
+    description:
+      "The tax rate version in force at placement; null for the Market's built-in rates.",
   })
   taxStrategyId!: string | null;
   @ApiProperty({ type: [AdminSellerOrderBody] }) declare sellerOrders: AdminSellerOrderBody[];

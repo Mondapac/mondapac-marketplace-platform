@@ -78,7 +78,7 @@ describe.each(TEST_MARKETS)('platform import store in market %s (database integr
         {
           severity: 'warning',
           column: 'taxCategory',
-          code: 'tax-category.default-used',
+          code: 'tax-category.category-used',
           value: 'taxable',
         },
       ],
@@ -131,7 +131,7 @@ describe.each(TEST_MARKETS)('platform import store in market %s (database integr
       repository.rows(market, job.id, {}, { offset: 0, limit: 10 }),
     );
     expect(rows.map((row) => row.rowNumber)).toEqual([2, 3, 4]);
-    expect(rows[0]!.issues[0]).toMatchObject({ code: 'tax-category.default-used' });
+    expect(rows[0]!.issues[0]).toMatchObject({ code: 'tax-category.category-used' });
     const errors = await inUnit(market, () =>
       repository.rows(market, job.id, { checkState: 'error' }, { offset: 0, limit: 10 }),
     );

@@ -4,7 +4,7 @@ import type { RefundTaxAnswer, TaxFailure } from '../contracts/tax.facade';
 import { cumulativeShare, unitShares } from '../domain/reversal';
 
 // The tax a refund reverses (tax design 4.8): pure arithmetic on the values `ordering` froze at
-// placement, so the answer never depends on a strategy, a rate or the time it is asked. Every
+// placement, so the answer never depends on a rate or the time it is asked. Every
 // input is checked and the whole call is refused on one bad value (fail closed).
 
 const MAX_LINES = 200;

@@ -37,6 +37,7 @@ import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { ReviewDecision } from '../ports/product-revision.repository';
 import { ProductRevisionApprove } from './product-revision-approve.use-case';
 import { ProductRevisionRequestChanges } from './product-revision-request-changes.use-case';
+import { emptyCategoryTree, fixedTaxRules } from '../../../../../test/support/category-tax';
 
 // `product-revision.approve` and `.request-changes` in memory (catalog design 4.2 rows 3 and 5,
 // 8.3a), on both Market fixtures. The database behaviour is in test/db.
@@ -159,6 +160,22 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
     ...overrides,
   });
 
+  const mainCategory = ids.next<'Category'>();
+  const categoryTree = {
+    nodes: () =>
+      Promise.resolve([
+        {
+          id: mainCategory,
+          parentId: null,
+          status: 'active',
+          mergedIntoId: null,
+          slug: 'c',
+          position: 0,
+          names: [],
+        },
+      ]),
+  } as unknown as typeof emptyCategoryTree;
+
   const ALL_CHECKS = [
     'photos-no-certification-mark',
     'category-fits',
@@ -178,6 +195,8 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
       offer?: { state: OfferState; tags: OfferTagState[] };
       decide?: (query: TagClaimQuery) => TagDecision;
       unavailable?: boolean;
+      /** The tax rule of the revision's main category (null: the seller must choose). */
+      tax?: Readonly<Record<string, string | null>>;
       /** The product row moved between the guard read and the write unit's lock. */
       lockFails?: boolean;
     } = {},
@@ -269,6 +288,8 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
     );
     evaluator.unavailable = options.unavailable ?? false;
     const approve = new ProductRevisionApprove(gate, {
+      treeReader: options.tax === undefined ? emptyCategoryTree : categoryTree,
+      taxRules: fixedTaxRules(options.tax),
       unitOfWork,
       products,
       revisions,
@@ -478,6 +499,82 @@ describe.each(['AU', 'ZZ'] as const)('product revision review in market %s', (co
         pendingRevisionId: null,
       });
       expect(r.decisions[0]).toMatchObject({ requiredChecks: [], confirmedChecks: [] });
+    });
+
+    describe("a tax category other than the main category's (ADR-0073 decision 8)", () => {
+      const other = realPolicy.taxCategoryCodes(market).at(-1)!;
+      const reason = 'It is sold as a treat.';
+      const revision = () =>
+        revisionOf({ content: { ...revisionOf().content, categoryIds: [mainCategory] } });
+      const approveWith = (rule: string | null, extra: object = {}) => {
+        const r = rig({ revision: revision(), tax: { [mainCategory]: rule } });
+        return r.approve
+          .execute(adminContext(), { ...approveInput(), ...extra })
+          .then((outcome) => ({ outcome, r }));
+      };
+
+      it('is not published without the reviewer reason, as a bulk approval gives none', async () => {
+        for (const extra of [{}, { taxReason: null }, { taxReason: '   ' }]) {
+          const { outcome, r } = await approveWith(other, extra);
+          expect(outcome).toEqual({ ok: false, error: { code: 'review.tax-reason-required' } });
+          expect(r.saved).toHaveLength(0);
+          expect(r.decisions).toHaveLength(0);
+          expect(r.events).toHaveLength(0);
+        }
+      });
+      it('is published with the reason on the decision only, never in an event', async () => {
+        const { outcome, r } = await approveWith(other, {
+          taxReason: `  ${reason}\n`,
+          taxDefaultSeen: other,
+        });
+        expect(outcome).toEqual({ ok: true, value: {} });
+        expect(r.decisions[0]).toMatchObject({ outcome: 'published', taxReason: reason });
+        expect(JSON.stringify(r.events)).not.toContain(reason);
+      });
+      it('refuses a reason that is too short, too long or holds a hidden character', async () => {
+        for (const taxReason of ['short', 'x'.repeat(501), `${reason}\u202e`, 7]) {
+          const { outcome } = await approveWith(other, { taxReason });
+          expect(outcome).toEqual({
+            ok: false,
+            error: {
+              code: 'validation.failed',
+              fields: [{ path: 'taxReason', code: 'invalid' }],
+            },
+          });
+        }
+      });
+      it('takes the reason only for the value the reviewer read', async () => {
+        const stale = { ok: false, error: { code: 'conflict.stale' } };
+        for (const taxDefaultSeen of [taxCode, null]) {
+          const { outcome, r } = await approveWith(other, { taxReason: reason, taxDefaultSeen });
+          expect(outcome).toEqual(stale);
+          expect(r.decisions).toHaveLength(0);
+        }
+        const same = await approveWith(other, { taxReason: reason, taxDefaultSeen: other });
+        expect(same.outcome).toEqual({ ok: true, value: {} });
+        const unnamed = await approveWith(other, { taxReason: reason });
+        expect(unnamed.outcome).toMatchObject({
+          error: { fields: [{ path: 'taxDefaultSeen', code: 'required' }] },
+        });
+        const wrong = await approveWith(other, { taxReason: reason, taxDefaultSeen: 7 });
+        expect(wrong.outcome).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'taxDefaultSeen', code: 'type' }],
+          },
+        });
+      });
+      it('keeps no reason for a product that follows its category or whose category has no value', async () => {
+        for (const rule of [taxCode, null]) {
+          const { outcome, r } = await approveWith(rule, {
+            taxReason: reason,
+            taxDefaultSeen: rule,
+          });
+          expect(outcome).toEqual({ ok: true, value: {} });
+          expect(r.decisions[0]).toMatchObject({ taxReason: null });
+        }
+      });
     });
 
     it('refuses with revision.base-changed when the published revision moved after the submit', async () => {

@@ -9,6 +9,8 @@ import {
   TRANSLATION_LIST_STATUSES,
   type KeyFacts,
   type KeyKind,
+  type SyncKey,
+  type FollowedMailText,
   type KeySyncPlan,
   type TranslationListStatus,
   type TranslationStatus,
@@ -24,6 +26,7 @@ import type {
   KeySyncState,
   RecordedRelease,
   ReviewedPageQuery,
+  ReviewedText,
   StoredText,
   TranslationChange,
   TranslationFilePart,
@@ -51,6 +54,15 @@ interface Version {
   pending: boolean;
 }
 
+const keyRowOf = ({ key, kind, english, fingerprint, edit }: SyncKey): TranslationKeyRecord => ({
+  key,
+  kind,
+  english,
+  fingerprint,
+  state: 'active',
+  ...(edit === undefined ? {} : { edit }),
+});
+
 /** In-memory {@link TranslationRepository}: one store per Market, the same rules as the SQL one. */
 export class InMemoryTranslations implements TranslationRepository {
   readonly keyRows = new Map<string, Map<string, TranslationKeyRecord>>();
@@ -65,6 +77,8 @@ export class InMemoryTranslations implements TranslationRepository {
   /** The stored facts of the keys, by Market and key. */
   readonly facts = new Map<string, KeyFacts>();
   readonly versions = new Map<string, Version>();
+  /** The last revision of each mail's text that its keys follow, by Market and mail. */
+  readonly followed = new Map<string, FollowedMailText>();
   /** How many times a sync took the lock (the in-memory store has no lock to wait on). */
   locks = 0;
 
@@ -245,28 +259,69 @@ export class InMemoryTranslations implements TranslationRepository {
       }
     };
     for (const entry of plan.insert) {
-      keys.set(entry.key, {
-        key: entry.key,
-        kind: entry.kind,
-        english: entry.english,
-        fingerprint: entry.fingerprint,
-        state: 'active',
-      });
+      keys.set(entry.key, keyRowOf(entry));
     }
     for (const entry of plan.changed) {
-      keys.set(entry.key, { ...(keys.get(entry.key) ?? entry), ...entry, state: 'active' });
+      keys.set(entry.key, keyRowOf(entry));
       move(entry.key, ['draft', 'reviewed', 'needs-approval'], 'changed', entry.fingerprint);
     }
     for (const entry of plan.revived) {
-      keys.set(entry.key, { ...(keys.get(entry.key) ?? entry), ...entry, state: 'active' });
+      keys.set(entry.key, keyRowOf(entry));
       move(entry.key, ['obsolete'], 'changed');
     }
     for (const key of plan.obsolete) {
       const current = keys.get(key);
-      if (current !== undefined) keys.set(key, { ...current, state: 'obsolete' });
+      if (current !== undefined) {
+        const { kind, english, fingerprint } = current;
+        keys.set(key, { key, kind, english, fingerprint, state: 'obsolete' });
+      }
       move(key, ['draft', 'reviewed', 'needs-approval', 'changed'], 'obsolete');
     }
+    for (const { key, english, fingerprint } of plan.codeMoved) {
+      const current = keys.get(key);
+      if (current?.edit !== undefined) {
+        keys.set(key, { ...current, edit: { code: { english, fingerprint } } });
+      }
+    }
     return [...taken.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, change]) => change);
+  }
+
+  followedMailText(market: MarketContext, mail: string): Promise<FollowedMailText | null> {
+    return Promise.resolve(this.followed.get(`${market.marketId}\u0000${mail}`) ?? null);
+  }
+
+  recordMailText(market: MarketContext, mail: string, followed: FollowedMailText): Promise<void> {
+    this.followed.set(`${market.marketId}\u0000${mail}`, followed);
+    return Promise.resolve();
+  }
+
+  textsOfKeys(
+    market: MarketContext,
+    keys: readonly string[],
+    languages: readonly string[],
+  ): Promise<readonly TranslationRecord[]> {
+    return Promise.resolve(
+      [...this.rowsOf(market).values()].filter(
+        (row) =>
+          keys.includes(row.key) && languages.includes(row.language) && row.status !== 'obsolete',
+      ),
+    );
+  }
+
+  languagesWithTexts(
+    market: MarketContext,
+    prefix: string,
+    languages: readonly string[],
+  ): Promise<number> {
+    const keys = this.keysOf(market);
+    const found = [...this.rowsOf(market).values()].filter(
+      (row) =>
+        row.key.startsWith(prefix) &&
+        row.status !== 'obsolete' &&
+        languages.includes(row.language) &&
+        keys.get(row.key)?.state === 'active',
+    );
+    return Promise.resolve(new Set(found.map((row) => row.language)).size);
   }
 
   findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null> {
@@ -554,7 +609,11 @@ export class InMemoryTranslations implements TranslationRepository {
     return kind !== undefined && kinds.includes(kind);
   }
 
-  reviewedTexts(market: MarketContext, language: string): Promise<ReadonlyMap<string, string>> {
+  reviewedTexts(
+    market: MarketContext,
+    language: string,
+  ): Promise<ReadonlyMap<string, ReviewedText>> {
+    const keys = this.keysOf(market);
     return Promise.resolve(
       new Map(
         [...this.rowsOf(market).values()]
@@ -564,7 +623,10 @@ export class InMemoryTranslations implements TranslationRepository {
               r.status === 'reviewed' &&
               this.isOfKind(market, r.key, CATALOGUE_KINDS),
           )
-          .map((r) => [r.key, r.text]),
+          .map(({ key, text, englishFingerprint }) => [
+            key,
+            { kind: keys.get(key)!.kind, text, englishFingerprint },
+          ]),
       ),
     );
   }

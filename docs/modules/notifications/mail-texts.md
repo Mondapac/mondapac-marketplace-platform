@@ -5,7 +5,7 @@ registry. Every customer mail that `notifications` sends is cut into typed parts
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
 of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
-them, PR 1.5 the preview and the test. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
+them, PR 1.5 the preview and the test, and PR 1.3 lets the translations follow the edited English. The page comes with 1.6 to 1.8, and publishing is off until then (`mailTexts.editing`).
 
 Code: `apps/api/src/platform/mail/texts/`.
 
@@ -117,7 +117,7 @@ The default stays in code. An edit is a row of `notifications.mail_texts`; no ro
 - **Needs attention** (`mailTextAttention`): `misfit` (the default is sent) or `default-changed` (the edit is sent, but the
   code's words changed since). Worked out at every read, never stored.
 - **Log**: `mail.texts.misfit` and `mail.texts.read-failed`, with ids and codes, never a word of a text.
-- An edited mail is sent in English in every language until translations follow the edited text (1.3).
+- An edited mail is sent in English in every language until translations follow the edited text (see Translations).
 
 Tables: `mail_texts` (in force, draft, `version` for concurrent editors, `revision` of the last publish),
 `mail_text_revisions` (append-only by rights and trigger; `published`, `reset`, `all-reset`) and `outbox`.
@@ -173,6 +173,8 @@ without states.
   `publishSubject` of the draft: mail, state, version and a hash of the words. A changed draft needs another code.
 - **The hourly limit** is counted without a lock, so publishes sent at the same moment can pass it by a few. Each needs a two-step code of its own.
 - **"Keep my text"** after the default changed: save the same words again and publish them. They then stand against the new default.
+- **`translationLanguages`** of `GET /:mail`: in how many added languages the mail has a translation, in any status. Null for a mail that is
+  sent in English only, or when nobody can count them now. The panel says "Translations (N languages)" and never names them.
 - **Second look**: a publish opens a review in Admin Inbox › System requests (kind `notifications.mail-text`, area `content`, high
   risk) when the Market reviews that area, which is off by default. A rejection puts the text before it back, or the default
   while the switch is off; the draft stays. Who rejects needs the publish key too, and the text it puts back counts for that admin's
@@ -204,7 +206,7 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   whose words it shows.
 - Words with problems are shown too, with `problems` and `warnings`. Locked parts always come from the code.
 - `language` is one of `languages`: the Published ones for a customer mail, else only the Market's default. The answer's `language` is the one
-  the mail is really in: the default when a part has no translation, and for every edited text until 1.3, as in a real send.
+  the mail is really in: the default when a part has no translation that follows the words shown, as in a real send.
 - `html` is a string in JSON, never a page of the API. It is null in a Market without HTML mail. **The panel must show it in a sandboxed frame without scripts.**
 - Rows that the platform writes (`rows`, for example of the points mail) are samples in English, also in a translated preview.
 - The HTML of the "shipped" mail has no tracking button: the sample address is of no delivery company in `mailLayout.trackingHosts`. The plain text shows the link.
@@ -231,6 +233,32 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
   link and contact. Under its `--` line the link and the contact must each end a line of their own after a label and a colon (`:` or `：`), or
   the layout cannot make them links. Otherwise the whole mail is English. Only a translated mail names its `language`, which
   sets `lang` and `dir` of the HTML.
+- **Translations follow the English in force** (PR 1.3). `composeMail` takes `FollowedTexts`: the texts with the fingerprint of the English
+  each was made for (`follows` of the catalogue read). A mail is translated only when every part and phrase follows exactly the words it
+  is sent with. Between a publish and its event the mail is English, and it never says two different things.
+- **How the event is followed** (`mail-text-translations-flow.ts`). The subscriber `notifications.mail-text-translations` reads the row
+  as it is now, finds the last `meaning-changed` revision, or the last one on another default, and hands `languages.syncMailText` the words in force of every unlocked part, the revision and
+  `sameMeaningSince`. The job `notifications.follow-mail-texts` does it for every published text when a worker starts and
+  hourly: it catches up on texts from before this release, on lost events, and on texts that a release put in or out of force.
+  Repeated, late and unordered deliveries end in the same state.
+  During a deploy nothing is kept by mistake: `languages` refuses (`older-release`, `catalogue-behind`, the event is tried again) until its keys are exactly those of
+  the worker's release, and a text published against another default than the worker's counts as a changed meaning, and so does a reset of one.
+  In the first minute of a release the job may log `catalogue-behind` as failed: it tries again after the key sync.
+- **What happens to the translations**: a part whose words did not change keeps its translation. For the others, "meaning changed"
+  makes them Changed. Small fixes alone since the followed revision move them to the new fingerprint in their status (revision action
+  `follow`, by the system), after the checks of a save. A text already Changed is never revived. The return to
+  the default, a text that stopped fitting and the emergency return count as a changed meaning, unless a single reset was
+  published as a small fix.
+- **What is a small fix.** The same parts with the same slots, numbers and negations; the rest is for the admin to judge. The second admin of
+  System requests reads the choice (`changeKind`). A text that a small fix makes protected waits for an approval with a code.
+- **What a translation may say** (`translation-rules.ts`). A save, an import, an approval, a carry-over and a new release check it against its
+  English: `mail.address` (a link, address, message service or long number that the English does not have) and
+  `mail.secret` (a code, password or payment detail that the English does not name, or letters of another script). A text over 2,000 characters is refused unread. The word lists are ours; a native
+  reader should look at them (FE-20261226-mail-translation-word-lists).
+- **Two people and a code.** The translation of a locked sentence, of every text of a security mail, of a phrase and of any text whose
+  English names a code, a password, a bank or payment details is `sensitive`: somebody other than the author approves it
+  with a two-step code (`languages.mail-translation.approve`). The refusal names the subject the code is for. One approval takes all the keys of a row of the list
+  (`keys`), because several mails share a sentence. An AI draft is approved by one person, with the code when it is protected. A bulk approval leaves these texts out.
 - **One-time carry-over** (`body-carry-over.ts`, `languages/application/key-moves-flow.ts`). The first key sync of
   this release cuts an existing translation of a `.body` key into the new keys, in the same unit that makes the old key
   Obsolete. It does so only when the stored English is exactly the one the code had (fingerprint) and the
@@ -255,26 +283,23 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 - The table key and the read port of edited texts hold a **state id**, null for a mail without states. Parts that differ per state are in `MailState.texts`.
 - `body-carry-over.ts` lists by name the optional parts that the old English did not have (`NOT_IN_OLD_TEXT`).
 - Texts under `identity.mail.common.*` are shared by several mails: give a part an optional key of its own (1.2).
-- A translated safety line or a web address in a part is not held for a second person yet (1.3).
 - Two open parts name an offer or a date: the subject of `welcome-offer` and the opening of `points-change`. An amount
   typed by hand is refused in both (`content.fixed-offer`, 1.1); a date only in `welcome-offer` (marketing). In `points-change` (account) `{day}` is
-  required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive (1.3).
+  required, but a second date typed by hand is not refused yet. `phrases` have no `lock`: they are locked, and their translations sensitive.
 - `cart-reminder-second` has no heading part: the layout shows the subject. The editor must say so.
 - **1.2.** A mail with states has its state in the translation key (`<mail id>.<state id>.<part id>`). Paragraphs are fixed for the
   topic `security` and where the registry says `paragraphs: 'fixed'`: decide it for the `account` mails with a code or link (confirm email, confirm email change, existing
   account, invitations), and lock their safety lines.
-- **1.3.** The relay marks an event as published although nobody listens yet: catch up once from `mail_texts`. Events come in any
-  order, and drafts raise `version` too. So keep the last handled `revision` (it has no gaps); on an event read every revision after it up to the
-  current one, and keep the translations only when every one of them is a `small-fix`. The event names the row only. `notifications`' own
-  subscriber reads the row and its revisions, and calls a system method of the `languages` facade, as `syncPageTexts`
-  does: `languages` never imports `notifications`.
-- **1.5 and 1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
+- **1.2 and later, a mail with states**: the key that `composeMail` uses and `translatedMailKey` (`mail-text-translations-flow.ts`) must be the
+  same, `<mail id>.<state id>`. `isProtectedMailText` reads the parts of the mail: give it the parts of the state when a state has its own.
+- **1.6.** The publish dialog shows the two choices only when `translationLanguages` is above 0; with 0 or null it sends `meaning-changed`. A small fix is the choice that keeps them.
+  The two-step code is for the words (`publishSubject`), not for the choice: show the choice in the same dialog. `mailLanguageCount` reads one mail: a list needs one grouped query.
+- **1.6.** `notifications.module.ts` has the pattern (`mailTextProvider`). 1.6 adds the routes above to the admin panel's
   allow-list (`apps/admin/src/server/bff.ts`) with its guard test, the name of the email and a link to the panel notice (`textId`), and the
   page to `subjectHref` of System requests. The list has the subject only of mails with typed parts. Switch `mailTexts.editing` on only when the page and 1.3 are live.
 - **1.6 and 1.7, preview and test.** Add both routes to the panel's allow-list. Show `html` with `srcdoc` in an `iframe` whose `sandbox` is empty, and check that
   the panel's CSP lets the frame load the logo of the mail (`assetBaseUrl`). Phone and desktop are the width of the frame. Mails are light only
   (email standard), so dark is the surface around the frame. Take the address that a test goes to from the panel's session.
-- **1.3, preview.** Once translations follow an edited text, `sampleMail` must give them to `composeInForce`; until then an edited text shows in the default language.
 - **2.x.** A new typed marketing or security mail: read `content-rules.ts` first. Advertising is allowed by the family `marketing` only.
 - **2.1, 2.2.** Put the parts in `english-parts/`, with the builders of `common.ts`, make them `sellerTyped` (or `typed` with a recipient)
   in the registry, and compose them with `englishMail`.
@@ -299,6 +324,7 @@ nothing reads an order, a customer or a seller. Both work while the Market's swi
 6. Do not change a part's English without a look at `body-carry-over.spec.ts`: its fingerprints are those of the old
    bodies, and an environment that has not synced yet needs them. Once every environment runs this release, the
    carry-over can go (FE-20261225-mail-body-carry-over-removal).
+7. A mail that leaves `TRANSLATED_MAILS` but stays in the code: return it to its default first, or an added paragraph keeps its key.
 
 ## Known limits
 

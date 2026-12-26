@@ -124,8 +124,8 @@ export function requestEmailSignInCode(input: {
 export type EmailCodeState = 'open' | 'expired' | 'attempts-exhausted' | 'verified' | 'completed';
 
 export function emailCodeStateAt(
-  code: EmailSignInCode,
-  policy: EmailCodePolicy,
+  code: Pick<EmailSignInCode, 'attempts' | 'expiresAt' | 'verifiedAt' | 'completedAt'>,
+  policy: Pick<EmailCodePolicy, 'challenge'>,
   now: Temporal.Instant,
 ): EmailCodeState {
   if (code.completedAt !== null) return 'completed';
@@ -137,8 +137,8 @@ export function emailCodeStateAt(
 
 /** Whether a new code for this address may go now (the resend gap, design v3 section 8). */
 export function resendAllowed(
-  latest: EmailSignInCode | null,
-  policy: EmailCodePolicy,
+  latest: Pick<EmailSignInCode, 'createdAt'> | null,
+  policy: Pick<EmailCodePolicy, 'resendSeconds'>,
   now: Temporal.Instant,
 ): boolean {
   if (latest === null) return true;

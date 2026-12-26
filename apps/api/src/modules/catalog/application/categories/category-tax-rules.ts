@@ -15,6 +15,7 @@ import { isEditable, type EditableCategory } from '../../domain/category-edit';
 import {
   effectiveTaxRule,
   taxChainOf,
+  taxDefaultsOf,
   taxDraftSubject,
   taxRuleOrParent,
   taxRuleScope,
@@ -22,11 +23,13 @@ import {
   type CategoryTaxRule,
   type EffectiveTaxRule,
   type InheritedTaxChange,
+  type TaxDefaultOf,
   type TaxRuleValue,
 } from '../../domain/category-tax-rule';
 import { mergedInto } from '../../domain/category-restructure';
 import { MAX_TREE_NODES } from '../../domain/category-tree';
 import type { CatalogMarketPolicy, TaxCategoryOption } from '../ports/catalog-market-policy';
+import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { CategoryEditStore } from '../ports/category-edit.store';
 import type { PlatformCategoryRepository } from '../ports/platform-category.repository';
 import type {
@@ -132,6 +135,24 @@ export async function readTaxTree(
   const nodes = await deps.store.loadAll(market, MAX_TREE_NODES + 1);
   if (nodes.length > MAX_TREE_NODES) return null;
   return { nodes, rules: rulesById(await deps.taxRules.all(market)) };
+}
+
+/** What tells the starting tax category of any category, in the open unit (tax section PR 1.4). */
+export interface TaxDefaultsDependencies {
+  readonly treeReader: Pick<CategoryTreeReader, 'nodes'>;
+  readonly taxRules: Pick<CategoryTaxRuleStore, 'all'>;
+  readonly policy: Pick<CatalogMarketPolicy, 'taxCategoryCodes'>;
+}
+
+/** Null when the tree is too large to read: the caller answers unavailable, never "no value". */
+export async function readTaxDefaults(
+  deps: TaxDefaultsDependencies,
+  market: MarketContext,
+): Promise<TaxDefaultOf | null> {
+  const nodes = await deps.treeReader.nodes(market, MAX_TREE_NODES + 1);
+  if (nodes.length > MAX_TREE_NODES) return null;
+  const rules = rulesById(await deps.taxRules.all(market));
+  return taxDefaultsOf(nodes, rules, deps.policy.taxCategoryCodes(market));
 }
 
 /** The page's view of one category, in the open unit. */

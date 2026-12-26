@@ -46,6 +46,7 @@ import {
   AiDraftsApprovedBody,
   ApproveAiDraftsRequest,
   ApproveTranslationRequest,
+  approvedBody,
   coverageBody,
   exportInput,
   filePartsBody,
@@ -60,6 +61,7 @@ import {
   TranslationCoverageBody,
   TranslationListBody,
   TranslationRowResultBody,
+  TranslationsApprovedBody,
 } from './translations.dto';
 
 /** The upload arrives as bytes (its body parser takes the larger limit); the JSON is read here. */
@@ -287,9 +289,11 @@ export class AdminTranslationsController {
     description:
       'Needs languages.translation.edit; refused in an acting-as session. The checks run first ' +
       '(ICU placeholders, select branches, plural forms of the language, the English rich tags, no ' +
-      'other HTML, control or bidi-control characters, the claim check): a refused text answers ' +
+      'other HTML, control or bidi-control characters, the claim check, and for an email no ' +
+      'address, code or password that the English does not have): a refused text answers ' +
       '422 translations.rejected with details.problems (codes and names, never the text). A ' +
-      'passing text is Reviewed at once, or Needs approval when it holds a claim word, ' +
+      'passing text is Reviewed at once, or Needs approval when it holds a claim word or is a ' +
+      'protected text of an email, ' +
       'or Draft with asDraft. A stale expectedVersion is 409 translations.conflict; ' +
       'the words of an AI draft that nobody approved are 409 translations.ai-draft (approve it).',
   })
@@ -345,14 +349,22 @@ export class AdminTranslationsController {
       'Needs languages.translation.approve; refused in an acting-as session. Only an AI draft or a ' +
       'text with status needs-approval (409 translations.not-awaiting-approval); never the author ' +
       '(409 translations.own-text), nor a text only people translate (409 translations.human-only). ' +
-      'The checks run again. The text reaches buyers within seconds.',
+      'The checks run again. The text reaches buyers within seconds. With keys, all texts of one row ' +
+      'of the list (the same English, the same translation) are approved together or not at all. A ' +
+      'protected text of an email (a security email, a locked sentence) also needs a two-step code ' +
+      'for the action languages.mail-translation.approve: 403 second-factor.required then ' +
+      'names the subject that the code must be for (details.subject), one for all the keys.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ApproveTranslationRequest })
-  @ApiOkResponse({ type: TranslationRowResultBody })
+  @ApiOkResponse({ type: TranslationsApprovedBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
-  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, request.csrf, or second-factor.required and second-factor.enrolment-required (details.actionKey, details.subject)',
+  })
   @ApiNotFoundResponse({ ...ERROR, description: 'translations.key-not-found' })
   @ApiConflictResponse({
     ...ERROR,
@@ -366,7 +378,7 @@ export class AdminTranslationsController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['language', 'key', 'expectedVersion']);
+    const invalid = closedBody(request, body, ['language', 'key', 'expectedVersion', 'keys']);
     if (invalid !== null) throw invalid;
     const result = await this.approve.execute(context, body as Record<string, unknown>);
     logRoute(
@@ -376,7 +388,7 @@ export class AdminTranslationsController {
       result.ok ? 'approved' : result.error.code,
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return rowResultBody(result.value);
+    return approvedBody(result.value);
   }
 
   @Get('ai-draft-parts')

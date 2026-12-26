@@ -67,6 +67,9 @@ import {
   SendMailTextNotice,
   type MailTextNoticeDependencies,
 } from './application/use-cases/send-mail-text-notice.use-case';
+import { FollowMailText } from './application/use-cases/follow-mail-text.use-case';
+import type { MailTextTranslationsDependencies } from './application/mail-text-translations-flow';
+import { followMailTextsJob } from './presentation/jobs/follow-mail-texts.job';
 import type { MailTextDependencies } from './application/mail-text-editing';
 import {
   MAIL_TEXT_REVIEW_AREA,
@@ -431,6 +434,7 @@ const MAIL_TEXT_PORTS: readonly [keyof MailTextDependencies, InjectionToken][] =
   ['actors', CHANGE_ACTOR_SOURCE],
   ['review', SYSTEM_REQUEST_RECORDER],
   ['authorisation', AUTHORISATION_CHECK],
+  ['languages', LANGUAGES_FACADE],
 ];
 const mailTextPortsOf = (values: readonly unknown[]) =>
   Object.fromEntries(
@@ -452,7 +456,6 @@ function mailTextProvider<U>(
 const MAIL_TEXT_PREVIEW_PORTS: readonly [keyof MailTextPreviewDependencies, InjectionToken][] = [
   ...MAIL_TEXT_PORTS,
   ['identity', IDENTITY_FACADE],
-  ['languages', LANGUAGES_FACADE],
   ['previewer', MAIL_PREVIEWER],
   ['transport', MAIL_TRANSPORT],
   ['sender', MAIL_SENDER_IDENTITY],
@@ -499,6 +502,18 @@ const mailTextNoticeProvider: FactoryProvider<SendMailTextNotice> = {
         MAIL_TEXT_NOTICE_PORTS.map(([name], index) => [name, values[index]]),
       ) as unknown as MailTextNoticeDependencies,
     ),
+};
+
+/** The translations of the emails follow the English in force (email texts plan PR 1.3). */
+const followMailTextProvider: FactoryProvider<FollowMailText> = {
+  provide: FollowMailText,
+  inject: [USE_CASE_GATE, UNIT_OF_WORK, MAIL_TEXT_ADMIN_REPOSITORY, LANGUAGES_FACADE],
+  useFactory: (
+    gate: UseCaseGate,
+    unitOfWork: UnitOfWork,
+    texts: MailTextTranslationsDependencies['texts'],
+    languages: MailTextTranslationsDependencies['languages'],
+  ) => new FollowMailText(gate, { unitOfWork, texts, languages }),
 };
 
 const REVIEW_REQUEST_PORTS: readonly [keyof ReviewRequestDependencies, InjectionToken][] = [
@@ -932,6 +947,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       MAIL_TEXT_REVERTER,
     ),
     mailTextNoticeProvider,
+    followMailTextProvider,
     {
       provide: PurgeMarketingMailSlots,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKETING_MAIL_SLOT_REPOSITORY, CLOCK],
@@ -1071,9 +1087,9 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     // Email texts plan PR 1.1: the publishers are told when the text of an email changes.
     registerSubscriptionsFrom(
       'notifications',
-      [SendMailTextNotice, RecordAdminReviewNotice],
-      (mail: SendMailTextNotice, notice: RecordAdminReviewNotice) =>
-        mailTextSubscriptions(mail, notice),
+      [SendMailTextNotice, RecordAdminReviewNotice, FollowMailText],
+      (mail: SendMailTextNotice, notice: RecordAdminReviewNotice, follow: FollowMailText) =>
+        mailTextSubscriptions(mail, notice, follow),
     ),
     // Reviews v2 phase 5: a delivered seller order is kept for the "How was your order?" mail.
     registerSubscriptionsFrom(
@@ -1102,6 +1118,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendAutomaticMails,
         SendNoProductReminders,
         SendPointsChangeNotices,
+        FollowMailText,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -1115,6 +1132,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         automaticMails: SendAutomaticMails,
         noProduct: SendNoProductReminders,
         pointsChanges: SendPointsChangeNotices,
+        followTexts: FollowMailText,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -1127,6 +1145,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendAutomaticMailsJob(automaticMails),
         sellerFirstDaysJob(noProduct),
         sendPointsChangeNoticesJob(pointsChanges),
+        followMailTextsJob(followTexts),
       ],
     ),
     {

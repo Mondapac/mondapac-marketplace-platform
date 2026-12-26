@@ -48,6 +48,22 @@ const { chromium } = createRequire(process.env.PW_PATH ?? import.meta.url)('play
 const browser = await chromium.launch();
 
 const shots = {
+  // The tax category against its category's, with the reason field above Approve (tax PR 1.4).
+  tax: {
+    query: '?tax',
+    full: true,
+    act: async (page) => {
+      await page.getByText('This oil is sold as a cosmetic').waitFor();
+    },
+  },
+  // Every check ticked, only the reason is missing.
+  'tax-ticked': {
+    query: '?tax',
+    act: async (page) => {
+      for (const box of await page.getByRole('checkbox').all()) await box.check();
+      await page.getByText('Write why you accept the tax category to approve.').waitFor();
+    },
+  },
   photos: { act: async () => undefined, clip: true },
   // Photo 2: the Original forced (PR 2), with Allow studio.
   compare: {
@@ -92,7 +108,7 @@ const shots = {
   },
 };
 const widths = (process.env.WIDTHS ?? '1280,390').split(',').map(Number);
-for (const [name, { act, clip }] of Object.entries(shots)) {
+for (const [name, { act, clip, query = '', full = false }] of Object.entries(shots)) {
   if (process.env.ONLY && process.env.ONLY !== name) continue;
   for (const scheme of ['light', 'dark']) {
     for (const width of widths) {
@@ -101,7 +117,7 @@ for (const [name, { act, clip }] of Object.entries(shots)) {
         colorScheme: scheme,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(`http://localhost:${port}/${query}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -122,7 +138,7 @@ for (const [name, { act, clip }] of Object.entries(shots)) {
           .locator('xpath=ancestor::section[1]');
         await card.screenshot({ path: file });
       } else {
-        await page.screenshot({ path: file });
+        await page.screenshot({ path: file, fullPage: full });
       }
       await ctx.close();
     }

@@ -147,7 +147,9 @@ function Inner({
       extraBody={{ kind: bulk.kind, ...(sendBack ? { reasonCode: reason } : {}) }}
       describeSkipped={bulk.kind === 'offer' ? skippedLine : undefined}
       reasonText={(code, rows) =>
-        code === 'review.checks-missing' ? t('checks-missing', { count: rows }) : null
+        code === 'review.checks-missing' || code === 'review.tax-reason-required'
+          ? t(code === 'review.checks-missing' ? 'checks-missing' : 'tax-differs', { count: rows })
+          : null
       }
       csrfToken={csrfToken}
       fields={

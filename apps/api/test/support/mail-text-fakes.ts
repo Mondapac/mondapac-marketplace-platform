@@ -124,6 +124,22 @@ export class MemoryMailTexts implements MailTextAdminRepository {
       kept.filter(({ revision }) => before === null || revision < before).slice(0, limit),
     );
   }
+  lastMeaningChange(
+    market: MarketContext,
+    id: Id<'MailText'>,
+    upTo: number,
+    baseFingerprint: string,
+  ) {
+    const kept = this.history.get(this.key(market, id)) ?? [];
+    const found = kept.find(
+      ({ revision, changeKind, text, action }) =>
+        revision <= upTo &&
+        (changeKind === 'meaning-changed' ||
+          (action === 'reset' && revision < upTo) ||
+          (text !== null && text.baseFingerprint !== baseFingerprint)),
+    );
+    return Promise.resolve(found?.revision ?? 0);
+  }
   publishedSince(market: MarketContext, by: Id<'Account'>, since: Temporal.Instant, limit: number) {
     const times = [...this.history]
       .filter(([key]) => key.startsWith(`${market.marketId}|`))

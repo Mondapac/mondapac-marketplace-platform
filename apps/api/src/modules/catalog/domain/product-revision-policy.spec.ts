@@ -65,14 +65,15 @@ describe('classify', () => {
     expect(classify(published, change({ imageIds: [] }), AU).reasons).toContain('primary-image');
   });
 
-  it('finds no change in an identical revision, whatever the order of ids', () => {
-    expect(
-      classify(published, change({ categoryIds: ['c2', 'c1'], variantIds: ['v2', 'v1'] }), AU),
-    ).toEqual({ sensitive: false, reasons: [] });
+  it('finds no change in an identical revision, whatever the order of ids after the main category', () => {
+    const three = change({ categoryIds: ['c1', 'c2', 'c3'] });
+    const again = { ...three, categoryIds: ['c1', 'c3', 'c2'], variantIds: ['v2', 'v1'] };
+    expect(classify(three, again, AU)).toEqual({ sensitive: false, reasons: [] });
   });
 
   it.each([
     ['categories', change({ categoryIds: ['c1'] }), 'platform-categories'],
+    ['another main category', change({ categoryIds: ['c2', 'c1'] }), 'platform-categories'],
     ['a swapped category', change({ categoryIds: ['c1', 'c3'] }), 'platform-categories'],
     ['tax category', change({ taxCategoryCode: 'exempt' }), 'tax-category'],
     ['a name in any locale', change({ names: { ...published.names, ar: 'زيت' } }), 'name'],

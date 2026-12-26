@@ -9,7 +9,7 @@ function target(path: string): string | undefined {
 
 describe('seller settings redirects', () => {
   it('are all permanent', () => {
-    expect(settingsRedirects.length).toBe(7);
+    expect(settingsRedirects.length).toBe(10);
     expect(settingsRedirects.every((redirect) => redirect.permanent)).toBe(true);
   });
 

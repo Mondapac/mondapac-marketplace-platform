@@ -46,12 +46,18 @@ const views = [
   ['admin-edit-simple-net-quantity', 'simple', 'Net quantity', null, null],
   ['admin-edit-sellers-selling-it', 'sellers', 'Sellers selling it', null, 'sellers'],
   ['admin-edit-food-facts', 'food', 'Food facts', null, 'food'],
+  ['admin-tax-category', 'tax-category', 'Sella basmati rice', null, 'tax'],
+  ['admin-tax-differs', 'tax-differs', 'Sella basmati rice', null, 'tax'],
+  ['admin-tax-error', 'tax-error', 'Sella basmati rice', 'tax-error', 'tax'],
+  ['admin-tax-long', 'tax-long', 'Sella basmati rice', null, 'tax'],
+  ['admin-tax-choose', 'tax-choose', 'Sella basmati rice', null, 'tax'],
+  ['admin-tax-published', 'tax-published', 'Sella basmati rice', null, 'tax'],
 ];
 const only = process.env.ONLY;
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
     for (const [name, scenario, waitFor, action, shoot] of views) {
-      if (only && name !== only) continue;
+      if (only && !name.startsWith(only)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -78,6 +84,11 @@ for (const scheme of ['light', 'dark']) {
         await page.getByLabel('Title').fill('Sella basmati rice 5 kg');
         await page.getByRole('button', { name: 'Save draft' }).click();
         await page.getByText('Choose a product type.').first().waitFor();
+      }
+      if (action === 'tax-error') {
+        await page.getByLabel('Why is the tax category different?').fill('Too short');
+        await page.getByRole('combobox', { name: 'Tax category' }).focus();
+        await page.getByText('Add a reason of 10 to 500 characters.').waitFor();
       }
       if (action === 'fill') {
         await page.getByLabel('Product type').selectOption('grocery');
@@ -106,6 +117,11 @@ for (const scheme of ['light', 'dark']) {
         await page
           .getByRole('heading', { name: 'Food facts' })
           .locator('..')
+          .screenshot({ path: file });
+      } else if (shoot === 'tax') {
+        await page
+          .getByLabel('Tax category')
+          .locator('xpath=ancestor::section[1]')
           .screenshot({ path: file });
       } else if (shoot === 'sellers') {
         await page

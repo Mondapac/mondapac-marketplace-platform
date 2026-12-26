@@ -10,12 +10,14 @@ import { chooseAxes, axisCandidates } from '../variant-axes';
 import { MAX_DESCRIPTION_CHARS } from '../offer';
 import { optionKeyOf } from '../revision-freeze';
 import { netQuantityOfCell } from '../net-quantity';
+import { taxReasonOf } from '../product-tax';
 import { normalizeGtin } from '../variant-gtin';
 import { isPositiveInt, VARIANT_FIELD_LIMITS } from '../variant-fields';
 import type { ParsedRow } from '../platform-import/import-file';
 import {
   displayValue,
   looseName,
+  taxOfNewRow,
   type CheckEnvironment,
   type IssueSeverity,
 } from '../platform-import/row-check';
@@ -112,6 +114,8 @@ export interface SellerProductPatch {
   readonly description: string | null;
   readonly categoryId: string | null;
   readonly taxCategoryCode: string | null;
+  /** Why it is not the main category's (tax section PR 1.4); null: leave the stored one. */
+  readonly taxReason: string | null;
   /** Shipping and safety (core group phase 1); null: leave the stored value (or none on a create). */
   readonly storageTemperature: StorageTemperature | null;
   readonly dangerousGoods: DangerousGoodsClass | null;
@@ -231,6 +235,7 @@ const SELLER_KEYS: readonly SellerColumnKey[] = [
   'width',
   'height',
   'netQuantity',
+  'taxReason',
 ];
 
 /** The cells of a group are compared after NFC and with runs of spaces folded. */
@@ -540,6 +545,7 @@ export function checkProductGroup(
     'description',
     'brand',
     'taxCategory',
+    'taxReason',
     'storageTemperature',
     'dangerousGoods',
     'images',
@@ -623,22 +629,27 @@ export function checkProductGroup(
     firstIssues.add('error', 'category', 'category.not-in-activity', text.category);
   }
 
-  // Tax category: the Market's default with a warning on a create; an update leaves the value.
+  // Tax category: a create starts with the main category's (ADR-0073 decision 8); an update leaves
+  // the stored value under a blank cell, and its missing reason is only a warning: the draft may
+  // hold one already, and the submit asks for it.
   let taxCategoryCode: string | null = null;
-  if (text.taxCategory === '') {
-    if (creating) {
-      taxCategoryCode = env.taxCategoryCodes[0] ?? null;
-      if (taxCategoryCode !== null) {
-        firstIssues.add('warning', 'taxCategory', 'tax-category.default-used', taxCategoryCode);
+  let taxReason: string | null = null;
+  if (creating || text.taxCategory !== '' || text.taxReason !== '') {
+    const tax = taxOfNewRow(
+      { taxText: text.taxCategory, taxReasonText: text.taxReason, categoryId },
+      env,
+    );
+    for (const issue of tax.issues) {
+      if (creating) firstIssues.add(issue.severity, issue.column, issue.code, issue.value);
+      else if (issue.code === 'tax-reason.required') {
+        firstIssues.add('warning', issue.column, issue.code);
+      } else if (issue.column === 'taxReason' || text.taxCategory !== '') {
+        firstIssues.add(issue.severity, issue.column, issue.code, issue.value);
       }
     }
-  } else {
-    const match = env.taxCategoryCodes.find(
-      (code) => looseName(code) === looseName(text.taxCategory),
-    );
-    if (match === undefined) {
-      firstIssues.add('error', 'taxCategory', 'tax-category.unknown', text.taxCategory);
-    } else taxCategoryCode = match;
+    if (creating || text.taxCategory !== '') taxCategoryCode = tax.taxCategoryCode;
+    const given = taxReasonOf(text.taxReason);
+    taxReason = creating ? tax.taxReason : given.ok ? given.reason : null;
   }
 
   // Shipping and safety (core group phase 1): a create needs a storage temperature (no default:
@@ -932,6 +943,7 @@ export function checkProductGroup(
             description: text.description === '' ? null : text.description,
             categoryId,
             taxCategoryCode,
+            taxReason,
             storageTemperature,
             dangerousGoods,
             attributeValues,
