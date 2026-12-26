@@ -7,11 +7,11 @@ import type {
   TranslationRowView,
 } from '../application/use-cases/list-translations.use-case';
 import type { TranslationFileParts } from '../application/use-cases/list-translation-file-parts.use-case';
-import { BULK_KINDS } from '../application/use-cases/approve-ai-drafts.use-case';
 import type { AiDraftPartsView } from '../application/use-cases/list-ai-draft-parts.use-case';
 import type { BulkSampleView } from '../application/use-cases/sample-ai-drafts.use-case';
 import type { LanguageCoverageView } from '../application/use-cases/view-translation-coverage.use-case';
 import { MAX_APPROVED_KEYS } from '../application/use-cases/approve-translation.use-case';
+import { DRAFT_SUBJECTS } from '../domain/draft-subjects';
 import type { AiDraftMarks } from '../domain/translation-list';
 import {
   KEY_KINDS,
@@ -156,10 +156,9 @@ export class ApproveTranslationRequest {
 }
 
 export class AiDraftPartBody {
-  @ApiProperty({ enum: BULK_KINDS }) kind!: string;
+  @ApiProperty({ enum: KEY_KINDS }) kind!: string;
   @ApiProperty() area!: string;
-  @ApiProperty({ description: 'May be approved together' }) texts!: number;
-  @ApiProperty({ description: 'Sensitive or doubtful: approved one by one' }) alone!: number;
+  @ApiProperty() texts!: number;
 }
 
 export class AiDraftPartsBody {
@@ -167,18 +166,37 @@ export class AiDraftPartsBody {
 }
 
 export const aiDraftPartsBody = (view: AiDraftPartsView): AiDraftPartsBody => ({
-  parts: view.parts.map(({ kind, area, texts, alone }) => ({ kind, area, texts, alone })),
+  parts: view.parts.map(({ kind, area, texts }) => ({ kind, area, texts })),
 });
 
 export class AiDraftSampleTextBody {
   @ApiProperty() key!: string;
   @ApiProperty() english!: string;
   @ApiProperty() text!: string;
+  @ApiProperty({ isArray: true, enum: DRAFT_SUBJECTS }) subjects!: string[];
+}
+
+export class AiDraftSubjectsBody {
+  @ApiProperty({ description: 'A check or the second reading doubts the words' }) doubt!: number;
+  @ApiProperty() money!: number;
+  @ApiProperty({ description: 'Certificates, claims and declarations' }) certificate!: number;
+  @ApiProperty() delete!: number;
 }
 
 export class AiDraftSampleBody {
-  @ApiProperty({ description: 'The texts one approval makes live, at most 1,000' }) texts!: number;
-  @ApiProperty({ description: 'The area holds more than one approval takes' }) more!: boolean;
+  @ApiProperty({ description: 'The texts one approval takes, at most 5,000' }) texts!: number;
+  @ApiProperty({ description: 'There are more than one approval takes' }) more!: boolean;
+  @ApiProperty({
+    type: AiDraftSubjectsBody,
+    description: 'How many of the texts have each subject; one text can have several',
+  })
+  subjects!: AiDraftSubjectsBody;
+  @ApiProperty({ description: 'Of the texts: a second person approves them after this' })
+  twoPeople!: number;
+  @ApiProperty({ description: 'Of the texts: protected email texts; they take a two-step code' })
+  coded!: number;
+  @ApiProperty({ description: 'Drafts that the checks refuse: corrected by a person in the list' })
+  refused!: number;
   @ApiProperty({ description: 'Names these texts at their versions; the approval sends it back' })
   digest!: string;
   @ApiProperty({ type: [AiDraftSampleTextBody] }) sample!: AiDraftSampleTextBody[];
@@ -187,19 +205,30 @@ export class AiDraftSampleBody {
 export const aiDraftSampleBody = (view: BulkSampleView): AiDraftSampleBody => ({
   texts: view.texts,
   more: view.more,
+  subjects: { ...view.subjects },
+  twoPeople: view.twoPeople,
+  coded: view.coded,
+  refused: view.refused,
   digest: view.digest,
-  sample: view.sample.map(({ key, english, text }) => ({ key, english, text })),
+  sample: view.sample.map(({ key, english, text, subjects }) => ({
+    key,
+    english,
+    text,
+    subjects: [...subjects],
+  })),
 });
 
 export class ApproveAiDraftsRequest {
   @ApiProperty() language!: string;
-  @ApiProperty({ enum: BULK_KINDS }) kind!: string;
-  @ApiProperty() area!: string;
+  @ApiPropertyOptional({ enum: KEY_KINDS, description: 'Absent: every place' }) kind?: string;
+  @ApiPropertyOptional({ description: 'Absent: all of the place' }) area?: string;
   @ApiProperty({ description: 'The digest of the sample the approver read' }) digest!: string;
 }
 
 export class AiDraftsApprovedBody {
-  @ApiProperty() approved!: number;
+  @ApiProperty({ description: 'Live now' }) approved!: number;
+  @ApiProperty({ description: 'Approved once: a second person approves them too' })
+  waiting!: number;
   @ApiProperty({ description: 'Changed by somebody meanwhile: left as they are' }) skipped!: number;
 }
 

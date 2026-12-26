@@ -382,6 +382,7 @@ export class InMemoryTranslations implements TranslationRepository {
             row !== undefined && row.ai !== null && isAiDraft(row)
               ? { doubts: row.ai.doubts, note: row.ai.note }
               : null,
+          aiWords: row !== undefined && row.ai !== null && row.status === 'reviewed',
         },
       ];
     });
@@ -484,32 +485,24 @@ export class InMemoryTranslations implements TranslationRepository {
   async aiDraftParts(
     market: MarketContext,
     language: string,
-    kinds: readonly ('admin' | 'seller')[],
+    kinds: readonly KeyKind[],
   ): Promise<readonly AiDraftPart[]> {
     const parts = new Map<string, AiDraftPart>();
-    for (const { key, row } of await this.aiDrafts(market, language, kinds)) {
-      const kind = key.kind as AiDraftPart['kind'];
+    for (const { key } of await this.aiDrafts(market, language, kinds)) {
       const { area } = this.withFacts(market, key);
       if (area === null) continue;
-      const part = parts.get(`${kind}:${area}`) ?? { kind, area, texts: 0, alone: 0 };
-      parts.set(`${kind}:${area}`, {
-        ...part,
-        ...(this.isPlain(row) ? { texts: part.texts + 1 } : { alone: part.alone + 1 }),
-      });
+      const id = `${key.kind}:${area}`;
+      parts.set(id, { kind: key.kind, area, texts: (parts.get(id)?.texts ?? 0) + 1 });
     }
     return [...parts.values()];
   }
 
-  async plainAiDrafts(market: MarketContext, query: AiDraftQuery) {
-    const { language, kind, area, after, limit } = query;
-    return (await this.aiDrafts(market, language, [kind]))
+  async aiDraftPage(market: MarketContext, query: AiDraftQuery) {
+    const { language, kinds, area, after, limit } = query;
+    return (await this.aiDrafts(market, language, kinds))
       .filter(({ key }) => after === null || key.key > after)
-      .filter(({ key, row }) => this.isPlain(row) && this.withFacts(market, key).area === area)
+      .filter(({ key }) => area === null || this.withFacts(market, key).area === area)
       .slice(0, limit);
-  }
-
-  private isPlain(row: TranslationRecord): boolean {
-    return !row.sensitive && row.ai?.doubts.length === 0;
   }
 
   /** The active keys with an AI draft, in key order. */
