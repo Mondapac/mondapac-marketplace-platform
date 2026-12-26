@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { contentPatterns, readAudience } from '../audience.mjs';
+import { withSwitchesOn } from '../pictures/switches.mjs';
+import { problemsOf } from '../scripts/check-docs.mjs';
+import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
+import { readEnvExample } from '../scripts/lib/env-file.mjs';
+import { brokenLinks } from '../scripts/lib/links.mjs';
+import { plain } from '../scripts/lib/markdown.mjs';
+import { commentOfKey } from '../scripts/lib/repo-pages.mjs';
+import { REPO } from '../scripts/lib/repo.mjs';
+import { touchedSources } from '../scripts/lib/sources.mjs';
+import { routeOf } from '../scripts/lib/subjects.mjs';
+import { outOfDate } from '../scripts/touched.mjs';
+
+const change = (files, before = {}, after = {}) => ({
+  files,
+  before: (path) => before[path] ?? null,
+  after: (path) => after[path] ?? null,
+});
+
+test('a source is touched by its file, by a pattern, and by its own part of a JSON file only', () => {
+  const messages = 'apps/seller/messages/en.json';
+  const texts = (orders, home) => ({
+    [messages]: JSON.stringify({ orders: { title: orders }, home }),
+  });
+  const files = [messages, 'apps/seller/src/orders/board.tsx'];
+  const given = change(files, texts('Orders', 'Home'), texts('Orders', 'Start'));
+  const sources = [
+    `${messages}#orders`,
+    `${messages}#home`,
+    'apps/seller/src/orders/*.tsx',
+    'apps/admin/**',
+  ];
+  assert.deepEqual(touchedSources(sources, given), [
+    `${messages}#home`,
+    'apps/seller/src/orders/*.tsx',
+  ]);
+});
+
+test('tests and translations never make a page out of date', () => {
+  const files = ['apps/seller/src/a.spec.tsx', 'apps/seller/messages/fa.json'];
+  assert.deepEqual(touchedSources(['apps/seller/**'], change(files)), []);
+});
+
+test('a page is out of date until it changes or its day is renewed', () => {
+  const page = (reviewed) => ({ path: 'orders.md', data: { sources: ['src/a.ts'], reviewed } });
+  const today = '2027-01-10';
+  const found = outOfDate([page('2026-12-26')], change(['src/a.ts']), today);
+  assert.deepEqual(found, [{ path: 'orders.md', touched: ['src/a.ts'] }]);
+  assert.deepEqual(outOfDate([page('2026-12-26')], change(['src/a.ts', 'orders.md']), today), []);
+  assert.deepEqual(outOfDate([page('2027-01-09')], change(['src/a.ts']), today), []);
+  assert.deepEqual(outOfDate([page('2026-12-26')], change(['src/b.ts']), today), []);
+});
+
+test('every screen needs a page or a pending line, and a line that is no longer needed is named', () => {
+  const page = {
+    slug: 'seller/orders',
+    path: 'orders.md',
+    data: { reviewed: '2026-12-26', sources: ['package.json'], covers: ['seller:/orders'] },
+  };
+  const given = {
+    pages: [page],
+    known: new Set(['seller:/orders', 'seller:/offers']),
+    pending: new Map([['seller:/offers', 'seller.txt']]),
+    menu: new Set(['seller/orders']),
+  };
+  assert.deepEqual(problemsOf(given), []);
+  const problems = (change) => problemsOf({ ...given, ...change }).join('\n');
+  assert.match(problems({ pending: new Map() }), /seller:\/offers has no page/);
+  assert.match(
+    problems({ pending: new Map([...given.pending, ['seller:/orders', 'seller.txt']]) }),
+    /has a page now/,
+  );
+  assert.match(
+    problems({ pending: new Map([...given.pending, ['seller:/old', 'seller.txt']]) }),
+    /does not exist any more/,
+  );
+  assert.match(problems({ menu: new Set() }), /in no menu/);
+  assert.match(
+    problems({ pages: [{ ...page, data: { ...page.data, sources: ['no/such/file.ts'] } }] }),
+    /does not exist/,
+  );
+  assert.match(
+    problems({ pages: [{ ...page, data: { ...page.data, sources: ['package.json#nothing'] } }] }),
+    /has no part/,
+  );
+  assert.match(
+    problems({ pages: [{ ...page, data: { ...page.data, reviewed: undefined } }] }),
+    /must be a day/,
+  );
+});
+
+test('a page file becomes the address a person opens', () => {
+  assert.equal(routeOf('(shell)/orders/[sellerOrderId]/page.tsx'), '/orders/[sellerOrderId]');
+  assert.equal(routeOf('(home)/page.tsx'), '/');
+});
+
+test('the public edition reads only the guides for sellers and buyers', () => {
+  assert.deepEqual(contentPatterns('public'), [
+    '*.{md,mdx}',
+    'seller/**/*.{md,mdx}',
+    'buyer/**/*.{md,mdx}',
+  ]);
+  assert.throws(() => readAudience({}), /DOCS_AUDIENCE/);
+});
+
+test('a broken link and a missing part of a page are found', () => {
+  const root = mkdtempSync(join(tmpdir(), 'docs-links-'));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  try {
+    write(
+      'index.html',
+      '<a href="/a/">x</a><a href="/a/#two">x</a><a href="https://example.com/">x</a>',
+    );
+    write('a/index.html', '<h2 id="one">x</h2><a href="../">x</a>');
+    assert.deepEqual(brokenLinks(root), ['/: /a/#two names a part that is not on the page']);
+    write('a/index.html', '<h2 id="two">x</h2><a href="/admin/">x</a>');
+    assert.deepEqual(brokenLinks(root), ['/a/: /admin/ leads nowhere']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('.env.example: a comment describes its variable, and lines that follow share it', () => {
+  const found = readEnvExample(
+    '# The port.\nPORT=3000\n\n# Two limits.\n# LIMIT_A=1\n# LIMIT_B=2\n\nALONE=\n',
+  );
+  assert.deepEqual(
+    found.map((one) => [one.name, one.example, one.optional, one.description]),
+    [
+      ['PORT', '3000', false, 'The port.'],
+      ['LIMIT_A', '1', true, 'Two limits.'],
+      ['LIMIT_B', '2', true, 'Two limits.'],
+      ['ALONE', '', false, ''],
+    ],
+  );
+});
+
+test('text from the code cannot add HTML, links or table cells to a page', () => {
+  assert.equal(plain('a <b> | [x](y) `c|d`'), 'a &lt;b> \\| \\[x\\](y) `c\\|d`');
+});
+
+test('the comment above a permission is found, and only its own', () => {
+  const source =
+    "/** See it. */\nexport const A = definePermission('m', { key: 'm.a.view' });\nexport const B = definePermission('m', { key: 'm.b.view' });\n";
+  assert.equal(commentOfKey(source, 'm.a.view'), 'See it.');
+  assert.equal(commentOfKey(source, 'm.b.view'), '');
+});
+
+test('the API reference: one page for each module and caller, with fields and errors', () => {
+  const operation = {
+    tags: ['wallet'],
+    summary: 'Issue credit',
+    description: 'Needs a permission.',
+    parameters: [
+      { name: 'x-market-id', in: 'header', required: true },
+      { name: 'q', in: 'query' },
+    ],
+    requestBody: {
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Issue' } } },
+    },
+    responses: { 200: { description: '' }, 403: { description: 'access.denied' } },
+  };
+  const pages = apiPages({
+    paths: {
+      '/wallet/admin/credits': { post: operation },
+      '/wallet/me': { get: { ...operation, summary: 'My credit' } },
+    },
+    components: {
+      schemas: { Issue: { required: ['amount'], properties: { amount: { type: 'integer' } } } },
+    },
+  });
+  assert.deepEqual(
+    pages.map((one) => one.file),
+    ['api/reference/wallet/admin.md', 'api/reference/wallet/site.md'],
+  );
+  assert.match(pages[0].text, /### Issue credit\n\n`POST \/wallet\/admin\/credits`/);
+  assert.match(pages[0].text, /\| `amount` \| integer \| yes \|/);
+  assert.match(pages[0].text, /\| 403 \| access\.denied \|/);
+  assert.doesNotMatch(pages[0].text, /x-market-id/);
+  assert.equal(typeOf({ type: 'array', items: { type: 'string' } }), 'list of string');
+});
+
+test('the switches of the picture stack still exist in the Market file, and only the copy changes', () => {
+  const config = JSON.parse(readFileSync(join(REPO, 'config/markets/AU.json'), 'utf8'));
+  const on = withSwitchesOn(config);
+  assert.equal(on.loyalty.enabled, true);
+  assert.throws(() => withSwitchesOn(config, ['loyalty.gone']), /not a switch/);
+});

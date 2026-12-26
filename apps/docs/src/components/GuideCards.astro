@@ -1,0 +1,16 @@
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import { guides } from '../guides.mjs';
+const TEXT: Record<string, string> = {
+  seller: 'Open your store, add products, handle orders and get paid.',
+  buyer: 'Create an account, find products, pay, and follow your order.',
+  admin: 'The daily work of the Mondapac team, page by page.',
+  'buyer-site': 'What a buyer sees, and which setting decides it.',
+  developers: 'Run the platform on your computer, understand it and change it.',
+  api: 'Every address of the API, made from the code.',
+};
+---
+
+<CardGrid>
+  {guides.map((guide) => <LinkCard title={guide.label} href={guide.href} description={TEXT[guide.id]} />)}
+</CardGrid>

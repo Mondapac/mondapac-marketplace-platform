@@ -1,0 +1,4 @@
+dist/
+.astro/
+# Pages made from the code at every build (scripts/generate.mjs). Never commit them.
+src/content/docs/**/reference/

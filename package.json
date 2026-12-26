@@ -17,6 +17,7 @@
     "dev:admin": "pnpm --filter @mondapac/admin dev",
     "dev:agent": "pnpm --filter @mondapac/agent dev",
     "dev:web": "pnpm --filter @mondapac/web dev",
+    "dev:docs": "pnpm --filter @mondapac/docs dev",
     "build": "pnpm db:generate && pnpm -r build && node scripts/check-built-kernel.mjs && node scripts/check-built-parser.mjs && node scripts/check-built-manifest.mjs && node scripts/check-draft-tools.mjs",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
     "lint": "node scripts/lint.mjs && prettier --check .",
@@ -34,6 +35,7 @@
     "verify:without-test-db": "pnpm verify:static && pnpm test",
     "verify:static": "pnpm verify:static:no-lint && pnpm lint",
     "verify:static:no-lint": "pnpm db:generate && pnpm typecheck && pnpm boundaries && pnpm docs:register:check && pnpm db:check-reversible",
+    "docs:touched": "node apps/docs/scripts/touched.mjs",
     "docs:register:check": "node scripts/check-future-enhancements.mjs",
     "boundaries": "pnpm --filter @mondapac/api boundaries && node scripts/check-prisma-boundaries.mjs && node scripts/check-panel-boundaries.mjs && node scripts/check-boolean-controls.mjs && node scripts/check-delete-confirmation.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-language-registry.mjs --check && node scripts/check-panel-messages.mjs && node scripts/market-map/build-market-map.mjs --check"
   },

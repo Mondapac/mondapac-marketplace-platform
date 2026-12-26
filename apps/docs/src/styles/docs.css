@@ -1,0 +1,192 @@
+/* Colours are the values of the design tokens (docs/design/tokens/tokens.css); the font is Figtree. */
+@font-face {
+  font-family: Figtree;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./figtree-latin-400-normal.woff2');
+}
+@font-face {
+  font-family: Figtree;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./figtree-latin-600-normal.woff2');
+}
+@font-face {
+  font-family: Figtree;
+  font-weight: 700 800;
+  font-display: swap;
+  src: url('./figtree-latin-700-normal.woff2');
+}
+
+:root {
+  --sl-font: Figtree, 'Segoe UI', Arial, sans-serif;
+  --sl-sidebar-width: 16.5rem;
+  --sl-content-width: 48rem;
+  --mp-attention-bg: #33290b;
+  --mp-attention-border: #6b5420;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #edf2ff;
+  --sl-color-accent: #1d4fd7;
+  --sl-color-accent-high: #1b45bd;
+  --sl-color-white: #111827;
+  --sl-color-gray-1: #111827;
+  --sl-color-gray-2: #3f4756;
+  --sl-color-gray-3: #5b6475;
+  --sl-color-gray-4: #8a93a3;
+  --sl-color-gray-5: #d0d5dd;
+  --sl-color-gray-6: #eef0f3;
+  --sl-color-gray-7: #f9fafb;
+  --sl-color-black: #ffffff;
+  --mp-attention-bg: #fff9e8;
+  --mp-attention-border: #e8cb7c;
+}
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #1b2645;
+  --sl-color-accent: #3d68e6;
+  --sl-color-accent-high: #8fb0ff;
+  --sl-color-gray-5: #2a303b;
+  --sl-color-gray-6: #161a21;
+  --sl-color-black: #0e1116;
+}
+
+.mp-title {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  white-space: nowrap;
+}
+.mp-name {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--sl-color-white);
+  text-decoration: none;
+}
+.mp-name span {
+  font-weight: 400;
+  color: var(--sl-color-gray-3);
+}
+.mp-title nav {
+  display: none;
+  gap: 1.25rem;
+}
+.mp-title nav a {
+  padding: 1.05rem 0;
+  border-bottom: 2px solid transparent;
+  font-size: 0.92rem;
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+}
+.mp-title nav a:hover {
+  color: var(--sl-color-white);
+}
+.mp-title nav a[aria-current] {
+  border-color: var(--sl-color-accent);
+  font-weight: 600;
+  color: var(--sl-color-text-accent);
+}
+/* Starlight clips the title; the tabs' underline and focus ring need the room. */
+header.header > div:first-child {
+  overflow: visible;
+}
+
+.mp-guides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+}
+.mp-guides a {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+}
+.mp-guides a[aria-current] {
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-text-accent);
+}
+/* Wide enough for every tab beside the search box. */
+@media (min-width: 80rem) {
+  .mp-title nav {
+    display: flex;
+  }
+  .mp-guides {
+    display: none;
+  }
+}
+
+.mp-off {
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--mp-attention-border);
+  border-radius: 12px;
+  background: var(--mp-attention-bg);
+  font-size: 0.95rem;
+}
+.mp-off p,
+.mp-off dd,
+.mp-off ul {
+  margin: 0;
+}
+.mp-off dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0 0;
+}
+.mp-off dt {
+  font-weight: 600;
+}
+.mp-off ul {
+  padding-inline-start: 1.1rem;
+}
+@media (max-width: 40rem) {
+  .mp-off dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mp-reviewed {
+  margin-block: 2rem 0;
+  font-size: 0.85rem;
+  color: var(--sl-color-gray-3);
+}
+
+.sl-markdown-content img {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 12px;
+}
+.sl-markdown-content h2 {
+  font-size: 1.5rem;
+}
+.sl-markdown-content h3 {
+  font-size: 1.15rem;
+}
+.content-panel h1 {
+  font-size: 2rem;
+}
+.hero h1 {
+  font-size: 2.6rem;
+}
+.hero {
+  padding-block: 2.5rem;
+}
+.sl-markdown-content td {
+  overflow-wrap: break-word;
+}
+/* Long names of settings and permissions may break, so the text beside them keeps its room. */
+.sl-markdown-content td code {
+  overflow-wrap: anywhere;
+}
+
+/* With room for it, the name in the first column stays whole, so it can be read and copied. */
+@media (min-width: 50rem) {
+  .sl-markdown-content td:first-child > code:first-child {
+    overflow-wrap: break-word;
+  }
+}

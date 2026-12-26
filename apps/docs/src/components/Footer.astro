@@ -1,0 +1,9 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+const { reviewed, generated } = Astro.locals.starlightRoute.entry.data;
+const day = reviewed?.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+
+{generated && <p class="mp-reviewed">This page is made from the code at every build.</p>}
+{!generated && day && <p class="mp-reviewed">Checked against the platform on {day}.</p>}
+<Default><slot /></Default>

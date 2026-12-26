@@ -154,6 +154,9 @@ strategy implementation, not in core logic.
   Open them at `seller.localhost:3001` and `admin.localhost:3002` (cookies ignore ports, so never
   two ports of one host). Panel code lives in `apps/seller`, `apps/admin` and `packages/ui`.
   `pnpm dev:agent` runs the agent portal (`apps/agent`, ADR-0045 decision 7) at `agent.localhost:3004`.
+- Documentation site (`apps/docs`, rule 17): `pnpm --filter "@mondapac/docs..." build` (reads the built API), then
+  `pnpm --filter @mondapac/docs start` (port 3005; `start public` = the edition for sellers and buyers).
+  `pnpm dev:docs` reloads while you write; `pnpm docs:touched` names the pages your change makes out of date.
 - `pnpm --filter @mondapac/storefront-e2e e2e`: the storefront end-to-end tests (Playwright, Stripe test mode)
   against a stack started by `scripts/e2e/start-stack.sh` (packages/storefront-e2e/README.md; CI:
   `.github/workflows/storefront-e2e.yml`).
@@ -236,6 +239,11 @@ strategy implementation, not in core logic.
     draft and also where Undo exists. Filter chips, small chips and a Save bar's Discard do not ask.
     Rules: docs/design/delete-confirmation.md; `scripts/check-delete-confirmation.mjs` (part of
     `pnpm boundaries`) enforces it in CI.
+17. Documentation (owner decision 2026-12-26): a change that a user, seller, admin or developer sees
+    updates its page in `apps/docs` in the same pull request, or renews the page's `reviewed` day when
+    the text is still true (`pnpm docs:touched` names the pages; CI checks it). A new screen or API
+    module gets a page. A feature that is built but switched off is explained in full and marked
+    `offByDefault`; whoever switches it on removes the mark. How: apps/docs/README.md.
 
 ## Speed mode (owner decision 2026-10-09, overrides the rules it names)
 The owner approved docs/process/speed-mode.md. Until the owner lifts it:
@@ -320,6 +328,7 @@ See TEAM-PLAYBOOK-fa.md for the standard flow and example prompts. Rules:
 - OpenAPI updated; structured logging + correlation id on new endpoints
 - Authorization checked (RBAC + resource ownership); input validated
 - Short note added to docs/ if behavior or architecture changed
+- The page in apps/docs says what the platform does now (rule 17)
 - UI slices: built only from library components and exported tokens; any new UI was added
   to the Figma design system first, tokens exported, plugin Audit file clean (ADR-0017)
 - Mail slices (owner decision 2026-12-05): every mail follows the Mondapac email standard v1.0,

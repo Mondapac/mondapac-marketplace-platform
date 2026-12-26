@@ -1,0 +1,19 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { audience } from '../guides.mjs';
+const off = Astro.locals.starlightRoute.entry.data.offByDefault;
+---
+
+<Default><slot /></Default>
+{off && (
+  <aside class="mp-off" aria-label="Off by default">
+    <p><strong>Off by default.</strong> This feature is built, but it is not switched on yet.</p>
+    {audience === 'team' && (
+      <dl>
+        <dt>Switch</dt><dd>{off.switch}</dd>
+        <dt>Where</dt><dd>{off.where}</dd>
+        {off.before.length > 0 && <><dt>Before you switch it on</dt><dd><ul>{off.before.map((line) => <li>{line}</li>)}</ul></dd></>}
+      </dl>
+    )}
+  </aside>
+)}

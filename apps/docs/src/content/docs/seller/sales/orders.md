@@ -1,0 +1,94 @@
+---
+title: Orders
+description: Answer new orders in time, pack them, and mark them ready.
+reviewed: 2026-12-26
+covers:
+  - seller:/orders
+sources:
+  - apps/seller/messages/en.json#orders
+  - apps/seller/src/orders/seller-orders.tsx
+---
+
+The **Orders** page shows every paid order of your store. Use it to answer new orders, see what to pack next, and tell Mondapac when an order is ready.
+
+- **Where:** in the menu of the seller panel, select **Orders**.
+- **Who can use it:** members of your team whose role lets them see orders.
+
+![The Orders page as a table, with the tabs for each state](../../../../assets/seller/orders-table.webp)
+
+## What happens to an order
+
+| Status you see | What it means | What you do |
+| --- | --- | --- |
+| **Needs your answer** | The customer has paid and waits for you | Accept or reject it before the time runs out |
+| **Preparing** | You accepted it | Pack it, then mark it ready |
+| **Ready** | It is packed | Wait for the courier, or for the customer to collect it |
+| **Shipped** | The courier has it | Nothing |
+| **Delivered** | The customer has it | Nothing |
+| **Rejected**, **Expired** or **Cancelled** | The customer was refunded | Nothing. The units go back to your stock |
+
+If your store's orders are accepted automatically, an order starts at **Preparing** and you skip the first step.
+
+## Answer a new order
+
+1. Select the **New orders** tab.
+2. Look at the time left. It is shown as, for example, "1 h 20 min left".
+3. Open the order and check that you have every item.
+4. Select **Accept order**. The customer is told that you accepted it.
+
+:::caution[Answer before the time runs out]
+If you do not answer in time, Mondapac cancels the order and refunds the customer.
+:::
+
+If you cannot supply the order, select **Reject order**, choose a reason, and select **Reject and refund**. The customer is refunded in full, the refund comes out of your earnings, and you cannot undo it.
+
+## Mark an order ready
+
+1. Pack every item of the order.
+2. Open the order and select **Mark ready**. The status becomes **Ready** at once, and you cannot undo it.
+
+From the board, or from the **⋯** menu of a row, you select **Mark ready…** and then confirm it in a small window.
+
+What happens next depends on what the customer chose:
+
+- **Delivery:** Mondapac chooses the courier and arranges the delivery.
+- **Pickup:** the customer comes to you and shows a 4-digit pickup code. Type it on the order page, select **Confirm pickup**, and hand over the order only after the code is accepted. The order page shows the time until which the customer can collect. After that, Mondapac cancels the order.
+
+## Example: one order from start to finish
+
+Sam runs a bakery. At 9:00 an order arrives: 2 sourdough loaves and 1 box of dates, for pickup.
+
+1. Sam opens **New orders**, sees that everything is on the shelf, and selects **Accept order**. The status becomes **Preparing**.
+2. Sam packs the loaves and the dates, then selects **Mark ready**. The status becomes **Ready**.
+3. The customer arrives and shows the code 4821. Sam types it and selects **Confirm pickup**.
+4. The status becomes **Delivered**. Sam has nothing more to do.
+
+If the dates had run out while Sam was packing, Sam would open the order before marking it ready, select **Mark unavailable**, choose 1 box, and select **Mark unavailable and refund**. The customer gets the money for the dates back and still collects the bread.
+
+## Use the board
+
+Select **Board** to see the orders as cards in columns, one column for each stage. It is useful on a screen in the kitchen or the packing room. Select **Table** to go back.
+
+![The same orders on the board](../../../../assets/seller/orders-board.webp)
+
+## Find an order
+
+- **By number:** type the whole order reference in the search box, for example `MP-7K3D-9QXA`. You cannot search by a product or a customer yet.
+- **By state:** select a tab, for example **Preparing** or **Closed**. **Closed** holds the rejected, expired and cancelled orders.
+- **By day:** select **Filter** and choose the dates the orders were paid.
+- **By size:** select **Sort**, then **Total**, to see the largest orders first.
+
+## Work on many orders at once
+
+Tick the orders you want, then open **Bulk action**:
+
+- **Print packing slips** opens one page with a slip for each order, up to 50 at a time.
+- **Export…** saves the ticked orders, or the whole list, as a CSV or XLSX file.
+
+## If something goes wrong
+
+| You see | Why | What to do |
+| --- | --- | --- |
+| "This order has already moved on." | Somebody else changed it while your page was open | Reload the page |
+| "Your role cannot do this." | Your role has no permission for this step | Ask the Seller Owner to do it or to change your role |
+| "Too many wrong codes. This order is locked." | The pickup code was typed wrong too many times | Ask the customer to get a new code from their order, then reload the page |

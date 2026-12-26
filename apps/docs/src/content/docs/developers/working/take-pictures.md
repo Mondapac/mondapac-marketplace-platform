@@ -1,0 +1,89 @@
+---
+title: Take the pictures
+description: How to make the pictures of the guides, always with the same sample data.
+reviewed: 2026-12-26
+sources:
+  - apps/docs/pictures/*
+---
+
+Every picture comes from the running platform, never from a drawing. A script takes them, so a picture can be taken again after each change and all pictures look alike.
+
+:::caution[Only on a throwaway machine]
+The scripts fill the database of `docker compose` with sample data and switch every feature on. Use a cloud container. Never run them where you keep data you need.
+:::
+
+## The rules
+
+1. **Full sample data.** A list has rows, a chart has a line, a form is filled in.
+2. **Everything is on.** The picture stack switches on every feature that can be switched on, also the ones that are off for buyers today. Nothing outside the stack changes.
+3. **The same store everywhere.** The pictures show Kedron Family Butchers, a sample store.
+4. **No real person, address, card or key** in a picture.
+5. **Light theme, 1280 × 800.** For a phone picture use `phone: true`.
+
+## Start the platform for the pictures
+
+```bash
+pnpm install
+pnpm build
+bash apps/docs/pictures/stack.sh up
+```
+
+It takes about half an hour the first time, most of it waiting: the platform limits how fast one address may order, and all sample orders come from one. It does this:
+
+| Step | What it makes |
+| --- | --- |
+| Database | All migrations, and a mark that says "sample data only" |
+| Switches | Every feature switch in a **local copy** of the Market file (`.local/markets/AU.json`) |
+| Sample data | 22 stores, 107 products, 30 buyers and their orders, reviews, pages and a blog |
+| A busy store | A full day of orders for Kedron Family Butchers, at every stage |
+| Panel settings | The switches an admin has in the panel |
+| Apps | The API, the worker, the two panels and the buyer site |
+
+Payments go to a stand-in on the same machine, not to Stripe. Mails land in Mailpit.
+
+To stop the apps, run `bash apps/docs/pictures/stack.sh down`. To start them again on the same data, run it with `apps`.
+
+## Add a picture
+
+1. Add one entry to the file of your guide in `apps/docs/pictures/shots/`:
+
+   ```js
+   {
+     name: 'seller/orders-reject',
+     app: 'seller',
+     as: 'kedron',
+     path: '/orders',
+     steps: async (page) => {
+       await page.getByRole('button', { name: /^Actions for order/ }).first().click();
+       await page.getByRole('menuitem', { name: 'Reject…' }).click();
+     },
+   }
+   ```
+
+2. Take it:
+
+   ```bash
+   node apps/docs/pictures/shoot.mjs seller/orders-reject
+   ```
+
+3. Look at the picture, then use it in the page. Describe in the square brackets what the picture shows, for people who cannot see it:
+
+   ```md
+   ![The window that asks for the reason of a rejection](../../../../assets/seller/orders-reject.webp)
+   ```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The file in `apps/docs/src/assets/`, without `.webp` |
+| `app` | `seller`, `admin` or `web` (the buyer site) |
+| `as` | Who is signed in: a store such as `kedron`, `admin` or `reviewer`, a buyer such as `alex`. Leave it out for a guest |
+| `path` | The address after the host name |
+| `steps` | What to click before the picture |
+| `part` | A CSS selector, to take one part of the page |
+| `phone` | `true` for a phone |
+
+## What stays off
+
+- **Paying with store credit at checkout.** The API refuses to start with it until it has been tried in full. Explain it without a picture of the checkout.
+- **AI features.** They need a provider. Show the settings page, never made-up AI answers.
+- **Courier companies.** A test fleet takes the bookings instead.

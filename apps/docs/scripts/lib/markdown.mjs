@@ -1,0 +1,41 @@
+// Small helpers for the pages that scripts write.
+
+/** Text from the code, made safe to stand in a Markdown paragraph or table cell. */
+export function plain(text) {
+  // Code spans keep their text; everything else loses the characters Markdown and HTML would read.
+  return String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(`[^`]*`)/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part.replace(/\|/g, '\\|')
+        : part
+            .replace(/\\/g, '\\\\')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/([*_[\]|~`])/g, '\\$1'),
+    )
+    .join('');
+}
+
+export const code = (text) => (String(text) === '' ? '' : `\`${String(text).replace(/`/g, "'")}\``);
+const cellCode = (text) => code(text).replace(/\|/g, '\\|');
+
+export const table = (head, rows) =>
+  [head, head.map(() => '---'), ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n');
+
+export { cellCode };
+
+export const page = ({ title, description, order }, body) =>
+  [
+    '---',
+    `title: ${JSON.stringify(title)}`,
+    `description: ${JSON.stringify(description)}`,
+    'generated: true',
+    ...(order === undefined ? [] : ['sidebar:', `  order: ${order}`]),
+    '---',
+    '',
+    body.trim(),
+    '',
+  ].join('\n');

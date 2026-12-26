@@ -1,6 +1,6 @@
 # Prettier formats code and config only; prose docs keep their own layout.
 *.md
-docs/
+/docs/
 .claude/
 Claude outputs/
 pnpm-lock.yaml
@@ -21,3 +21,5 @@ apps/admin/public/market-map/
 Dockerfile
 **/Dockerfile
 .dockerignore
+# Documentation site: types Astro writes at a build
+.astro/

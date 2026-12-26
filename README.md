@@ -111,12 +111,19 @@ API log. Its `stage` (`market`, `origin` or `counter`) and `err` (the error type
 SQLSTATE, for example `55P03` when a counter lock wait ran past `lock_timeout`) say why the
 limiter answered `503 access.unavailable`.
 
+## Documentation site
+
+`scripts\docs-local.bat` on Windows, or `pnpm --filter "@mondapac/docs..." build` and then
+`pnpm --filter @mondapac/docs start`, opens the documentation of the platform at http://localhost:3005
+(see `apps/docs/README.md`).
+
 ## Repository layout
 
 ```
 CLAUDE.md              Project rules read by Claude Code every session
 .claude/agents/        Specialized Claude Code subagents (cto, architect, dev, QA, ...)
 apps/api/              NestJS modular monolith: src/modules (bounded contexts), src/platform (runtime)
+apps/docs/             Documentation site: seller, buyer, admin and developer guides, API reference
 packages/shared-kernel Framework-free types shared by api and web
 prisma/                Prisma schema (one file per module) and migrations with down.sql
 config/markets/        Market configuration as code, validated at startup
