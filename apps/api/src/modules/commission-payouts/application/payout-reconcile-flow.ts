@@ -201,14 +201,14 @@ export async function reconcileInstructions(
 async function fenceVoidedPermits(deps: PayoutDependencies, context: CallContext): Promise<void> {
   const market = context.market;
   const since = deps.clock.now().subtract(FENCE_LOOK_BACK);
-  let after: VoidedPart | null = null;
-  for (;;) {
-    const from: VoidedPart | null = after;
-    const page = await deps.unitOfWork.run<readonly VoidedPart[], never>(
+  const read = (after: VoidedPart | null) =>
+    deps.unitOfWork.run<readonly VoidedPart[], never>(
       market,
-      async () => ok(await deps.payouts.listVoidedParts(market, since, from, BATCH_SIZE)),
+      async () => ok(await deps.payouts.listVoidedParts(market, since, after, BATCH_SIZE)),
       { readOnly: true },
     );
+  let page = await read(null);
+  for (;;) {
     if (!page.ok) return;
     const keys = page.value.filter((part) => part.aboveLimit).map((part) => part.payoutId);
     const lookups = keys.length === 0 ? [] : await deps.payments.lookup(context, keys);
@@ -217,7 +217,7 @@ async function fenceVoidedPermits(deps: PayoutDependencies, context: CallContext
       if (lookup.state === 'none') await deps.payments.abandon(context, lookup.instructionKey);
     }
     if (page.value.length < BATCH_SIZE) return;
-    after = page.value.at(-1)!;
+    page = await read(page.value.at(-1)!);
   }
 }
 
