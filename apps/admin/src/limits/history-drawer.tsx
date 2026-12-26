@@ -14,6 +14,8 @@ import { useInstant } from '../shared/panel-zone.tsx';
 import type { LimitChange, LimitHistory, LimitUnit, LimitWords } from './types.ts';
 import { useLimitText } from './use-limit-text.ts';
 
+const STATE_TONE = { cancelled: 'neutral', waiting: 'attention', scheduled: 'info' } as const;
+
 /** The latest changes of a module's limits: who, before and after, the reason and what became of it. */
 export function useLimitHistory({
   path,
@@ -80,7 +82,7 @@ export function useLimitHistory({
       what: wordsOf(change.setting).name,
       badges:
         state === null ? undefined : (
-          <Badge tone={state === 'cancelled' ? 'neutral' : 'info'}>{own(`state.${state}`)}</Badge>
+          <Badge tone={STATE_TONE[state]}>{own(`state.${state}`)}</Badge>
         ),
       changes: [
         {
