@@ -27,6 +27,8 @@ export interface MailLayoutSettings {
    * 1685); any other URL is shown as plain text, so text in a mail cannot become a phishing button.
    */
   readonly linkOrigins: readonly string[];
+  /** Hosts (with their subdomains) a tracking button may point to, beside the Market's own origins. */
+  readonly trackingHosts: readonly string[];
 }
 
 /** The plain-text frame's rule (standard section 7). */
@@ -79,6 +81,21 @@ function safeHref(url: string, origins: readonly string[]): string | null {
   } catch {
     return null;
   }
+}
+
+/** The link of a tracking button: plain https on a listed delivery company's host, or on an own origin. */
+function trackingHref(url: string, settings: MailLayoutSettings): string | null {
+  try {
+    const { protocol, username, password, port, hostname } = new URL(url);
+    const plain = protocol === 'https:' && username === '' && password === '' && port === '';
+    const listed = settings.trackingHosts.some(
+      (host) => hostname === host || hostname.endsWith(`.${host}`),
+    );
+    if (plain && listed) return escapeHtml(url);
+  } catch {
+    return null;
+  }
+  return safeHref(url, settings.linkOrigins);
 }
 
 const EMAIL_ADDRESS = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/u;
@@ -177,8 +194,11 @@ function blockHtml(block: MailBlock, rtl: boolean): string {
   }
 }
 
-function actionHtml(action: MailAction, primary: boolean, origins: readonly string[]): string {
-  const href = safeHref(action.url, origins);
+function actionHtml(action: MailAction, primary: boolean, settings: MailLayoutSettings): string {
+  const href =
+    action.tracking === true
+      ? trackingHref(action.url, settings)
+      : safeHref(action.url, settings.linkOrigins);
   const [bg, fg, border] = primary ? [C.orange, C.navy, C.orange] : [C.surface, C.navy, C.navy];
   const note =
     action.note === undefined
@@ -307,8 +327,10 @@ export function renderHtml(
         `<h1 class="h1" style="margin:12px 0 12px;font-size:28px;line-height:36px;font-weight:800;color:${C.navy};">${e(doc.heading)}</h1>`,
     ) +
     doc.blocks.map((block) => blockHtml(block, dir === 'rtl')).join('') +
+    // A tracking button that may not link is left out: it would do nothing (the plain text has the link).
     doc.actions
-      .map((action, index) => actionHtml(action, index === 0, settings.linkOrigins))
+      .filter(({ tracking, url }) => tracking !== true || trackingHref(url, settings) !== null)
+      .map((action, index) => actionHtml(action, index === 0, settings))
       .join('') +
     (smallPrint === '' ? '' : `<tr><td style="padding:10px 0 0;"></td></tr>\n${smallPrint}`) +
     footerHtml(doc, settings, base) +

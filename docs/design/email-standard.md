@@ -23,7 +23,8 @@ later, follows this standard**: customer, seller and admin, transactional and ma
   action as "View your … (you will be asked to sign in):" + URL or "Label: URL", the small print.
   A text that opens with a sentence gets its subject as the heading.
 - Every value is HTML-escaped in the HTML part; only http(s) URLs on the Market's own origins
-  (`mailLayout.linkOrigins`) become buttons or links, any other URL stays plain text, and a raw URL
+  (`mailLayout.linkOrigins`) become buttons or links (the tracking button also to the
+  delivery companies in `mailLayout.trackingHosts`), any other URL stays plain text, and a raw URL
   is never shown there. The plain text keeps the platform's words unchanged.
 - Tokens: `docs/design/tokens/email/email-tokens.json` (equal to
   `apps/api/src/platform/mail/layout/email-tokens.ts`, kept so by a spec). Logos:
@@ -80,13 +81,13 @@ later, follows this standard**: customer, seller and admin, transactional and ma
 The standard as received (v1.0, unchanged below; "the platform's templates today" refers to commit
 `9f90262`):
 
-
 Date: 2026-12-05. Owner: Mondapac Marketing (brand). Requested by john.
 Audience: the Marketplace Platform project. **Every customer email the platform builds, now or
 later, follows this standard.** The platform owns the templates, texts and sending; this document
 owns the look and the structure. Nothing here is pushed to the platform repo.
 
 Replaces the visual parts of "customer email design v0.2" (2026-10-25). Changes since v0.2:
+
 - **No hero banner** (john, 2026-12-05). Emails go from the header straight to the title.
 - Colours follow **palette B Bazaar Warm** (approved 2026-11-01), the same as the storefront:
   warm neutrals, orange primary button with navy label, navy footer.
@@ -100,6 +101,7 @@ Files in this folder: `tokens.json`, `html/00-components.html` (all parts), `htm
 ---
 
 ## 1. Principles
+
 1. **One email, one message.** One heading, one main fact, at most one button.
 2. **Text first.** The platform's words are the content; design only arranges them. Never add
    claims, prices, product photos or promotions that the platform text does not contain.
@@ -111,28 +113,30 @@ Files in this folder: `tokens.json`, `html/00-components.html` (all parts), `htm
 6. **Accessible:** AA contrast, 16 px body, real text (never text in images), meaningful alt.
 
 ## 2. The skeleton (fixed order)
-| # | Part | Rule |
-|---|---|---|
-| S1 | Top bar | 6 px orange (#FE7002), full width |
-| S2 | Header | Horizontal full-colour logo, 160 px wide, left, 22 px padding; 1 px border below. No links, no menu |
-| S3 | Family pill | One of the six families (section 3) |
-| S4 | H1 | The platform's heading, verbatim |
-| S5 | Lead | The platform's first paragraph |
-| S6 | Modules | 0 to 3 content modules (C4 to C9), in the order the text gives them |
-| S7 | Action | At most one button (C10) with its note |
-| S8 | Small print | Account line, "ignore this", in that order (C11) |
-| S9 | Footer | Navy band (C12): reverse logo, platform footer line, support, company line; marketing variant adds consent and unsubscribe |
+
+| #   | Part        | Rule                                                                                                                       |
+| --- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| S1  | Top bar     | 6 px orange (#FE7002), full width                                                                                          |
+| S2  | Header      | Horizontal full-colour logo, 160 px wide, left, 22 px padding; 1 px border below. No links, no menu                        |
+| S3  | Family pill | One of the six families (section 3)                                                                                        |
+| S4  | H1          | The platform's heading, verbatim                                                                                           |
+| S5  | Lead        | The platform's first paragraph                                                                                             |
+| S6  | Modules     | 0 to 3 content modules (C4 to C9), in the order the text gives them                                                        |
+| S7  | Action      | At most one button (C10) with its note                                                                                     |
+| S8  | Small print | Account line, "ignore this", in that order (C11)                                                                           |
+| S9  | Footer      | Navy band (C12): reverse logo, platform footer line, support, company line; marketing variant adds consent and unsubscribe |
 
 No hero banner, no illustration, no social icons, no tagline.
 
 ## 3. Families (every customer email belongs to exactly one)
-| Family | Pill label / colours | Platform templates today |
-|---|---|---|
-| **Account** | YOUR ACCOUNT · #E9EDF4 / navy | confirm-email, existing-account, confirm-email-change |
-| **Security** | SECURITY · #FFF7D6 / #6E5300 | sign-in-code, credit-confirmation-code, reset-password, password-changed, email-change-requested, email-changed |
-| **Order** | YOUR ORDER · #FFEFE2 / #B04A00 | order-confirmation, -accepted, -awaiting, order-accepted, order-ready, order-ready-pickup, order-shipped |
-| **Refund** | REFUND · #E8F4EA / #226030 | item-unavailable-refund, order-refunded, part-rejected, part-expired, part-not-ready, part-not-collected, part-cancelled-by-customer |
-| **Cancelled** | CANCELLED · #FCEBE9 / #9E2B20 | order-cancelled (whole order) |
+
+| Family        | Pill label / colours                     | Platform templates today                                                                                                                                                                                 |
+| ------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Account**   | YOUR ACCOUNT · #E9EDF4 / navy            | confirm-email, existing-account, confirm-email-change                                                                                                                                                    |
+| **Security**  | SECURITY · #FFF7D6 / #6E5300             | sign-in-code, credit-confirmation-code, reset-password, password-changed, email-change-requested, email-changed                                                                                          |
+| **Order**     | YOUR ORDER · #FFEFE2 / #B04A00           | order-confirmation, -accepted, -awaiting, order-accepted, order-ready, order-ready-pickup, order-shipped                                                                                                 |
+| **Refund**    | REFUND · #E8F4EA / #226030               | item-unavailable-refund, order-refunded, part-rejected, part-expired, part-not-ready, part-not-collected, part-cancelled-by-customer                                                                     |
+| **Cancelled** | CANCELLED · #FCEBE9 / #9E2B20            | order-cancelled (whole order)                                                                                                                                                                            |
 | **Marketing** | YOUR CART (or topic) · #FFEFE2 / #B04A00 | cart-reminder-first, cart-reminder-second, review-request-first, review-request-second, welcome, welcome-offer, coupon-ending, coupons-ending, win-back (topic `offers`); any future newsletter or offer |
 
 A marketing mail may name its topic for the pill (`MailMessage.marketingTopic`, a closed list in `MARKETING_TOPIC_LABEL`: `cart` = Your cart, the default; `order` = Your order, used by the review request mails).
@@ -142,24 +146,27 @@ signs in, changes credentials or contact → Security; progress of an order → 
 Marketing. Seller and admin mails use the same skeleton with the Account pill, no Marketing.
 
 ## 4. Components
-| ID | Component | Used for | Spec |
-|---|---|---|---|
-| C1 | Top bar | all | S1 |
-| C2 | Header | all | S2 |
-| C3 | Title block | all | Pill 700 12/18 caps; H1 800 28/36 navy (phone 24/32); lead 16/26 #2A2420 |
-| C4 | Key facts | "Label: value" lines (reference, carrier, tracking, items not supplied) | Bordered card, label 14 muted left, value 14 bold right |
-| C5 | Items list | "Items:" + lines | Subtle card, "ITEMS" caption, name left, "× qty" right, one line per item |
-| C6 | Amount block | "Refunded:" / "Refunded in full:" | Green tint card, label 13 bold green, amount 800 30/38, the refund-to-card sentence under it |
-| C7 | Code block | sign-in code | Navy tint card, monospace 36/44, letter-spacing 10 px, centred, exactly as sent |
-| C8 | Count tile | "Items in your cart: N" | Orange tint, number 800 34/40 navy, the next line beside it |
-| C9 | Notice | conditions, warnings, "never share", "other sellers go on as before" | Tinted card with 4 px bar: info (navy), security (amber), success (green), error (red) |
-| C10 | Button | "View your order", "Confirm email", "Choose a new password"… | 48 px, 13×28, radius 10, 800 16/22. Primary: orange #FE7002, **navy** label (never white). Secondary: white, navy border |
-| C11 | Small print | account line, ignore line, "requested on {time}" details | 13/20 muted |
-| C12 | Footer | all | Navy #00255C band, reverse logo 120 px, white 12/19 text, company line #B8C4D6 |
+
+| ID  | Component    | Used for                                                                | Spec                                                                                                                     |
+| --- | ------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| C1  | Top bar      | all                                                                     | S1                                                                                                                       |
+| C2  | Header       | all                                                                     | S2                                                                                                                       |
+| C3  | Title block  | all                                                                     | Pill 700 12/18 caps; H1 800 28/36 navy (phone 24/32); lead 16/26 #2A2420                                                 |
+| C4  | Key facts    | "Label: value" lines (reference, carrier, tracking, items not supplied) | Bordered card, label 14 muted left, value 14 bold right                                                                  |
+| C5  | Items list   | "Items:" + lines                                                        | Subtle card, "ITEMS" caption, name left, "× qty" right, one line per item                                                |
+| C6  | Amount block | "Refunded:" / "Refunded in full:"                                       | Green tint card, label 13 bold green, amount 800 30/38, the refund-to-card sentence under it                             |
+| C7  | Code block   | sign-in code                                                            | Navy tint card, monospace 36/44, letter-spacing 10 px, centred, exactly as sent                                          |
+| C8  | Count tile   | "Items in your cart: N"                                                 | Orange tint, number 800 34/40 navy, the next line beside it                                                              |
+| C9  | Notice       | conditions, warnings, "never share", "other sellers go on as before"    | Tinted card with 4 px bar: info (navy), security (amber), success (green), error (red)                                   |
+| C10 | Button       | "View your order", "Confirm email", "Choose a new password"…            | 48 px, 13×28, radius 10, 800 16/22. Primary: orange #FE7002, **navy** label (never white). Secondary: white, navy border |
+| C11 | Small print  | account line, ignore line, "requested on {time}" details                | 13/20 muted                                                                                                              |
+| C12 | Footer       | all                                                                     | Navy #00255C band, reverse logo 120 px, white 12/19 text, company line #B8C4D6                                           |
 
 ## 5. Mapping rules: platform text → components
+
 Apply these to the composed plain text, in this order. A template that does not fit them is a
 design question for Mondapac Marketing, not a reason to invent a new layout.
+
 1. First line (heading) → H1. Subject stays the platform's subject.
 2. First paragraph → lead. Further plain paragraphs → lead paragraphs (max 3).
 3. Lines "Label: value" → C4 rows. "Refunded…: {amount}" → C6 instead.
@@ -177,22 +184,25 @@ design question for Mondapac Marketing, not a reason to invent a new layout.
 11. Optional lines the platform leaves out (e.g. no tracking number) → leave the row out.
 
 ## 6. Tokens
+
 Full list in `tokens.json`. Core:
-| Token | Value | Use |
-|---|---|---|
-| navy | #00255C | H1, button labels, footer band |
-| orange | #FE7002 | Top bar, primary button fill. Never text, never white on orange |
-| orangeText | #B04A00 | Pill text (Order, Marketing), links in body |
-| page / surface | #FBF7F2 / #FFFFFF | Outer background / email card |
-| border | #ECE4DA | Card borders, dividers |
-| text / text2 / muted | #2A2420 / #4A403A / #6B5F57 | Body / secondary / labels and small print |
-| tints | navy #E9EDF4, orange #FFEFE2, success #E8F4EA, warning #FFF7D6, error #FCEBE9 | Pills, cards, notices |
+
+| Token                | Value                                                                         | Use                                                             |
+| -------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| navy                 | #00255C                                                                       | H1, button labels, footer band                                  |
+| orange               | #FE7002                                                                       | Top bar, primary button fill. Never text, never white on orange |
+| orangeText           | #B04A00                                                                       | Pill text (Order, Marketing), links in body                     |
+| page / surface       | #FBF7F2 / #FFFFFF                                                             | Outer background / email card                                   |
+| border               | #ECE4DA                                                                       | Card borders, dividers                                          |
+| text / text2 / muted | #2A2420 / #4A403A / #6B5F57                                                   | Body / secondary / labels and small print                       |
+| tints                | navy #E9EDF4, orange #FFEFE2, success #E8F4EA, warning #FFF7D6, error #FCEBE9 | Pills, cards, notices                                           |
 
 Type: Manrope via Google Fonts link, fallback Segoe UI, Helvetica, Arial (Gmail and Outlook show
 the fallback; that is fine). Monospace only for codes. Layout: 600 px container, 16 px radius,
 1 px border, 32 px side padding (20 px on phones), 8 px spacing grid, cards radius 12.
 
 ## 7. Plain-text format (always sent; today the only part sent)
+
 ```
 MONDAPAC
 --------------------------------------------
@@ -204,9 +214,11 @@ MONDAPAC
 Need help? {contactEmail}            (marketing: the platform's marketing footer)
 [Business name] · ABN [..] · [Postal address]
 ```
+
 Example: `plain-text/06-part-rejected.txt`. Max line length 78 where the platform controls it.
 
 ## 8. Copy rules
+
 - Spell the brand **Mondapac** (platform locale files and API code still say "MondaPac" in many places:
   change them).
 - Subjects: short, no personal data, no codes, no amounts, no reasons (platform rule kept).
@@ -216,6 +228,7 @@ Example: `plain-text/06-part-rejected.txt`. Max line length 78 where the platfor
 - English today; other languages reuse the same layout (RTL languages mirror it: `dir="rtl"`).
 
 ## 9. Technical rules (HTML part, when the platform adds one)
+
 - `MAIL_TRANSPORT` sends plain text only today (HF13). Adding HTML is the platform's decision:
   send multipart/alternative, keep the plain text, **HTML-escape every slot** (product names,
   carrier, tracking, reason), never put seller text into attributes or URLs.
@@ -226,6 +239,7 @@ Example: `plain-text/06-part-rejected.txt`. Max line length 78 where the platfor
 - Test before launch in Gmail (web, iOS, Android), Apple Mail and Outlook (Windows, web).
 
 ## 10. Compliance (careful review done, project rule 3)
+
 - Account, security and order mails are transactional: no promotion, product suggestions or
   offers in them, otherwise they become commercial messages under the Spam Act 2003.
 - Marketing mails: consent checked at send time, sender identified (business name, ABN, postal
@@ -238,6 +252,7 @@ Example: `plain-text/06-part-rejected.txt`. Max line length 78 where the platfor
   needs john's approval before going live.
 
 ## 11. Checklist for a new email
+
 - [ ] Family chosen (section 3) and pill set.
 - [ ] Skeleton S1 to S9 in order; no banner.
 - [ ] Every line mapped by section 5; at most one button.

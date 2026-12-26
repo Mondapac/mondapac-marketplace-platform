@@ -195,6 +195,7 @@ describe('the built line in the laid-out mail', () => {
       supportEmail: null,
       companyLine: line,
       linkOrigins: ['https://example.test'],
+      trackingHosts: [],
     };
     const doc = readMailText('Hello', 'account', 'Hello');
     const html = renderHtml(doc, 'Hello', settings, undefined) ?? '';

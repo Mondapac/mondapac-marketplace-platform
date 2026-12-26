@@ -88,5 +88,5 @@ mails without parts and for campaign emails.
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before
   (FE-20261225-mail-frame-translated).
-- A tracking button of an outside carrier has no link in the HTML, in every language, as before
-  (FE-20261225-mail-tracking-button-dead).
+- The tracking button links only to the hosts in `mailLayout.trackingHosts` of the Market. A carrier whose host is not
+  there (today Mondapac Drive, whose tracking address is not known yet) has no button in the HTML; the plain text has the link.

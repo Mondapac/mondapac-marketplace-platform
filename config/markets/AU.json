@@ -982,6 +982,7 @@
       "https://agent.au.mondapac.test",
       "https://api.au.mondapac.test",
       "https://www.mondapac.com.au"
-    ]
+    ],
+    "trackingHosts": ["auspost.com.au", "doordash.com", "uber.com", "zoom2u.com"]
   }
 }

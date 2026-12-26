@@ -71,7 +71,7 @@ while the assistant is off.
   (`{ "open": true | false }`; closed for AU) is whether seller sign-up starts open (seller sign-up
   journey PR 0.4), in force until an admin first changes the switch in Settings, Seller sign-up; from then
   on the stored switch wins. Only `open: true` opens it, so a Market without it starts closed and `POST
-  identity/seller/sign-up` answers `seller-sign-up.closed` (403). It stops new accounts only:
+identity/seller/sign-up` answers `seller-sign-up.closed` (403). It stops new accounts only:
   sign-in, email confirmation and an admin's "Add seller" invitation work either way.
   `scripts/dev-panels-market.mjs` opens it in the local copy. Slice 4
   adds `links.lifetimeMinutes.reset-password` (required, and exactly 60 in every Market: SEL-05
@@ -581,7 +581,9 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   URL on one of them becomes a button or a link in the HTML part, any other URL is shown as plain
   text (Hassan, PR 1685: text that reaches a mail cannot become a phishing button). It must hold
   the origin of every identity link page and every `notifications` page, or the Market fails
-  validation. AU sends the
+  validation. `trackingHosts` (optional) lists the hosts of delivery companies, each with its
+  subdomains: only the tracking button of the shipped mail may link there, over https. Add the host of
+  a new carrier when it is switched on; without it the HTML part has no tracking button and the plain text keeps the link. AU sends the
   HTML part with logos from `https://www.mondapac.com.au/email`; its support address and company
   line wait for john. Absent section (ZZ): plain text in the standard's frame, no HTML part.
 - `sellerMap` (optional section; ADR-0074 decision 2, owned by `dashboard`): the admin panel's seller

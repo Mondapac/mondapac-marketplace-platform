@@ -66,6 +66,8 @@ export interface ValuePart extends PartBase {
   readonly optional?: true;
   /** A button on one line of the plain text ("Label: link") instead of the link on its own line. */
   readonly inline?: true;
+  /** A button to a delivery company's own tracking page. */
+  readonly tracking?: true;
 }
 
 export type MailPart = TextPart | ValuePart;
