@@ -1196,6 +1196,18 @@ export const SELLER_SIGN_UP_CODE = 'seller-sign-up';
 export const SELLER_SIGN_UP_VALUES = ['off', 'on'] as const;
 
 /**
+ * Within how many business days a seller's application is answered (ADR-0071 decision 5). A Market
+ * without a row uses its own config value (`sellers.reviewAnswer.days`). `sellers` reads it when an
+ * application is submitted; an application that waits already keeps its own time.
+ */
+export const SELLER_ANSWER_DAYS_CODE = 'seller-application-answer-days';
+/** The Seller sign-up page (Settings › Sellers). */
+export const SELLER_SIGN_UP_CODES: readonly string[] = [
+  SELLER_SIGN_UP_CODE,
+  SELLER_ANSWER_DAYS_CODE,
+];
+
+/**
  * The Orders › Order alerts page (panel sound phase 1): how the seller panel rings for an order that
  * waits for its seller. The tone, the volume and "repeat" are what a shop starts with and may change
  * for itself; the timing, "outside business hours" and "sellers may turn it off" are the Market's
@@ -2410,6 +2422,15 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     values: SELLER_SIGN_UP_VALUES,
     defaultValue: 'off',
     safeValue: 'off',
+  },
+  {
+    code: SELLER_ANSWER_DAYS_CODE,
+    label: 'Business days to answer a seller application',
+    values: [],
+    integer: { min: 1, max: 10 },
+    defaultValue: '2',
+    // Shown, so that an admin can save over it; the strict read promises no time.
+    safeValue: '2',
   },
 ]);
 

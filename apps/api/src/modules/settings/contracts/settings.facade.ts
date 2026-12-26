@@ -105,6 +105,13 @@ export interface SettingsFacade {
   storeHoursLimits(context: CallContext): Promise<StoreHoursLimitsSettings | null>;
 
   /**
+   * Within how many business days a seller's application is answered (ADR-0071 decision 5), for a
+   * request of the Market; the system actor is refused. Null when it cannot be read, is invalid or
+   * the Market has none: `sellers` then promises no time.
+   */
+  sellerAnswerDays(context: CallContext): Promise<number | null>;
+
+  /**
    * The Market's Order alerts (panel sound phase 1), for a signed-in seller user: how the seller
    * panel rings for a waiting order. Never an error: a store that cannot be read, a refusal or a
    * throw answers the launch settings, so orders go on ringing.

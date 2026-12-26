@@ -155,6 +155,8 @@ export class MyFileController {
           : {
               revisionNo: view.submission.revisionNo,
               submittedAt: view.submission.submittedAt.toString(),
+              reviewDueAt: view.submission.reviewDueAt?.toString() ?? null,
+              reviewLate: view.submission.reviewLate,
             },
       taxRegistration:
         view.taxRegistration === null

@@ -136,6 +136,10 @@ import {
 } from '../application/ports/platform-order-alerts';
 import { MARKET_HOURS_SOURCE, type MarketHoursSource } from '../application/ports/market-hours';
 import {
+  REVIEW_ANSWER_POLICY,
+  type ReviewAnswerPolicy,
+} from '../application/ports/review-answer-policy';
+import {
   STORE_HOURS_LIMITS_POLICY,
   type StoreHoursLimitsPolicy,
 } from '../application/ports/store-hours-limits-policy';
@@ -143,6 +147,7 @@ import {
   STORE_HOURS_REPOSITORY,
   type StoreHoursRepository,
 } from '../application/ports/store-hours.repository';
+import { SettingsReviewAnswerPolicy } from './settings-review-answer-policy';
 import { SettingsStoreHoursLimits } from './settings-store-hours-limits';
 import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
 import { LATER_ORDER_METHODS } from '../application/ports/later-order-methods';
@@ -795,6 +800,12 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [MarketRegistry, SETTINGS_FACADE],
     useFactory: (markets: MarketRegistry, settings: SettingsFacade): StoreHoursLimitsPolicy =>
       new SettingsStoreHoursLimits(markets, settings),
+  },
+  {
+    provide: REVIEW_ANSWER_POLICY,
+    inject: [MarketRegistry, SETTINGS_FACADE],
+    useFactory: (markets: MarketRegistry, settings: SettingsFacade): ReviewAnswerPolicy =>
+      new SettingsReviewAnswerPolicy(markets, settings),
   },
   { provide: STORE_OPEN_ORDERS, useFactory: () => new LateBoundStoreOpenOrders() },
   { provide: LATER_ORDER_METHODS, useFactory: () => new LateBoundLaterOrderMethods() },

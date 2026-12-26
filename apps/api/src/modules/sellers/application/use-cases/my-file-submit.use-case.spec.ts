@@ -27,6 +27,7 @@ import {
   RecordingOutbox,
   TransactionalUnitOfWork,
 } from '../../../../../test/support/sellers-submit-fakes';
+import { configReviewAnswer } from '../../../../../test/support/review-answer-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -112,6 +113,14 @@ const FIXTURES = {
   },
 } as const;
 
+/** By when an application sent at START is answered: the end of Tuesday the 13th in both Markets. */
+const DUE = {
+  // 20:00 on a Thursday, after the cut-off: Monday and Tuesday.
+  AU: Temporal.Instant.from('2026-10-13T13:59:59Z'),
+  // 19:00 on a Thursday, after the cut-off: Saturday, Monday and Tuesday.
+  ZZ: Temporal.Instant.from('2026-10-13T14:59:59Z'),
+};
+
 const GENERAL = {
   storeName: 'Al Noor Grocer',
   businessName: 'Al Noor Pty Ltd',
@@ -191,6 +200,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const identifierIndex = new HmacIdentifierIndex(new Uint8Array(32).fill(9));
   const counterKeys = new HmacRateCounterKeys(new Uint8Array(32).fill(7));
   const documents = new FakeSellerDocuments();
+  const reviewAnswer = configReviewAnswer(markets);
   const common = { unitOfWork, counters, counterKeys, clock, revisions, outbox };
   const shared = { ...common, files, policy, cipher };
   const saveIdentifier = new MyFileSaveIdentifier(gate, {
@@ -206,6 +216,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   return {
     clock,
     documents,
+    reviewAnswer,
     changesRequests,
     noteCipher,
     ids,
@@ -265,6 +276,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       sealer,
       accessReader: access,
       documents,
+      reviewAnswer,
       ids,
       registerChecks,
       registerLookups,
@@ -346,6 +358,79 @@ afterAll(() => jest.restoreAllMocks());
 describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
   const fixture = FIXTURES[code];
 
+  describe('the time of the answer (ADR-0071 decision 5)', () => {
+    const submit = (t: Setup, s: ReturnType<typeof seller>) =>
+      t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
+    const waiting = async (t: Setup, s: ReturnType<typeof seller>) => {
+      const read = await t.read.execute(s.context, {});
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value.submission;
+    };
+
+    it('is shown to the seller, late only once it has passed, and does not move', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      await submit(t, s);
+      const promised = { revisionNo: 1, submittedAt: START, reviewDueAt: DUE[code] };
+      expect(await waiting(t, s)).toEqual({ ...promised, reviewLate: false });
+
+      t.clock.set(DUE[code]);
+      expect(await waiting(t, s)).toEqual({ ...promised, reviewLate: false });
+      t.clock.set(DUE[code].add({ seconds: 1 }));
+      expect(await waiting(t, s)).toEqual({ ...promised, reviewLate: true });
+    });
+
+    it('starts again with the next submission', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      await submit(t, s);
+      expect((await t.withdraw.execute(s.context, {})).ok).toBe(true);
+      expect(await waiting(t, s)).toBeNull();
+
+      t.clock.set(START.add({ hours: 7 * 24 }));
+      expect((await submit(t, s)).ok).toBe(true);
+
+      expect(await waiting(t, s)).toMatchObject({
+        revisionNo: 2,
+        reviewDueAt: DUE[code].add({ hours: 7 * 24 }),
+        reviewLate: false,
+      });
+    });
+
+    it.each([
+      ['cannot be read', () => Promise.reject(new Error('settings are down'))],
+      ['is missing', () => Promise.resolve(null)],
+    ])('is not promised when the rule %s, and the submission succeeds', async (_name, ruleOf) => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      jest.spyOn(t.reviewAnswer, 'ruleOf').mockImplementation(ruleOf);
+
+      expect((await submit(t, s)).ok).toBe(true);
+
+      expect(await waiting(t, s)).toMatchObject({ reviewDueAt: null, reviewLate: false });
+      expect(logSpies.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: 'sellers.my-file-submit.no-answer-time',
+          reason: 'rule-unavailable',
+        }),
+      );
+    });
+
+    it('is not promised after the last holiday the Market knows', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      t.clock.set(Temporal.Instant.from('2030-03-04T01:00:00Z'));
+
+      expect((await submit(t, s)).ok).toBe(true);
+
+      expect(await waiting(t, s)).toMatchObject({ reviewDueAt: null });
+    });
+  });
+
   describe('the submission', () => {
     it('creates the pending revision, holds the slug and appends the event at the new version', async () => {
       const t = setUp(code);
@@ -375,6 +460,7 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
         serviceAreaCode: 'test-area',
         createdAt: START,
         statusChangedAt: START,
+        reviewDueAt: DUE[code],
       });
       // The pickup postcode the real-time carrier quotes from is the only clear address field.
       expect(revision!.operatingPostcode).toBe(code === 'AU' ? '4000' : '1000001');
@@ -1531,7 +1617,12 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       await t.submit.execute(s.context, { agreed: AGREED, origin: ORIGIN });
       const waiting = await t.read.execute(s.context, {});
       expect(waiting.ok && waiting.value.status).toBe('awaiting-review');
-      expect(waiting.ok && waiting.value.submission).toEqual({ revisionNo: 1, submittedAt: START });
+      expect(waiting.ok && waiting.value.submission).toEqual({
+        revisionNo: 1,
+        submittedAt: START,
+        reviewDueAt: DUE[code],
+        reviewLate: false,
+      });
       expect(
         waiting.ok && waiting.value.onboardingSteps.every((step) => step.state === 'done'),
       ).toBe(true);

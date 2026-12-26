@@ -145,15 +145,16 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
     seconds: number,
     kind: 'onboarding' | 'identity-change' = 'onboarding',
     marketCode: string = code,
+    dueSeconds: number | null = null,
   ): Promise<string> {
     const id = ids.next<'BusinessFileRevision'>();
     await owner.query(
       `INSERT INTO sellers.business_file_revisions
         (id, market_id, tenant_id, seller_id, kind, revision_no, status, author_kind, author_account_id,
          content_ciphertext, content_schema_version, content_hash, operating_timezone, service_area_code,
-         register_outcome, register_mismatches, created_at, status_changed_at)
+         register_outcome, register_mismatches, created_at, status_changed_at, review_due_at)
        VALUES ($1, $2, $3, $4, $5, 1, 'pending', 'seller', $6, $7, 1, $8, 'Australia/Brisbane', 'open',
-               'not-performed', '{}', $9, $9)`,
+               'not-performed', '{}', $9, $9, $10)`,
       [
         id,
         marketCode,
@@ -164,6 +165,7 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
         envelope(80),
         `hmac-sha256:${'1'.padStart(64, '0')}`,
         at(seconds).toString(),
+        dueSeconds === null ? null : at(dueSeconds).toString(),
       ],
     );
     return id;
@@ -250,6 +252,34 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
       expect(changes[0]!.pending!.revisionId).toBe(revisionB);
       expect(idsOf(first)).toEqual([a, b]);
       expect(idsOf(second)).toEqual([c]);
+    });
+
+    it('puts the one to be answered soonest first in the super list, and one without a time before it', async () => {
+      const [later, sooner, tied, none, older] = [
+        await newFile(1),
+        await newFile(2),
+        await newFile(3),
+        await newFile(4),
+        await newFile(5),
+      ];
+      // `sooner` was sent last: an admin made the time shorter meanwhile.
+      await pending(later, 10, 'onboarding', code, 500);
+      await pending(sooner, 40, 'onboarding', code, 300);
+      await pending(tied, 20, 'onboarding', code, 500);
+      await pending(none, 50);
+      await pending(older, 5);
+      const inOrder = (direction: 'asc' | 'desc') =>
+        read(() => list.awaitingReview(market, q({ order: { key: 'queue', direction } })));
+
+      const soonest = await inOrder('asc');
+
+      expect(idsOf(soonest)).toEqual([older, none, sooner, later, tied]);
+      expect(soonest.map((row) => row.pending!.reviewDueAt?.toString() ?? null)).toEqual(
+        [null, null, 300, 500, 500].map((due) => (due === null ? null : at(due).toString())),
+      );
+      expect(idsOf(await inOrder('desc'))).toEqual([tied, later, sooner, none, older]);
+      const page = await read(() => list.all(market, q()));
+      expect(page.find((row) => row.sellerId === sooner)!.pending!.reviewDueAt).toEqual(at(300));
     });
 
     it('never lists a submission of another Market', async () => {

@@ -1015,6 +1015,32 @@ C
 }
 `;
 
+exports[`store.application-receipt:answer-by is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "cbe195337184c548c26cd32c6dc1e6fd030778673045b87cd0c7aaf5d0807c16",
+  "subject": "We have your Mondapac seller application",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We have your application
+
+Thank you for submitting your seller application. We got your business and shop details on 25 December 2026 at 11:00 am AEST. We'll review them and email you when there's a decision. We'll answer by Wednesday 30 December (AEST).
+
+You don't need to do anything until then. If you change your details while you wait, your submission is withdrawn and you'll need to submit again. Your details stay saved.
+
+View your application (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`store.application-receipt:no-page is what the seller got before, byte by byte 1`] = `
 {
   "htmlSha256": "f6cb4552984d89db4b7667d9a57e5fbc9cf98d7473b194193c1bae27f4db0f6c",

@@ -589,7 +589,7 @@ export function SellersList({
   const page = answer?.page ?? query.page;
   const start = (page - 1) * pageSize;
   const sortKind =
-    query.sort === 'name' ? 'name' : query.view === 'awaiting-review' ? 'oldest' : 'newest';
+    query.sort === 'name' ? 'name' : query.view === 'awaiting-review' ? 'due' : 'newest';
   const sortOrder = t(
     `sort.${sortKind}.${query.direction === defaultDirection(query.sort, query.view) ? 'first' : 'second'}`,
   );

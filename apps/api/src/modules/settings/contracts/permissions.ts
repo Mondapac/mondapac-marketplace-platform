@@ -250,8 +250,8 @@ export const SETTINGS_SELLER_SIGN_UP_VIEW = definePermission('settings', {
 });
 
 /**
- * Open or close seller sign-up. Protected: opening it lets anyone create a seller account, closing
- * it stops every new seller. Every change needs a fresh two-step code
+ * Open or close seller sign-up and set the days to answer an application. Protected: opening it lets
+ * anyone create a seller account, closing it stops every new seller. Every change needs a fresh two-step code
  * (`settings.seller-sign-up.change`), is audited and reviewed where the Market reviews the area.
  */
 export const SETTINGS_SELLER_SIGN_UP_MANAGE = definePermission('settings', {

@@ -308,6 +308,20 @@ class SubmissionBody {
   submittedAt!: string;
 }
 
+class WaitingSubmissionBody extends SubmissionBody {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'ISO 8601 instant (UTC) by which the application is answered: the end of the last business ' +
+      'day, set at submission. Null when no time was promised.',
+  })
+  reviewDueAt!: string | null;
+
+  @ApiProperty({ description: 'That time has passed and the application still waits.' })
+  reviewLate!: boolean;
+}
+
 class WithdrawalBody {
   @ApiProperty({ enum: WITHDRAW_CAUSES })
   cause!: string;
@@ -490,8 +504,8 @@ export class MyFileBody {
   })
   onboardingSteps!: readonly OnboardingStepBody[];
 
-  @ApiProperty({ type: () => SubmissionBody, nullable: true })
-  submission!: SubmissionBody | null;
+  @ApiProperty({ type: () => WaitingSubmissionBody, nullable: true })
+  submission!: WaitingSubmissionBody | null;
 
   @ApiProperty({
     type: () => WithdrawalBody,

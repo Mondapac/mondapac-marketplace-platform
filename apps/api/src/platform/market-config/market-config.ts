@@ -1390,6 +1390,22 @@ const specialDayCalendarSchema = z
   });
 
 /**
+ * When reviewers answer a seller's application (ADR-0071 decision 5), on the clock of the Market.
+ * The holidays are those of `specialDayCalendar` for the Market's own zone.
+ */
+const reviewAnswerSchema = z.strictObject({
+  /** Business days, the day of submission not counted; the start of the admin setting. */
+  days: z.number().int().min(1).max(10),
+  /** The days of the week reviewers work, ISO numbers: 1 is Monday. */
+  weekdays: z
+    .array(z.number().int().min(1).max(7))
+    .min(1)
+    .refine((days) => new Set(days).size === days.length, 'weekdays must not repeat'),
+  /** On a business day, an application sent at this time or later counts as sent the next day. */
+  cutOff: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time as HH:MM'),
+});
+
+/**
  * The `sellers` section of a Market file. It starts with what slice 2 (complete details) needs;
  * later slices add the rest of design 4.1 here, each with its own readiness gate (ADR-0013).
  */
@@ -1425,6 +1441,8 @@ const sellersSchema = z
     storeHours: storeHoursLimitsSchema,
     /** Required, possibly empty: a Market without a checked calendar says so. */
     specialDayCalendar: specialDayCalendarSchema,
+    /** Required: a Market never defaults the time in which it answers an application. */
+    reviewAnswer: reviewAnswerSchema,
   })
   .superRefine((sellers, context) => {
     const known = new Set<string>();

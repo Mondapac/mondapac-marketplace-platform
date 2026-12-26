@@ -278,6 +278,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
         operatingPostcode: '4109',
         agreement: TEST_AGREEMENT,
+        reviewDueAt: null,
         now: START,
       }),
       sealed.value,

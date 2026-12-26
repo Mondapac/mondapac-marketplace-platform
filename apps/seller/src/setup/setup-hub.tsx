@@ -5,6 +5,7 @@ import { CERTIFICATES_PATH } from '../certificates/types.ts';
 import { ButtonLink } from './button-link.tsx';
 import { SetupHeading } from './heading-focus.tsx';
 import { currentStep, leftIn, SETUP_STEPS, stepHref, stepNumber } from './steps.ts';
+import { placeOfZone } from './store-time.ts';
 import { RefreshOnFocus } from './refresh-on-focus.tsx';
 import { WithdrawSubmission } from './withdraw-submission.tsx';
 import type { MyFile } from './types.ts';
@@ -173,6 +174,22 @@ export function SetupHub({
       ...(style === 'dateTime' ? { timeStyle: 'short' as const } : {}),
       ...(zone === undefined ? {} : { timeZone: zone }),
     });
+  // The day in the seller's own zone, which is named (ADR-0071 decision 5.2).
+  const dueAt = file.submission?.reviewDueAt ?? null;
+  const answer =
+    dueAt === null || zone === undefined
+      ? null
+      : file.submission?.reviewLate === true
+        ? t('account.answer-late')
+        : t('account.answer-by', {
+            day: format.dateTime(new Date(dueAt), {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              timeZone: zone,
+            }),
+            place: placeOfZone(zone),
+          });
   const withdrawal = file.latestWithdrawal;
   return (
     <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
@@ -201,9 +218,12 @@ export function SetupHub({
         </Card>
       ) : null}
       {waiting && file.submission !== null ? (
-        <p className="text-sm text-fg-muted">
-          {t('account.submitted-on', { dateTime: when(file.submission.submittedAt, 'dateTime') })}
-        </p>
+        <div className="flex flex-col gap-1">
+          {answer === null ? null : <p className="font-medium text-fg">{answer}</p>}
+          <p className="text-sm text-fg-muted">
+            {t('account.submitted-on', { dateTime: when(file.submission.submittedAt, 'dateTime') })}
+          </p>
+        </div>
       ) : null}
       {!waiting && withdrawal !== null ? (
         <Banner tone="info">

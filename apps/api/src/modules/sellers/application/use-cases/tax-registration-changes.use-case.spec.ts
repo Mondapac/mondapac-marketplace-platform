@@ -221,6 +221,7 @@ function setUp(code: 'AU' | 'ZZ') {
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
       operatingPostcode: '4109',
       agreement: TEST_AGREEMENT,
+      reviewDueAt: null,
       now: NOW,
     });
     await revisions.add(market, pending, sealed.value);

@@ -1,7 +1,7 @@
 import { ok, type CallContext, type Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SETTINGS_SELLER_SIGN_UP_VIEW } from '../../contracts/permissions';
-import { acceptedValue, findDefinition, SELLER_SIGN_UP_CODE } from '../../domain/definitions';
+import { acceptedValue, findDefinition, SELLER_SIGN_UP_CODES } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
 import {
   viewSettings,
@@ -10,7 +10,10 @@ import {
   type SettingView,
 } from '../settings-flow';
 
-/** `settings.view-seller-sign-up-setting`: an admin reads whether the Market takes new sellers. */
+/**
+ * `settings.view-seller-sign-up-setting`: an admin reads whether the Market takes new sellers and
+ * within how many business days it answers an application.
+ */
 export class ViewSellerSignUpSetting extends UseCase<
   Record<string, never>,
   readonly SettingView[],
@@ -35,18 +38,17 @@ export class ViewSellerSignUpSetting extends UseCase<
     const read = await viewSettings(
       this.deps,
       context,
-      [SELLER_SIGN_UP_CODE],
+      SELLER_SIGN_UP_CODES,
       this.defaultOf(context),
     );
     if (!read.ok) return read;
-    // A stored value the definition does not allow is enforced as closed: show that, so an admin can
-    // save over it.
-    const definition = findDefinition(SELLER_SIGN_UP_CODE)!;
+    // A stored value the definition does not allow is never acted on: show the safe one, so an
+    // admin can save over it.
     return ok(
-      read.value.map((row) => ({
-        ...row,
-        value: acceptedValue(definition, row.value) ?? definition.safeValue,
-      })),
+      read.value.map((row) => {
+        const definition = findDefinition(row.code)!;
+        return { ...row, value: acceptedValue(definition, row.value) ?? definition.safeValue };
+      }),
     );
   }
 }

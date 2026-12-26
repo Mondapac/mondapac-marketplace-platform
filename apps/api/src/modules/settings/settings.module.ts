@@ -82,10 +82,12 @@ import { SettingsFacadeImplementation } from './presentation/settings.facade';
 import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-acceptance-settings.use-case';
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
+import { ReadSellerAnswerDays } from './application/use-cases/read-seller-answer-days.use-case';
 import { ReadStoreHoursLimits } from './application/use-cases/read-store-hours-limits.use-case';
 import {
   SettingsSellerSignUpSwitch,
   sellerSignUpDefaultOf,
+  type AnswerDaysAtStart,
   type SignUpOpenAtStart,
 } from './application/seller-sign-up-switch';
 import { storeHoursDefaultOf } from './application/store-hours-defaults';
@@ -168,6 +170,12 @@ import {
 } from './presentation/settings.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: SettingsDependencies) => U;
+
+/** `sellers.reviewAnswer.days` of the Market's config. */
+const answerDaysAtStart =
+  (markets: MarketRegistry): AnswerDaysAtStart =>
+  (market) =>
+    markets.get(market.marketId).sellers?.reviewAnswer.days;
 
 /** `identity.sellerSignUp.open` of the Market's config; a Market without it starts closed. */
 const signUpOpenAtStart =
@@ -301,7 +309,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       provide: type,
       inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
       useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
-        new type(gate, dependenciesOf(values), sellerSignUpDefaultOf(signUpOpenAtStart(markets))),
+        new type(
+          gate,
+          dependenciesOf(values),
+          sellerSignUpDefaultOf(signUpOpenAtStart(markets), answerDaysAtStart(markets)),
+        ),
     })),
     // The platform port identity asks, bound by SellerSignUpSwitchModule.register.
     {
@@ -329,6 +341,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ),
       }),
     ),
+    {
+      provide: ReadSellerAnswerDays,
+      inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, markets: MarketRegistry, ...values: unknown[]) =>
+        new ReadSellerAnswerDays(gate, dependenciesOf(values), answerDaysAtStart(markets)),
+    },
     {
       provide: ReadStoreHoursLimits,
       inject: [USE_CASE_GATE, MarketRegistry, ...PORTS.map(([, token]) => token)],
@@ -685,6 +703,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadOrderAlertsSystem,
         ReadStoreHoursLimits,
         ReadSignInMethods,
+        ReadSellerAnswerDays,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -705,6 +724,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         orderAlertsSystem: ReadOrderAlertsSystem,
         storeHoursLimits: ReadStoreHoursLimits,
         signInMethods: ReadSignInMethods,
+        sellerAnswerDays: ReadSellerAnswerDays,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -725,6 +745,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           orderAlertsSystem,
           storeHoursLimits,
           signInMethods,
+          sellerAnswerDays,
         ),
     },
   ],

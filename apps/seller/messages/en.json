@@ -1173,6 +1173,8 @@
       },
       "steps": "Steps",
       "submitted-on": "Sent on {dateTime}",
+      "answer-by": "We'll answer by {day} ({place} time).",
+      "answer-late": "This is taking longer than we said. We're sorry.",
       "withdrawn": "Your application was withdrawn on {date} because Mondapac edited your details. Send it again when you're ready.",
       "withdrawn-self": "You withdrew your application on {date}. Send it again when you're ready.",
       "submit-done": "Sent",

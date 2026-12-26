@@ -35,8 +35,8 @@ export const aiAccessEnabledMail = (edited: EditedMailTexts): EnglishMail =>
 
 /**
  * The receipt once an application is really submitted (seller sign-up journey, PR 0.1). It holds no value
- * of the seller's file: no name, no store, no business number, no phone, no address. It promises no
- * answer time yet: that comes with the review deadline of the same plan.
+ * of the seller's file: no name, no store, no business number, no phone, no address. It says by when we
+ * answer only when the application holds a due time (ADR-0071 decision 5).
  */
 export const applicationReceiptMail = (
   facts: {
@@ -44,6 +44,8 @@ export const applicationReceiptMail = (
     readonly resubmission: boolean;
     /** When it was submitted, written out in the seller's own zone. */
     readonly submittedAt: string;
+    /** The day by which it is answered, in the same zone; null when no time is promised. */
+    readonly answerBy: string | null;
     /** The seller panel's sign-in page; without one the mail has no button. */
     readonly signInPage: string | null;
   },
@@ -52,7 +54,11 @@ export const applicationReceiptMail = (
   englishMail(
     'sellers.application-receipt',
     facts.resubmission ? 'again' : 'first',
-    { submittedAt: facts.submittedAt, signInPage: facts.signInPage ?? '' },
+    {
+      submittedAt: facts.submittedAt,
+      answerBy: facts.answerBy ?? '',
+      signInPage: facts.signInPage ?? '',
+    },
     edited,
   );
 

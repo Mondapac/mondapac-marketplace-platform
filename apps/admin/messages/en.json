@@ -2246,9 +2246,9 @@
           "queue": "List order",
           "name": "Store name"
         },
-        "oldest": {
-          "first": "Oldest first",
-          "second": "Newest first"
+        "due": {
+          "first": "Answer due soonest first",
+          "second": "Answer due latest first"
         },
         "newest": {
           "first": "Newest first",
@@ -10699,7 +10699,7 @@
         "refund-limits": "Seller refund caps,refund cap",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
-        "seller-sign-up": "Registration,register,new sellers,open,closed,sign up",
+        "seller-sign-up": "Registration,register,new sellers,open,closed,sign up,application,answer,review time,business days",
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
@@ -10728,7 +10728,7 @@
         "service-areas": "Names customers and sellers see for each area",
         "lists": "Page numbers or previous and next in lists",
         "business-details": "The company's legal name, trading name, ABN and address, used by the footer, search engines and emails",
-        "seller-sign-up": "Whether new sellers can create an account themselves",
+        "seller-sign-up": "Whether new sellers can create an account themselves, and how soon you answer an application",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
         "tax-rates": "The tax rates in force, and the ones that start later",
@@ -17302,7 +17302,7 @@
           "change": "change the business details"
         },
         "seller-sign-up": {
-          "change": "open or close seller sign-up"
+          "change": "change the seller sign-up settings"
         }
       },
       "assistant": {
@@ -26967,7 +26967,6 @@
     "intro": "Sellers who already have an account are not affected.",
     "review-section": "Review",
     "version-defaults": "Not changed yet. The default is in force.",
-    "version": "Version {version}",
     "saved": "Saved.",
     "label": "Accept new sellers",
     "help": "When closed, the Sell page and the seller panel say you are not taking new sellers, and nobody can create a seller account there. Team invitations keep working. Changing this asks for your two-step code.",
@@ -26981,6 +26980,14 @@
       "throttled": "Too many attempts. Wait a moment and try again.",
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again."
+    },
+    "changed-before": "Changed by an admin.",
+    "answer-days": {
+      "section": "Applications",
+      "intro": "A new number counts for applications sent from now on. One that waits keeps the day the seller was told.",
+      "label": "Business days to answer an application",
+      "help": "Sellers are told this day when they send their application. Business days leave out weekends and public holidays. The day it was sent does not count. From {min} to {max}.",
+      "invalid": "Enter a whole number from {min} to {max}."
     }
   },
   "variants": {
@@ -32481,11 +32488,12 @@
       },
       "settings-seller-sign-up": {
         "title": "Seller sign-up",
-        "about": "Whether people can create a seller account themselves. When it is closed, the Sell page and the seller panel say so, and the server refuses new accounts.",
+        "about": "Whether people can create a seller account themselves. When it is closed, the Sell page and the seller panel say so, and the server refuses new accounts. It also sets within how many business days an application is answered.",
         "good": [
           "Sellers who already have an account sign in, confirm their email and finish their application as before.",
           "Invitations to a store's team keep working.",
           "Saving asks for your two-step code.",
+          "The queue of applications puts the one to be answered soonest first. A day that has passed never approves anything.",
           "A change is in force at once and is kept in the audit log."
         ],
         "related": []

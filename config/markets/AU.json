@@ -511,6 +511,7 @@
       "closedDaysMax": 30,
       "pickupDaysAheadMax": 7
     },
+    "reviewAnswer": { "days": 2, "weekdays": [1, 2, 3, 4, 5], "cutOff": "17:00" },
     "specialDayCalendar": {
       "holidays": [
         {

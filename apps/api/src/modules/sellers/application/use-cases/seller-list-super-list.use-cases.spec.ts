@@ -176,6 +176,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       kind,
       revisionNo: 1,
       submittedAt: START.add({ seconds }),
+      reviewDueAt: null,
     });
 
     const ask = async (input: unknown, context: CallContext = admin()) => {

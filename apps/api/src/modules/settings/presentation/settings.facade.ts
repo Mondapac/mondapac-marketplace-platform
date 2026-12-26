@@ -29,6 +29,7 @@ import {
   SIGN_IN_METHODS_SAFE,
   type ReadSignInMethods,
 } from '../application/use-cases/read-sign-in-methods.use-case';
+import type { ReadSellerAnswerDays } from '../application/use-cases/read-seller-answer-days.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
@@ -54,7 +55,18 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readOrderAlertsSystem?: ReadOrderAlertsSystem,
     private readonly readStoreHoursLimits?: ReadStoreHoursLimits,
     private readonly readSignInMethods?: ReadSignInMethods,
+    private readonly readSellerAnswerDays?: ReadSellerAnswerDays,
   ) {}
+
+  async sellerAnswerDays(context: CallContext) {
+    try {
+      const answer = await this.readSellerAnswerDays?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Null below.
+    }
+    return null;
+  }
 
   async signInMethods(context: CallContext) {
     try {

@@ -267,6 +267,8 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-alerts-later-seconds',
   'order-alerts-silence-minutes',
   'admin-alerts-rings',
+  // Seller sign-up journey PR 2.4a.
+  'seller-application-answer-days',
 ] as const;
 
 /** An admin changed a Market setting. */

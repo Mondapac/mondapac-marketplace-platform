@@ -22,6 +22,30 @@ const body = (value: string, version: number, reviewed = false) => ({
     { code: 'seller-sign-up', value, version, updatedAt: null, review: { reviewed, risk: 'high' } },
   ],
 });
+const daysRow = (value: string, version: number) => ({
+  code: 'seller-application-answer-days',
+  value,
+  version,
+  updatedAt: null,
+  review: { reviewed: false, risk: 'standard' },
+});
+const withDays = (value: string, version: number, days: string, daysVersion: number) => ({
+  settings: [...body(value, version).settings, daysRow(days, daysVersion)],
+});
+const mountDays = (canManage = true) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <SellerSignUpPanel
+        initial={sellerSignUpAnswerOf(withDays('on', 3, '2', 1))!}
+        canManage={canManage}
+        csrfToken="csrf"
+      />
+    </NextIntlClientProvider>,
+  );
+const days = () =>
+  screen.getByRole<HTMLInputElement>('textbox', {
+    name: 'Business days to answer an application',
+  });
 const mount = (value = 'off', version = 0, canManage = true, reviewed = false) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -43,11 +67,26 @@ describe('sellerSignUpAnswerOf', () => {
     expect(sellerSignUpAnswerOf(body('on', 2))).toEqual({
       open: true,
       version: 2,
+      answerDays: null,
       reviewed: false,
     });
     for (const bad of [null, {}, { settings: [] }, body('yes', 1)]) {
       expect(sellerSignUpAnswerOf(bad)).toBeNull();
     }
+  });
+
+  it('keeps what an answer over a saved one does not name', () => {
+    const before = sellerSignUpAnswerOf(withDays('on', 2, '2', 0))!;
+    expect(sellerSignUpAnswerOf({ settings: [daysRow('5', 1)] }, before)).toEqual({
+      open: true,
+      version: 2,
+      answerDays: { value: '5', version: 1 },
+      reviewed: false,
+    });
+    expect(sellerSignUpAnswerOf(body('off', 3), before)).toMatchObject({
+      open: false,
+      answerDays: { value: '2', version: 0 },
+    });
   });
 });
 
@@ -65,7 +104,7 @@ describe('SellerSignUpPanel', () => {
     fireEvent.click(toggle());
     expect(guarded).not.toHaveBeenCalled();
     save();
-    await waitFor(() => expect(screen.getByText('Version 1')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Changed by an admin.')).toBeTruthy());
     expect(guarded).toHaveBeenCalledWith(
       'PUT',
       PATH,
@@ -112,5 +151,62 @@ describe('SellerSignUpPanel', () => {
     fireEvent.click(toggle());
     save();
     await waitFor(() => expect(call).toHaveBeenCalledWith('GET', PATH));
+  });
+});
+
+describe('Business days to answer an application', () => {
+  it('is left out when the API does not name it, and read-only without the manage key', () => {
+    mount();
+    expect(screen.queryByText('Business days to answer an application')).toBeNull();
+    cleanup();
+    mountDays(false);
+    expect(days().value).toBe('2');
+    expect(days().disabled).toBe(true);
+  });
+
+  it('saves a new number alone, from its own version', async () => {
+    guarded.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { settings: [daysRow('5', 2)] },
+    });
+    mountDays();
+    fireEvent.change(days(), { target: { value: ' 05 ' } });
+    save();
+    await waitFor(() => expect(days().value).toBe('5'));
+    expect(guarded).toHaveBeenCalledWith(
+      'PUT',
+      PATH,
+      { changes: [{ code: 'seller-application-answer-days', value: '5', expectedVersion: 1 }] },
+      'csrf',
+    );
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('saves both settings in one call, each from its own version', async () => {
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: withDays('off', 4, '3', 2) });
+    mountDays();
+    fireEvent.click(toggle());
+    fireEvent.change(days(), { target: { value: '3' } });
+    save();
+    await waitFor(() => expect(guarded).toHaveBeenCalledTimes(1));
+    expect(guarded.mock.calls[0]![2]).toEqual({
+      changes: [
+        { code: 'seller-sign-up', value: 'off', expectedVersion: 3 },
+        { code: 'seller-application-answer-days', value: '3', expectedVersion: 1 },
+      ],
+    });
+  });
+
+  it('refuses a number outside 1 to 10 before it is sent', () => {
+    mountDays();
+    for (const wrong of ['0', '11', '', '2.', 'x']) {
+      fireEvent.change(days(), { target: { value: wrong } });
+      save();
+      expect(days().getAttribute('aria-invalid')).toBe('true');
+    }
+    expect(screen.getAllByText(/Enter a whole number from 1 to 10\./).length).toBeGreaterThan(0);
+    expect(guarded).not.toHaveBeenCalled();
   });
 });

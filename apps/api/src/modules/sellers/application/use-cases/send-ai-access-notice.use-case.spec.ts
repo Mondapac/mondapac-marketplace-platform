@@ -59,6 +59,7 @@ function setUp(options: { enabled: boolean | null; address: string | null; handl
       sender: () => ({ address: 'no-reply@example.test', name: 'Mondapac' }),
       signInPage: () => null,
       dateTime: () => '',
+      day: () => '',
     },
   });
   return { useCase, sent, ids };

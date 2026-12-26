@@ -5,7 +5,8 @@ import { isStateTab, type ListTab } from './seller-list';
 // menu and the export. Pure rules; no Market, no I/O.
 
 /**
- * `queue` is the tab's own order: awaiting review by submission (oldest first), incomplete by the
+ * `queue` is the tab's own order: awaiting review by when the seller is answered at the latest (soonest
+ * first, one without such a time before them all, then by submission), incomplete by the
  * latest change (newest first), changes needed, all and the state tabs by the seller id (a UUID v7, so newest
  * first). `name` is the store-name key (A to Z), on the tabs read from the seller files only. The
  * seller id breaks every tie, in the same direction.

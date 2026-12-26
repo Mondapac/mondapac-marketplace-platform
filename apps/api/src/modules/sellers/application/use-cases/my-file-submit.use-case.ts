@@ -27,6 +27,7 @@ import {
   type RegisterSnapshot,
   type SubmissionSnapshot,
 } from '../../domain/business-file-revision';
+import { reviewDueAt, type ReviewAnswerRule } from '../../domain/review-due-time';
 import { submitLimitsWith, SUBMIT_LIMITS } from '../../domain/rate-limits';
 import { blocksSubmit, registerStateOf, type RegisterCheck } from '../../domain/register-check';
 import type { Sealed, SealedField } from '../../domain/sealed';
@@ -47,6 +48,7 @@ import type { DraftConflict, FileNotFound } from '../draft/draft-view';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { BusinessIdentifierSchemes } from '../ports/business-identifier-scheme';
 import type { ChangesRequestRepository } from '../ports/changes-request.repository';
+import type { ReviewAnswerPolicy } from '../ports/review-answer-policy';
 import type { RevisionContentSealer, SealedRevision } from '../ports/revision-content-sealer';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
@@ -138,6 +140,7 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
   readonly sealer: RevisionContentSealer;
   readonly accessReader: SellerAccessReader;
   readonly documents: SellerDocuments;
+  readonly reviewAnswer: ReviewAnswerPolicy;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -167,7 +170,9 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
  * 5. a definite negative of the register refuses (AC 31); a value with no current result is
  *    asked of the register under the same quotas as a save (AC 32: an unavailable answer does
  *    not block);
- * 6. the content is assembled from the decrypted draft and sealed, outside any unit;
+ * 6. the content is assembled from the decrypted draft and sealed, outside any unit, and the rule
+ *    of the answer time is read (ADR-0071 decision 5): without it the revision holds no due time, and
+ *    the submission still succeeds;
  * 7. one read-write unit writes the submission: it first takes the Market's area-set lock shared
  *    and reads the area again (ADR-0060 decision 7: after an area change committed since step 4,
  *    a postcode now outside every open area answers `address.outside-service-area`, one now in
@@ -454,6 +459,8 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       }
     }
 
+    const answerRule = await this.answerRuleOf(context);
+
     if (access === 'rejected') {
       let outcome;
       try {
@@ -475,7 +482,35 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       plan,
       reusedCheckedAt,
       agreement: agreed.value,
+      answerRule,
     });
+  }
+
+  /** The rule of the answer time, or null: nothing about it may stop a submission. */
+  private async answerRuleOf(context: CallContext): Promise<ReviewAnswerRule | null> {
+    try {
+      return await this.deps.reviewAnswer.ruleOf(context);
+    } catch {
+      return null;
+    }
+  }
+
+  /** When the application is answered at the latest; null, with a log line, when none is promised. */
+  private dueAtOf(
+    context: CallContext,
+    rule: ReviewAnswerRule | null,
+    now: Temporal.Instant,
+  ): Temporal.Instant | null {
+    const dueAt = rule === null ? null : reviewDueAt(now, rule);
+    if (dueAt === null) {
+      this.#logger.warn({
+        msg: 'sellers.my-file-submit.no-answer-time',
+        reason: rule === null ? 'rule-unavailable' : 'calendar-ends',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
+    return dueAt;
   }
 
   /**
@@ -535,6 +570,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       /** The `checkedAt` of the stored row judged reusable for an unchanged draft, or null. */
       readonly reusedCheckedAt: Temporal.Instant | null;
       readonly agreement: SubmissionAgreement;
+      readonly answerRule: ReviewAnswerRule | null;
     },
   ): Promise<Result<MyFileSubmitted, MyFileSubmitFailure>> {
     const { market } = context;
@@ -613,6 +649,7 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
         register,
         operatingPostcode: judged.postcode,
         agreement: judged.agreement,
+        reviewDueAt: this.dueAtOf(context, judged.answerRule, now),
         now,
       });
       const added = await revisions.add(market, revision, judged.sealed);

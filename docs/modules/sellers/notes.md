@@ -435,3 +435,24 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **`claimWords`** in the form descriptors is a hint for the page. The slug save and the reviewer's flag decide.
 - **Deploy:** the migration, API and worker, then the seller panel: an older API refuses `expectedVersion` as an unknown
   field. Rolling the panel back is safe.
+
+## By when an application is answered (ADR-0071 decision 5; seller sign-up PR 2.4a, 2026-12-26)
+
+- **The rule** is `domain/review-due-time.ts`: N business days in the Market's zone. The day of the submission does not
+  count, and a submission from the cut-off on, on a business day, counts as one of the next calendar day. The due time is
+  23:59:59 local time of the last day, so daylight saving never shifts the day.
+- **Where the parts come from.** N is the admin setting `seller-application-answer-days` (1 to 10; Settings > Sellers >
+  Seller sign-up), whose start value is `sellers.reviewAnswer.days` of the Market configuration. Weekdays and cut-off come from
+  `sellers.reviewAnswer`, holidays from the Market's holiday list, all in configuration.
+- **Stored once** as `review_due_at` of the revision, at submit. Nothing moves it: not a new setting, not a new holiday.
+  A withdrawal, a request for changes or a decision ends it with the revision, and the next submission gets its own.
+- **No promise when it cannot be kept.** When the setting cannot be read, or the count runs past the last holiday on the
+  list, the submission succeeds with NULL and the log says `sellers.my-file-submit.no-answer-time`. Then no page and no mail
+  names a day. **Add the holidays of the next year before the list ends**, or promises stop by themselves.
+- **Shown** on the seller's home and in the receipt mail, in the zone of the store, which is named. The mail leaves the day
+  out if it is already past when the mail is sent. Late is decided on the server's clock.
+- **The admin queue** of the super list sorts by the due time: soonest first with "no due time" at the top, because those
+  are the oldest. The older cursor list keeps the order of submission.
+- **A missed due time decides nothing.** The reminder to the reviewers (decision 5.4) is
+  `FE-20261226-seller-answer-overdue-reminder`; the due time on the review page is PR 2.4b.
+- **Deploy:** the migration, API and worker, then the panels. Each panel also works with an older API.

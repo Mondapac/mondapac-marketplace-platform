@@ -41,7 +41,14 @@ export interface MyFile {
    * whose rejected seller reads `changes-needed` while it may.
    */
   readonly mayApplyAgain?: boolean | null;
-  readonly submission: { readonly revisionNo: number; readonly submittedAt: string } | null;
+  readonly submission: {
+    readonly revisionNo: number;
+    readonly submittedAt: string;
+    /** By when it is answered; null when no time was promised. Left out by an older API, as `reviewLate`. */
+    readonly reviewDueAt?: string | null;
+    /** That time has passed, on the server's clock. */
+    readonly reviewLate?: boolean;
+  } | null;
   readonly latestWithdrawal: {
     readonly cause: string;
     readonly byKind: string;

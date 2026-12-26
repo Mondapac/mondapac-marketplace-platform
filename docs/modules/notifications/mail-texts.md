@@ -102,6 +102,7 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
   store may offer, what Write with AI is, what it is given and how to have it switched off. Locked (`safety`):
   the seller decides about the text of Write with AI and checks its claims.
 - `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
+  The promise itself is the locked optional part `answer-by`: code fills in the day, and it is left out without a due time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.

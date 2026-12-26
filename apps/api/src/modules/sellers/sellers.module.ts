@@ -251,6 +251,7 @@ import { ViewOfferReviewFlagsUseCase } from './application/use-cases/view-offer-
 import { SellerOfferReviewFlagsController } from './presentation/offer-review-flags.controller';
 import { SettingsModule } from '../settings';
 import { MARKET_HOURS_SOURCE } from './application/ports/market-hours';
+import { REVIEW_ANSWER_POLICY } from './application/ports/review-answer-policy';
 import { STORE_HOURS_LIMITS_POLICY } from './application/ports/store-hours-limits-policy';
 import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.repository';
 import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
@@ -526,6 +527,7 @@ const PORT = {
   platformOrderAlerts: PLATFORM_ORDER_ALERTS,
   storeHours: STORE_HOURS_REPOSITORY,
   storeHoursLimits: STORE_HOURS_LIMITS_POLICY,
+  reviewAnswer: REVIEW_ANSWER_POLICY,
   marketHours: MARKET_HOURS_SOURCE,
   openOrders: STORE_OPEN_ORDERS,
   laterMethods: LATER_ORDER_METHODS,
@@ -1194,6 +1196,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(MyFileSubmit, {
       changesRequests: true,
       documents: true,
+      reviewAnswer: true,
       unitOfWork: true,
       files: true,
       slugs: true,
@@ -1779,6 +1782,7 @@ const REVIEW_DECISION_PORTS = {
       transport: true,
       mailTexts: true,
       mailPolicy: true,
+      clock: true,
     }),
     // ADR-0071 decision 1.7: changes are needed, never which or why.
     useCaseProvider(SendChangesRequestedMail, {

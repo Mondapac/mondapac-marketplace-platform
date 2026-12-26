@@ -323,7 +323,12 @@ describe('the seller draft over HTTP (integration)', () => {
             effectiveFrom: Temporal.PlainDate.from('2024-07-01'),
           },
           status: 'awaiting-review',
-          submission: { revisionNo: 2, submittedAt: at },
+          submission: {
+            revisionNo: 2,
+            submittedAt: at,
+            reviewDueAt: Temporal.Instant.from('2026-10-12T13:59:59Z'),
+            reviewLate: false,
+          },
           latestWithdrawal: { cause: 'edited', byKind: 'seller', at },
           mayApplyAgain: null,
           changesRequested: {
@@ -344,7 +349,12 @@ describe('the seller draft over HTTP (integration)', () => {
         // A calendar day, never an instant.
         taxRegistration: { registered: true, effectiveFrom: '2024-07-01' },
         status: 'awaiting-review',
-        submission: { revisionNo: 2, submittedAt: '2026-10-08T10:00:00Z' },
+        submission: {
+          revisionNo: 2,
+          submittedAt: '2026-10-08T10:00:00Z',
+          reviewDueAt: '2026-10-12T13:59:59Z',
+          reviewLate: false,
+        },
         latestWithdrawal: { cause: 'edited', byKind: 'seller', at: '2026-10-08T10:00:00Z' },
         mayApplyAgain: null,
         changesRequested: {
