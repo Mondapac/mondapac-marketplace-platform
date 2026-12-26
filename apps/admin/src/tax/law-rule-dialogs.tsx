@@ -117,6 +117,7 @@ export function LawRuleChangeDialog({
   const problemOf = (i: number): string | undefined => {
     const field = rule.fields[i]!;
     if (values[i] === null) {
+      if ('options' in field) return t('option-required');
       return kindOf(field.name) === 'month'
         ? t('month-required')
         : t('value-invalid', {
@@ -221,6 +222,19 @@ export function LawRuleChangeDialog({
               onChange: (event: { readonly target: { readonly value: string } }) =>
                 setTyped((all) => all.map((text, at) => (at === i ? event.target.value : text))),
             };
+            if ('options' in field) {
+              return (
+                <Select
+                  key={field.name}
+                  {...shared}
+                  {...(from === null ? { placeholder: t('option-required') } : {})}
+                  options={field.options.map((option) => ({
+                    value: option,
+                    label: valueText(field.name, option),
+                  }))}
+                />
+              );
+            }
             return kindOf(field.name) === 'month' ? (
               <Select
                 key={field.name}

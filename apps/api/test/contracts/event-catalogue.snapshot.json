@@ -1849,7 +1849,7 @@
     "type": "settings.law-rule-risk-scheduled.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|gst-evidence)"
+      "rule": "enumOf(invoice-limits|tax-year|gst-evidence|platform-discount-tax)"
     }
   },
   {

@@ -145,7 +145,7 @@ each the number on that chip of the Orders list. The chip and the count share on
 ## The tax of a discounted line (26 Dec 2026)
 
 - A goods line is taxed on its price less the **seller's** share of the discount. The share Mondapac pays lowers it only where the Market's
-  rule in force says `reduces`; the adviser's answer is `does-not-reduce`. Checkout reads the rule through `PlatformDiscountTaxRule`, refuses
+  rule in force says `reduces`; the adviser's answer is `does-not-reduce`. Checkout reads the rule (`platform-discount-tax`, Settings > Tax > Rules, ADR-0076) through `PlatformDiscountTaxRule`, refuses
   (`ordering.check-unavailable`) when it cannot, and freezes it on the order (`platform_discount_tax`; null without such a discount). The buyer still pays the price less the whole discount. Rule and reason: ADR-0073, addendum of 2026-12-26.
 - A delivery is still taxed on what the buyer pays for it, also when Mondapac gives the discount: the adviser has not answered that yet.
 - Everything after checkout reads the frozen tax, so the summary, documents, lists, exports and refunds follow by themselves.

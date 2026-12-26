@@ -19,6 +19,7 @@ import {
   isLawRule,
   lastOf,
   LAW_RULE_NAMES,
+  LAW_RULE_OPTIONS,
   LAW_RULES,
   lawRuleIssues,
   lawRuleReason,
@@ -30,6 +31,7 @@ import {
   type AnyLawRuleValues,
   type LawRule,
   type LawRuleField,
+  type LawRuleValues,
   type LawRuleVersion,
 } from '../domain/law-rules';
 import { secondAdminRequired } from '../domain/tax-control';
@@ -48,7 +50,7 @@ export interface LawRuleMarket {
   readonly currency: string;
   readonly timeZone: string;
   /** The values until a first version starts; null: the Market has none. */
-  readonly starting: Readonly<Record<LawRule, AnyLawRuleValues | null>>;
+  readonly starting: { readonly [R in LawRule]: LawRuleValues[R] | null };
 }
 
 export interface LawRuleDependencies {
@@ -348,8 +350,14 @@ async function write(
   }
 }
 
-const auditValues = (rule: LawRule, values: AnyLawRuleValues | null) =>
-  values === null ? [] : LAW_RULES[rule].fields.map(({ name }) => values[name]!);
+/** The rule's numbers and its choices; the audit takes only the options the registry knows. */
+const auditValues = (rule: LawRule, values: AnyLawRuleValues | null) => {
+  const all = values === null ? [] : LAW_RULES[rule].fields.map(({ name }) => values[name]);
+  return {
+    values: all.filter((value) => typeof value === 'number'),
+    choices: LAW_RULE_OPTIONS.filter((option) => all.includes(option)),
+  };
+};
 
 const approved = (rule: LawRule, { sessionId, verifiedAt }: ConsumedStepUp) => ({
   rule,
@@ -396,9 +404,9 @@ export function scheduleLawRuleChange(
     await audit.record(
       context,
       LawRuleScheduled.entry(id, {
-        before: { values: auditValues(rule, before), followedVersionId: followsId },
+        before: { ...auditValues(rule, before), followedVersionId: followsId },
         after: {
-          values: auditValues(rule, after),
+          ...auditValues(rule, after),
           startsAt,
           startsNow: prepared.value.startsAt === null,
           noticeHours,
@@ -447,7 +455,7 @@ export function cancelLawRuleChange(
     await audit.record(
       context,
       LawRuleCancelled.entry(version.id, {
-        before: { values: auditValues(version.rule, version.values), startsAt: version.startsAt },
+        before: { ...auditValues(version.rule, version.values), startsAt: version.startsAt },
         after: approved(version.rule, spent.value),
       }),
     );

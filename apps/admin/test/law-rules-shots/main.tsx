@@ -77,10 +77,21 @@ const page: LawRules = {
       inForce: { ...starting, values: zz ? null : { retentionDays: 1827 } },
       lastId: history.length > 0 ? 'v1' : null,
     },
+    {
+      rule: 'platform-discount-tax',
+      fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
+      inForce: { ...starting, values: { taxableAmount: 'does-not-reduce' } },
+      lastId: null,
+    },
   ],
   versions: history,
 };
 const early = variant === 'early';
+const discount: LawRulePreview = {
+  ...{ rule: 'platform-discount-tax', noticeHours: 72, tooEarly: false, earliestDay: '2026-12-31' },
+  ...{ before: { taxableAmount: 'does-not-reduce' }, after: { taxableAmount: 'reduces' } },
+  ...{ startsAt: '2027-01-31T14:00:00Z', subject: 'platform-discount-tax:abc' },
+};
 const preview: LawRulePreview = {
   rule: 'invoice-limits',
   before: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
@@ -92,10 +103,13 @@ const preview: LawRulePreview = {
   subject: 'invoice-limits:abc',
 };
 
-window.fetch = (url) =>
+window.fetch = (url, init) =>
   Promise.resolve(
     String(url instanceof Request ? url.url : url).includes('/preview')
-      ? new Response(JSON.stringify(preview), { status: 200 })
+      ? new Response(
+          JSON.stringify(String(init?.body).includes('taxableAmount') ? discount : preview),
+          { status: 200 },
+        )
       : new Response(JSON.stringify({ code: 'settings.conflict' }), { status: 409 }),
   );
 

@@ -275,7 +275,12 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
  */
 export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
 /** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
-export const LAW_RULE_CODES = ['invoice-limits', 'tax-year', 'gst-evidence'] as const;
+export const LAW_RULE_CODES = [
+  'invoice-limits',
+  'tax-year',
+  'gst-evidence',
+  'platform-discount-tax',
+] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [
   'en',

@@ -324,7 +324,9 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    `does-not-reduce` (this answer, the first value) or `reduces`. `ordering` holds both calculations
    (`taxableLineAmount`, `domain/discounts.ts`) and asks a port for the rule in force, only when an order has such a
    discount. No answer is no order. `tax` still computes on the amount it is given.
-   The rule and its history belong to the dated rules of `settings`; the topic `platform-discounts` stays the lock.
+   The rule is `platform-discount-tax` of the law and tax rules (ADR-0076): an admin changes it under Settings > Tax >
+   Rules with a reason, a start and a two-step code, 72 hours ahead, whichever way it goes. It starts from
+   `tax.platformDiscountEffect` of the Market file. The topic `platform-discounts` stays the lock.
    The seller's pay and Mondapac's commission do not depend on the rule.
 5. **Placed orders keep their frozen tax and the rule it was worked out under** (`orders.platform_discount_tax`); nothing is
    recomputed, and a change of the rule counts for new orders only. No real order has a discount on goods

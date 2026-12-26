@@ -143,6 +143,7 @@
     "refundCredit": { "enabled": false },
     "invoice": { "enabled": false, "limitsMinor": { "required": 500, "buyerDetails": 20000 } },
     "yearStartMonth": 1,
+    "platformDiscountEffect": "does-not-reduce",
     "sellerThresholdMinor": 4000000
   },
   "search": {

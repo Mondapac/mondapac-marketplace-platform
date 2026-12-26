@@ -59,6 +59,12 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       inForce: { ...starting, values: market === 'AU' ? { retentionDays: 2557 } : null },
       lastId: null,
     },
+    {
+      rule: 'platform-discount-tax',
+      fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
+      inForce: { ...starting, values: { taxableAmount: 'does-not-reduce' } },
+      lastId: null,
+    },
   ],
   versions: [],
   ...patch,
@@ -131,7 +137,8 @@ describe('the Rules page', () => {
     expect(screen.getByText('Buyer named from: $1,000.00')).toBeTruthy();
     expect(screen.getByText('July')).toBeTruthy();
     expect(screen.getByText('2,557 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(3);
+    expect(screen.getByText('On the full price')).toBeTruthy();
+    expect(screen.getAllByText('Starting value')).toHaveLength(4);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -158,7 +165,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(3);
+    expect(screen.getAllByText('Not readable')).toHaveLength(4);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 
@@ -228,6 +235,47 @@ describe('the Rules page', () => {
         subject: 'tax-year:abc',
       }),
     );
+  });
+
+  it('changes a choice from a list, and sends the option', async () => {
+    mount();
+    press('Change GST when Mondapac pays a discount');
+    const field = screen.getByLabelText<HTMLSelectElement>("GST on the seller's sale");
+    expect([...field.options].map(({ text }) => text)).toEqual([
+      'On the full price',
+      'On the price after the discount',
+    ]);
+    fireEvent.change(field, { target: { value: 'reduces' } });
+    type('Start day', '2027-03-01');
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'platform-discount-tax', noticeHours: 72 },
+          ...{ before: { taxableAmount: 'does-not-reduce' }, after: { taxableAmount: 'reduces' } },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(
+      await screen.findByText(
+        "GST on the seller's sale: from On the full price to On the price after the discount.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/keep the GST they were placed with/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
+  });
+
+  it('asks for a choice where the Market has no rule yet', () => {
+    const page = pageOf();
+    mount({
+      ...page,
+      rules: page.rules.map((row) => ({ ...row, inForce: { ...row.inForce, values: null } })),
+    });
+    press('Change GST when Mondapac pays a discount');
+    press('Check change');
+    const field = screen.getByLabelText<HTMLSelectElement>("GST on the seller's sale");
+    expect([field.value, field.getAttribute('aria-invalid')]).toEqual(['', 'true']);
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('offers the first possible day when a change needs notice, and never schedules it early', async () => {

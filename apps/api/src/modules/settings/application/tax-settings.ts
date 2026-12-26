@@ -141,10 +141,11 @@ export async function viewTaxSettings(
   );
   if (!read.ok) return read;
   const { proposals, taxYear } = read.value;
+  const month = taxYear?.values?.startMonth;
   const facts: TaxMarketFacts =
     taxYear === null
       ? inConfig
-      : { ...inConfig, yearStartMonth: taxYear.values?.startMonth ?? null };
+      : { ...inConfig, yearStartMonth: typeof month === 'number' ? month : null };
   const admins = await deps.secondAdmins.settled(context);
   const names = await deps.names.namesOf(
     context,

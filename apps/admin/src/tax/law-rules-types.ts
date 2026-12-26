@@ -11,15 +11,21 @@ export const LAW_RULE_VERSIONS_PATH = `${LAW_RULES_PATH}/versions`;
 export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
-export type LawRuleCode = 'invoice-limits' | 'tax-year' | 'gst-evidence';
-/** Whole numbers by field name; amounts in minor units of the Market's currency. */
-export type LawRuleValues = Readonly<Record<string, number>>;
+export type LawRuleCode = 'invoice-limits' | 'tax-year' | 'gst-evidence' | 'platform-discount-tax';
+/** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */
+export type LawRuleValues = Readonly<Record<string, number | string>>;
 
-export interface LawRuleField {
+export interface LawRuleNumberField {
   readonly name: string;
   readonly min: number;
   readonly max: number;
 }
+/** One of a few ways to work, each with words of its own. */
+export interface LawRuleChoiceField {
+  readonly name: string;
+  readonly options: readonly string[];
+}
+export type LawRuleField = LawRuleNumberField | LawRuleChoiceField;
 
 export interface LawRule {
   readonly rule: LawRuleCode;

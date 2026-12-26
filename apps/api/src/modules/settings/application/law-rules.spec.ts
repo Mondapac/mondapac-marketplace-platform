@@ -288,6 +288,35 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect((await view()).versions.map(({ state }) => state)).toEqual(['in-force', 'ended']);
   });
 
+  it('changes a choice after its notice, and names it in the audit by its option', async () => {
+    const change = (taxableAmount: unknown, days: number): LawRuleChangeInput => ({
+      ...{ rule: 'platform-discount-tax', values: { taxableAmount }, followsId: null },
+      ...{ startsNow: false, startsOn: day(days) },
+    });
+    const system = testCallContext(market, 'system', 'law-rules-job-0002');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'platform-discount-tax');
+      return answer.ok ? answer.value?.values.taxableAmount : answer.error.code;
+    };
+    // The adviser's answer applies from the first day, in every Market that has one.
+    expect(await read()).toBe('does-not-reduce');
+    expect(await preview(change('other', 10))).toMatchObject({
+      error: { fields: [{ path: 'values.taxableAmount', code: 'value' }] },
+    });
+    expect(await preview(change('reduces', 1))).toMatchObject({
+      value: { noticeHours: 72, tooEarly: true },
+    });
+    await scheduled(change('reduces', 10));
+    expect(entries.at(-1)).toMatchObject({
+      before: { values: [], choices: ['does-not-reduce'] },
+      after: { rule: 'platform-discount-tax', values: [], choices: ['reduces'] },
+    });
+    expect(outbox.appended).toMatchObject([{ payload: { rule: 'platform-discount-tax' } }]);
+    expect(await read()).toBe('does-not-reduce');
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toBe('reduces');
+  });
+
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {
     for (const [input, path, issue] of [
       [month(otherMonth, { rule: 'gst-rate' }), 'rule', 'value'],
