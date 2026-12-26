@@ -86,6 +86,7 @@ export class SendAiAccessNotice extends UseCase<
       else {
         const composed = aiAccessEnabledMail();
         await deps.transport.send({
+          mail: 'sellers.ai-access-enabled',
           to,
           from: deps.mailPolicy.sender(market),
           subject: composed.subject,

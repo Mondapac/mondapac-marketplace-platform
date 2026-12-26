@@ -47,6 +47,9 @@ import { ViewMarketplaceActiveSellers } from './application/use-cases/view-marke
 import { ViewMarketplaceViewersWhoPaid } from './application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ViewMarketplaceTopCategory } from './application/use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceDeliveryResult } from './application/use-cases/view-marketplace-delivery-result.use-case';
+import { ViewMarketplaceTodayOrders } from './application/use-cases/view-marketplace-today-orders.use-case';
+import { ViewMarketplaceTodaySales } from './application/use-cases/view-marketplace-today-sales.use-case';
+import { TODAY_READER, type TodayReader } from './application/ports/today-reader';
 import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketplace-paid-orders.use-case';
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
@@ -512,6 +515,17 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       inject: [USE_CASE_GATE, ADMIN_KPI_DEPENDENCIES],
       useFactory: (gate: UseCaseGate, deps: AdminKpiDependencies) => new type(gate, deps),
     })),
+    ...[ViewMarketplaceTodaySales, ViewMarketplaceTodayOrders].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, TODAY_READER, MARKET_ZONE, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: TodayReader,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new type(gate, { unitOfWork, reader, zone, clock }),
+    })),
     // The ledger facts (dashboards v2, phase 1, PR 4).
     {
       provide: LEDGER_SOURCES,
@@ -942,11 +956,16 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     // The discount cost (dashboards v2, phase 2): read from promotions at request time.
     {
       provide: DISCOUNT_SOURCES,
-      inject: [PROMOTIONS_REPORTING_FACADE, COMMISSION_PAYOUTS_REPORTING_FACADE],
+      inject: [
+        PROMOTIONS_REPORTING_FACADE,
+        COMMISSION_PAYOUTS_REPORTING_FACADE,
+        WALLET_REPORTING_FACADE,
+      ],
       useFactory: (
         promotions: PromotionsReportingFacade,
         ledger: CommissionPayoutsReportingFacade,
-      ): DiscountSources => new FacadeDiscountSources(promotions, ledger),
+        wallet: WalletReportingFacade,
+      ): DiscountSources => new FacadeDiscountSources(promotions, ledger, wallet),
     },
     {
       provide: ViewMarketplaceDiscountCost,
@@ -1222,6 +1241,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplacePaidOrders,
         ViewMarketplaceNetRevenueBreakdown,
         ViewMarketplaceCommission,
+        ViewMarketplaceTodaySales,
+        ViewMarketplaceTodayOrders,
         ViewMarketplaceNewBuyers,
         ViewMarketplaceRunningDiscounts,
         ViewMarketplaceCoupons,
@@ -1254,6 +1275,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         paidOrders: ViewMarketplacePaidOrders,
         netRevenueBreakdown: ViewMarketplaceNetRevenueBreakdown,
         commission: ViewMarketplaceCommission,
+        todaySales: ViewMarketplaceTodaySales,
+        todayOrders: ViewMarketplaceTodayOrders,
         newBuyers: ViewMarketplaceNewBuyers,
         runningDiscounts: ViewMarketplaceRunningDiscounts,
         coupons: ViewMarketplaceCoupons,
@@ -1280,6 +1303,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { breakdown: netRevenueBreakdown, commission },
+          { sales: todaySales, orders: todayOrders },
           {
             newBuyers,
             runningDiscounts,

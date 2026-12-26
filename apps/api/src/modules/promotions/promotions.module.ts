@@ -138,7 +138,6 @@ import { CreatePromotion } from './application/use-cases/create-promotion.use-ca
 import { DecidePromotionReview } from './application/use-cases/decide-promotion-review.use-case';
 import { EditOwnPromotion } from './application/use-cases/edit-own-promotion.use-case';
 import { EditPromotion } from './application/use-cases/edit-promotion.use-case';
-import { ListFreeShippingThresholds } from './application/use-cases/list-free-shipping-thresholds.use-case';
 import { ListOwnPromotions } from './application/use-cases/list-own-promotions.use-case';
 import { ListOwnPromotionPage } from './application/use-cases/list-own-promotion-page.use-case';
 import { CountOwnPromotions } from './application/use-cases/count-own-promotions.use-case';
@@ -179,6 +178,7 @@ import type { CouponFiguresDependencies } from './application/coupon-figures-flo
 import type { DiscountUseDependencies } from './application/discount-use-flow';
 import { DISCOUNT_USE_READER } from './application/ports/discount-use.reader';
 import { CountBudgetsNearLimit } from './application/use-cases/count-budgets-near-limit.use-case';
+import { ListPromotionsAhead } from './application/use-cases/list-promotions-ahead.use-case';
 import { CountReferralsToReview } from './application/use-cases/count-referrals-to-review.use-case';
 import { CountReviewsToDecide } from './application/use-cases/count-reviews-to-decide.use-case';
 import { DiscountedOrdersQuery } from './application/use-cases/discounted-orders.use-case';
@@ -195,10 +195,6 @@ import { ListSellerCampaigns } from './application/use-cases/list-seller-campaig
 import { PreviewSellerPayout } from './application/use-cases/preview-seller-payout.use-case';
 import { SetCoFundingOptIn } from './application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from './application/use-cases/set-first-order-settings.use-case';
-import { SetFreeShippingThreshold } from './application/use-cases/set-free-shipping-threshold.use-case';
-import { SetFreeShippingMode } from './application/use-cases/set-free-shipping-mode.use-case';
-import { SetSellerShippingThreshold } from './application/use-cases/set-seller-shipping-threshold.use-case';
-import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
 import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
 import { ApproveGiftCoupon } from './application/use-cases/approve-gift-coupon.use-case';
 import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
@@ -242,6 +238,15 @@ import { ListCouponOffers } from './application/use-cases/list-coupon-offers.use
 import { ListMyCoupons } from './application/use-cases/list-my-coupons.use-case';
 import { SaveCode } from './application/use-cases/save-code.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
+import type { FreeDeliveryDependencies } from './application/free-delivery-flow';
+import type { OwnAmountDependencies } from './application/own-amount-list-flow';
+import { ChangeOwnAmounts } from './application/use-cases/change-own-amounts.use-case';
+import { CountOwnAmounts } from './application/use-cases/count-own-amounts.use-case';
+import { ExportOwnAmounts } from './application/use-cases/export-own-amounts.use-case';
+import { ListOwnAmounts } from './application/use-cases/list-own-amounts.use-case';
+import { FREE_DELIVERY_TARGETS } from './application/ports/free-delivery-targets';
+import { SetFreeDeliverySettings } from './application/use-cases/set-free-delivery-settings.use-case';
+import { ViewFreeDeliverySettings } from './application/use-cases/view-free-delivery-settings.use-case';
 import { SetPromotionsStatus } from './application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './application/use-cases/view-first-order-settings.use-case';
 import { ViewPromotion } from './application/use-cases/view-promotion.use-case';
@@ -267,6 +272,7 @@ import {
 import { promotionsProviders } from './infrastructure/promotions-providers';
 import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
 import { AdminGiftCouponsController } from './presentation/admin-gift-coupons.controller';
+import { AdminOwnAmountListController } from './presentation/admin-own-amount-list.controller';
 import { AdminReferralListController } from './presentation/admin-referral-list.controller';
 import { AdminReferralProgramController } from './presentation/admin-referral-program.controller';
 import { AdminCouponListController } from './presentation/admin-coupon-list.controller';
@@ -390,6 +396,55 @@ function listUseCaseProvider<U>(
         ) as unknown as PromotionsDependencies),
         sellerNames,
         manageProbe,
+        sheetWriter,
+      }),
+  };
+}
+
+/** The free-delivery settings: the shared ports, the service areas and the sellers. */
+function freeDeliveryProvider<U>(
+  type: new (gate: UseCaseGate, deps: FreeDeliveryDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, FREE_DELIVERY_TARGETS, ...PORTS.map(([, token]) => token)],
+    useFactory: (
+      gate: UseCaseGate,
+      freeDeliveryTargets: FreeDeliveryDependencies['freeDeliveryTargets'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        freeDeliveryTargets,
+      }),
+  };
+}
+
+/** "Free delivery by area" and "by seller": the free-delivery ports and the file. */
+function ownAmountProvider<U>(
+  type: new (gate: UseCaseGate, deps: OwnAmountDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      FREE_DELIVERY_TARGETS,
+      SHEET_WRITER,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      freeDeliveryTargets: OwnAmountDependencies['freeDeliveryTargets'],
+      sheetWriter: OwnAmountDependencies['sheetWriter'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        freeDeliveryTargets,
         sheetWriter,
       }),
   };
@@ -567,6 +622,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     AdminGiftCouponsController,
     AdminReferralProgramController,
     AdminReferralListController,
+    AdminOwnAmountListController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -693,11 +749,6 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       DecidePromotionReview,
       ViewFirstOrderSettings,
       SetFirstOrderSettings,
-      ListFreeShippingThresholds,
-      SetFreeShippingThreshold,
-      ViewFreeShippingMode,
-      SetFreeShippingMode,
-      SetSellerShippingThreshold,
       PreviewQuote,
       ViewPromotionFormOptions,
       CreateOwnPromotion,
@@ -910,6 +961,12 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         new type(gate, { unitOfWork, reader }),
     })),
     // Marketing plan PR 0.8: the discount uses, the running discounts and the work-queue counts.
+    freeDeliveryProvider(ViewFreeDeliverySettings),
+    freeDeliveryProvider(SetFreeDeliverySettings),
+    ownAmountProvider(ListOwnAmounts),
+    ownAmountProvider(CountOwnAmounts),
+    ownAmountProvider(ExportOwnAmounts),
+    ownAmountProvider(ChangeOwnAmounts),
     discountUseProvider(DiscountedOrdersQuery),
     discountUseProvider(DiscountUsesOfOrdersQuery),
     discountUseProvider(ListRunningDiscounts),
@@ -919,6 +976,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     discountUseProvider(CountReviewsToDecide),
     discountUseProvider(CountBudgetsNearLimit),
     discountUseProvider(CountReferralsToReview),
+    discountUseProvider(ListPromotionsAhead),
     // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
     // the credits of Net revenue, and Analytics > Marketing; the dashboard reads the three counts.
     {
@@ -937,6 +995,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         CountReviewsToDecide,
         CountBudgetsNearLimit,
         CountReferralsToReview,
+        ListPromotionsAhead,
       ],
       useFactory: (
         sumDiscountCost: SumDiscountCost,
@@ -952,6 +1011,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         reviews: CountReviewsToDecide,
         budgets: CountBudgetsNearLimit,
         heldReferrals: CountReferralsToReview,
+        ahead: ListPromotionsAhead,
       ) =>
         new PromotionsReportingFacadeImplementation(
           sumDiscountCost,
@@ -968,6 +1028,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
             reviews,
             budgets,
             heldReferrals,
+            ahead,
           },
         ),
     },

@@ -101,6 +101,11 @@ import { PrismaOccasionRepository } from './prisma-occasion.repository';
 import { PrismaOccasionDatesRepository } from './prisma-occasion-dates.repository';
 import { PrismaSourceRepository } from './prisma-source.repository';
 import { PromotionsCampaignOffers } from './promotions-campaign-offers';
+import {
+  CAMPAIGNS_AHEAD_READER,
+  type CampaignsAheadReader,
+} from '../application/ports/campaigns-ahead.reader';
+import { PrismaCampaignsAheadReader } from './prisma-campaigns-ahead.reader';
 import { PromotionsOfferSpend } from './promotions-offer-spend';
 import { ServiceAreaDeliveryZones } from './service-area-delivery-zones';
 import { StorefrontCampaignContent } from './storefront-campaign-content';
@@ -111,6 +116,12 @@ export const marketingProviders: readonly FactoryProvider[] = [
     provide: OCCASION_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OccasionRepository => new PrismaOccasionRepository(prisma),
+  },
+  {
+    provide: CAMPAIGNS_AHEAD_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CampaignsAheadReader =>
+      new PrismaCampaignsAheadReader(prisma),
   },
   {
     provide: CAMPAIGN_REPOSITORY,

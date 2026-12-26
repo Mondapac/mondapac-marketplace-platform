@@ -12,7 +12,9 @@ export type LoginReason =
       readonly for:
         'cart' | 'my-stores' | 'sellers' | 'club' | 'assistant' | 'food' | 'deliver' | 'invite';
     }
-  | { readonly for: 'pay' };
+  | { readonly for: 'pay' }
+  /** Another way in than the code of the sign-up popup, with the address typed there. */
+  | { readonly for: 'popup'; readonly way: 'login' | 'forgot'; readonly email: string };
 
 /** The place the API counts a code of this dialog under; absent is `other`. */
 export function codeSourceOf(reason: LoginReason | null): EmailCodeSource | undefined {
@@ -23,6 +25,8 @@ export function codeSourceOf(reason: LoginReason | null): EmailCodeSource | unde
       return 'follow';
     case 'pay':
       return 'checkout';
+    case 'popup':
+      return 'popup';
     default:
       return undefined;
   }

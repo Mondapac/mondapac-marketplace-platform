@@ -44,6 +44,9 @@ Implements platform persistence design sections 3 to 9 and 12.3
     `commission-payouts.lock-seller-order` takes an advisory lock (class 1702) on one seller
     order; an admin dispute decision takes both (case first), so decisions of one dispute, and
     decisions on one seller order, run one after the other.
+  - `commission-payouts.lock-seller-rewards` takes an advisory lock (class 1715) on one seller's
+    lower-rate periods, in ascending seller id order when a grant names two sellers, so grants of
+    several sources to one shop queue their periods one after the other.
   - `reporting.lock-order-net-revenue` locks the net revenue rows of one to 1,000 orders
     `FOR UPDATE` in ascending order id order, before their parts are added up; fewer rows back
     than ids is `rows-missing`.

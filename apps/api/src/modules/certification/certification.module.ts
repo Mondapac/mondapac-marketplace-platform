@@ -1,5 +1,10 @@
 import { Module, type FactoryProvider } from '@nestjs/common';
 import { CountSellerCertificateReviews } from './application/use-cases/count-seller-certificate-reviews.use-case';
+import {
+  CERTIFICATES_ENDING_READER,
+  type CertificatesEndingReader,
+} from './application/ports/certificates-ending.reader';
+import { ListCertificatesEnding } from './application/use-cases/list-certificates-ending.use-case';
 import { CountExpiringCertificates } from './application/use-cases/count-expiring-certificates.use-case';
 import { CountProductCertificateReviews } from './application/use-cases/count-product-certificate-reviews.use-case';
 import {
@@ -234,21 +239,39 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         }),
     },
     {
+      provide: ListCertificatesEnding,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CERTIFICATES_ENDING_READER, MarketRegistry],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        counts: CertificatesEndingReader,
+        markets: MarketRegistry,
+      ) =>
+        new ListCertificatesEnding(gate, {
+          unitOfWork,
+          counts,
+          zoneOf: (market) => markets.get(market.marketId).timezone,
+        }),
+    },
+    {
       provide: CERTIFICATION_WORK_QUEUE_FACADE,
       inject: [
         CountSellerCertificateReviews,
         CountProductCertificateReviews,
         CountExpiringCertificates,
+        ListCertificatesEnding,
       ],
       useFactory: (
         sellerCertificates: CountSellerCertificateReviews,
         productCertificates: CountProductCertificateReviews,
         expiringCertificates: CountExpiringCertificates,
+        certificatesEnding: ListCertificatesEnding,
       ) =>
         new CertificationWorkQueueFacadeImplementation(
           sellerCertificates,
           productCertificates,
           expiringCertificates,
+          certificatesEnding,
         ),
     },
     PersistenceModule.outboxWriterFor('certification'),

@@ -440,7 +440,10 @@ the figure. The events, the nightly check and the backfills are in the next sect
 - **An older read never replaces a newer one**, owner by owner.
 - The ledger writer finds the order through `reporting.seller_orders`; a ledger row that arrives
   before that fact refreshes nothing. The row then still waits, and the next read settles it.
-- **Credits.** `recordPlatformCredits` takes referral rewards (promotions) and admin credits (wallet).
+- **Credits.** `recordPlatformCredits` takes referral rewards (promotions), admin credits (wallet) and,
+  since marketing PR 6.3, the store credits buyers take with points (wallet, source `wallet-points`, kind
+  `points-reward`, the id is the grant's journal). Paying with such a credit is never a cost again, and one
+  that ends unused stays a cost, as in Marketing cost.
   A cashback and a reward that a seller funds are left out; a failed credit is kept with 0.
 
 ### Net revenue: events, nightly check and backfill (net revenue, PR 2.2)
@@ -456,7 +459,7 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
 | `commission-payouts.seller-order-dispute-decided.v1` (new) | who bears a lost dispute was decided |
 | `payments.fee-charged.v1`, `payments.dispute-changed.v1` | the card fee, the dispute's fee, the dispute |
 | `promotions.credit-changed.v1` | a cashback goes to its order, a referral reward to `platform_credits` |
-| `wallet.admin-credit-given.v1` | to `platform_credits` |
+| `wallet.admin-credit-given.v1`, `wallet.points-credit-given.v1` | to `platform_credits` |
 
 - The two new events have a type of their own, not a new `cause` of `ledger-recorded`: a worker of the
   older release dead-letters a value it does not know, and the catalogue contract refuses the change.
@@ -486,12 +489,12 @@ credit; `RecordNetRevenue` reads the whole of it again from every owner and reco
 - An order paid more than 182 days ago whose event was lost stays wrong until its next event. So does
   one between two checkpoints until the next of them.
 
-**The backfill** `reporting.backfill-net-revenue` (5 min, 20 pages or one minute a run) has three rows
-in `reporting.backfill_progress`: `referral-credits`, `admin-credits` and `net-revenue`. The orders
+**The backfill** `reporting.backfill-net-revenue` (5 min, 20 pages or one minute a run) has four rows
+in `reporting.backfill_progress`: `referral-credits`, `admin-credits`, `points-credits` and `net-revenue`. The orders
 start only when `seller-orders`, `ledger` and `delivery-costs` have ended. A run after the end reads
 only the progress rows.
 
-- No amount shows until all three rows of the Market have `finished_at` (next heading).
+- No amount shows until all four rows of the Market have `finished_at` (next heading).
 - A refused order or credit is logged by id (`reporting.fact-write-failed`), counted in `failed_facts`
   and passed over; the rest of its batch is written. Fix the cause and delete the kind's progress row to
   read the history again. A fact that failed for a passing reason stops that kind before its cursor
@@ -502,6 +505,17 @@ subscribers and dead-letter it (`unknown-subscriber`). The backfill reads every 
 started and the nightly check the days after, so nothing has to be done by hand. After a rollback the
 rows stop moving; the nightly check of the next release repairs the last 7 days, the checkpoints and
 all that wait.
+
+**Points credits, deploy** (migration `reporting_points_credits`). The migration first, then API and worker
+together, before `loyalty.enabled`. An older node reads both tables as before; only the new worker writes the
+new values. From the moment the new API answers, net revenue, the take rate and the commission alone show no
+amount (`history-not-loaded`) until the `points-credits` row of `backfill_progress` has `finished_at` and no
+`failed_facts`. The job runs every 5 minutes, so that is normally its first run. A failed read makes it
+longer; a refused credit holds the amounts back until its cause is fixed and the row is deleted (see the
+backfill above). Turn `loyalty.enabled` on only after that, with this release on every node. An older
+worker beside the new API can lose a credit event it takes; the nightly check brings it.
+**Rolling back:** `loyalty.enabled` off first, then the code. If credits were already given for points, do not
+run `down.sql`: without its rows, and for credits given after the rollback, net revenue is too high.
 
 ### Net revenue: the figure (net revenue, PR 3.1)
 
@@ -525,7 +539,7 @@ admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
 - **Take rate** = total ÷ GMV without GST of the counted orders; null with no sales.
 - **No amount** (`withheld`), in this order of reasons:
   1. `history-not-loaded`: `net-revenue` has not ended (all seven parts are in `missing`), or
-     `referral-credits` or `admin-credits` has not, or refused a credit (`cashbackAndCredits`). A
+     `referral-credits`, `admin-credits` or `points-credits` has not, or refused a credit (`cashbackAndCredits`). A
      refused credit is in no count, so nothing else would show it; see the backfill above for the
      repair. A refused order is `waiting` and shows in the coverage.
   2. `ledger-not-ready`: the week of matching ledger (FE-066), as for the seller's net earnings.
@@ -535,7 +549,7 @@ admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
 - The coverage is answered in every state. The change against the period before needs both whole.
 - The commission read takes every order whose commission is known, also one that waits for a fee, so it
   can differ a little from the breakdown's row. The panel never shows the two side by side.
-  It waits for all three histories too; showing it earlier is deferred
+  It waits for all four histories too; showing it earlier is deferred
   (FE-20261225-commission-without-credit-history).
 - `estimatedDeliveries` is every estimate of the period's days less those of the orders left out. Read
   only when an amount shows, so at most a fifth of the orders' ids are fetched.
@@ -1187,8 +1201,33 @@ with a code (`CART_CODE`, `BATCH_CODE`, personal coupons included), whatever it 
 `promotion` is the rest. Promotions says which of the asked keys need a code
 (`codePromotions`); the type of a promotion never changes, so a use never moves between rows. The total
 is not touched by the split (tested). If that answer fails, the whole section fails: a cost with the
-wrong rows would look right. Coupons bought with points or given for an invite will get rows of their
-own (FE-20261225-marketing-cost-coupon-sources).
+wrong rows would look right. Coupons taken with points have a row of their own (next heading); those given
+for an invite are still in this one (FE-20261225-marketing-cost-coupon-sources).
+
+### Rewards taken with points (marketing plan PR 6.3 D, 2026-12-26)
+
+The kind `points-reward`, "Points rewards" in the panel (the name of the program is a setting, so no text here
+has it): what buyers got for their points. Each cent is in
+one row and counts at one moment:
+
+- **Coupons and free deliveries** count when an order that used them is paid, like every discount, and leave
+  `coupon`. All of them hang on the one promotion a Market keeps for them, so promotions answers its code kind
+  as `points` and no use has to be looked at. The section Coupons leaves them out everywhere, also in what ended
+  unused and in Now, so its `amount` stays the row Coupons.
+- **Store credit** counts on the day it is given, read live from wallet (`pointsCreditCost`: the grants with the
+  reason `points-reward`), for the same days and the days before. Paying with it is never a new cost, and credit
+  that ends unused stays counted: Mondapac gave it for points that are gone. Nothing takes such a credit back
+  today; whoever builds that has to lower this row.
+- Both are inside the total and Mondapac's share. A credit is in no count of discounted orders: `uses` of the
+  row are coupons used plus credits given. The row is absent while it is empty, so a Market without the points
+  program sees no change.
+- **Hold-back.** 1 to 4 of them are held back as for every kind. The whole card opens at five discounted orders;
+  without any at five orders with a commission reward; without those at five credits.
+- If wallet fails, the whole section fails, as with the seller ledger: a total without it would be too low.
+- **Months of a level** taken with points have no amount: no money is given or left out, only deliveries and
+  points of those months, which are in their own rows.
+- The wallet read has no index on the time: 0.16 s for 30 days among 600,000 credits
+  (FE-20261226-wallet-points-credit-index).
 
 ### Shop referrals (marketing plan PR 3.6, 2026-12-25)
 
@@ -1401,3 +1440,17 @@ without that key gets `null` from the server for that half; one that fails leave
   automatic winner, and no price, reward or targeting from it. Say that shoppers who ask not to be tracked are not counted.
   The threshold is applied in the use case, with a test, never only on the page: a stored row can be of one account, and
   with the account's sign-up day somebody with database access could link it back (Hassan L1, accepted here).
+
+## Today so far (dashboard v3 PR 2, 2026-12-26)
+
+`marketplaceTodaySales` and `marketplaceTodayOrders` read `reporting.seller_orders` for one Market day, not the
+rollups, because a rollup has no time of day (`domain/today-so-far.ts`, `PrismaTodayReader`).
+
+- **Compared with** the same weekday last week up to the same time on the clock, not 168 hours ago: when the clocks
+  changed in between, it is 167 or 169. A time that last week skipped is read an hour later; of a time it had twice, the first counts.
+  So in the hour after a skipped one, last week's figure can step back once.
+- **Sales** are goods with tax before refunds: the GMV card for `today`. The KPI period `today` keeps its own comparison,
+  with the whole of yesterday.
+- **Orders** are seller orders paid. **First-time buyers** are distinct orders known to be the buyer's first; an unknown one is
+  not counted.
+- **No percentage** (`na`) below 5 paid seller orders on either side, nor on a base the KPI cards refuse; `naReason` says which. The values are always given.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-tax-difference-forgotten-in-outage",
+  "area": "admin",
+  "title": "Show the reviewer an earlier GST difference when the register is down at a resubmission",
+  "desc": "A first submission differed from the register, the reviewer asked for changes, and the seller sends the file again while the register does not answer. The new submission is not held, because an unanswered register never holds one (ADR-0073 decision 3.3). The earlier answer is still in register_check_log for the same business number: show it on the review page, or hold on it.",
+  "src": "Tax section PR 0.5, Hassan's review L2",
+  "date": "2026-12-25",
+  "trig": "When the register lookup is switched on for sign-up",
+  "prio": "متوسط",
+  "status": "موکول"
+}

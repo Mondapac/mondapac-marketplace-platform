@@ -9,6 +9,7 @@ import {
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import type { MailMessage } from '../../../platform/mail/mail-transport';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -143,6 +144,7 @@ describe.each(['AU', 'ZZ'])('the points change mails in market %s', (code) => {
         customerLanguageOf: () => Promise.resolve(ok(null)),
       } as unknown as IdentityFacade,
       languages: {} as LanguagesFacade,
+      mailTexts: { inForce: () => Promise.resolve(NO_EDITED_TEXTS) },
       transport: {
         send: (mail) => {
           onSend();

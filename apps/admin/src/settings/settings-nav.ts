@@ -16,7 +16,9 @@ import {
 } from '../lists-settings/types.ts';
 import { LANGUAGES_MANAGE_PERMISSION, LANGUAGES_VIEW_PERMISSION } from '../languages/types.ts';
 import { AREAS_EDIT_PERMISSION, AREAS_VIEW_PERMISSION } from '../service-area-names/types.ts';
+import { OWN_AMOUNTS_HREF } from '../free-delivery-list/types.ts';
 import {
+  PROMOTIONS_MANAGE,
   PROMOTIONS_SETTINGS_MANAGE,
   PROMOTIONS_SETTINGS_VIEW,
 } from '../promotions-settings/types.ts';
@@ -427,6 +429,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/promotions',
         view: [PROMOTIONS_SETTINGS_VIEW],
         manage: [PROMOTIONS_SETTINGS_MANAGE],
+      },
+      {
+        id: 'free-delivery-areas',
+        labelKey: 'settings.hub.link.free-delivery-areas',
+        descriptionKey: 'settings.hub.about.free-delivery-areas',
+        keywordsKey: 'settings.hub.words.free-delivery-areas',
+        href: OWN_AMOUNTS_HREF.areas,
+        view: [PROMOTIONS_MANAGE],
+        manage: [PROMOTIONS_MANAGE],
       },
     ],
   },

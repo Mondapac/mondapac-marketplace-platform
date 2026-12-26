@@ -1,3 +1,7 @@
+import type {
+  FreeDeliveryArea,
+  FreeDeliveryTargets,
+} from '../../src/modules/promotions/application/ports/free-delivery-targets';
 import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
@@ -660,18 +664,19 @@ export class MemoryThresholds implements ShippingThresholdRepository {
   find(_market: MarketContext, zoneCode: string) {
     return Promise.resolve(this.rows.get(zoneCode) ?? null);
   }
-  save(
+  saveMany(
     _market: MarketContext,
-    newId: Id<'FreeShippingThreshold'>,
-    zoneCode: string,
+    zones: readonly { readonly newId: Id<'FreeShippingThreshold'>; readonly zoneCode: string }[],
     thresholdMinor: bigint,
   ) {
-    const existing = this.rows.get(zoneCode);
-    this.rows.set(zoneCode, { id: existing?.id ?? newId, zoneCode, thresholdMinor });
+    for (const { newId, zoneCode } of zones) {
+      const existing = this.rows.get(zoneCode);
+      this.rows.set(zoneCode, { id: existing?.id ?? newId, zoneCode, thresholdMinor });
+    }
     return Promise.resolve();
   }
-  remove(_market: MarketContext, zoneCode: string) {
-    this.rows.delete(zoneCode);
+  removeMany(_market: MarketContext, zoneCodes: readonly string[]) {
+    for (const zoneCode of zoneCodes) this.rows.delete(zoneCode);
     return Promise.resolve();
   }
 }
@@ -710,19 +715,81 @@ export class MemoryFreeShipping implements FreeShippingModeRepository {
   findSeller(_market: MarketContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.sellers.get(sellerId) ?? null);
   }
-  saveSeller(
+  saveSellers(
     _market: MarketContext,
-    newId: Id<'SellerShippingThreshold'>,
-    sellerId: Id<'Seller'>,
+    sellers: readonly {
+      readonly newId: Id<'SellerShippingThreshold'>;
+      readonly sellerId: Id<'Seller'>;
+    }[],
     thresholdMinor: bigint,
   ) {
-    const existing = this.sellers.get(sellerId);
-    this.sellers.set(sellerId, { id: existing?.id ?? newId, sellerId, thresholdMinor });
+    for (const { newId, sellerId } of sellers) {
+      const existing = this.sellers.get(sellerId);
+      this.sellers.set(sellerId, { id: existing?.id ?? newId, sellerId, thresholdMinor });
+    }
     return Promise.resolve();
   }
-  removeSeller(_market: MarketContext, sellerId: Id<'Seller'>) {
-    this.sellers.delete(sellerId);
+  removeSellers(_market: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
+    for (const sellerId of sellerIds) this.sellers.delete(sellerId);
     return Promise.resolve();
+  }
+}
+
+/** A free-delivery row that is on, for a spec that is not about the settings themselves. */
+export const freeDeliveryOn = (
+  record: Partial<FreeShippingModeRecord> = {},
+): FreeShippingModeRecord => ({
+  mode: 'WHOLE_CART',
+  sellerDefaultMinor: 5000n,
+  enabled: true,
+  defaultThresholdMinor: 5000n,
+  version: 1,
+  ...record,
+});
+
+export class FakeFreeDeliveryTargets implements FreeDeliveryTargets {
+  codes: string[] = ['metro', 'remote'];
+  readonly strangers = new Set<Id<'Seller'>>();
+  sellersFail = false;
+  /** Whole areas in place of the plain ones made from `codes`. */
+  areas: readonly FreeDeliveryArea[] | null = null;
+  readonly postcodes = new Map<string, string>();
+  readonly approved = new Map<Id<'Seller'>, string>();
+  readonly otherNames = new Map<Id<'Seller'>, string>();
+  async areaDirectory() {
+    return {
+      areas: await this.areasOf(),
+      areaOfPostcode: (postcode: string) => this.postcodes.get(postcode) ?? null,
+    };
+  }
+  approvedStoreNames(): Promise<ReadonlyMap<Id<'Seller'>, string> | 'unavailable'> {
+    return Promise.resolve(this.sellersFail ? 'unavailable' : this.approved);
+  }
+  storeNames(
+    _context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, string | null> | 'unavailable'> {
+    return Promise.resolve(
+      new Map(sellerIds.map((id) => [id, this.otherNames.get(id) ?? null] as const)),
+    );
+  }
+  areasOf(): Promise<readonly FreeDeliveryArea[]> {
+    if (this.areas !== null) return Promise.resolve(this.areas);
+    return Promise.resolve(
+      this.codes.map((code) => ({
+        code,
+        names: { en: code },
+        region: null,
+        deliveryEnabled: code !== 'remote',
+      })),
+    );
+  }
+  unknownSellers(_context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    return Promise.resolve(
+      this.sellersFail
+        ? ('unavailable' as const)
+        : sellerIds.filter((id) => this.strangers.has(id)),
+    );
   }
 }
 
@@ -836,13 +903,16 @@ export class FakeStepUp implements StepUpProofConsumer {
   fresh = false;
   readonly spent: string[] = [];
   constructor(private readonly now: () => Temporal.Instant) {}
-  consume(_context: CallContext, actionKey: string) {
+  /** What each spent proof was for; undefined for an action without a subject. */
+  readonly subjects: (string | undefined)[] = [];
+  consume(_context: CallContext, actionKey: string, subject?: string) {
     if (!this.fresh) {
       const refusal: StepUpRefusal = { code: 'second-factor.required', actionKey };
       return Promise.resolve({ ok: false as const, error: refusal });
     }
     this.fresh = false;
     this.spent.push(actionKey);
+    this.subjects.push(subject);
     const value: ConsumedStepUp = {
       sessionId: '01990000-0000-7000-8000-000000000061' as Id<'Session'>,
       verifiedAt: this.now(),
@@ -1465,7 +1535,7 @@ export class MemoryRedemptions implements RedemptionRepository {
       const group = groups.get(key) ?? {
         kind: row.kind,
         status: row.status,
-        code: codeKindOf(type),
+        code: codeKindOf(type, null),
         rows: 0,
         amount: 0n,
         platformShare: 0n,

@@ -98,6 +98,7 @@ describe.each(['AU', 'ZZ'])('the mail that asks for changes in %s', (code) => {
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0]).toMatchObject({
       to: OWNER,
+      mail: 'sellers.changes-requested',
       family: 'account',
       marketId: code,
       subject: 'Your Mondapac seller application needs changes',

@@ -18,6 +18,23 @@ import {
 } from './layout/laid-out-mail-transport';
 import { MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
 import { MailpitHttpTransport, UnconfiguredMailTransport } from './mailpit-http-transport';
+import {
+  MAIL_TEXT_STORE,
+  MAIL_TEXTS,
+  mailTextsReader,
+  type MailTextStore,
+  type MailTextsTiming,
+} from './texts/mail-texts-in-force';
+
+/**
+ * A publish, a reset and the emergency return reach every mail within `rememberMs`. A mail never waits
+ * longer than `deadlineMs` for the edited texts: it then goes out with the default ones.
+ */
+const MAIL_TEXTS_TIMING: MailTextsTiming = {
+  rememberMs: 15_000,
+  deadlineMs: 2_000,
+  retryAfterMs: 2_000,
+};
 
 const REMEMBERED_COMPANY_DETAILS = Symbol('REMEMBERED_COMPANY_DETAILS');
 
@@ -44,15 +61,16 @@ export function mailTransportFor(config: AppConfig): MailAdapter {
 /**
  * Global: exports the ports' tokens only (identity design 9; ADR-0023, note on ADR-0008).
  * `app.module.ts` passes the module that provides and exports `MAIL_COMPANY_DETAILS` (settings'
- * Business details, footer management phase 4), so `platform/` imports no module.
+ * Business details, footer management phase 4) and the one that provides `MAIL_TEXT_STORE`
+ * (notifications' edited texts, ADR-0075), so `platform/` imports no module.
  */
 @Module({})
 export class MailModule {
-  static register(companyDetailsProvider: Type): DynamicModule {
+  static register(companyDetailsProvider: Type, mailTextStoreProvider: Type): DynamicModule {
     return {
       module: MailModule,
       global: true,
-      imports: [companyDetailsProvider],
+      imports: [companyDetailsProvider, mailTextStoreProvider],
       providers: [
         {
           // One read of the Business details per Market a minute, however many mails go out; the
@@ -66,6 +84,13 @@ export class MailModule {
           provide: MAIL_SENDER_IDENTITY,
           inject: [MarketRegistry, REMEMBERED_COMPANY_DETAILS],
           useFactory: mailSenderIdentity,
+        },
+        {
+          provide: MAIL_TEXTS,
+          inject: [MAIL_TEXT_STORE],
+          // A steady clock: a step of the wall clock must not keep an old text in force.
+          useFactory: (store: MailTextStore) =>
+            mailTextsReader(store, MAIL_TEXTS_TIMING, () => performance.now()),
         },
         {
           provide: MAIL_TRANSPORT,
@@ -88,7 +113,7 @@ export class MailModule {
             ),
         },
       ],
-      exports: [MAIL_TRANSPORT, MAIL_SENDER_IDENTITY],
+      exports: [MAIL_TRANSPORT, MAIL_SENDER_IDENTITY, MAIL_TEXTS],
     };
   }
 }

@@ -62,6 +62,8 @@ come with their own packages.
 
 ## Templates (Phase 6 package 4)
 
+- **The customer's mails moved** (email texts plan PR 0.1): their texts are typed parts in
+  `platform/mail/texts/parts/`, see [mail-texts.md](mail-texts.md). The lines below are about the other messages.
 - **Templates:** the texts of all messages are data in `domain/message-templates.ts` (`{name}`
   slots, filled in one pass, so a value holding `{x}` is never expanded). The Market's
   `defaultLocale` picks the text: exact tag, then the language part, then English. A new language
@@ -78,8 +80,9 @@ come with their own packages.
   (system actors read through `languages.read-mail-catalogue`, the same texts the site gets).
 - English (the code's texts) is sent when: no language is chosen, it is the Market's default
   language, it is not Published, the read fails, or the text of that mail is missing. A mail never
-  mixes two languages: a translated body is used only with its subject when the template has one.
+  mixes two languages: a translated mail needs all its parts, or its body and subject.
   A failed read never loses a mail.
-- Keys are `notifications.<template id>.subject|body` (the manifest); slots are the same
+- Keys are `notifications.<template id>.subject` and one key per part ([mail-texts.md](mail-texts.md)), or
+  `.subject|body` for a mail without parts (the manifest); slots are the same
   `{name}` slots, filled in one pass. Seller and admin mails stay English only (john, 11 Nov 2026).
 - Not yet translatable: the refund reason words and amount style (see FE-20261206-language-mail-*).

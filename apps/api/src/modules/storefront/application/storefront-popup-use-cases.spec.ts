@@ -448,14 +448,11 @@ describe.each([
     });
     const put = (popup: PopupDetailView, input: Record<string, unknown>) =>
       run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change(input) });
-    /** A sign-up form as approval will leave it once the site can show one (PR 1.3). */
-    const plantedForm = async (extra = {}) => {
-      const popup = await live({ internalName: 'Guest sign-up', ...extra });
-      const row = popups.versionRows.get(popup.live!.id)!;
-      const { content, targeting, timing } = signUp();
-      popups.versionRows.set(row.id, { ...row, content, targeting, timing, endsAt: NO_END });
-      popups.popups.set(popup.id, { ...popups.popups.get(popup.id)!, endsAt: NO_END });
-      return popup;
+    const approvedForm = async (extra: object = {}) => {
+      const popup = await submitted(editor, signUp(extra));
+      return value<PopupDetailView>(
+        run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }),
+      );
     };
 
     it('is saved without an end, copied without one and restored the same', async () => {
@@ -481,7 +478,7 @@ describe.each([
     });
 
     it('is never served, resumed or changed in kind while a part of its row is damaged', async () => {
-      const popup = await plantedForm();
+      const popup = await approvedForm();
       const row = popups.versionRows.get(popup.live!.id)!;
       const targeting = { audience: 'guests', pages: [{ scope: 'home' }] };
       const everyone = { pages: [{ scope: 'home' }] };
@@ -514,8 +511,8 @@ describe.each([
     });
 
     it('has no end in the calendar where two forms meet', async () => {
-      await plantedForm({ priority: 85 });
-      await plantedForm({ priority: 65 });
+      await approvedForm({ priority: 85 });
+      await approvedForm({ priority: 65 });
       const query = { from: T0.toString(), to: T0.add({ hours: 7 * 24 }).toString() };
       const calendar = await value<PopupCalendar>(
         run(ViewStorefrontPopupCalendar, reader, { query }),
@@ -532,33 +529,46 @@ describe.each([
       expect(await errorOf(put(await made(), signUp()))).toEqual(fixed);
     });
 
-    it('cannot be approved or resumed before the site can show it, and is flagged if it is live', async () => {
-      const notServed = {
-        code: 'storefront.popup-target-not-served',
-        fields: [{ path: 'content.layout', code: 'not-served' }],
-      };
-      const popup = await submitted(editor, signUp());
+    it('is approved, paused and resumed like any popup, by a second person', async () => {
+      const own = await submitted(admin, signUp());
       expect(
         await errorOf(
-          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }),
+          run(ApproveStorefrontPopup, admin, { popup: own.id, body: { versionNo: 1 } }),
         ),
-      ).toEqual(notServed);
-      const planted = await plantedForm();
-      const page = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
-      expect(page.items.find((row) => row.id === planted.id)?.attention).toEqual([
-        'target-not-served',
-      ]);
-      await value(run(PauseStorefrontPopup, pauser, { popup: planted.id }));
-      expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: planted.id }))).toEqual(
-        notServed,
-      );
+      ).toEqual({ code: 'storefront.popup-own-draft' });
+      const popup = await approvedForm();
+      expect(popup).toMatchObject({ status: 'live', attention: [] });
+      await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
+      expect((await askLater()).popups).toEqual([]);
+      await value(run(ResumeStorefrontPopup, admin, { popup: popup.id }));
+      expect((await askLater()).popups.map(({ id: each }) => each)).toEqual([popup.id]);
+    });
+
+    it('is not approved while a part of its draft is damaged', async () => {
+      const popup = await submitted(editor, signUp());
+      const row = popups.versionRows.get(popup.draft!.id)!;
+      const approve = () =>
+        errorOf(run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }));
+      for (const [part, path] of [
+        [{ targeting: { audience: 'guests', pages: [{ scope: 'home' }] } }, 'targeting'],
+        [{ targeting: { pages: [{ scope: 'home' }] } }, 'content.layout'],
+        [{ timing: { trigger: 'page-number', delaySeconds: 5, restDays: 14 } }, 'timing'],
+        [{ timing: { trigger: 'delay' } }, 'content.layout'],
+        [{ content: { ...signUp().content, look: 'picture' } }, 'content'],
+      ] as const) {
+        popups.versionRows.set(row.id, { ...row, ...part });
+        expect(await approve()).toMatchObject({
+          code: 'validation.failed',
+          fields: [{ path, code: 'invalid' }],
+        });
+      }
     });
 
     it('comes to the buyer beside the three promotions, in its place, and never as `popup`', async () => {
       const promos = [];
       for (const priority of [90, 80, 70, 60]) promos.push(await live({ priority }));
-      const form = await plantedForm({ priority: 85 });
-      await plantedForm({ priority: 65 });
+      const form = await approvedForm({ priority: 85 });
+      await approvedForm({ priority: 65 });
       const answer = await ask();
       expect(answer.popups.map(({ id: each }) => each)).toEqual([
         promos[0]!.id,

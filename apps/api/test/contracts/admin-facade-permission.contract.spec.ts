@@ -14,6 +14,9 @@ import { ViewMarketplaceActiveSellers } from '../../src/modules/reporting/applic
 import { ViewMarketplaceDeliveryResult } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-result.use-case';
 import { ViewMarketplaceOnTimeRate } from '../../src/modules/reporting/application/use-cases/view-marketplace-on-time-rate.use-case';
 import { ViewMarketplacePaidOrders } from '../../src/modules/reporting/application/use-cases/view-marketplace-paid-orders.use-case';
+import { ViewMarketplaceTodayOrders } from '../../src/modules/reporting/application/use-cases/view-marketplace-today-orders.use-case';
+import { ViewMarketplaceTodaySales } from '../../src/modules/reporting/application/use-cases/view-marketplace-today-sales.use-case';
+import { CountOrdersInProgress } from '../../src/modules/ordering/application/use-cases/count-orders-in-progress.use-case';
 import { ViewMarketplaceTopCategory } from '../../src/modules/reporting/application/use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceViewersWhoPaid } from '../../src/modules/reporting/application/use-cases/view-marketplace-viewers-who-paid.use-case';
 import { ExportDeliveryReport } from '../../src/modules/reporting/application/use-cases/export-delivery-report.use-case';
@@ -32,6 +35,7 @@ import { ORDERING_ORDER_DELIVERY_REBOOK } from '../../src/modules/ordering/contr
 import { RebookCarrierDelivery } from '../../src/modules/shipping/application/use-cases/rebook-carrier-delivery.use-case';
 import { RebookCarrierPickupRead } from '../../src/modules/sellers/application/use-cases/rebook-carrier-pickup.use-case';
 import { CarrierPickupRead } from '../../src/modules/sellers/application/use-cases/carrier-pickup.use-case';
+import { PointsCreditCostQuery } from '../../src/modules/wallet/application/use-cases/points-credit-cost.use-case';
 import { AdminBalanceOf } from '../../src/modules/wallet/application/use-cases/admin-balance-of.use-case';
 import { AdminRenameCustomer } from '../../src/modules/identity/application/use-cases/admin-rename-customer.use-case';
 import {
@@ -462,13 +466,18 @@ describe('the customer page sections and their owners’ facade reads', () => {
 describe('the discount cost of the admin dashboard and its owner’s facade read', () => {
   const BOTH = [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key, PROMOTIONS_PROMOTION_MANAGE.key];
 
-  it('declares exactly the money key and promotions.promotion.manage on both sides', () => {
+  it('declares exactly the money key and promotions.promotion.manage on every side', () => {
     expect(ViewMarketplaceDiscountCost.access).toEqual({
       name: 'reporting.view-marketplace-discount-cost',
       rule: { kind: 'permissions', allOf: BOTH },
     });
     expect(SumDiscountCost.access).toEqual({
       name: 'promotions.sum-discount-cost',
+      rule: { kind: 'permissions', allOf: BOTH },
+    });
+    // The wallet casts both literals: the two modules depend on it.
+    expect(PointsCreditCostQuery.access).toEqual({
+      name: 'wallet.points-credit-cost',
       rule: { kind: 'permissions', allOf: BOTH },
     });
   });
@@ -584,5 +593,19 @@ describe('the campaigns that decide when content shows', () => {
       kind: 'permissions',
       allOf: [`storefront.${kind}.read`],
     });
+  });
+});
+
+// Dashboard v3, PR 2: `GET dashboard/admin/now` leaves a part out without its key; the owner asks for
+// the same key, so neither side alone can open a figure.
+describe('the parts of the admin dashboard’s "now" answer', () => {
+  it('declares the money key on today’s sales and the order key on the counts', () => {
+    expect(ViewMarketplaceTodaySales.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+    });
+    const orders = { kind: 'permissions', allOf: ['ordering.order.view'] };
+    expect(ViewMarketplaceTodayOrders.access.rule).toEqual(orders);
+    expect(CountOrdersInProgress.access.rule).toEqual(orders);
   });
 });

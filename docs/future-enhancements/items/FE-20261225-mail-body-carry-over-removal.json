@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-mail-body-carry-over-removal",
+  "area": "content",
+  "title": "Remove the one-time carry-over of mail translations",
+  "desc": "platform/mail/texts/body-carry-over.ts and languages/application/key-moves-flow.ts cut translations of the old mail body keys into the part keys, once. When every environment has synced a release that has them, they do nothing; they also hold the English of the parts to the old fingerprints. Remove both with their specs.",
+  "src": "Email texts plan PR 0.1, docs/modules/notifications/mail-texts.md",
+  "date": "2026-12-25",
+  "trig": "When production and every pilot environment run a release with email texts PR 0.1, and before the first change of a part's English in the code",
+  "prio": "پایین",
+  "status": "موکول"
+}

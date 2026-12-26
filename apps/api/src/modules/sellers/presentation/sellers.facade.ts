@@ -1,3 +1,4 @@
+import { err } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { ActiveSinceSystem } from '../application/use-cases/active-since-system.use-case';
@@ -42,6 +43,7 @@ import type { SellerApprovedCulturesSystem } from '../application/use-cases/sell
 import type { SellingEligibility } from '../application/use-cases/selling-eligibility.use-case';
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';
+import type { ListApprovedStoreNames } from '../application/use-cases/list-approved-store-names.use-case';
 import type { SearchStoreNames } from '../application/use-cases/search-store-names.use-case';
 import type { PhoneNotificationsOnSystem } from '../application/use-cases/phone-notifications-on-system.use-case';
 import type { PhoneNotificationsOn } from '../application/use-cases/phone-notifications-on.use-case';
@@ -83,6 +85,7 @@ export interface SellersFacadeUseCases {
   readonly sellerSummaries: SellerSummaries;
   readonly sellerSummariesSystem: SellerSummariesSystem;
   readonly searchStoreNames: SearchStoreNames;
+  readonly approvedStoreNames: ListApprovedStoreNames;
   readonly adminSellerNames: AdminSellerNames;
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
@@ -174,6 +177,17 @@ export class SellersFacadeImplementation implements SellersFacade {
     >
   > {
     return this.useCases.searchStoreNames.execute(context, { term });
+  }
+
+  approvedStoreNames(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Seller'>, string>, AccessDenied | SellersUnavailable>> {
+    // Under the `anonymous` rule the use case no longer sees who asks, so it is decided here.
+    const { actor } = context;
+    if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
+      return Promise.resolve(err({ code: 'access.denied' }));
+    }
+    return this.useCases.approvedStoreNames.execute(context, {});
   }
 
   sellingEligibility(

@@ -3,19 +3,31 @@ import {
   discountCostOf as costOf,
   sharesBp,
   type DiscountCost,
+  type CreditTotals,
   type DiscountTotals,
   type RewardTotals,
 } from './discount-cost';
 
 const NO_REWARDS: RewardTotals = { allowed: false, orders: 0, uses: 0, amount: 0n };
+const NO_CREDITS: CreditTotals = { count: 0, amount: 0n };
 
-/** With a GMV of 100,000 and no commission rewards unless the test is about them. */
+/** With a GMV of 100,000 and nothing beside the discounts unless the test is about it. */
 const discountCostOf = (
   current: DiscountTotals,
   previous: DiscountTotals,
   gmv = 100_000n,
   rewards = { current: NO_REWARDS, previous: NO_REWARDS },
-): DiscountCost => costOf(current, previous, rewards, gmv);
+  credits = { current: NO_CREDITS, previous: NO_CREDITS },
+): DiscountCost =>
+  costOf(
+    current,
+    previous,
+    {
+      current: { rewards: rewards.current, pointsCredits: credits.current },
+      previous: { rewards: rewards.previous, pointsCredits: credits.previous },
+    },
+    gmv,
+  );
 
 const totals = (
   orders: number,
@@ -58,6 +70,7 @@ const totals = (
       },
     ],
     codes: { uses: 0, publicUses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
+    points: { uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
     released: {
       orders: released.orders,
       amount: released.amount,
@@ -274,6 +287,114 @@ describe('discountCostOf', () => {
     }
   });
 
+  describe('with rewards taken with points', () => {
+    const coupons = (uses: number, amount: bigint) => ({
+      uses,
+      amount,
+      platformShare: amount,
+      sellerShare: 0n,
+    });
+    const credits = (count: number, amount: bigint): CreditTotals => ({ count, amount });
+    const cost = (
+      current: DiscountTotals,
+      given = NO_CREDITS,
+      before = { totals: current, credits: NO_CREDITS, rewards: NO_REWARDS },
+      rewards = NO_REWARDS,
+    ) =>
+      discountCostOf(
+        current,
+        before.totals,
+        100_000n,
+        { current: rewards, previous: before.rewards },
+        { current: given, previous: before.credits },
+      );
+    const shown = (...args: Parameters<typeof cost>) => {
+      const out = cost(...args);
+      if (out.status !== 'available') throw new Error('expected an answer');
+      return out;
+    };
+    const base = totals(20, { promotion: [3_000n, 6_000n], firstOrder: 1_000n }, undefined, {
+      firstOrder: 6,
+    });
+    const codes = {
+      uses: 5,
+      publicUses: 0,
+      amount: 1_500n,
+      platformShare: 500n,
+      sellerShare: 1_000n,
+    };
+
+    it('counts each cent in one row: a used coupon moves, a store credit is added', () => {
+      const plain = shown({ ...base, codes });
+      const out = shown({ ...base, codes, points: coupons(4, 900n) }, credits(3, 2_500n));
+      expect(plain.amount).toBe(10_000n);
+      expect(out).toMatchObject({
+        orders: 20,
+        amount: 12_500n,
+        platformShare: 6_500n,
+        sellerShare: 6_000n,
+      });
+      expect(out.byKind.map((row) => [row.kind, row.uses, row.amount, row.platformShare])).toEqual([
+        ['promotion', 11, 6_600n, 1_600n],
+        ['first-order', 6, 1_000n, 1_000n],
+        ['free-shipping', 0, 0n, 0n],
+        ['coupon', 5, 1_500n, 500n],
+        ['points-reward', 7, 3_400n, 3_400n],
+      ]);
+      expect(out.byKind.reduce((sum, row) => sum + row.amount!, 0n)).toBe(out.amount);
+      expect(out.byKind.reduce((sum, row) => sum + row.shareBp!, 0)).toBe(10_000);
+      // Without a credit the total is what it was: the coupon only changed its row.
+      expect(shown({ ...base, codes, points: coupons(4, 900n) }).amount).toBe(plain.amount);
+    });
+
+    it('has no such row without any, and holds one to four back', () => {
+      const row = (out: ReturnType<typeof shown>) =>
+        out.byKind.find((one) => one.kind === 'points-reward');
+      expect(row(shown(base))).toBeUndefined();
+      expect(row(shown({ ...base, points: coupons(2, 300n) }, credits(2, 1_000n)))).toEqual({
+        kind: 'points-reward',
+        uses: null,
+        amount: null,
+        platformShare: null,
+        shareBp: null,
+      });
+    });
+
+    it('answers for credits alone from five, never when they would tell a few orders', () => {
+      const none = totals(0, {});
+      const few = (orders: number) => ({ status: 'not-enough-data', orders, minimum: 5 });
+      expect(cost(none, credits(5, 5_000n))).toMatchObject({
+        status: 'available',
+        orders: 0,
+        amount: 5_000n,
+        sellerShare: 0n,
+      });
+      expect(cost(none, credits(4, 5_000n))).toEqual(few(4));
+      expect(cost(totals(2, { firstOrder: 900n }), credits(50, 5_000n))).toEqual(few(2));
+      const referrals = { allowed: true, orders: 3, uses: 3, amount: 700n };
+      expect(cost(none, credits(50, 5_000n), undefined, referrals)).toEqual(few(3));
+    });
+
+    it('puts the credits of the period before in its amount, or holds that back', () => {
+      const none = totals(0, {});
+      const against = (before: DiscountTotals, given: CreditTotals, rewards = NO_REWARDS) =>
+        shown(base, NO_CREDITS, { totals: before, credits: given, rewards }).previousAmount;
+      expect(against(base, credits(1, 2_000n))).toBe(12_000n);
+      expect(against(none, credits(5, 2_000n))).toBe(2_000n);
+      expect(against(none, credits(4, 2_000n))).toBeNull();
+      expect(against(totals(3, { firstOrder: 900n }), credits(50, 2_000n))).toBeNull();
+      const referrals = { allowed: true, orders: 2, uses: 2, amount: 700n };
+      expect(against(none, credits(50, 2_000n), referrals)).toBeNull();
+    });
+
+    it('refuses sums that cannot be', () => {
+      expect(() => cost(base, credits(1, -1n))).toThrow(RangeError);
+      expect(() => cost(base, credits(0, 1n))).toThrow(RangeError);
+      expect(() => cost({ ...base, codes, points: coupons(16, 900n) })).toThrow(RangeError);
+      expect(() => cost({ ...base, codes, points: coupons(4, 2_600n) })).toThrow(RangeError);
+    });
+  });
+
   it('has no share of GMV without sales', () => {
     const out = discountCostOf(totals(6, { firstOrder: 5_000n }), totals(0, {}), 0n);
     expect(out.status === 'available' && out.gmvShareBp).toBeNull();
@@ -330,7 +451,7 @@ describe('discountCostOf', () => {
 });
 
 describe('codeTotalsOf', () => {
-  it('sums the promotions used with a code and counts the public ones apart', () => {
+  it('sums the promotions used with a code, the public ones and those of points apart', () => {
     const one = (key: string, uses: number) => ({
       key,
       uses,
@@ -340,14 +461,18 @@ describe('codeTotalsOf', () => {
     });
     expect(
       codeTotalsOf(
-        [one('sale', 9), one('spring', 4), one('batch', 2)],
+        [one('sale', 9), one('spring', 4), one('batch', 2), one('points', 3)],
         new Map([
           ['spring', 'public'],
           ['batch', 'generated'],
           ['unused', 'generated'],
+          ['points', 'points'],
         ]),
       ),
-    ).toEqual({ uses: 6, publicUses: 4, amount: 60n, platformShare: 20n, sellerShare: 40n });
+    ).toEqual({
+      codes: { uses: 6, publicUses: 4, amount: 60n, platformShare: 20n, sellerShare: 40n },
+      points: { uses: 3, amount: 30n, platformShare: 10n, sellerShare: 20n },
+    });
   });
 });
 

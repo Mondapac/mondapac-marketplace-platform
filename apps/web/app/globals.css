@@ -75,6 +75,7 @@
   /* Where the Rewards card's colour ends; white text stands on it. */
   --sf-card-end: var(--sf-lagoon);
   --sf-ticket-cut: color-mix(in srgb, var(--sf-teal) 34%, transparent);
+  /* The border of a text field: at least 3:1 with white in all four palettes (WCAG 1.4.11). */
   --sf-field-line: color-mix(in srgb, var(--sf-ink) 50%, var(--sf-white));
   --sf-scrim: rgb(20 33 31 / 0.5);
   /* Slider: the scrim that keeps the text readable over any image (tone light: light text on a dark
@@ -11389,7 +11390,7 @@ button.login {
   width: 100%;
   height: 46px;
   padding: 0 12px;
-  border: 1.5px solid var(--sf-line);
+  border: 1.5px solid var(--sf-field-line);
   border-radius: 10px;
   background: var(--sf-white);
   color: var(--sf-ink);
@@ -11654,7 +11655,7 @@ button.login {
   max-width: 48px;
   height: 56px;
   padding: 0;
-  border: 1.5px solid var(--sf-line);
+  border: 1.5px solid var(--sf-field-line);
   border-radius: 10px;
   background: var(--sf-white);
   color: var(--sf-ink);
@@ -16381,6 +16382,15 @@ button.login {
 .pu-sign .pu-scroll {
   padding-block-end: 20px;
 }
+/* Only what the phone's keyboard leaves free (./use-visible-room.ts measures it). */
+.pu-scrim.pu-form {
+  padding-block: calc(16px + var(--pu-over, 0px)) calc(16px + var(--pu-under, 0px));
+}
+@media (max-width: 699.98px) and (orientation: portrait) {
+  .pu-scrim.pu-form {
+    padding-block: var(--pu-over, 0px) var(--pu-under, 0px);
+  }
+}
 /* The room beside the close button, which stays in sight over what scrolls under it. */
 .pu-sign .pu-text h2 {
   padding-inline-end: 28px;
@@ -16428,9 +16438,14 @@ button.login {
 .pu-ways .lnk {
   min-height: 44px;
 }
+.pu-ways .ac-live,
+.pu-spam {
+  flex: 1 1 100%;
+  margin: 0;
+}
 @media (max-width: 699.98px) and (orientation: portrait) {
   .pu-dialog.pu-sign {
-    max-height: 90dvh;
+    max-height: calc(0.9 * var(--pu-visible, 100dvh));
   }
   .pu-sign .pu-scroll {
     padding-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -16619,7 +16634,7 @@ button.login {
   width: 100%;
   min-height: 140px;
   padding: 10px 12px;
-  border: 1.5px solid var(--sf-line);
+  border: 1.5px solid var(--sf-field-line);
   border-radius: 10px;
   background: var(--sf-white);
   color: var(--sf-ink);

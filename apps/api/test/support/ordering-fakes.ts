@@ -1187,6 +1187,24 @@ export class MemoryOrders implements OrderRepository {
     );
   }
 
+  countPlacedIn(
+    _m: MarketContext,
+    sellerId: Id<'Seller'>,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number> {
+    const placed = [...this.rows.values()].filter(
+      (order) =>
+        order.status === 'confirmed' &&
+        order.sellerOrders.some((part) => part.sellerId === sellerId) &&
+        spans.some(
+          ({ from, to }) =>
+            Temporal.Instant.compare(order.createdAt, from) >= 0 &&
+            Temporal.Instant.compare(order.createdAt, to) < 0,
+        ),
+    );
+    return Promise.resolve(placed.length);
+  }
+
   sellerHealthRows(
     _m: MarketContext,
     sellerId: Id<'Seller'>,

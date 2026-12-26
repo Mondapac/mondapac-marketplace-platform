@@ -138,6 +138,7 @@ export class SendExpiryMail extends UseCase<
           composed = expiredMail({ typeCode: notice.typeCode, expiryDate });
         }
         await deps.transport.send({
+          mail: `certification.expiry.${input.kind}`,
           to,
           from: deps.mailPolicy.mailSender(market),
           subject: composed.subject,

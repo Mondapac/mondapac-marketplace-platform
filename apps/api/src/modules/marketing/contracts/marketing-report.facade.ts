@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ComingUp, ComingUpQuery } from '../../../platform/work-queue/coming-up';
 import type {
   WorkQueueCount,
   WorkQueueCountQuery,
@@ -100,6 +101,23 @@ export interface ShopReferralFigures {
   readonly held: number;
 }
 
+export const CAMPAIGN_AHEAD_KINDS = [
+  'campaign-starts',
+  'campaign-ends',
+  'campaign-email',
+  'campaign-push',
+] as const;
+
+/** One thing a campaign does soon (dashboard plan PR 3): it starts, ends, or sends to customers. */
+export interface CampaignAhead {
+  readonly kind: (typeof CAMPAIGN_AHEAD_KINDS)[number];
+  readonly ends: boolean;
+  readonly at: Temporal.Instant;
+  /** The campaign, also of an email or a notification, which has no name of its own. */
+  readonly campaignId: Id<'Campaign'>;
+  readonly name: string;
+}
+
 /** What `marketing` tells `reporting` of its campaigns (PR 4.4, 4.5) and `dashboard` of its queue. */
 export interface MarketingReportFacade {
   /**
@@ -135,6 +153,15 @@ export interface MarketingReportFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+  /**
+   * The planned campaigns that start or end in the window and the emails and notifications scheduled
+   * to go out in it, for the dashboard's "Next 7 days". Key `marketing.campaign.view`, platform
+   * admins only.
+   */
+  campaignsAhead(
+    context: CallContext,
+    query: ComingUpQuery,
+  ): Promise<Result<ComingUp<CampaignAhead>, AccessDenied>>;
 }
 
 /** Nest token of the {@link MarketingReportFacade}, exported by `MarketingModule`. */

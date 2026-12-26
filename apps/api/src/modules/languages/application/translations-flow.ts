@@ -32,7 +32,9 @@ import {
   type TranslationListStatus,
   type TranslationStatus,
 } from '../domain/translation';
+import { carryTexts, textsToCarry } from './key-moves-flow';
 import { adminAccountId, type FieldIssue } from './languages-flow';
+import type { KeyMove } from './ports/translation-manifest-source';
 import type { TranslationsDependencies } from './translations-dependencies';
 import type {
   CatalogueKey,
@@ -655,6 +657,8 @@ export interface KeySyncReport {
   readonly changed: number;
   readonly revived: number;
   readonly obsolete: number;
+  /** Translations of a text that was cut into several, written for the new keys. */
+  readonly carried: number;
 }
 
 /**
@@ -670,6 +674,7 @@ const NOTHING_SYNCED: KeySyncReport = {
   changed: 0,
   revived: 0,
   obsolete: 0,
+  carried: 0,
 };
 
 /** The keys whose stored facts are not what the running code works out. */
@@ -714,7 +719,8 @@ async function wholeCatalogue(
 /**
  * The release step (ADR-0057 decision 9): only when the running release is newer than the recorded
  * one, bring the key catalogue to the manifest. Translations whose English changed become Changed,
- * those of a removed key Obsolete; none is deleted.
+ * those of a removed key Obsolete; none is deleted. The translations of a text that the release cut
+ * into several are carried over to the new keys, once (key-moves-flow.ts).
  *
  * It works in batches, so a catalogue of any size never holds the Market's sync lock or a
  * transaction for long. A first short unit notes the release as under way; each batch is a unit of
@@ -777,57 +783,73 @@ export async function syncTranslationKeys(
         ],
   );
   for (const key of staleFacts) moved.add(key);
+  // A text that was cut into several is a batch of its own, before the others: its translations move in
+  // the unit that ends the old key. One text at a time, because a unit has little time and each language
+  // adds a few rows per piece; a run that stops halfway goes on with the texts that are left.
+  const batches: { readonly keys: readonly string[]; readonly move: KeyMove | null }[] = [];
+  for (const move of deps.manifest.moves?.() ?? []) {
+    if (planned?.obsolete.includes(move.from) !== true) continue;
+    const own = [move.from, ...move.into].filter((key) => moved.delete(key));
+    batches.push({ keys: own.sort(), move });
+  }
   const keys = [...moved].sort();
-
-  const done = { inserted: 0, changed: 0, revived: 0, obsolete: 0 };
   for (let start = 0; start < keys.length; start += SYNC_BATCH_KEYS) {
-    const batch = keys.slice(start, start + SYNC_BATCH_KEYS);
-    const written = await deps.unitOfWork.run<KeySyncPlan | null, TranslationsFailure>(
-      market,
-      async () => {
-        if ((await turn()) !== mode) return ok(null);
-        const current = await deps.translations.catalogueKeys(market, batch);
-        const plan =
-          mode === 'sync'
-            ? planKeySync(
-                {
-                  ...manifest,
-                  keys: batch.flatMap((key) => {
-                    const entry = wanted.get(key);
-                    return entry === undefined ? [] : [entry];
-                  }),
-                },
-                current,
-              )
-            : EMPTY_PLAN;
-        // The batch's own time: a text saved while the run was under way is older than its change.
-        const now = deps.clock.now();
-        const taken = await deps.translations.applySync(market, plan, manifest.release, now);
-        // A changed or revived key got its facts with its new English.
-        const rewritten = new Set([...plan.changed, ...plan.revived].map((entry) => entry.key));
-        await deps.translations.storeFacts(
+    batches.push({ keys: keys.slice(start, start + SYNC_BATCH_KEYS), move: null });
+  }
+
+  const done = { inserted: 0, changed: 0, revived: 0, obsolete: 0, carried: 0 };
+  for (const { keys: batch, move } of batches) {
+    const written = await deps.unitOfWork.run<
+      { readonly plan: KeySyncPlan; readonly carried: number } | null,
+      TranslationsFailure
+    >(market, async () => {
+      if ((await turn()) !== mode) return ok(null);
+      const current = await deps.translations.catalogueKeys(market, batch);
+      const plan =
+        mode === 'sync'
+          ? planKeySync(
+              {
+                ...manifest,
+                keys: batch.flatMap((key) => {
+                  const entry = wanted.get(key);
+                  return entry === undefined ? [] : [entry];
+                }),
+              },
+              current,
+            )
+          : EMPTY_PLAN;
+      // The batch's own time: a text saved while the run was under way is older than its change.
+      const now = deps.clock.now();
+      const texts =
+        move === null ? [] : await textsToCarry(deps, market, move, current, plan.insert);
+      const taken = await deps.translations.applySync(market, plan, manifest.release, now);
+      const carried = await carryTexts(deps, context, texts);
+      // A changed or revived key got its facts with its new English.
+      const rewritten = new Set([...plan.changed, ...plan.revived].map((entry) => entry.key));
+      await deps.translations.storeFacts(
+        market,
+        factsToStore(current.filter((entry) => !rewritten.has(entry.key))),
+      );
+      for (const { language, surface } of taken) {
+        await deps.translations.noteChange(
           market,
-          factsToStore(current.filter((entry) => !rewritten.has(entry.key))),
+          language,
+          surface,
+          now,
+          CATALOGUE_BATCH_WINDOW_MS,
         );
-        for (const { language, surface } of taken) {
-          await deps.translations.noteChange(
-            market,
-            language,
-            surface,
-            now,
-            CATALOGUE_BATCH_WINDOW_MS,
-          );
-        }
-        return ok(plan);
-      },
-    );
+      }
+      return ok({ plan, carried });
+    });
     if (!written.ok) return written;
     // Another worker ended this release, or a newer one started: the rest is theirs.
     if (written.value === null) return report(NOTHING_SYNCED);
-    done.inserted += written.value.insert.length;
-    done.changed += written.value.changed.length;
-    done.revived += written.value.revived.length;
-    done.obsolete += written.value.obsolete.length;
+    const { plan, carried } = written.value;
+    done.inserted += plan.insert.length;
+    done.changed += plan.changed.length;
+    done.revived += plan.revived.length;
+    done.obsolete += plan.obsolete.length;
+    done.carried += carried;
   }
   if (mode === 'facts') return report(NOTHING_SYNCED);
 

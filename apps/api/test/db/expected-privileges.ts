@@ -538,10 +538,35 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['name', 'updated_at', 'updated_by'],
     },
     // docs/design/data/sellers.md section 8 (slice 3): a tax registration period is inserted,
-    // closed (valid_to is the only column that changes) and, while it has not started, deleted.
+    // closed (valid_to), marked as replaced by an admin's correction (tax section PR 0.5) and, while
+    // it has not started, deleted.
     'sellers.tax_registration_periods': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['valid_to'],
+      columnUpdate: ['replaced_at', 'replaced_by_period_id', 'valid_to'],
+    },
+    // Tax section PR 0.5 (ADR-0073 decisions 3.1 and 10): the register's answers and the admins'
+    // changes are insert-only; a draft is written once and deleted; a standing moves with each check;
+    // an evidence file gets its change and, after its retention period, the instant it was removed.
+    'sellers.register_check_log': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.tax_registration_standings': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'confirmed_against',
+        'deadline_at',
+        'differs_since',
+        'identifier_index',
+        'last_checked_at',
+        'last_result',
+        'settled_at',
+        'settled_by',
+        'version',
+      ],
+    },
+    'sellers.tax_registration_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.tax_registration_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.tax_evidence_files': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['change_id', 'purged_at'],
     },
     // Seller health (package 3): counters and snapshots are set by the rollup and replaced on a
     // recalculation; deleted only by the retention purge (400 days).
@@ -1466,7 +1491,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.free_shipping_modes': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['mode', 'seller_default_minor', 'updated_at', 'updated_by_account_id'],
+      columnUpdate: [
+        'default_threshold_minor',
+        'enabled',
+        'mode',
+        'seller_default_minor',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
     },
     'promotions.free_shipping_thresholds': {
       table: ['DELETE', 'INSERT', 'SELECT'],
@@ -2389,6 +2422,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Phase 6 package 1: the order emails. Ordering writes `ordering.order-paid.v1` (the relay marks
     // it published); notifications records each event it handled, once per handler.
     'notifications.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Email texts PR 0.2 (ADR-0075): the module's own events; the edited texts, whose mail and state
+    // never change and whose row is never deleted; and their append-only history.
+    'notifications.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
+    'notifications.mail_texts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'changed_at',
+        'changed_by_account_id',
+        'draft_base_fingerprint',
+        'draft_parts',
+        'published_base_fingerprint',
+        'published_parts',
+        'revision',
+        'version',
+      ],
+    },
+    'notifications.mail_text_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Buyer assistant settings: insert-only versions, like the support contact.
     'assistant.settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

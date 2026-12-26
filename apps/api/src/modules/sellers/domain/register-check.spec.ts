@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
+  NO_REGISTER_TAX_ANSWER,
   REGISTER_MISMATCHES,
   REGISTER_OUTCOMES,
   blocksApproval,
@@ -48,6 +49,7 @@ describe('registerCheckAfter (the row written after one lookup)', () => {
     expect(check).toEqual({
       outcome: 'active',
       mismatches: ['postcode'],
+      tax: NO_REGISTER_TAX_ANSWER,
       definiteNegativeAt: null,
       checkedAt: T0,
       checkedBy: SELLER,

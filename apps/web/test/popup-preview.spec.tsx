@@ -198,7 +198,7 @@ describe('the popup preview on the page', () => {
           .getAllByRole('listitem')
           .map((row) => row.textContent),
       ).toEqual(['Keep your cart', 'Follow the stores you like']);
-      expect(screen.getByRole('link', { name: 'Terms of use' }).getAttribute('target')).toBe(
+      expect(screen.getByRole('link', { name: /^Terms of use/ }).getAttribute('target')).toBe(
         '_blank',
       );
       fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
@@ -276,7 +276,7 @@ describe('the popup preview on the page', () => {
       );
     });
 
-    it('is checked like any popup, and never reaches a buyer yet', () => {
+    it('is checked like any popup, for the preview and for buyers', () => {
       for (const raw of [
         { ...form, headline: null },
         { ...form, format: 'top-bar' },
@@ -286,10 +286,18 @@ describe('the popup preview on the page', () => {
       ]) {
         expect(read(raw).kind).toBe('failed');
       }
-      const promos = ['1', '2', '3', '4'].map((n) => ({ ...popup, id: ID.slice(0, -1) + n }));
-      const answer = popupAnswerOf({ popups: [form, ...promos] }, 'https://media.example');
-      // It takes no place of another popup either.
-      expect(answer.popups.map((each) => each.id.at(-1))).toEqual(['1', '2', '3']);
+      // Buyers get it beside the three popups of an answer, and one from a newer API takes no place.
+      const promos = ['1', '2', '3'].map((n) => ({ ...popup, id: ID.slice(0, -1) + n }));
+      const served = { ...form, trigger: 'page-number', delaySeconds: 2 };
+      const read4 = (first: object) =>
+        popupAnswerOf({ popups: [first, ...promos] }, 'https://media.example').popups;
+      expect(read4(served).map((each) => each.id.at(-1))).toEqual(['e', '1', '2', '3']);
+      expect(read4(served)[0]).toMatchObject({ signUp: true, pageNumber: 3, holdoutPercent: 50 });
+      expect(read4({ ...served, layout: 'quiz' })).toHaveLength(3);
+      for (const bad of [{ pageNumber: 1 }, { pageNumber: null }, { holdoutPercent: 51 }]) {
+        const signUp = { ...form.signUp, ...bad };
+        expect(read4({ ...served, signUp })).toHaveLength(3);
+      }
     });
   });
 

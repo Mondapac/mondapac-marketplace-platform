@@ -28,15 +28,16 @@ The job `notifications.points-change-notices` (every 15 minutes, `SendPointsChan
 
 ## The text
 
-The owner approved the text on 25 December 2026. `points-change` in `domain/message-templates.ts` is the
-frame and `POINTS_CHANGE_ROWS` the lines; `application/points-change-mail.ts` names every loss and nothing
+The owner approved the text on 25 December 2026. `platform/mail/texts/parts/points-mails.ts` has the
+typed parts of the frame and, as phrases, the lines ([mail-texts.md](mail-texts.md)); `application/points-change-mail.ts` names every loss and nothing
 that stays or gets better. The name of the points comes from the admin's setting. A common rate says
 which plans it does not cover ("All buyers except Silver, Gold, older plans"). A retired plan is "An older
 plan": it keeps its rate while it has members. The rate of a plan that was never published, or
 whose program is off while nobody has the plan, is left out with its name.
 
 The lines are translated like the other buyer mails (`notifications.points-change.<line>` in the
-translation manifest). When one is missing in the buyer's language, the whole mail is English.
+translation manifest). When one is missing in the buyer's language, or lost a value,
+the whole mail is English.
 
 ## Settings
 

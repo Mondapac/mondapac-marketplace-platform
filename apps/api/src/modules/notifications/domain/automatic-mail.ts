@@ -1,10 +1,4 @@
 import type { Temporal } from '@mondapac/shared-kernel';
-import {
-  renderTemplate,
-  type RenderedMessage,
-  type TemplateId,
-  type TranslatedTexts,
-} from './message-templates';
 
 // The automatic emails to customers (marketing plan PR 5.4): a welcome, a coupon that ends soon,
 // and a customer who has been away. Each goes out by itself when its moment comes, at most once
@@ -81,39 +75,6 @@ export function nextTake(
   const same = kept.find((row) => row.occasion === occasion);
   if (same === undefined) return 'insert';
   return same.state === 'weekly-limit' ? 'retry' : null;
-}
-
-/** The templates of the automatic emails. */
-export const AUTOMATIC_TEMPLATES = [
-  'welcome',
-  'welcome-offer',
-  'coupon-ending',
-  'coupons-ending',
-  'win-back',
-] as const satisfies readonly TemplateId[];
-export type AutomaticTemplate = (typeof AUTOMATIC_TEMPLATES)[number];
-
-/** Stands for a slot without a value; no template and no translation can hold it. */
-const ABSENT = '\u0000';
-
-/** The text of an automatic email. A row whose slot is null is left out, in every language. */
-export function renderAutomaticMail(
-  id: AutomaticTemplate,
-  locale: string,
-  values: Readonly<Record<string, string | null>>,
-  translated?: TranslatedTexts,
-): RenderedMessage {
-  const mail = renderTemplate(
-    id,
-    locale,
-    Object.fromEntries(Object.entries(values).map(([slot, value]) => [slot, value ?? ABSENT])),
-    translated,
-  );
-  const text = mail.text
-    .split('\n')
-    .filter((line) => !line.includes(ABSENT))
-    .join('\n');
-  return { ...mail, text };
 }
 
 /** An instant as a customer reads it: the day, the time and the zone ("Sunday 3 January 2027 at 11:59 pm AEST"). */

@@ -2,6 +2,7 @@
 // use case needs; the loader asks for a widget only when the session holds that key, so a smaller
 // role gets a smaller dashboard and never a refused call.
 
+import type { DashboardAhead, DashboardNow } from './added-types.ts';
 import type { SellerCounts } from './seller-states.tsx';
 import type { WorkQueueAnswer } from '../work-queue/queues.ts';
 
@@ -15,6 +16,10 @@ export interface AdminDashboardData {
   readonly workQueue: Widget<WorkQueueAnswer> | null;
   /** For the "Of N approved now" of the highlights; no seller's name is in it. */
   readonly sellerCounts: Widget<SellerCounts> | null;
+  /** Today so far and Orders in progress. */
+  readonly now: Widget<DashboardNow> | null;
+  /** Money to sellers and Next 7 days. */
+  readonly ahead: Widget<DashboardAhead> | null;
 }
 
 /**

@@ -1,8 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { ComingUp, ComingUpQuery } from '../../../../platform/work-queue/coming-up';
 import type {
   CreditReportWindow,
   DiscountedOrdersPage,
   OrderDiscountUse,
+  PromotionAhead,
 } from '../../contracts/promotions-reporting.facade';
 import type { CreatableType, Funding } from '../../domain/promotion';
 
@@ -38,6 +40,11 @@ export interface DiscountUseReader {
   ): Promise<readonly OrderDiscountUse[]>;
   /** The live discounts, newest start first. */
   liveDiscounts(market: MarketContext, now: Temporal.Instant): Promise<readonly LiveDiscount[]>;
+  /** The platform's own live promotions, no test-mode one, that start or end in the window. */
+  platformPromotionsAhead(
+    market: MarketContext,
+    query: Pick<ComingUpQuery, 'now' | 'until' | 'limit'>,
+  ): Promise<ComingUp<PromotionAhead>>;
   /** The open review entries: how many, how many opened before `staleBefore`, and the oldest. */
   openReviews(
     market: MarketContext,
