@@ -373,6 +373,8 @@ On the buyer site (`apps/web/src/account/club`):
   level, up to the caller's limit, with `more`) answer an admin with `memberships.member.view`. They
   read the same rows as the Members list, for buyer programs only, also while a program is off: the
   caller shows the program's status beside the level.
+- `adminBuyerCounts` (at most 20,000 accounts, the same key; marketing PR 6.9) answers how many of them are on
+  each plan, in rank order, and never who. The points card of Analytics asks it.
 
 ## Deferred
 

@@ -1019,6 +1019,113 @@ export class ShopReferralsSectionBody {
   @ApiProperty({ required: false, type: ShopReferralsKpiBody }) kpis?: ShopReferralsKpiBody;
 }
 
+const POINTS_NOW =
+  'Points now, whatever the period, as a string. Null: held back, of 1 to 4 buyers.';
+
+export class PointsOwedBody {
+  @ApiProperty({ description: 'Points not used yet, those of rewards being made too; as a string' })
+  points!: string;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'At the best reward in force; null while none gives money.',
+  })
+  amount!: MoneyBody | null;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'At the warning level or above; null without a level or an amount.',
+  })
+  passed!: boolean | null;
+}
+
+export class PointsEndingBody {
+  @ApiProperty({ type: Number }) days!: number;
+  @ApiProperty({ type: Number, description: 'Members whose points end within the days.' })
+  members!: number;
+  @ApiProperty({ type: String, nullable: true, description: POINTS_NOW }) points!: string | null;
+}
+
+export class PointsLevelBody {
+  @ApiProperty({ description: "The buyers' club" }) programName!: string;
+  @ApiProperty({ description: 'The plan of the club' }) name!: string;
+  @ApiProperty({ type: Number }) members!: number;
+}
+
+export class PointsProgramKpiBody {
+  @ApiProperty({
+    enum: ['available', 'not-enough-data', 'off'],
+    description: '`off`: closed, without members, and no points moved in the period.',
+  })
+  status!: string;
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    description: 'What buyers call the points; null before they have a name.',
+  })
+  name?: string | null;
+  @ApiProperty({ required: false, type: Boolean, description: 'No member at all.' }) none?: boolean;
+  @ApiProperty({ required: false, type: Number }) minimum?: number;
+  @ApiProperty({ required: false, type: Boolean, description: 'False: the figures of before.' })
+  open?: boolean;
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    description: 'Points earned in the period, as a string. Null: held back, of 1 to 4 buyers.',
+  })
+  given?: string | null;
+  @ApiProperty({
+    required: false,
+    type: String,
+    nullable: true,
+    description: 'Points used for rewards in the period, as `given`.',
+  })
+  used?: string | null;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    nullable: true,
+    description: '`used` as a share of `given`, in hundredths of a percent; may be over 10000.',
+  })
+  usedBp?: number | null;
+  @ApiProperty({
+    required: false,
+    type: PointsOwedBody,
+    nullable: true,
+    description: 'Now, as in the points report. Null: held back.',
+  })
+  owed?: PointsOwedBody | null;
+  @ApiProperty({ required: false, type: String, nullable: true, description: POINTS_NOW })
+  pending?: string | null;
+  @ApiProperty({
+    required: false,
+    type: PointsEndingBody,
+    nullable: true,
+    description: 'Now; null while no points end.',
+  })
+  ending?: PointsEndingBody | null;
+  @ApiProperty({ required: false, type: Number, description: 'Now: buyers with a points ledger.' })
+  members?: number;
+  @ApiProperty({
+    required: false,
+    type: [PointsLevelBody],
+    nullable: true,
+    description:
+      'Now: the members by plan. Null without `memberships.member.view`, above 20,000 members, and ' +
+      'when it cannot be read.',
+  })
+  levels?: PointsLevelBody[] | null;
+  @ApiProperty({ required: false, type: Number, nullable: true, description: 'On no plan.' })
+  withoutLevel?: number | null;
+}
+
+export class PointsProgramSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: PointsProgramKpiBody }) kpis?: PointsProgramKpiBody;
+}
+
 export class RunningDiscountSellerBody {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, nullable: true, description: 'Null: it cannot be read now.' })
@@ -1602,6 +1709,14 @@ export class AdminKpisBody {
   })
   shopReferrals!: ShopReferralsSectionBody | null;
   @ApiProperty({
+    type: PointsProgramSectionBody,
+    nullable: true,
+    description:
+      'Null unless asked for by name, and without the keys of `discountCost` and ' +
+      '`loyalty.program.view`.',
+  })
+  pointsProgram!: PointsProgramSectionBody | null;
+  @ApiProperty({
     type: DeliveryCostsSectionBody,
     nullable: true,
     description: 'Null without `reporting.delivery-report.view`: leave the card out.',
@@ -1994,6 +2109,33 @@ function shopReferralsSection(
   };
 }
 
+function pointsProgramSection(
+  section: AdminKpisAnswer['pointsProgram'],
+): PointsProgramSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { points, currency } = section.value;
+  if (points.status !== 'available') return { status: 'ok', kpis: { ...points } };
+  const { given, used, owed, pending, ending, levels, ...rest } = points;
+  const text = (value: bigint | null) => value?.toString() ?? null;
+  return {
+    status: 'ok',
+    kpis: {
+      ...rest,
+      given: text(given),
+      used: text(used),
+      owed: owed && {
+        points: owed.points.toString(),
+        amount: owed.amount === null ? null : money(owed.amount, currency),
+        passed: owed.passed,
+      },
+      pending: text(pending),
+      ending: ending && { ...ending, points: text(ending.points) },
+      levels: levels && levels.map((level) => ({ ...level })),
+    },
+  };
+}
+
 function couponsSection(section: AdminKpisAnswer['coupons']): CouponsSectionBody | null {
   if (section === null) return null;
   if (section.status === 'error') return { status: 'error' };
@@ -2242,6 +2384,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.campaignLinkSales,
     answer.friendReferrals,
     answer.shopReferrals,
+    answer.pointsProgram,
     answer.deliveryCosts,
     answer.netRevenue,
     answer.commission,
@@ -2279,6 +2422,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     campaignLinkSales: campaignLinkSalesSection(answer.campaignLinkSales),
     friendReferrals: friendReferralsSection(answer.friendReferrals),
     shopReferrals: shopReferralsSection(answer.shopReferrals),
+    pointsProgram: pointsProgramSection(answer.pointsProgram),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     netRevenue: netRevenueSection(answer.netRevenue),
     commission: commissionSection(answer.commission),

@@ -1,6 +1,7 @@
 // What `GET dashboard/admin/kpis` answers (apps/api AdminKpisBody). Money is minor units as a
 // string with its currency; rates are basis points; a section the session has no key for is null.
 
+import { POINTS_VIEW } from '../points-program/types.ts';
 import { POPUP_READ_PERMISSION } from '../content/popups/popup-types.ts';
 import type { Funding, PromotionType } from '../promotions/types.ts';
 import { REFERRAL_VIEW } from '../referrals/types.ts';
@@ -35,6 +36,7 @@ export type KpiSectionName =
   | 'campaign-link-sales'
   | 'friend-referrals'
   | 'shop-referrals'
+  | 'points-program'
   | 'delivery-costs'
   | 'net-revenue'
   | 'commission'
@@ -79,6 +81,8 @@ export const KPI_CAMPAIGNS_PERMISSION = 'marketing.campaign.view';
 /** With the same two, open the two halves of Referrals: the keys of the pages they lead to. */
 export const KPI_FRIEND_REFERRALS_PERMISSION = REFERRAL_VIEW;
 export const KPI_SHOP_REFERRALS_PERMISSION = SELLER_REFERRAL_VIEW;
+/** With the same two, opens the points program: the key of its report. */
+export const KPI_POINTS_PERMISSION = POINTS_VIEW;
 /** With the orders key (the rate is of paid seller orders), opens the dispute rate. */
 export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 /** The key of the reviews card (reviews settings; platform administrator only). */
@@ -113,6 +117,8 @@ export interface KpiAllowed {
   readonly friendReferrals: boolean;
   /** Shops referred by shops: the same two and `marketing.seller-referral.view`. */
   readonly shopReferrals: boolean;
+  /** The points program: the same two and `loyalty.program.view`. */
+  readonly pointsProgram: boolean;
   /** The reviews card of the last 30 days: `reviews.settings.view`. */
   readonly reviews: boolean;
   /** The result of the guest sign-up form: the orders key and `storefront.popup.read`. */
@@ -143,6 +149,7 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     campaignLinks: discounts && keys.has(KPI_CAMPAIGNS_PERMISSION),
     friendReferrals: discounts && keys.has(KPI_FRIEND_REFERRALS_PERMISSION),
     shopReferrals: discounts && keys.has(KPI_SHOP_REFERRALS_PERMISSION),
+    pointsProgram: discounts && keys.has(KPI_POINTS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     guestSignUps: keys.has(KPI_ORDERS_PERMISSION) && keys.has(KPI_POPUPS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
@@ -779,6 +786,56 @@ export type ShopReferralsKpis =
       readonly held: number;
     };
 
+/**
+ * The points program; points are digit strings. `off`: closed and nothing is left to tell, so there is
+ * no card. A null sum of points is held back: it is of 1 to 4 customers.
+ */
+export type PointsProgramKpis =
+  | { readonly status: 'off' }
+  | {
+      readonly status: 'not-enough-data';
+      readonly name: string | null;
+      /** No member at all; else there are 1 to 4. */
+      readonly none: boolean;
+      readonly minimum: number;
+    }
+  | {
+      readonly status: 'available';
+      /** What buyers call the points. */
+      readonly name: string | null;
+      /** False: the program is closed, and these are the figures of before. */
+      readonly open: boolean;
+      /** In the period. */
+      readonly given: string | null;
+      readonly used: string | null;
+      readonly usedBp: number | null;
+      /** Now, like all that follow; as in the points report. */
+      readonly owed: {
+        readonly points: string;
+        /** Null while no reward in force gives money. */
+        readonly amount: KpiMoney | null;
+        /** At the warning level or above; null when that cannot be said. */
+        readonly passed: boolean | null;
+      } | null;
+      readonly pending: string | null;
+      /** Null while no points end. */
+      readonly ending: {
+        readonly days: number;
+        readonly members: number;
+        readonly points: string | null;
+      } | null;
+      readonly members: number;
+      /** By plan of the buyers' club; null: not told. */
+      readonly levels:
+        | readonly {
+            readonly programName: string;
+            readonly name: string;
+            readonly members: number;
+          }[]
+        | null;
+      readonly withoutLevel: number | null;
+    };
+
 export interface AbandonedCartsKpis {
   readonly status: 'available' | 'not-enough-data';
   readonly minimum?: number;
@@ -969,6 +1026,8 @@ export interface AdminKpis {
   readonly campaignLinkSales?: KpiSection<CampaignLinkSalesKpis> | null;
   readonly friendReferrals?: KpiSection<FriendReferralsKpis> | null;
   readonly shopReferrals?: KpiSection<ShopReferralsKpis> | null;
+  /** Read only by name. */
+  readonly pointsProgram?: KpiSection<PointsProgramKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   readonly sellerSignUps?: KpiSection<SellerSignUpsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */

@@ -171,6 +171,22 @@ export interface MembershipsFacade {
     planId: Id<'MembershipPlan'>,
     limit: number,
   ): Promise<Result<BuyersOnPlan, { readonly code: string }>>;
+  /**
+   * How many of these customers (at most 20,000) are on each plan, in rank order, as last evaluated;
+   * paused ones are on none, and a plan with none of them is left out. The same rule as
+   * {@link adminBuyerPlans}.
+   */
+  adminBuyerCounts(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<Result<readonly BuyerPlanCount[], { readonly code: string }>>;
+}
+
+/** How many of the customers asked for are on a plan. */
+export interface BuyerPlanCount {
+  readonly programName: string;
+  readonly name: string;
+  readonly members: number;
 }
 
 /** The buyer programs of a Market with the stored plans of the customers asked for. */

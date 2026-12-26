@@ -47,6 +47,9 @@ const COLUMN = {
   orders: 'spendOrders',
 } as const;
 
+/** The parameters of one statement are limited. */
+const IDS_AT_ONCE = 5_000;
+
 /** {@link MemberListReader} on `memberships.members`. Read-only. */
 export class PrismaMemberListReader implements MemberListReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -96,5 +99,24 @@ export class PrismaMemberListReader implements MemberListReader {
       kind: group.sourceKind as PlanCount['kind'],
       members: group._count._all,
     }));
+  }
+
+  async onPlans(market: MarketContext, memberIds: readonly string[]) {
+    const counts = new Map<string, number>();
+    for (let from = 0; from < memberIds.length; from += IDS_AT_ONCE) {
+      const groups = await this.prisma.tx(market).membershipsMember.groupBy({
+        by: ['planId'],
+        where: {
+          marketId: market.marketId,
+          planId: { not: null },
+          memberId: { in: memberIds.slice(from, from + IDS_AT_ONCE) },
+        },
+        _count: { _all: true },
+      });
+      for (const { planId, _count } of groups) {
+        if (planId !== null) counts.set(planId, (counts.get(planId) ?? 0) + _count._all);
+      }
+    }
+    return counts;
   }
 }

@@ -216,6 +216,45 @@ export class PrismaMemberPointsReader implements MemberPointsReader {
       correctedDown: correctedUp - sums('CORRECTION').available,
     };
   }
+
+  async movers(
+    market: MarketContext,
+    kind: EntryKind,
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+    limit: number,
+  ) {
+    const buyers = await this.prisma.tx(market).loyaltyPointEntry.groupBy({
+      by: ['accountId'],
+      where: {
+        marketId: market.marketId,
+        kind,
+        recordedAt: { gte: toDate(from), lt: toDate(to) },
+      },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+    });
+    return buyers.length;
+  }
+
+  async ending(market: MarketContext, now: Temporal.Instant) {
+    const { _sum, _count } = await this.prisma.tx(market).loyaltyAccount.aggregate({
+      where: { marketId: market.marketId, ...VIEW.usable, endsAt: { gt: toDate(now) } },
+      _sum: { available: true },
+      _count: { _all: true },
+    });
+    return { points: sumOf(_sum.available), buyers: _count._all };
+  }
+
+  async memberIds(market: MarketContext, limit: number) {
+    const rows = await this.prisma.tx(market).loyaltyAccount.findMany({
+      where: { marketId: market.marketId, ...VIEW.all },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+      select: { accountId: true },
+    });
+    return rows.map(({ accountId }) => accountId as Id<'Account'>);
+  }
 }
 
 /** The most rows a page is read with its last change: a page of the list, or a chunk of an export. */

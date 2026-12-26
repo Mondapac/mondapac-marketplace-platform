@@ -1615,6 +1615,24 @@ describe.each(TEST_MARKETS)('the Members list store in market %s (database)', (c
     expect(answers.find((answer) => !answer.ok)).toEqual(err({ code: 'memberships.move-undone' }));
   });
 
+  it('counts who is on a plan now among the ids asked for, in its own Market', async () => {
+    const [a, b, c] = buyers(3);
+    await move(admin(), [a!, b!, c!]);
+    const count = (of = market) =>
+      db.unitOfWork.run(of, async () =>
+        ok(await deps.list.onPlans(of, [a!, b!, c!, ...buyers(2)])),
+      );
+    expect(await count()).toEqual(ok(new Map([[plans.silver, 3]])));
+    await sql.query(
+      `UPDATE memberships.members SET paused_at = now(), paused_by_account_id = $3, pause_reason = 'x',
+              plan_id = NULL, source_kind = NULL, plan_since = NULL, until = NULL
+        WHERE market_id = $1 AND member_id = $2`,
+      [market.marketId, c, ids.next<'Account'>()],
+    );
+    expect(await count()).toEqual(ok(new Map([[plans.silver, 2]])));
+    expect(await count(other)).toEqual(ok(new Map()));
+  });
+
   it('filters, sorts and counts on the stored rows, and forgets an erased buyer', async () => {
     const [a, b, c] = buyers(3);
     await move(admin(), [a!, b!, c!]);

@@ -1424,6 +1424,21 @@ without that key gets `null` from the server for that half; one that fails leave
   held. A program closed later keeps its past figures. Both are off in Australia now, so there is no card.
 - **Held** is as of now, the same rows as the queue on Needs action; null for friends while promotions are off.
 
+### The points program (marketing plan PR 6.9)
+
+**`reporting.view-marketplace-points-program`** (both keys of `discount-cost` and `loyalty.program.view`), a
+platform admin acting as themselves. `loyalty.pointsFigures` adds up (docs/modules/loyalty/notes.md, "Figures for
+Analytics"); reporting stores nothing, sees no account and only decides what may be shown.
+
+- **Period**: points given and used. **Now**: what is owed, waits and ends soon, and the members by level.
+- **Hold-back.** The points of 1 to 4 buyers are null, each sum by its own count; so are the points of rewards
+  being made when nobody has usable points, for whose they are is not counted. The money goes with the points
+  it is of. Counts of members stay counts. The key is that of the points report, which shows the same sums whole.
+- **States.** `not-enough-data` below 5 members. `off` when the program is closed, has no members and moved
+  nothing in the period, and in a Market without one; closed later it keeps its figures, with `open` false.
+- `withoutLevel` is told only when all levels are of one club: a member of two would count twice.
+- An answer in another currency than the Market's is an error, not an amount.
+
 ## Sales of every seller, for the seller map (seller map PR 2, 2026-12-25)
 
 - `marketplaceSellerOrders` (key `ordering.order.view`): paid orders by seller in the period, without money, and whether

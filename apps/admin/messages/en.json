@@ -1108,6 +1108,43 @@
           "about": "Needs review by an admin"
         },
         "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
+      },
+      "points": {
+        "title": "Points program",
+        "action": "View members",
+        "definition": "Points given and points used count in the period. Points used can come from an earlier period, so they can be more than those given. The figures under Now are as of today, whatever the period, and are those of the points report: points customers can use, and those in rewards that are being made. The money is what they are worth at the best reward in force.",
+        "off": "The points program is off in this Market. The figures are those from before.",
+        "none": "No customer has points yet.",
+        "too-few": "Shown once the program has {minimum} or more members.",
+        "held-back": "Shown for {minimum} or more customers.",
+        "given": "Given",
+        "used": "Used",
+        "of-given": "{share} of given",
+        "now": "Now",
+        "unused": "points not used yet",
+        "owed": "About {amount} owed to customers",
+        "no-price": "No reward in force gives money, so points have no price.",
+        "report": "Open the report",
+        "level": {
+          "passed": "At or above the warning level",
+          "under": "Under the warning level"
+        },
+        "pending": {
+          "label": "Waiting points",
+          "about": "From orders that can still be returned"
+        },
+        "ending": {
+          "label": "End within {days, plural, one {# day} other {# days}}",
+          "about": "{count, plural, one {# member} other {# members}}"
+        },
+        "members": {
+          "label": "Members",
+          "about": "Customers with points, now or before",
+          "by-level": "Members by level",
+          "level": "{level} {count, number}",
+          "club-level": "{club}, {level} {count, number}",
+          "none": "No level {count, number}"
+        }
       }
     },
     "seller-map": {
@@ -31497,7 +31534,7 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, what invites of buyers and sellers brought, and how the points program does.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Store credit taken with points counts on the day it is given. Every cost is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
@@ -31507,7 +31544,8 @@
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
           "Referrals shows friends invited by buyers and shops referred by sellers. Each part needs access to its own page and is left out while it is off with nothing to show.",
-          "An amount or share from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
+          "The points program shows points given and used in the period, and what is owed now. It needs access to the points program and is left out while the program is off with nothing to show.",
+          "An amount, share or sum of points from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
           "The page needs access to both sales figures and promotions management."
         ],
         "related": [

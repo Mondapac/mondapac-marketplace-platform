@@ -3,7 +3,6 @@
 admin:/analytics/catalogue
 admin:/analytics/delivery-costs
 admin:/analytics/finance
-admin:/analytics/marketing
 admin:/analytics/orders
 admin:/analytics/sales
 admin:/analytics/seller-map

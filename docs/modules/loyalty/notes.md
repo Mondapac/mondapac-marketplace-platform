@@ -349,7 +349,25 @@ usable points (docs/modules/customers/notes.md).
 Before `loyalty.enabled`: FE-20261226-points-correction-own-request-reject (an admin can reject, though never
 approve, a request about their own points).
 
-Not here: points that end soon and members by level (6.7 and 6.9).
+Points that end soon are under "The end of unused points", members by level under "Figures for Analytics".
+
+## Figures for Analytics (PR 6.9)
+
+`LOYALTY_REPORT_FACADE.pointsFigures` (`loyalty.view-points-figures`, the caller's own context, rule
+`loyalty.program.view`) answers the card of the points program on Analytics > Marketing: null in a Market
+without a program, else sums, each with how many buyers it is of, so that reporting can hold back those of 1
+to 4. No buyer is named and nothing is stored.
+
+- **The same sums as the report.** What is owed, its money and `passed` come from `liabilityAt`, which the report
+  uses too, and `given` and `used` from the read behind its months, over the period asked for. `used` is net
+  of points that went back, so it can be below zero in a period; reporting shows that as zero.
+- **End soon**: the usable points of open accounts whose written `ends_at` is still to come. Null while nothing
+  ends (`lifeOf`). The hourly job writes the ends, so a purchase of this hour may still be counted.
+- **Members by level**: the ledger has no levels. The ids of the members (open accounts with an entry) go to
+  `MembershipsFacade.adminBuyerCounts` under the admin's own rights, and only counts come back. Null without
+  `memberships.member.view`, when it fails, and above 20,000 members (FE-20261226-points-levels-many-members).
+- **Cost**, measured with 20,000 members and 400,000 entries of one year, all inside the period: the sums of the
+  entries 65 ms, the slowest other read 31 ms, the ids about 100 ms, the levels about 115 ms, of the 1.5 s a card has.
 
 ## The end of unused points (PR 6.7)
 
