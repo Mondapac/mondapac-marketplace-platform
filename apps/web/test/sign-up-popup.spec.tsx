@@ -436,6 +436,61 @@ describe('the comparison group', () => {
   });
 });
 
+describe('its first order discount (guest sign-up PR 3.1)', () => {
+  const art = { look: 'designed', desktop: { src: '/tall.webp' }, alt: '$10 off your first order' };
+  const withOffer = {
+    ...form,
+    art,
+    offerText: '$10 off',
+    terms: 'First order only · Min. spend $35.',
+  };
+  const shown = () => {
+    const dialog = popup()!;
+    return {
+      badge: dialog.querySelector('.pu-offer')?.textContent,
+      terms: dialog.querySelector('.pu-terms')?.textContent,
+      drawn: dialog.querySelector('img') !== null,
+    };
+  };
+  const wide = () => {
+    window.matchMedia = (() => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+  };
+
+  it('is a badge with its terms where the picture has no room', async () => {
+    popups = [withOffer];
+    await openPage(3);
+    expect(shown()).toEqual({
+      badge: '$10 off',
+      terms: 'First order only · Min. spend $35.',
+      drawn: false,
+    });
+  });
+
+  it('is one line beside a designed picture, and the badge again when that does not load', async () => {
+    wide();
+    popups = [withOffer];
+    await openPage(3);
+    expect(shown()).toEqual({
+      badge: undefined,
+      terms: '$10 off · First order only · Min. spend $35.',
+      drawn: true,
+    });
+    fireEvent.error(popup()!.querySelector('img')!);
+    expect(shown()).toMatchObject({ badge: '$10 off', drawn: false });
+  });
+
+  it('is not promised where somebody logged in before', async () => {
+    window.localStorage.setItem(BEEN_HERE_KEY, JSON.stringify({ at: Date.now() }));
+    popups = [withOffer];
+    await openPage(3);
+    expect(shown()).toEqual({ badge: undefined, terms: undefined, drawn: false });
+  });
+});
+
 describe('signing up in it', () => {
   it('stays when a press that began in it ends beside it', async () => {
     await openPage(3);

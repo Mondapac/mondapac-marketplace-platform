@@ -276,6 +276,28 @@ describe('the popup preview on the page', () => {
       );
     });
 
+    it('has its discount with the terms under it, and says how buyers get it without', () => {
+      const answer = read({ ...form, offerText: '$10 off', terms: 'First order only.' });
+      if (answer.kind !== 'popup') throw new Error('not a popup');
+      for (const [offer, said] of [
+        ['hidden', 'or it is not the approved one'],
+        ['missing', 'The first-order discount is off'],
+        ['unavailable', 'could not be read just now'],
+      ] as const) {
+        stage({ popup: answer.popup, offer });
+        expect(screen.getByRole('status', { name: 'Preview' }).textContent).toContain(said);
+        cleanup();
+      }
+      stage({ popup: answer.popup, offer: 'live' });
+      const dialog = screen.getByRole('dialog', { name: 'Make your next shop easier' });
+      const words = (dialog.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((each) => document.getElementById(each)?.textContent);
+      expect(words).toEqual(['$10 off', 'First order only.']);
+      press('Email me a code');
+      expect(screen.getByRole('dialog').textContent).not.toContain('$10 off');
+    });
+
     it('is checked like any popup, for the preview and for buyers', () => {
       for (const raw of [
         { ...form, headline: null },

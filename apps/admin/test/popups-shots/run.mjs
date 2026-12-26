@@ -340,6 +340,24 @@ const shots = [
       await target(p).evaluate((node) => node.scrollIntoView({ block: 'center' }));
     },
   ]),
+  [
+    'sign-up-offer-live',
+    '#sign-up-offer-live',
+    (p) => p.getByText('was changed after this form was saved, so').waitFor(),
+  ],
+  [
+    'sign-up-promotions-off',
+    '#sign-up-promotions-off',
+    (p) => p.getByText('so no discount can be linked').waitFor(),
+  ],
+  [
+    'sign-up-offer-review',
+    '#sign-up-offer-review',
+    async (p) => {
+      await p.getByRole('dialog').waitFor();
+      await p.getByText('exactly this one').evaluate((node) => node.scrollIntoView());
+    },
+  ],
   ['sign-up-review', '#sign-up-review', (p) => p.getByRole('dialog').waitFor()],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
 ];

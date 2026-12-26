@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import {
   UseCase,
   type AccessDeclaration,
@@ -23,6 +23,7 @@ import {
   type ListRequest,
   type ListTab,
 } from '../../domain/seller-list';
+import { isAnswerLate } from '../../domain/review-due-time';
 import { mayApplyAgainOf, type SellerStatus } from '../../domain/seller-status';
 import {
   SellerAccountAccessRefused,
@@ -72,6 +73,8 @@ export interface SellerListRow {
   readonly submittedAt: string | null;
   /** ISO instant by which the pending submission is answered; null when none was promised. */
   readonly reviewDueAt: string | null;
+  /** Whether that day is over in the seller's zone (`isAnswerLate`); false when none was promised. */
+  readonly answerLate: boolean;
   readonly serviceAreaCode: string | null;
   /** The area's English display name, or null when no code or the area left the configuration. */
   readonly serviceAreaName: string | null;
@@ -452,6 +455,7 @@ export async function decorateListRows(
       return listIdentityFailed(log, context, error);
     }
   }
+  const now = deps.clock.now();
   const openCodes = new Set(await deps.onboardingAreas.openCodes(context.market));
   const areaNames = await deps.onboardingAreas.namesOf(context.market);
   const health = await listHealthOf(
@@ -471,6 +475,7 @@ export async function decorateListRows(
           ? null
           : (edited.get(row.serviceAreaCode)?.['en'] ?? areaNames.get(row.serviceAreaCode) ?? null),
         health.byId.get(row.sellerId) ?? null,
+        now,
       ),
     ),
   });
@@ -554,7 +559,9 @@ export function rowOf(
   openCodes: ReadonlySet<string>,
   areaName: string | null,
   health: SellerHealthSummary | null,
+  now: Temporal.Instant,
 ): SellerListRow {
+  const dueAt = row.pending?.reviewDueAt ?? null;
   const outside = row.hasAddress
     ? !(row.serviceAreaCode !== null && openCodes.has(row.serviceAreaCode))
     : null;
@@ -585,7 +592,8 @@ export function rowOf(
     origin: row.origin,
     kind: row.pending?.kind ?? null,
     submittedAt: row.pending?.submittedAt.toString() ?? null,
-    reviewDueAt: row.pending?.reviewDueAt?.toString() ?? null,
+    reviewDueAt: dueAt?.toString() ?? null,
+    answerLate: dueAt !== null && isAnswerLate(dueAt, row.operatingTimezone ?? 'UTC', now),
     serviceAreaCode: row.serviceAreaCode,
     serviceAreaName: areaName,
     mainActivityId: row.mainActivityId ?? null,

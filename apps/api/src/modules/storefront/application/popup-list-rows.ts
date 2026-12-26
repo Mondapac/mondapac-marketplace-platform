@@ -246,10 +246,12 @@ function listReasons(
   const approvedAt = row.shown?.approvedAt ?? null;
   // A popup whose offer nobody can check now may be hidden for that reason: nothing is guessed.
   const offerUnknown =
-    row.offer !== null && offerStateAt(offers.get(slideOfferKey(row.offer)), now) === 'unknown';
+    row.offer !== null &&
+    row.layout !== 'sign-up' &&
+    offerStateAt(offers.get(slideOfferKey(row.offer)), now) === 'unknown';
   if (
-    // A popup that only stops before its offer does is still shown.
-    told.every((reason) => reason === 'offer-extended') &&
+    // A popup that only stops before its offer does, and a form without its discount, are still shown.
+    told.every((reason) => reason === 'offer-extended' || reason === 'sign-up-without-offer') &&
     reasons.length === 0 &&
     !offerUnknown &&
     views?.shown === 0 &&
@@ -310,7 +312,8 @@ export async function readPopupRows(
             targeting: shown === null ? null : readTargeting(shown.targeting),
             layout: content?.layout ?? null,
             offer,
-            liveOffer: active && offer !== null ? { ...shown, offer } : null,
+            liveOffer:
+              active && content !== null && offer !== null ? { ...shown, content, offer } : null,
             liveContent: active ? content : null,
             active,
           };

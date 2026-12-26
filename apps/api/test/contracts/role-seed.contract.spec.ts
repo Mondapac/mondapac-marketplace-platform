@@ -278,6 +278,11 @@ const PINNED: readonly (readonly [string, string])[] = [
   // Store hours (ADR-0064): the hours and status keys, as team access revision 2.
   ['seller:store-manager@9', '7f2bb6a6235bd36b44f9368ae6ed7d1435fc23063f95768658ee6208345e1df9'],
   ['seller:order-fulfilment@3', '2c41634a45138367621ee6b3b01e1a4d394aabd0dc87291863ca12e791f6b759'],
+  // Seller sign-up PR 2.4b: what the seller agreed to, on the review page.
+  [
+    'platform:onboarding-compliance@10',
+    'fd0a2899fd09d88b918dbaf30f0382745b2dd7723221938e811249f97cb9ced4',
+  ],
 ];
 
 /**

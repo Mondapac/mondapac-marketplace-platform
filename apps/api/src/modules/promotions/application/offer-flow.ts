@@ -12,6 +12,7 @@ import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-
 import { budgetUsedUp } from '../domain/display-status';
 import { hasGoodsTarget } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
+import { budgetMonthOf } from '../domain/redemption';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { PromotionsFailure } from './failures';
 import type { UsageRecord } from './ports/promotion.repository';
@@ -59,7 +60,12 @@ export async function describeOffer(
         const found = await effectiveFirstOrder(deps, context, settings);
         const first = found.settings;
         if (first === null || !first.enabled) return ok(null);
-        return ok(firstOrderOffer(first, settings));
+        const offer = firstOrderOffer(first, settings);
+        return ok(
+          offer.live && !(await firstOrderBudgetLeft(deps, context, first, settings))
+            ? { ...offer, live: false }
+            : offer,
+        );
       }
       if (raw?.kind !== 'promotion') {
         return err({
@@ -84,6 +90,25 @@ export async function describeOffer(
   );
   return read;
 }
+
+/**
+ * Whether what is left of this month's budget pays all that a page promises of the first-order
+ * discount: an order takes no more than the rest. Call it inside a unit.
+ */
+export async function firstOrderBudgetLeft(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  first: FirstOrderSettings,
+  settings: PromotionsSettings,
+): Promise<boolean> {
+  const month = budgetMonthOf(deps.clock.now(), settings.timeZone);
+  const spent = await deps.redemptions.firstOrderSpent(context.market, month);
+  return first.monthlyBudgetMinor - spent >= promisedMinor(first);
+}
+
+/** The most a page promises one customer; of a percentage without a cap only that it is something. */
+const promisedMinor = (first: FirstOrderSettings): bigint =>
+  first.kind === 'PERCENT' ? (first.capMinor ?? 1n) : (first.amountMinor ?? 0n);
 
 /** The public facts of the Market's first-order discount (its settings, whether on or off). */
 export function firstOrderOffer(
@@ -417,6 +442,10 @@ export async function describeSiteOffers(
           held({ ref, name, offer: facts }, 'first-order-off');
         else if (!settings.rules.gstRulingConfirmed)
           held({ ref, name, offer: facts }, 'tax-ruling');
+        else if (first.monthlyBudgetMinor < promisedMinor(first))
+          held({ ref, name, offer: facts }, 'budget-too-small');
+        else if (!(await firstOrderBudgetLeft(deps, context, first, settings)))
+          held({ ref, name, offer: facts }, 'budget-used-up');
         else answer.set('first-order', { ref, name, offer: facts, standing: 'open', heldBy: null });
       }
       const unique = [...new Set(ids)];

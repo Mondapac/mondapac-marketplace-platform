@@ -3,6 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { cashbackBody, promotionBody } from '../../seller/src/customers/perk-bodies';
 import { CreateOwnPromotion } from '../src/modules/promotions/application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from '../src/modules/promotions/application/use-cases/create-promotion.use-case';
 import { DecidePromotionReview } from '../src/modules/promotions/application/use-cases/decide-promotion-review.use-case';
@@ -2513,6 +2514,21 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       'resume-own',
       'opt-in',
     ]);
+    // What the Exclusive perks forms send for a new perk reaches the use case whole.
+    next = ok(OWN_VIEW);
+    for (const body of [
+      promotionBody({
+        name: 'Friends',
+        reward: { kind: 'PERCENT', bps: 1000 },
+        startsAt: null,
+        endsAt: null,
+      }),
+      cashbackBody({ name: 'Back', bps: 500, capMinor: '400', startsAt: null, endsAt: null }),
+    ]) {
+      const perk = await call('seller', 'post', '/promotions/seller/promotions', session, body);
+      expect(perk.status).toBe(201);
+      expect(calls.at(-1)).toEqual({ name: 'create-own', input: body });
+    }
     const forged = await call('seller', 'post', '/promotions/seller/promotions', session, {
       ...saleBody,
       ownerSellerId: id<'Seller'>(0x5e2),

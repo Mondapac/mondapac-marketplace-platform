@@ -14,6 +14,8 @@ import {
   subscriptionsIn,
 } from '../scripts/lib/architecture.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
+import { markLeadIcons } from '../scripts/lib/lead-icons.mjs';
+import { linkPictures } from '../scripts/lib/link-pictures.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
 import { cellName, plain } from '../scripts/lib/markdown.mjs';
 import { iconStyles, iconsIn, panelIcons } from '../scripts/lib/panel-icons.mjs';
@@ -192,6 +194,25 @@ test('every icon of the panels can stand in a page', () => {
     /^\.i-x \{\n {2}--icon: url\("data:/,
   );
   assert.deepEqual(iconsIn('- <i class="i-map-pin"></i> **Where:**'), ['map-pin']);
+});
+
+test('only an icon that opens a list item or a cell takes the place of the bullet', () => {
+  const first = '<li><i class="i-map-pin"></i> <strong>Delivery</strong></li>';
+  const cell = '<td align="left"> <i class="i-check"></i> Ready</td>';
+  const inside = '<li>Select <i class="i-sliders"></i> <strong>Filter</strong></li>';
+  assert.equal(markLeadIcons(first), first.replace('i-map-pin', 'i-map-pin lead'));
+  assert.equal(markLeadIcons(cell), cell.replace('i-check', 'i-check lead'));
+  assert.equal(markLeadIcons(inside), inside);
+});
+
+test('a picture that stands alone is a link to its own file, any other is left as it is', () => {
+  const alone = '<p><img alt="The page" src="/_astro/a.webp" width="1280"></p>';
+  assert.equal(
+    linkPictures(alone),
+    '<p><a class="picture" href="/_astro/a.webp"><img alt="The page" src="/_astro/a.webp" width="1280"></a></p>',
+  );
+  const inText = '<p>See <img src="/a.webp"> here</p>';
+  assert.equal(linkPictures(inText), inText);
 });
 
 test('the comment above a permission is found, and only its own', () => {

@@ -28,6 +28,10 @@ export interface ReviewRevision {
   readonly revisionNo: number;
   readonly status: string;
   readonly createdAt: string;
+  /** By when the seller was promised an answer; null when none was. Absent from an older API. */
+  readonly reviewDueAt?: string | null;
+  /** The promised day is over in the zone of the store. */
+  readonly answerLate?: boolean;
   readonly serviceAreaCode: string;
   /** The English display name of the area; null when the code names no area. */
   readonly serviceAreaName: string | null;
@@ -36,6 +40,8 @@ export interface ReviewRevision {
    * the submission): approve is refused. The area named is then the one at submission.
    */
   readonly serviceAreaOutside?: boolean;
+  /** The area takes no new sellers now. A warning: approve does not refuse it. */
+  readonly serviceAreaClosed?: boolean;
   readonly operatingTimezone: string;
   /** The GST answer the application carries; null for one older than the question. */
   readonly taxRegistration?: {
@@ -69,6 +75,54 @@ export interface ReviewRegister {
   } | null;
 }
 
+/** One accepted document: which version, and when. */
+export interface ReviewAcceptance {
+  readonly versionNo: number;
+  readonly acceptedAt: string;
+}
+
+/** What the seller agreed to with the application (VER-11). */
+export interface ReviewAgreement {
+  readonly state: 'none' | 'hidden' | 'unavailable' | 'missing' | 'recorded';
+  readonly sellerTerms: ReviewAcceptance | null;
+  readonly licenceStatement: ReviewAcceptance | null;
+  readonly detailsStatementVersionNo: number | null;
+}
+
+/** The parts and reasons of the API (sellers `domain/changes-request.ts`), in the form's order. */
+export const CHANGE_PARTS = [
+  'store-name',
+  'business-name',
+  'phone',
+  'contact-email',
+  'tax-registration',
+  'activity',
+  'address',
+  'registered-address',
+  'timezone',
+  'identifier',
+  'slug',
+] as const;
+export type ChangePart = (typeof CHANGE_PARTS)[number];
+export const CHANGE_REASONS = [
+  'incomplete',
+  'incorrect',
+  'unclear',
+  'not-confirmed',
+  'not-allowed',
+  'other',
+] as const;
+/** What a reviewer asked the seller to change, on this submission or on an earlier one. */
+export interface RequestedChanges {
+  readonly requestedAt: string;
+  readonly changes: readonly {
+    readonly part: string;
+    readonly reason: string;
+    /** Null when there is none, and in a masked answer. */
+    readonly note: string | null;
+  }[];
+}
+
 export interface ReviewRead {
   readonly sellerId: string;
   readonly access: string;
@@ -79,6 +133,9 @@ export interface ReviewRead {
   readonly register: ReviewRegister;
   /** A decision is in flight: approve, reject and the manual check are refused until it settles. */
   readonly decisionInProgress: boolean;
+  /** Absent from an older API, as is `changesRequested`. */
+  readonly agreement?: ReviewAgreement;
+  readonly changesRequested?: RequestedChanges | null;
 }
 
 /** Starting a reset of the Seller Owner's two-step sign-in (identity slice 12). */

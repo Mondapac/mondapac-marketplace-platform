@@ -28,6 +28,10 @@ export interface SellerRow {
   readonly origin: 'self' | 'invitation';
   readonly kind: string | null;
   readonly submittedAt: string | null;
+  /** By when the seller was promised an answer; null when none was. Absent from an older API. */
+  readonly reviewDueAt?: string | null;
+  /** The promised day is over in the zone of the store. */
+  readonly answerLate?: boolean;
   readonly serviceAreaCode: string | null;
   /** English display name of the area from Market configuration; null when none. */
   readonly serviceAreaName?: string | null;

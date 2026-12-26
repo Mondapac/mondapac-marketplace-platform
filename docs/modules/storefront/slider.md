@@ -250,7 +250,7 @@ and with `showLine` the site writes the offer line from the offer's own facts (n
   special); "From" when several units are priced.
 - **States** (`offerStateAt`, compared with the clock on every draw): unavailable → `unknown`; missing → `ended`; past
   its end → `ended` before any hold; `waiting` (a product with no special now: it comes back with the next one);
-  `held` with `heldBy` (`paused`, `pending-approval`, `promotions-off`, `first-order-off`, `tax-ruling`, `outside-hours`); a future start
+  `held` with `heldBy` (`paused`, `pending-approval`, `promotions-off`, `first-order-off`, `tax-ruling`, `budget-too-small`, `budget-used-up`, `outside-hours`); a future start
   → `scheduled`; else `live`. Site statuses `offer-waiting`, `offer-ended`, `offer-held` are added.
 - **Publish and switch**: a draft with an offer slide publishes while the offer is held, waiting or scheduled; only a
   switched-on slide whose offer is missing (`offer-missing`) or over (`offer-ended`) blocks publish, at

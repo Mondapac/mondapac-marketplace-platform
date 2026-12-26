@@ -31,9 +31,9 @@ interface PopupBase {
   readonly maxViews: number;
   /** The big number of the linked offer ("$10 off"), written from the offer by the API or, for a
    * page in another language, by ./popup-offer-words.ts; never by an admin. */
-  readonly offerText?: string;
+  readonly offerText?: string | undefined;
   /** The terms line of the linked offer, written the same way; always present with `offerText`. */
-  readonly terms?: string;
+  readonly terms?: string | undefined;
 }
 
 /** Words and a button, with a picture beside them or not. */
@@ -368,7 +368,7 @@ function signUpOf(
 ): PopupSignUp | null {
   const headline = plainText(raw.headline, translated(60));
   const body = optionalText(raw.body, translated(160));
-  if (shared.format !== 'modal' || shared.offerText !== undefined) return null;
+  if (shared.format !== 'modal') return null;
   if (headline === undefined || body === null || !isObject(raw.signUp)) return null;
   const { benefits: lines } = raw.signUp;
   if (!Array.isArray(lines) || lines.length > MAX_BENEFITS) return null;

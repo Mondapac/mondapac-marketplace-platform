@@ -42,7 +42,7 @@ import {
 } from './popup-types.ts';
 
 // The looks and pictures of a sign-up form (guest sign-up PR 1.4): one tall and one wide picture for
-// each language, never an offer, and an approval that shows them all.
+// each language, the discount they may promise, and an approval that shows them all.
 
 const call = vi.mocked(callApi);
 const ZONE = 'Australia/Brisbane';
@@ -196,7 +196,16 @@ describe('the look of a sign-up form in the editor', () => {
       look: 'designed',
       art: [{ ...newArtRow(), pictureRef: TALL, description: '20% off' }],
     });
-    expect(screen.getByText(/A sign-up form has no offer, so do not promise one\./u)).toBeTruthy();
+    expect(screen.getByText(/To promise a discount, link it under Offer/u)).toBeTruthy();
+    expect(screen.getByText(/this form has no offer/u)).toBeTruthy();
+    cleanup();
+    mount({
+      look: 'designed',
+      offer: { kind: 'first-order' },
+      art: [{ ...newArtRow(), pictureRef: TALL, description: '$10 off' }],
+    });
+    expect(screen.getByText(/Write exactly what is on the picture/u)).toBeTruthy();
+    expect(screen.getByText(/must be exactly the one under Offer/u)).toBeTruthy();
   });
 
   it('gives a language its own pictures, and asks before it takes them away', async () => {

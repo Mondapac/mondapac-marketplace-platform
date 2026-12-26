@@ -641,7 +641,7 @@
         }
       },
       "membership": {
-        "none": "This account isn't part of a seller team any more. Ask the shop owner to invite you again."
+        "none": "This account isn't part of a seller team any more. To join again, ask the shop owner to invite you with a different email address."
       },
       "seller-sign-up": {
         "closed": "We're not taking new sellers right now. Please try again later."
@@ -953,7 +953,7 @@
         "keep-invitation": "Keep invitation",
         "remove": {
           "title": "Remove {name} from the team?",
-          "body": "They're signed out straight away and can't sign in to your shop again unless you invite them.",
+          "body": "They're signed out straight away and can't open your shop any more. To bring them back later, you'll need to invite them with a different email address, because their current one can't be used again.",
           "action": "Remove from team"
         },
         "revoke": {
@@ -1454,7 +1454,9 @@
         "all": "Tick all three boxes to send your application.",
         "missing": "You haven't ticked every box. Tick all three to send your application.",
         "outdated": "We updated the terms while this page was open. Read them again, then tick the boxes.",
-        "unavailable": "You can't send your application right now because the Seller terms aren't available. Your details are saved. Try again later."
+        "unavailable": "You can't send your application right now because the Seller terms aren't available. Your details are saved. Try again later.",
+        "show-all": "Show all",
+        "show-all-of": "Show all: {title}"
       },
       "zone": "{place} time"
     },
@@ -3033,7 +3035,7 @@
         "not-submittable": "This offer can't be submitted in its current state. Reload the page.",
         "product-not-published": "The product of this offer is not published yet, so the offer can't be submitted.",
         "not-found": "This offer was not found.",
-        "delete-via-product": "An offer on your own product can't be deleted here. Withdraw the product instead.",
+        "delete-via-product": "An offer on your own product can't be deleted here. If you never sent the product for review, open the product and select Delete product. Otherwise, contact Mondapac support.",
         "claim-text": "The description makes a claim that needs a matching certificate. Edit the description and try again.",
         "type-not-allowed": "You are not allowed to sell this type of product.",
         "not-eligible": "Your seller account can't sell right now.",

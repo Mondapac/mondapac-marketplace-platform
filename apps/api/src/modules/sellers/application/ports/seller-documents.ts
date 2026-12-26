@@ -9,3 +9,6 @@ export type SellerDocuments = Pick<
   SellerAcceptanceFacade,
   'currentSellerDocuments' | 'acceptSellerDocuments'
 >;
+
+/** The record of an acceptance as an admin reads it, under `legal.seller-acceptance.view`. */
+export type SellerAcceptanceRecords = Pick<SellerAcceptanceFacade, 'sellerAcceptanceOf'>;

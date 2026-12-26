@@ -37,7 +37,7 @@ import type { PopupOfferFacts, PopupRewardFacts } from './ports/popup-offers';
 import type { SiteOffer, SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey, type SlideOfferRef } from '../domain/sliders';
 import type { SiteOfferList } from './ports/site-offers';
-import { NO_END, type PopupOfferRef } from '../domain/popups';
+import { parseNewPopup, NO_END, type PopupOfferRef } from '../domain/popups';
 import type { PublishedPopupDependencies } from './storefront-dependencies';
 import { MemoryPopupSettingsStore } from './popup-settings/memory-popup-settings-store';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
@@ -672,7 +672,7 @@ describe.each([
         });
       });
 
-      it('names a blocked word of a description in any language, and refuses an offer', async () => {
+      it('names a blocked word of a description in any language, and refuses another offer', async () => {
         blockedTerms = ['weekly'];
         const popup = await made(
           editor,
@@ -682,13 +682,242 @@ describe.each([
           'content.art.description',
           'content.art.byLanguage.fa.description',
         ]);
-        const offer = { kind: 'first-order' };
+        const offer = { kind: 'promotion', id: id(0x99) };
         const input = body(withArt());
         expect(
           await errorOf(
             run(CreateStorefrontPopup, editor, { ...input, content: { ...input.content, offer } }),
           ),
         ).toMatchObject({ fields: [{ path: 'content.offer', code: 'not-allowed-here' }] });
+      });
+    });
+
+    describe('with the first-order discount (guest sign-up PR 3.1)', () => {
+      const PICTURE = id<'SlideImage'>(0x71);
+      const reward = (extra: Partial<PopupRewardFacts> = {}): PopupOfferFacts => ({
+        reward: { kind: 'fixed', amount: money(1000n, 'AUD') },
+        cap: null,
+        minSpend: money(3500n, 'AUD'),
+        endsAt: null,
+        audience: 'first-order',
+        returningMinDays: null,
+        oncePerCustomer: true,
+        limitedAreas: false,
+        limitedItems: false,
+        timeZone: 'Australia/Brisbane',
+        live: true,
+        ...extra,
+      });
+      const kept = {
+        reward: { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } },
+        cap: null,
+        minSpend: { amount: '3500', currency: 'AUD' },
+      };
+      const art = {
+        desktop: { ref: PICTURE },
+        phone: null,
+        description: '$10 off your first order',
+        byLanguage: {},
+      };
+      const offer = { kind: 'first-order' };
+      const text = signUp({ endsWithOffer: false, content: { ...signUp().content, offer } });
+      const picture = signUp({
+        endsWithOffer: false,
+        content: { ...signUp().content, offer, look: 'designed', art },
+      });
+      const holdBy = (heldBy: SiteOffer['heldBy']) => {
+        offers.offers.set('first-order', reward({ live: false }));
+        offers.standings.set('first-order', { standing: 'held', heldBy });
+      };
+      const approve = (popup: PopupDetailView) =>
+        run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } });
+      const refusal = (code: string) => ({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'content.offer', code }],
+      });
+      const seen = async (popupId: string, query: object = {}) => {
+        const answer = await askLater(buyer, query);
+        const found = answer.popups.find((each) => each.id === popupId);
+        return {
+          offerText: found?.offerText,
+          terms: found?.terms,
+          look: found?.signUp?.look,
+          hasArt: found?.signUp?.art !== undefined,
+        };
+      };
+      const PLAIN = { offerText: null, terms: null, look: 'text', hasArt: false };
+      const TERMS = expect.stringMatching(/^First order only/u) as unknown;
+      beforeEach(async () => {
+        offers.offers.set('first-order', reward());
+        await slideImages.insert(market, { id: PICTURE, hasMobile: true } as never);
+      });
+
+      it('writes the discount into the form at every save, never from the client', async () => {
+        const popup = await made(editor, text);
+        expect(popup.draft?.content).toMatchObject({ offer, offerFacts: kept });
+        offers.offers.set('first-order', reward({ minSpend: null }));
+        const again = await value<PopupDetailView>(put(popup, text));
+        expect(again.draft?.content?.offerFacts).toEqual({ ...kept, minSpend: null });
+        const plain = await value<PopupDetailView>(put(popup, signUp()));
+        expect(plain.draft?.content).toMatchObject({ offer: null, offerFacts: null });
+        const sent = { ...signUp().content, offer, offerFacts: kept };
+        expect(await errorOf(put(popup, signUp({ endsWithOffer: false, content: sent })))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.offerFacts', code: 'unknown-field' }],
+        });
+      });
+
+      it('is not saved with a discount that cannot be read, or that has another condition', async () => {
+        const create = () => errorOf(run(CreateStorefrontPopup, editor, body(text)));
+        const refused = (code: string) => ({
+          code: 'validation.failed',
+          fields: [{ path: 'content.offer', code }],
+        });
+        offers.offers.set('first-order', reward({ limitedAreas: true }));
+        expect(await create()).toEqual(refused('not-found'));
+        offers.offers.delete('first-order');
+        expect(await create()).toEqual(refused('not-found'));
+        offers.down = true;
+        expect(await create()).toEqual(refused('unverifiable'));
+      });
+
+      it('is not saved with an uncapped percentage, nor where the discount takes it over the size', async () => {
+        const create = (input: object) => errorOf(run(CreateStorefrontPopup, editor, body(input)));
+        offers.offers.set('first-order', reward({ reward: { kind: 'percent', bps: 1000 } }));
+        expect(await create(text)).toMatchObject({
+          fields: [{ path: 'content.offer', code: 'no-cap' }],
+        });
+        offers.offers.set('first-order', reward());
+        const languages = (length: number) => ({
+          ...picture,
+          content: {
+            ...picture.content,
+            art: {
+              ...art,
+              byLanguage: Object.fromEntries(
+                [...'abcdefgh'].map((each) => [
+                  `x${each}`,
+                  { desktop: { ref: PICTURE }, phone: null, description: '😀'.repeat(length) },
+                ]),
+              ),
+            },
+          },
+        });
+        // The longest that fits without what the server adds.
+        let length = 250;
+        while (length > 0 && !parseNewPopup(body(languages(length))).ok) length -= 1;
+        expect(length).toBeLessThan(250);
+        expect(await create(languages(length))).toMatchObject({
+          fields: [{ path: 'content.art', code: 'too-large' }],
+        });
+      });
+
+      it('keeps the discount of its source in a copy, and says that it was changed', async () => {
+        const popup = await made(editor, text);
+        expect(popup.signUpOfferChanged).toBe(false);
+        offers.offers.set('first-order', reward({ minSpend: null }));
+        const copy = await value<PopupDetailView>(
+          run(DuplicateStorefrontPopup, editor, { popup: popup.id }),
+        );
+        expect(copy).toMatchObject({
+          signUpOfferChanged: true,
+          draft: { content: { offerFacts: kept } },
+        });
+        await value(run(SubmitStorefrontPopup, editor, { popup: copy.id }));
+        expect(await errorOf(approve(copy))).toEqual(refusal('changed'));
+        const saved = await value<PopupDetailView>(put(copy, text));
+        expect(saved.signUpOfferChanged).toBe(false);
+      });
+
+      it('is not approved when this draft was not there yet while its offer was read', async () => {
+        const popup = await submitted(editor, text);
+        // The reads before the unit find no popup; the unit itself finds the draft it was given.
+        const before = jest
+          .spyOn(popups, 'findPopup')
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(null);
+        expect(await errorOf(approve(popup))).toEqual(refusal('unverifiable'));
+        before.mockRestore();
+        await value(approve(popup));
+      });
+
+      it('shows the discount and its picture while both are the approved ones', async () => {
+        const popup = await value<PopupDetailView>(approve(await submitted(editor, picture)));
+        expect(popup.attention).toEqual([]);
+        expect(await seen(popup.id)).toEqual({
+          offerText: '$10 off',
+          terms: TERMS,
+          look: 'designed',
+          hasArt: true,
+        });
+        translations.published = ['fa'];
+        // Nobody drew one for Persian: the discount is still said, in words.
+        expect(await seen(popup.id, { language: 'fa' })).toEqual({
+          offerText: '$10 off',
+          terms: TERMS,
+          look: 'text',
+          hasArt: false,
+        });
+        expect((await askLater()).maxAgeSeconds).toBeLessThanOrEqual(30);
+      });
+
+      it.each(['tax-ruling', 'first-order-off', 'promotions-off', 'budget-too-small'] as const)(
+        'is prepared but not approved while the discount is held by %s, and says why',
+        async (heldBy) => {
+          holdBy(heldBy);
+          const popup = await submitted(editor, picture);
+          expect(popup.draft?.content?.offerFacts).toEqual(kept);
+          expect(await errorOf(approve(popup))).toEqual(refusal(heldBy));
+          expect((await askLater()).popups).toEqual([]);
+        },
+      );
+
+      it('shows the text look alone while the tax ruling is open, and comes back with it', async () => {
+        const popup = await value<PopupDetailView>(approve(await submitted(editor, picture)));
+        const attention = async () =>
+          (await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: popup.id })))
+            .attention;
+        holdBy('tax-ruling');
+        expect(await seen(popup.id)).toEqual(PLAIN);
+        expect(await attention()).toEqual(['sign-up-without-offer']);
+        expect((await askLater()).maxAgeSeconds).toBeLessThanOrEqual(30);
+        offers.standings.clear();
+        offers.offers.set('first-order', reward());
+        expect(await seen(popup.id)).toMatchObject({ offerText: '$10 off', look: 'designed' });
+        expect(await attention()).toEqual([]);
+      });
+
+      it.each([
+        ['the amount', { reward: { kind: 'fixed', amount: money(1500n, 'AUD') } }],
+        ['the minimum spend', { minSpend: money(4000n, 'AUD') }],
+        ['a cap', { cap: money(500n, 'AUD') }],
+      ] as const)('takes the discount away when %s is another one', async (_what, extra) => {
+        const popup = await value<PopupDetailView>(approve(await submitted(editor, picture)));
+        const waiting = await submitted(editor, picture);
+        offers.offers.set('first-order', reward(extra));
+        expect(await seen(popup.id)).toEqual(PLAIN);
+        expect(await errorOf(approve(waiting))).toEqual(refusal('changed'));
+        // Saved again it has the new discount, and can be approved.
+        await value(put(waiting, picture));
+        await value(run(SubmitStorefrontPopup, editor, { popup: waiting.id }));
+        await value(
+          run(ApproveStorefrontPopup, admin, { popup: waiting.id, body: { versionNo: 2 } }),
+        );
+      });
+
+      it('is approved while only the budget of the month is used up, and waits for the next', async () => {
+        holdBy('budget-used-up');
+        const popup = await value<PopupDetailView>(approve(await submitted(editor, text)));
+        expect(await seen(popup.id)).toEqual(PLAIN);
+        const listed = await value(run(ListStorefrontPopups, reader, { query: {} }));
+        expect(listed).toMatchObject({ items: [{ attention: ['sign-up-without-offer'] }] });
+      });
+
+      it('still shows the form, uncached, while the discount cannot be read', async () => {
+        const popup = await value<PopupDetailView>(approve(await submitted(editor, picture)));
+        offers.down = true;
+        expect(await seen(popup.id)).toEqual(PLAIN);
+        expect((await askLater()).maxAgeSeconds).toBe(0);
       });
     });
 

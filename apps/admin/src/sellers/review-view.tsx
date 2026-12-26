@@ -2,9 +2,10 @@ import { formatDate } from '@mondapac/ui/format';
 import { BackLink, Badge, Banner, Card, DataList, PageHeader } from '@mondapac/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { formatInstantInZone } from '../shared/format.ts';
+import { dayInZone, formatInstantInZone } from '../shared/format.ts';
 import { ACCESS, ACCESS_TONE } from './access-tone.ts';
 import { addressLines, areaName, known } from './format.ts';
+import { AgreementCard, RequestedChangesCard } from './review-cards.tsx';
 import { DecisionPanel } from './decision-panel.tsx';
 import { RegisterRelookup } from './register-relookup.tsx';
 import type { ReviewContent, ReviewRead, ReviewRevision } from './review-types.ts';
@@ -91,6 +92,25 @@ function Revision({
           {t(`sellers.review.revision-status.${known(revision.status, REVISION_STATUSES)}`)}
         </Badge>
       </p>
+      {(revision.reviewDueAt ?? null) === null ? null : (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
+          {t('sellers.review.due', {
+            // The day the seller was told, so in the zone of the store and not in the admin's.
+            day: dayInZone(revision.reviewDueAt ?? null, locale, revision.operatingTimezone),
+            zone: revision.operatingTimezone,
+          })}
+          {revision.answerLate === true ? (
+            <Badge tone="critical">{t('sellers.review.late')}</Badge>
+          ) : null}
+        </p>
+      )}
+      {revision.serviceAreaClosed === true && revision.status === 'pending' ? (
+        <Banner tone="attention">
+          {t('sellers.review.closed-area', {
+            area: areaName(revision.serviceAreaCode, revision.serviceAreaName) ?? '',
+          })}
+        </Banner>
+      ) : null}
       {revision.storeNameClaimWords.length > 0 ? (
         <Banner tone="attention" title={t('sellers.review.claim-words.title')}>
           <p>
@@ -349,6 +369,15 @@ export async function ReviewView({
           </p>
         </Banner>
       )}
+      {(review.changesRequested ?? null) === null ? null : (
+        <RequestedChangesCard
+          t={t}
+          locale={locale}
+          asked={review.changesRequested!}
+          waiting={review.current.status !== 'pending'}
+          zone={zone}
+        />
+      )}
       <Revision
         t={t}
         locale={locale}
@@ -382,10 +411,29 @@ export async function ReviewView({
             : null
         }
       />
+      {review.agreement === undefined ? null : (
+        <AgreementCard
+          t={t}
+          locale={locale}
+          zone={zone}
+          agreement={review.agreement}
+          pending={review.current.status === 'pending'}
+        />
+      )}
+      {/* Only a waiting submission can be decided: one sent back for changes waits for the seller. */}
+      {decide?.canDecide === true &&
+      review.access === 'pending' &&
+      review.current.status === 'changes-requested' ? (
+        <Card title={t('sellers.decision.title')}>
+          <p className="text-sm text-fg-muted">{t('sellers.review.asked.no-decision')}</p>
+        </Card>
+      ) : null}
       {decide !== undefined &&
       review.access === 'pending' &&
+      review.current.status === 'pending' &&
       (decide.canDecide || decide.canCheck) ? (
         <DecisionPanel
+          key={review.current.id}
           sellerId={review.sellerId}
           revisionId={review.current.id}
           register={review.register}

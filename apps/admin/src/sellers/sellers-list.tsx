@@ -59,7 +59,7 @@ import { useActivityNames } from './use-activity-names.ts';
 import { useMapFilters } from './use-map-filters.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './seller-list-saved.ts';
 import { SellersBulk } from './sellers-bulk.tsx';
-import { HealthCell, StatusCell } from './sellers-cells.tsx';
+import { DueCell, HealthCell, StatusCell } from './sellers-cells.tsx';
 import {
   DEFAULT_MAP_PERIOD,
   MAP_LIST_PATH,
@@ -416,6 +416,7 @@ export function SellersList({
         return {
           id,
           header: t('col.owner'),
+          headClassName: 'min-w-44',
           // The owner's name and address: escaped text only (personal data).
           cell: (row) =>
             row.owner === null ? (
@@ -481,6 +482,12 @@ export function SellersList({
           id,
           header: t('col.submitted'),
           cell: (row) => <When iso={row.submittedAt} missing={t('not-given')} zone={zone} />,
+        };
+      case 'due':
+        return {
+          id,
+          header: t('col.due'),
+          cell: (row) => <DueCell row={row} zone={zone} />,
         };
       case 'changed':
         return {

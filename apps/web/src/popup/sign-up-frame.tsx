@@ -90,6 +90,9 @@ const DRAG_CLOSE_PX = 80;
  * 1.4). It is only ever an addition: without the room for it, or when it does not load, the window
  * is the text look, and a designed picture then gives its place to the text and the benefits.
  *
+ * A discount (guest sign-up PR 3.1) is always said in words the API wrote from the discount itself,
+ * with its terms right under it; beside a designed picture, which says it large, in one small line.
+ *
  * Every step names the dialog with its own title and starts there. Once an email is on its way a
  * press beside the window or a pull does nothing: only the close button and Esc close it.
  */
@@ -174,8 +177,22 @@ export function SignUpFrame({
         onFail={() => setFailed(picture.src)}
       />
     );
-  const closable = step === 'email' && !mailed && !busy;
   const locked = step === 'code' && problem?.kind === 'locked';
+  const offer = step === 'email' && view.terms !== undefined ? view.offerText : undefined;
+  // What a screen reader reads after the title.
+  const described =
+    step === 'code'
+      ? [locked ? null : `${id}-sent`]
+      : step === 'email'
+        ? [
+            told ? `${id}-art` : null,
+            offer === undefined || told ? null : `${id}-offer`,
+            offer === undefined ? null : `${id}-terms`,
+            told || view.body === undefined ? null : 'pu-body',
+          ]
+        : [];
+  const describedBy = described.filter((each) => each !== null).join(' ');
+  const closable = step === 'email' && !mailed && !busy;
   // The dialog's keyboard is set up once; it closes with what is known when it is asked to.
   const latestClose = useRef(close);
   useEffect(() => {
@@ -292,17 +309,7 @@ export function SignUpFrame({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pu-title"
-        aria-describedby={
-          step === 'code'
-            ? locked
-              ? undefined
-              : `${id}-sent`
-            : told
-              ? `${id}-art`
-              : step === 'email' && view.body !== undefined
-                ? 'pu-body'
-                : undefined
-        }
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         onClick={(event) => event.stopPropagation()}
         style={dragged > 0 ? { transform: `translateY(${dragged}px)` } : undefined}
       >
@@ -326,6 +333,24 @@ export function SignUpFrame({
             <>
               <div className="pu-text">
                 {heading(view.headline)}
+                {offer === undefined || told ? null : (
+                  <p className="pu-offer" id={`${id}-offer`}>
+                    <bdi>{offer}</bdi>
+                  </p>
+                )}
+                {offer === undefined ? null : (
+                  <p className="pu-terms" id={`${id}-terms`}>
+                    {told ? (
+                      <>
+                        <strong>
+                          <bdi>{offer}</bdi>
+                        </strong>
+                        {' · '}
+                      </>
+                    ) : null}
+                    <bdi>{view.terms}</bdi>
+                  </p>
+                )}
                 {told || view.body === undefined ? null : (
                   <p className="pu-body" id="pu-body">
                     <bdi>{view.body}</bdi>

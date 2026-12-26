@@ -104,7 +104,7 @@ export function PopupArtFields({
                 text={t(look === 'designed' ? 'art-description-designed' : 'art-description-help')}
                 value={row.description}
                 max={DESCRIPTION_MAX}
-                warnNumbers="no-offer"
+                warnNumbers={form.offer === null ? 'sign-up' : 'picture-offer'}
               />
             }
             onChange={(event) =>
@@ -148,6 +148,7 @@ export function PopupArtFields({
               {GUIDE.map((line) => (
                 <li key={line}>{t(`art-guide.${line}`)}</li>
               ))}
+              <li>{t(`art-guide.${form.offer === null ? 'amounts' : 'amounts-offer'}`)}</li>
             </ul>
           </details>
           <h3 className="m-0 text-sm font-semibold text-fg">{t('art-main')}</h3>

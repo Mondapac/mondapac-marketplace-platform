@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-review-agreement-real-facade-test",
+  "area": "seller",
+  "title": "آزمون خواندن توافق‌های فروشنده با facade واقعی legal",
+  "desc": "صفحهٔ بررسی فروشنده توافق‌ها را از sellerAcceptanceOf در legal می‌خواند. خود facade و نگاشت صفحه جدا آزموده شده‌اند، ولی اتصال آن دو در آزمون e2e ساختگی است. لازم است یک آزمون با facade واقعی سه حالت را بپوشاند: با کلید legal.seller-acceptance.view، بدون آن، و وقتی بررسی دسترسی در دسترس نیست.",
+  "src": "apps/api/test/review-read.e2e.spec.ts؛ بازبینی حسن از PR 2.4b (I2)",
+  "date": "2026-12-26",
+  "trig": "کار بعدی روی review.read یا facade توافق‌ها در legal",
+  "prio": "متوسط",
+  "status": "موکول"
+}

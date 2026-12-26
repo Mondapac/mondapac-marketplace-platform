@@ -363,7 +363,14 @@ export class PromotionRequest {
   @ApiProperty({ required: false }) combinable?: boolean;
   @ApiProperty({ required: false, description: 'The public code of a CART_CODE promotion.' })
   code?: string;
-  @ApiProperty({ format: 'date-time', required: false }) startsAt?: string;
+  @ApiProperty({
+    format: 'date-time',
+    required: false,
+    description:
+      'Required, except for a flash sale written in local times (`flash`) and for a new exclusive ' +
+      'perk of a seller (segment `SELLER_EXCLUSIVE`), which starts when it is made.',
+  })
+  startsAt?: string;
   @ApiProperty({ format: 'date-time', required: false }) endsAt?: string;
   @ApiProperty({
     required: false,

@@ -707,8 +707,35 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
         'storeName',
         'submittedAt',
         'reviewDueAt',
+        'answerLate',
         'timezone',
       ].sort(),
+    );
+  });
+
+  it('marks an answer late once the promised day is over in the zone of the seller', async () => {
+    const t = setUp();
+    const dueAt = (offset: Temporal.DurationLike) => ({
+      ...pendingOf(1),
+      reviewDueAt: healthClock.now().add(offset),
+    });
+    const late = row({ pending: dueAt({ hours: -48 }) });
+    const inTime = row({ pending: dueAt({ hours: 48 }) });
+    const none = row({ pending: pendingOf(1) });
+    for (const one of [late, inTime, none]) {
+      t.repository.add(code, one);
+      t.access.set(one.sellerId, 'pending');
+    }
+
+    const result = await t.useCase.execute(admin(), {});
+
+    if (!result.ok) throw new Error(result.error.code);
+    expect(new Map(result.value.items.map((i) => [i.sellerId, i.answerLate]))).toEqual(
+      new Map([
+        [late.sellerId, true],
+        [inTime.sellerId, false],
+        [none.sellerId, false],
+      ]),
     );
   });
 
