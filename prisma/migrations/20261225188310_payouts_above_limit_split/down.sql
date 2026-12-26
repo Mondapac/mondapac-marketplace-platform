@@ -1,4 +1,4 @@
--- Reverses 20261225188200_payouts_above_limit_split. It refuses to run once a split, a payout approved
+-- Reverses 20261225188310_payouts_above_limit_split. It refuses to run once a split, a payout approved
 -- for that reason or a permit is stored: those rows are money decisions, and the old rules cannot
 -- hold them.
 BEGIN;

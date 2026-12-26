@@ -61,7 +61,7 @@ describe.each([['AU'], ['ZZ']] as const)('a transfer above the limit in market %
         reason: 'order-checked',
         proofSubject: `${PAYOUT}:${above}:order-checked`,
         ...fields,
-      } as PermitTransferRequest);
+      });
     const instruct = (fields: Record<string, unknown> = {}) =>
       h.useCases.instruct.execute(
         h.system,
@@ -169,7 +169,7 @@ describe.each([['AU'], ['ZZ']] as const)('a transfer above the limit in market %
     ['access.unavailable', { code: 'access.unavailable' }],
   ] as const)('writes no permit when the code check answers %s', async (_name, refusal) => {
     const { h, proof, permit } = await setUp();
-    proof.refusal = refusal as StepUpRefusal;
+    proof.refusal = refusal;
     expect(await permit()).toEqual({ ok: false, error: refusal });
     expect(h.permits.rows).toEqual([]);
   });

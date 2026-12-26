@@ -142,7 +142,7 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 ## Payouts above the limit per transfer (accounting 0.4, 2026-12-26)
 
 Design: `docs/design/domain/commission-payouts.md` 4.13. Code: `application/split-flow.ts` and the
-split rules of `domain/payout.ts`. Migrations `20261225188200` and `20261225188210` (validation).
+split rules of `domain/payout.ts`. Migrations `20261225188310` and `20261225188320` (validation).
 
 - A split is several payouts with one `split_id`; `payouts_split`, a deferred trigger, checks at COMMIT
   that the parts add up, carry one approval and go one after the other. `down.sql` refuses while a

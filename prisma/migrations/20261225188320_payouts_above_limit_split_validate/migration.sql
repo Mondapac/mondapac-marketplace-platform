@@ -1,4 +1,4 @@
--- Validates the checks the previous migration (20261225188200) added NOT VALID, in a transaction of
+-- Validates the checks the previous migration (20261225188310) added NOT VALID, in a transaction of
 -- its own: VALIDATE CONSTRAINT takes a SHARE UPDATE EXCLUSIVE lock, so payouts go on meanwhile.
 SET lock_timeout = '5s';
 SET statement_timeout = '10min';

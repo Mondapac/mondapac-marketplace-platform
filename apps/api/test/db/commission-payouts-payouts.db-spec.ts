@@ -332,7 +332,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
     });
 
     it('keeps the split when the migration is asked to go down', async () => {
-      const down = migrationSql('20261225188200_payouts_above_limit_split', 'down.sql');
+      const down = migrationSql('20261225188310_payouts_above_limit_split', 'down.sql');
       const parts = await approvedParts([9000n, 8000n]);
       await expect(owner.query(down)).rejects.toThrow(/cannot be reversed/);
       await owner.query('ROLLBACK');

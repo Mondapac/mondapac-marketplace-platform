@@ -313,7 +313,7 @@ second. The down refuses while a row of either kind exists. `standard_rate_bps`,
 `reward_amount` are always null on both kinds (the existing CHECKs). The database ties neither the amount to
 the rate nor the row to its commission: the writer (PR 3.4) must.
 
-### 3.14 Payouts above the limit per transfer (accounting 0.4; migrations 20261225188200, 20261225188210)
+### 3.14 Payouts above the limit per transfer (accounting 0.4; migrations 20261225188310, 20261225188320)
 
 Domain: D 4.13. New columns of `payouts`, all null on a payout of one transfer: `split_id`, `part_no`,
 `part_count`, `split_total_minor`, `limit_minor` (written once, at INSERT) and `above_limit_reason`

@@ -4,7 +4,7 @@
 -- seller order above the limit is not cut: the admin permits that one transfer with a reason, and
 -- payments keeps the permit (payments.transfer_permits).
 -- One transaction, short locks: the new columns are empty on every stored row, so the checks are
--- added NOT VALID and the next migration (20261225188210) validates them.
+-- added NOT VALID and the next migration (20261225188320) validates them.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

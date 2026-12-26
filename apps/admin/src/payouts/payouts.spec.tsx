@@ -477,7 +477,7 @@ describe('payout detail', () => {
         ],
       }),
     );
-    expect(screen.getByText('I checked the order, its items and its delivery')).toBeTruthy();
+    expect(screen.getByText('I checked the order and its delivery')).toBeTruthy();
     expect(screen.getByText('Total approved')).toBeTruthy();
     expect(screen.getByText('Approved for this part')).toBeTruthy();
   });

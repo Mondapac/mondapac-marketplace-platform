@@ -19081,7 +19081,7 @@
         "label": "What did you check?",
         "placeholder": "Choose what you checked",
         "help": "Saved with the approval. It covers only the parts marked Above the limit, and only this time.",
-        "order-checked": "I checked the order, its items and its delivery",
+        "order-checked": "I checked the order and its delivery",
         "buyer-confirmed": "The buyer confirmed the order",
         "seller-confirmed": "The seller confirmed the order and the amount"
       },
