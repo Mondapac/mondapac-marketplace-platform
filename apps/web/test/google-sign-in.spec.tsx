@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import messages from '../messages/en.json';
@@ -258,7 +258,8 @@ describe('Continue with Google', () => {
       window.history.replaceState(null, '', `/account?social=${outcome}&via=google`);
       renderLive();
       await logInPage();
-      expect(replace).toHaveBeenCalledWith('/checkout');
+      // The way back is read in an effect, which can run after the heading is on the page.
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/checkout'));
       // Said once, on the page they are back on.
       expect(screen.queryByRole('alert')).toBeNull();
       cleanup();
