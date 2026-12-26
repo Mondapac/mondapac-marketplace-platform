@@ -4,8 +4,11 @@ import type { CommissionPolicy } from './ports/commission-policy';
 import type { MarketCommissionRepository } from './ports/market-commission.repository';
 
 /** The first value of a setting that was never changed: the Market file's. */
-const orFirst = <T>(stored: readonly DatedValue<T>[], first: T): readonly DatedValue<T>[] =>
-  stored.length === 0 ? [{ startsAt: null, value: first }] : stored;
+const orFirst = <T>(stored: readonly DatedValue<T>[], first: T): readonly DatedValue<T>[] => {
+  if (stored.length === 0) return [{ startsAt: null, value: first }];
+  if (stored.some(({ startsAt }) => startsAt === null)) return stored;
+  throw new Error('commission-payouts.market-commission-invalid');
+};
 
 /**
  * The one way to read the Market's general commission rate and its rule for exclusive customers

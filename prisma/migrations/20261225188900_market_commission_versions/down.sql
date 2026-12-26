@@ -17,4 +17,5 @@ END $$;
 REVOKE ALL ON TABLE "commission_payouts"."market_commission_versions" FROM "mondapac_app";
 DROP TABLE "commission_payouts"."market_commission_versions";
 DROP FUNCTION "commission_payouts"."guard_market_commission_version"();
+DROP FUNCTION "commission_payouts"."check_first_market_commission_version"();
 COMMIT;

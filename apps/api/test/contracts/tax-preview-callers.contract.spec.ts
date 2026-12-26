@@ -48,6 +48,18 @@ describe('who may call the tax facade (tax design 5.2, H1 condition b; ADR-0073)
   });
 });
 
+describe('the general commission rate for admin screens (ADR-0077)', () => {
+  it('is asked by these files only, outside commission-payouts', () => {
+    const outside = naming(/COMMISSION_PAYOUTS_GENERAL_RATE_FACADE/).filter(
+      (file) => !file.startsWith('modules/commission-payouts/'),
+    );
+    expect(outside).toEqual([
+      'modules/marketing/infrastructure/marketing-providers.ts',
+      'modules/promotions/infrastructure/promotions-providers.ts',
+    ]);
+  });
+});
+
 describe('the usual commission of "Try an amount" (ADR-0077)', () => {
   it('is given to tax by one module, which uses nothing else of tax', () => {
     const outside = naming(/\bTAX_USUAL_COMMISSION\b/).filter(

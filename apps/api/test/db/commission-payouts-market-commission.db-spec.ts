@@ -90,7 +90,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
       id,
       market_id: market.marketId,
       tenant_id: market.tenantId,
-      created_at: '2026-12-26T10:00:00Z',
+      created_at: Temporal.Now.instant().toString(),
       ...version,
     };
     const names = Object.keys(row);
@@ -102,7 +102,19 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     return id;
   };
   const decided = { scheduled_by: by, reason: REASON };
-  const first = (rate = 1500) => insert({ setting: 'general-rate', rate_bps: rate });
+  /** A first version may only stand with a follower: here one that is cancelled again at once. */
+  const first = async (value: Version = { setting: 'general-rate', rate_bps: 1500 }) => {
+    await sql.query('BEGIN');
+    try {
+      const id = await insert(value);
+      await cancel(await insert({ ...value, starts_at: FUTURE, supersedes_id: id, ...decided }));
+      await sql.query('COMMIT');
+      return id;
+    } catch (error) {
+      await sql.query('ROLLBACK');
+      throw error;
+    }
+  };
   const next = (supersedes: string, over: Partial<Version> = {}, client?: Client) =>
     insert(
       {
@@ -115,7 +127,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
       },
       client,
     );
-  const cancel = (id: string, at = '2026-12-27T10:00:00Z') =>
+  const cancel = (id: string, at = Temporal.Now.instant().toString()) =>
     sql.query(
       `UPDATE commission_payouts.market_commission_versions
        SET cancelled_at = $2, cancelled_by = $3, cancel_reason = $4 WHERE id = $1`,
@@ -139,7 +151,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     expect(await read(market)).toEqual({ generalRate: [], exclusiveRule: [] });
     const before = await first();
     await next(before);
-    const rule = await insert({
+    const rule = await first({
       setting: 'exclusive-customer',
       reduction_bps: 5000,
       floor_bps: 300,
@@ -181,11 +193,11 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     await unguarded(async () => {
       started = await next(
         before,
-        { created_at: '2020-01-01T00:00:00Z', starts_at: '2020-02-01T00:00:00Z' },
+        { starts_at: '2020-02-01T00:00:00Z', created_at: '2020-01-01T00:00:00Z' },
         owner,
       );
     });
-    expect(await codeOf(cancel(started, '2020-01-15T00:00:00Z'))).toBe(REFUSED);
+    expect(await codeOf(cancel(started))).toBe(REFUSED);
     expect(await codeOf(next(started, { rate_bps: 1400 }))).toBe('allowed');
   });
 
@@ -206,7 +218,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
 
   it('refuses a second first version, a version without one, and one of another setting or Market', async () => {
     const before = await first();
-    expect(await codeOf(first(1600))).toBe(UNIQUE);
+    expect(await codeOf(first({ setting: 'general-rate', rate_bps: 1600 }))).toBe(UNIQUE);
     expect(await codeOf(next(ids.next<'MarketCommissionVersion'>()))).toBe(REFUSED);
     expect(await codeOf(next(before, { supersedes_id: null }))).toBe(REFUSED);
     // The guard finds a started version by its id; the foreign key holds the Market and the setting.
@@ -215,6 +227,24 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
       FOREIGN,
     );
     expect(await codeOf(next(before, { market_id: other.marketId }))).toBe(FOREIGN);
+  });
+
+  it('refuses a first version that nothing follows, at commit', async () => {
+    expect(await codeOf(insert({ setting: 'general-rate', rate_bps: 3000 }))).toBe(REFUSED);
+    expect(await read(market)).toEqual({ generalRate: [], exclusiveRule: [] });
+  });
+
+  it('refuses a decision or a cancellation that is not dated now, and a start without an end', async () => {
+    const before = await first();
+    const now = Temporal.Now.instant();
+    const early = now.subtract({ minutes: 6 }).toString();
+    const late = now.add({ minutes: 2 }).toString();
+    for (const at of [early, late]) {
+      expect(await codeOf(next(before, { created_at: at }))).toBe(REFUSED);
+    }
+    expect(await codeOf(next(before, { starts_at: 'infinity' }))).toBe(CHECK);
+    const waiting = await next(before);
+    for (const at of [early, late]) expect(await codeOf(cancel(waiting, at))).toBe(REFUSED);
   });
 
   it('refuses a start in the past or within the minute', async () => {

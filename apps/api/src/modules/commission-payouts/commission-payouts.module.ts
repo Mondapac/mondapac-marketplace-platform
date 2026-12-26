@@ -126,6 +126,7 @@ import {
 } from './presentation/dispute.controller';
 import { PAYOUT_TERMS_RESOLVER } from './application/payout-terms-resolver';
 import { MARKET_COMMISSION_READER } from './application/market-commission-reader';
+import { generalRateFacade } from './infrastructure/general-rate-facade';
 import { ViewGeneralCommissionRate } from './application/use-cases/view-general-commission-rate.use-case';
 import { COMMISSION_POLICY, type CommissionPolicy } from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
@@ -184,7 +185,6 @@ import {
   COMMISSION_PAYOUTS_FACADE,
   COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
   COMMISSION_PAYOUTS_PERMISSIONS,
-  type CommissionPayoutsGeneralRateFacade,
 } from './contracts';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from './domain/audit';
 import { commissionPayoutsProviders } from './infrastructure/commission-payouts-providers';
@@ -694,9 +694,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     {
       provide: COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
       inject: [ViewGeneralCommissionRate],
-      useFactory: (view: ViewGeneralCommissionRate): CommissionPayoutsGeneralRateFacade => ({
-        generalRateBps: (context) => view.execute(context),
-      }),
+      useFactory: generalRateFacade,
     },
     PersistenceModule.outboxWriterFor('commission-payouts'),
     PersistenceModule.securityEventsFor('commission-payouts'),

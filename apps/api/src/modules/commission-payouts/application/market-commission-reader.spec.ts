@@ -43,6 +43,12 @@ describe.each(TEST_MARKETS)('market commission reader in market %s', (code) => {
   });
 
   it('answers nothing in a Market without commission, and hides no failed read', async () => {
+    const headless = new MemoryMarketCommission();
+    const past = Temporal.Instant.from('2020-01-01T00:00:00Z');
+    headless.stored = { generalRate: [{ startsAt: past, value: 2 }], exclusiveRule: [] };
+    await expect(new MarketCommissionReader(policy, headless).read(market)).rejects.toThrow(
+      'commission-payouts.market-commission-invalid',
+    );
     const none = { settings: () => null, firstValues: () => null };
     expect(
       await new MarketCommissionReader(none, new MemoryMarketCommission()).read(market),

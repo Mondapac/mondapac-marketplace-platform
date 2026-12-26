@@ -93,7 +93,7 @@ export async function readGeneralRate(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
 ): Promise<Result<number, RatesFailure>> {
-  if (!isAdmin(context)) return err({ code: 'access.denied' });
+  if (!isAdmin(context) || isActingAs(context)) return err({ code: 'access.denied' });
   return deps.unitOfWork.run<number, RatesFailure>(
     context.market,
     async () => {

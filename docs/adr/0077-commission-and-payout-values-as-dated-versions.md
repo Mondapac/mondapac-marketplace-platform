@@ -27,13 +27,15 @@ project files). Reviewed on the pull request that carries this text (reviewers l
 3. A version follows one that has **started**, and a version has at most one uncancelled follower. A setting has
    therefore at most one change waiting. Two admins who schedule at the same time are decided by a unique index.
 4. A version is never changed or deleted. Before its start it can be cancelled, once. A trigger holds this for every
-   role, the owner of the table included, against the clock of the database, with one minute to spare.
+   role, the owner of the table included, against the clock of the database, with one minute to spare. The time of a
+   decision must be about now, so the waiting times can be proved from the table.
 5. The rate is at most 3000 basis points, in the table too.
 
 ### 2. The first value comes from the Market file, without a seed
 1. No row means the value of the Market file, as in ADR-0073 1.4.
 2. The first change of a setting (PR 2) writes two rows in one unit: the value that held until then, without a start,
-   and the new one. The table refuses a change that follows nothing. From then on the file is **never** read for that
+   and the new one. The table refuses a change that follows nothing, and at commit a first version that nothing follows:
+   alone it would change the value at once, with nobody who decided it. The first value is copied on the server, never taken from the request. From then on the file is **never** read for that
    setting, so a later edit of the file cannot rewrite the past.
 3. The other way, a seed at the release, was considered first. It makes the rates depend on a step at the start of a
    process, and between the migration and that step there would be a Market without a rate. This way there is no gap.
@@ -46,7 +48,7 @@ project files). Reviewed on the pull request that carries this text (reviewers l
    order is written, gives the goods back and answers "try again". Nothing has been charged at that point.
 2. The exclusive rule: the day the customer **joined** the seller. A seller keeps what it was promised for that customer. The
    seller's savings page shows the rule for a customer who joins now.
-3. A seller's own rate has no `validUntil`: the general rate does not touch it.
+3. A seller's own rate has no `validUntil`: the general rate does not touch it. This ends with PR 5, when own rates become dated.
 
 ### 4. Other modules ask, through one narrow facade
 1. `COMMISSION_PAYOUTS_GENERAL_RATE_FACADE` answers the general rate in force to an admin's use case of `promotions` or
@@ -67,6 +69,9 @@ project files). Reviewed on the pull request that carries this text (reviewers l
 ## Consequences
 - This PR changes nothing that anybody sees: no row exists and nothing writes one. PR 2 adds the page and the first writer.
 - `rates` costs one more small read for each checkout. The table grows by a row for each decision.
-- PR 3 and PR 4 add their settings (payout terms, dispute days) as new values of `setting` with their own columns and checks.
+- PR 3 and PR 4 add their Market settings (payout terms, dispute days) as new values of `setting`. Each new column must be null in
+  every other setting, so the value check is written again as a whole. The read then asks for the settings it needs.
+- A **seller's** dated values (own terms, own rate) get a table of their own with the same rules, never a `seller_id` here: the first
+  version is one per Market, and a foreign key with a null seller would not be checked.
 - A migration back is refused once a version exists: it would lose the decisions.
 - After the first change, the value in the Market file is only history for that Market. The page has to say which of the two holds.

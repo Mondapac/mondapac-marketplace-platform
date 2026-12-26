@@ -352,7 +352,8 @@ One row per decision about a Market's commission value. Nothing here is in force
 | `cancelled_at`, `cancelled_by`, `cancel_reason` | all three, or none; only before the start |
 
 - Unique: one first version per Market and setting; one uncancelled follower per version (this index decides between two admins, so no lock row is needed). The foreign key of `supersedes_id` holds the Market and the setting.
-- Trigger `guard_market_commission_version`: an insert follows an uncancelled version that has started and starts at least a minute later; the only update is a cancellation at least a minute before the start; no delete, no truncate. It holds for the owner too and reads `clock_timestamp()`.
+- Trigger `guard_market_commission_version`: an insert follows an uncancelled version that has started and starts at least a minute later; the only update is a cancellation at least a minute before the start; no delete, no truncate; `created_at` and `cancelled_at` lie between 5 minutes before and 1 minute after the database's now. It holds for the owner too and reads `clock_timestamp()`.
+- Constraint trigger `check_first_market_commission_version`, at commit: a first version has a follower (cancelled or not).
 - Grants: `SELECT`, `INSERT`, `UPDATE` of the three cancel columns.
 - Read: all uncancelled versions of a Market in one query, a handful of rows. The unique index on (`market_id`, `setting`, `id`) serves it.
 - The migration back is refused while a row exists.
