@@ -641,7 +641,7 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
                   to_char(seller_day, 'YYYY-MM-DD') AS day, seller_status AS status,
                   tax_recorded AS recorded, taxable_amount AS taxable, tax_free_amount AS free,
                   unregistered_amount AS unregistered, unrecorded_amount AS unrecorded,
-                  tax_amount AS tax, delivery_amount AS delivery, delivery_tax_amount AS "deliveryTax"
+                  tax_amount AS tax
              FROM reporting.seller_tax_facts WHERE seller_id = $1 ORDER BY kind, seller_day`,
           [sellerId],
         )
@@ -683,8 +683,6 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
           unregistered: '0',
           unrecorded: '0',
           tax: '100',
-          delivery: '550',
-          deliveryTax: '50',
         },
         {
           market: code,
@@ -699,8 +697,6 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
           unregistered: '0',
           unrecorded: '0',
           tax: '200',
-          delivery: '550',
-          deliveryTax: '50',
         },
       ];
       expect(await taxFacts(sellerId)).toEqual(expected);
@@ -784,6 +780,18 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       expect(await groupsOf(sellerId, '2027-01-01', '2027-02-28', other)).toEqual([]);
     });
 
+    it('has no tax fact for a refund of the delivery only', async () => {
+      const sellerId = idOf<'Seller'>();
+      const order = sellerOrder(sellerId, { paidAt });
+      const { refundId, ...rest } = refundOf(order, '2026-12-08T03:00:00Z');
+      const delivery = { ...rest, refundId, total: rest.shipping };
+      await within(market, () =>
+        recorder.recordRefund(market, delivery, [], source({ lines: [] })),
+      );
+      expect((await sellerDays(sellerId)).map((row) => row.refunds)).toEqual([1]);
+      expect(await taxFacts(sellerId)).toEqual([]);
+    });
+
     it('refuses tax lines that do not add up and a fact stored for another seller', async () => {
       const sellerId = idOf<'Seller'>();
       const order = sellerOrder(sellerId, { paidAt });
@@ -804,12 +812,12 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
                 sourceId: refund.refundId,
                 sellerId: idOf<'Seller'>(),
                 goods: { amount: 1100n, tax: 100n },
-                delivery: refund.shipping,
                 occurredAt: refund.refundedAt,
               },
               source({ lines: [line(1100n, 100n, 1000)] }),
               zone,
             ),
+            await stored.sellerTaxIdentity(market, 'refund', refund.refundId),
           );
         }),
       ).rejects.toThrow(ReportingFactConflict);
@@ -831,7 +839,6 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
         "seller_zone = ''",
         'taxable_amount = -1',
         'tax_amount = taxable_amount + 1',
-        'delivery_tax_amount = delivery_amount + 1',
         // Only a seller who was not registered sells at 0 for that reason, and then for no other.
         'unregistered_amount = 1',
         "seller_status = 'not-registered'",

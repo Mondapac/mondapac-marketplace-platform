@@ -3,8 +3,9 @@ import type { MarketDay } from '../../domain/facts';
 import type { SellerTaxGroup } from '../../domain/seller-tax';
 
 /**
- * Reads the sellers' tax facts. Whoever calls it checks first that the backfill kinds `tax-sales` and
- * `tax-refunds` of the Market have finished: until then the figures are incomplete.
+ * Reads the sellers' tax facts. Whoever calls it checks first that the backfill kinds `seller-orders`,
+ * `refunds`, `tax-sales` and `tax-refunds` of the Market have all finished without a failed fact: until
+ * then the figures are incomplete (docs/modules/reporting/notes.md).
  */
 export interface SellerTaxReader {
   /**

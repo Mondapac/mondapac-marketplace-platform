@@ -1351,8 +1351,6 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'reporting.seller_tax_facts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
-        'delivery_amount',
-        'delivery_tax_amount',
         'occurred_at',
         'seller_day',
         'seller_status',

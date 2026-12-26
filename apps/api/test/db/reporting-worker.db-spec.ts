@@ -365,6 +365,31 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
     expect(!loop.ok && loop.error.code).toBe('reporting.source-unavailable');
   });
 
+  it('refuses a fact for its tax alone, and still writes the others of its batch', async () => {
+    const sellerId = idOf<'Seller'>();
+    const [good, bad] = [1, 2].map(() =>
+      sellerOrder(sellerId, idOf<'Offer'>(), T0.subtract({ hours: 2 })),
+    ) as [SellerOrderReportFacts, SellerOrderReportFacts];
+    // Tax at a rate of 0: its goods add up, so only the tax fact's CHECK refuses it.
+    owners.orders.push(good, {
+      ...bad,
+      lines: bad.lines.map((line) => ({ ...line, taxRateBps: 0 })),
+    });
+    const done = await reconcileWindow(deps, system(), window);
+    expect(done).toEqual(ok({ sellerOrders: 1, refunds: 0, failedFacts: 1 }));
+    // Neither the sale nor its tax: the two are written together or not at all.
+    for (const [table, key] of [
+      ['seller_orders', 'seller_order_id'],
+      ['seller_tax_facts', 'source_id'],
+    ] as const) {
+      const stored = await owner.query<{ id: string }>(
+        `SELECT ${key} AS id FROM reporting.${table} WHERE seller_id = $1`,
+        [sellerId],
+      );
+      expect(stored.rows.map((row) => row.id)).toEqual([good.sellerOrderId]);
+    }
+  });
+
   it('keeps what a newer fact recorded when an older read is written after it', async () => {
     const sellerId = idOf<'Seller'>();
     const paid = sellerOrder(sellerId, idOf<'Offer'>(), T0.subtract({ hours: 5 }));
@@ -856,6 +881,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       owners.zones.set(sellerId, zone);
       for (let i = 0; i < 150; i += 1)
         owners.orders.push(sellerOrder(sellerId, offer, T0.subtract({ hours: 720 })));
+      // The delivery alone given back: a refund without a tax fact, which the pass leaves out.
+      const delivery = { amount: 550n, tax: 50n };
+      owners.refundFacts.push({
+        ...refundOf(owners.orders[0]!),
+        total: delivery,
+        shipping: delivery,
+        lines: [],
+      });
       // Never paid: no sale, so no tax fact.
       const unpaid = sellerOrder(sellerId, offer, null);
       for (const order of owners.orders.slice(0, 120)) owners.refundFacts.push(refundOf(order));

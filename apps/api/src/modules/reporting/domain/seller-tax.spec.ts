@@ -38,7 +38,6 @@ describe.each(TEST_MARKETS)("a seller's tax in market %s", (code) => {
       (sum, { goods }) => ({ amount: sum.amount + goods.amount, tax: sum.tax + goods.tax }),
       { amount: 0n, tax: 0n },
     ),
-    delivery: { amount: 550n, tax: 50n },
     // The next day in both zones.
     occurredAt: Temporal.Instant.from('2026-12-05T16:30:00Z'),
   });
@@ -56,8 +55,6 @@ describe.each(TEST_MARKETS)("a seller's tax in market %s", (code) => {
       unregistered: 0n,
       unrecorded: 0n,
       tax: taxed.goods.tax,
-      // Mondapac's supply: beside the goods, in none of their parts.
-      delivery: { amount: 550n, tax: 50n },
     });
     expect(factOf(false, [free, free])).toMatchObject({
       status: 'not-registered',

@@ -128,8 +128,8 @@ model ReportingSalesEntry {
 /// confirmation) or a succeeded refund (`kind` refund, its credit note), written in the same unit as
 /// its fact above. Everything comes from what was frozen on the order (ADR-0073); nothing is worked
 /// out again and an unknown is never 0. Amounts are positive and include tax. The seller's goods are
-/// in exactly one of the four parts; the delivery is Mondapac's supply and kept apart, so the parts
-/// and the delivery add up to the document.
+/// in exactly one of the four parts, which add up to the goods of the document. The delivery is
+/// Mondapac's supply and not here: it stays on the fact above. A refund of delivery only has no row.
 model ReportingSellerTaxFact {
   marketId           String   @map("market_id") @db.VarChar(8)
   tenantId           String   @map("tenant_id")
@@ -159,8 +159,6 @@ model ReportingSellerTaxFact {
   unrecordedAmount   BigInt   @map("unrecorded_amount")
   /// The tax saved on the goods.
   taxAmount          BigInt   @map("tax_amount")
-  deliveryAmount     BigInt   @map("delivery_amount")
-  deliveryTaxAmount  BigInt   @map("delivery_tax_amount")
   recordedAt         DateTime @map("recorded_at") @db.Timestamptz(6)
   updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
 

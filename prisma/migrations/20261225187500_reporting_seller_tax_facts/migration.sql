@@ -24,8 +24,6 @@ CREATE TABLE "reporting"."seller_tax_facts" (
     "unregistered_amount" BIGINT NOT NULL,
     "unrecorded_amount" BIGINT NOT NULL,
     "tax_amount" BIGINT NOT NULL,
-    "delivery_amount" BIGINT NOT NULL,
-    "delivery_tax_amount" BIGINT NOT NULL,
     "recorded_at" TIMESTAMPTZ(6) NOT NULL,
     "updated_at" TIMESTAMPTZ(6) NOT NULL,
 
@@ -48,9 +46,7 @@ ALTER TABLE "reporting"."seller_tax_facts"
     "taxable_amount" >= 0
     AND "tax_free_amount" >= 0
     AND "unregistered_amount" >= 0
-    AND "unrecorded_amount" >= 0
-    AND "delivery_amount" >= 0
-    AND "delivery_tax_amount" BETWEEN 0 AND "delivery_amount"),
+    AND "unrecorded_amount" >= 0),
   -- Tax only on goods that were taxed, or whose rate is not known.
   ADD CONSTRAINT "seller_tax_facts_tax_check" CHECK (
     "tax_amount" BETWEEN 0 AND "taxable_amount" + "unrecorded_amount"),
@@ -77,6 +73,5 @@ ALTER TABLE "reporting"."backfill_progress" VALIDATE CONSTRAINT "backfill_progre
 GRANT SELECT, INSERT ON TABLE "reporting"."seller_tax_facts" TO "mondapac_app";
 GRANT UPDATE (
   "occurred_at", "seller_day", "seller_status", "tax_recorded", "taxable_amount", "tax_free_amount",
-  "unregistered_amount", "unrecorded_amount", "tax_amount", "delivery_amount", "delivery_tax_amount",
-  "updated_at"
+  "unregistered_amount", "unrecorded_amount", "tax_amount", "updated_at"
 ) ON TABLE "reporting"."seller_tax_facts" TO "mondapac_app";

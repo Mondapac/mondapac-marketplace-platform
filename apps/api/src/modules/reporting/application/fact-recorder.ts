@@ -146,7 +146,6 @@ export class FactRecorder {
           sellerId: order.sellerId,
           currency: order.currency,
           goods: order.goods,
-          delivery: order.shipping,
           occurredAt: order.paidAt,
         },
         tax,
@@ -194,7 +193,6 @@ export class FactRecorder {
           amount: refund.total.amount - refund.shipping.amount,
           tax: refund.total.tax - refund.shipping.tax,
         },
-        delivery: refund.shipping,
         occurredAt: refund.refundedAt,
       },
       tax,
@@ -205,18 +203,22 @@ export class FactRecorder {
   /**
    * Writes the tax fact of a sale or a refund. Its day is the seller's own day (ADR-0005), in the
    * zone the fact was first recorded with: a seller who moves later keeps the past as it was. A
-   * seller without a zone of its own counts in the Market's.
+   * seller without a zone of its own counts in the Market's. A refund of the delivery only holds
+   * nothing of the seller's, so it has no tax fact.
    */
   private async putTax(
     market: MarketContext,
     document: SellerTaxDocument,
     tax: SellerTaxSource,
   ): Promise<void> {
-    const zone =
-      (await this.deps.facts.sellerTaxZone(market, document.kind, document.sourceId)) ??
-      tax.sellerZone ??
-      this.deps.zone.zoneOf(market);
-    await this.deps.facts.putSellerTax(market, sellerTaxFactOf(document, tax, zone));
+    if (document.kind === 'refund' && document.goods.amount === 0n) return;
+    const stored = await this.deps.facts.sellerTaxIdentity(
+      market,
+      document.kind,
+      document.sourceId,
+    );
+    const zone = stored?.sellerZone ?? tax.sellerZone ?? this.deps.zone.zoneOf(market);
+    await this.deps.facts.putSellerTax(market, sellerTaxFactOf(document, tax, zone), stored);
   }
 
   private checkCurrency(market: MarketContext, currency: string): void {

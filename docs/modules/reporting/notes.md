@@ -1481,8 +1481,10 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
 - **Unknown is never 0.** Status `unknown` is not "not registered"; its goods at 0 count as tax free. `tax_recorded` is
   false when a line has no saved tax: the reader counts those documents (`withoutTax`) and the page must say so. In
   a Market whose prices exclude tax, such a line's amount is short by the tax nobody saved.
-- **Delivery is Mondapac's**, never the seller's: `delivery_amount` and `delivery_tax_amount` are kept beside the parts
-  for Mondapac's own tax (PR 2.2) and are not in the seller reader. Never add a seller's tax and Mondapac's.
+- **Delivery is Mondapac's**, never the seller's, so it is not in this table, and a refund of the delivery alone has no row.
+  Never add a seller's tax and Mondapac's. **For PR 2.2:** Mondapac's delivery tax is on `reporting.seller_orders` and
+  `reporting.refunds` with the Market's day, which is the right day for it. But `shipping_tax_amount` there is 0 also
+  when ordering has no delivery tax (null, on orders placed before it was recorded): 2.2 must tell the two apart first.
 - **The day is the seller's own** (ADR-0073 decision 9): the sale on its paid day, the refund on its own day, in the zone
   the seller had when the fact was first written. The zone stays with the row; a seller who moves keeps the past.
   Without an approved zone it is the Market's, also for good. So these days can differ from the sales report's, which are
@@ -1491,12 +1493,18 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
 - Who bears a refund changes nothing here: every succeeded refund counts.
 
 **Writers.** The one `FactRecorder` writes the tax fact in the same serializable unit as the sale or refund, so the event
-worker, the nightly reconcile and the backfill all fill it.
+worker, the nightly reconcile and the backfill all fill it. The two are written together or not at all: a fact refused
+for its tax alone (`reporting.fact-write-failed` names it) is missing from the sales figures too, and every write of a sale or
+refund needs `sellers` to answer. The other facts of the batch are still written. Recovery is that of any refused fact, above.
 
 **History.** Two more sales kinds of the backfill, `tax-sales` and `tax-refunds`, walk reporting's own paid seller
 orders and refunds by id, 100 a page, and record again those without a tax fact. An older fact gets the zone the seller
 has on the day of the backfill, because no earlier one was kept.
 
-**For PR 2.3:** show no figure until both rows of the Market have `finished_at` with no `failed_facts`. During a rollout an
+**For PR 2.3:** show no figure until all four rows of the Market (`seller-orders`, `refunds`, `tax-sales` and
+`tax-refunds`) have `finished_at` and `failed_facts` 0: a document refused in the first two is in no table the tax passes
+walk. That does not cover a later event reporting kept refusing, so an alarm on `reporting.fact-write-failed` stays needed. During a rollout an
 old worker can record a sale without its tax fact after the pass has walked it; the nightly reconcile (seven days)
-fills it. Release order: migration, then API and worker.
+fills it. After the code was rolled back for longer than those seven days and deployed again, delete the Market's `tax-sales`
+and `tax-refunds` rows of `backfill_progress` as the migration role: the passes run again and fill only what is missing. Release
+order: migration, then API and worker.

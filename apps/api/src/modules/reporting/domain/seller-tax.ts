@@ -37,9 +37,8 @@ export interface SellerTaxDocument {
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
   readonly currency: string;
+  /** Without the delivery on the document: Mondapac supplies it, so it is never the seller's tax. */
   readonly goods: TaxedAmount;
-  /** Delivery on the document: supplied by Mondapac, so never part of the seller's tax. */
-  readonly delivery: TaxedAmount;
   /** When it was paid, or when the refund succeeded. */
   readonly occurredAt: Temporal.Instant;
 }
@@ -67,6 +66,12 @@ export interface SellerTaxFact extends SellerTaxDocument, SellerTaxParts {
   readonly sellerZone: string;
   readonly sellerDay: MarketDay;
 }
+
+/** What a tax fact never changes once recorded. */
+export type SellerTaxIdentity = Pick<
+  SellerTaxFact,
+  'orderId' | 'sellerOrderId' | 'sellerId' | 'currency' | 'sellerZone'
+>;
 
 const statusOf = (registered: boolean | null): SellerTaxStatus =>
   registered === null ? 'unknown' : registered ? 'registered' : 'not-registered';

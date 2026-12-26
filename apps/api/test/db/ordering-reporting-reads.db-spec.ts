@@ -53,8 +53,20 @@ import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
 import { PrismaAdminDocumentListReader } from '../../src/modules/ordering/infrastructure/prisma-admin-document-list.reader';
-import { UNKNOWN_DELIVERY } from '../../src/modules/reporting/domain/facts';
-import { sellerTaxFactOf, sellerTaxGoods } from '../../src/modules/reporting/domain/seller-tax';
+import type {
+  RefundReportFacts,
+  SellerOrderReportFacts,
+} from '../../src/modules/ordering/contracts/ordering-reporting.facade';
+import { FactRecorder } from '../../src/modules/reporting/application/fact-recorder';
+import { parseMarketDay, UNKNOWN_DELIVERY } from '../../src/modules/reporting/domain/facts';
+import {
+  sellerTaxGoods,
+  sellerTaxRows,
+  type SellerTaxRow,
+} from '../../src/modules/reporting/domain/seller-tax';
+import { PrismaFactStore } from '../../src/modules/reporting/infrastructure/prisma-fact-store';
+import { PrismaRollupStore } from '../../src/modules/reporting/infrastructure/prisma-rollup-store';
+import { PrismaSellerTaxReader } from '../../src/modules/reporting/infrastructure/prisma-seller-tax-reader';
 import {
   refundSource,
   sellerOrderSource,
@@ -804,6 +816,80 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(elsewhere.ok && elsewhere.value).toEqual([]);
   });
 
+  /** The seller's rows of the tax report after the facts went through reporting's writer. */
+  const reported = async (
+    sellerId: Id<'Seller'>,
+    sales: readonly SellerOrderReportFacts[],
+    refunds: readonly RefundReportFacts[],
+  ): Promise<SellerTaxRow[]> => {
+    const now = () => Temporal.Now.instant();
+    const recorder = new FactRecorder({
+      facts: new PrismaFactStore(db.service, now),
+      rollups: new PrismaRollupStore(db.service, now),
+      zone: { zoneOf: () => 'UTC', currencyOf: () => currency },
+    });
+    const written = await db.unitOfWork.run(
+      market,
+      async () => {
+        await recorder.recordBatch(market, {
+          sellerOrders: sales.map((f) => sellerOrderSource(f, new Map(), UNKNOWN_DELIVERY, null)),
+          refunds: refunds.map((f) => refundSource(f, new Map(), null)),
+        });
+        return ok(undefined);
+      },
+      { isolation: 'serializable' },
+    );
+    if (!written.ok) throw new Error('could not record the facts');
+    const groups = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok(
+          await new PrismaSellerTaxReader(db.service).groups(market, currency, {
+            from: parseMarketDay('2026-01-01'),
+            to: parseMarketDay('2027-12-31'),
+          }),
+        ),
+      { readOnly: true },
+    );
+    if (!groups.ok) throw new Error('could not read the tax facts');
+    return sellerTaxRows(groups.value.filter((group) => group.sellerId === sellerId));
+  };
+  /** The seller's documents of one kind on the Invoices list, added up; an unknown tax is null. */
+  const printed = async (sellerId: Id<'Seller'>, kind: 'order-confirmation' | 'credit-note') => {
+    const read = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok(
+          await new PrismaAdminDocumentListReader(db.service).page(
+            market,
+            {
+              ids: null,
+              kind,
+              reference: null,
+              sellerId,
+              from: null,
+              to: null,
+              minAmount: null,
+              maxAmount: null,
+              parties: null,
+            },
+            { key: 'issued', direction: 'desc' },
+            0,
+            50,
+          ),
+        ),
+      { readOnly: true },
+    );
+    if (!read.ok) throw new Error('could not read the documents');
+    return read.value.reduce<{ amount: bigint; tax: bigint | null }>(
+      (sum, row) => ({
+        amount: sum.amount + row.total.amount,
+        tax: sum.tax === null || row.tax === null ? null : sum.tax + row.tax.amount,
+      }),
+      { amount: 0n, tax: 0n },
+    );
+  };
+
   it.each([true, false, null])(
     "gives the sellers' tax report the documents to the minor unit (seller registered: %s)",
     async (registered) => {
@@ -866,12 +952,13 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         [1, false, '100'],
         [1, true, undefined],
         [1, false, undefined],
+        [0, false, '50'],
       ] as const) {
         const done = await new AdminRefundOrder(gate, deps).execute(admin, {
           orderId: o.orderId,
           sellerOrderId: o.sellerOrderId,
           lines: [
-            { orderLineId: taxedId, quantity },
+            ...(quantity > 0 ? [{ orderLineId: taxedId, quantity }] : []),
             ...(withFree ? [{ orderLineId: freeId, quantity: 1 }] : []),
           ],
           shippingAmount,
@@ -888,104 +975,82 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         await new RefundReportFactsQuery(gate, deps).execute(system, { refundIds }),
       ];
       if (!sales.ok || !refunds.ok) throw new Error('could not read the facts');
-      const sale = sellerOrderSource(sales.value[0]!, new Map(), UNKNOWN_DELIVERY, null);
-      const saleFact = sellerTaxFactOf(
-        {
-          ...sale.order,
-          kind: 'sale',
-          sourceId: sale.order.sellerOrderId,
-          delivery: sale.order.shipping,
-          occurredAt: sale.order.paidAt!,
-        },
-        sale.tax,
-        'UTC',
-      );
-      const refundFacts = refunds.value.map((fact) => {
-        const { refund, tax: source } = refundSource(fact, new Map(), null);
-        return sellerTaxFactOf(
-          {
-            ...refund,
-            kind: 'refund',
-            sourceId: refund.refundId,
-            goods: {
-              amount: refund.total.amount - refund.shipping.amount,
-              tax: refund.total.tax - refund.shipping.tax,
-            },
-            delivery: refund.shipping,
-            occurredAt: refund.refundedAt,
-          },
-          source,
-          'UTC',
-        );
-      });
+      const report = await reported(sellerId, sales.value, refunds.value);
 
-      const documents = (kind: 'order-confirmation' | 'credit-note') =>
-        db.unitOfWork.run(
-          market,
-          async () =>
-            ok(
-              await new PrismaAdminDocumentListReader(db.service).page(
-                market,
-                {
-                  ids: null,
-                  kind,
-                  reference: null,
-                  sellerId,
-                  from: null,
-                  to: null,
-                  minAmount: null,
-                  maxAmount: null,
-                  parties: null,
-                },
-                { key: 'issued', direction: 'desc' },
-                0,
-                50,
-              ),
-            ),
-          { readOnly: true },
+      // The goods of the tax report and the delivery of the facts are the documents, to the minor unit.
+      const [row, ...others] = report;
+      expect(others).toEqual([]);
+      const plus = (
+        totals: SellerTaxRow['sales'],
+        shippings: readonly { readonly amount: bigint; readonly tax: bigint }[],
+      ) =>
+        shippings.reduce(
+          (sum, part) => ({ amount: sum.amount + part.amount, tax: sum.tax + part.tax }),
+          { amount: sellerTaxGoods(totals), tax: totals.tax },
         );
-      const printed = async (kind: 'order-confirmation' | 'credit-note') => {
-        const read = await documents(kind);
-        if (!read.ok) throw new Error('could not read the documents');
-        return read.value
-          .map((row) => [row.sellerOrderId, row.total.amount, row.tax?.amount])
-          .sort((a, b) => Number((a[1] as bigint) - (b[1] as bigint)));
-      };
-      const counted = (facts: readonly (typeof saleFact)[]) =>
-        facts
-          .map((fact) => [
-            fact.sellerOrderId,
-            sellerTaxGoods(fact) + fact.delivery.amount,
-            fact.tax + fact.delivery.tax,
-          ])
-          .sort((a, b) => Number((a[1] as bigint) - (b[1] as bigint)));
-      expect(counted([saleFact])).toEqual(await printed('order-confirmation'));
-      expect(refundFacts).toHaveLength(3);
-      expect(counted(refundFacts)).toEqual(await printed('credit-note'));
+      expect(
+        plus(
+          row!.sales,
+          sales.value.map((fact) => fact.shipping),
+        ),
+      ).toEqual(await printed(sellerId, 'order-confirmation'));
+      expect(refunds.value).toHaveLength(4);
+      expect(
+        plus(
+          row!.refunds,
+          refunds.value.map((fact) => fact.shipping),
+        ),
+      ).toEqual(await printed(sellerId, 'credit-note'));
 
-      // Each amount in the part it belongs to; all goods refunded, every part is back to nothing.
-      const parts = (fact: typeof saleFact) => ({
-        taxable: fact.taxable,
-        taxFree: fact.taxFree,
-        unregistered: fact.unregistered,
-        unrecorded: fact.unrecorded,
-        tax: fact.tax,
-      });
-      const expected =
+      // Each amount in the part it belongs to; all goods refunded, every part is given back.
+      const parts =
         registered === false
           ? { taxable: 0n, taxFree: 0n, unregistered: taxed + free, unrecorded: 0n, tax: 0n }
           : { taxable: taxed + added, taxFree: free, unregistered: 0n, unrecorded: 0n, tax };
-      expect(parts(saleFact)).toEqual(expected);
-      const back = { taxable: 0n, taxFree: 0n, unregistered: 0n, unrecorded: 0n, tax: 0n };
-      for (const fact of refundFacts) {
-        for (const key of Object.keys(back) as (keyof typeof back)[]) back[key] += fact[key];
-      }
-      expect(back).toEqual(expected);
-      expect(new Set([saleFact, ...refundFacts].map((fact) => fact.status))).toEqual(
-        new Set([registered === null ? 'unknown' : registered ? 'registered' : 'not-registered']),
-      );
+      expect(row).toEqual({
+        sellerId,
+        status: registered === null ? 'unknown' : registered ? 'registered' : 'not-registered',
+        sales: { documents: 1, withoutTax: 0, ...parts },
+        // The refund of the delivery alone is Mondapac's, not a document of the seller's tax.
+        refunds: { documents: 3, withoutTax: 0, ...parts },
+      });
     },
   );
+
+  it("counts an order placed before tax was recorded as without a tax in the sellers' tax report", async () => {
+    const sellerId = ids.next<'Seller'>();
+    const o = await paidOrder(sellerId, undefined, {
+      alter: (order) => ({
+        ...order,
+        total: money(order.total.amount - (inclusive ? 0n : lineTax), currency),
+        sellerOrders: order.sellerOrders.map((part) => ({
+          ...part,
+          total: part.total - (inclusive ? 0n : lineTax),
+        })),
+        lines: order.lines.map((line) => ({
+          ...line,
+          taxRateBps: null,
+          taxAmount: null,
+          taxCategoryCode: null,
+        })),
+      }),
+    });
+    const sales = await new SellerOrderReportFactsQuery(gate, deps).execute(system, {
+      sellerOrders: [{ orderId: o.orderId, sellerOrderId: o.sellerOrderId }],
+    });
+    if (!sales.ok) throw new Error(sales.error.code);
+    const none = { taxable: 0n, taxFree: 0n, unregistered: 0n, unrecorded: 0n, tax: 0n };
+    expect(await reported(sellerId, sales.value, [])).toEqual([
+      {
+        sellerId,
+        status: 'unknown',
+        sales: { ...none, documents: 1, withoutTax: 1, unrecorded: 3300n },
+        refunds: { ...none, documents: 0, withoutTax: 0 },
+      },
+    ]);
+    // The document says the same: a total, and a tax nobody knows.
+    expect((await printed(sellerId, 'order-confirmation')).tax).toBeNull();
+  });
 
   describe('the net revenue facts of an order', () => {
     const query = () =>
