@@ -7,6 +7,7 @@ import { contentPatterns, readAudience } from '../audience.mjs';
 import { withSwitchesOn } from '../pictures/switches.mjs';
 import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs.mjs';
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
+import { areaProblems, eventWords, subscriptionsIn } from '../scripts/lib/architecture.mjs';
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
 import { cellName, plain } from '../scripts/lib/markdown.mjs';
@@ -260,4 +261,27 @@ test('a table knows its kind, and each cell the name of its column', () => {
 test('a long name may go to a new line only where a word of it starts', () => {
   assert.equal(cellName('priceBeforeTax'), '<code>price<wbr>Before<wbr>Tax</code>');
   assert.equal(cellName('a<wbr>'), '<code>a&lt;wbr></code>');
+});
+
+test('every module of the API has its place on the map of the modules', () => {
+  assert.deepEqual(areaProblems(), []);
+  const areas = [{ modules: { cart: '', gone: '' } }, { modules: { cart: '' } }];
+  assert.deepEqual(areaProblems(['cart', 'tax'], areas), [
+    'tax is in no area',
+    'gone is no module',
+    'cart is twice',
+  ]);
+});
+
+test('the map of the events reads who publishes what a module listens to', () => {
+  const file = `
+    import { OrderPaid, type OrderView } from '../../../ordering';
+    import { PointsCounted } from '../../domain/events';
+    subscription({ name: 'a', event: OrderPaid }), subscription({ name: 'b', event: PointsCounted })
+    handle(event: DomainEvent)`;
+  assert.deepEqual(subscriptionsIn(file, 'loyalty'), [
+    { from: 'ordering', event: 'OrderPaid' },
+    { from: 'loyalty', event: 'PointsCounted' },
+  ]);
+  assert.equal(eventWords('SeoIndexingChangedV2Event'), 'seo indexing changed');
 });

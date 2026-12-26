@@ -1,0 +1,45 @@
+---
+// Who asks whom, in order. Wide page: one column for each party, with an arrow for each step.
+// Narrow page: a numbered list with the names of the two parties.
+interface Props {
+  caption: string;
+  parties: string[];
+  /** Without `to`, the party does the step itself. */
+  steps: { from: string; to?: string; text: string }[];
+}
+const { caption, parties, steps } = Astro.props;
+const placed = steps.map((step) => {
+  const from = parties.indexOf(step.from);
+  const to = step.to === undefined ? from : parties.indexOf(step.to);
+  if (from < 0 || to < 0) throw new Error(`Unknown party in the step "${step.text}"`);
+  const first = Math.min(from, to);
+  const span = Math.abs(from - to) + 1;
+  // A step inside one party needs the room of two columns for its words.
+  const start = span === 1 && first === parties.length - 1 ? first : first + 1;
+  return {
+    ...step,
+    way: span === 1 ? 'self' : to > from ? 'right' : 'left',
+    style: `--start:${start};--span:${Math.max(span, 2)}`,
+  };
+});
+---
+
+<figure class="mp-diagram not-content">
+  <div class="mp-sequence" style={`--parties:${parties.length}`}>
+    <ul class="mp-parties" aria-hidden="true">
+      {parties.map((party) => <li>{party}</li>)}
+    </ul>
+    <div class="mp-lines" aria-hidden="true">{parties.map(() => <span />)}</div>
+    <ol>
+      {placed.map((step) => (
+        <li class={`mp-step mp-step-${step.way}`} style={step.style}>
+          <span class="mp-who">
+            {step.from}{step.to && <><span aria-hidden="true"> → </span><span class="sr-only"> to </span>{step.to}</>}
+          </span>
+          <span class="mp-what">{step.text}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+  <figcaption>{caption}</figcaption>
+</figure>

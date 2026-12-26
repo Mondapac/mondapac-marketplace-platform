@@ -28,6 +28,8 @@ export const iconStyles = (icons) =>
     })
     .join('\n');
 
-/** The names of the icons a page uses. */
+/** The names of the icons a page uses, in its text and in its diagrams. */
 export const iconsIn = (text) =>
-  [...text.matchAll(/<i class="i-([^"]*)"/g)].map(([, name]) => name);
+  [...text.matchAll(/<i class="i-([^"]*)"|\bicon: '([^']*)'/g)].map(
+    ([, inText, inDiagram]) => inText ?? inDiagram,
+  );

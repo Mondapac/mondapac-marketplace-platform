@@ -1,0 +1,77 @@
+---
+// Every module of the API in its area, made from the code (scripts/lib/architecture.mjs). Select a
+// module to see what it uses and who uses it.
+import facts from '../../generated/architecture.json';
+const FIRST = 'ordering';
+const texts = Object.fromEntries(
+  facts.areas.flatMap((area) => area.modules.map(({ name, text }) => [name, text])),
+);
+const data = Object.fromEntries(
+  Object.entries(facts.modules).map(([name, one]) => [name, { ...one, text: texts[name] }]),
+);
+---
+
+<figure class="mp-diagram not-content">
+  <mp-module-map data-first={FIRST} data-modules={JSON.stringify(data)}>
+    <p class="mp-legend">
+      <span class="mp-key mp-is-uses">it uses</span>
+      <span class="mp-key mp-is-used-by">uses it</span>
+      <span class="mp-key mp-is-both">both ways</span>
+    </p>
+    <ul class="mp-areas">
+      {facts.areas.map((area) => (
+        <li class="mp-area">
+          <h4><i class={`i-${area.icon}`} aria-hidden="true" />{area.title}</h4>
+          <ul>
+            {area.modules.map(({ name }) => (
+              <li><button type="button" data-module={name} aria-pressed="false">{name}</button></li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    <div class="mp-module" aria-live="polite">
+      <strong>{FIRST}</strong>
+      <p data-text>{data[FIRST].text}</p>
+      <dl>
+        <dt>It uses</dt><dd data-uses>{data[FIRST].uses.join(', ') || 'no other module'}</dd>
+        <dt>Used by</dt><dd data-used-by>{data[FIRST].usedBy.join(', ') || 'no other module'}</dd>
+      </dl>
+    </div>
+  </mp-module-map>
+  <figcaption>The {Object.keys(data).length} modules in {facts.areas.length} areas. Select a module to see its connections.</figcaption>
+</figure>
+
+<script>
+  type Module = { uses: string[]; usedBy: string[]; text: string };
+
+  class ModuleMap extends HTMLElement {
+    connectedCallback() {
+      const modules = JSON.parse(this.dataset.modules!) as Record<string, Module>;
+      const panel = this.querySelector('.mp-module')!;
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-module]')];
+      const write = (selector: string, text: string) => {
+        panel.querySelector(selector)!.textContent = text;
+      };
+      const show = (name: string) => {
+        const { uses, usedBy, text } = modules[name]!;
+        for (const button of buttons) {
+          const other = button.dataset.module!;
+          const out = uses.includes(other);
+          const back = usedBy.includes(other);
+          button.setAttribute('aria-pressed', String(other === name));
+          button.className =
+            out && back ? 'mp-is-both' : out ? 'mp-is-uses' : back ? 'mp-is-used-by' : '';
+        }
+        write('strong', name);
+        write('[data-text]', text);
+        write('[data-uses]', uses.join(', ') || 'no other module');
+        write('[data-used-by]', usedBy.join(', ') || 'no other module');
+      };
+      for (const button of buttons)
+        button.addEventListener('click', () => show(button.dataset.module!));
+      show(this.dataset.first!);
+    }
+  }
+  customElements.define('mp-module-map', ModuleMap);
+</script>

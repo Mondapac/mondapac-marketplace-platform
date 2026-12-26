@@ -1,0 +1,49 @@
+---
+// Boxes in layers, from top to bottom, with an arrow between two layers that says what passes.
+interface Box {
+  icon?: string;
+  title: string;
+  text?: string;
+  /** `main`: the subject of the diagram. `planned`: not built yet. */
+  tone?: 'main' | 'planned';
+}
+interface Layer {
+  title: string;
+  boxes: Box[];
+  /** What passes from this layer to the next one. */
+  arrow?: string;
+}
+interface Props {
+  caption: string;
+  layers: Layer[];
+}
+const { caption, layers } = Astro.props;
+/** Full rows where possible: 4 boxes in one row, 6 in two rows of 3. */
+const columnsOf = (count: number) => (count <= 4 ? count : count % 4 === 0 ? 4 : 3);
+---
+
+<figure class="mp-diagram not-content">
+  <ol class="mp-layers">
+    {layers.map((layer) => (
+      <li>
+        <section class="mp-layer">
+          <h4>{layer.title}</h4>
+          <ul style={`--columns:${columnsOf(layer.boxes.length)}`}>
+            {layer.boxes.map((box) => (
+              <li class:list={['mp-box', box.tone && `mp-box-${box.tone}`]}>
+                <p>
+                  {box.icon && <i class={`i-${box.icon}`} aria-hidden="true" />}
+                  <strong>{box.title}</strong>
+                  {box.tone === 'planned' && <em>Planned</em>}
+                </p>
+                {box.text && <span>{box.text}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+        {layer.arrow && <p class="mp-arrow">{layer.arrow}</p>}
+      </li>
+    ))}
+  </ol>
+  <figcaption>{caption}</figcaption>
+</figure>
