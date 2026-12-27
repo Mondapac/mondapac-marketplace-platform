@@ -398,7 +398,9 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     it('answers the own rate only of the seller that has one', async () => {
       setRate(SELLER_A, 2000);
       const read = await readRates([SELLER_A, SELLER_B]);
-      expect(read.ok && [...read.value.values()].map(({ rateBps, source }) => [rateBps, source])).toEqual([
+      expect(
+        read.ok && [...read.value.values()].map(({ rateBps, source }) => [rateBps, source]),
+      ).toEqual([
         [2000, 'seller'],
         [marketRate, 'market'],
       ]);

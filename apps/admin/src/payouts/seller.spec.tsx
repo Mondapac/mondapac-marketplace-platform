@@ -9,8 +9,12 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import type { PayoutSettingCode } from '../commission-settings/payout-numbers.tsx';
 import { StepUpProvider } from '../step-up/step-up.tsx';
-import { areTermsOutdated, termsProblemOf } from './seller-errors.ts';
-import type { PayoutTerms, SellerTerm, SellerTermPreview } from './seller-types.ts';
+import {
+  isValueOutdated,
+  sellerValueProblemOf,
+  type SellerValuePreview,
+} from '../commission-settings/seller-values.ts';
+import type { PayoutTerms, SellerTerm } from './seller-types.ts';
 import { PayoutTermsCard } from './terms-card.tsx';
 import { GENERAL_TERMS } from '../../test/payout-terms-sample.ts';
 
@@ -40,7 +44,7 @@ const waiting = () =>
       ...{ scheduledBy: 'Sara Karimi', cancelled: null },
     },
   ]);
-const preview = (over: Partial<SellerTermPreview> = {}): SellerTermPreview => ({
+const preview = (over: Partial<SellerValuePreview> = {}): SellerValuePreview => ({
   ...{ setting: 'payout-hold-carrier', before: null, after: 21 },
   steps: [{ startsAt: START, before: 7, after: 21 }],
   ...{ direction: 'worse', noticeHours: 720, startsAt: START, earliestDay: '2027-01-27' },
@@ -229,17 +233,17 @@ describe('a refused call', () => {
     const codes = [
       ...['seller-not-found', 'version-conflict', 'seller-setting-pending'],
       ...['seller-setting-not-found', 'seller-setting-started', 'market-change-pending'],
-      'terms-unavailable',
+      ...['terms-unavailable', 'rate-unavailable'],
     ].map((code) => `commission-payouts.${code}`);
     for (const code of [...codes, 'validation.failed', 'request.csrf', 'access.denied', 'x']) {
-      expect(words).toHaveProperty(termsProblemOf({ status: 409, code }));
+      expect(words).toHaveProperty(sellerValueProblemOf({ status: 409, code }));
     }
-    expect(termsProblemOf({ status: 503, code: 'x' })).toBe('unavailable');
+    expect(sellerValueProblemOf({ status: 503, code: 'x' })).toBe('unavailable');
     const fields = [{ path: 'startsOn', code: 'range' }];
-    expect(termsProblemOf({ status: 400, code: 'validation.failed', details: { fields } })).toBe(
-      'start-invalid',
-    );
-    expect(areTermsOutdated('pending')).toBe(true);
-    expect(areTermsOutdated('general-pending')).toBe(false);
+    expect(
+      sellerValueProblemOf({ status: 400, code: 'validation.failed', details: { fields } }),
+    ).toBe('start-invalid');
+    expect(isValueOutdated('pending')).toBe(true);
+    expect(isValueOutdated('general-pending')).toBe(false);
   });
 });

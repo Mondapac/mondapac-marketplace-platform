@@ -10,10 +10,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
-import {
-  MemoryCommissionVersions,
-  MemoryPreview,
-} from '../../../../test/support/market-commission-fakes';
+import { MemoryCommissionVersions } from '../../../../test/support/market-commission-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import {
@@ -104,7 +101,6 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       ledger: {} as never,
       marketCommission: {} as never,
       versions: new MemoryCommissionVersions(),
-      preview: new MemoryPreview(),
       policy,
       ...stores,
       sellers: {
@@ -302,6 +298,8 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       [{ setting: 'payout-minimum', number: config.minimumMinorCap + 1 }, 'number', 'range'],
       [{ startsOn: '2027-02-30' }, 'startsOn', 'format'],
       [{ setting: 'general-rate' }, 'setting', 'value'],
+      // It has its own permission, code and routes.
+      [{ setting: 'commission-rate', number: 1000 }, 'setting', 'value'],
       [{ followsId: undefined }, 'followsId', 'format'],
       [{ reason: 'short' }, 'reason', 'length'],
       [{ sellerId: 'nobody' }, 'sellerId', 'format'],
@@ -433,7 +431,11 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
   describe('taken back in System requests', () => {
     const revert = (over: object = {}) => {
       const { subjectRef, before, after } = review.opened.at(-1)!;
-      return new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps).revert(admin, {
+      return new SellerSettingReverter(
+        PAYOUT_TERMS_SCOPE,
+        ScheduleSellerSetting.access,
+        deps,
+      ).revert(admin, {
         ...{ requestId: REQUEST, subjectRef, before, after },
         ...over,
       });
@@ -490,7 +492,10 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
 
     it('needs the permission to change a payout term, and says no when that cannot be asked', async () => {
       const check = (authorisation: AuthorisationCheck['check']) =>
-        new PayoutTermsReverter({ ...deps, authorisation: { check: authorisation } }).check(admin);
+        new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, {
+          ...deps,
+          authorisation: { check: authorisation },
+        }).check(admin);
       const asked: unknown[] = [];
       const answer =
         (allowed: boolean) => (_context: unknown, access: { readonly rule: unknown }) => {
@@ -508,7 +513,11 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       await scheduled({ setting: 'payout-approval', number: 1, startsOn: null });
       const { after, before, subjectRef } = review.opened[0]!;
       const request = { requestId: REQUEST, after, before, subjectRef } as RevertRequest;
-      const reverter = new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps);
+      const reverter = new SellerSettingReverter(
+        PAYOUT_TERMS_SCOPE,
+        ScheduleSellerSetting.access,
+        deps,
+      );
       const { accountId } = admin.actor as { readonly accountId: Id<'Account'> };
       expect(await reverter.isInterested(admin, request)).toBe(true);
       stores.sellerSettings.rows = stores.sellerSettings.rows.map((row) =>
@@ -549,7 +558,10 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       expect(await revert({ after: { terms: null }, before: { terms: null } })).toBe('gone');
       expect(await revert({ subjectRef: SELLER })).toBe('gone');
       await expect(
-        new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps).revert(actingAs, { requestId: REQUEST } as never),
+        new SellerSettingReverter(PAYOUT_TERMS_SCOPE, ScheduleSellerSetting.access, deps).revert(
+          actingAs,
+          { requestId: REQUEST } as never,
+        ),
       ).rejects.toThrow('acting as themselves');
     });
   });

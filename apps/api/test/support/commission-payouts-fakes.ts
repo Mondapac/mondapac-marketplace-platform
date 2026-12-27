@@ -627,7 +627,7 @@ export class MemoryMarketCommission implements Pick<
   'versions' | 'payoutNumbers' | 'disputeLeadDays'
 > {
   stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
-  payout: Partial<Record<PayoutSetting, readonly DatedValue<number>[]>> = {};
+  payout: Partial<Record<keyof DatedPayoutNumbers<number>, readonly DatedValue<number>[]>> = {};
   leadDays: readonly DatedValue<number>[] = [];
 
   payoutNumbers() {

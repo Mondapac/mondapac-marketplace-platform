@@ -29,8 +29,8 @@ import { PrismaMarketCommissionRepository } from '../../src/modules/commission-p
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
-import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { retryPauseMs } from '../../src/platform/persistence/prisma-unit-of-work';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
@@ -96,11 +96,11 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: db.unitOfWork,
-      rates: new PrismaSellerRateRepository(db.service),
       marketCommission: new MarketCommissionReader(
         policy,
         new PrismaMarketCommissionRepository(db.service),
       ),
+      sellerSettings: new PrismaSellerSettingRepository(db.service),
       rewards,
       ledger,
       policy: {

@@ -38,6 +38,7 @@ import {
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
   COMMISSION_CHANGE,
+  SELLER_RATE_CHANGE,
   SELLER_SETTING_CHANGE,
   WALLET_LIMIT_CHANGED,
   CANCELS_HELD,
@@ -94,6 +95,7 @@ const LOOK: Readonly<
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [COMMISSION_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
+  [SELLER_RATE_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
   [SELLER_SETTING_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
   [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
@@ -136,7 +138,9 @@ function hrefOf(notice: AdminNotice): string | null {
     return '/reviews';
   }
   if (
-    (notice.kind === SELLER_REFUND_LIMIT_REACHED || notice.kind === SELLER_SETTING_CHANGE) &&
+    (notice.kind === SELLER_REFUND_LIMIT_REACHED ||
+      notice.kind === SELLER_RATE_CHANGE ||
+      notice.kind === SELLER_SETTING_CHANGE) &&
     notice.params.sellerId !== undefined &&
     UUID.test(notice.params.sellerId)
   ) {
@@ -372,6 +376,11 @@ export function AdminNotifications({
           strong,
           // ICU select keys take no dash.
           action: (notice.params.action ?? 'other').replaceAll('-', '_'),
+        });
+      case SELLER_RATE_CHANGE:
+        return t.rich('kind.seller-rate-change', {
+          strong,
+          decision: notice.params.decision ?? 'scheduled',
         });
       case COMMISSION_CHANGE:
       case SELLER_SETTING_CHANGE:

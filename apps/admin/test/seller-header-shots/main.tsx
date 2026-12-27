@@ -1,3 +1,4 @@
+import { sampleRate } from '../commission-rate-sample.ts';
 import { GENERAL_TERMS } from '../payout-terms-sample.ts';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
@@ -6,7 +7,6 @@ import '../../app/globals.css';
 import { Tabs } from '@mondapac/ui';
 import { CommissionRateCard } from '../../src/commission/rate-card.tsx';
 import { OverviewTab } from '../../src/sellers/overview/overview-tab.tsx';
-import { SellerEditForm } from '../../src/sellers/seller-edit-form.tsx';
 import { SellerHeader } from '../../src/sellers/seller-header.tsx';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'approved';
@@ -158,13 +158,11 @@ createRoot(document.getElementById('root')!).render(
         />
       ) : null}
       {tab === 'money' ? (
-        <SellerEditForm order={['commission-rate']} page="Seller">
-          <CommissionRateCard
-            initial={{ sellerId: SELLER, rateBps: 800, source: 'seller', marketRateBps: 1000 }}
-            canEdit
-            csrfToken="csrf"
-          />
-        </SellerEditForm>
+        <CommissionRateCard
+          initial={sampleRate({ own: 800, market: 1000 }, { marketRateBps: 1000 })}
+          canEdit
+          csrfToken="csrf"
+        />
       ) : null}
     </main>
   </NextIntlClientProvider>,

@@ -29,6 +29,7 @@ export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 export const MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
 export const COMMISSION_CHANGE = 'admin.commission-change';
 export const SELLER_SETTING_CHANGE = 'admin.seller-setting-change';
+export const SELLER_RATE_CHANGE = 'admin.seller-rate-change';
 export const WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
 export const CANCELS_HELD = 'admin.cancels-held';

@@ -615,14 +615,29 @@ describe('AdminNotifications commission notice', () => {
   });
 
   it.each([
-    ['scheduled', /^A change of one seller’s payout terms is scheduled: the payout days\./],
-    ['cancelled', /^A change of one seller’s payout terms was cancelled .*: the payout days\./],
+    [
+      'setting',
+      'scheduled',
+      /^A change of one seller’s payout terms is scheduled: the payout days\./,
+    ],
+    [
+      'setting',
+      'cancelled',
+      /^A change of one seller’s payout terms was cancelled .*: the payout days\./,
+    ],
+    ['rate', 'scheduled', /^A change of one seller’s commission rate is scheduled\./],
+    [
+      'rate',
+      'cancelled',
+      /^A change of one seller’s commission rate was cancelled before it started\./,
+    ],
   ] as const)(
-    'says that a change for one seller is %s and links to the seller',
-    async (decision, name) => {
+    'says that a change of the %s of one seller is %s and links to the seller',
+    async (what, decision, name) => {
       const sellerId = '0190a000-0000-7000-8000-000000000001';
-      const params = { decision, setting: 'payout-days', sellerId };
-      const item = notice(NEW, { kind: 'admin.seller-setting-change', params });
+      const params =
+        what === 'rate' ? { decision, sellerId } : { decision, setting: 'payout-days', sellerId };
+      const item = notice(NEW, { kind: `admin.seller-${what}-change`, params });
       counts = [{ unread: 1, newest: item }];
       call.mockImplementation((method, path) =>
         Promise.resolve(

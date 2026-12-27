@@ -1534,6 +1534,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/sellers/:id/payout-terms/preview',
     'commission-payouts/admin/sellers/:id/payout-terms/versions',
     'commission-payouts/admin/sellers/:id/payout-terms/versions/:id/cancel',
+    // The same for one seller's own commission rate, with its own permission and code.
+    'commission-payouts/admin/sellers/:id/commission-rate/preview',
+    'commission-payouts/admin/sellers/:id/commission-rate/versions',
+    'commission-payouts/admin/sellers/:id/commission-rate/versions/:id/cancel',
     // Place a hold on a seller, and release one (commission-payouts), behind a two-step code.
     'commission-payouts/admin/sellers/:id/payout-holds',
     'commission-payouts/admin/payout-holds/:id/release',
@@ -1636,8 +1640,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id',
     // A fleet-selection model edited by its id (shipping).
     'shipping/admin/fleet-selection/models/:id',
-    // The seller's own commission rate (commission-payouts), set from the seller review page.
-    'commission-payouts/admin/sellers/:id/commission-rate',
     // A storefront slide's whole draft (storefront).
     'storefront/admin/slides/:id',
     // A storefront popup's whole draft (storefront).
@@ -1706,7 +1708,6 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/admin/roles/:id',
     // Remove a blog post's schedule; the version stays approved (blog).
     'blog/admin/posts/:id/schedule',
-    'commission-payouts/admin/sellers/:id/commission-rate',
     // Cancel a pending buyer deletion request (customers), behind a two-step code.
     'customers/admin/deletion-requests/:id',
     // Cancel a customer's pending sign-in email change (customers, phase 2b), behind a two-step code.
@@ -5748,8 +5749,6 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   'certification/admin/seller-certificates/:id/history': ['beforeId', 'limit'],
   'customers/admin/customers/:id/notes': ['limit', 'cursor'],
 };
-/** A note for reviewers in a query: 1 to 500 characters (any, newlines included). */
-const NOTE_SHAPE = /^[\s\S]{1,500}$/;
 /** DELETE templates whose query crosses: the version seen and the closed reason code. */
 const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   'lists/admin/saved-filters/:id': { listKey: GENERIC_LIST_KEY },
@@ -5758,8 +5757,6 @@ const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string,
   'marketing/admin/campaign-partners/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'marketing/admin/campaign-emails/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'ordering/admin/refund-limits/sellers/:id': { expectedVersion: /^[0-9]{1,9}$/ },
-  // The note for the reviewers (System requests), 1 to 500 characters; the API checks it too.
-  'commission-payouts/admin/sellers/:id/commission-rate': { note: NOTE_SHAPE },
 };
 /**
  * DELETE queries of the {@link PAGE_ROUTES}. A value of the wrong shape refuses the request (400):

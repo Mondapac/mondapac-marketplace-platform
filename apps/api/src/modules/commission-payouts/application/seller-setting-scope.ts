@@ -22,7 +22,6 @@ import type { PayoutTermsResolver } from './payout-terms-resolver';
 // share the table and the flow. Each has its own permission, two-step code and kind of review, and an
 // action of one group never reads or changes a value of the other.
 
-
 /** The values of a review read back. */
 export interface ReviewedValue {
   readonly setting: SellerSetting;
@@ -46,7 +45,8 @@ export interface SellerSettingScope {
   readReviewed(value: ChangeReviewValues): ReviewedValue | null;
 }
 
-const versionIdIn = ({ id }: ChangeReviewValues): string | null => (typeof id === 'string' ? id : null);
+const versionIdIn = ({ id }: ChangeReviewValues): string | null =>
+  typeof id === 'string' ? id : null;
 
 /** Subject `<seller id>:<setting>`; a smallest payout is counted in the currency. */
 export const PAYOUT_TERMS_SCOPE: SellerSettingScope = {

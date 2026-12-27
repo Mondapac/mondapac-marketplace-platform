@@ -45,6 +45,7 @@ import type { AnnouncementDependencies } from './market-commission-announcements
 import { ADVISER_TOPICS } from '../../tax/contracts/adviser-topics.contract';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import type { MarketCommissionDependencies } from './market-commission-flow';
+import { MarketCommissionReader } from './market-commission-reader';
 import { PayoutTermsResolver } from './payout-terms-resolver';
 import { CancelMarketCommission } from './use-cases/cancel-market-commission.use-case';
 import { DueCommissionAnnouncements } from './use-cases/due-commission-announcements.use-case';
@@ -132,6 +133,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       terms: new PayoutTermsResolver(payoutTerms, versions, sellerSettings),
       unitOfWork: new FakeUnitOfWork(),
       versions,
+      marketCommission: new MarketCommissionReader(policy, versions),
       policy,
       preview,
       safety: new ConfigSafetyLimits(markets),
@@ -158,6 +160,11 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
 
   afterEach(() => jest.restoreAllMocks());
 
+  const ownRate = (
+    sellerId: Id<'Seller'>,
+    bps: number | null = rate - 500,
+    startsAt?: Temporal.Instant,
+  ) => sellerSettings.put(market, sellerId, { 'commission-rate': bps }, startsAt);
   const dayIn = (days: number) =>
     clock.now().toZonedDateTimeISO(timeZone).toPlainDate().add({ days }).toString();
   const midnight = (day: string) =>
@@ -200,7 +207,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   const decisions = () => outbox.events.map(({ payload }) => payload);
 
   it('shows the values of the Market file until a change, with the limits nobody can change here', async () => {
-    preview.ownRate = [SELLER_B];
+    ownRate(SELLER_B);
     const shown = await viewed();
     expect(shown.settings).toMatchObject([
       {
@@ -224,7 +231,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   });
 
   it('previews a change without writing: who and which sales it touches, and its first day', async () => {
-    preview.ownRate = [SELLER_B];
+    ownRate(SELLER_B);
     preview.sales = [
       { ownRate: false, standardRateBps: null, rewarded: false, lines: 4, base: 100_000n },
     ];
@@ -269,6 +276,27 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     const done = await schedule(toManual);
     if (!done.ok) throw new Error(JSON.stringify(done.error));
     expect(done).toEqual(ok({ id: versions.rows.at(-1)!.id }));
+  });
+
+  it('does not raise the general rate sooner than a seller who waits to go back to it was told', async () => {
+    // 72 hours were enough: with the general rate of today this is better for the seller.
+    ownRate(SELLER_A, rate + 50);
+    ownRate(SELLER_A, null, midnight(dayIn(4)));
+    sellerSettings.rows = sellerSettings.rows.map((row) =>
+      row.startsAt === null ? row : { ...row, noticeHours: 72 },
+    );
+    const refused = err({
+      code: 'commission-payouts.seller-changes-pending',
+      sellers: [{ id: SELLER_A, name: 'Green Shop' }],
+      total: 1,
+    });
+    expect(await show()).toEqual(refused);
+    expect(await schedule()).toEqual(refused);
+    // Lower for everybody: the seller loses nothing by it.
+    expect(await show({ value: { rateBps: rate - 100 } })).toMatchObject({ ok: true });
+    // The rule for exclusive customers has no value for one seller.
+    const value = { ...rule, months: rule.months + 1 };
+    expect(await show({ setting: 'exclusive-customer', value })).toMatchObject({ ok: true });
   });
 
   it('says that sellers cannot be counted instead of a number', async () => {
@@ -379,7 +407,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
     const days = first.disputeLeadDays;
 
     it('may start the next day either way, touches every seller and no sales', async () => {
-      preview.ownRate = [SELLER_B];
+      ownRate(SELLER_B);
       for (const next of [days + 2, days - 1]) {
         expect(await show(lead(next))).toMatchObject({
           ok: true,
@@ -597,7 +625,8 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
   });
 
   it('answers which of some sellers a change does not reach, to the system only', async () => {
-    preview.ownRate = [SELLER_B, SELLER_C];
+    ownRate(SELLER_B);
+    ownRate(SELLER_C);
     const startsAt = midnight(dayIn(40));
     const asking = (setting: MarketCommissionSetting, context: CallContext) =>
       new UntouchedSellers(gate, deps).execute(context, {

@@ -3,8 +3,12 @@ import { join } from 'node:path';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
-import type { PayoutSetting } from '../../src/modules/commission-payouts/domain/payout-settings';
-import type { SellerSettingVersion } from '../../src/modules/commission-payouts/domain/seller-setting';
+import { PAYOUT_SETTINGS } from '../../src/modules/commission-payouts/domain/payout-settings';
+import {
+  SELLER_RATE_SETTING,
+  type SellerSetting,
+  type SellerSettingVersion,
+} from '../../src/modules/commission-payouts/domain/seller-setting';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
@@ -28,6 +32,11 @@ const REASON = 'Agreed with the seller.';
 const MIGRATION = join(
   __dirname,
   '../../../../prisma/migrations/20261225191050_payout_terms_versions/migration.sql',
+);
+const RATES = 'commission_payouts.seller_commission_rates';
+const RATES_MIGRATION = join(
+  __dirname,
+  '../../../../prisma/migrations/20261225191100_seller_rate_versions/migration.sql',
 );
 
 describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)", (code) => {
@@ -74,7 +83,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)
 
   const firstOf = (
     sellerId: Id<'Seller'>,
-    setting: PayoutSetting = 'payout-hold-carrier',
+    setting: SellerSetting = 'payout-hold-carrier',
     number: number | null = null,
   ): SellerSettingVersion => ({
     id: ids.next<'SellerSettingVersion'>(),
@@ -110,8 +119,10 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)
     const change = after(first);
     await add(first, change);
     expect(await inUnit(() => versions.find(market, change.id))).toEqual(change);
-    expect(await inUnit(() => versions.live(market, seller))).toHaveLength(2);
-    expect(await inUnit(() => versions.history(market, seller, 10))).toEqual([change]);
+    expect(await inUnit(() => versions.live(market, seller, PAYOUT_SETTINGS))).toHaveLength(2);
+    expect(await inUnit(() => versions.history(market, seller, PAYOUT_SETTINGS, 10))).toEqual([
+      change,
+    ]);
     const numbers = await inUnit(() => versions.numbersOf(market, seller));
     expect(numbers['payout-hold-carrier']).toEqual(
       expect.arrayContaining([
@@ -121,7 +132,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)
     );
     expect(numbers['payout-days']).toEqual([]);
     expect(await inUnit(() => versions.find(other, change.id), other)).toBeNull();
-    expect(await inUnit(() => versions.live(other, seller), other)).toEqual([]);
+    expect(await inUnit(() => versions.live(other, seller, PAYOUT_SETTINGS), other)).toEqual([]);
   });
 
   it('refuses a first version alone, a second waiting change and a wrong value', async () => {
@@ -141,7 +152,9 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)
       expect(await codeOf(add(after(first, over)))).not.toBe('allowed');
     }
 
-    const wrong: [PayoutSetting, number][] = [
+    const wrong: [SellerSetting, number][] = [
+      ['commission-rate', -1],
+      ['commission-rate', 3001],
       ['payout-days', 0],
       ['payout-days', 128],
       ['payout-time', 1440],
@@ -263,5 +276,72 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s (database)
     expect(await codeOf(sql.query(`DELETE FROM ${OVERRIDES} WHERE seller_id = $1`, [seller]))).toBe(
       DENIED,
     );
+  });
+
+  it("keeps a seller's rate beside its payout terms, and reads the rates of many sellers at once", async () => {
+    const [own, plain] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const first = firstOf(own, SELLER_RATE_SETTING);
+    const change = after(first, { number: 1200 });
+    await add(first, change);
+    const hold = firstOf(own);
+    await add(hold, after(hold));
+    await startNow(change.id);
+    const later = after(change, { number: null });
+    await add(later);
+
+    const rates = await inUnit(() => versions.ratesOf(market, [own, plain]));
+    expect([...rates.keys()]).toEqual([own]);
+    expect(
+      rates
+        .get(own)!
+        .map(({ value }) => value)
+        .sort(),
+    ).toEqual([1200, null, null]);
+    expect((await inUnit(() => versions.ratesOf(other, [own]), other)).size).toBe(0);
+    const live = await inUnit(() => versions.live(market, own, [SELLER_RATE_SETTING]));
+    expect(live.map(({ setting }) => setting)).toEqual(Array(3).fill(SELLER_RATE_SETTING));
+    expect(
+      await inUnit(() => versions.history(market, own, [SELLER_RATE_SETTING], 10)),
+    ).toHaveLength(2);
+    // Its own today, but not for long: the page counts it, a change of the general rate reaches it.
+    const having = await inUnit(() => versions.havingOwn(market, SELLER_RATE_SETTING, now()));
+    const keeping = await inUnit(() => versions.keepingOwn(market, SELLER_RATE_SETTING, now()));
+    expect([having.has(own), having.has(plain), keeping.has(own)]).toEqual([true, false, false]);
+    const waiting = await inUnit(() => versions.waiting(market, SELLER_RATE_SETTING, now()));
+    expect(waiting.find(({ version }) => version.id === later.id)).toMatchObject({ before: 1200 });
+  });
+
+  it('copies the rates sellers had before, zero too', async () => {
+    const [seller, free] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const text = readFileSync(RATES_MIGRATION, 'utf8');
+    const copy = /INSERT INTO "commission_payouts"\."seller_setting_versions"[^;]+;/.exec(text)![0];
+    await owner.query('BEGIN');
+    try {
+      await owner.query(`ALTER TABLE ${VERSIONS} DISABLE TRIGGER USER`);
+      await owner.query(`DELETE FROM ${RATES}`);
+      for (const [sellerId, rate] of [
+        [seller, 1250],
+        [free, 0],
+      ] as const) {
+        await owner.query(
+          `INSERT INTO ${RATES} (market_id, seller_id, tenant_id, rate_bps, updated_at, updated_by)
+           VALUES ($1, $2, $3, $4, now(), $5)`,
+          [market.marketId, sellerId, market.tenantId, rate, by],
+        );
+      }
+      await owner.query(copy);
+      const { rows } = await owner.query(
+        `SELECT seller_id, setting, number, starts_at, scheduled_by FROM ${VERSIONS}
+         WHERE seller_id = ANY($1::uuid[]) ORDER BY number DESC`,
+        [[seller, free]],
+      );
+      const first = { setting: SELLER_RATE_SETTING, starts_at: null, scheduled_by: null };
+      expect(rows).toEqual([
+        { seller_id: seller, number: '1250', ...first },
+        { seller_id: free, number: '0', ...first },
+      ]);
+    } finally {
+      await owner.query('ROLLBACK');
+    }
   });
 });

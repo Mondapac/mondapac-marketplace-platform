@@ -1,247 +1,205 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
-import { commissionProblemOf } from './errors.ts';
+import type { SellerValuePreview } from '../commission-settings/seller-values.ts';
+import { StepUpProvider } from '../step-up/step-up.tsx';
+import { sampleRate } from '../../test/commission-rate-sample.ts';
 import { CommissionRateCard } from './rate-card.tsx';
-import { SellerEditForm } from '../sellers/seller-edit-form.tsx';
-import { bpsOf, percentOf, type CommissionRate } from './types.ts';
-import { expectToast } from '../../test/toast-spy.ts';
+import { percentOf, type CommissionRate } from './types.ts';
+
+// The dialogs are those of the payout terms (../payouts/seller.spec.tsx); here is what a rate adds.
 
 const call = vi.mocked(callApi);
-const wrap = (node: ReactNode) => (
-  <NextIntlClientProvider locale="en-AU" messages={messages}>
-    {node}
-  </NextIntlClientProvider>
-);
-const SELLER = '0190a000-0000-7000-8000-0000000000a1';
-const RATE = `commission-payouts/admin/sellers/${SELLER}/commission-rate`;
-const rate = (rateBps: number, source: 'seller' | 'market' = 'seller'): CommissionRate => ({
-  sellerId: SELLER,
-  rateBps,
-  source,
-  marketRateBps: 1500,
+const START = '2027-01-26T14:00:00Z';
+const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
+const refuse = (status: number, code: string) => ({
+  ok: false as const,
+  failure: { status, code },
+});
+const PATH = `commission-payouts/admin/sellers/${sampleRate().sellerId}/commission-rate`;
+const NEXT = { id: 'v2', number: 1000, startsAt: START, cancellable: true, sellerTold: false };
+const waiting = () =>
+  sampleRate(
+    { own: 1250, versionId: 'v1', next: NEXT },
+    {
+      versions: [
+        {
+          ...{ id: 'v2', number: 1000, startsAt: START, state: 'scheduled' },
+          ...{ reason: 'A large new range', scheduledAt: sampleRate().now },
+          ...{ scheduledBy: 'Sara Karimi', cancelled: null },
+        },
+      ],
+    },
+  );
+const preview = (over: Partial<SellerValuePreview> = {}): SellerValuePreview => ({
+  ...{ setting: 'commission-rate', before: null, after: 1200 },
+  steps: [{ startsAt: START, before: 1500, after: 1200 }],
+  ...{ direction: 'better', noticeHours: 72, startsAt: START, earliestDay: '2026-12-31' },
+  ...{ tooEarly: false, subject: 'subject-1' },
+  ...over,
 });
 
+const mount = (initial: CommissionRate = sampleRate(), canEdit = true) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" timeZone="UTC" messages={messages}>
+      <StepUpProvider>
+        <CommissionRateCard initial={initial} canEdit={canEdit} csrfToken="tok" />
+      </StepUpProvider>
+    </NextIntlClientProvider>,
+  );
+const plain = (text: string | null | undefined) =>
+  (text ?? '').replace(/[\u2066-\u2069\u200e]/g, '');
+const lineOf = (label: string) => plain(screen.getByText(label).nextElementSibling?.textContent);
+const dialog = () => within(screen.getByRole('dialog'));
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(dialog().getByLabelText(label), { target: { value } });
+const sent = (path: string) => call.mock.calls.filter((args) => args[1] === path);
+
 beforeEach(() => {
-  vi.clearAllMocks();
-  HTMLDialogElement.prototype.showModal = function showModal() {
+  vi.resetAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
-  HTMLDialogElement.prototype.close = function close() {
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     this.removeAttribute('open');
   };
 });
 afterEach(cleanup);
 
-const NOTE = /Note for reviewers/;
-const typeNote = (scope: { getByLabelText: (text: RegExp) => HTMLElement }, text = 'Fee review') =>
-  fireEvent.change(scope.getByLabelText(NOTE), { target: { value: text } });
-
-const mountRate = (initial: CommissionRate, canEdit = true) =>
-  render(
-    wrap(
-      <SellerEditForm order={['commission-rate']} page="Seller">
-        <CommissionRateCard initial={initial} canEdit={canEdit} csrfToken="csrf" />
-      </SellerEditForm>,
-    ),
-  );
-
-/** Save on the page's bar; `saveAll` also confirms the one change. */
-const pressSave = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-async function saveAll() {
-  pressSave();
-  fireEvent.click(await screen.findByRole('button', { name: 'Save 1 part' }));
-}
-
-describe('CommissionRateCard', () => {
-  it('shows the Market rate as a percent with its source', () => {
-    mountRate(rate(1500, 'market'));
-    expect(screen.getByText('15%')).toBeTruthy();
-    expect(screen.getByText('Market default')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Reset to Market rate' })).toBeNull();
-  });
-
-  it('shows the seller own rate, with the Market rate beside it, and a reset button', () => {
-    mountRate(rate(1250));
-    expect(screen.getByText('12.5%')).toBeTruthy();
-    expect(screen.getByText("This seller's own rate")).toBeTruthy();
-    expect(screen.getByText('The Market rate is 15%.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reset to Market rate' })).toBeTruthy();
-  });
-
-  it('hides every control without the edit permission', () => {
-    mountRate(rate(1250), false);
-    expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('saves the percent as basis points and shows the answer', async () => {
-    call.mockResolvedValue({ ok: true, status: 200, body: rate(1275) });
-    mountRate(rate(1500, 'market'));
-    fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: '12.75' } });
-    typeNote(screen);
-    await saveAll();
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(call).toHaveBeenCalledWith('PUT', RATE, { rateBps: 1275, note: 'Fee review' }, 'csrf');
-    await expectToast(/Rate saved/);
-    expect(screen.getByText('12.75%')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reset to Market rate' })).toBeTruthy();
-  });
-
-  it('needs a note before saving, and says so on the field', () => {
-    mountRate(rate(1500));
-    fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText(NOTE), { target: { value: '   ' } });
-    pressSave();
-    expect(screen.getByText(/Write a note for the reviewers/)).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
-    expect(screen.getByText('3 / 500')).toBeTruthy();
-  });
-
-  it('says a saved change was sent for review, with its SR number', async () => {
-    call.mockResolvedValue({
-      ok: true,
-      status: 200,
-      body: { ...rate(1200), request: { id: 'r1', number: 42 } },
-    });
-    mountRate(rate(1500));
-    fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: '12' } });
-    typeNote(screen);
-    await saveAll();
-    await expectToast('Sent for review (SR-42)', 'info');
-  });
-
-  it('shows a 400 on note as an error on the note field', async () => {
-    call.mockResolvedValue({
-      ok: false,
-      failure: {
-        status: 400,
-        code: 'validation.failed',
-        details: { fields: [{ path: 'note', code: 'required' }] },
-      },
-    });
-    mountRate(rate(1500));
-    fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: '12' } });
-    typeNote(screen);
-    await saveAll();
-    expect(await screen.findByText(/The note was refused/)).toBeTruthy();
-    expect(screen.queryByText(/That rate was refused/)).toBeNull();
-  });
-
-  it('refuses a bad percent before calling the API', () => {
-    mountRate(rate(1500));
-    for (const bad of ['', 'abc', '-1', '12.345', '30.01', '31']) {
-      fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: bad } });
-      pressSave();
-      expect(screen.getByText(/Enter a percentage between 0 and 30/)).toBeTruthy();
-    }
-    expect(call).not.toHaveBeenCalled();
-  });
-
-  it('asks before resetting, and sends DELETE only after the confirm', async () => {
-    call.mockResolvedValue({ ok: true, status: 200, body: rate(1500, 'market') });
-    mountRate(rate(1250));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to Market rate' }));
-    const dialog = screen.getByRole('dialog', { name: 'Reset to the Market rate?' });
-    expect(call).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, reset' }));
-    expect(call).not.toHaveBeenCalled();
-    expect(within(dialog).getByText(/Write a note for the reviewers/)).toBeTruthy();
-    typeNote(within(dialog), 'Back to default & done');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, reset' }));
-    await waitFor(() =>
-      expect(call).toHaveBeenCalledWith(
-        'DELETE',
-        `${RATE}?note=Back%20to%20default%20%26%20done`,
-        undefined,
-        'csrf',
-      ),
+describe("the card of a seller's commission rate", () => {
+  it('shows the general rate of a seller without its own, and the planned one', () => {
+    mount(sampleRate({ marketNext: { number: 1600, startsAt: START } }));
+    expect(lineOf('This seller pays now')).toBe('15%General rate');
+    expect(lineOf('For a new exclusive customer')).toBe(
+      '7.5%50% off the rate, not below 3%, 12 months',
     );
-    await expectToast(/back on the Market rate/);
-    expect(screen.getByText('Market default')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Reset to Market rate' })).toBeNull();
+    expect(lineOf('Next change')).toBe('General rate: 16%, from 27 Jan 2027, 00:00 Brisbane');
+    expect(screen.queryByText('Without its own rate')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to the general rate' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Give an own rate' })).toBeTruthy();
   });
 
-  it('cancelling the confirm sends nothing', () => {
-    mountRate(rate(1250));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to Market rate' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(call).not.toHaveBeenCalled();
+  it('shows the whole chain of an own rate, zero too, and that the general one does not reach it', () => {
+    mount(
+      sampleRate({ own: 0, marketNext: { number: 1600, startsAt: START } }, { exclusive: null }),
+    );
+    expect(lineOf('This seller pays now')).toBe('0%Own rate');
+    expect(lineOf('Without its own rate')).toBe(
+      '15%, the general rateGeneral rate: 16%, from 27 Jan 2027, 00:00 Brisbane',
+    );
+    expect(lineOf('For a new exclusive customer')).toBe('The same rate');
+    expect(lineOf('Next change')).toBe('None');
+    expect(screen.getByText(/Changes of the general rate do not reach this seller/)).toBeTruthy();
   });
 
-  it('treats rate-not-set as already on the Market rate', async () => {
-    call.mockResolvedValue({
-      ok: false,
-      failure: { status: 404, code: 'commission-payouts.rate-not-set' },
-    });
-    mountRate(rate(1250));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to Market rate' }));
-    typeNote(within(screen.getByRole('dialog')));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }));
-    expect(await screen.findByText(/already on the Market rate/)).toBeTruthy();
-    expect(screen.getByText('Market default')).toBeTruthy();
-  });
-
-  it('keeps the screen as it was when the admin closes the code dialog', async () => {
-    call.mockResolvedValue({ ok: false, failure: { status: 0, code: STEP_UP_CANCELLED } });
-    mountRate(rate(1250));
-    fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: '11' } });
-    typeNote(screen);
-    await saveAll();
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    // The typed rate stays a draft; the reset is open again once it is discarded.
-    const held = screen.getByRole('button', { name: 'Reset to Market rate' });
-    expect(held.getAttribute('aria-disabled')).toBe('true');
-    expect(held.getAttribute('aria-describedby')).toBeTruthy();
-    expect(screen.getByText('Save or discard the typed rate first.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to Market rate' }));
-    typeNote(within(screen.getByRole('dialog')));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, reset' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByText(/Rate saved|back on the Market rate/)).toBeNull();
-    expect(screen.getByText('12.5%')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Reset to the Market rate?' })).toBeNull();
-  });
-
-  it('shows a refusal in words', async () => {
-    call.mockResolvedValue({ ok: false, failure: { status: 403, code: 'access.denied' } });
-    mountRate(rate(1500));
-    fireEvent.change(screen.getByLabelText(/Commission rate/), { target: { value: '12' } });
-    typeNote(screen);
-    await saveAll();
-    expect(await screen.findByText('Your role cannot change commission rates.')).toBeTruthy();
+  it('offers no change to a role that may only read, but shows the next one and the history', () => {
+    mount(waiting(), false);
+    expect(lineOf('Next change')).toBe('10%, from 27 Jan 2027, 00:00 Brisbane');
+    expect(screen.queryByRole('button', { name: /^(Change|Back|Give)/ })).toBeNull();
+    press('View the next change: Commission rate');
+    expect(dialog().getByText('A large new range')).toBeTruthy();
+    expect(dialog().queryByRole('button', { name: /Cancel/ })).toBeNull();
+    press('Close');
+    press('History');
+    expect(dialog().getByText('This seller’s commission history')).toBeTruthy();
+    expect(plain(screen.getByRole('dialog').textContent)).toContain('10%, from 27 Jan 2027');
   });
 });
 
-describe('helpers', () => {
-  it('convert percent and basis points exactly', () => {
-    expect(bpsOf('15')).toBe(1500);
-    expect(bpsOf('12.5')).toBe(1250);
-    expect(bpsOf('0.05')).toBe(5);
-    expect(bpsOf('30')).toBe(3000);
-    expect(bpsOf('30.00')).toBe(3000);
-    expect(bpsOf('30.01')).toBeNull();
-    expect(bpsOf('1.234')).toBeNull();
-    expect(bpsOf('')).toBeNull();
-    expect(percentOf(1500, 'en-AU')).toBe('15');
-    expect(percentOf(1275, 'en-AU')).toBe('12.75');
+describe("a change of a seller's commission rate", () => {
+  it('is checked, then scheduled for exactly the day and the rate that were shown', async () => {
+    mount();
+    press('Give an own rate');
+    for (const bad of ['', 'abc', '-1', '12.345', '30.01']) {
+      type(/^New rate/, bad);
+      press('Check change');
+      expect(plain(dialog().getByText(/^Enter a value/).textContent)).toBe(
+        'Enter a value from 0% to 30%.',
+      );
+    }
+    expect(call).not.toHaveBeenCalled();
+    type(/^New rate/, '12,5');
+    call.mockResolvedValueOnce(ok(preview({ after: 1250, tooEarly: true })));
+    call.mockResolvedValueOnce(ok(preview({ after: 1250 })));
+    press('Check change');
+    await screen.findByText(/waits 3 days: another admin can stop a mistake/);
+    // The route names the setting: a body never does.
+    const change = { number: 1250, followsId: null };
+    expect(sent(`${PATH}/preview`).map((args) => args[2])).toEqual([
+      { ...change, startsOn: null },
+      { ...change, startsOn: '2026-12-31' },
+    ]);
+    type(/^Reason/, 'A large new range');
+    call.mockResolvedValueOnce(ok({ id: 'v2', request: { id: 'r1', number: 8 } }));
+    call.mockResolvedValueOnce(ok(waiting()));
+    press('Schedule');
+    await waitFor(() => expect(lineOf('Next change')).toContain('10%, from'));
+    expect(sent(`${PATH}/versions`)[0]![2]).toEqual({
+      ...{ ...change, startsOn: '2026-12-31', reason: 'A large new range' },
+    });
   });
 
-  it('name a failed call', () => {
-    expect(commissionProblemOf({ status: 404, code: 'commission-payouts.rate-not-set' })).toBe(
-      'not-set',
+  it('goes back to the general rate, and shows what a planned general rate makes of it', async () => {
+    mount(sampleRate({ own: 1250, versionId: 'v1' }));
+    press('Back to the general rate');
+    expect(dialog().queryByLabelText(/^New rate/)).toBeNull();
+    const back = { before: 1250, after: null, direction: 'worse', noticeHours: 720 } as const;
+    const steps = [
+      { startsAt: START, before: 1250, after: 1500 },
+      { startsAt: '2027-02-28T14:00:00Z', before: 1250, after: 1600 },
+    ];
+    call.mockResolvedValueOnce(ok(preview({ ...back, steps })));
+    press('Check change');
+    await screen.findByText(/needs 30 days of notice/);
+    expect(sent(`${PATH}/preview`)[0]![2]).toEqual({
+      ...{ number: null, startsOn: null, followsId: 'v1' },
+    });
+    const text = plain(screen.getByRole('dialog').textContent);
+    expect(text).toContain('The general value (15%)');
+    expect(text).toContain(
+      'From 1 Mar 2027, 00:00 Brisbane: 16% for this seller, 12.5% without this change',
     );
-    expect(commissionProblemOf({ status: 503, code: 'x' })).toBe('unavailable');
-    expect(commissionProblemOf({ status: 500, code: 'x' })).toBe('unknown');
   });
+
+  it('is cancelled with its own reason', async () => {
+    mount(waiting());
+    press('View the next change: Commission rate');
+    press(/^Cancel change/);
+    expect(plain(screen.getByRole('dialog').textContent)).toContain(
+      'Then this stays in force: 12.5%.',
+    );
+    type(/^Reason/, 'Agreed otherwise now');
+    call.mockResolvedValueOnce(ok({ id: 'v2' }));
+    call.mockResolvedValueOnce(ok(sampleRate({ own: 1250, versionId: 'v1' })));
+    press('Cancel change');
+    await waitFor(() => expect(lineOf('Next change')).toBe('None'));
+    expect(sent(`${PATH}/versions/v2/cancel`)[0]![2]).toEqual({ reason: 'Agreed otherwise now' });
+  });
+
+  it.each([
+    [403, 'access.denied', 'You cannot change commission rates.'],
+    [503, 'commission-payouts.rate-unavailable', 'The commission rates in force cannot be read'],
+    [503, 'commission-payouts.unavailable', 'Commission is not available right now.'],
+    [409, 'commission-payouts.market-change-pending', 'A change of the general value is waiting'],
+  ])('says in words why the server refused: %s %s', async (status, code, words) => {
+    mount();
+    press('Give an own rate');
+    type(/^New rate/, '12');
+    call.mockResolvedValueOnce(refuse(status, code));
+    press('Check change');
+    expect(await screen.findByText((text) => text.startsWith(words))).toBeTruthy();
+    expect(dialog().getByLabelText<HTMLInputElement>(/^New rate/).value).toBe('12');
+  });
+});
+
+it('writes a rate of the ledger as a percent', () => {
+  expect(percentOf(1500, 'en-AU')).toBe('15');
+  expect(percentOf(1275, 'en-AU')).toBe('12.75');
 });

@@ -17,8 +17,8 @@ import { MarketCommissionReader } from '../../src/modules/commission-payouts/app
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
-import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-cases/checkout-summary.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
@@ -394,11 +394,11 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
     const cp = {
       unitOfWork: db.unitOfWork,
-      rates: new PrismaSellerRateRepository(db.service),
       marketCommission: new MarketCommissionReader(
         policy,
         new PrismaMarketCommissionRepository(db.service),
       ),
+      sellerSettings: new PrismaSellerSettingRepository(db.service),
       ledger,
       rewards: new PrismaCommissionRewardRepository(db.service),
       policy: {

@@ -115,8 +115,7 @@ export function commissionChangeMail(
     setting === 'commission-rate' ||
     setting === 'exclusive-customer'
   ) {
-    const about =
-      setting === 'exclusive-customer' ? 'exclusive-commission' : 'commission-rate';
+    const about = setting === 'exclusive-customer' ? 'exclusive-commission' : 'commission-rate';
     return isChange
       ? englishMail(
           `notifications.seller-${about}-change`,

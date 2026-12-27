@@ -84,6 +84,19 @@ const shots = [
   ['days', 'open', (page) => press(page, 'Change Payout days')],
   ['days-review', 'open', days],
   ['minimum', 'open', (page) => press(page, 'Change Smallest payout')],
+  ['rate', 'rate'],
+  ['rate-general', 'rate-general'],
+  ['rate-waits', 'rate-waits'],
+  ['rate-change', 'rate', (page) => press(page, 'Change the rate')],
+  [
+    'rate-back',
+    'rate',
+    async (page) => {
+      await press(page, 'Back to the general rate');
+      await press(page, 'Check change');
+      await page.getByRole('button', { name: 'Schedule' }).waitFor();
+    },
+  ],
   ['seller', 'seller'],
   ['seller-change', 'seller', (page) => press(page, CARD_CHANGE)],
   ['seller-own', 'seller', (page) => press(page, 'Change Smallest payout')],

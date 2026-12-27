@@ -739,24 +739,22 @@ export default async function SellerReviewPage({
               />
             </SaveGroup>
           ) : null}
-          {commission.kind !== 'ok' ? null : (
-            <SaveGroup kind="save" {...groupText('save')}>
-              <SellerEditForm order={['commission-rate']} page={t('sellers.review.title')}>
+          {commission.kind !== 'ok' && terms === null ? null : (
+            <SaveGroup kind="own" {...groupText('own')}>
+              {commission.kind !== 'ok' ? null : (
                 <CommissionRateCard
                   initial={commission.rate}
                   canEdit={permissionKeys.includes(RATE_EDIT_PERMISSION)}
                   csrfToken={csrfToken}
                 />
-              </SellerEditForm>
-            </SaveGroup>
-          )}
-          {terms === null ? null : (
-            <SaveGroup kind="own" {...groupText('own')}>
-              <PayoutTermsCard
-                initial={terms}
-                canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
-                csrfToken={csrfToken}
-              />
+              )}
+              {terms === null ? null : (
+                <PayoutTermsCard
+                  initial={terms}
+                  canEdit={permissionKeys.includes(TERMS_EDIT_PERMISSION)}
+                  csrfToken={csrfToken}
+                />
+              )}
             </SaveGroup>
           )}
           {commission.kind === 'ok' ? (

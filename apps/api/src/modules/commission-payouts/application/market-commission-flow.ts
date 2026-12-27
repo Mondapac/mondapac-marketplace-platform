@@ -662,9 +662,7 @@ export const announce = (
   ]);
 
 /** Another day or time moves the next payout of a seller; the other terms are read at its slot. */
-export const movesPayoutSlots = (
-  setting: MarketCommissionSetting | SellerSetting,
-): boolean =>
+export const movesPayoutSlots = (setting: MarketCommissionSetting | SellerSetting): boolean =>
   setting === 'payout-days' || setting === 'payout-time';
 
 /** An admin schedules a change, with the two-step code given for exactly this one. */

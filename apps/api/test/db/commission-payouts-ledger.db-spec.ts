@@ -4,7 +4,6 @@ import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { totalsOf, type LedgerEntry } from '../../src/modules/commission-payouts/domain/ledger';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
-import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
 import { insertCommissionTaxRows } from './commission-tax-rows';
@@ -16,8 +15,8 @@ import {
 } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
-// The commission-payouts stores as the application role, in both Market fixtures: a seller's own
-// rate (insert, update, remove), and the seller ledger (append once, page, sum), which no role may
+// The commission-payouts stores as the application role, in both Market fixtures: the rates of
+// before (history, read only), and the seller ledger (append once, page, sum), which no role may
 // change or delete, the owner included. Refund reversals (package 6a): the five new kinds, the
 // source id they carry, and the unique key that lets each partial refund write its own rows while
 // a replay of the same refund writes none.
@@ -33,14 +32,12 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
   const currency = code === 'AU' ? 'AUD' : 'JPY';
   const ids = new UuidV7IdGenerator(new FixedClock(T0));
   let db: Persistence;
-  let rates: PrismaSellerRateRepository;
   let ledger: PrismaLedgerRepository;
   let sql: Client;
   let owner: Client;
 
   beforeAll(async () => {
     db = createPersistence();
-    rates = new PrismaSellerRateRepository(db.service);
     ledger = new PrismaLedgerRepository(db.service);
     sql = new Client({ connectionString: testDatabaseUrl() });
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
@@ -117,38 +114,20 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
     ];
   };
 
-  it("inserts a seller's rate, updates it, removes it, and never reads across Markets", async () => {
-    const sellerId = ids.next<'Seller'>();
-    const by = ids.next<'Account'>();
-    const save = (rateBps: number, at: Temporal.Instant) =>
-      value(market, () => rates.save(market, { sellerId, rateBps, updatedAt: at, updatedBy: by }));
-
-    expect(await value(market, () => rates.find(market, sellerId))).toBeNull();
-    await save(1000, T0);
-    await save(2500, T0.add({ hours: 1 }));
-    const read = await value(market, () => rates.find(market, sellerId));
-    expect(read?.rateBps).toBe(2500);
-    expect(read?.updatedAt.toString()).toBe(T0.add({ hours: 1 }).toString());
-    expect(await value(market, () => rates.findMany(market, [sellerId, ids.next()]))).toHaveLength(
-      1,
-    );
-    expect(await value(other, () => rates.find(other, sellerId))).toBeNull();
-    // The locking read answers the stored row, and null for a seller without one.
-    expect(await value(market, () => rates.findForUpdate(market, sellerId))).toEqual(read);
-    expect(await value(other, () => rates.findForUpdate(other, sellerId))).toBeNull();
-    expect(await value(other, () => rates.remove(other, sellerId))).toBe(false);
-
-    expect(await value(market, () => rates.remove(market, sellerId))).toBe(true);
-    expect(await value(market, () => rates.find(market, sellerId))).toBeNull();
+  it('keeps the rates of before as history the application reads and never writes', async () => {
+    const table = 'commission_payouts.seller_commission_rates';
+    const seller = [market.marketId, ids.next<'Seller'>()];
     expect(
-      await code_(
-        sql.query(
-          `INSERT INTO commission_payouts.seller_commission_rates (market_id, seller_id, tenant_id, rate_bps, updated_at, updated_by)
-           VALUES ($1, $2, $3, 3001, now(), $4)`,
-          [market.marketId, ids.next(), market.tenantId, ids.next()],
-        ),
-      ),
-    ).toBe(CHECK);
+      (await sql.query(`SELECT rate_bps FROM ${table} WHERE market_id = $1`, [seller[0]])).rows,
+    ).toBeDefined();
+    for (const statement of [
+      `UPDATE ${table} SET rate_bps = 1000 WHERE market_id = $1 AND seller_id = $2`,
+      `DELETE FROM ${table} WHERE market_id = $1 AND seller_id = $2`,
+      `INSERT INTO ${table} (market_id, seller_id, tenant_id, rate_bps, updated_at, updated_by)
+       VALUES ($1, $2, 'default', 1000, now(), $2)`,
+    ]) {
+      expect(await code_(sql.query(statement, seller))).toBe(NO_PRIVILEGE);
+    }
   });
 
   it('appends a fact once, pages newest first and sums by kind, per seller and Market', async () => {
