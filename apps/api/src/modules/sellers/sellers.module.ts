@@ -144,6 +144,21 @@ import { purgeTaxEvidenceJob } from './presentation/jobs/purge-tax-evidence.job'
 import { OwnBuyingStatus } from './application/use-cases/own-buying-status.use-case';
 import { SweepBuyingGate } from './application/use-cases/sweep-buying-gate.use-case';
 import { OwnBuyingStatusController } from './presentation/own-buying-status.controller';
+import { AcceptOwnTerms } from './application/use-cases/accept-own-terms.use-case';
+import { AskSellerTerms } from './application/use-cases/ask-seller-terms.use-case';
+import { OwnTermsRequest } from './application/use-cases/own-terms-request.use-case';
+import { SellerTermsRead } from './application/use-cases/seller-terms-read.use-case';
+import { SendTermsMail } from './application/use-cases/send-terms-mail.use-case';
+import {
+  TERMS_ACCEPTANCE_POLICY,
+  TERMS_REQUEST_REPOSITORY,
+} from './application/ports/terms-requests';
+import { askSellerTermsJob } from './presentation/jobs/ask-seller-terms.job';
+import { termsMailSubscriptions } from './presentation/subscribers/terms-mail.subscriptions';
+import {
+  OwnTermsRequestController,
+  SellerTermsController,
+} from './presentation/terms-request.controller';
 import { sweepBuyingGateJob } from './presentation/jobs/sweep-buying-gate.job';
 import { TaxReadinessRead } from './application/use-cases/tax-readiness.use-case';
 import {
@@ -545,6 +560,8 @@ const PORT = {
   buyingGate: BUYING_GATE_READER,
   buyingGatePolicy: BUYING_GATE_POLICY,
   buyingGateStates: BUYING_GATE_STATES,
+  termsPolicy: TERMS_ACCEPTANCE_POLICY,
+  termsRequests: TERMS_REQUEST_REPOSITORY,
   unregisteredTopic: UNREGISTERED_SELLERS_TOPIC,
   taxRegistrations: TAX_REGISTRATION_READER,
   setupProgress: SETUP_PROGRESS_READER,
@@ -624,6 +641,7 @@ const PORT = {
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
   documents: SELLER_ACCEPTANCE_FACADE,
   acceptances: SELLER_ACCEPTANCE_FACADE,
+  termsRecords: SELLER_ACCEPTANCE_FACADE,
   sellerCounts: AREA_SELLER_COUNTS,
   areaStamps: SELLER_AREA_STAMPS,
   serviceAreaRules: SERVICE_AREA_RULES,
@@ -716,6 +734,15 @@ const SELLING_ELIGIBILITY_PORTS = {
   sellingFacts: true,
   accessReader: true,
   policy: true,
+  termsPolicy: true,
+} as const;
+
+/** The ports that say where a seller stands with the Seller terms (lawyer's answer 10). */
+const TERMS_REQUEST_PORTS = {
+  unitOfWork: true,
+  termsRequests: true,
+  termsPolicy: true,
+  clock: true,
 } as const;
 
 /** The ports of the drafting contract (ADR-0071 decision 2), asked by each use case it opens. */
@@ -839,6 +866,8 @@ const REVIEW_DECISION_PORTS = {
     SellerHealthController,
     OwnSellerHealthController,
     OwnBuyingStatusController,
+    OwnTermsRequestController,
+    SellerTermsController,
     StoreSettingsController,
     OrderAlertsController,
     StoreHoursController,
@@ -1441,9 +1470,35 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SweepBuyingGate, {
       ...BUYING_GATE_PORTS,
       buyingGateStates: true,
+      sellingFacts: true,
+      termsPolicy: true,
       outbox: true,
       ids: true,
     }),
+    useCaseProvider(AskSellerTerms, {
+      ...TERMS_REQUEST_PORTS,
+      buyingGateStates: true,
+      sellingFacts: true,
+      accessReader: true,
+      termsRecords: true,
+      outbox: true,
+      ids: true,
+    }),
+    useCaseProvider(SendTermsMail, {
+      ...TERMS_REQUEST_PORTS,
+      contacts: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+    }),
+    useCaseProvider(OwnTermsRequest, TERMS_REQUEST_PORTS),
+    useCaseProvider(AcceptOwnTerms, {
+      unitOfWork: true,
+      termsRecords: true,
+      termsRequests: true,
+      clock: true,
+    }),
+    useCaseProvider(SellerTermsRead, { ...TERMS_REQUEST_PORTS, files: true }),
     useCaseProvider(TaxRegistrationDraftPrepare, {
       unitOfWork: true,
       revisions: true,
@@ -2500,6 +2555,7 @@ const REVIEW_DECISION_PORTS = {
         PurgeSellerHealth,
         PurgeTaxEvidence,
         SweepBuyingGate,
+        AskSellerTerms,
         SeedSellerCultures,
         SeedServiceAreas,
         FillOperatingPostcodes,
@@ -2514,6 +2570,7 @@ const REVIEW_DECISION_PORTS = {
         purgeHealth: PurgeSellerHealth,
         purgeTaxEvidence: PurgeTaxEvidence,
         sweepBuyingGate: SweepBuyingGate,
+        askSellerTerms: AskSellerTerms,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
         fillPostcodes: FillOperatingPostcodes,
@@ -2527,6 +2584,7 @@ const REVIEW_DECISION_PORTS = {
         purgeSellerHealthJob(purgeHealth),
         purgeTaxEvidenceJob(purgeTaxEvidence),
         sweepBuyingGateJob(sweepBuyingGate),
+        askSellerTermsJob(askSellerTerms),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
         fillOperatingPostcodesJob(fillPostcodes),
@@ -2543,6 +2601,7 @@ const REVIEW_DECISION_PORTS = {
         SendActivityRequestResultMail,
         SendApplicationReceiptMail,
         SendChangesRequestedMail,
+        SendTermsMail,
       ],
       (
         createFile: CreateSellerFile,
@@ -2553,6 +2612,7 @@ const REVIEW_DECISION_PORTS = {
         activityRequestMail: SendActivityRequestResultMail,
         applicationReceiptMail: SendApplicationReceiptMail,
         changesRequestedMail: SendChangesRequestedMail,
+        termsMail: SendTermsMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
@@ -2560,6 +2620,7 @@ const REVIEW_DECISION_PORTS = {
         ...activityRequestMailSubscriptions(activityRequestMail),
         ...applicationReceiptMailSubscriptions(applicationReceiptMail),
         ...changesRequestedMailSubscriptions(changesRequestedMail),
+        ...termsMailSubscriptions(termsMail),
       ],
     ),
   ],

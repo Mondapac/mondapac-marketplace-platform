@@ -9,6 +9,7 @@ import {
   ORDER_ALERTS_EDIT_PERMISSION,
   ORDER_ALERTS_HREF,
 } from '../order-alerts/types.ts';
+import { SELLER_TERMS_HREF, TERMS_ACCEPT_PERMISSION } from '../seller-terms/types.ts';
 import {
   STORE_HOURS_HREF,
   STORE_HOURS_MANAGE_PERMISSION,
@@ -100,6 +101,14 @@ export const settingsGroups: readonly SettingsGroup[] = [
         view: [CERTIFICATE_VIEW_PERMISSION],
         manage: [CERTIFICATE_MANAGE_PERMISSION],
         beforeApproval: true,
+      },
+      {
+        // The owner's own key: nobody else has the page (Home tells them whom to ask).
+        id: 'seller-terms',
+        labelKey: 'settings.hub.link.seller-terms',
+        href: SELLER_TERMS_HREF,
+        view: [TERMS_ACCEPT_PERMISSION],
+        manage: [TERMS_ACCEPT_PERMISSION],
       },
     ],
   },
@@ -198,5 +207,11 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     pageId: 'certificates',
     labelKey: 'palette.setting.certificates',
     keywordsKey: 'palette.setting.certificates-words',
+  },
+  {
+    id: 'seller-terms',
+    pageId: 'seller-terms',
+    labelKey: 'palette.setting.seller-terms',
+    keywordsKey: 'palette.setting.seller-terms-words',
   },
 ];

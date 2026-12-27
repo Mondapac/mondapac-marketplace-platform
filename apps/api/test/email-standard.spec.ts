@@ -23,6 +23,7 @@ import {
   aiAccessEnabledMail,
   applicationReceiptMail,
   changesRequestedMail,
+  sellerTermsMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import {
@@ -516,6 +517,30 @@ function sellerNoticeSamples(): Sample[] {
       changesRequestedMail(
         { signInPage: 'https://seller.au.mondapac.test/sign-in' },
         NO_EDITED_TEXTS,
+      ),
+    ),
+    ...(
+      [
+        'asked',
+        'asked-stops',
+        'asked-while-stopped',
+        'reminder',
+        'reminder-stops',
+        'stopped',
+      ] as const
+    ).map((state) =>
+      account(
+        `sellers-seller-terms-${state}`,
+        'sellers.seller-terms',
+        sellerTermsMail(
+          {
+            state,
+            lastDay: 'Tuesday 26 January (AEST)',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
+        state,
       ),
     ),
     account(

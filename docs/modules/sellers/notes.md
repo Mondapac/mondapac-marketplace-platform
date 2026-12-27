@@ -603,3 +603,24 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
   every node and both panels run decision 3.8. **The words of the warning need john's approval before the release**, because no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
+
+## New Seller terms (lawyer's answer 10, 2026-12-27)
+
+- **The rule** `seller-terms-acceptance` (ADR-0076; `not-asked`, `remind-only` or `stop-sales`, 30 days, a reminder 7 days before) says
+  what a new version of the Seller terms asks of approved sellers. It starts as `not-asked` in every Market: a release asks and stops nobody.
+- **The request** is a row of `sellers.terms_requests`, one open per seller (unique index). What the seller was told (version, day, zone)
+  never changes; only the stamps of the reminder, the stop and the end do. `due_at` is the start of the day after the last day, in the
+  seller's zone. Rules in `domain/terms-request.ts`.
+- **The job** `sellers.ask-seller-terms`, every 15 minutes per Market, compares every approved seller with what `legal` knows of the published
+  version. It tells at most 500 sellers a run; the rest wait, and their days start when they are asked. Each telling is
+  `sellers.terms-notice-due.v1` in the unit of its stamp; `sellers.send-terms-mail` writes the mail to the owner from the state at that moment.
+- **The stop is read live.** `sellingEligibility` compares `due_at` with the clock and the rule (reason `terms-not-accepted`), so a milder
+  rule or an acceptance opens the seller at once, without the job. It does not depend on the switch of the GST gate. `approved` stays
+  true, so payouts and orders go on. The sweep of the buying gate tells `search`.
+- **A newer version** replaces an open request with fresh days, but a request that already stopped the seller hands its past `due_at` on.
+- **Faults.** The rule cannot be read: a request of a buyer does not stop anybody (logged), the system twin gets `sellers.unavailable`, and
+  the job fails and changes nothing. No published page: open requests are closed.
+- **Who accepts:** the Seller Owner only (`legal.seller-terms.accept`), at Settings > Seller terms. Every member sees the notice on Home.
+- **Before the rule asks anybody:** john approves the mails (`sellers.seller-terms.*`). Before `stop-sales`: publish the Seller terms without
+  "The stop of sales is not in use yet." (section 12 of the seed), and let sellers accept that version.
+- **Release.** Migration, API and worker on every node, then both panels.

@@ -61,4 +61,13 @@ describe('the warning of the Seller terms page', () => {
     });
     expect(screen.queryByText(TITLE)).toBeNull();
   });
+
+  it('says on that page only that every published version is new for the sellers', () => {
+    const NOTE = 'Every version you publish is a new version for sellers';
+    mount('seller-terms', [placed('text-block')]);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    cleanup();
+    mount('terms', [placed('text-block')]);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
 });

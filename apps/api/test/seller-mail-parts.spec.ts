@@ -29,6 +29,7 @@ import {
   aiAccessEnabledMail,
   applicationReceiptMail,
   changesRequestedMail,
+  sellerTermsMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { LaidOutMailTransport } from '../src/platform/mail/layout/laid-out-mail-transport';
 import type { OutgoingMail } from '../src/platform/mail/mail-transport';
@@ -320,6 +321,24 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
     ),
     'store.changes-requested': changesRequestedMail({ signInPage: `${PANEL}/sign-in` }, NONE),
     'store.changes-requested:no-page': changesRequestedMail({ signInPage: null }, NONE),
+    ...Object.fromEntries(
+      (
+        [
+          'asked',
+          'asked-stops',
+          'asked-while-stopped',
+          'reminder',
+          'reminder-stops',
+          'stopped',
+        ] as const
+      ).map((state) => [
+        `store.seller-terms:${state}`,
+        sellerTermsMail(
+          { state, lastDay: 'Tuesday 26 January (AEST)', signInPage: `${PANEL}/sign-in` },
+          NONE,
+        ),
+      ]),
+    ),
     'store.ai-access-enabled': aiAccessEnabledMail(NONE),
     'store.activity-approved': activityRequestMail({ ...activity, outcome: 'approved' }, NONE),
     'store.activity-approved:none': activityRequestMail(

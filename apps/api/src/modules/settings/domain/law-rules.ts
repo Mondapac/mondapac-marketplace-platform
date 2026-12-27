@@ -41,10 +41,25 @@ export interface LawRuleValues {
   readonly 'points-notice': { readonly days: number };
   /** How many days before a worse membership plan starts its members are told. */
   readonly 'plan-notice': { readonly days: number };
+  /** What happens when a new version of the Seller terms is published. */
+  readonly 'seller-terms-acceptance': {
+    /** Nobody is asked; sellers are asked and reminded; or their sales also stop when the days are over. */
+    readonly whenNew: 'not-asked' | 'remind-only' | 'stop-sales';
+    /** Full days a seller has to accept, counted from the day it is asked. */
+    readonly acceptDays: number;
+    /** How many days before the end it is reminded. */
+    readonly reminderDays: number;
+  };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
-export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces'] as const;
+export const LAW_RULE_OPTIONS = [
+  'does-not-reduce',
+  'reduces',
+  'not-asked',
+  'remind-only',
+  'stop-sales',
+] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
 export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
@@ -104,6 +119,9 @@ function lessQuiet(before: AnyLawRuleValues, after: AnyLawRuleValues): boolean {
 
 const fewerDays = (before: AnyLawRuleValues | null, after: AnyLawRuleValues): number =>
   before !== null && after.days! < before.days! ? RISKY_NOTICE_HOURS : 0;
+
+/** What a new version of the Seller terms does, from the mildest. */
+const TERMS_STEPS: readonly unknown[] = ['not-asked', 'remind-only', 'stop-sales'];
 
 /**
  * The registry, in the page's order. The CHECKs of the table hold the same names and limits: a limit is
@@ -195,6 +213,26 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     noticeHours: fewerDays,
     mostNoticeHours: RISKY_NOTICE_HOURS,
   },
+  'seller-terms-acceptance': {
+    fields: [
+      { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+      // The Seller terms promise at least 30 days.
+      { name: 'acceptDays', min: 30, max: 365 },
+      // Always inside the days to accept.
+      { name: 'reminderDays', min: 1, max: 29 },
+    ],
+    // A stronger step writes to every seller and may stop its sales; fewer days stop them sooner.
+    noticeHours: (before, after) => {
+      const step = (values: AnyLawRuleValues | null) =>
+        Math.max(0, TERMS_STEPS.indexOf(values?.whenNew));
+      return step(after) > step(before) ||
+        (before !== null && after.acceptDays! < before.acceptDays!)
+        ? RISKY_NOTICE_HOURS
+        : 0;
+    },
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -206,6 +244,7 @@ export const LAW_RULE_NAMES = [
   'marketing-mail',
   'points-notice',
   'plan-notice',
+  'seller-terms-acceptance',
 ] as const satisfies readonly LawRule[];
 
 export const isLawRule = (name: unknown): name is LawRule =>

@@ -1549,6 +1549,15 @@
     }
   },
   {
+    "type": "sellers.terms-notice-due.v1",
+    "aggregateType": "seller-terms-request",
+    "fields": {
+      "requestId": "id",
+      "sellerId": "id",
+      "notice": "enumOf(asked|reminder|stopped)"
+    }
+  },
+  {
     "type": "sellers.buying-gate-changed.v1",
     "aggregateType": "seller-buying-gate",
     "fields": {
@@ -1856,7 +1865,7 @@
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax|was-price|marketing-mail|points-notice|plan-notice)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax|was-price|marketing-mail|points-notice|plan-notice|seller-terms-acceptance)",
       "decision": "enumOf(scheduled|cancelled)"
     }
   },

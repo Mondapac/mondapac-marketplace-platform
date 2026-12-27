@@ -513,6 +513,44 @@ export const MAILS = {
     sentWhen: 'when an admin asks for changes in an application',
     paragraphs: 'fixed',
   }),
+  'sellers.seller-terms': seller({
+    name: 'New Seller terms to accept',
+    topic: 'account',
+    sentWhen: 'when a seller has to accept a new version of the Seller terms',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'asked',
+        sentWhen: 'when a new version is published and sales do not depend on it',
+        texts: STORE_STATES['sellers.seller-terms'].asked,
+      },
+      {
+        id: 'asked-stops',
+        sentWhen: 'when a new version is published and sales stop without an acceptance',
+        texts: STORE_STATES['sellers.seller-terms']['asked-stops'],
+      },
+      {
+        id: 'asked-while-stopped',
+        sentWhen: 'when another version is published while the sales are stopped',
+        texts: STORE_STATES['sellers.seller-terms']['asked-while-stopped'],
+      },
+      {
+        id: 'reminder',
+        sentWhen: 'some days before the last day, when sales do not depend on it',
+        texts: STORE_STATES['sellers.seller-terms'].reminder,
+      },
+      {
+        id: 'reminder-stops',
+        sentWhen: 'some days before the sales stop',
+        texts: STORE_STATES['sellers.seller-terms']['reminder-stops'],
+      },
+      {
+        id: 'stopped',
+        sentWhen: 'when the days are over and the sales have stopped',
+        texts: STORE_STATES['sellers.seller-terms'].stopped,
+      },
+    ],
+  }),
   'sellers.activity-request.approved': sellerTyped(
     STORE_MAILS['sellers.activity-request.approved'],
     {

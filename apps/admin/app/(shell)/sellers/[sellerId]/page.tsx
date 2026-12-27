@@ -101,6 +101,12 @@ import {
   TERMS_VIEW_PERMISSION,
   type PayoutTerms,
 } from '../../../../src/payouts/seller-types.ts';
+import { SellerTermsCard } from '../../../../src/sellers/seller-terms-card.tsx';
+import {
+  SELLER_TERMS_VIEW_PERMISSION,
+  sellerTermsPath,
+  type SellerTermsState,
+} from '../../../../src/sellers/seller-terms-types.ts';
 import { TaxRegistrationCard } from '../../../../src/sellers/tax-registration-card.tsx';
 import {
   TAX_MANAGE_PERMISSION,
@@ -169,6 +175,13 @@ async function loadTaxRegistration(sellerId: string): Promise<TaxRegistration | 
   const read = await serverGet<unknown>(taxRegistrationPath(sellerId));
   if (read.kind === 'signed-out') redirect('/session-ended');
   return read.kind === 'ok' ? taxRegistrationOf(read.body) : null;
+}
+
+/** Whether new Seller terms wait for the seller; null when it cannot be read, which the card says. */
+async function loadSellerTerms(sellerId: string): Promise<SellerTermsState | null> {
+  const read = await serverGet<SellerTermsState>(sellerTermsPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  return read.kind === 'ok' ? read.body : null;
 }
 
 async function loadMethods(sellerId: string, canView: boolean): Promise<SellerMethods | null> {
@@ -493,7 +506,12 @@ export default async function SellerReviewPage({
       const showCultures = result.body.access !== 'pending' && result.body.access !== 'rejected';
       const cultures = showCultures ? await loadCultures(sellerId, true) : null;
       const showTax = permissionKeys.includes(TAX_VIEW_PERMISSION);
-      const tax = showTax ? await loadTaxRegistration(sellerId) : null;
+      // Only an approved seller is ever asked to accept a new version of the Seller terms.
+      const showTerms = showCultures && permissionKeys.includes(SELLER_TERMS_VIEW_PERMISSION);
+      const [tax, terms] = await Promise.all([
+        showTax ? loadTaxRegistration(sellerId) : null,
+        showTerms ? loadSellerTerms(sellerId) : null,
+      ]);
       // Not approved and nothing waiting (withdrawn, rejected): the saved number can differ from
       // the one of the application shown, so its register state has a card of its own.
       const registerNow =
@@ -529,6 +547,7 @@ export default async function SellerReviewPage({
               csrfToken={csrfToken}
             />
           ) : null}
+          {showTerms ? <SellerTermsCard view={terms} /> : null}
           {showCultures ? (
             <CulturesCard
               sellerId={sellerId}

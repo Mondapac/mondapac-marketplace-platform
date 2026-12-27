@@ -88,6 +88,19 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       },
       lastId: null,
     },
+    {
+      rule: 'seller-terms-acceptance',
+      fields: [
+        { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+        { name: 'acceptDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 },
+      },
+      lastId: null,
+    },
   ],
   versions: [],
   ...patch,
@@ -185,7 +198,9 @@ describe('the Rules page', () => {
     expect(screen.getByText('Most messages: 2 messages')).toBeTruthy();
     expect(screen.getByText('Quiet hours start: 8:00 pm')).toBeTruthy();
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(6);
+    expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
+    expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
+    expect(screen.getAllByText('Starting value')).toHaveLength(7);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -212,7 +227,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(6);
+    expect(screen.getAllByText('Not readable')).toHaveLength(7);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 

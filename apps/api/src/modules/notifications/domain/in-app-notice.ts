@@ -285,6 +285,7 @@ export const LAW_RULE_CODES = [
   'marketing-mail',
   'points-notice',
   'plan-notice',
+  'seller-terms-acceptance',
 ] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [

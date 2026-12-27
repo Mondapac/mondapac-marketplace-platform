@@ -42,6 +42,10 @@ const choice = async (page) => {
   await page.getByRole('radio', { name: /after Mondapac/ }).check();
   await page.getByLabel('Start day').fill('2027-02-01');
 };
+const terms = async (page) => {
+  await page.getByRole('button', { name: 'Change Sellers accept new Seller terms' }).click();
+  await page.getByRole('radio', { name: /then stop their sales/ }).check();
+};
 const menu = (item) => async (page) => {
   await page
     .getByRole('button', { name: /^Actions for/ })
@@ -78,6 +82,7 @@ const shots = [
   ['check', 'new', check],
   ['early', 'early', check],
   ['choice', 'new', choice],
+  ['terms', 'new', terms],
   [
     'choice-check',
     'new',

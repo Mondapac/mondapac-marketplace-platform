@@ -619,6 +619,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     'tax_registration_changes',
     'tax_registration_drafts',
     'tax_registration_periods',
+    'terms_requests',
   ];
 
   /** Tables whose rows of a purged seller stay, each for a reason the data design gives. */

@@ -4125,6 +4125,21 @@
       },
       "wait": "You can't ask the register while a decision is being settled. Reload the page in a minute."
     },
+    "seller-terms": {
+      "title": "New Seller terms",
+      "unavailable": "The state of the Seller terms could not be loaded.",
+      "retry": "Try again",
+      "state": {
+        "none": "Nothing to accept",
+        "asked": "Waiting for the seller",
+        "stopped": "Sales stopped"
+      },
+      "asked": "Asked to accept version {version} on {date}.",
+      "reminder": "The last day is {date}. Nothing stops after it.",
+      "stops": "The last day is {date}. After it, buyers can't buy from this seller until the store owner accepts.",
+      "stopped": "Buyers can't buy from this seller. The last day to accept was {date}. Selling starts again as soon as the store owner accepts.",
+      "accepted": "Accepted version {version} on {date}."
+    },
     "tax": {
       "title": "GST",
       "check-now": "Check ABN now",
@@ -10089,7 +10104,9 @@
         },
         "seller-terms": {
           "title": "Sellers can't apply if you publish these terms",
-          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture."
+          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture.",
+          "new-version": "Every version you publish is a new version for sellers",
+          "new-version-body": "Also after a small correction. Whether sellers are asked to accept it, and what happens if they don't, is set under Settings > Tax > Rules."
         }
       },
       "settings": {
@@ -11470,7 +11487,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice,Seller terms,accept terms,stop sales",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -27377,6 +27394,12 @@
         "about": "A worse membership plan of buyers or sellers starts at least this long after you publish it. Nothing tells the members automatically yet.",
         "effect": "It counts for plan versions published after the start. A version already scheduled keeps its day.",
         "too-early": "Fewer days of notice can start {days, plural, one {# day} other {# days}} from now at the earliest, so that a mistake can be cancelled. The earliest it can start is {day}."
+      },
+      "seller-terms-acceptance": {
+        "name": "Sellers accept new Seller terms",
+        "about": "What happens when you publish a new version of the Seller terms. The starting value asks nobody.",
+        "effect": "Within about 15 minutes of the start, sellers who have not accepted the published version are asked by email and in the seller panel. A milder choice ends a stop of sales at once.",
+        "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27447,6 +27470,31 @@
         "name": "Notice",
         "label": "Notice (days)",
         "help": "A change that takes something away starts this many days after it is published, or later."
+      },
+      "whenNew": {
+        "name": "When a new version is published",
+        "label": "When a new version is published",
+        "help": "Every version you publish counts as new, also a small correction. Only the store owner can accept.",
+        "option": {
+          "not-asked": "Ask nobody",
+          "remind-only": "Ask and remind sellers",
+          "stop-sales": "Ask sellers, then stop their sales"
+        },
+        "option-help": {
+          "not-asked": "Sellers are not told, and nothing stops.",
+          "remind-only": "Sellers get an email and a notice. Nothing stops.",
+          "stop-sales": "When the days are over, buyers can't buy from a seller who has not accepted. Orders already placed go on."
+        }
+      },
+      "acceptDays": {
+        "name": "Days to accept",
+        "label": "Days to accept",
+        "help": "Full days after the day a seller is asked, in the seller's own time zone. The Seller terms promise at least 30."
+      },
+      "reminderDays": {
+        "name": "Reminder before the end",
+        "label": "Reminder before the end (days)",
+        "help": "One reminder email goes out this many days before the last day ends."
       }
     },
     "messages": "{count, plural, one {{number} message} other {{number} messages}}",
