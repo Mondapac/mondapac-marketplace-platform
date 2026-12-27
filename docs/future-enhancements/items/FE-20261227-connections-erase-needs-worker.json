@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-erase-needs-worker",
+  "area": "admin",
+  "title": "The hourly erase of old keys needs a worker",
+  "desc": "Values that were replaced, removed or never confirmed are erased by an hourly job of the worker. The staging compose file has no worker, so there they stay sealed in the database until the next entry in that Market.",
+  "src": "Connections PR 1, ADR-0080",
+  "date": "2026-12-27",
+  "trig": "Before keys are saved on a deployed stack",
+  "prio": "بالا",
+  "status": "موکول"
+}

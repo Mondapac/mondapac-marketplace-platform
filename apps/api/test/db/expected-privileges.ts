@@ -268,6 +268,31 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['boundary', 'built_at', 'postcodes', 'source', 'version'],
     },
+    // Connections (ADR-0080): a change writes the next version and its history row; an entered set is
+    // applied, given an end and erased, never changed otherwise and never deleted (triggers).
+    'platform.service_connections': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'current_value_id',
+        'last_action',
+        'previous_value_id',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
+    },
+    'platform.service_connection_values': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'applied_at',
+        'erased_at',
+        'expires_at',
+        'sealed_fields',
+        'wrapped_key',
+        'wrapping_key_id',
+      ],
+    },
+    'platform.service_connection_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleets': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleet_seeds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

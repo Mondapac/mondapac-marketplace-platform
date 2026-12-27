@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { ADMIN_ALERT_KINDS } from './definitions';
+import { CONNECTION_CHANGE_ACTIONS, CONNECTION_SERVICE_CODES } from './events';
 import { LAW_RULE_NAMES, LAW_RULE_OPTIONS } from './law-rules';
 
 // The audited action of the settings module, registered at boot with
@@ -652,6 +653,36 @@ export const TaxSettingApplied = defineAuditAction({
   },
 });
 
+export const CONNECTION_TARGET = 'settings.connection';
+export const CONNECTION_DRAFT_TARGET = 'settings.connection-draft';
+
+/** An admin entered values for an outside service. Nothing is in force yet; never the values. */
+export const ConnectionDrafted = defineAuditAction({
+  action: 'settings.connection.drafted',
+  targetType: CONNECTION_DRAFT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    service: auditField.enumOf(CONNECTION_SERVICE_CODES),
+    seenVersion: auditField.integer(),
+  },
+});
+
+/** The key of an outside service was saved, replaced, restored or removed; never the key. */
+export const ConnectionChanged = defineAuditAction({
+  action: 'settings.connection.changed',
+  targetType: CONNECTION_TARGET,
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), set: auditField.boolean() },
+  after: {
+    service: auditField.enumOf(CONNECTION_SERVICE_CODES),
+    action: auditField.enumOf(CONNECTION_CHANGE_ACTIONS),
+    version: auditField.integer(),
+    set: auditField.boolean(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 export const LAW_RULE_VERSION_TARGET = 'settings.law-rule-version';
 
 /**
@@ -741,6 +772,8 @@ export const LawRuleProposalWithdrawn = defineAuditAction({
 });
 
 export const SETTINGS_AUDIT_ACTIONS = [
+  ConnectionChanged,
+  ConnectionDrafted,
   LawRuleCancelled,
   LawRuleHoldDecided,
   LawRuleProposalWithdrawn,

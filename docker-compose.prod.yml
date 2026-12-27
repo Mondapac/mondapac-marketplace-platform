@@ -124,6 +124,9 @@ services:
       # api refuses to start if one is present with SUBJECT_KEY_WRAPPER=kms.
       - SUBJECT_KEY_WRAPPER=kms
       - SUBJECT_KEY_KMS_KEY_ARN=${SUBJECT_KEY_KMS_KEY_ARN:?set in .env.production}
+      # Keys saved in the admin panel (ADR-0080): off until both are set in .env.production.
+      - CONNECTION_KEY_WRAPPER
+      - CONNECTION_KEY_KMS_KEY_ARN
       - OBJECT_STORE_S3_BUCKET
       - OBJECT_STORE_S3_ACCESS_KEY_ID
       - OBJECT_STORE_S3_SECRET_ACCESS_KEY

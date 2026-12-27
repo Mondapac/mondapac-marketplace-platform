@@ -286,6 +286,22 @@ export const AI_IN_HOUSE_ROLLBACK_STAGE_CODES = ['percent', 'default'] as const;
 export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
 
 /**
+ * An admin saved, replaced, restored or removed the key of an outside service (ADR-0080 decision 7):
+ * the admins of the Connections page see it, so a key changed by a stolen session is noticed. Codes
+ * only: never the key nor its last characters.
+ */
+export const ADMIN_CONNECTION_CHANGED = 'admin.connection-changed';
+/** settings' codes; settings' connections.spec checks they match its event. */
+export const CONNECTION_SERVICE_CODES = ['abn-lookup'] as const;
+export const CONNECTION_ACTION_CODES = [
+  'saved',
+  'replaced',
+  'restored',
+  'removed',
+  'leaked',
+] as const;
+
+/**
  * An admin turned a published buyer language of the Market off (ADR-0057 decision 7; owner
  * decision Q3, 5 Dec 2026): the immediate alert to the admins who manage languages. The language
  * code only; the reason and the admin are on the language's history.
@@ -631,6 +647,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_OFFER_QUEUE_BACKLOG
   | typeof ADMIN_PUSH_DELIVERY_FAILING
   | typeof ADMIN_MAIL_TEXT_CHANGED
+  | typeof ADMIN_CONNECTION_CHANGED
   | typeof ADMIN_COMMISSION_CHANGE
   | typeof ADMIN_LAW_RULE_RISK
   | AdminSystemRequestOverdueKind;
@@ -660,6 +677,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_CONNECTION_CHANGED,
   ADMIN_COMMISSION_CHANGE,
   ADMIN_LAW_RULE_RISK,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
@@ -821,6 +839,10 @@ const PARAM_SHAPES: Readonly<
       stage: AI_IN_HOUSE_ROLLBACK_STAGE_CODES,
       reason: AI_IN_HOUSE_ROLLBACK_REASON_CODES,
     },
+  },
+  [ADMIN_CONNECTION_CHANGED]: {
+    ids: [],
+    enums: { service: CONNECTION_SERVICE_CODES, action: CONNECTION_ACTION_CODES },
   },
   [ADMIN_LANGUAGE_TURNED_OFF]: { ids: [], enums: { language: LANGUAGE_CODES } },
   [ADMIN_LAW_RULE_RISK]: { ids: [], enums: { rule: LAW_RULE_CODES, decision: LAW_RULE_DECISIONS } },

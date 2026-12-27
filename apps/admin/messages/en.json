@@ -18027,6 +18027,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
@@ -18053,6 +18054,7 @@
       "assistant": "Shopping assistant",
       "offer-queue": "Offer review queue",
       "ai-models": "AI models",
+      "connections": "Connections",
       "languages": "Languages",
       "rules": "Rules",
       "pages": "Pages",
@@ -18330,6 +18332,9 @@
         },
         "tax-control": {
           "change": "change a tax control"
+        },
+        "connections": {
+          "change": "change the key of an outside service"
         },
         "law-rule": {
           "schedule": "schedule this rule change",
@@ -37532,6 +37537,7 @@
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
       "mail-text-changed": "The text of an email was changed",
+      "connection-changed": "The key of an outside service was changed",
       "commission-change": "A setting in Commission and payouts was changed",
       "law-rule-risk": "A risky change of a law or tax rule was scheduled",
       "wallet-limit-changed": "A store credit limit or time changed"

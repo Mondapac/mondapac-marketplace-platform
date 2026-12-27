@@ -27,6 +27,7 @@ export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 export const MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
+export const CONNECTION_CHANGED = 'admin.connection-changed';
 export const COMMISSION_CHANGE = 'admin.commission-change';
 export const WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
@@ -98,6 +99,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'ordering.order.refund',
   'assistant.settings.view',
   'settings.ai-models.manage',
+  'settings.connections.view',
   'settings.law-rules.manage',
   'languages.language.manage',
   'storefront.page.publish',
@@ -174,8 +176,11 @@ export interface AdminNoticeParams {
     | 'no-phone-picture'
     | 'near-limit'
     | 'used-up';
-  /** admin.push-delivery-failing (with `reason`): the push service that takes no notifications. */
-  readonly service?: PushService;
+  /**
+   * admin.push-delivery-failing (with `reason`): the push service that takes no notifications;
+   * admin.connection-changed (with `action`): the outside service.
+   */
+  readonly service?: PushService | 'abn-lookup';
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */
@@ -186,7 +191,8 @@ export interface AdminNoticeParams {
   readonly mismatches?: number;
   /** admin.mail-text-changed: the row of the email's text, and what happened to it. */
   readonly textId?: string;
-  readonly action?: 'published' | 'reset' | 'all-reset';
+  readonly action?:
+    'published' | 'reset' | 'all-reset' | 'saved' | 'replaced' | 'restored' | 'removed' | 'leaked';
   /** admin.wallet-limit-changed: the number of the wallet; admin.commission-change: the setting. */
   readonly setting?: string;
   /** admin.wallet-limit-changed: what happened to the number. */

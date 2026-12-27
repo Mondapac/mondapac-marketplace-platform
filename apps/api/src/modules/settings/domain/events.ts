@@ -52,6 +52,32 @@ export const BlockedWordsChanged = defineEvent({
   },
 });
 
+/** The outside services of the Connections page (ADR-0080); connections.spec checks the catalogue. */
+export const CONNECTION_SERVICE_CODES = ['abn-lookup'] as const;
+export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
+export const CONNECTION_CHANGE_ACTIONS = [
+  'saved',
+  'replaced',
+  'restored',
+  'removed',
+  'leaked',
+] as const;
+
+/**
+ * An admin changed the key of an outside service (ADR-0080 decision 7). The aggregate is the
+ * connection, the version its new version. Codes only: which service and what was done, never a value
+ * nor its last characters. Notifications tells the other admins of the page. Servers do not follow it:
+ * each compares the stored version on its own.
+ */
+export const ConnectionChangedEvent = defineEvent({
+  type: 'settings.connection-changed.v1',
+  aggregateType: 'service-connection',
+  payload: {
+    service: eventField.enumOf(CONNECTION_SERVICE_CODES),
+    action: eventField.enumOf(CONNECTION_CHANGE_ACTIONS),
+  },
+});
+
 /**
  * A change of a law and tax rule that takes something away was scheduled, one that would have given it was
  * cancelled, or a legal hold was placed or its end decided (ADR-0076): a longer way to an invoice, a shorter
@@ -80,5 +106,6 @@ export const LawRuleRiskDecided = defineEvent({
 export const SETTINGS_EVENTS: readonly EventDefinition[] = [
   AiInHouseRolledBack,
   BlockedWordsChanged,
+  ConnectionChangedEvent,
   LawRuleRiskDecided,
 ];

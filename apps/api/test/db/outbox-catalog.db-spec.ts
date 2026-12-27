@@ -770,6 +770,14 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX service_area_postcodes_exact_key ON platform.service_area_postcodes USING btree (market_id, tenant_id, exact) WHERE (exact IS NOT NULL)',
   'platform.service_area_postcodes_no_overlap_excl':
     "CREATE INDEX service_area_postcodes_no_overlap_excl ON platform.service_area_postcodes USING gist (market_id, tenant_id, length, int8range(low, high, '[]'::text)) WHERE (exact IS NULL)",
+  // Connections (ADR-0080): the hourly clean-up, the sets of one service that still hold a value, and
+  // one row in the whole database for a service every Market shares.
+  'platform.service_connection_values_market_id_expires_at_idx':
+    'CREATE INDEX service_connection_values_market_id_expires_at_idx ON platform.service_connection_values USING btree (market_id, expires_at) WHERE ((erased_at IS NULL) AND (expires_at IS NOT NULL))',
+  'platform.service_connection_values_market_id_service_idx':
+    'CREATE INDEX service_connection_values_market_id_service_idx ON platform.service_connection_values USING btree (market_id, service) WHERE (erased_at IS NULL)',
+  'platform.service_connections_service_site_key':
+    "CREATE UNIQUE INDEX service_connections_service_site_key ON platform.service_connections USING btree (service) WHERE ((scope)::text = 'site'::text)",
   // Storefront: at most one draft and one published version per page.
   'storefront.page_versions_one_draft_key':
     "CREATE UNIQUE INDEX page_versions_one_draft_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'draft'::text)",

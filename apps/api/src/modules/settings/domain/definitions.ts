@@ -1448,6 +1448,7 @@ export const ADMIN_ALERT_KINDS = [
   'commission-change',
   'law-rule-risk',
   'wallet-limit-changed',
+  'connection-changed',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 

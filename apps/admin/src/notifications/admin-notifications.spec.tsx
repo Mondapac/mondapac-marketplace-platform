@@ -575,6 +575,32 @@ describe('AdminNotifications email text notice', () => {
   });
 });
 
+describe('AdminNotifications connection notice', () => {
+  it('names the service and the change, and links nowhere', async () => {
+    const item = notice(NEW, {
+      kind: 'admin.connection-changed',
+      params: { service: 'abn-lookup', action: 'replaced' },
+    });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items: [item], next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const row = (await screen.findByText('ABN Lookup')).closest('li')!;
+    expect(row.textContent).toContain('The key of ABN Lookup was replaced');
+    expect(row.querySelector('a')).toBeNull();
+  });
+
+  it('shows the bell to an admin who may see the connections', () => {
+    expect(showsNoticeBell(['settings.connections.view'])).toBe(true);
+  });
+});
+
 describe('AdminNotifications commission notice', () => {
   it.each([
     [

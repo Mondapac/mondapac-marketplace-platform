@@ -14,6 +14,15 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'tax.second-admin-required': 409,
   'tax.second-admin-waiting': 409,
   'tax.second-admin-missing': 409,
+  // Connections (ADR-0080).
+  'settings.connection-not-found': 404,
+  'settings.connection-draft-not-found': 404,
+  'settings.connection-nothing-to-restore': 409,
+  'settings.connection-nothing-to-remove': 409,
+  'settings.connections-no-key-store': 409,
+  'settings.connection-high-risk': 409,
+  'settings.connection-shared-by-markets': 409,
+  'settings.connections-unavailable': 503,
   // Law and tax rules (ADR-0076).
   'tax.second-admin-no-step': 409,
   'settings.law-rule-not-found': 404,

@@ -1,0 +1,121 @@
+import type { MarketId } from '@mondapac/shared-kernel';
+import type { AppConfig } from '../config/app-config';
+
+/**
+ * Who shares a service's keys (ADR-0080 decision 4): `market`, each Market has its own; `site`, one
+ * set for every Market of this stack.
+ */
+export type ConnectionScope = 'site' | 'market';
+
+/**
+ * How a field is shown after it was saved: a `secret` and an `identifier` by its last four characters,
+ * a `password` not at all. None is ever answered whole.
+ */
+export type ConnectionFieldKind = 'secret' | 'identifier' | 'password';
+
+export interface ConnectionField {
+  readonly code: string;
+  readonly kind: ConnectionFieldKind;
+  /** The whole value; anchored, so nothing else gets in (no line break, no space). */
+  readonly pattern: RegExp;
+}
+
+export interface ConnectionFieldIssue {
+  /** The field's code. */
+  readonly path: string;
+  readonly code: string;
+}
+
+/** The values of one service, by field code. Holds secrets: never log, never return. */
+export type PlainConnectionValues = Readonly<Record<string, string>>;
+
+/**
+ * One outside service whose keys an admin may keep in the panel. Declared in code, one file per
+ * service in `services/`; a service that is not declared cannot be saved.
+ */
+export interface ConnectionService {
+  /** Lower case letters, digits and hyphens, at most 40; stored, so it never changes. */
+  readonly code: string;
+  readonly scope: ConnectionScope;
+  /** Every field is required: a service has a whole set of values or none. */
+  readonly fields: readonly ConnectionField[];
+  /** Rules between the fields (two secrets that must differ); the patterns are checked before. */
+  readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
+  /**
+   * Whether these values move real money, reach real people or read real buyers' data. Refused where
+   * the wrapping key is a file on the computer (ADR-0080 decision 3).
+   */
+  readonly highRisk: (values: PlainConnectionValues) => boolean;
+  /**
+   * What the server's environment holds for the Market, or null. Counts only until the panel has held
+   * the service once.
+   */
+  readonly serverValues: (config: AppConfig, marketId: MarketId) => PlainConnectionValues | null;
+}
+
+const SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/;
+const FIELD_CODE = /^[a-z][a-z0-9-]{0,39}$/;
+/** The longest value a field may have, whatever its pattern allows. */
+export const MAX_CONNECTION_VALUE = 4096;
+
+/** The declared services. Built once from code; a mistake in it stops the start. */
+export class ConnectionCatalogue {
+  readonly #services: ReadonlyMap<string, ConnectionService>;
+
+  constructor(services: readonly ConnectionService[]) {
+    const map = new Map<string, ConnectionService>();
+    for (const service of services) {
+      const fields = service.fields.map(({ code }) => code);
+      if (
+        !SERVICE_CODE.test(service.code) ||
+        map.has(service.code) ||
+        fields.length === 0 ||
+        new Set(fields).size !== fields.length ||
+        !fields.every((code) => FIELD_CODE.test(code))
+      ) {
+        throw new Error(`The connection "${service.code}" is not declared well`);
+      }
+      map.set(service.code, service);
+    }
+    this.#services = map;
+  }
+
+  list(): readonly ConnectionService[] {
+    return [...this.#services.values()];
+  }
+
+  find(code: unknown): ConnectionService | null {
+    return typeof code === 'string' ? (this.#services.get(code) ?? null) : null;
+  }
+}
+
+/** What is wrong with a whole set of values; codes and field names only, never a value. */
+export function connectionIssues(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+): readonly ConnectionFieldIssue[] {
+  const issues: ConnectionFieldIssue[] = [];
+  for (const { code, pattern } of service.fields) {
+    const value = Object.hasOwn(values, code) ? values[code]! : '';
+    if (value === '') issues.push({ path: code, code: 'required' });
+    else if (value.length > MAX_CONNECTION_VALUE) issues.push({ path: code, code: 'too-long' });
+    else if (!pattern.test(value)) issues.push({ path: code, code: 'format' });
+  }
+  return issues.length > 0 ? issues : (service.check?.(values) ?? []);
+}
+
+/** The shortest value whose last four characters say nothing useful about the rest. */
+const HINT_FROM = 12;
+
+/** What a panel may show of each value: its last four characters, or null. */
+export function connectionHints(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+): Readonly<Record<string, string | null>> {
+  return Object.fromEntries(
+    service.fields.map(({ code, kind }) => {
+      const value = values[code] ?? '';
+      return [code, kind === 'password' || value.length < HINT_FROM ? null : value.slice(-4)];
+    }),
+  );
+}

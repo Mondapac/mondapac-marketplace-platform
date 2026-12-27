@@ -115,6 +115,15 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         (SETTINGS_LOCKED_PAGES as readonly string[]).includes(values[2])
       );
     }
+    if (sql === LOCK_CONNECTION_TEXT) {
+      return (
+        values.length === 3 &&
+        values[0] === market.marketId &&
+        values[1] === market.tenantId &&
+        typeof values[2] === 'string' &&
+        CONNECTION_SERVICE_CODE.test(values[2])
+      );
+    }
     if (sql === BUYER_FIRST_WITH_SELLERS_TEXT) {
       return (
         values.length === 4 &&
@@ -267,6 +276,11 @@ export interface LockedServiceAreaSet {
 
 /** The answer of `settings.lock-page`: the lock is held until the unit ends. */
 export interface LockedSettingsPage {
+  readonly locked: true;
+}
+
+/** The answer of `settings.lock-connection`: the lock is held until the unit ends. */
+export interface LockedConnection {
   readonly locked: true;
 }
 
@@ -615,6 +629,15 @@ export interface NamedStatements {
   readonly 'settings.lock-page': {
     readonly params: { readonly page: SettingsLockedPage };
     readonly row: LockedSettingsPage;
+  };
+  /**
+   * Takes the exclusive transaction advisory lock of one outside service in the unit's Market and
+   * tenant (settings, ADR-0080), so its drafts and changes run one after the other. Always one row;
+   * released at COMMIT or ROLLBACK.
+   */
+  readonly 'settings.lock-connection': {
+    readonly params: { readonly service: string };
+    readonly row: LockedConnection;
   };
   /**
    * Takes the exclusive transaction advisory lock of one platform-category slug in the unit's
@@ -1291,6 +1314,43 @@ async function lockSettingsPage(
 }
 
 const LOCK_SETTINGS_PAGE_TEXT = lockSettingsPageStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
+/** The advisory-lock class of `settings.lock-connection`. */
+export const SETTINGS_CONNECTION_LOCK_CLASS = 1716;
+
+/** A service code, as in the CHECK of the connection tables. */
+const CONNECTION_SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/u;
+
+/** The statement of `settings.lock-connection`: Market, tenant, then the service. */
+export function lockConnectionStatement(market: MarketContext, service: string): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':' || ${service}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(SETTINGS_CONNECTION_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockConnection(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'settings.lock-connection'>,
+): Promise<LockedConnection[]> {
+  const name = 'settings.lock-connection';
+  if (typeof params.service !== 'string' || !CONNECTION_SERVICE_CODE.test(params.service)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockConnectionStatement(market, params.service))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_CONNECTION_TEXT = lockConnectionStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   '',
 ).sql;
@@ -2178,6 +2238,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'settings.lock-page'>,
+      );
+    case 'settings.lock-connection':
+      return await lockConnection(
+        runner,
+        market,
+        params as NamedStatementParams<'settings.lock-connection'>,
       );
     case 'shipping.lock-courier-invoices':
       return await lockCourierInvoices(

@@ -47,6 +47,12 @@ const ZOOM2U_KEY = '[A-Za-z0-9._~+/-]{20,500}';
 /** An access key of the ABN Lookup web services: the GUID the register emails after registration. */
 const ABR_GUID = '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}';
 
+/** A KMS key by its full ARN, never an alias. */
+const KMS_KEY_ARN =
+  /^arn:aws[a-z-]*:kms:[a-z]{2}(-[a-z]+)+-\d:\d{12}:key\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const KMS_KEY_ARN_MESSAGE =
+  'must be a KMS key ARN such as arn:aws:kms:ap-southeast-2:111122223333:key/<uuid> (not an alias)';
+
 /** An Australia Post API key or password: printable token characters, no colon (Basic auth). */
 const AUSPOST_SECRET = '[A-Za-z0-9._~+/-]{8,200}';
 /** An Australia Post account number (MyPost Business): letters and digits. */
@@ -183,13 +189,14 @@ const envSchema = z.object({
   // with an AWS KMS symmetric key, named by its full key ARN (never an alias), with the AWS
   // default credential chain only (an instance role; no key pair here).
   SUBJECT_KEY_WRAPPER: z.enum(['local', 'kms']).default('local'),
-  SUBJECT_KEY_KMS_KEY_ARN: z
-    .string()
-    .regex(
-      /^arn:aws[a-z-]*:kms:[a-z]{2}(-[a-z]+)+-\d:\d{12}:key\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-      'must be a KMS key ARN such as arn:aws:kms:ap-southeast-2:111122223333:key/<uuid> (not an alias)',
-    )
-    .optional(),
+  SUBJECT_KEY_KMS_KEY_ARN: z.string().regex(KMS_KEY_ARN, KMS_KEY_ARN_MESSAGE).optional(),
+  // The wrapping key of the keys an admin saves in Settings > Connections (ADR-0080). `none` (the
+  // default): the panel can save and read no key, and the server's own variables count as before,
+  // unless the database holds a connection, which is then off. `file`: a random key in a file outside
+  // the database, for a pilot on one computer only. `kms`: an AWS KMS key of its own.
+  CONNECTION_KEY_WRAPPER: z.enum(['none', 'file', 'kms']).default('none'),
+  CONNECTION_KEY_FILE: z.string().min(1).max(1024).optional(),
+  CONNECTION_KEY_KMS_KEY_ARN: z.string().regex(KMS_KEY_ARN, KMS_KEY_ARN_MESSAGE).optional(),
   // File storage pilot F12: the ClamAV daemon (clamd) that scans certificate files. Unset: no scan,
   // which is allowed only while CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED is false.
   CLAMD_HOST: z.string().min(1).max(255).optional(),
@@ -721,6 +728,11 @@ export interface AppConfig {
    */
   readonly keyWrapper: KeyWrapperConfig;
   /**
+   * The wrapping key of the keys saved in Settings > Connections (`CONNECTION_KEY_WRAPPER`, default
+   * `none`), read by `platform/connections/` alone.
+   */
+  readonly connectionKeyWrapper: ConnectionKeyWrapperConfig;
+  /**
    * The ClamAV daemon (`CLAMD_HOST`, `CLAMD_PORT`, `CLAMD_TIMEOUT_MS`), or null: then no scan runs.
    * Required when `certificationReviewerDocumentsEnabled` is true (checked at start-up).
    */
@@ -966,6 +978,12 @@ export type KeyWrapperConfig =
   | { readonly driver: 'local' }
   | { readonly driver: 'kms'; readonly keyArn: string; readonly region: string };
 
+/** The wrapping key of saved connections (`CONNECTION_KEY_WRAPPER`, ADR-0080). Holds no secret. */
+export type ConnectionKeyWrapperConfig =
+  | { readonly driver: 'none' }
+  | { readonly driver: 'file'; readonly path: string }
+  | { readonly driver: 'kms'; readonly keyArn: string; readonly region: string };
+
 /**
  * Variables that would make the KMS client use another identity than the instance role, or send
  * data keys to another endpoint (security review of PR 2011, S2). Refused with `kms`.
@@ -1015,6 +1033,50 @@ function keyWrapperSettings(
   }
   // The ARN's fourth field is the key's region; the client is pinned to it.
   return { config: { driver: 'kms', keyArn: arn, region: arn.split(':')[3] ?? '' }, issues: [] };
+}
+
+function connectionKeyWrapperSettings(
+  data: {
+    CONNECTION_KEY_WRAPPER: 'none' | 'file' | 'kms';
+    CONNECTION_KEY_FILE?: string | undefined;
+    CONNECTION_KEY_KMS_KEY_ARN?: string | undefined;
+    SUBJECT_KEY_KMS_KEY_ARN?: string | undefined;
+  },
+  env: Record<string, string | undefined>,
+): { config: ConnectionKeyWrapperConfig; issues: string[] } {
+  const driver = data.CONNECTION_KEY_WRAPPER;
+  const file = data.CONNECTION_KEY_FILE;
+  const arn = data.CONNECTION_KEY_KMS_KEY_ARN;
+  const issues: string[] = [];
+  if (driver !== 'file' && file !== undefined) {
+    issues.push('CONNECTION_KEY_FILE: only valid when CONNECTION_KEY_WRAPPER is file');
+  }
+  if (driver !== 'kms' && arn !== undefined) {
+    issues.push('CONNECTION_KEY_KMS_KEY_ARN: only valid when CONNECTION_KEY_WRAPPER is kms');
+  }
+  if (driver === 'file') {
+    if (file !== undefined) return { config: { driver, path: path.resolve(file) }, issues };
+    issues.push('CONNECTION_KEY_FILE: required when CONNECTION_KEY_WRAPPER is file');
+  }
+  if (driver === 'kms') {
+    if (arn === undefined) {
+      issues.push('CONNECTION_KEY_KMS_KEY_ARN: required when CONNECTION_KEY_WRAPPER is kms');
+    } else if (arn === data.SUBJECT_KEY_KMS_KEY_ARN) {
+      // One key for both would let a role that may open one kind open the other.
+      issues.push('CONNECTION_KEY_KMS_KEY_ARN: must differ from SUBJECT_KEY_KMS_KEY_ARN');
+    }
+    for (const name of KMS_REFUSED_AWS_VARIABLES) {
+      if (env[name] !== undefined) {
+        issues.push(
+          `${name}: must be unset when CONNECTION_KEY_WRAPPER is kms (the key service uses the instance role and the regional AWS endpoint only)`,
+        );
+      }
+    }
+    if (arn !== undefined && issues.length === 0) {
+      return { config: { driver, keyArn: arn, region: arn.split(':')[3] ?? '' }, issues };
+    }
+  }
+  return { config: { driver: 'none' }, issues };
 }
 
 /** The object store settings; an incomplete set is refused at start-up. Issues hold no secret. */
@@ -1491,6 +1553,10 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ? keyWrapperSettings(parsed.data, env)
     : { config: { driver: 'local' } as const, issues: [] };
   issues.push(...keyWrapper.issues);
+  const connectionKeyWrapper = parsed.success
+    ? connectionKeyWrapperSettings(parsed.data, env)
+    : { config: { driver: 'none' } as const, issues: [] };
+  issues.push(...connectionKeyWrapper.issues);
   if (
     parsed.success &&
     parsed.data.CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED === 'true' &&
@@ -1607,6 +1673,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     mailCatcherUrl: parsed.data.MAIL_CATCHER_URL ?? null,
     objectStore: objectStore.config,
     keyWrapper: Object.freeze(keyWrapper.config),
+    connectionKeyWrapper: Object.freeze(connectionKeyWrapper.config),
     malwareScanner:
       parsed.data.CLAMD_HOST === undefined
         ? null

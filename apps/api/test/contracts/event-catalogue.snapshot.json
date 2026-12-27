@@ -1928,6 +1928,14 @@
     }
   },
   {
+    "type": "settings.connection-changed.v1",
+    "aggregateType": "service-connection",
+    "fields": {
+      "service": "enumOf(abn-lookup)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked)"
+    }
+  },
+  {
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {

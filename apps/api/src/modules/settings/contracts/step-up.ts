@@ -93,6 +93,13 @@ export const SETTINGS_SIGN_IN_METHODS_STEP_UP = 'settings.sign-in-methods.change
 export const SETTINGS_TAX_CONTROL_STEP_UP = 'settings.tax-control.change';
 
 /**
+ * Every change of a connection (ADR-0080 decision 7): the code opens one stored draft, or one command
+ * for one service at one version, and is spent in the unit of the change, so no route carries
+ * `@RequiresStepUp`.
+ */
+export const SETTINGS_CONNECTIONS_STEP_UP = 'settings.connections.change';
+
+/**
  * Scheduling a change of a law and tax rule (ADR-0076): the code opens exactly the values, the start and
  * the version they follow, and is spent in the unit of the change.
  */
@@ -173,6 +180,14 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // The tax controls (tax section PR 1.1): every change, for its own proposal only.
   {
     key: SETTINGS_TAX_CONTROL_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  // Connections (ADR-0080): every change, for its own draft or command only.
+  {
+    key: SETTINGS_CONNECTIONS_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',
