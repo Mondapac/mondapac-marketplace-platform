@@ -20,6 +20,44 @@ model CommissionPayoutsSellerCommissionRate {
   @@schema("commission_payouts")
 }
 
+/// The Market's commission values as dated versions (ADR-0077): one row per value an admin decided. A
+/// setting without a row still has the Market file's value; its first row is a copy of that value
+/// (no start). The version in force is the uncancelled one with the latest start. CHECKs, a foreign
+/// key on (market_id, setting, supersedes_id), two partial unique indexes and a trigger are
+/// hand-written: a version is never edited or deleted, only cancelled before its start, and each
+/// version follows one that has started, so a setting has one change waiting at most.
+model CommissionPayoutsMarketCommissionVersion {
+  id           String    @id @db.Uuid
+  marketId     String    @map("market_id") @db.VarChar(8)
+  tenantId     String    @map("tenant_id")
+  /// `general-rate` or `exclusive-customer` (CHECK).
+  setting      String
+  /// `general-rate` only: 0 to 3000 basis points.
+  rateBps      Int?      @map("rate_bps")
+  /// `exclusive-customer` only, all three or none (none: no lower commission).
+  reductionBps Int?      @map("reduction_bps")
+  floorBps     Int?      @map("floor_bps")
+  months       Int?
+  /// Null on the first version of a setting only.
+  startsAt     DateTime? @map("starts_at") @db.Timestamptz(6)
+  /// The version this one follows; null on the first version only.
+  supersedesId String?   @map("supersedes_id") @db.Uuid
+  createdAt    DateTime  @map("created_at") @db.Timestamptz(6)
+  /// The admin account that scheduled it (a plain id, no foreign key), and why.
+  scheduledBy  String?   @map("scheduled_by") @db.Uuid
+  reason       String?
+  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy  String?   @map("cancelled_by") @db.Uuid
+  cancelReason String?   @map("cancel_reason")
+
+  follows   CommissionPayoutsMarketCommissionVersion?  @relation("MarketCommissionChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], map: "market_commission_versions_supersedes_fkey", onDelete: Restrict, onUpdate: Restrict)
+  followers CommissionPayoutsMarketCommissionVersion[] @relation("MarketCommissionChain")
+
+  @@unique([marketId, setting, id])
+  @@map("market_commission_versions")
+  @@schema("commission_payouts")
+}
+
 /// The seller ledger: one row per money fact of a seller. `sale` and `shipping` are credits and
 /// `commission` a debit; their reversals after a refund are the opposite: `refund-sale` and
 /// `refund-shipping` are debits, `refund-commission` a credit. `dispute-debit` is a debit and

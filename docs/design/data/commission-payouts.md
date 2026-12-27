@@ -357,6 +357,24 @@ DESC)`): one row per permit an admin gave; append-only for every role, the newes
 have more than one when the bank account or the limit changed before the approval, so the key is not the
 primary key. It holds the keyed hash of the bank account, never its number.
 
+### 3.15 `market_commission_versions` (ADR-0077; migration 20261225188900)
+One row per decision about a Market's commission value. Nothing here is in force by a status: the version with the latest start not after an instant holds at that instant.
+
+| Column | Meaning |
+|---|---|
+| `setting` | `general-rate` or `exclusive-customer`; a CHECK ties each to its own value columns |
+| `rate_bps` | general rate, 0 to 3000 |
+| `reduction_bps`, `floor_bps`, `months` | the exclusive rule: all three, or none (no lower commission) |
+| `starts_at`, `supersedes_id`, `scheduled_by`, `reason` | all four, or none in the first version (the Market file's value, copied by the first change) |
+| `cancelled_at`, `cancelled_by`, `cancel_reason` | all three, or none; only before the start |
+
+- Unique: one first version per Market and setting; one uncancelled follower per version (this index decides between two admins, so no lock row is needed). The foreign key of `supersedes_id` holds the Market and the setting.
+- Trigger `guard_market_commission_version`: an insert follows an uncancelled version that has started and starts at least a minute later; the only update is a cancellation at least a minute before the start; no delete, no truncate; `created_at` and `cancelled_at` lie between 5 minutes before and 1 minute after the database's now. It holds for the owner too and reads `clock_timestamp()`.
+- Constraint trigger `check_first_market_commission_version`, at commit: a first version has a follower (cancelled or not).
+- Grants: `SELECT`, `INSERT`, `UPDATE` of the three cancel columns.
+- Read: all uncancelled versions of a Market in one query, a handful of rows. The unique index on (`market_id`, `setting`, `id`) serves it.
+- The migration back is refused while a row exists.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |

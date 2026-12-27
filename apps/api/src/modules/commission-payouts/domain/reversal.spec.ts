@@ -101,9 +101,10 @@ describe('reverseLine', () => {
 describe.each([['AU'], ['ZZ']] as const)('reversal sums in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId);
-  const settings = new ConfigCommissionPolicy(markets).settings(market)!;
+  const policy = new ConfigCommissionPolicy(markets);
+  const settings = policy.settings(market)!;
   const inclusive = config.pricesIncludeTax;
-  const rateBps = settings.defaultRateBps;
+  const rateBps = policy.firstValues(market)!.generalRateBps;
 
   it('reads the Market fixture the case is meant for', () => {
     expect(settings.currency).toBe(code === 'AU' ? 'AUD' : 'JPY');

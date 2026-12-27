@@ -24,7 +24,9 @@ import {
   type PromotionsReferralFacade,
 } from '../../promotions';
 import {
+  COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
   COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+  type CommissionPayoutsGeneralRateFacade,
   COMMISSION_PAYOUTS_REWARDS_FACADE,
   type CommissionPayoutsReleasedSalesFacade,
   type CommissionPayoutsRewardsFacade,
@@ -73,6 +75,10 @@ import {
   type ReferralSales,
   type ReferralShops,
 } from '../application/ports/referral-facts';
+import {
+  GENERAL_COMMISSION,
+  type GeneralCommission,
+} from '../application/ports/general-commission';
 import { REFERRAL_REWARDS, type ReferralRewards } from '../application/ports/referral-rewards';
 import {
   REFERRAL_CODES,
@@ -238,6 +244,16 @@ export const marketingProviders: readonly FactoryProvider[] = [
     inject: [COMMISSION_PAYOUTS_REWARDS_FACADE],
     useFactory: (rewards: CommissionPayoutsRewardsFacade): ReferralRewards =>
       new FacadeReferralRewards(rewards),
+  },
+  {
+    provide: GENERAL_COMMISSION,
+    inject: [COMMISSION_PAYOUTS_GENERAL_RATE_FACADE],
+    useFactory: (commission: CommissionPayoutsGeneralRateFacade): GeneralCommission => ({
+      rateBps: async (context) => {
+        const read = await commission.generalRateBps(context);
+        return read.ok ? read.value : null;
+      },
+    }),
   },
   { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
 ];

@@ -449,6 +449,11 @@
   { "name": "commission-payouts.stale-reward-holds", "rule": "system" },
   { "name": "commission-payouts.sync-dispute", "rule": "system" },
   {
+    "name": "commission-payouts.view-general-commission-rate",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "commission-payouts.view-next-payout",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
