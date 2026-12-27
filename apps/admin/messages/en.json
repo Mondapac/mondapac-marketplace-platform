@@ -1,6 +1,7 @@
 {
   "inbox-badges": {
     "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}",
+    "disputes": "{waiting, plural, one {# dispute} other {# disputes}} due within 24 hours{overdue, plural, =0 {} other {, # of them overdue}}",
     "queues": "{count, plural, one {# queue needs} other {# queues need}} action"
   },
   "panel": {
@@ -2103,7 +2104,7 @@
       },
       "payments": {
         "failed-webhooks": "Payment events not applied",
-        "restricted-accounts": "Payout accounts restricted"
+        "restricted-accounts": "Seller accounts restricted"
       },
       "sellers": {
         "applications": "Seller applications",
@@ -3422,7 +3423,7 @@
           "invoices": "Invoices",
           "shipments": "Shipments",
           "delivery-costs": "Deliveries",
-          "payout-account": "Payout account"
+          "payout-account": "Seller account"
         }
       }
     },
@@ -15257,7 +15258,7 @@
       "title": "Seller accounts",
       "no-access": "You don't have access to seller accounts.",
       "no-access-title": "You don't have access to this page",
-      "not-found": "We couldn't find a connected account for this seller.",
+      "not-found": "We couldn't find an account for this seller.",
       "not-found-title": "Account not found",
       "back-home": "Back to dashboard",
       "tabs": "Seller accounts by status",
@@ -15287,7 +15288,7 @@
       "past-due": "Past due",
       "loading": "Loading seller accounts…",
       "error": {
-        "unavailable": "We couldn't load the connected accounts. Try again."
+        "unavailable": "We couldn't load the seller accounts. Try again."
       },
       "field": {
         "past-due": "Past due",
@@ -15301,12 +15302,12 @@
         "unknown": "Change"
       },
       "detail": {
-        "page-title": "Connected account",
+        "page-title": "Seller account",
         "title": "Account",
         "changes": "Change history",
         "no-changes": "No changes recorded.",
         "past-due": "Stripe is waiting for details that were due already. Payouts may stop until the seller adds them.",
-        "back": "Back to connected accounts",
+        "back": "Back to seller accounts",
         "past-due-title": "Requirements past due"
       },
       "list": {
@@ -19223,22 +19224,22 @@
       "voided-hold": "Cancelled because a hold was placed.",
       "voided-amount-changed": "Cancelled because the amount changed.",
       "voided-access": "Cancelled because the seller can no longer be paid.",
-      "voided-account-not-ready": "Cancelled because the payout account was not ready.",
+      "voided-account-not-ready": "Cancelled because the seller account was not ready.",
       "voided-second-factor": "Cancelled because the owner's second step could not be confirmed.",
       "voided-limit-changed": "Cancelled because the limit per transfer changed. It is planned again.",
-      "voided-account-changed": "Cancelled because the payout account changed after the approval.",
+      "voided-account-changed": "Cancelled because the seller account changed after the approval.",
       "voided-split-stopped": "Cancelled because an earlier part was not sent. What is left is planned again.",
       "refused": "Refused by payments ({code})."
     },
     "account": {
-      "title": "Payout account and limits",
-      "readiness": "Payout account",
+      "title": "Seller account and limits",
+      "readiness": "Seller account",
       "ready": "Ready",
       "not-ready": "Not ready",
       "unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
       "bank-changed-none": "No change on record",
-      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
+      "bank-changed-unknown": "Not available. You may not have access to seller accounts.",
       "per-transfer": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level"
@@ -19277,13 +19278,13 @@
       "why": "Why it waits",
       "why-first-payout": "This is the seller's first payout",
       "why-terms": "The seller's terms ask for approval",
-      "account": "Payout account",
+      "account": "Seller account",
       "account-ready": "Ready",
       "account-not-ready": "Not ready",
       "account-unknown": "Not checked yet",
       "bank-changed": "Bank account last changed",
       "bank-changed-none": "No change on record",
-      "bank-changed-unknown": "Not available. You may not have access to payout accounts.",
+      "bank-changed-unknown": "Not available. You may not have access to seller accounts.",
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
       "transfer": "Transfer",
@@ -19292,7 +19293,7 @@
       "limit": "Limit per transfer",
       "today": "Sent today",
       "today-value": "{total} of {level} alert level",
-      "not-ready": "The seller's payout account is not ready, so this payout cannot be sent. It cannot be approved now.",
+      "not-ready": "The seller account is not ready, so this payout cannot be sent. It cannot be approved now.",
       "above-limit": "This transfer is above the limit of {limit} per transfer. It is planned again in parts within minutes, then you can approve it.",
       "above-limit-parts": "{count, plural, one {One seller order is worth more than the limit of {limit} per transfer. An order is never split, so its part goes in one transfer above the limit. Check that order before you approve.} other {# seller orders are each worth more than the limit of {limit} per transfer. An order is never split, so each of these parts goes in one transfer above the limit. Check those orders before you approve.}}",
       "reason": {
@@ -19317,7 +19318,7 @@
         "not-found": "This payout no longer exists.",
         "reason-required": "A part is above the limit. Close and review again.",
         "above-limit-denied": "You may not send a transfer above the limit. Ask an admin who has that permission.",
-        "account-not-ready": "The seller's payout account is not ready, so this payout cannot be approved now.",
+        "account-not-ready": "The seller account is not ready, so this payout cannot be approved now.",
         "denied": "You cannot approve payouts. Your account may lack permission, or you may be acting as a seller.",
         "session": "Your session expired. Reload the page and try again.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -30500,7 +30501,7 @@
       },
       "rule": {
         "admin-sign-in-after-failures": "Admin signed in after repeated failed attempts",
-        "payout-account-changes-burst": "Several seller payout accounts changed within an hour",
+        "payout-account-changes-burst": "Bank details changed on several seller accounts within an hour",
         "sign-in-failures-account": "Many failed sign-ins on one account",
         "sign-in-failures-ip": "Many failed sign-ins from one address",
         "admin-second-factor-failures": "Repeated wrong admin second-factor codes",
@@ -32819,7 +32820,7 @@
             "href": "/sellers/without-owner"
           },
           {
-            "label": "Payout accounts",
+            "label": "Seller accounts",
             "href": "/payout-accounts"
           }
         ]
@@ -32843,7 +32844,7 @@
             "href": "/sellers/without-owner"
           },
           {
-            "label": "Payout accounts",
+            "label": "Seller accounts",
             "href": "/payout-accounts"
           }
         ]
@@ -32865,7 +32866,7 @@
             "href": "/sellers/without-owner"
           },
           {
-            "label": "Payout accounts",
+            "label": "Seller accounts",
             "href": "/payout-accounts"
           }
         ]
@@ -33268,7 +33269,7 @@
       },
       "payout-accounts": {
         "title": "Seller accounts",
-        "about": "The Stripe payout accounts of the sellers. Read only.",
+        "about": "The Stripe accounts we pay the sellers through. Read only.",
         "good": ["Bank details live on Stripe; Mondapac never sees them."],
         "related": [
           {

@@ -1,6 +1,7 @@
 import { defineEvent, eventField, POPULATIONS } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 import { CODE_CAP_LEVELS } from '../email-sign-in-code';
+import { PAGE_LANGUAGES } from '../page-language';
 
 /**
  * The populations the `v1` account events name, frozen as they were published (event catalogue:
@@ -58,6 +59,20 @@ export const SignUpRepeated = defineEvent({
   },
 });
 
+/**
+ * The `verified-notice` of {@link SignUpRepeated} for a sign-up that named the language of its page
+ * (email texts plan PR 1.4): the mail is written in it. Recorded in the place of `v1`, never beside it.
+ */
+export const SignUpRepeatedV2 = defineEvent({
+  type: 'identity.sign-up-repeated.v2',
+  aggregateType: 'account',
+  payload: {
+    accountId: eventField.id(),
+    cause: eventField.enumOf(['verified-notice'] as const),
+    language: eventField.enumOf(PAGE_LANGUAGES),
+  },
+});
+
 /** The purposes of a one-time link (identity design 3.7; data design 3.7). */
 export const LINK_PURPOSES = [
   'verify-email',
@@ -85,6 +100,21 @@ export const OneTimeLinkRequested = defineEvent({
 });
 
 /**
+ * {@link OneTimeLinkRequested} with the language the mail is asked in (email texts plan PR 1.4): the
+ * page's, for a visitor. Recorded in the place of `v1`, never beside it.
+ */
+export const OneTimeLinkRequestedV2 = defineEvent({
+  type: 'identity.one-time-link-requested.v2',
+  aggregateType: 'one-time-link',
+  payload: {
+    linkId: eventField.id(),
+    accountId: eventField.id(),
+    purpose: eventField.enumOf(LINK_PURPOSES),
+    language: eventField.enumOf(PAGE_LANGUAGES),
+  },
+});
+
+/**
  * A sign-in code was requested for an address (buyer sign-in phase 1). Ids only: the address and
  * the code never reach an event. Recorded only when the mail counters let the code go; the mail
  * handler mints the code, mails it and stores its keyed hash. Nothing in it tells whether the
@@ -94,6 +124,17 @@ export const EmailSignInCodeRequested = defineEvent({
   type: 'identity.email-sign-in-code-requested.v1',
   aggregateType: 'email-sign-in-code',
   payload: { codeId: eventField.id() },
+});
+
+/**
+ * {@link EmailSignInCodeRequested} from a page that named its language (email texts plan PR 1.4).
+ * Recorded in the place of `v1`, never beside it. The language is the page's, so it tells no more of
+ * an account than `v1` does.
+ */
+export const EmailSignInCodeRequestedV2 = defineEvent({
+  type: 'identity.email-sign-in-code-requested.v2',
+  aggregateType: 'email-sign-in-code',
+  payload: { codeId: eventField.id(), language: eventField.enumOf(PAGE_LANGUAGES) },
 });
 
 /**
@@ -609,4 +650,8 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   InvitationIssuedV2,
   InvitationAcceptedV2,
   InvitationRevokedV2,
+  // Email texts plan PR 1.4: the mail of a visitor in the language of the page.
+  SignUpRepeatedV2,
+  OneTimeLinkRequestedV2,
+  EmailSignInCodeRequestedV2,
 ];

@@ -896,6 +896,9 @@ seller of the Market:
 The Shipments menu item (Sales) shows the sum of the three as its badge, read with the Inbox
 badges from the same work-queue answer (`inbox-badges.ts`), critical when any is overdue.
 
+Payouts, Disputes and Store credit (Accounting) show their own queue the same way, with no read of their own:
+`commission-payouts.payouts-to-approve`, `commission-payouts.disputes-due` and `wallet.credit-requests` (accounting PR 0.3).
+
 ## Reviews moderation queues (reviews v2 phase 7, PR 2, 7 Dec 2026)
 
 Two admin work-queue rows, both level `today`, key `reviews.moderation.queue` (platform admins

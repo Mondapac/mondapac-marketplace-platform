@@ -13,6 +13,10 @@ import {
   CONTENT_LANGUAGES,
   type ContentLanguages,
 } from '../../platform/languages/content-languages';
+import {
+  MAIL_TRANSLATIONS,
+  type MailTranslations,
+} from '../../platform/languages/mail-translations';
 import { MARKET_LANGUAGES } from '../../platform/languages/market-languages';
 import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/market-locales';
 import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
@@ -109,7 +113,7 @@ import { RemoveLanguage } from './application/use-cases/remove-language.use-case
 import { TurnOffLanguage } from './application/use-cases/turn-off-language.use-case';
 import { ViewLanguageHistory } from './application/use-cases/view-language-history.use-case';
 import { ViewMarketLanguages } from './application/use-cases/view-market-languages.use-case';
-import { LANGUAGES_FACADE } from './contracts/languages.facade';
+import { LANGUAGES_FACADE, type LanguagesFacade } from './contracts/languages.facade';
 import { LANGUAGES_PERMISSIONS } from './contracts/permissions';
 import { LANGUAGES_STEP_UP_ACTIONS } from './contracts/step-up';
 import { LANGUAGES_AUDIT_ACTIONS } from './domain/audit';
@@ -467,6 +471,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {
+      // The mails of identity, which imports no module (email texts plan PR 1.4).
+      provide: MAIL_TRANSLATIONS,
+      inject: [LANGUAGES_FACADE],
+      useFactory: (facade: LanguagesFacade): MailTranslations => ({
+        textsIn: (context, language) => facade.translationCatalogue(context, language),
+      }),
+    },
+    {
       // What a panel offers its users (ADR-0068 decision 4), for identity, which imports no module.
       provide: PANEL_LANGUAGES,
       inject: [ReadPanelLanguages],
@@ -532,6 +544,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     LANGUAGES_FACADE,
     MARKET_LANGUAGES,
+    MAIL_TRANSLATIONS,
     PANEL_LANGUAGES,
     CONTENT_LANGUAGES,
     MARKET_LOCALES,

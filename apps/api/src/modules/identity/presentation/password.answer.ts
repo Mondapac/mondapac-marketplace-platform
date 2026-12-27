@@ -19,6 +19,7 @@ import type {
   PasswordChangedInSession,
   PasswordResetAccepted,
 } from './password.dto';
+import { splitPageLanguage } from './page-language.request';
 
 /** The populations with a reset and a change (slice 4; admins from slice 7b). */
 type SignInPopulation = RequestPasswordResetInput['population'];
@@ -48,7 +49,10 @@ const notJson = (request: Request): HttpException | null =>
     ? fail(415, 'request.body-unsupported')
     : null;
 
-/** `POST <population>/password-reset-email`: one answer for every address (AC 21). */
+/**
+ * `POST <population>/password-reset-email`: one answer for every address (AC 21). Only a customer's
+ * request may name the language of its page: the mails of the panels are in the Market's language.
+ */
 export async function answerPasswordResetEmail(
   context: CallContext,
   request: Request,
@@ -58,7 +62,12 @@ export async function answerPasswordResetEmail(
 ): Promise<PasswordResetAccepted | HttpException> {
   const refused = notJson(request);
   if (refused !== null) return refused;
-  const input = parseStringFields(body, ['email'] as const);
+  const page =
+    population === 'customer'
+      ? splitPageLanguage(body)
+      : ({ ok: true, rest: body, language: null } as const);
+  if (!page.ok) return fail(400, 'validation.failed', { fields: page.fields });
+  const input = parseStringFields(page.rest, ['email'] as const);
   if (Array.isArray(input)) return fail(400, 'validation.failed', { fields: input });
   // The origin of the mail counter, from the resolved client address (ADR-0037; never a
   // forwarded header, Hassan I4).
@@ -69,6 +78,7 @@ export async function answerPasswordResetEmail(
     population,
     email: (input as Readonly<Record<'email', string>>).email,
     origin,
+    language: page.language,
   });
   if (result.ok) return result.value;
   const error = result.error;

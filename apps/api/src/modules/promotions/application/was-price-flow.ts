@@ -1,4 +1,4 @@
-import { ok } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money } from '@mondapac/shared-kernel';
 import { daysOnSaleAtMost, wasPriceEligible, type SaleRun } from '../domain/was-price';
 import type { PricedUnit } from './ports/price-history';
@@ -42,7 +42,7 @@ export async function soldLongEnoughAt(
       })),
       rule.windowDays,
     );
-    const open = (index: number) => wasPriceEligible(days[index] ?? null, rule);
+    const open = (index: number) => wasPriceEligible(days[index]?.days ?? null, rule);
     const sellerIds = [
       ...new Set(questions.filter((_, index) => open(index)).map(({ unit }) => unit.sellerId)),
     ].sort();
@@ -68,7 +68,10 @@ export async function soldLongEnoughAt(
     return questions.map(({ unit }, index) => {
       const runs = sales.value.get(unit.sellerId);
       if (!open(index) || runs === undefined || runs.length > MAX_SALE_RUNS) return false;
-      return wasPriceEligible(days[index]! - daysOnSaleAtMost(runs, unit, from, to), rule);
+      const { days: atPrice, since } = days[index]!;
+      // A sale before buyers could see the unit took no day that was counted.
+      const start = Temporal.Instant.compare(since, from) > 0 ? since : from;
+      return wasPriceEligible(atPrice - daysOnSaleAtMost(runs, unit, start, to), rule);
     });
   } catch {
     return no;

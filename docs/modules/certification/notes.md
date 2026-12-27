@@ -579,3 +579,17 @@ older API leaves the card out.
 `certification.list-certificates-ending` counts the approved seller certificates that end in a window, one item per
 Market day (a certificate ends in its seller's zone, so one day can hold several instants). Counts only. See
 docs/modules/dashboard/notes.md, "Money to sellers and Next 7 days".
+
+## The certificates of a purged application (seller sign-up, 2026-12-26)
+
+- **What.** A waiting seller can prepare certificates and ask for issuers. When `sellers` purges its application,
+  `certification.purge-seller-certificates` deletes the certificates with every submission and review row, the
+  requests, and the files of both. Design: data design 10.4. An open request leaves the admin queue with it.
+- **It keeps an applicant.** Work on a certificate or a request, and an admin's answer to it, counts as work on the
+  application. A certificate that waits, was sent back or was declined does not keep the seller for ever.
+- **Never** for a seller with a certificate that was ever approved: the use case answers `beyond-draft` and logs an
+  error for a person, and the database refuses as well.
+- **For new tables.** A table that names a seller, a certificate or a submission joins `PrismaSellerDraftCertificates.purge`, or
+  10.4 says why it stays.
+- **Off** while no Market has `sellers.applicationRetention`. Migration `20261225189600` first, then every API and
+  worker node, before a Market gets a period.

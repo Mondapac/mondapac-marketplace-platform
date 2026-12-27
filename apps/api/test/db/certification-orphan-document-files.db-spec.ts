@@ -22,7 +22,7 @@ import { testDatabaseUrl } from './test-database';
 // The certificate file sweep's query (file storage pilot F6c) on PostgreSQL, for both Market
 // fixtures. It is the only Market-isolation control of the sweep: a key comes back only when no
 // uploaded-document row of this Market names it AND its subject is a seller with a certificate in
-// this Market or this Market's platform subject. Another Market's files, even in a shared store,
+// this Market, a seller purged here or this Market's platform subject. Another Market's files, even in a shared store,
 // never come back.
 
 const ENVELOPE = `v1.${'A'.repeat(48)}`;
@@ -178,6 +178,21 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
     const seller = await sellerWithDocument();
     const orphan = keyOf(seller.sellerId, uuid7());
     expect(await ask([seller.documentKey, orphan])).toEqual([orphan]);
+  });
+
+  it('returns the key a purge left behind, of a seller purged in this Market only', async () => {
+    const purgedIn = async (m: typeof market) => {
+      const sellerId = uuid7();
+      await insert('purged_sellers', {
+        seller_id: sellerId,
+        ...base(m),
+        purged_at: '2019-01-01T00:00:00Z',
+        cause_event_id: uuid7(),
+      });
+      return keyOf(sellerId, uuid7());
+    };
+    const mine = await purgedIn(market);
+    expect(await ask([mine, await purgedIn(other)])).toEqual([mine]);
   });
 
   it('never returns a key of a seller of another Market, or of an unknown subject', async () => {

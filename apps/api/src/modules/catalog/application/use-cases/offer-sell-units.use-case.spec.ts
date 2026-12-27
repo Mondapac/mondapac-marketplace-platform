@@ -114,6 +114,7 @@ describe.each(TEST_MARKETS)('offerSellUnits in market %s', (code) => {
                 state: 'published' as const,
                 selling: true,
                 variantSku: null,
+                publishedSince: null,
               },
             ],
           },

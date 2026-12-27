@@ -1,4 +1,4 @@
-import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { intlLocale, type MarketContext, type Temporal } from '@mondapac/shared-kernel';
 import type { LocaleCatalogues } from '../../../../platform/i18n/locale-catalogues';
 import { fingerprintOf } from '@mondapac/translation-kit';
 import { composeInForce } from '../../../../platform/mail/texts/compose-in-force';
@@ -7,6 +7,7 @@ import {
   keepsSlots,
   mailKey,
   partKey,
+  type FollowedTexts,
   type PartTexts,
 } from '../../../../platform/mail/texts/compose-mail';
 import { EDITABLE_MAIL_IDS } from '../../../../platform/mail/texts/edited-text';
@@ -21,12 +22,13 @@ import {
   type MailTextsReader,
 } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
-import { marketIntlLocale } from '../../../../platform/market-config/market-config';
+import type { MailTranslations } from '../../../../platform/languages/mail-translations';
 import {
   type ComposedMail,
   type IdentityMail,
   type IdentityMailComposer,
   type IdentityMailFamily,
+  type MailReader,
 } from '../../application/ports/identity-mails';
 
 /** The keys of the texts that several mails share: every `identity` catalogue holds them. */
@@ -123,8 +125,10 @@ export class MailPartSlotsError extends Error {
 
 /**
  * {@link IdentityMailComposer} from the typed parts of each mail (docs/modules/notifications/mail-texts.md)
- * and, in a Market with another default language, from `identity`'s translation catalogue (identity
- * design 9, INTL-11; `config/locales/<locale>/identity.json`). Named placeholders and no ICU. Plain text:
+ * and their translations: for a customer the approved texts of the reader's language (email texts plan
+ * PR 1.4), and in a Market with another default language `identity`'s translation catalogue (identity
+ * design 9, INTL-11; `config/locales/<locale>/identity.json`). A mail is in one language as a whole,
+ * its dates and durations too. Named placeholders and no ICU. Plain text:
  * no markup is produced here (the mail transport lays the text out and escapes it in HTML), and the only
  * values filled in are the URL, which code built, the code, the masked address, the duration and the
  * time, which `Intl` formats, and (slice 9) the reason of a rejection or a suspension, which the domain
@@ -139,6 +143,7 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     private readonly markets: MarketRegistry,
     catalogues: LocaleCatalogues,
     private readonly mailTexts: MailTextsReader,
+    private readonly translations: MailTranslations,
   ) {
     for (const marketId of markets.hostedMarketIds()) {
       const locale = markets.get(marketId).defaultLocale;
@@ -164,9 +169,11 @@ export class CatalogueMailComposer implements IdentityMailComposer {
     }
   }
 
-  async compose(market: MarketContext, mail: IdentityMail): Promise<ComposedMail> {
-    // Dates and numbers are formatted with the Market's region tag (ADR-0057 decision 3).
-    const locale = marketIntlLocale(this.markets.get(market.marketId));
+  async compose(
+    market: MarketContext,
+    mail: IdentityMail,
+    reader?: MailReader,
+  ): Promise<ComposedMail> {
     const id = mailWithParts(`identity.mail.${mail.template}.${mail.population}`);
     if (id === null) {
       throw new Error(
@@ -174,7 +181,65 @@ export class CatalogueMailComposer implements IdentityMailComposer {
       );
     }
     const stateId = stateOf(mail);
-    const values = this.valuesOf(market, locale, mail);
+    // The words an admin put in force, or the default ones (ADR-0075). A mail nobody can edit does not
+    // wait for the store: a sign-in code is asked for by somebody who waits, and the security mails of
+    // admins never read an edited text.
+    const edited = EDITABLE_MAIL_IDS.includes(id)
+      ? await this.mailTexts.inForce(market)
+      : NO_EDITED_TEXTS;
+    const { code: country, defaultLocale } = this.markets.get(market.marketId);
+    const write = (language: string, translated?: FollowedTexts) => {
+      // Dates and numbers are formatted with the Market's region (ADR-0057 decision 3).
+      const values = this.valuesOf(market, intlLocale(language, country), mail);
+      this.requireValues(id, stateId, values);
+      const composed = composeInForce(id, stateId, values, translated, edited);
+      return { language, composed };
+    };
+    const theirs = await this.readersTexts(mail, reader, defaultLocale);
+    let written = theirs === null ? null : write(theirs.language, theirs.texts);
+    if (written?.composed.translated !== true && defaultLocale !== CODE_LANGUAGE) {
+      written = write(defaultLocale, {
+        messages: this.catalogueOf(market.marketId),
+        follows: CATALOGUE_FOLLOWS,
+      });
+    }
+    // A text that is not translated from exactly these words leaves the whole mail in English.
+    if (written?.composed.translated !== true) written = write(CODE_LANGUAGE);
+    const { language, composed } = written;
+    // A subject is shown in notifications and lists.
+    if ('code' in mail && composed.subject.includes(mail.code)) {
+      throw new Error('a code mail puts the code in its subject');
+    }
+    const { subject, text, document } = composed;
+    return {
+      mail: id,
+      subject,
+      text,
+      document,
+      family: composed.family as IdentityMailFamily,
+      ...(language === defaultLocale ? {} : { language }),
+    };
+  }
+
+  /** The approved texts of the language a customer reads, when it is not the Market's own. */
+  private async readersTexts(
+    mail: IdentityMail,
+    reader: MailReader | undefined,
+    defaultLocale: string,
+  ): Promise<{ readonly language: string; readonly texts: FollowedTexts } | null> {
+    const language = reader?.language ?? null;
+    if (reader === undefined || language === null || language === defaultLocale) return null;
+    if (mail.population !== 'customer') return null;
+    const texts = await this.translations.textsIn(reader.context, language);
+    return texts === null ? null : { language, texts };
+  }
+
+  /** Throws when a part that must be shown has no value: no mail goes out with a hole in it. */
+  private requireValues(
+    id: MailWithPartsId,
+    stateId: string | null,
+    values: Readonly<Record<string, string>>,
+  ): void {
     for (const part of mailTextsOf(id, stateId)?.parts ?? []) {
       const needed = isValuePart(part) ? [part.value] : (part.slots?.required ?? []);
       const without = needed.filter((slot) => !Object.hasOwn(values, slot) || !values[slot]);
@@ -182,25 +247,6 @@ export class CatalogueMailComposer implements IdentityMailComposer {
         throw new Error(`mail placeholder {${without.join('}, {')}} has no value`);
       }
     }
-    const { defaultLocale } = this.markets.get(market.marketId);
-    // The words an admin put in force, or the default ones in the Market's language (ADR-0075).
-    const composed = composeInForce(
-      id,
-      stateId,
-      values,
-      defaultLocale === CODE_LANGUAGE
-        ? undefined
-        : { messages: this.catalogueOf(market.marketId), follows: CATALOGUE_FOLLOWS },
-      // A mail nobody can edit does not wait for the store: a sign-in code is asked for by somebody who
-      // waits, and the security mails of admins never read an edited text.
-      EDITABLE_MAIL_IDS.includes(id) ? await this.mailTexts.inForce(market) : NO_EDITED_TEXTS,
-    );
-    // A subject is shown in notifications and lists.
-    if ('code' in mail && composed.subject.includes(mail.code)) {
-      throw new Error('a code mail puts the code in its subject');
-    }
-    const { subject, text, document } = composed;
-    return { mail: id, subject, text, document, family: composed.family as IdentityMailFamily };
   }
 
   /** What the texts of a mail may be filled with. */
