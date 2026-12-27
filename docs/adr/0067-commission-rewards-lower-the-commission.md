@@ -4,8 +4,8 @@
 (build) for all its phases on 2026-12-24. Reviewed as a specification by Ali, Mojtaba, Hassan and
 Mohammad before the build, and on the pull request that carries this text.
 **Amends:** ADR-0007 decision 8 (what the platform's commission on a line is).
-**Amended by:** ADR-0073 (2026-12-25; decision 7: the key becomes the adviser topic `commission`; until every
-reader has moved, both are needed)
+**Amended by:** ADR-0073 (2026-12-25; decision 7: the key is the adviser topic `commission`, alone since
+27 December 2026: `promotions.gstRulingConfirmed` is gone)
 **Relates to:** ADR-0065 (who brought whom, and the direction of the dependencies), ADR-0018, ADR-0024.
 
 ## Context

@@ -37,7 +37,17 @@ CREATE TABLE "platform"."service_connection_values" (
     "erased_at" TIMESTAMPTZ(6),
 
     CONSTRAINT "service_connection_values_pkey" PRIMARY KEY ("market_id","id")
+)
+-- An erased or replaced row version still holds the old sealed values until a vacuum: clean up after
+-- the first one. The tables are tiny, so this costs nothing.
+WITH (
+  autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 1,
+  toast.autovacuum_vacuum_scale_factor = 0, toast.autovacuum_vacuum_threshold = 1
 );
+
+-- What the pointers below refer to, so that a pointer never names another service's set.
+CREATE UNIQUE INDEX "service_connection_values_market_id_service_id_key"
+  ON "platform"."service_connection_values" ("market_id", "service", "id");
 
 ALTER TABLE "platform"."service_connection_values"
   ADD CONSTRAINT "service_connection_values_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
@@ -46,24 +56,24 @@ ALTER TABLE "platform"."service_connection_values"
   ADD CONSTRAINT "service_connection_values_seen_version_check" CHECK ("seen_version" >= 0),
   ADD CONSTRAINT "service_connection_values_wrapped_key_check" CHECK (
     "wrapped_key" IS NULL OR char_length("wrapped_key") BETWEEN 1 AND 1024),
-  ADD CONSTRAINT "service_connection_values_sealed_check" CHECK (
+  ADD CONSTRAINT "service_connection_values_sealed_fields_check" CHECK (
     "sealed_fields" IS NULL
     OR (jsonb_typeof("sealed_fields") = 'object' AND pg_column_size("sealed_fields") <= 65536)),
   ADD CONSTRAINT "service_connection_values_hints_check" CHECK (
     jsonb_typeof("hints") = 'object' AND pg_column_size("hints") <= 2048),
   -- Erased means that nothing is left to decrypt, and nothing else does.
-  ADD CONSTRAINT "service_connection_values_erased_check" CHECK (
+  ADD CONSTRAINT "service_connection_values_erased_at_check" CHECK (
     ("erased_at" IS NULL) = ("wrapped_key" IS NOT NULL)
     AND ("wrapped_key" IS NULL) = ("wrapping_key_id" IS NULL)
     AND ("wrapped_key" IS NULL) = ("sealed_fields" IS NULL)),
   -- A draft always ends.
-  ADD CONSTRAINT "service_connection_values_draft_check" CHECK (
+  ADD CONSTRAINT "service_connection_values_expires_at_check" CHECK (
     "applied_at" IS NOT NULL OR "expires_at" IS NOT NULL);
 
 -- What the hourly clean-up looks for.
-CREATE INDEX "service_connection_values_expiry_idx" ON "platform"."service_connection_values"
+CREATE INDEX "service_connection_values_market_id_expires_at_idx" ON "platform"."service_connection_values"
   ("market_id", "expires_at") WHERE "erased_at" IS NULL AND "expires_at" IS NOT NULL;
-CREATE INDEX "service_connection_values_service_idx" ON "platform"."service_connection_values"
+CREATE INDEX "service_connection_values_market_id_service_idx" ON "platform"."service_connection_values"
   ("market_id", "service") WHERE "erased_at" IS NULL;
 
 -- 2. Connections.
@@ -83,8 +93,9 @@ CREATE TABLE "platform"."service_connections" (
     CONSTRAINT "service_connections_pkey" PRIMARY KEY ("market_id","service")
 );
 
--- One row in the whole database for a service that every Market shares.
-CREATE UNIQUE INDEX "service_connections_site_key" ON "platform"."service_connections"
+-- At most one row in the whole database for a service that every Market shares. It sees only `site`
+-- rows; the scope of a service comes from the code and never changes (trigger).
+CREATE UNIQUE INDEX "service_connections_service_site_key" ON "platform"."service_connections"
   ("service") WHERE "scope" = 'site';
 
 ALTER TABLE "platform"."service_connections"
@@ -93,20 +104,20 @@ ALTER TABLE "platform"."service_connections"
   ADD CONSTRAINT "service_connections_service_check" CHECK ("service" ~ '^[a-z][a-z0-9-]{1,39}$'),
   ADD CONSTRAINT "service_connections_scope_check" CHECK ("scope" IN ('site', 'market')),
   ADD CONSTRAINT "service_connections_version_check" CHECK ("version" >= 1),
-  ADD CONSTRAINT "service_connections_action_check" CHECK (
+  ADD CONSTRAINT "service_connections_last_action_check" CHECK (
     "last_action" IN ('saved', 'replaced', 'restored', 'removed', 'leaked')),
-  ADD CONSTRAINT "service_connections_current_check" CHECK (
+  ADD CONSTRAINT "service_connections_current_value_id_check" CHECK (
     ("current_value_id" IS NULL) = ("last_action" IN ('removed', 'leaked'))),
-  ADD CONSTRAINT "service_connections_leaked_check" CHECK (
+  ADD CONSTRAINT "service_connections_previous_value_id_check" CHECK (
     "last_action" <> 'leaked' OR "previous_value_id" IS NULL),
   ADD CONSTRAINT "service_connections_pointers_check" CHECK (
     "current_value_id" IS NULL OR "previous_value_id" IS NULL
     OR "current_value_id" <> "previous_value_id"),
-  ADD CONSTRAINT "service_connections_current_fkey" FOREIGN KEY ("market_id", "current_value_id")
-    REFERENCES "platform"."service_connection_values" ("market_id", "id")
+  ADD CONSTRAINT "service_connections_current_value_id_fkey" FOREIGN KEY ("market_id", "service", "current_value_id")
+    REFERENCES "platform"."service_connection_values" ("market_id", "service", "id")
     ON DELETE RESTRICT ON UPDATE RESTRICT,
-  ADD CONSTRAINT "service_connections_previous_fkey" FOREIGN KEY ("market_id", "previous_value_id")
-    REFERENCES "platform"."service_connection_values" ("market_id", "id")
+  ADD CONSTRAINT "service_connections_previous_value_id_fkey" FOREIGN KEY ("market_id", "service", "previous_value_id")
+    REFERENCES "platform"."service_connection_values" ("market_id", "service", "id")
     ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- Every change is a new version, so each server sees it.
@@ -150,6 +161,25 @@ BEGIN
   RETURN NEW;
 END; $$;
 
+-- What is in force was confirmed, has no end and can be opened. Checked at the end of the unit, because
+-- the pointer moves before the set is marked. The row lock makes a clean-up that runs at the same time
+-- wait, so it cannot erase the set in between.
+CREATE FUNCTION "platform"."service_connections_check_current"() RETURNS trigger LANGUAGE plpgsql
+  SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM 1 FROM "platform"."service_connection_values" AS entered
+    WHERE entered."market_id" = NEW."market_id" AND entered."service" = NEW."service"
+      AND entered."id" = NEW."current_value_id"
+      AND entered."applied_at" IS NOT NULL AND entered."expires_at" IS NULL
+      AND entered."erased_at" IS NULL
+    FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'platform.service_connections: what is in force must be confirmed, kept and without an end'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NULL;
+END; $$;
+
 -- 3. History.
 CREATE TABLE "platform"."service_connection_history" (
     "market_id" VARCHAR(8) NOT NULL,
@@ -170,18 +200,22 @@ ALTER TABLE "platform"."service_connection_history"
   ADD CONSTRAINT "service_connection_history_version_check" CHECK ("version" >= 1),
   ADD CONSTRAINT "service_connection_history_action_check" CHECK (
     "action" IN ('saved', 'replaced', 'restored', 'removed', 'leaked')),
-  ADD CONSTRAINT "service_connection_history_value_check" CHECK (
+  ADD CONSTRAINT "service_connection_history_value_id_check" CHECK (
     ("value_id" IS NULL) = ("action" IN ('removed', 'leaked'))),
   ADD CONSTRAINT "service_connection_history_connection_fkey" FOREIGN KEY ("market_id", "service")
     REFERENCES "platform"."service_connections" ("market_id", "service")
     ON DELETE RESTRICT ON UPDATE RESTRICT,
-  ADD CONSTRAINT "service_connection_history_value_fkey" FOREIGN KEY ("market_id", "value_id")
-    REFERENCES "platform"."service_connection_values" ("market_id", "id")
+  ADD CONSTRAINT "service_connection_history_value_id_fkey" FOREIGN KEY ("market_id", "service", "value_id")
+    REFERENCES "platform"."service_connection_values" ("market_id", "service", "id")
     ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- Triggers.
 CREATE TRIGGER "service_connections_guard_update" BEFORE UPDATE ON "platform"."service_connections"
   FOR EACH ROW EXECUTE FUNCTION "platform"."service_connections_guard_update"();
+CREATE CONSTRAINT TRIGGER "service_connections_check_current" AFTER INSERT OR UPDATE
+  ON "platform"."service_connections" DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW."current_value_id" IS NOT NULL)
+  EXECUTE FUNCTION "platform"."service_connections_check_current"();
 CREATE TRIGGER "service_connections_no_delete" BEFORE DELETE ON "platform"."service_connections"
   FOR EACH ROW EXECUTE FUNCTION "platform"."service_connections_reject_mutation"();
 CREATE TRIGGER "service_connections_no_truncate" BEFORE TRUNCATE ON "platform"."service_connections"

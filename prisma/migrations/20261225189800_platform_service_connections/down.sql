@@ -14,5 +14,6 @@ DROP TABLE "platform"."service_connections";
 DROP TABLE "platform"."service_connection_values";
 DROP FUNCTION "platform"."service_connection_values_guard_update"();
 DROP FUNCTION "platform"."service_connections_guard_update"();
+DROP FUNCTION "platform"."service_connections_check_current"();
 DROP FUNCTION "platform"."service_connections_reject_mutation"();
 COMMIT;

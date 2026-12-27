@@ -759,6 +759,7 @@ model ServiceConnectionValue {
   checks     ServiceConnectionCheck[]
 
   @@id([marketId, id])
+  @@unique([marketId, service, id])
   @@map("service_connection_values")
   @@schema("platform")
 }
@@ -784,8 +785,8 @@ model ServiceConnection {
   updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
   updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
 
-  current  ServiceConnectionValue?    @relation("ServiceConnectionCurrent", fields: [marketId, currentValueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_current_fkey")
-  previous ServiceConnectionValue?    @relation("ServiceConnectionPrevious", fields: [marketId, previousValueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_previous_fkey")
+  current  ServiceConnectionValue?    @relation("ServiceConnectionCurrent", fields: [marketId, service, currentValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_current_value_id_fkey")
+  previous ServiceConnectionValue?    @relation("ServiceConnectionPrevious", fields: [marketId, service, previousValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_previous_value_id_fkey")
   history  ServiceConnectionHistory[]
 
   @@id([marketId, service])
@@ -806,7 +807,7 @@ model ServiceConnectionHistory {
   changedByAccountId String   @map("changed_by_account_id") @db.Uuid
 
   connection ServiceConnection       @relation(fields: [marketId, service], references: [marketId, service], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_history_connection_fkey")
-  value      ServiceConnectionValue? @relation(fields: [marketId, valueId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_history_value_fkey")
+  value      ServiceConnectionValue? @relation(fields: [marketId, service, valueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_history_value_id_fkey")
 
   @@id([marketId, service, version])
   @@map("service_connection_history")

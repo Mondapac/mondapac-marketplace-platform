@@ -65,6 +65,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
   'settings.connections.change', // applyConnectionDraft and the restore, remove and leaked commands: every one, for that draft or service at its version only
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
+  'tax.adviser-answer.record', // recordAdviserAnswer: every one, for that version of the draft only
+  'tax.adviser-answer.withdraw', // withdrawAdviserAnswer: every one, for that version of the row only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only

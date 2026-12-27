@@ -43,12 +43,28 @@ function contentLengthOf(headers: SerializedRequest['headers']): number | undefi
   return Number(value);
 }
 
+/** The only words an address of the Connections page may hold; anything else could be a pasted key. */
+const CONNECTIONS_PATH = '/settings/admin/connections/';
+const CONNECTIONS_WORDS = ['drafts', 'apply', 'history', 'restore', 'remove', 'leaked'];
+
+function loggedPath(url: string): string {
+  // Path only: query strings can carry tokens (password reset, verification).
+  const path = url.split('?', 1)[0]!;
+  const at = path.toLowerCase().indexOf(CONNECTIONS_PATH);
+  if (at < 0) return path;
+  const end = at + CONNECTIONS_PATH.length;
+  const rest = path.slice(end).split('/');
+  return (
+    path.slice(0, end) +
+    rest.map((part) => (part === '' || CONNECTIONS_WORDS.includes(part) ? part : '-')).join('/')
+  );
+}
+
 function serializeRequest(req: SerializedRequest): LoggedRequest {
   const contentLength = contentLengthOf(req.headers);
   return {
     method: req.method,
-    // Path only: query strings can carry tokens (password reset, verification).
-    url: req.url.split('?', 1)[0]!,
+    url: loggedPath(req.url),
     ...(contentLength === undefined ? {} : { contentLength }),
   };
 }

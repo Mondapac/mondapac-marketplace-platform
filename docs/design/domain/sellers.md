@@ -930,7 +930,7 @@ has the measured pace of identity's slices.
 - `settleDecision` writes the first period in the unit that approves the onboarding revision: `effective_from` from the revision for a yes, the instant of the approval for a no, recorded by the revision's author at the approval, with the revision's id as the period's id. A lost race on the tax profile rolls the whole unit back (`conflict.stale`) and the approval is settled again by the retry, identity's event or the job. A profile that has a period is left alone. A revision without an answer writes nothing, never blocks, and flags the seller `tax-registration-missing`.
 - The register comparison uses the draft's answer first, then the recorded period. A difference is a warning for the reviewer, never a block.
 - `sellers.tax-registration-recorded.v1` has an aggregate id of its own, derived from the seller id: the outbox key is (Market, aggregate id, version), and the file's events already use the seller id with their own versions. The payload still names the seller.
-- `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are neither read nor changed.
+- The adviser topics and `tax.invoice.enabled` are neither read nor changed.
 
 ### 11.9 What the seller agrees to when submitting (VER-11; seller sign-up PR 0.5b)
 - The body of `POST /sellers/my-file/submit` names three versions: the Seller terms, the licence statement (both `legal`'s) and the details statement (`sellers`' own, `DETAILS_STATEMENT`). A missing one is `validation.failed`; an old one is `terms.outdated` with the document and its current version; without published Seller terms the answer is `terms.unavailable`.

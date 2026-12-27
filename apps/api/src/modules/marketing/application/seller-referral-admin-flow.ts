@@ -77,7 +77,8 @@ export async function viewReferralTerms(
   if (!admin.ok) return admin;
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'marketing.unavailable' });
-  const { currency, rewardsAllowed } = settings;
+  const { currency } = settings;
+  const rewardsAllowed = await deps.policy.rewardsOpen(context).catch(() => false);
   const maxRateBps = await deps.generalCommission.rateBps(context);
   const enabled = referralSettings(deps, context) !== null;
   return deps.unitOfWork.run<ReferralTermsView, MarketingFailure>(

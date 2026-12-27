@@ -22,6 +22,6 @@ export const adminRest = [
   {
     label: 'Settings',
     icon: 'sliders',
-    items: ['admin/settings/emails', 'admin/settings/email-text'],
+    items: ['admin/settings/adviser-answers', 'admin/settings/emails', 'admin/settings/email-text'],
   },
 ];

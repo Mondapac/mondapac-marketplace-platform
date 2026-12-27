@@ -21,6 +21,8 @@ export async function runSchedule(
   due: ScheduleRecord,
 ): Promise<Result<ScheduleStep, MembershipsFailure>> {
   const { market } = context;
+  // Only a start asks it. A fault throws: the schedule waits for the next run and is not refused.
+  const taxConfirmed = due.state === 'scheduled' && (await deps.marketFacts.taxConfirmed(context));
   return deps.unitOfWork.run<ScheduleStep, MembershipsFailure>(
     market,
     async () => {
@@ -80,7 +82,7 @@ export async function runSchedule(
       const frozen = await deps.planBuilder.version(market, schedule.planVersionId);
       if (frozen === null) return err({ code: 'memberships.not-found' });
       const content = contentOf(frozen);
-      const findings = await findingsOf(deps, market, found, content);
+      const findings = await findingsOf(deps, market, found, content, taxConfirmed);
       // The program may have been turned on, or a plan of it changed, since the admin approved.
       const noticeTooShort =
         findings.noticeNeeded &&

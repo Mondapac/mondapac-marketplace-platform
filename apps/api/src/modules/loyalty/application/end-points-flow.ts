@@ -5,7 +5,7 @@ import type { EndingPoints, EndingPointsPage } from '../contracts/loyalty-ending
 import { endPoints, type PointsAccount } from '../domain/ledger';
 import { endOf, plannedEnd, quietSince, type PointsLife } from '../domain/points-life';
 import type { LoyaltyFailure } from './loyalty-failure';
-import type { ProgramPolicy } from './ports/loyalty-policy';
+import { openProgram, type ProgramPolicy } from './ports/loyalty-policy';
 import type { PointsRepository } from './ports/points.repository';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
@@ -36,9 +36,9 @@ export const MAX_ENDING_PAGE = 500;
 export const TAKEN_AFTER = { hours: 48 };
 
 /** The accounts of a page that need a change, and where the next page starts; null: this was the last. */
-export function readEndsToWrite(
+export async function readEndsToWrite(
   deps: EndPointsDependencies,
-  { market }: CallContext,
+  context: CallContext,
   after: Id<'Account'> | null,
 ): Promise<
   Result<
@@ -46,11 +46,13 @@ export function readEndsToWrite(
     never
   >
 > {
+  const { market } = context;
+  const settings = await openProgram(deps, context);
   return deps.unitOfWork.run(
     market,
     async () => {
       const now = deps.clock.now();
-      const life = await lifeOf(deps, market);
+      const life = await lifeOf(deps, market, settings);
       const page = await deps.points.mayEnd(
         market,
         life && quietSince(life, now),
@@ -84,14 +86,16 @@ const isDue = (end: PointsAccount['endsAt'], now: Temporal.Instant): boolean =>
 /** Writes the end of one account's points, or ends them. Everything is read again under its lock. */
 export async function writeEnd(
   deps: EndPointsDependencies,
-  { market }: CallContext,
+  context: CallContext,
   accountId: Id<'Account'>,
 ): Promise<void> {
+  const { market } = context;
+  const settings = await openProgram(deps, context);
   await deps.unitOfWork.run<void, never>(market, async () => {
     const account = await deps.points.lockAccount(market, accountId, null);
     const now = deps.clock.now();
     if (account === null || account.closedAt !== null) return ok(undefined);
-    const life = await lifeOf(deps, market);
+    const life = await lifeOf(deps, market, settings);
     if (!needsChange(account, life, now)) return ok(undefined);
     const end = life && plannedEnd(account, life, now);
     const { account: after, entries } = isDue(end, now)
@@ -114,15 +118,17 @@ function endingOf(
 }
 
 /** The buyers to remind, a page at a time; null: nothing ends now. */
-export function readEndingPoints(
+export async function readEndingPoints(
   deps: EndPointsDependencies,
-  { market }: CallContext,
+  context: CallContext,
   { after, limit }: { readonly after: Id<'Account'> | null; readonly limit: number },
 ): Promise<Result<EndingPointsPage | null, LoyaltyFailure>> {
+  const { market } = context;
+  const settings = await openProgram(deps, context);
   return deps.unitOfWork.run<EndingPointsPage | null, LoyaltyFailure>(
     market,
     async () => {
-      const life = await lifeOf(deps, market);
+      const life = await lifeOf(deps, market, settings);
       if (life === null) return ok(null);
       const name = await deps.programs.name(market);
       if (name === null) return err({ code: 'loyalty.unavailable' });
@@ -141,15 +147,17 @@ export function readEndingPoints(
 }
 
 /** What ends of one buyer, as it is now; null: nothing soon. */
-export function readBuyerEndingPoints(
+export async function readBuyerEndingPoints(
   deps: EndPointsDependencies,
-  { market }: CallContext,
+  context: CallContext,
   accountId: Id<'Account'>,
 ): Promise<Result<EndingPoints | null, LoyaltyFailure>> {
+  const { market } = context;
+  const settings = await openProgram(deps, context);
   return deps.unitOfWork.run<EndingPoints | null, LoyaltyFailure>(
     market,
     async () => {
-      const life = await lifeOf(deps, market);
+      const life = await lifeOf(deps, market, settings);
       const account = await deps.points.findAccount(market, accountId);
       return ok(life && account && endingOf(account, life, deps.clock.now()));
     },

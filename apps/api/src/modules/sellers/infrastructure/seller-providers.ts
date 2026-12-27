@@ -183,10 +183,10 @@ import {
   type TaxReasonCipher,
   type TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
-import { ClosedUnregisteredSellersTopic } from './closed-unregistered-sellers-topic';
 import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
+import { LateBoundUnregisteredSellersTopic } from './late-bound-unregistered-sellers-topic';
 import {
   ABANDONED_APPLICATION_STORE,
   APPLICATION_RETENTION_POLICY,
@@ -557,9 +557,10 @@ export const sellerProviders: readonly FactoryProvider[] = [
     useFactory: (markets: MarketRegistry): BuyingGatePolicy =>
       new MarketConfigBuyingGatePolicy(markets),
   },
+  // Bound to tax at start by SellerTaxTopicsModule.
   {
     provide: UNREGISTERED_SELLERS_TOPIC,
-    useFactory: (): UnregisteredSellersTopic => new ClosedUnregisteredSellersTopic(),
+    useFactory: (): UnregisteredSellersTopic => new LateBoundUnregisteredSellersTopic(),
   },
   {
     provide: APPLICATION_RETENTION_POLICY,

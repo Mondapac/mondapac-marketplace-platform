@@ -27,6 +27,11 @@ import {
   TAX_SETTINGS_MANAGE_PERMISSION,
   TAX_SETTINGS_VIEW_PERMISSION,
 } from '../tax/settings-types.ts';
+import {
+  ANSWERS_HREF,
+  ANSWERS_MANAGE_PERMISSION,
+  ANSWERS_VIEW_PERMISSION,
+} from '../tax/answers-types.ts';
 import { TAX_MANAGE_PERMISSION, TAX_RATES_HREF, TAX_VIEW_PERMISSION } from '../tax/types.ts';
 import {
   REFUND_LIMITS_MANAGE_PERMISSION,
@@ -422,6 +427,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: TAX_RATES_HREF,
         view: [TAX_VIEW_PERMISSION],
         manage: [TAX_MANAGE_PERMISSION],
+      },
+      {
+        id: 'tax-answers',
+        labelKey: 'settings.hub.link.tax-answers',
+        descriptionKey: 'settings.hub.about.tax-answers',
+        keywordsKey: 'settings.hub.words.tax-answers',
+        href: ANSWERS_HREF,
+        view: [ANSWERS_VIEW_PERMISSION],
+        manage: [ANSWERS_MANAGE_PERMISSION],
       },
       {
         id: 'wallet',

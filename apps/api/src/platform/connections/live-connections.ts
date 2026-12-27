@@ -7,7 +7,7 @@ import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import type { ConnectionCatalogue, ConnectionService } from './connection-service';
 import type { ConnectionRecord, ConnectionStore } from './connection-store';
 import { ConnectionValues } from './connection-values';
-import { ConnectionVaultUnavailableError, type ConnectionVault } from './connection-vault';
+import { ConnectionUnreadableError, type ConnectionVault } from './connection-vault';
 import type { ConnectionState, Connections } from './connections';
 
 /**
@@ -35,6 +35,8 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
   readonly #held = new Map<MarketId, ReadonlyMap<string, Held>>();
   #timer: NodeJS.Timeout | null = null;
   #running: Promise<void> | null = null;
+  /** The round after the running one, shared by everyone who asked during it. */
+  #queued: Promise<void> | null = null;
 
   constructor(
     private readonly deps: {
@@ -74,104 +76,137 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     if (reads.includes(undefined)) return none('starting');
     const values = service.serverValues(this.deps.config, marketId);
     if (values === null) return none('not-set');
-    return { source: 'server', revision: 'server', values: new ConnectionValues(values) };
+    return {
+      source: 'server',
+      revision: `server:${marketId}`,
+      values: new ConnectionValues(values),
+    };
   }
 
   /**
-   * Follows every hosted Market; never throws. Calls that overlap share the read after the one
-   * running.
+   * Follows every hosted Market; never throws. A call during a round waits for the next one, because
+   * the running one may have read before the caller's change; all such calls share that next round.
    */
-  async refresh(): Promise<void> {
-    const before = this.#running;
-    const mine = (async () => {
-      if (before !== null) await before;
-      await Promise.all(this.deps.hosted.all().map((market) => this.#follow(market)));
-    })();
-    this.#running = mine;
-    await mine;
-    if (this.#running === mine) this.#running = null;
+  refresh(): Promise<void> {
+    if (this.#running === null) return this.#round();
+    this.#queued ??= this.#running.then(() => {
+      this.#queued = null;
+      return this.#round();
+    });
+    return this.#queued;
   }
 
+  #round(): Promise<void> {
+    this.#running = Promise.all(this.deps.hosted.all().map((market) => this.#follow(market))).then(
+      () => {
+        this.#running = null;
+      },
+    );
+    return this.#running;
+  }
+
+  /** Reads one Market's rows; what is switched off counts at once, and each opened set as it is read. */
   async #follow(market: MarketContext): Promise<void> {
     const { store, unitOfWork, catalogue } = this.deps;
-    const held = this.#held.get(market.marketId) ?? new Map<string, Held>();
+    const before = this.#held.get(market.marketId);
+    let records: readonly ConnectionRecord[];
     try {
       const read = await unitOfWork.run(market, async () => ok(await store.list(market)), {
         readOnly: true,
       });
       if (!read.ok) throw new Error('the read answered an error');
-      const next = new Map<string, Held>();
-      for (const record of read.value) {
-        const service = catalogue.find(record.service);
-        // A service this release does not know is nobody's: nothing asks for it.
-        if (service === null) continue;
-        const known = held.get(record.service);
-        next.set(
-          record.service,
-          known !== undefined && known.version === record.version
-            ? known
-            : await this.#read(market, service, record, known),
-        );
-      }
-      this.#held.set(market.marketId, next);
+      records = read.value;
     } catch {
       this.#logger.warn({ msg: 'connections.snapshot-kept', marketId: market.marketId });
+      return;
     }
+    const next = new Map<string, Held>();
+    const moved: (() => Promise<void>)[] = [];
+    for (const record of records) {
+      const service = catalogue.find(record.service);
+      // A service this release does not know is nobody's: nothing asks for it.
+      if (service === null) continue;
+      const known = before?.get(record.service);
+      const { version, currentValueId: valueId } = record;
+      if (known?.version === version) next.set(service.code, known);
+      else if (valueId === null) {
+        next.set(service.code, { version, valueId, state: none('removed', revisionOf(record)) });
+      } else {
+        next.set(service.code, meanwhile(record, known, 'starting'));
+        moved.push(async () => {
+          next.set(service.code, await this.#open(market, service, record, valueId, known));
+        });
+      }
+    }
+    this.#held.set(market.marketId, next);
+    for (const open of moved) await open();
   }
 
-  async #read(
+  async #open(
     market: MarketContext,
     service: ConnectionService,
     record: ConnectionRecord,
+    valueId: Id<'ServiceConnectionValue'>,
     known: Held | undefined,
   ): Promise<Held> {
     const { store, unitOfWork, vault } = this.deps;
-    const { version, currentValueId: valueId, previousValueId } = record;
-    const revision = `${record.id}:${version}`;
-    if (valueId === null) return { version, valueId, state: none('removed', revision) };
-    const log = (reason: string) =>
-      this.#logger.error({
-        msg: 'connections.not-opened',
-        service: service.code,
-        reason,
-        marketId: market.marketId,
-      });
+    const { version } = record;
+    const about = { service: service.code, version, marketId: market.marketId };
     try {
       const rows = await unitOfWork.run(
         market,
         async () => ok(await store.values(market, [valueId])),
-        {
-          readOnly: true,
-        },
+        { readOnly: true },
       );
-      if (!rows.ok) throw new ConnectionVaultUnavailableError('the read answered an error');
+      if (!rows.ok) throw new Error('the read answered an error');
       const sealed = rows.value[0]?.sealed ?? null;
-      if (sealed === null) throw new Error('no such set');
+      if (sealed === null) throw new ConnectionUnreadableError();
       const values = await vault.open(service, market.marketId, valueId, sealed);
-      this.#logger.log({
-        msg: 'connections.opened',
-        service: service.code,
-        version,
-        marketId: market.marketId,
-      });
+      this.#logger.log({ msg: 'connections.opened', ...about });
       return {
         version,
         valueId,
-        state: { source: 'panel', revision, values: new ConnectionValues(values) },
+        state: {
+          source: 'panel',
+          revision: revisionOf(record),
+          values: new ConnectionValues(values),
+        },
       };
     } catch (error) {
-      if (!(error instanceof ConnectionVaultUnavailableError)) {
-        log('unreadable');
-        return { version, valueId, state: none('unreadable', revision) };
-      }
-      log('unavailable');
-      // Version 0 never matches, so the next round tries again. What is held stays only while the
-      // store still keeps it as the set before this one: not after a leak.
-      return known !== undefined && known.valueId !== null && known.valueId === previousValueId
-        ? { ...known, version: 0 }
-        : { version: 0, valueId: null, state: none('unreadable', revision) };
+      // Only a set that can never be opened is final. Anything else, such as a database or a key
+      // service that did not answer, is tried again in the next round.
+      const final = error instanceof ConnectionUnreadableError;
+      this.#logger.error({
+        msg: 'connections.not-opened',
+        reason: final ? 'unreadable' : 'unavailable',
+        ...about,
+      });
+      return final
+        ? { version, valueId, state: none('unreadable', revisionOf(record)) }
+        : meanwhile(record, known, 'unreadable');
     }
   }
+}
+
+const revisionOf = ({ id, version }: ConnectionRecord): string => `${id}:${version}`;
+
+/**
+ * What counts while the set in force is not open. What is held stays only while the store still keeps
+ * it, as the set in force or the one before: not after a leak. Version 0 never matches, so the next
+ * round tries again.
+ */
+function meanwhile(
+  record: ConnectionRecord,
+  known: Held | undefined,
+  reason: 'starting' | 'unreadable',
+): Held {
+  const stored =
+    known !== undefined &&
+    known.valueId !== null &&
+    (known.valueId === record.currentValueId || known.valueId === record.previousValueId);
+  return stored
+    ? { ...known, version: 0 }
+    : { version: 0, valueId: null, state: none(reason, revisionOf(record)) };
 }
 
 const none = (

@@ -9,6 +9,10 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'tax.rate-version-start-passed': 'start-passed',
   'tax.rate-version-start-taken': 'start-taken',
   'tax.rate-version-too-many-drafts': 'too-many-drafts',
+  'tax.adviser-answer-not-found': 'answer-not-found',
+  'tax.adviser-answer-state': 'answer-changed',
+  'tax.adviser-answer-prepared': 'answer-prepared',
+  'tax.adviser-letter-not-found': 'letter-not-found',
   'tax.second-admin-required': 'second-admin-required',
   'tax.second-admin-waiting': 'second-admin-waiting',
   'tax.second-admin-missing': 'second-admin-missing',
@@ -27,6 +31,9 @@ const OUTDATED: ReadonlySet<string> = new Set([
   'not-found',
   'setting-changed',
   'proposal-not-found',
+  'answer-not-found',
+  'answer-changed',
+  'answer-prepared',
 ]);
 
 /** The message key (under `tax.error`) for a failed call. */

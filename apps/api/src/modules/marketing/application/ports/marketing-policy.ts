@@ -1,4 +1,4 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Occasion } from '../../domain/occasion';
 import type { OrderMargin } from '../../domain/referral-cost';
 
@@ -19,8 +19,6 @@ export interface MarketingSettings {
   readonly campaignEmails: CampaignEmailSettings | null;
   /** Whether shops can invite shops. Off: nothing is offered; the referrals that exist go on. */
   readonly sellerReferral: boolean;
-  /** The owner's tax answer for the Market (R12); without it no commission reward is given. */
-  readonly rewardsAllowed: boolean;
   /** Whether sellers pay a commission in the Market: without one there is nothing to reward with. */
   readonly takesCommission: boolean;
   /** What an order leaves, for the cost check of the shop referral; null when not set. */
@@ -42,6 +40,14 @@ export interface CampaignEmailSettings {
   readonly linkOrigin: string;
   /** How long one run may send for this Market, so all Markets fit in one run of the job. */
   readonly runBudgetMs: number;
+}
+
+export interface ReferralRewardTax {
+  /**
+   * Whether the tax adviser's answer on commission is in (topic `commission`, R12); without it no
+   * commission reward is given. Ask it before a unit. Throws when it cannot be read.
+   */
+  rewardsOpen(context: CallContext): Promise<boolean>;
 }
 
 export interface MarketingPolicy {

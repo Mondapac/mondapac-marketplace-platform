@@ -184,6 +184,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'wallet/admin/settings',
     // The Market's tax rates and their versions (tax), read again after a change.
     'tax/admin/rate-versions',
+    // The tax adviser's answers, read again after a change (tax; protected key).
+    'tax/admin/adviser-answers',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
     'catalog/admin/category-tax/readiness',
@@ -969,6 +971,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A draft of the tax rates and what is done with one (tax; protected key), and "Try an amount".
     'tax/admin/rate-versions',
     'tax/admin/rate-versions/try',
+    // An answer of the tax adviser, prepared, and its letter (a larger body) (tax; protected key).
+    'tax/admin/adviser-answers',
+    'tax/admin/adviser-letters',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
@@ -1442,6 +1447,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
+    // Discard a prepared answer of the tax adviser, or record or withdraw one (tax): the last two ask
+    // for a two-step code of that answer.
+    'tax/admin/adviser-answers/:id/discard',
+    'tax/admin/adviser-answers/:id/record',
+    'tax/admin/adviser-answers/:id/withdraw',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
@@ -1718,6 +1728,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // The GST card's answer and one evidence file, an attachment the API audits (sellers).
     'sellers/admin/:id/tax-registration',
     'sellers/admin/:id/tax-registration/evidence/:id',
+    // A letter of the tax adviser, an attachment the API audits (tax).
+    'tax/admin/adviser-letters/:id',
     // One courier invoice, its lines and their export (shipping).
     'shipping/admin/courier-invoices/:id',
     'shipping/admin/courier-invoices/:id/lines',
@@ -6439,8 +6451,12 @@ const COURIER_INVOICE_FILE_PATHS: ReadonlySet<string> = new Set([
 ]);
 const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
 
-/** An evidence file of a GST change (sellers): at most 5 MiB as base64, the API's own cap. */
-const TAX_EVIDENCE_PATH = /^sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence$/i;
+/**
+ * An evidence file of a GST change (sellers) or a letter of the tax adviser (tax): at most 5 MiB as
+ * base64, the API's own cap.
+ */
+const TAX_EVIDENCE_PATH =
+  /^(?:sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence|tax\/admin\/adviser-letters)$/i;
 
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {

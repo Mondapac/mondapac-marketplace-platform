@@ -117,7 +117,8 @@ strategy implementation, not in core logic.
 - R7 Models are called only through platform/ai; no provider SDK import elsewhere.
   Provider, model and region are Market configuration, with no default ("none" is valid):
   a senior admin picks models per Market only among the approved routes of the ADR-0052
-  catalogue (ADR-0053); routes, regions, prices and keys are code and secrets, never panel.
+  catalogue (ADR-0053); routes, regions and prices are code, never panel. Keys are server
+  secrets, or sealed on the Connections page for the services ADR-0080 declares; nowhere else.
   Data goes to an external AI service only under a no-retention, no-training contract,
   within the Market's data-residency requirement, in categories the owner approved.
   The one exception is ADR-0058: on a development or test stack only (`AI_TEST_ROUTES`, refused
