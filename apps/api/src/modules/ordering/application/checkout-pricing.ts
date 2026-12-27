@@ -20,14 +20,21 @@ import type {
 } from '../../promotions';
 import { discountSummaryOf } from '../../promotions';
 import type { SellerRegistration, TaxAnswer, TaxFacade } from '../../tax';
-import { ledgerLineAmount, NO_DISCOUNT, type LineDiscount } from '../domain/discounts';
+import {
+  NO_DISCOUNT,
+  taxableLineAmount,
+  type LineDiscount,
+  type PlatformDiscountTax,
+} from '../domain/discounts';
 import type { DeliveryMethod } from '../domain/delivery-method';
 import type { Plan, PlannedLine } from '../domain/order';
+import type { PlatformDiscountTaxRule } from './ports/platform-discount-tax-rule';
 
 /** What pricing needs of checkout's dependencies (a narrow view, so the files form no cycle). */
 export interface PricingDependencies {
   readonly promotions: PromotionsFacade;
   readonly tax: TaxFacade;
+  readonly platformDiscountTax: PlatformDiscountTaxRule;
 }
 
 /** How pricing fails; each is also a failure of `pay-by-card` and of the checkout summary. */
@@ -38,7 +45,7 @@ const logger = new Logger('OrderingCheckoutPricing');
 
 // The prices of a checkout once its plan, delivery fees, commission rates and tax categories are
 // known (promotions package T2): the discounts promotions quotes for the cart, then the tax of
-// every line (on what its seller is paid) and delivery (on what the buyer pays), then the totals.
+// every line (by the Market's rule) and delivery (on what the buyer pays), then the totals.
 // Run again, with the same inputs, when a redemption finds that the discounts no longer hold: the
 // buyer is shown the new total and nothing is charged.
 
@@ -131,6 +138,8 @@ export interface PricedOrder {
   readonly sellerTotals: ReadonlyMap<Id<'Seller'>, bigint>;
   readonly total: bigint;
   readonly taxStrategyId: TaxAnswer['strategyId'];
+  /** The rule the lines were taxed under; null when the platform pays no discount on goods. */
+  readonly platformDiscountTax: PlatformDiscountTax | null;
   /** Each seller's registration as its tax was worked out, to freeze on its seller order. */
   readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
 }
@@ -397,9 +406,9 @@ const sameTaxFacts = (before: TaxAnswer, after: TaxAnswer): boolean =>
 
 /**
  * The checkout's prices: the discounts, then the tax, then each seller's total and the order's. The
- * tax of a line is on its price less the seller's own share of the discount: the part the platform
- * pays does not lower the seller's taxable amount (ADR-0073, addendum of 26 Dec 2026). The tax of a
- * delivery is on what the buyer pays for it.
+ * tax of a line is on its price less the seller's own share of the discount; whether the part the
+ * platform pays lowers it too is the Market's rule in force (ADR-0073, addendum of 26 Dec 2026). The
+ * tax of a delivery is on what the buyer pays for it.
  */
 export async function priceOrder(
   deps: PricingDependencies,
@@ -433,12 +442,32 @@ export async function priceOrder(
   const shippingInclusive = new Map(
     plan.sellers.map((seller) => [seller.sellerId, DELIVERY_TAX_INCLUSIVE]),
   );
+  // Asked only when it matters. No rule is no order: a default here would be a guess about tax.
+  let rule: PlatformDiscountTax | null = null;
+  if (planLines.some((line) => lineDiscount(line).platformShare > 0n)) {
+    try {
+      rule = await deps.platformDiscountTax.inForce(context);
+    } catch (error) {
+      logger.error({
+        msg: 'ordering.platform-discount-tax-rule-missing',
+        error: error instanceof Error ? error.message : 'unknown',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      return unavailable();
+    }
+  }
   const taxed = await taxOf(deps, context, input, {
     line: (line) =>
-      ledgerLineAmount({
-        lineAmount: line.unitPrice.amount * BigInt(line.quantity),
-        discountSellerShare: lineDiscount(line).sellerShare,
-      }),
+      taxableLineAmount(
+        {
+          lineAmount: line.unitPrice.amount * BigInt(line.quantity),
+          discountSellerShare: lineDiscount(line).sellerShare,
+          discountPlatformShare: lineDiscount(line).platformShare,
+        },
+        // Without a rule no line has a platform share, so either answer gives the same amount.
+        rule ?? 'does-not-reduce',
+      ),
     shipping: (seller) => seller.shipping - shippingDiscount(seller.sellerId),
   });
   if (!taxed.ok) return taxed;
@@ -498,6 +527,7 @@ export async function priceOrder(
     sellerTotals,
     total,
     taxStrategyId: taxed.value.strategyId,
+    platformDiscountTax: rule,
     registrations: taxed.value.registrations,
   });
 }

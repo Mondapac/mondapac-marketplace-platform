@@ -324,7 +324,9 @@ import {
   SELLER_DRAFTS_READER,
   type SellerDraftsReader,
 } from '../application/ports/seller-drafts.reader';
+import { SELLER_OFFER_TEXTS, type SellerOfferTexts } from '../application/ports/seller-offer-texts';
 import { PrismaSellerDraftsReader } from './prisma-seller-drafts.reader';
+import { PrismaSellerOfferTexts } from './prisma-seller-offer-texts';
 import { PrismaSellersWithProductsReader } from './prisma-sellers-with-products.reader';
 import {
   CATEGORY_TREE_READER,
@@ -1432,6 +1434,11 @@ export const catalogProviders: readonly Provider[] = [
     provide: SELLER_DRAFTS_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerDraftsReader => new PrismaSellerDraftsReader(prisma),
+  },
+  {
+    provide: SELLER_OFFER_TEXTS,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerOfferTexts => new PrismaSellerOfferTexts(prisma),
   },
   {
     provide: SELLERS_WITH_PRODUCTS_READER,

@@ -56,6 +56,13 @@ it('maps every refusal code of the wallet routes to its exact status', () => {
     'wallet.credit-request-expired': 409,
     'wallet.approver-is-requester': 403,
     'batch.too-large': 413,
+    'limit.not-found': 404,
+    'conflict.stale': 409,
+    'limit.pending': 409,
+    'limit.started': 409,
+    'limit.second-admin-required': 409,
+    'limit.second-admin-waiting': 409,
+    'limit.second-admin-missing': 409,
   });
 });
 

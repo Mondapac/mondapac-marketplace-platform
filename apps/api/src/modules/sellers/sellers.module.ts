@@ -32,7 +32,7 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { changeTrailProvider, IdentityModule } from '../identity';
 import { LegalModule, SELLER_ACCEPTANCE_FACADE } from '../legal';
-import { ListsModule, registerLists } from '../lists';
+import { ListsModule, registerLists, SELLER_LIST_ERASER } from '../lists';
 import { SELLERS_LISTS } from './application/saved-filters/list-definitions';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from './application/ports/business-file-revision.repository';
 import { REVIEWER_NOTIFIER } from './application/ports/reviewer-notifier';
@@ -549,6 +549,7 @@ const PORT = {
   retention: APPLICATION_RETENTION_POLICY,
   draftWork: SELLER_DRAFT_WORK,
   accessEraser: SELLER_ACCESS_ERASER,
+  listEraser: SELLER_LIST_ERASER,
   standings: SELLER_STANDING_READER,
   buyingGate: BUYING_GATE_READER,
   buyingGatePolicy: BUYING_GATE_POLICY,
@@ -2504,6 +2505,7 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       abandoned: true,
       accessEraser: true,
+      listEraser: true,
       clock: true,
     }),
     useCaseProvider(ErasePurgedSellerAcceptances, {
@@ -2615,6 +2617,8 @@ const REVIEW_DECISION_PORTS = {
     SELLERS_BUSINESS_MATCH_FACADE,
     SELLERS_FACADE,
     SELLER_PLACED_ORDERS,
+    // Bound to tax by SellerTaxTopicsModule.
+    UNREGISTERED_SELLERS_TOPIC,
     SELLER_DRAFT_WORK,
     SELLER_PURGE_MARK,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.

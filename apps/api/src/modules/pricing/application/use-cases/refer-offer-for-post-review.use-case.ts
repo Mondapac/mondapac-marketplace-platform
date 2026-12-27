@@ -3,8 +3,9 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
-import type { CatalogFacade, OfferPostReviewReferralReason } from '../../../catalog';
+import type { CatalogFacade } from '../../../catalog';
 import type { PostReviewFlagReason } from '../../domain/events';
+import { referToCatalog } from '../reference/refer-to-catalog';
 
 /** One delivery of `pricing.offer-post-review-flagged.v1`. */
 export interface ReferOfferForPostReviewInput {
@@ -27,13 +28,6 @@ export type ReferOfferForPostReviewFailure =
 export interface ReferOfferForPostReviewDependencies {
   readonly catalog: Pick<CatalogFacade, 'referOfferForPostReview'>;
 }
-
-/** Pricing's flag reasons, as catalog's post-publication review reasons. */
-const CATALOG_REASON: Readonly<Record<PostReviewFlagReason, OfferPostReviewReferralReason>> = {
-  'no-reference': 'price-no-reference',
-  'reference-unavailable': 'price-reference-unavailable',
-  'recheck-outside': 'price-recheck-outside',
-};
 
 /**
  * The handler `pricing.refer-offer-for-post-review` (risk-based Offer approval slice 6). Rule
@@ -68,12 +62,7 @@ export class ReferOfferForPostReview extends UseCase<
     input: ReferOfferForPostReviewInput,
   ): Promise<Result<ReferOfferForPostReviewOutput, ReferOfferForPostReviewFailure>> {
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
-    const referred = await this.deps.catalog.referOfferForPostReview(context, {
-      offerId: input.offerId,
-      sellerId: input.sellerId,
-      reason: CATALOG_REASON[input.reason],
-      sourceRef: input.recordId,
-    });
+    const referred = await referToCatalog(this.deps.catalog, context, input);
     this.#logger.log({
       msg: 'pricing.refer-offer-for-post-review',
       code: referred.ok ? referred.value.code : referred.error.code,

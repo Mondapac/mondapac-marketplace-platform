@@ -13,6 +13,8 @@ import { HoldCommissionRewards } from '../../src/modules/commission-payouts/appl
 import { RecordSellerOrderPaid } from '../../src/modules/commission-payouts/application/use-cases/record-seller-order-paid.use-case';
 import { SettleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/settle-reward-holds.use-case';
 import { StaleRewardHolds } from '../../src/modules/commission-payouts/application/use-cases/stale-reward-holds.use-case';
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -42,6 +44,7 @@ import { SetWalletStatus } from '../../src/modules/wallet/application/use-cases/
 import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
 import { WALLET_AUDIT_ACTIONS } from '../../src/modules/wallet/domain/audit';
 import { WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
+import { startingLimitsReader } from '../../src/modules/wallet/application/testing/starting-limits';
 import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/config-wallet-policy';
 import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastructure/prisma-market-setting.repository';
 import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
@@ -68,6 +71,7 @@ import {
   FakeShipToCipher,
   FakeStoreSchedules,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryPickupCodes,
   NO_AUDIT,
@@ -83,6 +87,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../suppo
 import { dbChangeTrail } from './change-trail-support';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { checkoutCreditTestDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Marketing 3.1b part 3: a checkout paid partly with store credit, from the buyer's session to the
 // paid or cancelled order, on the real order store and the real wallet. The hold crosses two modules,
@@ -132,6 +137,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       outbox: new RecordingModuleOutbox(WALLET_EVENTS),
       settings: new PrismaMarketSettingRepository(db.service),
       policy: new ConfigWalletPolicy(markets),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
       review: new RecordingReview(),
       audit: { record: () => Promise.resolve() },
       ids,
@@ -204,7 +210,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     }
     const policy = testOrderingPolicy(markets);
     // No Market may switch it on yet (its config is refused at start-up).
-    policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: 1500n });
+    policy.storeCredit = () => ({ minimumCardMinor: 50n });
+    const limits = { confirmAbove: 1500n };
     const gateway = new FakeGateway();
     gateway.intentPrefix = `pi_${accountId.replaceAll('-', '')}_`;
     // A ciphertext the order store accepts.
@@ -220,6 +227,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       audit: NO_AUDIT,
       gateway,
       wallet: {
+        ownSpendConfirmLimit: () => Promise.resolve(ok(amount(limits.confirmAbove))),
         ownSpendableCredit: (c) => new OwnSpendableCredit(gate, wallet).execute(c, {}),
         holdOwnCredit: (c, r) => new HoldOwnCredit(gate, wallet).execute(c, r),
         releaseOwnCredit: (c, r) => new ReleaseOwnCredit(gate, wallet).execute(c, r),
@@ -238,6 +246,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       promotions: new FakePromotions(),
       outbox: {
@@ -267,6 +276,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       inventory,
       events,
       guard,
+      limits,
       cart,
       policy,
       /** What is left of the buyer's promo credit and of their credit from refunds. */
@@ -381,14 +391,19 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
 
   it('holds a shop’s commission reward as commission-payouts keeps it, down to the ledger', async () => {
     const ledger = new PrismaLedgerRepository(db.service);
-    const policy = new ConfigCommissionPolicy(markets);
+    const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
     const cp = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      marketCommission: new MarketCommissionReader(
+        policy,
+        new PrismaMarketCommissionRepository(db.service),
+      ),
       ledger,
       rewards: new PrismaCommissionRewardRepository(db.service),
       policy: {
-        settings: (at: MarketContext) => ({ ...policy.settings(at)!, rewardsAllowed: true }),
+        settings: (at: MarketContext) => policy.settings(at),
+        rewardsOpen: () => Promise.resolve(true),
       },
       audit: { record: () => Promise.resolve() },
       outbox: { append: () => Promise.resolve() },
@@ -528,7 +543,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
 
   it('gives an order up when another cart was paid meanwhile and both pass the limit of a day', async () => {
     const buyer = await buyerWith(2n * TOTAL);
-    buyer.policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: TOTAL });
+    buyer.limits.confirmAbove = TOTAL;
     const first = buyer.cart.lines;
     const other = first.map((line) => ({ ...line, variantId: ids.next<'Variant'>() }));
     const check = buyer.guard.creditSpendCheck.bind(buyer.guard);

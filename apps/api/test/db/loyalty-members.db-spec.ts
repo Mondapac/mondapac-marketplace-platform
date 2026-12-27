@@ -33,6 +33,7 @@ import {
 import type { MemberPeers } from '../../src/modules/loyalty/application/ports/member-peers';
 import { pointsFigures } from '../../src/modules/loyalty/application/points-figures-flow';
 import { rewardJson } from '../../src/modules/loyalty/domain/rewards';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/config-loyalty-policy';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
@@ -65,7 +66,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
   const market = testMarketContext(`${code}_MBR`, PLATFORM_TENANT_ID);
   const elsewhere = testMarketContext(`${code}_MBO`, PLATFORM_TENANT_ID);
   const { marketId } = market;
-  const own = new ConfigLoyaltyPolicy(markets).program(marketOf(code))!;
+  const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(marketOf(code))!;
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
   const next = <K extends string>() => ids.next() as string as Id<K>;
@@ -187,7 +188,10 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
         },
       } as unknown as MembersDependencies['peers'],
       people,
-      policy: { program: () => ({ ...own, enabled: true, taxConfirmed: true }) },
+      policy: {
+        program: () => ({ ...own, enabled: true }),
+        taxConfirmed: () => Promise.resolve(true),
+      },
       proposer: new RecordingReview().review('money', 'high'),
       sheetWriter: { xlsx: () => [] } as unknown as MembersDependencies['sheetWriter'],
       mayCorrect: { execute: () => Promise.resolve(ok(null)) },

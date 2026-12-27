@@ -8,6 +8,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -46,7 +47,8 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
   let points: InMemoryPoints;
   let programs: InMemoryPrograms;
   let redemptions: InMemoryRedemptions;
-  let settings: { enabled?: boolean; taxConfirmed?: boolean; lossNoticeOn?: boolean };
+  let settings: { enabled?: boolean; lossNoticeOn?: boolean };
+  let taxConfirmed: boolean | 'fault';
   let deps: EndPointsDependencies;
 
   const reward: Reward = {
@@ -107,7 +109,8 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
     points = new InMemoryPoints();
     programs = new InMemoryPrograms();
     redemptions = new InMemoryRedemptions();
-    settings = { enabled: true, taxConfirmed: true };
+    settings = { enabled: true };
+    taxConfirmed = true;
     programs.names.push({ version: 1, name: 'Mondapoint', setAt: T0, setBy: buyer(99) });
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -115,7 +118,14 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
       programs,
       redemptions,
       policy: {
-        program: (at) => ({ ...new ConfigLoyaltyPolicy(markets).program(at)!, ...settings }),
+        program: (at) => ({
+          ...new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(at)!,
+          ...settings,
+        }),
+        taxConfirmed: () =>
+          taxConfirmed === 'fault'
+            ? Promise.reject(new Error('tax.unavailable'))
+            : Promise.resolve(taxConfirmed),
       },
       clock,
     };
@@ -172,7 +182,7 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
 
   it.each([
     ['the program is off', () => (settings = { ...settings, enabled: false })],
-    ['the tax answer is missing', () => (settings = { ...settings, taxConfirmed: false })],
+    ['the tax answer is missing', () => (taxConfirmed = false)],
     ['buyers are not told of a loss', () => (settings = { ...settings, lossNoticeOn: false })],
     ['no reward is on', () => publish(12, clock.now(), [{ ...reward, on: false }])],
     ['an admin stopped the rewards', () => redemptions.switches.push({ version: 1, on: false })],
@@ -186,10 +196,23 @@ describe.each(['AU', 'ZZ'])('unused points in market %s', (code) => {
     expect(await run()).toMatchObject({ done: 1 });
     expect(of(ALICE)).toMatchObject({ available: 500n, endsAt: null });
     settings = kept;
+    taxConfirmed = true;
     redemptions.switches.push({ version: 2, on: true });
     publish(12);
     await run();
     expect(lastDayOf(of(ALICE).endsAt!, timeZone)).toBe(last.add({ days: 35 }).toString());
+  });
+
+  it('leaves every end as it is while the tax answer cannot be read', async () => {
+    noon(last.subtract({ days: 10 }).toString());
+    await run();
+    const before = of(ALICE);
+    taxConfirmed = 'fault';
+    noon(last.add({ days: 5 }).toString());
+    await expect(run()).rejects.toThrow('tax.unavailable');
+    await expect(soon()).rejects.toThrow('tax.unavailable');
+    expect(of(ALICE)).toEqual(before);
+    expect(points.entries).toEqual([]);
   });
 
   it('moves an end when the program gives a longer life', async () => {

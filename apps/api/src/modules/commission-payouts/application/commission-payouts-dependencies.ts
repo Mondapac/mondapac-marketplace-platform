@@ -4,8 +4,9 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { SystemRequestRecorder } from '../../system-requests';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { MarketCommissionReader } from './market-commission-reader';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
-import type { CommissionPolicy } from './ports/commission-policy';
+import type { CommissionPolicy, CommissionRewardTax } from './ports/commission-policy';
 import type { CommissionRewardRepository } from './ports/commission-reward.repository';
 import type { DisputeRepository } from './ports/dispute.repository';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
@@ -23,7 +24,9 @@ export interface CommissionPayoutsDependencies {
   readonly ledger: LedgerRepository;
   /** What sellers do not have to pay of their commission (marketing plan PR 3.6). */
   readonly rewards: CommissionRewardRepository;
-  readonly policy: CommissionPolicy;
+  readonly policy: CommissionPolicy & CommissionRewardTax;
+  /** The Market's general rate and exclusive rule, dated (ADR-0077). Inside an open unit. */
+  readonly marketCommission: MarketCommissionReader;
   /** A seller's own payout terms (package 6b). */
   readonly termsOverrides: PayoutTermsRepository;
   /** The effective payout terms: the Market's with the seller's override over them. */

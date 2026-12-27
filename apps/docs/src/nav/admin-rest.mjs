@@ -3,6 +3,7 @@ export const adminRest = [
     label: 'Accounting',
     icon: 'wallet',
     items: [
+      'admin/accounting/what-waits',
       'admin/accounting/find-the-order',
       'admin/accounting/store-credit',
       'admin/accounting/saved-filters',
@@ -22,6 +23,12 @@ export const adminRest = [
   {
     label: 'Settings',
     icon: 'sliders',
-    items: ['admin/settings/emails', 'admin/settings/email-text'],
+    items: [
+      'admin/settings/adviser-answers',
+      'admin/settings/customer-wallet',
+      'admin/settings/emails',
+      'admin/settings/email-text',
+      'admin/settings/law-and-tax-rules',
+    ],
   },
 ];

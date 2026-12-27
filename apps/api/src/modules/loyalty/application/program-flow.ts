@@ -112,6 +112,8 @@ export interface ProgramView {
   readonly redemption: RedemptionSwitch;
   readonly plans: readonly PlanColumn[];
   readonly settings: ProgramSettings;
+  /** Whether the tax answer on rewards is in; nothing is earned without it. */
+  readonly taxConfirmed: boolean;
   /** The points of activities and missions the Market gave this month so far. */
   readonly activitiesGiven: number;
   /** The first day a change that takes something away may start, published now. */
@@ -126,6 +128,7 @@ export async function viewProgram(
   if (!open.ok) return open;
   const { settings, plans } = open.value;
   const { market } = context;
+  const taxConfirmed = await deps.policy.taxConfirmed(context).catch(() => false);
   return deps.unitOfWork.run<ProgramView, ProgramFailure>(
     market,
     async () => {
@@ -143,6 +146,7 @@ export async function viewProgram(
         redemption: await deps.redemptions.switchState(market),
         plans,
         settings,
+        taxConfirmed,
         activitiesGiven: await deps.activities.givenIn(market, monthOf(now, settings.timeZone)),
         earliestWorseStart: earliestWorseStart(now, settings.timeZone),
       });

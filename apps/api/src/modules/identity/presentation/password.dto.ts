@@ -1,4 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PAGE_LANGUAGES, type PageLanguage } from '../domain/page-language';
+import { PAGE_LANGUAGE_DESCRIPTION } from './page-language.request';
 
 const NEW_PASSWORD =
   "The new password: within the Market's length limits, counted in characters after Unicode " +
@@ -9,6 +11,12 @@ const NEW_PASSWORD =
 export class PasswordResetEmailRequest {
   @ApiProperty({ description: 'The sign-in email of the account.', maxLength: 254 })
   email!: string;
+}
+
+/** The same from the buyer site, which may name the language of its page. */
+export class CustomerPasswordResetEmailRequest extends PasswordResetEmailRequest {
+  @ApiPropertyOptional({ enum: PAGE_LANGUAGES, description: PAGE_LANGUAGE_DESCRIPTION })
+  language?: PageLanguage;
 }
 
 /** The answer for every address, whether or not a mail goes (AC 21). */

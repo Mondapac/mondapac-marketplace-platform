@@ -5,7 +5,8 @@ reviewed by Ali (cto) and Hassan (security-tester), fixes applied 2026-10-07. Mo
 (database-designer) designs the tables. Needed before the earliest of: `sellers` slice 15; `catalog`'s CAT-36, OFR-01 and OFR-03 setting slices; the
 first `platform/ai` slice that checks a switch (ADR-0019 decision 7). The store lands no later
 than that slice.
-**Superseded in part by:** ADR-0053 (2026-11-25; decision 9, AI model choice only)
+**Superseded in part by:** ADR-0053 (2026-11-25; decision 9, AI model choice only); ADR-0076 (2026-12-26;
+decision 6, law and tax rules are dated settings)
 **Amends:** ADR-0003 decision 5; ADR-0015 decision 3 (pulls the row "Market configuration seeded
 to the database", for editable settings only)
 **Amended by:** ADR-0045 (2026-12-13; decision 9: the agent commission and agent payout values of

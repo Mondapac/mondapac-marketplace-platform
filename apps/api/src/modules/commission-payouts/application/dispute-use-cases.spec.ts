@@ -47,6 +47,7 @@ import { ListOwnDisputes } from './use-cases/list-own-disputes.use-case';
 import { SyncDispute } from './use-cases/sync-dispute.use-case';
 import { ViewDispute } from './use-cases/view-dispute.use-case';
 import { SellerLostDisputes } from './use-cases/seller-lost-disputes.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Dispute effects (package 8b) in memory on both Market fixtures: the consumer holds and releases
 // by the state payments returns, an admin decision writes its ledger row once, the seller reads
@@ -248,10 +249,11 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       cursors,
       source,
       orders,
+      providerMode: 'test',
       sellerNames: names,
       orderLabels: labels,
       adminNames: admins,
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       access,
       outbox,
       securityEvents,
@@ -905,11 +907,18 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
         ok: true,
         value: {
           providerDisputeId: 'dp_1',
+          providerMode: 'test',
           bucket: 'decision-needed',
           needsReview: false,
           outcome: 'lost',
         },
       });
+      // The mode comes from the deployment, not from the case.
+      expect(
+        await new ViewDispute(gate, { ...deps, providerMode: 'live' }).execute(admin, {
+          disputeId: DISPUTE,
+        }),
+      ).toMatchObject({ value: { providerMode: 'live' } });
       const rows = view.ok ? view.value.sellerOrders : [];
       const a = rows.find((r) => r.sellerOrderId === SO_A)!;
       const b = rows.find((r) => r.sellerOrderId === SO_B)!;
@@ -1078,7 +1087,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       expect(await answer()).toEqual(none);
       publish({ version: 4 });
       await sync();
-      deps = { ...deps, policy: { settings: () => null } };
+      deps = { ...deps, policy: { settings: () => null, firstValues: () => null } };
       expect(await answer()).toEqual(none);
     });
 

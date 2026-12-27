@@ -5,6 +5,7 @@ import {
   type InjectionToken,
   type OnModuleInit,
 } from '@nestjs/common';
+import { TaxModule } from '../tax';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -137,6 +138,7 @@ import {
   REFERRAL_SALES,
   REFERRAL_SHOPS,
 } from './application/ports/referral-facts';
+import { GENERAL_COMMISSION } from './application/ports/general-commission';
 import { REFERRAL_REWARDS } from './application/ports/referral-rewards';
 import {
   REFERRAL_CODES,
@@ -226,6 +228,7 @@ const REFERRAL_PORTS: readonly [keyof SellerReferralDependencies, InjectionToken
   ['sales', REFERRAL_SALES],
   ['bankAccounts', REFERRAL_BANK_ACCOUNTS],
   ['rewards', REFERRAL_REWARDS],
+  ['generalCommission', GENERAL_COMMISSION],
   ['policy', MARKETING_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
@@ -297,6 +300,7 @@ function sourceUseCaseProvider<U>(
     PromotionsModule,
     SellersModule,
     StorefrontModule,
+    TaxModule,
   ],
   controllers: [
     AdminCampaignListController,

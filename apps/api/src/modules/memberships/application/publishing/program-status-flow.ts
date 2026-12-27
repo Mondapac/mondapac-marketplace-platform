@@ -59,6 +59,8 @@ export async function changeProgramStatus(
     return invalid(...fields);
   }
   const { market } = context;
+  const taxConfirmed =
+    status === 'on' && (await deps.marketFacts.taxConfirmed(context).catch(() => false));
   const result = await deps.unitOfWork.run<ProgramStatusResult, MembershipsFailure>(
     market,
     async () => {
@@ -73,12 +75,12 @@ export async function changeProgramStatus(
         // Serializable: a version published at the same time is in these plans, or one of the two
         // units runs again.
         const plans = await deps.planBuilder.plansOf(market, [programId]);
-        const { currency, gstRulingConfirmed } = deps.marketFacts.of(market);
+        const { currency } = deps.marketFacts.of(market);
         const conflicts = publishConflicts(
           candidatesWith(plans, null, null),
           program.audience,
           { currency },
-          { on: true, gstRulingConfirmed },
+          { on: true, taxConfirmed },
           null,
         );
         if (conflicts.some((conflict) => conflict.blocking)) {
