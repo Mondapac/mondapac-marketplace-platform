@@ -25,7 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
-| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.16) | Live, one row per Market and currency | `20261225190700` |
+| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.17) | Live, one row per Market and currency | `20261225190700` |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -391,7 +391,22 @@ One row per decision about a Market's commission value. Nothing here is in force
 - Read: all uncancelled versions of a Market in one query, a handful of rows. The unique index on (`market_id`, `setting`, `id`) serves it.
 - The migration back is refused while a row exists.
 
-### 3.16 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
+### 3.16 Changes of the Market's commission (commission settings PR 2; migrations 20261225188910, 20261225188920)
+- `market_commission_starts`: one row for each version whose start was recorded (primary key and foreign key to 3.15 `(market_id, version_id)`; the unique index `(market_id, id)` of 3.15 is the target of that key, keep it),
+  `recorded_at`. `SELECT` and `INSERT` only. It says that the audit entry and the event were written, never what is in force.
+- `notifications.commission_change_notices` belongs to `notifications`: one row per (`market_id`, `version_id`, `moment`,
+  `seller_id`), with `attempts`, `next_try_at` and `sent_at` for its mail. No foreign key to 3.15: another module.
+- Index `ledger_entries (market_id, recorded_at DESC, id DESC)`, built `CONCURRENTLY`, for the preview (commission lines of the last
+  30 days) and the accounting lists to come. Measured on 1,000,000 synthetic rows (local, PostgreSQL 16), general-rate query:
+
+| Share of the table that is recent | With the index | Without |
+|---|---|---|
+| 4% (about 40,000 rows) | bitmap scan, 9 to 13 ms | parallel scan of the table, 57 ms |
+| 25% (125,000 commission lines) | parallel scan of the table, 67 to 80 ms | the same, 63 ms |
+
+  So it pays once the ledger is much longer than 30 days, and costs 62 MB per million rows. Measure again on real data.
+
+### 3.17 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
 
 Domain: D 4.15. What the last payout run found about the platform's Stripe balance. One row per
 `(market_id, currency)`, overwritten by each run; it is a state, not a history (each alert is a security event).
@@ -539,7 +554,7 @@ What is left of the first two is the ledger half of the 50 chunks.
 | One seller's ledger, first page / all sums, biggest seller | 1 / 87 | none (a balance cache, 6.2) | | |
 | Active holds of the Market, newest first (the coming Held money page) | 1 / 2 | none needed | | |
 
-**For the Market-wide Ledger page (accounting 2.3): the index ships with that page.** No code reads the ledger across sellers by record time yet, and every ledger insert would pay for the index (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
+**For the Market-wide Ledger page (accounting 2.3): the index exists since migration 20261225188910.** It ships with the preview of the Market commission (section 3.16), which adds up the commission lines of the last 30 days; accounting 2.3 must not create it again. Every ledger insert pays for it (20,000 rows: 440 to 505 ms; 126 MB). With `ledger_entries (market_id, recorded_at DESC, id DESC)` page 1 goes from 362 to 0.7 ms, page 400 from 663 to 2 ms and one month from 128 to 0.8 ms. Counting every row (113 ms) and sorting the whole ledger by amount (about 300 ms) stay slow: that page should not offer them without a date range.
 
 **Fault found and fixed (PR 2591):** `PrismaPayoutRepository.position` read a seller's payout items with their payout through a relation on four columns; the limit of query parameters refused it (`P2029`) at 10,922 items of one seller (10,900 still worked). The items and the payouts are now read apart. The nets of the biggest seller take 658 / 828 ms per plan, a typical seller 2.5 ms.
 

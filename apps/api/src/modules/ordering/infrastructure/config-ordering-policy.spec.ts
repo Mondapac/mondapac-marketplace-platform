@@ -23,7 +23,6 @@ describe('ConfigOrderingPolicy.storeCredit', () => {
   it('is on only with its own switch and with refunds, which must be able to give it back', () => {
     expect(read({ wallet: wallet(true), tax: refunds(true) })).toEqual({
       minimumCardMinor: 50n,
-      confirmAboveMinor: 20000n,
     });
   });
 

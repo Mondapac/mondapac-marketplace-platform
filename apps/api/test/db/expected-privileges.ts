@@ -825,6 +825,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    // Its start is recorded once and stays.
+    'commission_payouts.market_commission_starts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
     // moves with the movements, which are insert-only; a source closes and a hold settles once.
     'commission_payouts.commission_reward_sources': {
@@ -966,6 +971,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['reason_code', 'status', 'updated_at', 'updated_by_account_id', 'version'],
     },
+    // Commission and money settings PR 6: a version is written once, then approved, cancelled or announced.
+    'wallet.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'announced_at',
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
+    'wallet.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Admin credit (package 2a): a request is written once and decided once; a day row is
     // written once and then only locked. Neither is ever deleted (a trigger refuses it).
     'wallet.admin_credit_requests': {
@@ -1049,6 +1068,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'settings.tax_setting_proposals': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['closed_at', 'closed_by_account_id', 'state'],
+    },
+    // ADR-0076: a version of a law and tax rule is written once and cancelled at most once (trigger).
+    'settings.law_rule_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
     'settings.market_setting_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Reviews v2 phase 0 PR 1b, renamed by unified blocked words phase 2: a blocked word is added
@@ -2715,6 +2739,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
     // sent instant are updated; deleted by retention after 500 days.
     'notifications.points_change_notices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
+    },
+    // Commission settings PR 2 (ADR-0077): one row per seller, change and moment, the same way.
+    'notifications.commission_change_notices': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },
