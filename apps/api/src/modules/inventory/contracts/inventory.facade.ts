@@ -51,8 +51,10 @@ export interface InventoryFacade {
   /**
    * When each key (at most {@link MAX_AVAILABILITY_BATCH}) had at least one unit a buyer could order,
    * from `from` on: ascending, apart, the last span open while it lasts. The fact behind promotions'
-   * was-price rule. No number, and no reason. A key with no stock ever, of another Market, or whose
-   * history does not agree with its present status is absent. In-process only.
+   * was-price rule. No number, and no reason. A key is absent (not known) when it
+   * has no stock signal yet or is of another Market, when its history does not agree with its present
+   * status, or when it ran out or came back more than 200 times since `from`. A known key that had no
+   * stock has an empty list. In-process only.
    */
   inStockSpans(
     context: CallContext,

@@ -97,9 +97,10 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   sale is taken off inside the same spans only.
   An Offer published again after a take-down keeps the days it was on sale before; an Offer moved to another
   product counts from the move. Days from before migration 20261225189700 on which a unit was switched off or
-  out of stock for a while are not known and still count, for at most one window.
+  out of stock for a while are not rebuilt and still count, for at most one window.
   A unit whose switch, Offer or stock changed more than 200 times in the window is "unknown" too, so one
-  seller cannot make buyers' pages read without end.
+  seller cannot make buyers' pages load without end. Price records have no such cap yet
+  (FE-20261227-was-price-caps-price-records).
   Not taken out: the days the whole shop was closed or its seller suspended
   (FE-20261227-was-price-counts-closed-shop-days).
 

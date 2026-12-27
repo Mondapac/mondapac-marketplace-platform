@@ -578,9 +578,12 @@ export interface CatalogFacade {
    * from `from` on: the Offer listed on its present product, the Variant published and its `selling`
    * switch on. Ascending, apart, the last one open while it still lasts. The fact behind promotions'
    * was-price rule: a price nobody could buy at was nobody's earlier price. Stock is `inventory`'s,
-   * and a paused store or closed hours are not counted out here. A key that is unknown, of another
-   * Market or deleted, or whose history does not agree with its present state, is absent. Two use
-   * cases behind it, as `offerSellUnits`. In-process only.
+   * and a paused store or closed hours are not counted out here. A key is absent (not known,
+   * never "on sale") when it is unknown, of another Market or deleted, when its Variant is not
+   * published now or not of the Offer's present product, when its history does not agree with its
+   * present state, or when its Offer or its switch changed more than 200 times since `from`. A known
+   * key that was not on sale has an empty list. Two use cases behind it, as `offerSellUnits`.
+   * In-process only.
    */
   onSaleSpans(
     context: CallContext,

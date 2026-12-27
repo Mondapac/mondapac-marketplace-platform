@@ -19,7 +19,7 @@ function grouped<R>(rows: readonly R[], keyOf: (row: R) => string): ReadonlyMap<
 }
 
 /**
- * The most changes since `from` that are read of one Offer, and of one unit's switch. Buyers' pages
+ * The most changes since `from` that are loaded of one Offer, and of one unit's switch. Buyers' pages
  * ask for this, and a seller can write changes at will: a unit with more is left out, and its
  * neighbours in the batch are not.
  */

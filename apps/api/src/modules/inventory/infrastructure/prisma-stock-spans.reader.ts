@@ -9,7 +9,7 @@ import {
 } from '../contracts/inventory.facade';
 
 /**
- * The most changes of one unit since `from` that are read. Buyers' pages ask for this, and a seller
+ * The most changes of one unit since `from` that are loaded. Buyers' pages ask for this, and a seller
  * can write changes at will: a unit with more is left out, and its neighbours in the batch are not.
  */
 export const MAX_STOCK_CHANGES = 200;

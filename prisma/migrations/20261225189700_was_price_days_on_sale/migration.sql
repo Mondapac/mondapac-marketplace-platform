@@ -89,7 +89,8 @@ CREATE TRIGGER "availability_signals_log_change_update" AFTER UPDATE OF "status"
 -- before it as far as the reader knows (no row means selling). A unit in stock now is in stock since
 -- the first stock of its ledger (a stock row itself can start at 0). A unit out now is out since its
 -- last change, and was in stock before it when its signal ever changed (a signal is written only on a
--- change, so an `out` one past version 1 was something else). Shorter interruptions are not known.
+-- change, so an `out` one past version 1 was something else). Run-outs in between are not rebuilt: they still
+-- count, as before this migration, for at most one window.
 INSERT INTO "catalog"."offer_sell_unit_switches"
   (market_id, tenant_id, offer_id, variant_id, unit_version, selling, changed_at)
 SELECT u.market_id, u.tenant_id, u.offer_id, u.variant_id, u.version, false, u.updated_at
