@@ -34,7 +34,7 @@ export interface ReviewsWorkQueueCountReader {
 
   /**
    * The reviews a shop's dispute of an illness keeps hidden until a moderator has checked them.
-   * Overdue: the check was due before `now`; `oldestAt` when the first of them was hidden.
+   * Overdue: the check was due before `now`; `oldestAt` the nearest time (a deadline row).
    */
   moderationDisputed(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount>;
 }

@@ -255,7 +255,7 @@ describe.each(TEST_MARKETS)('seller reviews in market %s (database)', (code) => 
       owner.query('UPDATE reviews.product_reviews SET check_due_at = now() WHERE id = $1', [
         review,
       ]),
-    ).rejects.toMatchObject({ constraint: 'product_reviews_check_due_held' });
+    ).rejects.toMatchObject({ constraint: 'product_reviews_check_due_at_check' });
   });
 
   it("answers not-found for another shop's review without writing", async () => {

@@ -43,6 +43,7 @@ export class ConfigReviewsPolicy implements ReviewsPolicy {
       editWindowDays: reviews.editWindowDays,
       sellerRatingMinCount: reviews.sellerRatingMinCount,
       maxSubmissionsPerAccountPerDay: reviews.maxSubmissionsPerAccountPerDay,
+      maxDisputedHoldsPerSellerPerDay: reviews.maxDisputedHoldsPerSellerPerDay,
       maxHelpfulVotesPerAccountPerDay: reviews.maxHelpfulVotesPerAccountPerDay,
       titleMaxLength: reviews.titleMaxLength,
       bodyMaxLength: reviews.bodyMaxLength,

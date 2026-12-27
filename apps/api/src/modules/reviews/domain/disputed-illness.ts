@@ -16,34 +16,41 @@ export function mentionsIllness(text: ReviewText, terms: readonly string[]): boo
   return joined !== '' && holdsBlockedTerm(joined, terms);
 }
 
+/** The log's reason of an author's edit that leaves the title and the text as they were. */
+export const SAME_TEXT_EDIT = 'author-same-text';
+/** The log's reason of an author's edit that changes the title or the text. */
+export const TEXT_EDIT = 'author';
+
 /**
- * Whether a person already let this text stand after a dispute. The author's own later change (an
- * edit, or a new review in place of a deleted one) is a new text, which nobody has checked.
- * `history` is the review's log, oldest first.
+ * Where a shop's dispute of the review stands: `waiting` for a person, `let-stand` once a person let
+ * this text stand (it is not hidden again), else `none`. Only the author's new words end a
+ * `let-stand`; new stars, tags or photos do not. A dispute waits on while the author edits or
+ * deletes the review, so that neither goes round the check. `history` is the log, oldest first.
  */
-export function wasLetStandAfterDispute(
+export function disputeState(
   history: readonly {
     readonly action: string;
     readonly reasonCode: string;
     readonly byModerator: boolean;
   }[],
-): boolean {
+): 'none' | 'waiting' | 'let-stand' {
+  let state: 'none' | 'waiting' | 'let-stand' = 'none';
   let disputed = false;
-  let letStand = false;
   for (const { action, reasonCode, byModerator } of history) {
     if (action === 'hold' && reasonCode === ILLNESS_DISPUTED) {
       disputed = true;
-      letStand = false;
-    } else if (byModerator && (action === 'publish' || action === 'restore')) {
-      letStand = disputed;
-    } else if (!byModerator && (action === 'publish' || action === 'auto-hold')) {
+      state = 'waiting';
+    } else if (byModerator) {
+      if (disputed && (action === 'publish' || action === 'restore')) state = 'let-stand';
+      else if (action === 'hide' || action === 'remove') state = 'none';
+    } else if (action === 'publish' || action === 'auto-hold') {
+      // A new review took the place of a deleted one.
       disputed = false;
-      letStand = false;
-    } else if (action === 'author-edit' && letStand) {
-      // An edit while the dispute still waits is part of what the person then checks.
+      state = 'none';
+    } else if (action === 'author-edit' && reasonCode === TEXT_EDIT && state === 'let-stand') {
       disputed = false;
-      letStand = false;
+      state = 'none';
     }
   }
-  return letStand;
+  return state;
 }

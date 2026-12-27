@@ -7,11 +7,7 @@ import {
   validateReportReason,
 } from '../domain/seller-reply';
 import { computeSellerStats, STATS_LOOKBACK_DAYS, type SellerStats } from '../domain/seller-stats';
-import {
-  ILLNESS_DISPUTED,
-  mentionsIllness,
-  wasLetStandAfterDispute,
-} from '../domain/disputed-illness';
+import { ILLNESS_DISPUTED, mentionsIllness, disputeState } from '../domain/disputed-illness';
 import { checkText } from '../domain/text-checks';
 import { logStatus, textRulesWithWords } from './write-flow';
 import { isActingAs } from './caller';
@@ -340,7 +336,12 @@ export async function reportReview(
       published &&
       settings.hideDisputedIllness &&
       mentionsIllness(found.review, settings.illnessTerms) &&
-      !(await isLetStand(deps, context, reviewId));
+      !(await isLetStand(deps, context, reviewId)) &&
+      (await deps.reviews.countDisputedSince(
+        context.market,
+        seller.sellerId,
+        now.subtract({ hours: 24 }),
+      )) < settings.maxDisputedHoldsPerSellerPerDay;
     const report = {
       id: deps.ids.next<'ReviewReport'>(),
       reviewId,
@@ -366,9 +367,8 @@ const isLetStand = async (
   context: CallContext,
   reviewId: Id<'ProductReview'>,
 ): Promise<boolean> =>
-  wasLetStandAfterDispute(
-    (await deps.reviews.findForModeration(context.market, reviewId))?.history ?? [],
-  );
+  disputeState((await deps.reviews.findForModeration(context.market, reviewId))?.history ?? []) ===
+  'let-stand';
 
 /** Hides a published review until a moderator has checked it; the admins and the author are told. */
 async function holdDisputed(

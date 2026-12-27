@@ -38,6 +38,8 @@ export interface ReviewsSettings {
   readonly hideDisputedIllness: boolean;
   readonly disputedIllnessCheckHours: number;
   readonly illnessTerms: readonly string[];
+  /** How many reviews one store's disputes may hide in 24 hours; more are ordinary reports. */
+  readonly maxDisputedHoldsPerSellerPerDay: number;
   /**
    * Phase 3: a signed-in buyer may report a review; how many buyers must report it before it goes to
    * the Reported tab; the reasons a buyer may pick.

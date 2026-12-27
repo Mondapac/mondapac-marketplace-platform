@@ -843,14 +843,29 @@ export class MemoryReviews implements ReviewRepository {
         })),
     });
   }
+  countDisputedSince(_m: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    const disputed = this.actions.filter(
+      (a) =>
+        a.action === 'hold' &&
+        a.reasonCode === 'illness-disputed' &&
+        Temporal.Instant.compare(a.at, since) >= 0 &&
+        this.productReviews.get(a.reviewId!)?.sellerId === sellerId,
+    );
+    return Promise.resolve(new Set(disputed.map((a) => a.reviewId)).size);
+  }
   closeOpenReports(
     _m: MarketContext,
     reviewId: Id<'ProductReview'>,
     status: 'actioned' | 'dismissed',
+    reasonCode?: string,
   ) {
     let changed = 0;
     for (const r of this.reports) {
-      if (r.reviewId === reviewId && r.status === 'open') {
+      if (
+        r.reviewId === reviewId &&
+        r.status === 'open' &&
+        (reasonCode === undefined || r.reasonCode === reasonCode)
+      ) {
         r.status = status;
         changed += 1;
       }

@@ -2,7 +2,6 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { WorkQueueCount } from '../../../platform/work-queue/work-queue-count';
-import { ILLNESS_DISPUTED } from '../domain/disputed-illness';
 import type { ReviewsWorkQueueCountReader } from '../application/ports/work-queue-count.reader';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -72,7 +71,11 @@ export class PrismaReviewsWorkQueueCountReader implements ReviewsWorkQueueCountR
     const [count, oldest, overdue] = await Promise.all([
       tx.reviewsProductReview.count({ where }),
       tx.reviewsReport.aggregate({
-        where: { marketId: market.marketId, status: 'open', review: { checkDueAt: null } },
+        where: {
+          marketId: market.marketId,
+          status: 'open',
+          review: { marketId: market.marketId, checkDueAt: null },
+        },
         _min: { createdAt: true },
       }),
       tx.reviewsProductReview.count({
@@ -86,27 +89,15 @@ export class PrismaReviewsWorkQueueCountReader implements ReviewsWorkQueueCountR
     return answer(count, oldest._min.createdAt, overdue);
   }
 
+  /** A deadline row: its `oldestAt` is the nearest time to check a review by. */
   async moderationDisputed(market: MarketContext, now: Temporal.Instant): Promise<WorkQueueCount> {
-    const tx = this.prisma.tx(market);
+    const reviews = this.prisma.tx(market).reviewsProductReview;
     const where = { marketId: market.marketId, checkDueAt: { not: null } };
-    const [count, overdue, waiting] = await Promise.all([
-      tx.reviewsProductReview.count({ where }),
-      tx.reviewsProductReview.count({ where: { ...where, checkDueAt: { lt: toDate(now) } } }),
-      // The first to be due was hidden first, or the hours changed since: close enough for an age.
-      tx.reviewsProductReview.findFirst({
-        where,
-        orderBy: { checkDueAt: 'asc' },
-        select: {
-          moderationActions: {
-            where: { action: 'hold', reasonCode: ILLNESS_DISPUTED },
-            orderBy: { createdAt: 'desc' },
-            take: 1,
-            select: { createdAt: true },
-          },
-        },
-      }),
+    const [all, overdue] = await Promise.all([
+      reviews.aggregate({ where, _count: { _all: true }, _min: { checkDueAt: true } }),
+      reviews.count({ where: { ...where, checkDueAt: { lt: toDate(now) } } }),
     ]);
-    return answer(count, waiting?.moderationActions[0]?.createdAt ?? null, overdue);
+    return answer(all._count._all, all._min.checkDueAt, overdue);
   }
 }
 

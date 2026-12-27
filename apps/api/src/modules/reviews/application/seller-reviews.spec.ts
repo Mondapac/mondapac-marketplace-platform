@@ -577,8 +577,8 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       const review = sickReview();
       await dispute(review.id);
       const closed: unknown[] = [];
-      reviews.closeOpenReports = (_market, reviewId, status) => {
-        closed.push([reviewId, status]);
+      reviews.closeOpenReports = (_market, reviewId, status, reasonCode) => {
+        closed.push([reviewId, status, reasonCode]);
         return Promise.resolve(1);
       };
       clock.advance(Temporal.Duration.from({ hours: 3 }));
@@ -587,7 +587,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       const shown = statusOf(review.id);
       expect(shown).toMatchObject({ status: 'published', checkDueAt: null });
       expect(shown.publishedAt).toEqual(review.publishedAt);
-      expect(closed).toEqual([[review.id, 'dismissed']]);
+      expect(closed).toEqual([[review.id, 'dismissed', 'illness-disputed']]);
       expect(outbox.appended.at(-1)!.payload).toMatchObject({ update: 'restored' });
       expect(await dispute(review.id)).toBe(false);
       expect(await dispute(review.id, sellerCtx(SELLER, OTHER_MEMBER))).toBe(false);
@@ -599,6 +599,22 @@ describe.each([['AU'], ['ZZ']] as const)('seller reviews in market %s', (code) =
       await dispute(review.id);
       expect((await moderate(review.id, 'hide', 'extortion')).ok).toBe(true);
       expect(statusOf(review.id)).toMatchObject({ status: 'hidden', checkDueAt: null });
+      // The shop waits for the answer, and the buyer hears it too.
+      expect(outbox.types.slice(2)).toEqual([
+        'reviews.review-hidden.v1',
+        'reviews.review-update-for-author.v1',
+      ]);
+    });
+
+    it('hides only so many of the reviews of a shop a day; the rest are reports', async () => {
+      const limit = rules.maxDisputedHoldsPerSellerPerDay;
+      for (let i = 0; i < limit; i += 1) expect(await dispute(sickReview().id)).toBe(true);
+      const next = sickReview();
+      expect(await dispute(next.id)).toBe(false);
+      expect(statusOf(next.id).status).toBe('published');
+      expect(outbox.types.at(-1)).toBe('reviews.review-reported.v1');
+      clock.advance(Temporal.Duration.from({ hours: 25 }));
+      expect(await dispute(sickReview().id)).toBe(true);
     });
 
     it("answers not-found for another shop's review and hides nothing", async () => {

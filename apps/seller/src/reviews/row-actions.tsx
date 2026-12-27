@@ -100,7 +100,9 @@ export function useReviewRowActions(
           current.step === 'report'
             ? 'hidden' in result.body && result.body.hidden
               ? 'report.sent-hidden'
-              : 'report.sent'
+              : reason === 'illness-disputed'
+                ? 'report.sent-visible'
+                : 'report.sent'
             : current.step === 'edit'
               ? 'reply.saved-edit'
               : 'reply.saved',
@@ -229,11 +231,10 @@ export function useReviewRowActions(
                 label: t(`report.reason.${id}`),
               }))}
             />
-            {reason === 'illness-disputed' ? (
-              <p role="status" className="text-sm text-fg-muted">
-                {t('report.illness-note')}
-              </p>
-            ) : null}
+            {/* Always there, so that a screen reader announces the note when the reason brings it. */}
+            <p role="status" className="text-sm text-fg-muted empty:hidden">
+              {reason === 'illness-disputed' ? t('report.illness-note') : null}
+            </p>
           </div>
         }
         rowName={name}

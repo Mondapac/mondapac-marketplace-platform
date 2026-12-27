@@ -49,10 +49,10 @@ A person at Mondapac reads every report. The review stays on the page until then
 
 ### A review that says your product made someone sick
 
-If this is not true, choose the reason **It says my product made someone sick, and that is not true**. When the review is about illness, Mondapac hides it until a person has checked it, usually within two days, and tells the customer.
+If this is not true, choose the reason **It says my product made someone sick, and that is not true**. When the review is about illness, Mondapac can hide it until a person has checked it, and then tells the customer. Mondapac aims to check it within two days.
 
-- If the review breaks no rule, Mondapac shows it again. The same review is then not hidden a second time, unless the customer changes it.
-- If the review is not about illness, it stays on the page while a person reads your report.
+- If the review breaks no rule, Mondapac shows it again. The same words are then not hidden a second time.
+- If the review is not about illness, or you disputed several reviews today, it stays on the page while a person reads your report.
 - Always tell Mondapac the truth. The person who checks sees the review, your report and the history.
 
 ## Example: two stars for crushed boxes
@@ -65,5 +65,5 @@ A customer gives 2 stars: "Two boxes were crushed." Nadia answers: "Thank you fo
 | --------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
 | "Reviews are not switched on yet"                   | Mondapac has not opened reviews                      | Wait. They appear here when they are on                             |
 | "it can no longer be edited"                        | The time for changes is over                         | Contact Mondapac if something in it must go                         |
-| A review disappeared                                | Mondapac hid it: it broke the rules, or is checked   | Nothing. A notification tells you when this happens                 |
+| A review disappeared                                | Mondapac hid it because it broke the rules, or is still checking it | Nothing. If you disputed it, wait for the decision: a notification tells you |
 | "Shown from … answers"                              | Too few customers have answered yet                  | Wait for more orders                                                |

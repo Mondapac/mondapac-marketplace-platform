@@ -426,12 +426,20 @@ export interface ReviewRepository {
 
   /**
    * Marks the open and waiting reports of a review `actioned` or `dismissed` (the reports table
-   * keeps no text). Returns how many changed.
+   * keeps no text), or only those with one reason. Returns how many changed.
    */
   closeOpenReports(
     market: MarketContext,
     reviewId: Id<'ProductReview'>,
     status: 'actioned' | 'dismissed',
+    reasonCode?: string,
+  ): Promise<number>;
+
+  /** How many of the shop's reviews a dispute of an illness hid since then (the daily limit). */
+  countDisputedSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    since: Temporal.Instant,
   ): Promise<number>;
 
   // ---- the seller's side (package 4) ---------------------------------------------------------

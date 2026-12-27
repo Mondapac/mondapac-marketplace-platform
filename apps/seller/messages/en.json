@@ -5639,8 +5639,9 @@
         "illness-disputed": "It says my product made someone sick, and that is not true"
       },
       "send": "Send report",
-      "illness-note": "We hide a review about illness until a person at Mondapac has checked it, and we tell the customer. If it breaks no rule, we show it again, and it stays.",
+      "illness-note": "If the review is about illness, we can hide it until a person at Mondapac has checked it, and we then tell the customer. If it breaks no rule, we show it again and do not hide the same words a second time.",
       "sent": "Report sent",
+      "sent-visible": "Report sent. The review stays on the page while we check it.",
       "sent-hidden": "Report sent. The review is hidden until we have checked it.",
       "sent-badge": "Reported",
       "title": "Report \"{name}\"?"

@@ -13,9 +13,9 @@ ALTER TABLE "reviews"."product_reviews" ADD COLUMN "check_due_at" TIMESTAMPTZ(6)
 
 -- Hand-written: only a held review waits for a check.
 ALTER TABLE "reviews"."product_reviews"
-  ADD CONSTRAINT "product_reviews_check_due_held"
+  ADD CONSTRAINT "product_reviews_check_due_at_check"
   CHECK ("check_due_at" IS NULL OR "status" = 'held') NOT VALID;
-ALTER TABLE "reviews"."product_reviews" VALIDATE CONSTRAINT "product_reviews_check_due_held";
+ALTER TABLE "reviews"."product_reviews" VALIDATE CONSTRAINT "product_reviews_check_due_at_check";
 
 -- The queue's count and its overdue part; empty but for the few reviews that wait.
 CREATE INDEX "product_reviews_check_due_idx"

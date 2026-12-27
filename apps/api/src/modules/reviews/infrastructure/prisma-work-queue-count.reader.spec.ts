@@ -139,12 +139,17 @@ describe.each(TEST_MARKETS)('reviews reported task statements in market %s', (co
     const prisma = {
       tx: () => ({
         reviewsProductReview: {
+          aggregate: (args: Record<string, unknown>) => {
+            calls.push(args);
+            return Promise.resolve({
+              _count: { _all: total },
+              _min: { checkDueAt: total === 0 ? null : OLDEST },
+            });
+          },
           count: (args: Record<string, unknown>) => {
             calls.push(args);
-            return Promise.resolve(total === 0 ? 0 : 3 - calls.length);
+            return Promise.resolve(total === 0 ? 0 : 1);
           },
-          findFirst: () =>
-            Promise.resolve(total === 0 ? null : { moderationActions: [{ createdAt: OLDEST }] }),
         },
       }),
     } as unknown as PrismaService;
@@ -155,7 +160,11 @@ describe.each(TEST_MARKETS)('reviews reported task statements in market %s', (co
       oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
     });
     expect(calls).toEqual([
-      { where: { marketId: market.marketId, checkDueAt: { not: null } } },
+      {
+        where: { marketId: market.marketId, checkDueAt: { not: null } },
+        _count: { _all: true },
+        _min: { checkDueAt: true },
+      },
       {
         where: {
           marketId: market.marketId,

@@ -1,4 +1,5 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { ILLNESS_DISPUTED } from '../domain/disputed-illness';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { categoryOfSignal } from '../domain/blocked-word-flag';
 import type { ConsumedStepUp } from '../../../platform/authz';
@@ -340,6 +341,13 @@ export async function moderateReview(
     }
 
     if (action === 'dismiss-reports') {
+      // The lock: a shop's dispute that hid the review meanwhile keeps its report.
+      if (
+        review.status === 'published' &&
+        !(await deps.reviews.lockPublishedReview(context.market, review.id))
+      ) {
+        return err({ code: 'reviews.not-moderatable' } as const);
+      }
       await deps.reviews.closeOpenReports(context.market, review.id, 'dismissed');
     } else {
       const changed: ProductReviewRecord = {
@@ -373,8 +381,13 @@ export async function moderateReview(
       if (action === 'hide' || action === 'remove') {
         await deps.reviews.closeOpenReports(context.market, review.id, 'actioned');
       } else if (disputed) {
-        // The person who lets it stand has answered the dispute.
-        await deps.reviews.closeOpenReports(context.market, review.id, 'dismissed');
+        // The person who lets it stand has answered the dispute, not what others reported.
+        await deps.reviews.closeOpenReports(
+          context.market,
+          review.id,
+          'dismissed',
+          ILLNESS_DISPUTED,
+        );
       }
       // Reviews v2 phase 6: a removed review is never shown again, so its photos go (a hidden one
       // keeps them: it may be restored).
@@ -388,7 +401,11 @@ export async function moderateReview(
         await recordModerated(deps, context, changed, actionId, 'restored', now);
       } else if (action === 'publish') {
         await recordPublished(deps, context, changed, now);
-      } else if (review.status === 'published' && (action === 'hide' || action === 'remove')) {
+      } else if (
+        // The shop that disputed the review waits for the answer.
+        (review.status === 'published' || disputed) &&
+        (action === 'hide' || action === 'remove')
+      ) {
         await recordModerated(deps, context, changed, actionId, 'hidden', now);
       }
       // Reviews v2 phase 5: the author hears it too, with the reason of a hide or a removal.

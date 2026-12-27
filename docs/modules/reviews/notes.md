@@ -451,18 +451,25 @@ A published review that says a product made someone sick, and that the shop repo
 - **Against misuse** (`domain/disputed-illness.ts`): the title or text has to hold one of the Market's illness
   words (`reviews.illnessTerms` in `config/markets/<Market>.json`; none = nothing is hidden); the shop never
   decides; a text that a moderator let stand after a dispute is not hidden again, by any member of the shop,
-  until its author changes it. A shop that disputes without such a word makes an ordinary report.
+  until its author changes the words (new stars, tags or photos do not count: the log's reason `author-same-text`,
+  `photo-*`). One shop's disputes hide at most `reviews.maxDisputedHoldsPerSellerPerDay` reviews in 24 hours. A
+  dispute without such a word, or beyond the limit, is an ordinary report. The words are phrases on purpose:
+  "sick" alone would also hide "sick of this shop".
 - **It cannot be forgotten**: `product_reviews.check_due_at` (now plus the hours of the setting; only on a held
   review, by a CHECK constraint) feeds the admin task `reviews.disputed`, overdue once the time has passed.
-  Nothing publishes or removes the review by itself. The admins get the `review-held` notice.
+  Nothing publishes or removes the review by itself. An author who deletes the review while it waits and writes
+  about illness again gets a held review with a new time, not a way round the check. The admins get the `review-held` notice.
 - **The buyer is told**: event `reviews.review-disputed-for-author.v1` becomes the notice
   `customer.review-held-disputed`; the decision comes as `restored`, `hidden` or `removed`.
-- **The moderator** shows it again (`publish`: the report is closed as dismissed, the first publication time
-  stays, the shop hears `review-restored`), hides or removes it for a reason of the policy. "Dismiss reports"
+- **The moderator** shows it again (`publish`: the dispute is closed as dismissed, the first publication time
+  stays, the shop hears `review-restored`), hides or removes it for a reason of the policy (the shop hears
+  `review-hidden`). "Dismiss reports"
   is not offered, because it would leave the review hidden with nobody to check it.
 - The report answers `{ reported, hidden }`. Log, audit and events carry ids and codes, never the text.
-- Migration `20261225191600_reviews_disputed_illness_check`. Release: every API node first, then the panels and
-  the site. The Review policy text (`sellers.p4`) promises this: a published copy of the page is changed
+- Migration `20261225191600_reviews_disputed_illness_check`. Release: the migration, then every API node
+  **and the worker** (an old worker drops the new event, so the buyer would not be told), then the panels and the
+  site. An API rolled back after disputes exist refuses to publish, hide or delete those reviews (the CHECK): run
+  `down.sql`, or as the migrator set `check_due_at` to NULL. The Review policy text (`sellers.p4`) promises this: a published copy of the page is changed
   together with the switch.
 
 ## Reviews v2 phase 5, PR 1 (6 Dec 2026): the buyer's notices

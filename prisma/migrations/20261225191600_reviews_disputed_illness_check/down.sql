@@ -6,5 +6,5 @@ SET statement_timeout = '60s';
 REVOKE UPDATE ("reason_code") ON TABLE "reviews"."review_reports" FROM "mondapac_app";
 DROP INDEX "reviews"."product_reviews_check_due_idx";
 ALTER TABLE "reviews"."product_reviews"
-  DROP CONSTRAINT "product_reviews_check_due_held",
+  DROP CONSTRAINT "product_reviews_check_due_at_check",
   DROP COLUMN "check_due_at";

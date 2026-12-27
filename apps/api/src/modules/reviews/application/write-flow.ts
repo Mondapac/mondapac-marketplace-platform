@@ -1,6 +1,13 @@
 import { blockedWordCategorySignal } from '../domain/blocked-word-flag';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import {
+  disputeState,
+  ILLNESS_DISPUTED,
+  mentionsIllness,
+  SAME_TEXT_EDIT,
+  TEXT_EDIT,
+} from '../domain/disputed-illness';
 import { evaluateEligibility } from '../domain/eligibility';
 import { validateQuickTags, type QuickTagRules } from '../domain/quick-tags';
 import {
@@ -24,6 +31,7 @@ import {
 import { checkText, type TextRules } from '../domain/text-checks';
 import { buyerAccountId } from './caller';
 import {
+  recordAuthorDispute,
   recordAuthorUpdate,
   recordDeliveryProblem,
   recordHeld,
@@ -379,7 +387,23 @@ export async function submitProductReview(
 
     if (existing.status === 'deleted-by-author') {
       // The author deleted their review and writes a new one: the row starts over.
-      const revived: ProductReviewRecord = { ...fresh, id: existing.id };
+      // Deleting a review that waits for the check of a dispute does not go round it.
+      const log = await deps.reviews.findForModeration(context.market, existing.id);
+      const disputed =
+        settings.hideDisputedIllness &&
+        mentionsIllness(fresh, settings.illnessTerms) &&
+        disputeState(log?.history ?? []) === 'waiting';
+      const revived: ProductReviewRecord = {
+        ...fresh,
+        id: existing.id,
+        ...(disputed
+          ? {
+              status: 'held',
+              publishedAt: null,
+              checkDueAt: now.add({ hours: settings.disputedIllnessCheckHours }),
+            }
+          : {}),
+      };
       if (
         (await deps.reviews.saveProductReview(context.market, revived, 'deleted-by-author')) ===
         'stale'
@@ -394,7 +418,7 @@ export async function submitProductReview(
         revived,
         'deleted-by-author',
         signals,
-        'submitted',
+        disputed ? ILLNESS_DISPUTED : 'submitted',
         'publish',
         now,
       );
@@ -443,13 +467,15 @@ async function afterWrite(
   publishAction: NewModerationAction['action'],
   now: Temporal.Instant,
 ): Promise<void> {
+  const disputed = reasonCode === ILLNESS_DISPUTED;
+  const held = disputed ? 'hold' : 'auto-hold';
   await deps.reviews.appendModerationAction(
     context.market,
     logStatus(
       deps,
       review,
-      review.status === 'held' ? 'auto-hold' : publishAction,
-      review.status === 'held' ? 'auto-check' : reasonCode,
+      review.status === 'held' ? held : publishAction,
+      review.status === 'held' && !disputed ? 'auto-check' : reasonCode,
       from,
       review.status,
       now,
@@ -464,7 +490,8 @@ async function afterWrite(
   if (review.status === 'held') {
     await recordHeld(deps, context, review, now);
     // Reviews v2 phase 5: the buyer's account keeps a notice that the review waits for a check.
-    await recordAuthorUpdate(deps, context, review, 'held', now);
+    if (disputed) await recordAuthorDispute(deps, context, review, now);
+    else await recordAuthorUpdate(deps, context, review, 'held', now);
   } else if (review.status === 'published') await recordPublished(deps, context, review, now);
   await deps.reviews.rebuildSummaries(
     context.market,
@@ -572,7 +599,17 @@ export async function editProductReview(
     }
     await deps.reviews.appendModerationAction(
       context.market,
-      logStatus(deps, edited, 'author-edit', 'author', existing.status, status, now),
+      logStatus(
+        deps,
+        edited,
+        'author-edit',
+        edited.title === existing.title && edited.body === existing.body
+          ? SAME_TEXT_EDIT
+          : TEXT_EDIT,
+        existing.status,
+        status,
+        now,
+      ),
     );
     if (signals.length > 0) {
       await deps.reviews.appendSignals(

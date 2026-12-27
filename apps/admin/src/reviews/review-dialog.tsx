@@ -283,7 +283,13 @@ export function ReviewDialog({
                 <li key={`${h.at}-${index}`}>
                   {t('history-line', {
                     date: when(h.at),
-                    who: t(h.byModerator ? 'who.moderator' : 'who.system-or-author'),
+                    who: t(
+                      h.byModerator
+                        ? 'who.moderator'
+                        : h.reasonCode === 'illness-disputed'
+                          ? 'who.dispute'
+                          : 'who.system-or-author',
+                    ),
                     action: labelOr(t, `history-action.${h.action}`, h.action),
                     reason: labelOr(t, `reason.${h.reasonCode}`, h.reasonCode),
                   })}

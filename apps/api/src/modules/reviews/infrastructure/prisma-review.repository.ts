@@ -23,6 +23,7 @@ import type {
   StoredStarSummary,
 } from '../application/ports/review.repository';
 import { escapeLikeTerm } from '../../../platform/text/like-escape';
+import { ILLNESS_DISPUTED } from '../domain/disputed-illness';
 import {
   EMPTY_MODERATION_FILTER,
   MODERATION_LIST_VIEWS,
@@ -170,7 +171,7 @@ const reviewColumns = (record: ProductReviewRecord) => ({
   deletedAt: record.deletedAt === null ? null : toDate(record.deletedAt),
   lastPurchaseAt: toDate(record.lastPurchaseAt),
   tags: [...record.tags],
-  // Only a held review waits for a check (CHECK `product_reviews_check_due_held`).
+  // Only a held review waits for a check (CHECK `product_reviews_check_due_at_check`).
   checkDueAt: record.status === 'held' && record.checkDueAt ? toDate(record.checkDueAt) : null,
 });
 
@@ -584,12 +585,36 @@ export class PrismaReviewRepository implements ReviewRepository {
     market: MarketContext,
     reviewId: Id<'ProductReview'>,
     status: 'actioned' | 'dismissed',
+    reasonCode?: string,
   ) {
     const result = await this.prisma.tx(market).reviewsReport.updateMany({
-      where: { marketId: market.marketId, reviewId, status: { in: ['open', 'waiting'] } },
+      where: {
+        marketId: market.marketId,
+        reviewId,
+        status: { in: ['open', 'waiting'] },
+        ...(reasonCode === undefined ? {} : { reasonCode }),
+      },
       data: { status },
     });
     return result.count;
+  }
+
+  async countDisputedSince(market: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
+    // Over the shop's own reviews (market, seller), each with its few log rows.
+    return this.prisma.tx(market).reviewsProductReview.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        moderationActions: {
+          some: {
+            marketId: market.marketId,
+            action: 'hold',
+            reasonCode: ILLNESS_DISPUTED,
+            createdAt: { gte: toDate(since) },
+          },
+        },
+      },
+    });
   }
 
   async wasDeletedAfterModeration(market: MarketContext, reviewId: Id<'ProductReview'>) {
