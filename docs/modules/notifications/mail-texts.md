@@ -437,18 +437,41 @@ history are the next section.
   (`instruction`, `sessions`), `password-changed` (`event`, `sessions`), `confirm-email-change` (`event`, `sessions`,
   `expiry`), `email-change-requested` (`event`, `until-then`), `email-changed` (`event`, `sessions`, `old-address`) and
   `limits` and `never-share` of both codes, all with the prefix `identity.mail.` and `.customer.` before the part. The draft file has
-  the Persian and Arabic words of each, cut by hand. These mails are sent in the Market's language until 1.4, also
-  when the preview of 1.5 shows one in another language.
+  the Persian and Arabic words of each, cut by hand.
 - `scripts/ops-data/translations/draft-fa-ar.json` has the keys of the first 19 mails, not of the five automatic
   mails and `points-change`: translate those too, and `points-ending` (PR 6.7). It has no text where the English changed since the
   draft, so eleven of the 19 still need words: the refund note of the eight refund and cancellation mails, two parts of
   `order-ready-pickup`, and both review requests.
 
+## The account mails in the customer's language (PR 1.4)
+
+- **Whose language.** Two rules, decided by who asked for the mail:
+
+  | Mail | Language |
+  |---|---|
+  | Sign-in code, confirm email, reset password, "account already exists" | The page the visitor asked from, sent as `language` in the request. Without one: the Market's |
+  | Reset password that support sends | The one kept on the account |
+  | Password changed, email change requested, confirm the new email, email changed, store credit code | The one kept on the account |
+
+- **A mail a visitor asks for never looks at the language of the account.** Somebody who types another person's address
+  must not learn from the mail, the answer or the event that there is an account. The request is recorded alike for every address.
+- **How it travels.** `email-code`, `sign-up`, `verification-email` and `password-reset-email` of customers take an optional
+  `language`, one of `PAGE_LANGUAGES` (any other: 400, `language` `invalid`). The request then records the `v2` event of
+  the mail (`identity.one-time-link-requested.v2`, `sign-up-repeated.v2`, `email-sign-in-code-requested.v2`), in the place of `v1`
+  and never beside it, and the subscription `...-in-language` sends the mail. The site leaves `language` out on an English page.
+- **The texts.** `identity` imports no module, so it reads the approved texts through the platform port `MAIL_TRANSLATIONS`, which
+  `languages` binds. No text, a language that is not Published or a store that cannot be read: the mail goes out whole in the Market's
+  language. Nobody waits longer for a code because a translation is missing.
+- **One language per mail.** Dates, times and durations are written in the language the words are in, and `ComposedMail.language` names it
+  when it is not the Market's.
+- Mails to sellers, agents and admins are as before.
+- **Release:** all workers first, then the API, then the buyer site. An older worker does not know the `v2` events and loses the
+  mail without an alert, and a new API records them as soon as support sends a reset to a customer who has a language. An older API
+  refuses `language`, so a page in another language could not ask for a code. **Rollback:** the site, then the API; wait until the
+  outbox and the open `...-in-language` deliveries are empty; then the workers.
+
 ## For the next PRs of the plan
 
-- **1.4, the customer's language.** `compose` needs the reader's language (the page's for a visitor); `valuesOf` must format
-  dates and durations in it, not in the Market's; `composeTyped` passes the texts of that language and hands on
-  `language` of a translated mail, which `ComposedMail` does not have yet, so that `lang` and `dir` are right.
 - **A translated mail with states** (none today): `isProtectedMailText` reads the parts of the mail: give it those of the
   state when a state has its own. `composeInForce`, the boot checks and the follow job share `mailKey`.
 - The table key and the read port of edited texts hold a **state id**, null for a mail without states. Parts that differ per state are in `MailState.texts`.
@@ -482,8 +505,8 @@ history are the next section.
 
 ## Known limits
 
-- An edited mail is English also in a Market with another default language, while its dates and `lang` stay the Market's.
-  Do not turn editing on for such a Market before 1.4.
+- An edited mail is English in a Market with another default language: the texts of the Market's own language are files in
+  the code, made from the default words. Since 1.4 the dates and `lang` of such an account mail are English too.
 - The reason of a refund (`{reason}`) is an English phrase inside a translated mail, as before
   (FE-20261206-language-mail-reason-words).
 - The label above the heading, the footer line and "Need help?" of the frame are English in every language, as before

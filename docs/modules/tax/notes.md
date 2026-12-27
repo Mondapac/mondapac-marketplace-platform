@@ -173,7 +173,7 @@ sale and refund".
 
 ## Discounts Mondapac pays do not lower the seller's taxable amount (26 Dec 2026)
 
-- The rule, the adviser's example ($33.00 with $8.00 off keeps GST of $3.00) and what is still open: ADR-0073, addendum of
+- That is the starting answer of the rule `platform-discount-tax` (Settings > Rules); an admin can change it. The rule, the adviser's example ($33.00 with $8.00 off keeps GST of $3.00) and what is still open: ADR-0073, addendum of
   2026-12-26. No code of `tax` changed: it computes on the amount `ordering` gives it.
 - **For PR 3.1 (tax invoices):** such a line's GST is more than one eleventh of what the buyer paid ($3.00 on $25.00). Ask the adviser
   how the invoice shows it, for example with Mondapac's part of the price on a line of its own.

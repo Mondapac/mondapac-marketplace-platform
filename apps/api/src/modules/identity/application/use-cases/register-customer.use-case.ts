@@ -10,6 +10,7 @@ import { parseEmailAddress, type EmailAddress } from '../../domain/email-address
 import { OneTimeLink } from '../../domain/one-time-link';
 import { checkNewPassword, type PasswordRejected } from '../../domain/password-policy';
 import type { SignUpSource } from '../../domain/sign-up-source';
+import type { PageLanguage } from '../../domain/page-language';
 import type { AccountRepository } from '../ports/account.repository';
 import type { CommonPasswordList } from '../ports/common-password-list';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -38,6 +39,8 @@ export interface RegisterCustomerInput extends RegisterCustomerRequest {
    * absent when it said nothing or sent Global Privacy Control. Counted only; written only with a new account.
    */
   readonly signUpSource?: SignUpSource | null;
+  /** The language of the page the visitor asks from; null or absent for the Market's. */
+  readonly language?: PageLanguage | null;
 }
 
 /** The one answer for every address, new or known (AC 21; identity design 6.7, 8.6 row 1). */
@@ -178,6 +181,7 @@ export class RegisterCustomer extends UseCase<
         noticeHours,
         mailAllowed,
         input.signUpSource ?? null,
+        input.language ?? null,
       );
     } catch (error) {
       if (error instanceof TransactionConflictError) {
@@ -206,6 +210,7 @@ export class RegisterCustomer extends UseCase<
     noticeHours: number,
     mailAllowed: boolean,
     signUpSource: SignUpSource | null,
+    language: PageLanguage | null,
   ): Promise<Result<void, 'email-taken' | 'invalid'>> {
     const { market } = context;
     const { accounts, links, outbox, signUpSources } = this.deps;
@@ -235,12 +240,19 @@ export class RegisterCustomer extends UseCase<
             purpose: 'verify-email',
             now,
             notify: mailAllowed,
+            language,
           });
           await links.add(market, link);
           await outbox.append(context, [...account.pendingEvents, ...link.pendingEvents]);
           return ok(undefined);
         }
-        const outcome = existing.signUpAgain({ passwordHash, now, noticeHours, mailAllowed });
+        const outcome = existing.signUpAgain({
+          passwordHash,
+          now,
+          noticeHours,
+          mailAllowed,
+          language,
+        });
         await accounts.save(market, existing);
         const events = [...existing.pendingEvents];
         if (outcome === 'unverified-replaced') {
@@ -257,11 +269,12 @@ export class RegisterCustomer extends UseCase<
               purpose: 'verify-email',
               now,
               notify,
+              language,
             });
             await links.add(market, link);
             events.push(...link.pendingEvents);
           } else {
-            found.requestAgain(now, notify);
+            found.requestAgain(now, notify, language);
             await links.save(market, found);
             events.push(...found.pendingEvents);
           }

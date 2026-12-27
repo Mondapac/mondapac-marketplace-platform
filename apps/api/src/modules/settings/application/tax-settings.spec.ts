@@ -1,5 +1,7 @@
 import { inspect } from 'node:util';
 import { encodeAuditFields, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { LawRuleVersion } from '../domain/law-rules';
+import type { LawRuleRepository } from './ports/law-rule.repository';
 import type {
   AuditActionDefinition,
   AuditEntry,
@@ -133,6 +135,7 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
   let codes: string[];
   let admins: readonly Id<'Account'>[] | null;
   let deps: TaxSettingsDependencies;
+  let taxYear: LawRuleVersion | null;
 
   beforeEach(() => {
     store = new MemorySettings();
@@ -140,6 +143,7 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
     entries = [];
     codes = [];
     admins = [SARA, TOM];
+    taxYear = null;
     const clock = new FixedClock(T0);
     const unitOfWork = new FakeUnitOfWork();
     deps = {
@@ -177,8 +181,8 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
         currency,
         yearStartMonth: config.tax!.yearStartMonth!,
         sellerThresholdMinor: config.tax!.sellerThresholdMinor!,
-        invoiceLimitsMinor: config.tax!.invoice!.limitsMinor!,
       }),
+      rules: { inForce: () => Promise.resolve(taxYear) } as unknown as LawRuleRepository,
     };
   });
 
@@ -240,9 +244,15 @@ describe.each(TEST_MARKETS)('the Tax settings page in market %s', (code) => {
       facts: {
         currency,
         yearStartMonth: config.tax!.yearStartMonth,
-        invoiceLimitsMinor: config.tax!.invoice!.limitsMinor,
       },
     });
+  });
+
+  it('shows the tax year of the rule in force, and none for a damaged one', async () => {
+    taxYear = { values: { startMonth: 4 } } as unknown as LawRuleVersion;
+    expect((await view()).facts.yearStartMonth).toBe(4);
+    taxYear = { values: null } as unknown as LawRuleVersion;
+    expect((await view()).facts.yearStartMonth).toBeNull();
   });
 
   it('saves the plain settings together, and only in the Market`s currency', async () => {

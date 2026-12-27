@@ -85,6 +85,8 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.business-details.change',
   'settings.content.change',
   'settings.food-data.change',
+  'settings.law-rule.cancel',
+  'settings.law-rule.schedule',
   'settings.offer-review-emergency-stop.change',
   'settings.offer-review.change',
   'settings.order-acceptance.change',
@@ -106,6 +108,9 @@ export const STEP_UP_ACTION_KEYS = [
   'wallet.credit.approve',
   'wallet.credit.issue',
   'wallet.credit.spend',
+  'wallet.limit.approve',
+  'wallet.limit.cancel',
+  'wallet.limit.change',
   'wallet.settings.change',
 ] as const;
 

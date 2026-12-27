@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { ADMIN_ALERT_KINDS } from './definitions';
+import { LAW_RULE_NAMES, LAW_RULE_OPTIONS } from './law-rules';
 
 // The audited action of the settings module, registered at boot with
 // `registerAuditActions('settings', SETTINGS_AUDIT_ACTIONS)`. Values are allow-listed enums of
@@ -647,7 +648,52 @@ export const TaxSettingApplied = defineAuditAction({
   },
 });
 
+export const LAW_RULE_VERSION_TARGET = 'settings.law-rule-version';
+
+/**
+ * A rule's numbers and its choices, each in the order of the fields in `LAW_RULES`; both empty: nothing
+ * applied, or unreadable.
+ */
+const LAW_RULE_VALUES = {
+  values: auditField.listOf(auditField.integer(), 4),
+  choices: auditField.listOf(auditField.enumOf(LAW_RULE_OPTIONS), 4),
+};
+const LAW_RULE_APPROVED = {
+  rule: auditField.enumOf(LAW_RULE_NAMES),
+  decision: auditField.enumOf(['single-admin'] as const),
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+
+/** An admin scheduled a change of a law and tax rule with a two-step code (ADR-0076). */
+export const LawRuleScheduled = defineAuditAction({
+  action: 'settings.law-rule.scheduled',
+  targetType: LAW_RULE_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: { ...LAW_RULE_VALUES, followedVersionId: auditField.optional(auditField.id()) },
+  after: {
+    ...LAW_RULE_VALUES,
+    startsAt: auditField.instant(),
+    startsNow: auditField.boolean(),
+    /** The notice this change needed: 0 for one that takes nothing away. */
+    noticeHours: auditField.integer(),
+    ...LAW_RULE_APPROVED,
+  },
+});
+
+/** An admin cancelled a scheduled change before its start: what it follows stays. */
+export const LawRuleCancelled = defineAuditAction({
+  action: 'settings.law-rule.cancelled',
+  targetType: LAW_RULE_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: { ...LAW_RULE_VALUES, startsAt: auditField.instant() },
+  after: LAW_RULE_APPROVED,
+});
+
 export const SETTINGS_AUDIT_ACTIONS = [
+  LawRuleCancelled,
+  LawRuleScheduled,
   AdminAlertsUrgentChanged,
   AiCapChanged,
   AiEvaluationCancelled,

@@ -74,4 +74,10 @@ export {
   type ExpiringCertificatesQuery,
 } from './certification-work-queue.facade';
 
+export {
+  CERTIFICATION_SELLER_DRAFTS_FACADE,
+  type CertificationSellerDraftsFacade,
+  type SellerCertificateDraftWork,
+} from './certification-seller-drafts.facade';
+
 export * from './certification-fixed-lists';

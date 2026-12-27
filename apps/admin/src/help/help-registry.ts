@@ -175,6 +175,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/fleets', slug: 'settings-fleets' },
     { route: '/settings/tax', slug: 'settings-tax' },
     { route: '/settings/tax/rates', slug: 'settings-tax-rates' },
+    { route: '/settings/tax/rules', slug: 'settings-tax-rules' },
     { route: '/settings/tax/answers', slug: 'settings-tax-answers' },
     { route: '/settings/tax/answers/questions', slug: 'settings-tax-answers-questions' },
     { route: '/settings/wallet', slug: 'settings-wallet' },

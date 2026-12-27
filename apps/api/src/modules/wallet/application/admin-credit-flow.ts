@@ -307,11 +307,12 @@ export async function issueAdminCredit(
       const closed = await gate(deps, context, 'grant');
       if (closed !== null) return err(closed);
       const usedToday = await deps.credits.countedOnDay(context.market, admin, localDay);
+      const limits = await deps.limits.inForceAt(context.market, now);
       const approvalReason = approvalNeeded({
         amount: amount.amount,
         usedToday,
-        issueCap: policy.adminIssueCapMinor,
-        dailyCap: policy.adminDailyCapMinor,
+        issueCap: limits.adminIssueCapMinor,
+        dailyCap: limits.adminDailyCapMinor,
       });
       const id = deps.ids.next<'WalletCreditRequest'>();
       const base = {
@@ -331,7 +332,7 @@ export async function issueAdminCredit(
       if (approvalReason !== null) {
         const spent = await deps.stepUp.consume(context, WALLET_CREDIT_ISSUE_STEP_UP);
         if (!spent.ok) return err(stepUpFailure(spent.error));
-        const expiresAt = requestExpiry(now, policy.adminRequestExpiryDays, policy.timeZone);
+        const expiresAt = requestExpiry(now, limits.adminRequestExpiryDays, policy.timeZone);
         const record: AdminCreditRecord = {
           ...base,
           status: 'pending',
@@ -692,7 +693,8 @@ export async function viewCustomerWallet(
         admin,
         localDayOf(now, policy.timeZone),
       );
-      const room = policy.balanceCapMinor - balance.availableMinor - balance.heldMinor;
+      const limits = await deps.limits.inForceAt(context.market, now);
+      const room = limits.balanceCapMinor - balance.availableMinor - balance.heldMinor;
       return ok({
         customerAccountId: customer,
         customerName: name?.displayName ?? null,
@@ -702,10 +704,10 @@ export async function viewCustomerWallet(
         accountStatus: wallet?.status ?? 'none',
         available: balance.availableMinor,
         held: balance.heldMinor,
-        balanceCap: policy.balanceCapMinor,
+        balanceCap: limits.balanceCapMinor,
         roomUnderCap: room > 0n ? room : 0n,
-        issueCap: policy.adminIssueCapMinor,
-        dailyCap: policy.adminDailyCapMinor,
+        issueCap: limits.adminIssueCapMinor,
+        dailyCap: limits.adminDailyCapMinor,
         usedToday,
       });
     },

@@ -255,7 +255,8 @@ export async function grantInUnit<F = never>(
   }
   const notActive = accountGate(wallet, policy.currency);
   if (notActive !== null) return err(notActive);
-  if (balance.availableMinor + balance.heldMinor + amount > policy.balanceCapMinor) {
+  const limits = await deps.limits.inForceAt(context.market, now);
+  if (balance.availableMinor + balance.heldMinor + amount > limits.balanceCapMinor) {
     return err({ code: 'wallet.cap-exceeded' });
   }
   if (beforeWrite !== undefined) {
@@ -302,7 +303,7 @@ export async function grantInUnit<F = never>(
     amountMinor: amount,
     currency: policy.currency,
     expiresAt:
-      plan.source === 'promo' ? promoExpiry(now, policy.promoExpiryMonths, policy.timeZone) : null,
+      plan.source === 'promo' ? promoExpiry(now, limits.promoExpiryMonths, policy.timeZone) : null,
     createdAt: now,
   });
   await deps.wallet.saveBalance(context.market, next, now);

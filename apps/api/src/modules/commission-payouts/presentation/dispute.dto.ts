@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PROVIDER_MODES } from '../domain/provider-mode';
 import type { DisputeDecisionView } from '../application/use-cases/decide-dispute.use-case';
 import type {
   AdminDisputeListPage,
@@ -191,6 +192,11 @@ export class DisputeDetailBody {
   orderReference!: string | null;
   @ApiProperty({ description: "Stripe's dispute id; the panel builds the Dashboard link." })
   providerDisputeId!: string;
+  @ApiProperty({
+    enum: PROVIDER_MODES,
+    description: 'The mode of Stripe this platform runs in: which Dashboard holds the case.',
+  })
+  providerMode!: string;
   @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
   @ApiProperty({ enum: DISPUTE_STATUSES }) status!: string;
   @ApiProperty() inquiry!: boolean;
@@ -342,6 +348,7 @@ export const disputeDetailBody = (view: DisputeDetailView): DisputeDetailBody =>
   orderId: view.orderId,
   orderReference: view.orderReference,
   providerDisputeId: view.providerDisputeId,
+  providerMode: view.providerMode,
   amount: money(view.amount),
   status: view.status,
   inquiry: view.inquiry,
