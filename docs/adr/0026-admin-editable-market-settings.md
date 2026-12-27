@@ -5,7 +5,8 @@ reviewed by Ali (cto) and Hassan (security-tester), fixes applied 2026-10-07. Mo
 (database-designer) designs the tables. Needed before the earliest of: `sellers` slice 15; `catalog`'s CAT-36, OFR-01 and OFR-03 setting slices; the
 first `platform/ai` slice that checks a switch (ADR-0019 decision 7). The store lands no later
 than that slice.
-**Superseded in part by:** ADR-0053 (2026-11-25; decision 9, AI model choice only)
+**Superseded in part by:** ADR-0053 (2026-11-25; decision 9, AI model choice only); ADR-0080
+(2026-12-27; decision 9, keys of declared outside services, in a store of their own)
 **Amends:** ADR-0003 decision 5; ADR-0015 decision 3 (pulls the row "Market configuration seeded
 to the database", for editable settings only)
 **Amended by:** ADR-0045 (2026-12-13; decision 9: the agent commission and agent payout values of
@@ -84,7 +85,8 @@ committed change at once, and an audited change.
    fail-closed); `identity`'s security policy (including "email verification required"); AI
    provider, model and region (R7) *(superseded in part by ADR-0053, 2026-11-25: a senior
    admin chooses AI models among the approved routes of ADR-0052; providers, routes, regions,
-   prices and keys stay out of the panel)*; payment and commission values; `HOSTED_MARKETS`. Moving
+   prices and keys stay out of the panel; ADR-0080, 2026-12-27: keys of declared services may be
+   kept on the Connections page)*; payment and commission values; `HOSTED_MARKETS`. Moving
    anything off this list needs a superseding ADR and security-tester review; every new
    editable setting needs security-tester review and is otherwise a G2 or mini-review item of
    its owning module. Per-seller settings (SEL-25) stay in `sellers`.

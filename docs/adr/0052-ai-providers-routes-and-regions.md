@@ -8,6 +8,8 @@ approved with «ساخت» on 2026-11-25). Drafted by Mohammad (software-archite
 **Amends:** ADR-0019 decision 12 (closes the "ADR 3" item: provider, model, region, residency
 value, data categories, contract and cost cap are decided here or by the mechanism recorded here)
 **Amended by:** ADR-0058 (2026-12-06: a test-only route outside production, decision 3)
+**Superseded in part by:** ADR-0080 (2026-12-27; decisions 3 and 9, where a key is kept and that a new
+one needs a restart, once a route's service is on the Connections page)
 **Relates to:** ADR-0019 R7, R8 and decisions 3 and 9; ADR-0002 decision 1 and INTL-53
 (`Market.data_residency_requirement`); ADR-0003 decision 5; ADR-0053 (model choice in the admin
 panel); `docs/design/domain/platform-ai.md` sections 6, 8 and 9
@@ -80,7 +82,7 @@ contract and region before it is used, and the panel must not be able to bypass 
    cap values are admin settings per Market (ADR-0053). Each month the gateway total is compared
    with the provider invoice; a mismatch raises an alert.
 9. **Key rotation** needs a server restart (keys are read at boot), not a release. Reload without a
-   restart is FE-234.
+   restart is FE-234. *(Superseded in part by ADR-0080, 2026-12-27.)*
 
 ## Verification log
 Reference only (decision 2). Each entry: route, date, reviewer, reference. Empty at acceptance: no

@@ -572,3 +572,23 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   role for 72 hours. There is no way around it in the panel.
 - Release: migration, all API and worker nodes, then the admin panel. A node of the release before knows neither
   control: change them only after every node runs this one.
+
+## Connections: keys of outside services (ADR-0080, PR 1, 2026-12-27)
+
+- The store, the sealing and the reader port are `platform/connections`; permissions, use cases, audit, event and routes are here.
+  **No page yet** (PR 2). First service: `abn-lookup`; sellers still read `ABR_LOOKUP_GUID` until PR 2, so a key saved now
+  changes nothing.
+- Routes `settings/admin/connections`: the list, the history of a service, a draft, apply, restore, remove, leaked. Keys
+  `settings.connections.view` and `settings.connections.manage`, both protected.
+- **Off by default:** without `CONNECTION_KEY_WRAPPER` nothing can be saved (`settings.connections-no-key-store`).
+  `scripts/dev-local.bat` switches on the `file` driver for the pilot (`scripts/connection-key.mjs`).
+- Step-up `settings.connections.change`, bound to a subject: `<draft id>:<version seen>` for a draft,
+  `<command>:<service>:<version>` for the others. The answers carry the subjects, the panel does not build them.
+- Remove and leaked work without a wrapping key; also for a service that has only the environment's value. The row they
+  leave (a removed one) keeps that value ignored.
+- `settings.connection-changed.v1` puts a notice in the bell of every admin with the view key, the author too.
+- `settings.erase-expired-connections` runs hourly in the worker. The staging compose file has no worker yet, so there an
+  expired set stays sealed in its row until the next draft of any service in that Market (it erases them first).
+- Release: migration, all API and worker nodes. A node of the release before has no Connections and reads the environment.
+- A new service: a file in `platform/connections/services/`, its code in `CONNECTION_SERVICE_CODES` here and in
+  `notifications`, the panel's notice type and text, and the two catalogue snapshots. A test compares the lists.

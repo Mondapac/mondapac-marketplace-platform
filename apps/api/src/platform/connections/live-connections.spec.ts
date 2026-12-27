@@ -1,0 +1,240 @@
+import { randomBytes } from 'node:crypto';
+import { Logger } from '@nestjs/common';
+import { parseId, Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import { MemoryConnectionStore } from '../../../test/support/memory-connection-store';
+import { TEST_MARKETS } from '../../../test/support/test-config';
+import type { AppConfig } from '../config/app-config';
+import { KeyWrapperUnavailableError } from '../subject-keys/kms-key-wrapper';
+import type { UnitOfWork } from '../unit-of-work/unit-of-work';
+import { ConnectionCatalogue, type ConnectionService } from './connection-service';
+import type { ConnectionAction } from './connection-store';
+import { ConnectionVault } from './connection-vault';
+import { FileKeyWrapper } from './file-key-wrapper';
+import { LiveConnections } from './live-connections';
+
+// What an adapter gets for a service, on both Market fixtures (ADR-0080 decision 5): a stored row wins
+// over the environment, also a removed one; an outage keeps what is held, never what was taken away.
+
+const T0 = Temporal.Instant.from('2026-12-27T01:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const ADMIN = id<'Account'>(1);
+const FIELDS = [{ code: 'key', kind: 'secret', pattern: /^\S+$/ }] as const;
+const ONE: ConnectionService = {
+  code: 'one',
+  scope: 'market',
+  fields: FIELDS,
+  highRisk: () => false,
+  serverValues: (_config, marketId) => ({ key: `server-${marketId}` }),
+};
+const SHARED: ConnectionService = { ...ONE, code: 'shared', scope: 'site' };
+const UNSET: ConnectionService = { ...ONE, code: 'unset', serverValues: () => null };
+
+describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(
+    TEST_MARKETS.find((one) => one !== code)!,
+    'default',
+  );
+  let store: MemoryConnectionStore;
+  let keysDown: boolean;
+  let vault: ConnectionVault;
+  let live: LiveConnections;
+  let logged: string[];
+  let sets: number;
+
+  const make = () => {
+    const unitOfWork = {
+      run: async (_market: MarketContext, work: () => Promise<unknown>) => work(),
+    } as unknown as UnitOfWork;
+    return new LiveConnections({
+      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET]),
+      store,
+      vault,
+      unitOfWork,
+      hosted: { all: () => [market, other] },
+      config: {} as AppConfig,
+    });
+  };
+  /** One change as the use cases write it; `value` null takes the key away. */
+  const write = async (
+    service: ConnectionService,
+    action: ConnectionAction,
+    value: string | null,
+    where = market,
+  ) => {
+    const before = await store.find(where, service.code);
+    let currentValueId: Id<'ServiceConnectionValue'> | null = null;
+    if (value !== null) {
+      currentValueId = id(0x100 + (sets += 1));
+      const sealed = await vault.seal(service, where.marketId, currentValueId, { key: value });
+      await store.addDraft(where, {
+        ...{ id: currentValueId, service: service.code, seenVersion: before?.version ?? 0 },
+        ...{ sealed, hints: {}, createdAt: T0, createdBy: ADMIN, appliedAt: null },
+        expiresAt: T0.add({ minutes: 15 }),
+      });
+    }
+    const previousValueId = action === 'leaked' ? null : (before?.currentValueId ?? null);
+    const record = {
+      ...{ id: id<'ServiceConnection'>(2), service: service.code, scope: service.scope },
+      ...{ version: (before?.version ?? 0) + 1, lastAction: action, currentValueId },
+      ...{ previousValueId, updatedAt: T0, updatedBy: ADMIN },
+    };
+    expect(await store.apply(where, { record, previousExpiresAt: T0 })).toBe(true);
+  };
+  const seen = (service = 'one', where = market) => {
+    const state = live.stateOf(where.marketId, service);
+    return state.source === 'none' ? state.reason : `${state.source}:${state.values.get('key')}`;
+  };
+
+  beforeEach(() => {
+    logged = [];
+    for (const level of ['log', 'warn', 'error'] as const) {
+      jest
+        .spyOn(Logger.prototype, level)
+        .mockImplementation((line: unknown) => void logged.push(JSON.stringify(line)));
+    }
+    store = new MemoryConnectionStore();
+    keysDown = false;
+    sets = 0;
+    const real = new FileKeyWrapper(randomBytes(32));
+    vault = new ConnectionVault(
+      {
+        wrap: (binding, key) => real.wrap(binding, key),
+        unwrap: (binding, wrapped) =>
+          keysDown
+            ? Promise.reject(new KeyWrapperUnavailableError('unwrap'))
+            : real.unwrap(binding, wrapped),
+      },
+      'kms',
+    );
+    live = make();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('is off until the first read, then uses the environment while no row exists', async () => {
+    expect(seen()).toBe('starting');
+    await live.refresh();
+    expect(seen()).toBe(`server:server-${code}`);
+    expect(seen('unset')).toBe('not-set');
+    expect(() => live.stateOf(market.marketId, 'nobody')).toThrow('not a declared connection');
+  });
+
+  it('follows a change, for its own Market only, and logs no value', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-1');
+    expect(seen('one', other)).toBe(`server:server-${other.marketId}`);
+    const first = live.stateOf(market.marketId, 'one').revision;
+    await write(ONE, 'replaced', 'panel-key-2');
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-2');
+    // An adapter that keeps a client by revision makes a new one.
+    expect(live.stateOf(market.marketId, 'one').revision).not.toBe(first);
+    expect(logged.join()).toContain('connections.opened');
+    expect(logged.join()).not.toContain('panel-key');
+  });
+
+  it('opens a set once, not at every round', async () => {
+    const opened = jest.spyOn(vault, 'open');
+    await write(ONE, 'saved', 'panel-key-1');
+    await live.refresh();
+    await live.refresh();
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it('never goes back to the environment after a removal or a leak', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    await write(ONE, 'removed', null);
+    await live.refresh();
+    expect(seen()).toBe('removed');
+    // Also for a service that only the environment had.
+    await write(ONE, 'leaked', null, other);
+    await live.refresh();
+    expect(seen('one', other)).toBe('removed');
+    // A process that starts now, too.
+    live = make();
+    await live.refresh();
+    expect(seen()).toBe('removed');
+  });
+
+  it('answers one shared set in every Market, whichever holds the row', async () => {
+    await write(SHARED, 'saved', 'site-key', other);
+    await live.refresh();
+    expect(seen('shared')).toBe('panel:site-key');
+    expect(seen('shared', other)).toBe('panel:site-key');
+  });
+
+  it('keeps what it holds while the database is down, and is off when it never read it', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    await live.refresh();
+    store.down = true;
+    await live.refresh();
+    expect(seen()).toBe('panel:panel-key-1');
+    live = make();
+    await live.refresh();
+    expect(seen()).toBe('starting');
+    expect(seen('shared')).toBe('starting');
+  });
+
+  describe('while the key service is down', () => {
+    it('keeps the set before the change, and takes the new one when it answers again', async () => {
+      await write(ONE, 'saved', 'panel-key-1');
+      await live.refresh();
+      await write(ONE, 'replaced', 'panel-key-2');
+      keysDown = true;
+      await live.refresh();
+      await live.refresh();
+      expect(seen()).toBe('panel:panel-key-1');
+      keysDown = false;
+      await live.refresh();
+      expect(seen()).toBe('panel:panel-key-2');
+    });
+
+    it('does not keep a leaked set, or one that is no longer kept for a restore', async () => {
+      await write(ONE, 'saved', 'panel-key-1');
+      await live.refresh();
+      keysDown = true;
+      await write(ONE, 'leaked', null);
+      await live.refresh();
+      expect(seen()).toBe('removed');
+      await write(ONE, 'saved', 'panel-key-2');
+      await live.refresh();
+      expect(seen()).toBe('unreadable');
+      expect(seen()).not.toContain('server');
+    });
+  });
+
+  it('is off, not on the environment, for a set another wrapping key sealed', async () => {
+    await write(ONE, 'saved', 'panel-key-1');
+    vault = new ConnectionVault(new FileKeyWrapper(randomBytes(32)), 'file');
+    live = make();
+    await live.refresh();
+    expect(seen()).toBe('unreadable');
+    vault = new ConnectionVault(null, 'none');
+    live = make();
+    await live.refresh();
+    expect(seen()).toBe('unreadable');
+  });
+
+  it('reads at start and then by itself, until it is closed', async () => {
+    jest.useFakeTimers();
+    try {
+      const refresh = jest.spyOn(live, 'refresh').mockResolvedValue();
+      await live.onModuleInit();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(15_000);
+      expect(refresh).toHaveBeenCalledTimes(2);
+      live.onModuleDestroy();
+      jest.advanceTimersByTime(60_000);
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
