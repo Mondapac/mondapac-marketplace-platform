@@ -390,7 +390,7 @@ describe('approve dialog', () => {
 });
 
 describe('payout detail', () => {
-  const mount = (view: PayoutDetail, canApprove = true, canOpen = true) =>
+  const mount = (view: PayoutDetail, canApprove = true, canOpen = true, canSeeOrders = true) =>
     render(
       wrap(
         <PayoutDetailView
@@ -398,6 +398,7 @@ describe('payout detail', () => {
           zone={ZONE}
           canApprove={canApprove}
           canOpenSellers={canOpen}
+          canSeeOrders={canSeeOrders}
           accountId={ME}
           marketId="AU"
           paging="pages"
@@ -468,6 +469,7 @@ describe('payout detail', () => {
               netted: '2000',
               transfer: '31000',
               counts: { all: 1, refunded: 0, other: 0 },
+              wholeCounts: { all: 1, refunded: 0, other: 0 },
             })
           : refuse(503, 'unavailable'),
       ),
@@ -477,6 +479,13 @@ describe('payout detail', () => {
     expect(link.getAttribute('href')).toBe(`/orders/${ORDER}`);
     fireEvent.click(screen.getByRole('button', { name: 'Download statement' }));
     expect(await screen.findByRole('dialog', { name: 'Download statement' })).toBeTruthy();
+  });
+
+  it('keeps the orders and the statement from an admin who may not see ledgers', () => {
+    mount(detail(), true, true, false);
+    expect(screen.getByText("You don't have access to the orders of this payout.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Download statement' })).toBeNull();
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('shows the store without a link to an admin who may not open sellers', () => {

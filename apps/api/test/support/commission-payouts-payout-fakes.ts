@@ -72,6 +72,9 @@ export class MemoryPayouts implements PayoutRepository {
     if (payout === undefined) return Promise.resolve(null);
     return Promise.resolve({ payout, items: this.itemRows.get(key(market, id)) ?? [] });
   }
+  countItems(market: MarketContext, id: Id<'Payout'>) {
+    return Promise.resolve(this.itemRows.get(key(market, id))?.length ?? 0);
+  }
   findByTransferExecution(market: MarketContext, transferExecutionId: string) {
     return Promise.resolve(
       [...this.rows.entries()].find(

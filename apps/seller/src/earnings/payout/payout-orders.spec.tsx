@@ -54,6 +54,7 @@ const answerOf = (
   netted: '2000',
   transfer: '31000',
   counts: { all: 3, refunded: 1, other: 0 },
+  wholeCounts: { all: 3, refunded: 1, other: 0 },
   ...over,
 });
 /** Every read but the list itself (saved filters) answers nothing. */
@@ -172,7 +173,7 @@ describe('orders of a payout', () => {
     );
     mount();
     expect(await screen.findByText('7.5% to 15%')).toBeTruthy();
-    expect(screen.getByText(/With other: .*−.*\$5\.00/)).toBeTruthy();
+    expect(screen.getByText(/Includes other: .*−.*\$5\.00/)).toBeTruthy();
   });
 
   it('has a tab for the orders with refunds, with the counts of the whole payout', async () => {
@@ -193,6 +194,48 @@ describe('orders of a payout', () => {
     fireEvent.change(within(dialog).getByLabelText('Value'), { target: { value: '5000' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ minAmount: '5000' }));
+  });
+
+  it('counts the tabs for the filter on show, and the whole payout again without it', async () => {
+    call.mockImplementation((_method: string, path: string) => {
+      const filtered = path.includes('minAmount=');
+      return Promise.resolve(
+        path.startsWith(`${PATH}?`)
+          ? {
+              ok: true as const,
+              status: 200,
+              body: answerOf(
+                [order(1)],
+                'AUD',
+                filtered ? { counts: { all: 2, refunded: 0, other: 0 } } : {},
+              ),
+            }
+          : { ok: false as const, failure: { status: 503, code: 'unavailable' } },
+      );
+    });
+    mount();
+    expect(await screen.findByRole('button', { name: 'All (3)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(dialog).getByLabelText('Field'), { target: { value: 'minAmount' } });
+    fireEvent.change(within(dialog).getByLabelText('Value'), { target: { value: '5000' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByRole('button', { name: 'All (2)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Remove filter Net at least/ }));
+    expect(await screen.findByRole('button', { name: 'All (3)' })).toBeTruthy();
+  });
+
+  it('asks for the largest commission first', async () => {
+    serve(answerOf([order(1)], 'AUD'));
+    mount();
+    await screen.findByRole('link', { name: 'MP-7K3D-9QXA-1' });
+    fireEvent.click(screen.getByRole('button', { name: /^Sort/ }));
+    const panel = await screen.findByRole('dialog', { name: /^Sort/ });
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Commission' }));
+    await waitFor(() =>
+      expect(lastQuery()).toMatchObject({ sort: 'commission', direction: 'desc' }),
+    );
+    expect(screen.getByText('Sorted by Commission, Largest first')).toBeTruthy();
   });
 
   it('says so when the orders cannot be read', async () => {

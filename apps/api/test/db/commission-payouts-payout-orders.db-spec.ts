@@ -36,6 +36,12 @@ const T0 = Temporal.Instant.from('2026-11-03T00:00:00Z');
 const ids = new UuidV7IdGenerator(new FixedClock(T0));
 const CURRENCY = { AU: 'AUD', ZZ: 'JPY' } as const;
 
+async function collect<T>(chunks: AsyncIterable<T>): Promise<T[]> {
+  const all: T[] = [];
+  for await (const chunk of chunks) all.push(chunk);
+  return all;
+}
+
 describe.each(TEST_MARKETS)('the orders of a payout in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
@@ -100,7 +106,9 @@ describe.each(TEST_MARKETS)('the orders of a payout in market %s (database)', (c
       rowOf(ids.next<'Seller'>(), theirs, 'sale', 2n, T0),
     ]);
     const read = (target: MarketContext, of: string = currency) =>
-      unit(target, true, () => reader.entriesOf(target, sellerId, of, [mine, theirs]));
+      unit(target, true, async () =>
+        (await collect(reader.entriesOf(target, sellerId, of, [mine, theirs]))).flat(),
+      );
     const rows = await read(market);
     expect(rows).toHaveLength(2);
     expect(rows).toEqual(
@@ -114,12 +122,12 @@ describe.each(TEST_MARKETS)('the orders of a payout in market %s (database)', (c
         expect.objectContaining({ sellerOrderId: mine, kind: 'sale', amountMinor: 10000n }),
       ]),
     );
-    expect(rows[0]!.recordedAt.equals(T0)).toBe(true);
+    expect(rows[0]!.recordedAtMs).toBe(T0.epochMilliseconds);
     expect(await read(market, 'USD')).toEqual([]);
     expect(await read(other)).toEqual([]);
   });
 
-  it('reads more orders than one query can name', async () => {
+  it('reads a payout of 11,000 orders in chunks, each order whole in one', async () => {
     const sellerId = ids.next<'Seller'>();
     const count = 11_000;
     const { rows: made } = await sql.query<{ seller_order_id: Id<'SellerOrder'> }>(
@@ -132,15 +140,18 @@ describe.each(TEST_MARKETS)('the orders of a payout in market %s (database)', (c
        RETURNING seller_order_id`,
       [market.marketId, market.tenantId, sellerId, currency, new Date(T0.epochMilliseconds), count],
     );
-    const entries = await unit(market, true, () =>
-      reader.entriesOf(
-        market,
-        sellerId,
-        currency,
-        made.map((row) => row.seller_order_id),
+    const chunks = await unit(market, true, () =>
+      collect(
+        reader.entriesOf(
+          market,
+          sellerId,
+          currency,
+          made.map((row) => row.seller_order_id),
+        ),
       ),
     );
-    expect(new Set(entries.map((entry) => entry.sellerOrderId)).size).toBe(count);
+    expect(chunks).toHaveLength(11);
+    expect(new Set(chunks.flat().map((entry) => entry.sellerOrderId)).size).toBe(count);
   });
 
   it('gives a stored payout the breakdown of its own day, not of a refund that came later', async () => {

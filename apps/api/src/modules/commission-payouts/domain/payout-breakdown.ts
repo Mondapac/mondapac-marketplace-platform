@@ -1,4 +1,5 @@
-import type { Id, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
 import { isCredit, type LedgerEntry } from './ledger';
 
 // What one order gave a payout (accounting PR 2.4): the ledger rows behind the net amount the
@@ -29,8 +30,8 @@ export interface PayoutOrder {
   readonly sellerOrderId: Id<'SellerOrder'>;
   /** Null only when the ledger has no row of the order. */
   readonly orderId: Id<'Order'> | null;
-  /** When the order was paid; the payout's creation when the ledger has no row of the order. */
-  readonly paidAt: Temporal.Instant;
+  /** When the order was paid; null only when the ledger has no row of the order. */
+  readonly paidAt: Temporal.Instant | null;
   /** What the payout took for the order. */
   readonly net: bigint;
   /** Null when no moment of the ledger gives `net`: the amount is right, its parts are not known. */
@@ -38,17 +39,18 @@ export interface PayoutOrder {
   readonly rate: CommissionRateRange | null;
 }
 
-/** The part of a ledger row the breakdown reads. */
-export type BreakdownEntry = Pick<
-  LedgerEntry,
-  'sellerOrderId' | 'orderId' | 'kind' | 'rateBps' | 'occurredAt' | 'recordedAt'
-> & { readonly amountMinor: bigint };
+/** The part of a ledger row the breakdown reads; times in epoch milliseconds, rows are many. */
+export type BreakdownEntry = Pick<LedgerEntry, 'sellerOrderId' | 'orderId' | 'kind' | 'rateBps'> & {
+  readonly amountMinor: bigint;
+  readonly occurredAtMs: number;
+  readonly recordedAtMs: number;
+};
 
 const signed = (entry: BreakdownEntry): bigint =>
   isCredit(entry.kind) ? entry.amountMinor : -entry.amountMinor;
 
 const byRecorded = (a: BreakdownEntry, b: BreakdownEntry): number =>
-  a.recordedAt.epochMilliseconds - b.recordedAt.epochMilliseconds;
+  a.recordedAtMs - b.recordedAtMs;
 
 /**
  * The rows that made `amount`. A payout takes what the order is worth at one moment, so some
@@ -68,8 +70,8 @@ function countedRows(
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index]!;
     running += signed(row);
-    const at = row.recordedAt.epochMilliseconds;
-    if (rows[index + 1]?.recordedAt.epochMilliseconds === at) continue;
+    const at = row.recordedAtMs;
+    if (rows[index + 1]?.recordedAtMs === at) continue;
     if (running !== amount) continue;
     if (at > taken) return before > 0 ? rows.slice(0, before) : rows.slice(0, index + 1);
     before = index + 1;
@@ -131,13 +133,12 @@ export function payoutOrderOf(
   // The payment's own rows are the first fact of an order.
   const first = [...entries].sort(
     (a, b) =>
-      Number(b.kind === 'sale') - Number(a.kind === 'sale') ||
-      a.occurredAt.epochMilliseconds - b.occurredAt.epochMilliseconds,
+      Number(b.kind === 'sale') - Number(a.kind === 'sale') || a.occurredAtMs - b.occurredAtMs,
   )[0];
   return {
     sellerOrderId: item.sellerOrderId,
     orderId: first?.orderId ?? null,
-    paidAt: first?.occurredAt ?? takenAt,
+    paidAt: first === undefined ? null : Temporal.Instant.fromEpochMilliseconds(first.occurredAtMs),
     net: item.amount,
     sums: counted === null ? null : sumsOf(counted),
     rate: rateOf(entries),
@@ -200,23 +201,23 @@ export const inView = (order: PayoutOrder, view: PayoutOrderView): boolean =>
   (order.sums !== null && (view === 'refunded' ? order.sums.refunds : order.sums.other) !== 0n);
 
 export function matches(order: PayoutOrder, filter: PayoutOrderFilter): boolean {
-  const paid = order.paidAt.epochMilliseconds;
+  const paid = order.paidAt?.epochMilliseconds ?? null;
   return (
     inView(order, filter.view) &&
     (filter.id === null || order.sellerOrderId === filter.id || order.orderId === filter.id) &&
     (filter.orderId === null || order.orderId === filter.orderId) &&
-    (filter.from === null || paid >= filter.from.epochMilliseconds) &&
-    (filter.to === null || paid < filter.to.epochMilliseconds) &&
+    (filter.from === null || (paid !== null && paid >= filter.from.epochMilliseconds)) &&
+    (filter.to === null || (paid !== null && paid < filter.to.epochMilliseconds)) &&
     (filter.minNet === null || order.net >= filter.minNet) &&
     (filter.maxNet === null || order.net <= filter.maxNet)
   );
 }
 
-/** What a sort compares; null when the parts are not known. */
+/** What a sort compares; null when it is not known. */
 function sortValue(order: PayoutOrder, key: PayoutOrderSortKey): bigint | null {
   switch (key) {
     case 'paid':
-      return BigInt(order.paidAt.epochMilliseconds);
+      return order.paidAt === null ? null : BigInt(order.paidAt.epochMilliseconds);
     case 'net':
       return order.net;
     case 'sales':
@@ -229,7 +230,7 @@ function sortValue(order: PayoutOrder, key: PayoutOrderSortKey): bigint | null {
   }
 }
 
-/** The orders in the sort's order, ties by seller order id; unknown parts last either way. */
+/** The orders in the sort's order, ties by seller order id; what is not known last either way. */
 export function sortOrders(
   orders: readonly PayoutOrder[],
   sort: { readonly key: PayoutOrderSortKey; readonly direction: 'asc' | 'desc' },

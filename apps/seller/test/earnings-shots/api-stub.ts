@@ -113,6 +113,7 @@ export const payoutOrders = {
   netted: '2000',
   transfer: '428000',
   counts: { all: 143, refunded: 12, other: 4 },
+  wholeCounts: { all: 143, refunded: 12, other: 4 },
 };
 
 export const payout = {
@@ -126,7 +127,6 @@ export const payout = {
   updatedAt: '2026-11-28T05:00:00Z',
   reason: null,
   orderCount: 143,
-  part: null,
 };
 
 export function callApi(_method: string, path: string) {

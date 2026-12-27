@@ -36,7 +36,13 @@ class PayoutOrderBody {
     description: 'Null when the reader may not see orders or it cannot be read: show the id.',
   })
   reference!: string | null;
-  @ApiProperty({ format: 'date-time', description: 'When the order was paid.' }) paidAt!: string;
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the order was paid; null when the ledger has no row of the order.',
+  })
+  paidAt!: string | null;
   @ApiProperty({
     type: BreakdownBody,
     nullable: true,
@@ -81,9 +87,11 @@ export class PayoutOrdersBody {
   @ApiProperty({ description: 'What is transferred: totals.net less netted.' }) transfer!: string;
   @ApiProperty({
     type: PayoutOrderCountsBody,
-    description: 'Orders per view, whatever the filter.',
+    description: 'Orders per view that the date and amount filters match, whatever the search.',
   })
   counts!: PayoutOrderCountsBody;
+  @ApiProperty({ type: PayoutOrderCountsBody, description: 'The same with no filter.' })
+  wholeCounts!: PayoutOrderCountsBody;
   @ApiProperty({ nullable: true, type: Number, description: 'Null with Previous and Next.' })
   total!: number | null;
   @ApiProperty() page!: number;
@@ -113,7 +121,7 @@ export const payoutOrdersBody = (view: PayoutOrdersPage): PayoutOrdersBody => ({
     sellerOrderId: order.sellerOrderId,
     orderId: order.orderId,
     reference: order.reference,
-    paidAt: order.paidAt.toString(),
+    paidAt: order.paidAt?.toString() ?? null,
     parts: order.sums === null ? null : partsBody(order.sums),
     net: order.net.toString(),
     commissionRate: order.rate === null ? null : { ...order.rate },
@@ -127,6 +135,7 @@ export const payoutOrdersBody = (view: PayoutOrdersPage): PayoutOrdersBody => ({
   netted: view.netted.toString(),
   transfer: view.transfer.toString(),
   counts: { ...view.counts },
+  wholeCounts: { ...view.wholeCounts },
   total: view.total,
   page: view.page,
   pageSize: view.pageSize,
@@ -134,23 +143,11 @@ export const payoutOrdersBody = (view: PayoutOrdersPage): PayoutOrdersBody => ({
   hasNext: view.hasNext,
 });
 
-class OwnPayoutPartBody {
-  @ApiProperty() no!: number;
-  @ApiProperty() count!: number;
-}
-
 export class OwnPayoutDetailBody extends OwnPayoutBody {
   @ApiProperty({ description: 'The orders in the payout.' }) orderCount!: number;
-  @ApiProperty({
-    type: OwnPayoutPartBody,
-    nullable: true,
-    description: 'Which transfer of a payout sent in several this is; null for a single one.',
-  })
-  part!: OwnPayoutPartBody | null;
 }
 
 export const ownPayoutDetailBody = (view: OwnPayoutDetailView): OwnPayoutDetailBody => ({
   ...ownPayoutBody(view),
   orderCount: view.orderCount,
-  part: view.part === null ? null : { ...view.part },
 });

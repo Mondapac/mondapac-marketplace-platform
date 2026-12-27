@@ -11,6 +11,7 @@ import {
   type ListPagingMode,
   PageHeader,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -31,14 +32,15 @@ import {
 
 /**
  * One payout for an admin: the summary, the account and the limits an approver needs, the
- * approval, what each seller order gave and the statement as a file. The payout is read by the page server; an approval reads
- * it again from the relay, and nothing on screen is guessed.
+ * approval, what each seller order gave and the statement as a file. The payout is read by the page
+ * server; an approval reads it again from the relay, and nothing on screen is guessed.
  */
 export function PayoutDetailView({
   initial,
   zone,
   canApprove,
   canOpenSellers,
+  canSeeOrders,
   accountId,
   marketId,
   paging,
@@ -50,6 +52,8 @@ export function PayoutDetailView({
   readonly canApprove: boolean;
   /** The session holds sellers.seller.view: the store is a link. */
   readonly canOpenSellers: boolean;
+  /** The session holds commission-payouts.settlement.view: what each order gave, and the statement. */
+  readonly canSeeOrders: boolean;
   readonly accountId: string;
   readonly marketId: string;
   /** The Market's "List paging" setting; Previous and next when it could not be read. */
@@ -68,6 +72,9 @@ export function PayoutDetailView({
   }, [notice]);
 
   const money = (value: PayoutMoney) => formatMinor(value.amountMinor, value.currency, locale);
+  /** What was kept lowers the transfer, so it has the minus of the totals below. */
+  const kept = (value: PayoutMoney) =>
+    value.amountMinor === '0' ? money(value) : ltr(`−${money(value)}`, locale);
   const when = (iso: string) => shortInstantInZone(iso, locale, zone);
   const name = detail.storeName ?? t('unnamed', { id: shortId(detail.sellerId) });
   const waiting = detail.state === 'awaiting-approval';
@@ -116,7 +123,7 @@ export function PayoutDetailView({
     },
     { label: t('summary.state'), value: <StateBadge state={detail.state} /> },
     { label: t('summary.gross'), value: money(detail.gross) },
-    { label: t('summary.netted'), value: money(detail.netted) },
+    { label: t('summary.netted'), value: kept(detail.netted) },
     { label: t('summary.transfer'), value: money(detail.transfer) },
     ...(split === null
       ? []
@@ -178,26 +185,28 @@ export function PayoutDetailView({
         badges={<StateBadge state={detail.state} />}
         actions={
           <>
-            <FileDownloadButton
-              path={`commission-payouts/admin/payouts/${encodeURIComponent(detail.payoutId)}/statement`}
-              name={`payout-statement-${shortId(detail.payoutId)}`}
-              labels={{
-                button: t('statement.button'),
-                title: t('statement.title'),
-                body: t('statement.body'),
-                legend: t('statement.legend'),
-                csv: t('statement.csv'),
-                csvHelp: t('statement.csv-help'),
-                xlsx: t('statement.xlsx'),
-                xlsxHelp: t('statement.xlsx-help'),
-                confirm: t('statement.confirm'),
-                cancel: t('statement.cancel'),
-                pending: t('statement.pending'),
-                done: t('statement.done'),
-                denied: t('statement.denied'),
-                failed: t('statement.failed'),
-              }}
-            />
+            {canSeeOrders ? (
+              <FileDownloadButton
+                path={`commission-payouts/admin/payouts/${encodeURIComponent(detail.payoutId)}/statement`}
+                name={`payout-statement-${shortId(detail.payoutId)}`}
+                labels={{
+                  button: t('statement.button'),
+                  title: t('statement.title'),
+                  body: t('statement.body'),
+                  legend: t('statement.legend'),
+                  csv: t('statement.csv'),
+                  csvHelp: t('statement.csv-help'),
+                  xlsx: t('statement.xlsx'),
+                  xlsxHelp: t('statement.xlsx-help'),
+                  confirm: t('statement.confirm'),
+                  cancel: t('statement.cancel'),
+                  pending: t('statement.pending'),
+                  done: t('statement.done'),
+                  denied: t('statement.denied'),
+                  failed: t('statement.failed'),
+                }}
+              />
+            ) : null}
             {waiting && canApprove ? (
               <Button
                 onClick={() => {
@@ -288,15 +297,19 @@ export function PayoutDetailView({
         </Card>
       )}
       <Card title={t('orders.title')}>
-        <PayoutOrders
-          payoutId={detail.payoutId}
-          currency={detail.gross.currency}
-          paging={paging}
-          zone={zone}
-          accountId={accountId}
-          marketId={marketId}
-          csrfToken={csrfToken}
-        />
+        {canSeeOrders ? (
+          <PayoutOrders
+            payoutId={detail.payoutId}
+            currency={detail.gross.currency}
+            paging={paging}
+            zone={zone}
+            accountId={accountId}
+            marketId={marketId}
+            csrfToken={csrfToken}
+          />
+        ) : (
+          <p className="text-fg-muted">{t('orders.no-access')}</p>
+        )}
       </Card>
       <ApproveDialog
         payoutId={open ? detail.payoutId : null}

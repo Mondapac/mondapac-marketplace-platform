@@ -1579,8 +1579,6 @@ describe('relay of the seller payout routes', () => {
     ).toBe(
       `http://api.test/${orders}?view=refunded&q=MP-7K3D&minAmount=5000&sort=net&direction=asc&page=2&pageSize=25&paging=pages`,
     );
-    // The list drops a value that is not its own shape.
-    expect((await send(`${orders}?view=lost&sort=secret`)).url).toBe(`http://api.test/${orders}`);
     const ids = Array.from({ length: 200 }, () => ID).join(',');
     expect((await send(`${orders}/export?format=xlsx&columns=rate,paid&ids=${ids}`)).url).toBe(
       `http://api.test/${orders}/export?format=xlsx&columns=rate%2Cpaid&ids=${encodeURIComponent(ids)}`,
@@ -1588,8 +1586,10 @@ describe('relay of the seller payout routes', () => {
     expect((await send(`${payout}/statement?format=csv`)).url).toBe(
       `http://api.test/${payout}/statement?format=csv`,
     );
-    // A file is never made for another question than the one asked.
+    // Neither the list nor a file answers another question than the one asked.
     for (const bad of [
+      `${orders}?view=lost`,
+      `${orders}?q=${'x'.repeat(600)}`,
       `${orders}/export?format=xls`,
       `${orders}/export?columns=secret`,
       `${orders}/export?ids=${ids},${ID}`,

@@ -64,8 +64,6 @@ export interface OwnPayoutRow extends OwnPayout {
 /** One payout on its own page: GET commission-payouts/seller/payouts/:id. */
 export interface OwnPayoutDetail extends OwnPayout {
   readonly orderCount: number;
-  /** Which transfer of a payout sent in several this is; null for a single one. */
-  readonly part: { readonly no: number; readonly count: number } | null;
 }
 
 /** The page of one payout. */

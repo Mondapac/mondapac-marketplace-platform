@@ -241,6 +241,7 @@ const body = () => {
             zone="Australia/Brisbane"
             canApprove
             canOpenSellers
+            canSeeOrders
             accountId={id(5)}
             marketId="AU"
             paging="pages"

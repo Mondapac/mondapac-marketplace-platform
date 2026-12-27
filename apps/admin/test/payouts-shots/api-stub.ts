@@ -119,6 +119,7 @@ export const payoutOrders = {
   netted: '2000',
   transfer: '428000',
   counts: { all: 143, refunded: 12, other: 4 },
+  wholeCounts: { all: 143, refunded: 12, other: 4 },
 };
 
 export const splitPayout = detail(id(106)) as PayoutDetail;

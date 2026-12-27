@@ -771,6 +771,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       netted: 1n,
       transfer: 13000n,
       counts: { all: 2, refunded: 1, other: 0 },
+      wholeCounts: { all: 2, refunded: 1, other: 0 },
       total: 2,
       page: 1,
       pageSize: 25,

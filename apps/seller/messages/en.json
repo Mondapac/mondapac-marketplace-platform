@@ -6967,7 +6967,7 @@
       "order": "Order {id}",
       "unknown": "Not known",
       "rate-range": "{from} to {to}",
-      "with-other": "With other: {amount}",
+      "with-other": "Includes other: {amount}",
       "col": {
         "order": "Order",
         "sales": "Sales",
@@ -7103,12 +7103,10 @@
       "unavailable": "The payout could not be loaded. Try again.",
       "status": "Status",
       "on": "Payout on",
-      "earned": "Earned",
+      "earned": "Net of all orders",
       "kept": "Kept against what you owed",
       "transfer": "Transfer",
       "orders": "Orders",
-      "part": "Part",
-      "part-of": "{no} of {count}",
       "details": "Details",
       "summary": "Summary"
     }
@@ -8302,6 +8300,7 @@
         "good": [
           "The commission rate of an order is the one stored with it when the customer paid. A later change of your rate does not change it.",
           "A refund made after this payout is taken from a later one.",
+          "Other is disputes, cashback you funded and tax on the commission.",
           "Download statement gives one file with every order and the totals. It is not a tax invoice.",
           "Dates and times are in your store's time zone ({zone})."
         ],

@@ -97,8 +97,8 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
     kind,
     amountMinor,
     rateBps: kind === 'commission' ? 1500 : null,
-    occurredAt: T0.add({ minutes }),
-    recordedAt: T0.add({ minutes }),
+    occurredAtMs: T0.add({ minutes }).epochMilliseconds,
+    recordedAtMs: T0.add({ minutes }).epochMilliseconds,
   });
   const store = (fields: Partial<Payout> = {}) => {
     const payout: Payout = {
@@ -155,12 +155,15 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
       unitOfWork: new FakeUnitOfWork(),
       payouts,
       entries: {
-        entriesOf: (_market, sellerId, asked, ids) =>
-          Promise.resolve(
-            sellerId === MINE && asked === currency
-              ? entries.filter((entry) => ids.includes(entry.sellerOrderId))
-              : [],
-          ),
+        // One chunk per order, as the reader promises: never half an order.
+        async *entriesOf(_market, sellerId, asked, ids) {
+          await Promise.resolve();
+          if (sellerId !== MINE || asked !== currency) return;
+          const known = new Set(entries.map((entry) => entry.sellerOrderId));
+          for (const wanted of ids.filter((one) => known.has(one))) {
+            yield entries.filter((entry) => entry.sellerOrderId === wanted);
+          }
+        },
       },
       orderLabels: labels,
       sellerNames: new FakeSellerNames(),
@@ -195,6 +198,7 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
       netted: 2000n,
       transfer: 31000n,
       counts: { all: 2, refunded: 1, other: 0 },
+      wholeCounts: { all: 2, refunded: 1, other: 0 },
       total: 2,
       page: 1,
       pageSize: 25,
@@ -252,7 +256,11 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
     expect(await list({ q: 'MP-7K3D-9QXA' })).toMatchObject({
       error: { code: 'validation.failed', fields: [{ path: 'q', code: 'format' }] },
     });
-    expect(must(await list()).items[0]).toMatchObject({ reference: null, actions: [] });
+    expect(must(await list()).items[0]).toMatchObject({
+      reference: null,
+      orderId: null,
+      actions: [],
+    });
     labels.down = true;
     expect(await list({ q: 'MP-7K3D-9QXA' })).toMatchObject({
       error: { code: 'commission-payouts.search-unavailable' },
@@ -262,6 +270,12 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
   it('filters, sorts and pages, and the totals stay those of the payout', async () => {
     expect(await idsOf({ view: 'refunded' })).toEqual([FIRST]);
     expect(await idsOf({ maxAmount: '13000' })).toEqual([FIRST]);
+    // The tabs count what the filters match, not the tab or the search.
+    expect(must(await list({ minAmount: '13001', view: 'refunded', q: FIRST }))).toMatchObject({
+      items: [],
+      counts: { all: 1, refunded: 0, other: 0 },
+      wholeCounts: { all: 2, refunded: 1, other: 0 },
+    });
     expect(await idsOf({ sort: 'net', direction: 'asc' })).toEqual([FIRST, SECOND]);
     const second = must(await list({ page: 2, pageSize: 1 }));
     expect(second.items.map((order) => order.sellerOrderId)).toEqual([FIRST]);
@@ -318,7 +332,7 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
     expect(lines.find((line) => line.startsWith('Payout on'))).toContain(offset);
     expect(lines.slice(-3)).toEqual([
       `Total,,${text(39500)},${text(1000)},,${negative(-5250)},${negative(-2250)},${text(0)},${text(33000)}`,
-      `Kept against what the seller owes,,,,,,,,${negative(-2000)}`,
+      `Kept against what you owed,,,,,,,,${negative(-2000)}`,
       `Transfer,,,,,,,,${text(31000)}`,
     ]);
     // The oldest order first, as a statement reads.
@@ -352,17 +366,73 @@ describe.each([['AU'], ['ZZ']] as const)('the orders of a payout in market %s', 
     expect((await payoutStatement(deps, admin, 'admin', input)).ok).toBe(true);
   });
 
-  it('shows the seller which transfer of several a payout is', async () => {
-    expect(must(await viewOwnPayout(deps, seller, { payoutId: PAYOUT }))).toMatchObject({
-      status: 'paid',
-      orderCount: 2,
-      part: null,
-    });
+  it('counts the orders of an own payout, and tells only an admin how it is cut', async () => {
     store({
       split: { id: id(0x71), partNo: 2, partCount: 3, total: 90000n, limit: 40000n },
     });
-    expect(must(await viewOwnPayout(deps, seller, { payoutId: PAYOUT }))).toMatchObject({
-      part: { no: 2, count: 3 },
+    const own = must(await viewOwnPayout(deps, seller, { payoutId: PAYOUT }));
+    expect(own).toMatchObject({ status: 'paid', orderCount: 2 });
+    expect(own).not.toHaveProperty('part');
+    const input = { payoutId: PAYOUT };
+    const theirs = await linesOf(must(await payoutStatement(deps, seller, 'seller', input)));
+    expect(theirs.some((line) => line.startsWith('Part,'))).toBe(false);
+    const ours = await linesOf(must(await payoutStatement(deps, admin, 'admin', input)));
+    expect(ours).toContain('Part,2 of 3');
+    expect(ours).toContain(`Kept against what the seller owes,,,,,,,,${negative(-2000)}`);
+  });
+
+  it('reads no order of a payout for a caller who may not see it', async () => {
+    const items = jest.spyOn(payouts, 'findWithItems');
+    await listPayoutOrders(deps, contextOf('seller', THEIRS), 'seller', { payoutId: PAYOUT });
+    expect(items).not.toHaveBeenCalled();
+  });
+
+  it('leaves the day of an order the ledger does not know empty, last and out of a date filter', async () => {
+    entries = entries.filter((entry) => entry.sellerOrderId !== SECOND);
+    for (const direction of ['asc', 'desc']) {
+      expect(await idsOf({ sort: 'paid', direction })).toEqual([FIRST, SECOND]);
+    }
+    expect(must(await list()).items[1]).toMatchObject({ paidAt: null, sums: null });
+    expect(await idsOf({ from: '2026-01-01T00:00:00Z' })).toEqual([FIRST]);
+    const file = must(
+      await exportPayoutOrders(deps, admin, 'admin', {
+        payoutId: PAYOUT,
+        ids: SECOND,
+        columns: 'paid',
+      }),
+    );
+    expect((await linesOf(file))[1]).toBe(`MP-8K3D-9QXA-2,,,,,${text(20000)},${currency},`);
+  });
+
+  it('keeps the order id out of the file of a reader who may not see orders', async () => {
+    labels.allowed = false;
+    const input = { payoutId: PAYOUT, ids: FIRST, columns: 'order-id' };
+    const lines = await linesOf(must(await exportPayoutOrders(deps, admin, 'admin', input)));
+    expect(lines[1]).toMatch(new RegExp(`^${FIRST},.*,$`));
+  });
+
+  it('never exports every order when the reference cannot be looked up', async () => {
+    labels.down = true;
+    expect(
+      await exportPayoutOrders(deps, admin, 'admin', { payoutId: PAYOUT, q: 'MP-7K3D-9QXA' }),
+    ).toEqual({ ok: false, error: { code: 'commission-payouts.search-unavailable' } });
+  });
+
+  it('refuses a list file of more than 10,000 orders; the statement holds them all', async () => {
+    const count = 10_001;
+    payouts.itemRows.set(
+      `${code}:${PAYOUT}`,
+      Array.from({ length: count }, (_, n) => ({
+        sellerOrderId: id<'SellerOrder'>(0x10000 + n),
+        amount: 1n,
+      })),
+    );
+    const input = { payoutId: PAYOUT };
+    expect(await exportPayoutOrders(deps, admin, 'admin', input)).toMatchObject({
+      error: { code: 'batch.too-large' },
     });
+    const lines = await linesOf(must(await payoutStatement(deps, admin, 'admin', input)));
+    expect(lines.at(-1)).toBe(`Orders with only a net amount: ${count}`);
+    expect(lines.length).toBeGreaterThan(count);
   });
 });

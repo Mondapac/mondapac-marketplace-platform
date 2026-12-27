@@ -126,9 +126,12 @@ export function PayoutOrders({
             id,
             header,
             skeleton: 'date',
-            cell: (order) => (
-              <time dateTime={order.paidAt}>{shortInstant(order.paidAt, locale, zone)}</time>
-            ),
+            cell: ({ paidAt }) =>
+              paidAt === null ? (
+                unknown
+              ) : (
+                <time dateTime={paidAt}>{shortInstant(paidAt, locale, zone)}</time>
+              ),
           };
         case 'order-id':
           return {
@@ -193,9 +196,9 @@ export function PayoutOrders({
         { id: 'paid', orders: orders('date'), defaultDirection: 'desc' },
         { id: 'net', orders: orders('amount'), defaultDirection: 'desc' },
         { id: 'sales', orders: orders('amount'), defaultDirection: 'desc' },
-        // Charges are below zero: the largest charge is the lowest number.
-        { id: 'commission', orders: orders('charge'), defaultDirection: 'asc' },
-        { id: 'refunds', orders: orders('charge'), defaultDirection: 'asc' },
+        // The API sorts a charge by its size, so the largest comes first with `desc`.
+        { id: 'commission', orders: orders('charge'), defaultDirection: 'desc' },
+        { id: 'refunds', orders: orders('charge'), defaultDirection: 'desc' },
       ],
       defaultSort: 'paid',
       fixedColumns: ['order'],
@@ -233,23 +236,24 @@ export function PayoutOrders({
     [zone],
   );
 
-  // Every answer carries the counts of the whole payout, whatever the filters, so the tabs need no
-  // request of their own: they wait for the first answer.
-  const counts = useRef<PayoutOrdersAnswer['counts'] | null>(null);
-  const tellCounts = useRef<(counts: PayoutOrdersAnswer['counts']) => void>(() => undefined);
+  // The answers carry the counts of the tabs, so they need no request of their own: with no filter
+  // the counts of the whole payout, else those of the next answer, which follows the new filter.
+  const whole = useRef<PayoutOrdersAnswer['counts'] | null>(null);
+  const tellCounts = useRef<(answer: PayoutOrdersAnswer) => void>(() => undefined);
   const loadCounts = useCallback(
-    () =>
+    (filters: Readonly<Record<string, string>>) =>
       new Promise<PayoutOrdersAnswer['counts']>((resolve) => {
-        if (counts.current === null) tellCounts.current = resolve;
-        else resolve(counts.current);
+        const clean = Object.keys(filters).length === 0;
+        if (clean && whole.current !== null) resolve(whole.current);
+        else tellCounts.current = (next) => resolve(clean ? next.wholeCounts : next.counts);
       }),
     [],
   );
   const onAnswer = useCallback((page: PagedAnswer<PayoutOrder>) => {
-    const whole = page as PayoutOrdersAnswer;
-    setAnswer(whole);
-    counts.current = whole.counts;
-    tellCounts.current(whole.counts);
+    const next = page as PayoutOrdersAnswer;
+    setAnswer(next);
+    whole.current = next.wholeCounts;
+    tellCounts.current(next);
   }, []);
 
   return (

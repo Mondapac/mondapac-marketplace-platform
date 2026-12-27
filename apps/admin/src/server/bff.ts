@@ -6012,6 +6012,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'blog/admin/taxonomy/tags/export',
   'catalog/admin/attributes/:id/changes/export',
   'catalog/admin/categories/:id/changes/export',
+  // The list too: a dropped search or filter would answer every order of the payout.
+  'commission-payouts/admin/payouts/:id/orders',
   'commission-payouts/admin/payouts/:id/orders/export',
   'commission-payouts/admin/payouts/:id/statement',
   'commission-payouts/admin/sellers/:id/ledger/export',

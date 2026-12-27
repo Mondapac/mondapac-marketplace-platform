@@ -1,10 +1,11 @@
 ---
 title: Find the order behind a payout or a dispute
 description: Payouts and disputes show the order reference, a link to the order and the name of the admin who decided.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 sources:
   - apps/admin/src/sales/order-name.tsx
   - apps/admin/src/payouts/payout-detail.tsx
+  - apps/admin/src/payouts/orders/payout-orders.tsx
   - apps/admin/src/disputes/dispute-detail.tsx
   - apps/admin/src/disputes/list/disputes-query.ts
   - apps/api/src/modules/ordering/contracts/ordering-order-labels.facade.ts
@@ -22,8 +23,10 @@ A buyer, a seller and you all use the same order reference, for example `MP-7K3D
 ## From a payout to its orders
 
 1. Open **Payouts** and select a payout.
-2. Go to **Seller orders in this payout**. Each line is one seller's part of an order.
+2. Go to **Orders in this payout**. Each line is one seller's part of an order, with what it gave the payout: sales, delivery, commission and the rate of the day the buyer paid, refunds and net. The totals under the list go down to the amount transferred. To see this list, your role also needs `commission-payouts.settlement.view`.
 3. Select a reference to open the order.
+
+To find one order in a large payout, type its reference in the search box of the list. **Download statement** at the top gives one CSV or XLSX file with every order of the payout and its totals. It is not a tax invoice.
 
 The **Approval** card names the admin who approved the payout. **You** means you did.
 

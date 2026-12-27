@@ -23,7 +23,6 @@ const payout = (over: Partial<OwnPayoutDetail> = {}): OwnPayoutDetail => ({
   updatedAt: '2026-10-27T01:00:00.000Z',
   reason: null,
   orderCount: 12,
-  part: null,
   ...over,
 });
 const mount = (view: OwnPayoutDetail) =>
@@ -60,17 +59,11 @@ describe('own payout', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Payout 000000A1');
     expect(screen.getByText('$330.00')).toBeTruthy();
-    expect(screen.getByText('$20.00')).toBeTruthy();
+    expect(screen.getByText(/−.*\$20\.00/)).toBeTruthy();
     expect(screen.getByText('$310.00')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText(/27 Oct.*12:00 pm/)).toBeTruthy();
-    expect(screen.queryByText('Part')).toBeNull();
     expect(screen.getByRole('link', { name: 'Earnings' }).getAttribute('href')).toBe('/earnings');
-  });
-
-  it('names the part of a payout sent in several transfers', () => {
-    mount(payout({ part: { no: 2, count: 3 } }));
-    expect(screen.getByText('2 of 3')).toBeTruthy();
   });
 
   it('asks which file before it makes the statement', async () => {

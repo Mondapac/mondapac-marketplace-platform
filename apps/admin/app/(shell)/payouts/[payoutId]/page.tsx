@@ -2,6 +2,7 @@ import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { SETTLEMENT_VIEW_PERMISSION } from '../../../../src/commission/types.ts';
 import { PayoutDetailView } from '../../../../src/payouts/payout-detail.tsx';
 import {
   APPROVE_PERMISSION,
@@ -81,6 +82,7 @@ export default async function PayoutPage({
       initial={result.body}
       zone={localZone(session.timezone, session.marketTimezone)}
       canApprove={session.permissionKeys.includes(APPROVE_PERMISSION)}
+      canSeeOrders={session.permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)}
       canOpenSellers={session.permissionKeys.includes(SELLER_VIEW_PERMISSION)}
       accountId={session.accountId}
       marketId={marketId}

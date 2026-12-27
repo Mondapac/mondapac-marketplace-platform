@@ -32,8 +32,8 @@ const entry = (
   kind,
   amountMinor,
   rateBps,
-  occurredAt: hours(recorded),
-  recordedAt: hours(recorded),
+  occurredAtMs: hours(recorded).epochMilliseconds,
+  recordedAtMs: hours(recorded).epochMilliseconds,
 });
 const take = (amount: bigint, entries: readonly BreakdownEntry[], takenAt = 10) =>
   payoutOrderOf({ sellerOrderId: id<'SellerOrder'>(2), amount }, hours(takenAt), entries);
@@ -118,7 +118,7 @@ describe('the breakdown of one order in a payout', () => {
 
   it('keeps the net of an order the ledger cannot explain, and says so in the total', () => {
     const lost = take(99n, []);
-    expect(lost).toMatchObject({ orderId: null, paidAt: hours(10), net: 99n, sums: null });
+    expect(lost).toMatchObject({ orderId: null, paidAt: null, net: 99n, sums: null });
     expect(totalOf([take(13750n, PAID), lost])).toEqual({
       sales: 15000n,
       delivery: 1000n,

@@ -9,6 +9,7 @@ import {
   PageHeader,
   type DataListRow,
 } from '@mondapac/ui';
+import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { shortInstant } from '../../catalog/format.ts';
 import { shortId } from '../../orders/status.ts';
@@ -41,6 +42,9 @@ export function PayoutDetailView({
   const zone = resolveZone(useTimeZone());
   const noteOf = usePayoutNote();
   const money = (value: PayoutMoney) => formatMinor(value.amountMinor, value.currency, locale);
+  /** What was kept lowers the transfer, so it has the minus of the totals below. */
+  const kept = (value: PayoutMoney) =>
+    value.amountMinor === '0' ? money(value) : ltr(`−${money(value)}`, locale);
   const status = statusOf(payout);
   const badge = (
     <Badge tone={STATUS_TONE[status] ?? 'neutral'}>
@@ -48,22 +52,13 @@ export function PayoutDetailView({
     </Badge>
   );
   const note = noteOf(payout);
-  const { part } = payout;
   const summary: DataListRow[] = [
     { label: t('detail.status'), value: badge },
     ...(note === null ? [] : [{ label: t('detail.details'), value: note }]),
     { label: t('detail.on'), value: shortInstant(payout.slotAt, locale, zone) },
     { label: t('detail.orders'), value: numberFormat(locale, {}).format(payout.orderCount) },
-    ...(part === null
-      ? []
-      : [
-          {
-            label: t('detail.part'),
-            value: t('detail.part-of', { no: part.no, count: part.count }),
-          },
-        ]),
     { label: t('detail.earned'), value: money(payout.gross) },
-    { label: t('detail.kept'), value: money(payout.netted) },
+    { label: t('detail.kept'), value: kept(payout.netted) },
     { label: t('detail.transfer'), value: money(payout.transfer) },
   ];
   const id = encodeURIComponent(payout.payoutId);

@@ -20,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
             zone="Australia/Brisbane"
             canApprove
             canOpenSellers
+            canSeeOrders
             accountId="shots"
             marketId="AU"
             paging="pages"

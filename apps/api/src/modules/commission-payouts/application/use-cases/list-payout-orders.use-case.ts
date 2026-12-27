@@ -1,6 +1,9 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { COMMISSION_PAYOUTS_PAYOUT_VIEW } from '../../contracts/permissions';
+import {
+  COMMISSION_PAYOUTS_PAYOUT_VIEW,
+  COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
+} from '../../contracts/permissions';
 import {
   listPayoutOrders,
   type PayoutOrdersDependencies,
@@ -16,7 +19,11 @@ type Input = Readonly<Record<string, unknown>>;
 export class ListPayoutOrders extends UseCase<Input, PayoutOrdersPage, PayoutOrdersFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'commission-payouts.list-payout-orders',
-    rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_PAYOUT_VIEW.key] },
+    // The commission, its rate and the refunds are the seller's ledger.
+    rule: {
+      kind: 'permissions',
+      allOf: [COMMISSION_PAYOUTS_PAYOUT_VIEW.key, COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key],
+    },
   };
 
   constructor(

@@ -858,6 +858,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // A bad period or day refuses: the file is never the default period when a range was asked.
   'reporting/seller/daily/export',
   'commission-payouts/seller/payouts/export',
+  // The list too: a dropped search or filter would answer every order of the payout.
+  'commission-payouts/seller/payouts/:id/orders',
   'commission-payouts/seller/payouts/:id/orders/export',
   'commission-payouts/seller/payouts/:id/statement',
   'promotions/seller/list/export',

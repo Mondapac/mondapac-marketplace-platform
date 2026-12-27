@@ -41,7 +41,7 @@ import {
   type PayoutOrderView,
 } from '../domain/payout-breakdown';
 import { listedState } from '../domain/admin-payout-list';
-import type { Payout } from '../domain/payout';
+import type { Payout, PayoutItem } from '../domain/payout';
 import { isKnownZone } from '../domain/payout-schedule';
 import { decimalOf, STATE_LABELS } from './admin-payout-list-flow';
 import { STATUS_LABELS } from './own-payout-list-flow';
@@ -69,7 +69,7 @@ import {
 
 export interface PayoutOrdersDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly payouts: Pick<PayoutRepository, 'findWithItems'>;
+  readonly payouts: Pick<PayoutRepository, 'find' | 'findWithItems' | 'countItems'>;
   readonly entries: PayoutOrderReader;
   readonly orderLabels: OrderLabels;
   readonly sellerNames: SellerNames;
@@ -95,6 +95,7 @@ export type PayoutOrdersFailure =
 export type PayoutOrdersExportFailure = PayoutOrdersFailure | ExportInputFailure | ExportTooLarge;
 
 export interface PayoutOrderRow extends Omit<PayoutOrder, 'orderId'> {
+  /** Null with the reference. */
   readonly orderId: Id<'Order'> | null;
   /** `MP-7K3D-9QXA-2`; null when the reader may not see orders or it cannot be read. */
   readonly reference: string | null;
@@ -108,7 +109,10 @@ export interface PayoutOrdersPage extends ListPage<PayoutOrderRow> {
   /** Kept against what the seller owed, and what is transferred. */
   readonly netted: bigint;
   readonly transfer: bigint;
+  /** Orders per view that the date and amount filters match, whatever the search. */
   readonly counts: Readonly<Record<PayoutOrderView, number>>;
+  /** The same with no filter at all. */
+  readonly wholeCounts: Readonly<Record<PayoutOrderView, number>>;
 }
 
 export const PAYOUT_ORDER_EXPORT_MAX_IDS = SELLER_PAGE_EXPORT_MAX_IDS;
@@ -178,27 +182,39 @@ async function loadPayout(
   return deps.unitOfWork.run<LoadedPayout, PayoutOrdersFailure>(
     market,
     async () => {
-      const found = await deps.payouts.findWithItems(market, id.value);
-      if (found === null || !mayRead(reader, found.payout)) {
-        return err({ code: 'commission-payouts.payout-not-found' });
-      }
+      // Whose payout it is comes first: nothing of it is read for a caller who may not see it.
+      const header = await deps.payouts.find(market, id.value);
+      const found =
+        header === null || !mayRead(reader, header)
+          ? null
+          : await deps.payouts.findWithItems(market, id.value);
+      if (found === null) return err({ code: 'commission-payouts.payout-not-found' });
       const { payout, items } = found;
-      const entries = await deps.entries.entriesOf(
+      const itemOf = new Map<string, PayoutItem>(items.map((item) => [item.sellerOrderId, item]));
+      const made = new Map<string, PayoutOrder>();
+      const chunks = deps.entries.entriesOf(
         market,
         payout.sellerId,
         payout.currency,
         items.map((item) => item.sellerOrderId),
       );
-      const byOrder = new Map<string, BreakdownEntry[]>();
-      for (const entry of entries) {
-        const rows = byOrder.get(entry.sellerOrderId);
-        if (rows === undefined) byOrder.set(entry.sellerOrderId, [entry]);
-        else rows.push(entry);
+      for await (const chunk of chunks) {
+        const byOrder = new Map<string, BreakdownEntry[]>();
+        for (const entry of chunk) {
+          const rows = byOrder.get(entry.sellerOrderId);
+          if (rows === undefined) byOrder.set(entry.sellerOrderId, [entry]);
+          else rows.push(entry);
+        }
+        for (const [sellerOrderId, rows] of byOrder) {
+          const item = itemOf.get(sellerOrderId);
+          if (item !== undefined)
+            made.set(sellerOrderId, payoutOrderOf(item, payout.createdAt, rows));
+        }
       }
       return ok({
         payout,
-        orders: items.map((item) =>
-          payoutOrderOf(item, payout.createdAt, byOrder.get(item.sellerOrderId) ?? []),
+        orders: items.map(
+          (item) => made.get(item.sellerOrderId) ?? payoutOrderOf(item, payout.createdAt, []),
         ),
       });
     },
@@ -269,8 +285,16 @@ const rowsOf = (
 ): readonly PayoutOrderRow[] =>
   orders.map((order) => {
     const reference = labels.get(order.sellerOrderId)?.reference ?? null;
-    return { ...order, reference, actions: reference === null ? [] : ['open-order'] };
+    // A reader who may not see orders gets no id of one either, as on the payout itself.
+    return reference === null
+      ? { ...order, orderId: null, reference, actions: [] }
+      : { ...order, reference, actions: ['open-order'] };
   });
+
+const countsOf = (orders: readonly PayoutOrder[]): Readonly<Record<PayoutOrderView, number>> => {
+  const countOf = (view: PayoutOrderView) => orders.filter((order) => inView(order, view)).length;
+  return { all: orders.length, refunded: countOf('refunded'), other: countOf('other') };
+};
 
 /** One payout's orders as a compact super list, with the totals over every order. */
 export async function listPayoutOrders(
@@ -312,7 +336,6 @@ export async function listPayoutOrders(
   const labels = await deps.orderLabels.labelsOf(context, {
     sellerOrderIds: shown.map((order) => order.sellerOrderId),
   });
-  const countOf = (view: PayoutOrderView) => orders.filter((order) => inView(order, view)).length;
   return ok({
     currency: payout.currency,
     ...page,
@@ -320,7 +343,12 @@ export async function listPayoutOrders(
     totals: totalOf(orders),
     netted: payout.netted,
     transfer: payout.transfer,
-    counts: { all: orders.length, refunded: countOf('refunded'), other: countOf('other') },
+    counts: countsOf(
+      orders.filter((order) =>
+        matches(order, { ...selector, view: 'all', id: null, orderId: null }),
+      ),
+    ),
+    wholeCounts: countsOf(orders),
   });
 }
 
@@ -337,10 +365,10 @@ export async function viewOwnPayout(
   return deps.unitOfWork.run<OwnPayoutDetailView, PayoutOrdersFailure>(
     context.market,
     async () => {
-      const found = await deps.payouts.findWithItems(context.market, id.value);
-      return found === null || !mayRead(reader, found.payout)
+      const payout = await deps.payouts.find(context.market, id.value);
+      return payout === null || !mayRead(reader, payout)
         ? err({ code: 'commission-payouts.payout-not-found' })
-        : ok(ownDetailView(found.payout, found.items.length));
+        : ok(ownDetailView(payout, await deps.payouts.countItems(context.market, payout.id)));
     },
     { readOnly: true },
   );
@@ -368,8 +396,10 @@ export const rateText = (rate: CommissionRateRange | null): string | null =>
       : `${percent(rate.minBps)} to ${percent(rate.maxBps)}`;
 
 /** An instant in the file's zone, ISO 8601 with its offset. */
-const zonedText = (instant: Temporal.Instant, zone: string): string =>
-  instant.toZonedDateTimeISO(zone).toString({ timeZoneName: 'never', smallestUnit: 'second' });
+const zonedText = (instant: Temporal.Instant | null, zone: string): string | null =>
+  instant === null
+    ? null
+    : instant.toZonedDateTimeISO(zone).toString({ timeZoneName: 'never', smallestUnit: 'second' });
 
 /**
  * The store's own zone, for the dates of a file. A store with no approved zone gets UTC, as the
@@ -407,6 +437,7 @@ const HEADERS: Readonly<Record<PayoutOrderExportColumn, string>> = {
 function cellOf(
   column: PayoutOrderExportColumn,
   order: PayoutOrder,
+  reference: string | null,
   currency: string,
   zone: string,
 ): ExportCell {
@@ -417,8 +448,9 @@ function cellOf(
       return rateText(order.rate);
     case 'other':
       return amountCell(order.sums?.other ?? null, currency);
+    // Without the reference the reader may not see orders, so no id of one either.
     case 'order-id':
-      return order.orderId;
+      return reference === null ? null : order.orderId;
   }
 }
 
@@ -427,7 +459,7 @@ async function* orderLines(
   deps: PayoutOrdersDependencies,
   context: CallContext,
   orders: readonly PayoutOrder[],
-  lineOf: (order: PayoutOrder, name: string) => readonly ExportCell[],
+  lineOf: (order: PayoutOrder, reference: string | null) => readonly ExportCell[],
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {
   for (let start = 0; start < orders.length; start += EXPORT_CHUNK) {
     const chunk = orders.slice(start, start + EXPORT_CHUNK);
@@ -435,7 +467,7 @@ async function* orderLines(
       sellerOrderIds: chunk.map((order) => order.sellerOrderId),
     });
     yield chunk.map((order) =>
-      lineOf(order, labels.sellerOrders.get(order.sellerOrderId)?.reference ?? order.sellerOrderId),
+      lineOf(order, labels.sellerOrders.get(order.sellerOrderId)?.reference ?? null),
     );
   }
 }
@@ -512,11 +544,11 @@ export async function exportPayoutOrders(
   const extra = columns.value;
   async function* groups(): AsyncGenerator<readonly (readonly ExportCell[])[]> {
     yield [[...BASE_HEADERS, ...extra.map((column) => HEADERS[column])]];
-    yield* orderLines(deps, context, chosen, (order, name) => [
-      name,
+    yield* orderLines(deps, context, chosen, (order, reference) => [
+      reference ?? order.sellerOrderId,
       ...partCells(order, currency),
       currency,
-      ...extra.map((column) => cellOf(column, order, currency, zone!)),
+      ...extra.map((column) => cellOf(column, order, reference, currency, zone!)),
     ]);
   }
   return ok(
@@ -556,7 +588,7 @@ const STATEMENT_HEADERS = [
  * The statement of one payout as a CSV or XLSX file: whose it is, when and in what state, every
  * order with its parts, the total, what was kept against what the seller owed and the transfer. It
  * always holds the whole payout (no cap: a statement with orders missing would not add up). It is
- * the same document for the seller and for an admin, but for the words of the state.
+ * the same document for the seller and for an admin, but for a few words and the part of a split.
  */
 export async function payoutStatement(
   deps: PayoutOrdersDependencies,
@@ -590,7 +622,10 @@ export async function payoutStatement(
       ['Payout statement', 'Not a tax invoice'],
       ['Store', store ?? payout.sellerId],
       ['Payout ID', payout.id],
-      ...(split === null ? [] : [['Part', `${split.partNo} of ${split.partCount}`]]),
+      // How a payout is cut is not shown to the seller (design 4.13).
+      ...(split === null || reader.kind === 'seller'
+        ? []
+        : [['Part', `${split.partNo} of ${split.partCount}`]]),
       ['Status', state],
       ['Payout on', zonedText(payout.slotAt, zone!)],
       ['Currency', currency],
@@ -601,8 +636,8 @@ export async function payoutStatement(
       deps,
       context,
       sortOrders(orders, { key: 'paid', direction: 'asc' }),
-      (order, name) => [
-        name,
+      (order, reference) => [
+        reference ?? order.sellerOrderId,
         zonedText(order.paidAt, zone!),
         amountCell(order.sums?.sales ?? null, currency),
         amountCell(order.sums?.delivery ?? null, currency),
@@ -626,7 +661,13 @@ export async function payoutStatement(
         money(totals.other),
         money(totals.net),
       ],
-      ['Kept against what the seller owes', ...blank(7), money(-payout.netted)],
+      [
+        reader.kind === 'seller'
+          ? 'Kept against what you owed'
+          : 'Kept against what the seller owes',
+        ...blank(7),
+        money(-payout.netted),
+      ],
       ['Transfer', ...blank(7), money(payout.transfer)],
       ...(totals.withoutParts === 0
         ? []
